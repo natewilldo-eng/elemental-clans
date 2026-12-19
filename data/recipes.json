@@ -1,0 +1,12 @@
+{
+  "format_version": 1,
+  "recipes": [
+    {"id": "planks_from_log",  "station": "hand",      "inputs": {"log": 1},                  "outputs": {"planks": 4}},
+    {"id": "sticks",           "station": "hand",      "inputs": {"planks": 2},               "outputs": {"stick": 4}},
+    {"id": "workbench",        "station": "hand",      "inputs": {"planks": 4},               "outputs": {"workbench": 1}},
+    {"id": "glass",            "station": "workbench", "inputs": {"sand": 4},                 "outputs": {"glass": 4}},
+    {"id": "stone_bricks",     "station": "workbench", "inputs": {"stone": 4},                "outputs": {"stone_bricks": 4}},
+    {"id": "lantern",          "station": "workbench", "inputs": {"glass": 4, "stick": 1},    "outputs": {"lantern": 1}},
+    {"id": "cat_bed",          "station": "workbench", "inputs": {"planks": 4, "leaves": 2},  "outputs": {"cat_bed": 1}}
+  ]
+}

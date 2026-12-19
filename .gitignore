@@ -1,0 +1,15 @@
+# Godot
+.godot/
+.import/
+*.translation
+mono_crash.*.json
+
+# Secrets: NEVER commit. Copy config/secrets.cfg.example to config/secrets.cfg
+config/secrets.cfg
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.tmp
+.vscode/
+.idea/

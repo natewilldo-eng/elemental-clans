@@ -1,0 +1,9 @@
+; Engine configuration file.
+; Edit via the Godot editor where possible.
+
+config_version=5
+
+[application]
+
+config/name="Elemental Clans (working title)"
+config/features=PackedStringArray("4.4")

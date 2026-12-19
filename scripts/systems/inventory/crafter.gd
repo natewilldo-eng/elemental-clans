@@ -1,0 +1,103 @@
+class_name Crafter
+extends RefCounted
+## Data-driven crafting (data/recipes.json). HOST-AUTHORITATIVE.
+## craft() is atomic: either all inputs are consumed and all outputs added, or nothing changes.
+##
+## stations: Array of station names currently available to the player (e.g. ["workbench"]).
+## The "hand" station is always available.
+
+var registry: ItemRegistry
+var recipes: Dictionary = {} # recipe id -> {id, station, inputs, outputs}
+
+
+static func load_file(p_registry: ItemRegistry, path: String = "res://data/recipes.json") -> Crafter:
+	var c := Crafter.new()
+	c.registry = p_registry
+	var data: Variant = JsonUtil.read_file(path)
+	if data is Dictionary and data.get("recipes") is Array:
+		for r in data["recipes"]:
+			if r is Dictionary and r.get("id") is String:
+				c.recipes[r["id"]] = {
+					"id": r["id"],
+					"station": str(r.get("station", "hand")),
+					"inputs": _counts(r.get("inputs")),
+					"outputs": _counts(r.get("outputs")),
+				}
+	else:
+		push_error("Crafter: cannot read %s" % path)
+	return c
+
+
+func recipe_ids() -> Array:
+	return recipes.keys()
+
+
+## Empty string if craftable, else: unknown_recipe | bad_amount | missing_station | missing_items | no_space
+func can_craft(inv: Inventory, recipe_id: String, stations: Array = [], times: int = 1) -> String:
+	if not recipes.has(recipe_id):
+		return "unknown_recipe"
+	if times < 1 or times > 999:
+		return "bad_amount"
+	var r: Dictionary = recipes[recipe_id]
+	if r["station"] != "hand" and not stations.has(r["station"]):
+		return "missing_station"
+	for item in r["inputs"]:
+		if inv.count(item) < int(r["inputs"][item]) * times:
+			return "missing_items"
+	var sim := inv.duplicate_inventory()
+	for item in r["inputs"]:
+		sim.remove(item, int(r["inputs"][item]) * times)
+	for item in r["outputs"]:
+		if sim.add(item, int(r["outputs"][item]) * times) > 0:
+			return "no_space"
+	return ""
+
+
+## Result: {ok, error, outputs: {item: count}}.
+func craft(inv: Inventory, recipe_id: String, stations: Array = [], times: int = 1) -> Dictionary:
+	var err := can_craft(inv, recipe_id, stations, times)
+	if err != "":
+		return {"ok": false, "error": err, "outputs": {}}
+	var r: Dictionary = recipes[recipe_id]
+	for item in r["inputs"]:
+		inv.remove(item, int(r["inputs"][item]) * times)
+	var outputs := {}
+	for item in r["outputs"]:
+		var n := int(r["outputs"][item]) * times
+		inv.add(item, n)
+		outputs[item] = n
+	return {"ok": true, "error": "", "outputs": outputs}
+
+
+func craftable_recipes(inv: Inventory, stations: Array = []) -> Array:
+	var out: Array = []
+	for id in recipes:
+		if can_craft(inv, id, stations) == "":
+			out.append(id)
+	out.sort()
+	return out
+
+
+## Data problems (unknown items, empty recipes...). Empty array = data is sound. Used by tests.
+func validate() -> Array[String]:
+	var problems: Array[String] = []
+	for id in recipes:
+		var r: Dictionary = recipes[id]
+		if r["inputs"].is_empty() or r["outputs"].is_empty():
+			problems.append("%s: needs at least one input and one output" % id)
+		for side in ["inputs", "outputs"]:
+			for item in r[side]:
+				if not registry.has_item(item):
+					problems.append("%s: unknown item '%s' in %s" % [id, item, side])
+				if int(r[side][item]) < 1:
+					problems.append("%s: non-positive amount for '%s'" % [id, item])
+	return problems
+
+
+static func _counts(v: Variant) -> Dictionary:
+	var out := {}
+	if v is Dictionary:
+		for k in v:
+			if k is String:
+				out[k] = JsonUtil.int_or(v[k], 0)
+	return out

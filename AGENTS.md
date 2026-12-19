@@ -1,0 +1,55 @@
+# Agent Rules: Elemental Clans (working title)
+
+Read this before every task. Give each agent ONE ticket plus this file.
+
+## Architecture
+- Godot 4.4.x, GDScript. Voxel Tools is used for meshing/streaming only.
+- World = deterministic terrain from a shared seed + a host-owned edit log
+  (chunk_id -> list of {pos, block_id}). Clients never mutate the world locally; they send
+  requests, the host validates, applies, and broadcasts deltas.
+- The HOST is authoritative for: world edits, inventory, pet state, quest state.
+- AI dialogue NEVER mutates game state. It returns {line, emotion, intent} only.
+
+## Hard rules
+- Pets never permanently die or get permanently lost. Every pet state needs a recovery path
+  and a test (see tests/test_pet_state_machine.gd, including the fuzz test).
+- The sandbox must work with zero quests and zero AI. Optional systems stay optional.
+- All AI calls go through DialogueService -> NPCDialogueProvider. Never call Gemini or HTTP
+  from gameplay code. Never send temperature/top_p/top_k (deprecated for current models).
+- Never commit secrets. The API key lives in config/secrets.cfg (git-ignored) or GEMINI_API_KEY.
+- Never change TerrainGenerator output casually: edits are stored on top of it. If you must, bump TerrainGenerator.VERSION and regenerate the golden values in tests/test_terrain.gd.
+- Every save file carries format_version. Add a migration step whenever a format changes.
+- Content (recipes, NPCs, quests) lives in data/ as JSON. Player-facing text goes in data/strings.json.
+- Log the source and license of every asset in ASSETS.md BEFORE committing it.
+- Original IP only: no names, creatures, or lore from Narnia, LOTR, or any other work.
+  (tests/test_dialogue.gd scans NPC data for a list of forbidden words; extend it when adding content.)
+- Christian themes stay subtle: atmosphere, stewardship, hope, light vs. encroaching shadow.
+  No preaching in NPC lines. Family-friendly always.
+
+## Working style
+- One system per module; communicate through signals and small interfaces.
+- Comment public interfaces. Every networked feature gets a test or a debug command.
+- Small commits. Each ticket has acceptance criteria; do not expand scope.
+- Run `./run_tests.sh` (set GODOT=/path/to/godot) before every commit. It must exit 0.
+
+## Module map
+| Path | Purpose |
+|------|---------|
+| scripts/systems/pets/pet_state_machine.gd | Host-side pet logic: states, recovery, serialization |
+| scripts/systems/npcs/dialogue_service.gd | The only entry point for NPC lines (retry + fallback + limits) |
+| scripts/systems/npcs/npc_dialogue_provider.gd | Provider interface |
+| scripts/systems/npcs/gemini_provider.gd | Gemini REST provider (transport is injectable) |
+| scripts/systems/npcs/gemini_http_transport.gd | Real HTTP transport (HTTPRequest) |
+| scripts/systems/npcs/scripted_provider.gd | Offline lines from data/npcs/*.json |
+| scripts/systems/npcs/dialogue_validator.gd | Output validation / guardrails |
+| scripts/systems/npcs/dialogue_context.gd | Allow-list + trim context sent to the model |
+| scripts/systems/building/world_edit_log.gd | Host-authoritative edit log: validation, deltas, late-join snapshots, resync |
+| scripts/systems/save/world_save.gd | Versioned crash-safe saves (.tmp/.bak), pet catch-up |
+| docs/EDIT_PROTOCOL.md | Network messages and the join sequence |
+| docs/TICKETS_SPIKE1.md | Ready-to-paste tickets T1-T8 |
+| scripts/systems/building/terrain_generator.gd | Deterministic seed terrain (pure functions). Golden-value tested: changing it changes every world |
+| scripts/systems/inventory/{item_registry,inventory,crafter}.gd | Items, host-authoritative inventory, atomic data-driven crafting |
+| scripts/util/json_util.gd | Shared JSON helpers (lenient ints, silent parse) |
+| data/items.json, data/recipes.json | Item and recipe definitions (block_id links an item to a WorldEditLog block id) |
+| data/npcs/*.json | NPC personas, knowledge, and 24 fallback lines each |
+| tests/ | Headless tests; runner is tests/run_tests.gd |
