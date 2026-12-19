@@ -1,0 +1,77 @@
+extends CharacterBody3D
+## First-person player: WASD to move, mouse to look, Space to jump, Esc to free the mouse
+## (click to capture it again). Local only for now; networking arrives in T3.
+##
+## Until the terrain below has collision, the player hovers in place instead of falling through
+## the world (Voxel Tools builds chunks over several frames after the scene starts).
+
+const WALK_SPEED := 5.0
+const JUMP_VELOCITY := 6.5
+const MOUSE_SENSITIVITY := 0.0025
+## How far below the player to look for ground before gravity is allowed to start.
+const GROUND_PROBE := 64.0
+
+## Key bindings, registered at startup so the input map lives next to the code that uses it.
+const ACTIONS := {
+	"move_forward": KEY_W,
+	"move_back": KEY_S,
+	"move_left": KEY_A,
+	"move_right": KEY_D,
+	"jump": KEY_SPACE,
+}
+
+var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+## True until ground with collision exists under the spawn point.
+var waiting_for_ground := true
+
+@onready var head: Node3D = $Head
+
+
+## Adds the player's actions to the InputMap unless they already exist (e.g. from project settings).
+static func ensure_input_actions() -> void:
+	for action in ACTIONS:
+		if InputMap.has_action(action):
+			continue
+		InputMap.add_action(action)
+		var ev := InputEventKey.new()
+		ev.physical_keycode = ACTIONS[action]
+		InputMap.action_add_event(action, ev)
+
+
+func _ready() -> void:
+	ensure_input_actions()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		rotate_y(-event.relative.x * MOUSE_SENSITIVITY)
+		head.rotation.x = clampf(head.rotation.x - event.relative.y * MOUSE_SENSITIVITY, -PI / 2 + 0.01, PI / 2 - 0.01)
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _physics_process(delta: float) -> void:
+	if waiting_for_ground:
+		waiting_for_ground = not _ground_below()
+		return
+
+	if not is_on_floor():
+		velocity.y -= gravity * delta
+	elif Input.is_action_just_pressed("jump"):
+		velocity.y = JUMP_VELOCITY
+
+	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var dir := (transform.basis * Vector3(input.x, 0.0, input.y)).normalized()
+	velocity.x = dir.x * WALK_SPEED
+	velocity.z = dir.z * WALK_SPEED
+	move_and_slide()
+
+
+func _ground_below() -> bool:
+	var from := global_position
+	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * GROUND_PROBE)
+	query.exclude = [get_rid()]
+	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()

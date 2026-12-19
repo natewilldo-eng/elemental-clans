@@ -6,4 +6,5 @@ config_version=5
 [application]
 
 config/name="Elemental Clans (working title)"
+run/main_scene="res://scenes/world/world.tscn"
 config/features=PackedStringArray("4.4")
