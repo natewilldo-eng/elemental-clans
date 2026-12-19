@@ -47,7 +47,7 @@ func _bytes(buffer: VoxelBuffer) -> PackedInt32Array:
 
 func test_block_library_indices_are_block_ids() -> void:
 	var library := BlockLibrary.build()
-	assert_eq(library.models.size(), 4)
+	assert_eq(library.models.size(), BlockLibrary.block_ids().size())
 	assert_true(library.get_model(TerrainGenerator.AIR) is VoxelBlockyModelEmpty)
 	for id in [TerrainGenerator.GRASS, TerrainGenerator.DIRT, TerrainGenerator.STONE]:
 		assert_true(library.get_model(id) is VoxelBlockyModelCube, "block id %d" % id)

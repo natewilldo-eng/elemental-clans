@@ -10,10 +10,13 @@ extends VoxelGeneratorScript
 
 ## Seed of the world being generated. Set it through the constructor, before the terrain starts.
 var world_seed: int = 0
+## Optional player edits laid over the terrain, so edited chunks reload with their edits.
+var overlay: EditOverlay = null
 
 
-func _init(p_seed: int = 0) -> void:
+func _init(p_seed: int = 0, p_overlay: EditOverlay = null) -> void:
 	world_seed = p_seed
+	overlay = p_overlay
 	TerrainGenerator.height_at(world_seed, 0, 0)  # warm the noise cache on this thread
 
 
@@ -36,3 +39,19 @@ func _generate_block(out_buffer: VoxelBuffer, origin: Vector3i, lod: int) -> voi
 				var id := TerrainGenerator.block_at(world_seed, x, origin.y + ly, z)
 				if id != TerrainGenerator.AIR:
 					out_buffer.set_voxel(id, lx, ly, lz, VoxelBuffer.CHANNEL_TYPE)
+	if overlay != null:
+		_apply_overlay(out_buffer, origin, size)
+
+
+func _apply_overlay(out_buffer: VoxelBuffer, origin: Vector3i, size: Vector3i) -> void:
+	var first := WorldEditLog.chunk_of(origin)
+	var last := WorldEditLog.chunk_of(origin + size - Vector3i.ONE)
+	for cx in range(first.x, last.x + 1):
+		for cy in range(first.y, last.y + 1):
+			for cz in range(first.z, last.z + 1):
+				var edits := overlay.chunk_edits(Vector3i(cx, cy, cz))
+				for pos: Vector3i in edits:
+					var local := pos - origin
+					if local.x >= 0 and local.y >= 0 and local.z >= 0 \
+							and local.x < size.x and local.y < size.y and local.z < size.z:
+						out_buffer.set_voxel(edits[pos], local.x, local.y, local.z, VoxelBuffer.CHANNEL_TYPE)
