@@ -18,6 +18,8 @@ var inventory: Inventory
 var building: BuildingController
 var spawner: PlayerSpawner
 var edit_sync: EditSync
+## Host of an online game only: saves the world (WorldSaver).
+var saver: WorldSaver
 ## True once the terrain is set up from a known seed.
 var started := false
 var local_player: CharacterBody3D = null
@@ -67,8 +69,18 @@ func _start(p_seed: int) -> void:
 	if has_node("Connecting"):
 		$Connecting.queue_free()
 	registry = ItemRegistry.load_file()
+	var mm := get_node_or_null("/root/MultiplayerManager")
+	var hosting: bool = mm != null and mm.is_online() and multiplayer.is_server()
+	# Continue: the host starts from a saved world (WorldSaver documents what is in it).
+	var save: Dictionary = {}
+	if hosting:
+		save = mm.loaded_save
+		mm.loaded_save = {}
 	if multiplayer.is_server():
-		inventory = _starter_inventory()
+		if not save.is_empty():
+			inventory = WorldSaver.inventory_from(save.envelope, registry)
+		if inventory == null:
+			inventory = _starter_inventory()
 
 	building = BuildingController.new()
 	building.name = "BuildingController"
@@ -76,10 +88,12 @@ func _start(p_seed: int) -> void:
 	building.edit_applied.connect(func(d: Dictionary) -> void:
 		print("edit #%d (%d,%d,%d) -> %d, edit_count=%d" % [d.seq, d.x, d.y, d.z, d.id, building.edit_log.edit_count()]))
 	add_child(building)
+	if not save.is_empty():
+		building.load_log(save.log)
+		print("World: continuing %s (seq %d, %d edits%s)" % [mm.world_name, save.log.seq, save.log.edit_count(), ", from the backup" if save.used_backup else ""])
 	# Clients draw terrain only once the host's edits are in, so no chunk is ever built without them.
 	edit_sync.went_live.connect(_start_terrain, CONNECT_ONE_SHOT)
 	edit_sync.snapshot_failed.connect(func(error: String) -> void:
-		var mm := get_node_or_null("/root/MultiplayerManager")
 		if mm != null:
 			mm.return_to_menu(Strings.t("net.snapshot_failed", {"error": error})))
 	edit_sync.attach(building)
@@ -95,6 +109,18 @@ func _start(p_seed: int) -> void:
 	if OS.is_debug_build():
 		console.add_command("dropnext", _debug_drop_next)
 	add_child(console)
+
+	# Only a hosted game saves. Opening world.tscn straight from the editor never overwrites a world.
+	if hosting:
+		saver = WorldSaver.new()
+		saver.name = "WorldSaver"
+		saver.setup(WorldSaver.path_for(mm.world_name), building, inventory)
+		add_child(saver)
+		var panel := SavePanel.new()
+		panel.setup(saver)
+		add_child(panel)
+		if not save.is_empty() and save.used_backup:
+			panel.show_message(Strings.t("save.used_backup"), 12.0)  # important: stays up longer
 
 	if local_player != null:
 		_setup_local_player()

@@ -1,21 +1,31 @@
 extends Control
-## Main menu: Host Game / Join Game with name, address and port fields. All text comes from
-## data/strings.json.
+## Main menu: Continue (the saved world), Host Game (a new world), Join Game, with name, address
+## and port fields. All text comes from data/strings.json. If a saved world exists, Host Game asks
+## for a second click first, because the new world will be saved over it.
 ##
 ## Command-line shortcuts (after `--`), handy for testing two copies on one PC:
 ##   --host            host straight away
 ##   --join=ADDRESS    join straight away
 ##   --port=N          port for either (default 7777)
 ##   --name=NAME       display name
+##   --world=NAME      save file to use (user://worlds/NAME.json; default "world")
+##   --continue        continue the saved world straight away
 
 var _name_edit: LineEdit
 var _address_edit: LineEdit
 var _port_edit: LineEdit
 var _message: Label
+var _continue_button: Button
+var _host_button: Button
+## True after a first click on Host Game while a save exists.
+var _confirm_new := false
 
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--world="):
+			MultiplayerManager.world_name = a.trim_prefix("--world=")
 	_build()
 	_message.text = MultiplayerManager.menu_message
 	MultiplayerManager.menu_message = ""
@@ -53,10 +63,16 @@ func _build() -> void:
 	_name_edit = _field(box, "ui.player_name", Strings.t("ui.default_player_name"))
 	_name_edit.max_length = MultiplayerManager.MAX_NAME_LENGTH
 
-	var host_button := Button.new()
-	host_button.text = Strings.t("ui.host_game")
-	host_button.pressed.connect(_on_host_pressed)
-	box.add_child(host_button)
+	_continue_button = Button.new()
+	_continue_button.text = Strings.t("ui.continue")
+	_continue_button.disabled = not WorldSaver.has_save(MultiplayerManager.world_name)
+	_continue_button.pressed.connect(_on_continue_pressed)
+	box.add_child(_continue_button)
+
+	_host_button = Button.new()
+	_host_button.text = Strings.t("ui.host_game")
+	_host_button.pressed.connect(_on_host_pressed)
+	box.add_child(_host_button)
 
 	_address_edit = _field(box, "ui.address", "127.0.0.1")
 	_port_edit = _field(box, "ui.port", str(MultiplayerManager.DEFAULT_PORT))
@@ -91,10 +107,36 @@ static func parse_port(text: String) -> int:
 	return p if p >= 1 and p <= 65535 else -1
 
 
-func _on_host_pressed() -> void:
+## Player-facing message for a failed WorldSave.load() (error "not_found", "corrupt",
+## "newer_version" or anything else).
+static func load_error_message(error: String) -> String:
+	var key := "save." + error
+	return Strings.t(key) if Strings.has(key) else Strings.t("save.load_failed", {"error": error})
+
+
+func _on_continue_pressed() -> void:
 	var port := parse_port(_port_edit.text)
 	if port < 0:
 		_message.text = Strings.t("net.bad_port")
+		return
+	var save := WorldSave.load(WorldSaver.path_for(MultiplayerManager.world_name))
+	if not save.ok:
+		_message.text = load_error_message(str(save.error))
+		return
+	if MultiplayerManager.host(port, _name_edit.text, 0, save) != OK:
+		_message.text = Strings.t("net.host_failed", {"port": port})
+
+
+## Hosts a new world. `confirmed` skips the "replace your saved world?" step.
+func _on_host_pressed(confirmed: bool = false) -> void:
+	var port := parse_port(_port_edit.text)
+	if port < 0:
+		_message.text = Strings.t("net.bad_port")
+		return
+	if WorldSaver.has_save(MultiplayerManager.world_name) and not (confirmed or _confirm_new):
+		_confirm_new = true
+		_host_button.text = Strings.t("ui.confirm_new_world")
+		_message.text = Strings.t("save.new_world_warning")
 		return
 	if MultiplayerManager.host(port, _name_edit.text) != OK:
 		_message.text = Strings.t("net.host_failed", {"port": port})
@@ -120,6 +162,8 @@ func _run_command_line(args: PackedStringArray) -> void:
 	for a in args:
 		if a == "--host":
 			action = "host"
+		elif a == "--continue":
+			action = "continue"
 		elif a.begins_with("--join="):
 			action = "join"
 			_address_edit.text = a.trim_prefix("--join=")
@@ -131,7 +175,7 @@ func _run_command_line(args: PackedStringArray) -> void:
 	if action == "" or MultiplayerManager.get_meta("cmdline_used", false):
 		return
 	MultiplayerManager.set_meta("cmdline_used", true)
-	if action == "host":
-		_on_host_pressed()
-	else:
-		_on_join_pressed()
+	match action:
+		"host": _on_host_pressed(true)  # a deliberate flag: no confirmation step
+		"continue": _on_continue_pressed()
+		_: _on_join_pressed()

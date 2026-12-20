@@ -48,6 +48,11 @@ var display_name: String = ""
 var menu_message: String = ""
 ## Client: true once `welcome` arrived (world_seed is valid).
 var welcomed := false
+## Host: the saved world this game is saved to (user://worlds/<world_name>.json).
+var world_name: String = "world"
+## Host: WorldSave.load() result to start from (Continue), or {} for a new world. The world takes
+## it once and clears it.
+var loaded_save: Dictionary = {}
 ## Client: where we are connecting (for messages).
 var join_address: String = ""
 var join_port: int = 0
@@ -76,9 +81,12 @@ func is_online() -> bool:
 		and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer)
 
 
-## Starts hosting on `port` and loads the world. Returns OK or the ENet error.
-func host(port: int = DEFAULT_PORT, p_name: String = "", p_seed: int = DEFAULT_WORLD_SEED) -> Error:
+## Starts hosting on `port` and loads the world. `save` is a successful WorldSave.load() result to
+## continue from (its seed wins over `p_seed`), or {} for a new world. Returns OK or the ENet error.
+func host(port: int = DEFAULT_PORT, p_name: String = "", p_seed: int = DEFAULT_WORLD_SEED, save: Dictionary = {}) -> Error:
 	leave()
+	if not save.is_empty():
+		p_seed = save.log.world_seed
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_server(port, MAX_CLIENTS)
 	if err != OK:
@@ -87,6 +95,7 @@ func host(port: int = DEFAULT_PORT, p_name: String = "", p_seed: int = DEFAULT_W
 	world_seed = p_seed
 	display_name = clean_name(p_name)
 	players = {1: {"name": display_name}}
+	loaded_save = save
 	get_tree().change_scene_to_file.call_deferred(WORLD_SCENE)
 	return OK
 
