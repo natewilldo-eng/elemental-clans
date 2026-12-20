@@ -11,6 +11,10 @@ extends Node3D
 @export var world_seed: int = 12345
 
 const STARTER_KIT_PATH := "res://data/starter_kit.json"
+## The AI key for NPC lines (git-ignored; see config/secrets.cfg.example).
+const SECRETS_PATH := "res://config/secrets.cfg"
+## Most AI lines the host asks for in one session (cost control); scripted lines after that.
+const AI_LINES_PER_SESSION := 200
 
 var registry: ItemRegistry
 ## The host's own inventory. Null on clients (the host owns inventories; see EditSync).
@@ -26,6 +30,8 @@ var grower: SaplingGrower
 var structures: StructureSync
 ## The world's cat (host-owned).
 var pet_sync: PetSync
+## NPCs who live at structures, and talking to them.
+var npc_sync: NpcSync
 ## Host of an online game only: saves the world (WorldSaver).
 var saver: WorldSaver
 ## Day/night cycle; the host's clock is the one every peer follows.
@@ -74,6 +80,12 @@ func _ready() -> void:
 	pet_sync.player_positions = func() -> Array:
 		return players.get_children().map(func(n: Node) -> Vector3: return (n as Node3D).global_position)
 	add_child(pet_sync)
+	npc_sync = NpcSync.new()
+	npc_sync.name = "NpcSync"
+	npc_sync.player_for = edit_sync.player_for
+	npc_sync.pet_info = func() -> Dictionary:
+		return {"name": pet_sync.pet_name, "state": pet_sync.state} if pet_sync.cat != null else {}
+	add_child(npc_sync)
 
 	if multiplayer.is_server():
 		_start(world_seed)
@@ -147,12 +159,14 @@ func _start(p_seed: int) -> void:
 	day_night.name = "DayNight"  # same path on every peer: its RPCs depend on it
 	day_night.setup(DayClock.load_default(), $WorldEnvironment.environment, $Sun, edit_sync.is_host)
 	add_child(day_night)
+	npc_sync.setup(world_seed, day_night, make_dialogue() if edit_sync.is_host else null, 1 if edit_sync.is_host else 0)
 
 	var console := DebugConsole.new()
 	console.name = "DebugConsole"
 	console.add_command("time", _debug_time)
 	console.add_command("tower", _debug_tower)
 	console.add_command("pet", _debug_pet)
+	console.add_command("npc", _debug_npc)
 	console.add_command("seq", func() -> String:
 		return Strings.t("debug.seq", {"seq": building.edit_log.seq, "count": building.edit_log.edit_count()}))
 	console.add_command("hash", func() -> String:
@@ -234,9 +248,13 @@ func _setup_local_player() -> void:
 	add_child(screen)
 	var prompt := InteractPrompt.new()
 	prompt.name = "InteractPrompt"
-	prompt.setup(structures, p.get_node("Head/Camera3D"), terrain, pet_sync)
+	prompt.setup(structures, p.get_node("Head/Camera3D"), terrain, pet_sync, npc_sync)
 	prompt.held_item = interactor.selected_item
 	add_child(prompt)
+	var speech := DialogueBox.new()
+	speech.name = "DialogueBox"
+	speech.setup(npc_sync)
+	add_child(speech)
 
 
 ## Client: a message in the middle of the screen until the host answers.
@@ -303,6 +321,28 @@ func _debug_pet(args: PackedStringArray) -> String:
 				return Strings.t("debug.pet_usage")
 	return Strings.t("debug.pet", {"name": pet_sync.pet_name, "state": pet_sync.state,
 		"distance": roundi(cat.global_position.distance_to(local_player.global_position))})
+
+## HOST. Where NPC lines come from: the AI when config/secrets.cfg (or GEMINI_API_KEY) has a key,
+## always falling back to each NPC's scripted lines. Every call goes through DialogueService.
+func make_dialogue() -> DialogueService:
+	var ai := GeminiProvider.from_config_file(SECRETS_PATH, Callable(GeminiHttpTransport.new(self), "send"))
+	var service := DialogueService.new(ai if not ai.api_key.is_empty() else null)
+	service.session_attempt_limit = AI_LINES_PER_SESSION
+	print("World: NPC lines from %s" % ("the AI (scripted lines as fallback)" if service.primary != null else "scripted lines (no AI key)"))
+	return service
+
+
+## /npc says where each NPC is from you and where the last line came from (host: ai or scripted).
+func _debug_npc() -> String:
+	if local_player == null or npc_sync.residents.is_empty():
+		return Strings.t("debug.no_player")
+	var out: Array[String] = []
+	for key: String in npc_sync.residents:
+		var to: Vector3 = npc_sync.where(key).pos - local_player.global_position
+		out.append(Strings.t("debug.npc", {"name": npc_sync.display_name(key), "distance": roundi(Vector2(to.x, to.z).length()),
+			"direction": Strings.t(compass_key(to)), "source": npc_sync.last_source if npc_sync.last_source != "" else "-",
+			"reason": npc_sync.last_fallback_reason}))
+	return "\n".join(out)
 
 ## /tower says where the watchtower is from you. /tower go (debug builds) puts you on its turret roof.
 func _debug_tower(args: PackedStringArray) -> String:

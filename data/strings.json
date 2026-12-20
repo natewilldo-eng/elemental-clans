@@ -57,6 +57,7 @@
     "craft.error.malformed": "That request didn't make sense to the host.",
     "debug.tower": "The {name} stands at {x}, {z}: {distance} blocks {direction} of you, floor at height {y}.",
     "debug.tower_go": "Up on the {name}. Mind the edge.",
+    "debug.npc": "{name} is {distance} blocks {direction} of you. Last line: {source} {reason}",
     "dir.n": "north", "dir.ne": "north-east", "dir.e": "east", "dir.se": "south-east",
     "dir.s": "south", "dir.sw": "south-west", "dir.w": "west", "dir.nw": "north-west",
     "structure.watchtower": "watchtower",
@@ -95,6 +96,8 @@
     "ui.interact.comfort_pet": "E: comfort {name}",
     "ui.interact.treat_pet": "E: give {name} catnip",
     "ui.interact.owned_pet": "{player}'s cat",
+    "ui.interact.talk": "E: talk to {name}",
+    "ui.dialogue.thinking": "...",
     "debug.pet": "{name} is {state}, {distance} blocks from you.",
     "debug.pet_usage": "Use /pet, or (host) /pet hurt, /pet lose or /pet home."
   }

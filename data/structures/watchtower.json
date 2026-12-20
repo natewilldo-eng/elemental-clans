@@ -8,7 +8,14 @@
   "markers": [
     {"type": "chest", "id": "chest", "pos": [4, 13, 4], "loot": {"sapling": 4, "stone_bricks": 16, "glass": 8}},
     {"type": "note", "id": "note", "pos": [4, 13, 5], "title": "note.watchtower.title", "text": "note.watchtower.text"},
-    {"type": "npc_spot", "id": "keeper", "pos": [8, 0, 11]},
+    {"type": "npc_spot", "id": "keeper", "pos": [8, 0, 11], "npc": "wren_ellory",
+      "comment": "route: each leg leaves at `leave` (hour) and walks `path` (local feet positions; y 1 = on the tower floor). Sleeps inside, keeps the door in the morning and evening, walks the grounds at midday.",
+      "route": [
+        {"leave": 6.0,  "path": [[6, 1, 6], [6, 1, 9], [6, 1, 10], [6, 0, 11], [8, 0, 11]]},
+        {"leave": 11.0, "path": [[8, 0, 11], [0, 0, 12], [0, 0, 1], [8, 0, 1]]},
+        {"leave": 14.5, "path": [[8, 0, 1], [0, 0, 1], [0, 0, 12], [8, 0, 11]]},
+        {"leave": 20.5, "path": [[8, 0, 11], [6, 0, 11], [6, 1, 10], [6, 1, 9], [6, 1, 6]]}
+      ]},
     {"type": "memory_stone", "id": "stone", "pos": [3, 0, 11]}
   ],
   "layers": [

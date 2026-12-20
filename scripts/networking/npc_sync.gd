@@ -1,0 +1,232 @@
+class_name NpcSync
+extends Node
+## NPCs who live at structures (an npc_spot marker naming one of data/npcs/*.json) and talking to
+## them (docs/EDIT_PROTOCOL.md).
+##
+## Where an NPC is follows from the time of day alone (NpcRoute over the shared DayNight clock), so
+## every peer draws it in the same place without position messages.
+##
+## Talking: the HOST asks DialogueService for every line (the AI if a key is configured, otherwise,
+## or if the AI fails, the NPC's scripted lines) and sends it only to the player who asked. Lines are
+## flavor text: nothing here changes the world, inventories, pets or quests.
+##
+##   C -> H   req_talk(key)                     E on an NPC; the host checks the player is close
+##   H -> C   npc_line(key, line, emotion)      the answer, to that player only
+##
+## The world adds this node (named "NpcSync") from its first frame and calls setup() later.
+
+## Emitted on the peer that talked, with the NPC's key and display name and the line.
+signal line_received(key: String, display_name: String, line: String)
+## Emitted on the peer that asked, as soon as it asks (the UI shows the NPC thinking).
+signal talk_started(key: String, display_name: String)
+
+## Walking pace along a route (blocks per real second).
+const WALK_SPEED := 1.4
+const TALK_REACH := 4.5
+const HOST_REACH_SLACK := 1.5
+## A player waits this long between questions (the host drops faster ones).
+const TALK_COOLDOWN_MSEC := 1000
+## Talking again within this long carries on the chat; after it, the NPC greets you afresh.
+const GREET_AFTER_MSEC := 60000
+## What the NPC is told about where it is (DialogueContext "location").
+const LOCATION_TEXT := "the old watchtower at the edge of the meadow"
+
+## key ("<structure id>:<marker id>") -> {npc: Dictionary, route: NpcRoute, body: NpcBody}
+var residents: Dictionary = {}
+var day_night: DayNight
+## HOST: where lines come from. Null on clients.
+var dialogue: DialogueService
+var is_host := true
+## HOST: Callable(peer_id) -> Node3D (that player's body, or null).
+var player_for: Callable
+## HOST, optional: Callable() -> Dictionary {name, state} of the cat, for the NPC to mention.
+var pet_info: Callable
+## Optional Callable(peer_id, method: StringName, args: Array) used instead of RPCs (tests).
+var transport: Callable
+## Where the last line the host made came from ("ai" or "scripted") and why it fell back (debug).
+var last_source := ""
+var last_fallback_reason := ""
+
+var _hour_override := -1.0  # tests: a fixed hour instead of day_night
+var _busy: Dictionary = {}  # peer -> true while their line is being made
+var _last_ask: Dictionary = {}  # peer -> msec of their last accepted question
+var _last_talk: Dictionary = {}  # "peer/key" -> msec, for greet vs chat
+var _face_left := 0.0
+var _face_key := ""
+var _face_at := Vector3.ZERO
+
+
+## Places the residents of every structure in the world made from `world_seed`. `host_mode`: 1 host,
+## 0 client, -1 from the peer. `npcs`: NPC definitions by id (default: data/npcs).
+func setup(world_seed: int, p_day_night: DayNight, p_dialogue: DialogueService, host_mode: int = -1, npcs: Dictionary = {}) -> void:
+	day_night = p_day_night
+	dialogue = p_dialogue
+	is_host = multiplayer.is_server() if host_mode < 0 else host_mode == 1
+	var defs: Dictionary = npcs if not npcs.is_empty() else NPCLoader.load_all()
+	for p: StructurePlacer.Placement in StructurePlacer.placements(world_seed):
+		for m: Dictionary in p.structure.markers_of("npc_spot"):
+			var npc: Dictionary = defs.get(str(m.get("npc", "")), {})
+			var route := NpcRoute.from_marker(m, Vector3(p.origin) + Vector3(0.5, 0, 0.5))
+			if npc.is_empty() or route == null:
+				continue
+			var body := NpcBody.new()
+			body.name = str(npc.id).to_pascal_case()
+			body.setup(str(npc.id), str(npc.display_name))
+			add_child(body)
+			residents["%s:%s" % [p.id, str(m.id)]] = {"npc": npc, "route": route, "body": body}
+	_place_all(0.0)
+
+
+func _process(delta: float) -> void:
+	_place_all(delta)
+
+
+## The hour NPCs go by (the shared clock).
+func hour() -> float:
+	if _hour_override >= 0.0:
+		return _hour_override
+	return day_night.clock.hour if day_night != null else 12.0
+
+
+## Blocks walked per game hour at WALK_SPEED.
+func blocks_per_hour() -> float:
+	var day := day_night.clock.day_length_seconds if day_night != null else 1200.0
+	return WALK_SPEED * day / 24.0
+
+
+## Where resident `key` is now: as NpcRoute.at().
+func where(key: String) -> Dictionary:
+	return (residents[key].route as NpcRoute).at(hour(), blocks_per_hour())
+
+
+## The NPC the camera points at within TALK_REACH, as {type: "npc", key, name, distance}, or {}.
+func spot_in_view(from: Vector3, forward: Vector3, blocked: Callable = Callable()) -> Dictionary:
+	var best := {}
+	var best_d := INF
+	for key: String in residents:
+		var center: Vector3 = (residents[key].body as NpcBody).global_position + Vector3(0, 1.2, 0)
+		var v := center - from
+		var d := v.dot(forward)
+		if d < 0.0 or d > TALK_REACH or (v - forward * d).length() > 0.6 or d >= best_d:
+			continue
+		if blocked.is_valid() and blocked.call(from, center):
+			continue
+		best = {"type": "npc", "key": key, "name": display_name(key), "distance": d}
+		best_d = d
+	return best
+
+
+func display_name(key: String) -> String:
+	return str(residents[key].npc.get("display_name", "")) if residents.has(key) else ""
+
+
+## The local player at `player_pos` talks to resident `key`. The answer arrives as line_received.
+func request_talk(key: String, player_pos: Vector3) -> void:
+	if not residents.has(key):
+		return
+	_face_key = key  # turn to the player while they talk (drawn on this peer only)
+	_face_at = player_pos
+	_face_left = 6.0
+	talk_started.emit(key, display_name(key))
+	if is_host:
+		handle_talk(BuildingController.LOCAL_PLAYER_ID, key)
+	else:
+		_send(1, &"req_talk", [key])
+
+
+## HOST. `sender` talks to resident `key`. Returns {ok, error ("" or "unknown_npc", "no_player",
+## "too_far", "busy", "too_fast"), line, emotion, source}. Sends the line to the sender (the host
+## itself: line_received).
+func handle_talk(sender: int, key: Variant) -> Dictionary:
+	var out := {"ok": false, "error": "", "line": "", "emotion": "", "source": ""}
+	if not key is String or not residents.has(key):
+		out.error = "unknown_npc"
+		return out
+	var body: Node3D = player_for.call(sender) if player_for.is_valid() else null
+	if body == null:
+		out.error = "no_player"
+		return out
+	var at: Vector3 = where(key).pos
+	if (body.global_position + Vector3(0, 1, 0)).distance_to(at + Vector3(0, 1, 0)) > TALK_REACH + HOST_REACH_SLACK:
+		out.error = "too_far"
+		return out
+	if _busy.has(sender):
+		out.error = "busy"
+		return out
+	var now := Time.get_ticks_msec()
+	if now - int(_last_ask.get(sender, -TALK_COOLDOWN_MSEC)) < TALK_COOLDOWN_MSEC:
+		out.error = "too_fast"
+		return out
+	_last_ask[sender] = now
+	var talk_key := "%d/%s" % [sender, key]
+	var situation := "chat" if now - int(_last_talk.get(talk_key, -GREET_AFTER_MSEC)) < GREET_AFTER_MSEC else "greet"
+	_last_talk[talk_key] = now
+	_busy[sender] = true
+	var r: Dictionary = await dialogue.request_line(residents[key].npc, context_for(situation))
+	_busy.erase(sender)
+	last_source = str(r.source)
+	last_fallback_reason = str(r.fallback_reason)
+	if not residents.has(key):
+		out.error = "unknown_npc"  # the world closed meanwhile
+		return out
+	if sender == BuildingController.LOCAL_PLAYER_ID:
+		line_received.emit(key, display_name(key), str(r.line))
+	else:
+		_send(sender, &"npc_line", [key, str(r.line), str(r.emotion)])
+	out.ok = true
+	out.line = r.line
+	out.emotion = r.emotion
+	out.source = r.source
+	return out
+
+
+## HOST. What an NPC is told (DialogueContext trims it again): where it is, the time, the cat.
+func context_for(situation: String) -> Dictionary:
+	var ctx := {"situation": situation, "location": LOCATION_TEXT, "time_of_day": DayNight.format_hour(hour())}
+	if pet_info.is_valid():
+		var pet: Variant = pet_info.call()
+		if pet is Dictionary and not (pet as Dictionary).is_empty():
+			ctx["pet"] = pet
+	return ctx
+
+
+# --- RPCs ---
+
+## C -> H.
+@rpc("any_peer", "call_remote", "reliable")
+func req_talk(key: Variant) -> void:
+	if not is_host:
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	var mm := get_node_or_null("/root/MultiplayerManager")
+	if mm != null and mm.players.has(sender):
+		handle_talk(sender, key)
+
+
+## H -> C.
+@rpc("authority", "call_remote", "reliable")
+func npc_line(key: String, line: String, _emotion: String) -> void:
+	if residents.has(key):
+		line_received.emit(key, display_name(key), line)
+
+
+# --- Internals ---
+
+func _place_all(delta: float) -> void:
+	_face_left -= delta
+	for key: String in residents:
+		var body: NpcBody = residents[key].body
+		var w := where(key)
+		body.position = w.pos
+		body.walking = w.walking
+		body.facing = w.facing
+		if key == _face_key and _face_left > 0.0 and not w.walking:
+			var to := _face_at - body.position
+			body.facing = Vector3(to.x, 0, to.z)
+
+
+func _send(peer: int, method: StringName, args: Array) -> void:
+	if transport.is_valid():
+		transport.call(peer, method, args)
+	elif multiplayer.has_multiplayer_peer() and multiplayer.get_peers().has(peer):
+		callv(&"rpc_id", [peer, method] + args)

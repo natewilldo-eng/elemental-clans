@@ -36,6 +36,8 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | H -> C | `pet_state` | state, sitting, owner | When it changes, and to a player who joins (with a pose). owner: the name of the player whose cat it is, or "". |
 | H -> all | `pet_event` | kind, player | injured, lost, spirit_return, recovering, recovered, stay, follow, comfort, claimed or treat: each peer shows the message from data/strings.json. player: who did it, or "". |
 | C -> H | `req_pet_interact` | item | E on the cat. The host checks the player is within 5.5 blocks. item "" asks it to stay or come along, or comforts it (heals) when hurt. item "catnip" (the selected hotbar item) is taken from the sender's inventory, comforts the cat and makes it the sender's if it is nobody's yet (for good: later treats from others change nothing). It follows its owner whenever they are in the world. A sender without one gets nothing. |
+| C -> H | `req_talk` | key | NpcSync: E on an NPC (key "<structure>:<marker>", e.g. "watchtower:keeper"). The host checks the player is within 6 blocks of where the NPC is at the shared hour (NPCs walk a daily route worked out from the clock on every peer, so their positions are never sent), one question at a time and at most one a second. It asks DialogueService for a line (AI if configured, else the NPC's scripted lines). |
+| H -> C | `npc_line` | key, line, emotion | The answer, to the asking player only. Flavor text: it changes nothing in the game. |
 
 ## Join sequence (late join)
 0. Client loads the world scene while connecting (before `welcome`), so its PlayerSpawner exists when
