@@ -10,7 +10,11 @@ extends Node
 ## world changes only through receive_delta() with deltas the host sent.
 ##
 ## Inventory rules: placing a block consumes one of its item; replacing or breaking a block gives
-## the old block's item back (if it fits). A rejected edit changes nothing.
+## the old block's item back (if it fits), plus sometimes its bonus_drop (data/items.json: leaves can
+## give a sapling). A rejected edit changes nothing.
+##
+## Plants (BlockLibrary.PLANTS) are placed only on soil, and pop off (into the breaker's inventory)
+## when the block under them is removed.
 
 ## Emitted after an edit is accepted and applied (delta as produced by WorldEditLog).
 signal edit_applied(delta: Dictionary)
@@ -22,6 +26,8 @@ signal edit_rejected(error: String)
 
 ## Peer id of the local player. The ENet host is always peer 1.
 const LOCAL_PLAYER_ID := 1
+## Player id recorded on edits the world makes itself (sapling growth).
+const WORLD_ID := 0
 
 var registry: ItemRegistry
 ## The local player's inventory (host: peer 1). Null on clients: the host keeps theirs.
@@ -86,17 +92,48 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 		place_item = registry.item_for_block(block_id)
 		if place_item == "" or inv.count(place_item) < 1:
 			return {"ok": false, "error": "no_item"}
+	if block_id in BlockLibrary.PLANTS and not block_at(pos + Vector3i.DOWN) in BlockLibrary.SOIL:
+		return {"ok": false, "error": "needs_soil"}
 	var old_id := block_at(pos)
 	var result := edit_log.request_edit(player_id, pos, block_id, player_pos)
 	if not result.ok:
 		return result
 	if place_item != "":
 		inv.remove(place_item, 1)
-	var drop := registry.item_for_block(old_id) if old_id != TerrainGenerator.AIR else ""
-	if drop != "":
-		inv.add(drop, 1)  # a full inventory simply loses the drop for now
+	_give_drops(inv, old_id, pos, int(result.delta.seq))
 	apply_delta(result.delta)
+	# A plant standing on this block loses its footing.
+	var above := pos + Vector3i.UP
+	var above_id := block_at(above)
+	if above_id in BlockLibrary.PLANTS and not block_id in BlockLibrary.SOIL:
+		var popped := edit_log.request_edit(player_id, above, TerrainGenerator.AIR, null)
+		if popped.ok:
+			_give_drops(inv, above_id, above, int(popped.delta.seq))
+			apply_delta(popped.delta)
 	return result
+
+
+## HOST. An edit made by the world itself (a sapling growing), not by a player: no inventory, no
+## reach check. Recorded with player id 0 and broadcast like any other edit.
+func world_edit(pos: Vector3i, block_id: int) -> Dictionary:
+	var result := edit_log.request_edit(WORLD_ID, pos, block_id, null)
+	if result.ok:
+		apply_delta(result.delta)
+	return result
+
+
+## The block's item, and its bonus_drop if the roll (repeatable: from the edit's seq and position)
+## comes up. A full inventory simply loses the drop for now.
+func _give_drops(inv: Inventory, old_id: int, pos: Vector3i, seq: int) -> void:
+	if old_id == TerrainGenerator.AIR:
+		return
+	var drop := registry.item_for_block(old_id)
+	if drop == "":
+		return
+	inv.add(drop, 1)
+	var bonus := registry.bonus_drop(drop)
+	if not bonus.is_empty() and TerrainGenerator.roll(seq, pos.x, pos.y * 7919 + pos.z) < float(bonus.chance):
+		inv.add(str(bonus.item), 1)
 
 
 ## Draws an accepted delta. Records it in the overlay first so a chunk that is loading right now

@@ -84,7 +84,7 @@ static func block_in_column(col: Dictionary, x: int, y: int, z: int) -> int:
 		return DIRT if y >= h - 3 else STONE
 	var tree: Dictionary = col.tree
 	if not tree.is_empty():
-		var part := _tree_block(tree, x, y, z)
+		var part := tree_block(tree, x, y, z)
 		if part != AIR:
 			return part
 	if col.flower and y == h + 1:
@@ -111,8 +111,9 @@ static func tree_in_cell(world_seed: int, cx: int, cz: int) -> Dictionary:
 	return {"x": tx, "z": tz, "base": height_at(world_seed, tx, tz) + 1, "height": height}
 
 
-## LOG, LEAVES or AIR for this tree at x, y, z.
-static func _tree_block(tree: Dictionary, x: int, y: int, z: int) -> int:
+## LOG, LEAVES or AIR for `tree` ({x, z, base, height}, as tree_in_cell() gives) at x, y, z. Saplings
+## that grow (SaplingGrower) use the same shape.
+static func tree_block(tree: Dictionary, x: int, y: int, z: int) -> int:
 	var dx := absi(x - int(tree.x))
 	var dz := absi(z - int(tree.z))
 	var top: int = int(tree.base) + int(tree.height) - 1  # last trunk block
@@ -134,6 +135,11 @@ static func _has_flower(world_seed: int, x: int, z: int) -> bool:
 	if patch > 0.3:
 		return r < 0.35  # a patch of wildflowers
 	return r < 0.012     # the odd one on its own
+
+
+## 0..1 from three ints, the same every time: a repeatable roll for drops and sapling growth.
+static func roll(s: int, a: int, b: int) -> float:
+	return _unit(_hash(s, a, b))
 
 
 ## A deterministic, well-mixed non-negative int from three ints (same on every PC and run). Every

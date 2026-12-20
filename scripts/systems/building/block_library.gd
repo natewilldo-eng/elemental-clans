@@ -8,6 +8,8 @@ extends RefCounted
 const PLANKS := 4
 const GLASS := 5
 const SAND := 8
+const WORKBENCH := 10
+const SAPLING := 11
 
 ## Average colour (sRGB) per block id, in id order: used for particles and anything that needs one
 ## colour for a block. Index 0 (air) has no mesh.
@@ -21,11 +23,15 @@ const COLORS := {
 	TerrainGenerator.LEAVES: Color(0.24, 0.46, 0.2),
 	SAND: Color(0.84, 0.77, 0.56),
 	TerrainGenerator.FLOWER: Color(0.9, 0.8, 0.4),
+	WORKBENCH: Color(0.6, 0.45, 0.27),
+	SAPLING: Color(0.32, 0.55, 0.25),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
 ## Small plants drawn as two crossed pictures. You walk through them; you can still break them.
-const PLANTS := [TerrainGenerator.FLOWER]
+const PLANTS := [TerrainGenerator.FLOWER, SAPLING]
+## Blocks a plant can be placed on.
+const SOIL := [TerrainGenerator.GRASS, TerrainGenerator.DIRT]
 const SHADER_PATH := "res://scripts/systems/building/block.gdshader"
 
 ## Material kinds for material().
@@ -161,6 +167,13 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.SAND)
 		TerrainGenerator.FLOWER:
 			return all.call(BlockTextures.Tile.FLOWER)
+		WORKBENCH:
+			var w: Array[int] = all.call(BlockTextures.Tile.WORKBENCH_SIDE)
+			w[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.WORKBENCH_TOP
+			w[VoxelBlockyModel.SIDE_NEGATIVE_Y] = BlockTextures.Tile.PLANKS
+			return w
+		SAPLING:
+			return all.call(BlockTextures.Tile.SAPLING)
 	return all.call(BlockTextures.Tile.STONE)
 
 

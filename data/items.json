@@ -1,5 +1,6 @@
 {
   "format_version": 1,
+  "comment": "block_id links an item to a WorldEditLog block id (BlockLibrary draws ids 0-11). bonus_drop: breaking that block may also give another item.",
   "items": {
     "grass_block":   {"name": "Grass Block",   "max_stack": 64, "block_id": 1},
     "dirt":          {"name": "Dirt",          "max_stack": 64, "block_id": 2},
@@ -7,13 +8,14 @@
     "planks":        {"name": "Planks",        "max_stack": 64, "block_id": 4},
     "glass":         {"name": "Glass",         "max_stack": 64, "block_id": 5},
     "log":           {"name": "Log",           "max_stack": 64, "block_id": 6},
-    "leaves":        {"name": "Leaves",        "max_stack": 64, "block_id": 7},
+    "leaves":        {"name": "Leaves",        "max_stack": 64, "block_id": 7, "bonus_drop": {"item": "sapling", "chance": 0.25}},
     "sand":          {"name": "Sand",          "max_stack": 64, "block_id": 8},
     "wildflower":    {"name": "Wildflower",    "max_stack": 64, "block_id": 9},
-    "stone_bricks":  {"name": "Stone Bricks",  "max_stack": 64, "block_id": 10},
-    "lantern":       {"name": "Lantern",       "max_stack": 16, "block_id": 11},
-    "cat_bed":       {"name": "Cat Bed",       "max_stack": 4,  "block_id": 12},
-    "workbench":     {"name": "Workbench",     "max_stack": 4,  "block_id": 13},
+    "workbench":     {"name": "Workbench",     "max_stack": 4,  "block_id": 10},
+    "sapling":       {"name": "Sapling",       "max_stack": 64, "block_id": 11},
+    "stone_bricks":  {"name": "Stone Bricks",  "max_stack": 64, "block_id": 12},
+    "lantern":       {"name": "Lantern",       "max_stack": 16, "block_id": 13},
+    "cat_bed":       {"name": "Cat Bed",       "max_stack": 4,  "block_id": 14},
     "stick":         {"name": "Stick",         "max_stack": 64}
   }
 }

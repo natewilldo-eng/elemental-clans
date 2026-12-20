@@ -14,8 +14,9 @@ const TILE := 32
 const VARIANTS := 3
 
 ## Rows of the atlas.
-enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP, LEAVES, SAND, FLOWER }
-const TILE_COUNT := 11
+enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP, LEAVES, SAND, FLOWER,
+	WORKBENCH_TOP, WORKBENCH_SIDE, SAPLING }
+const TILE_COUNT := 14
 
 static var _atlas: ImageTexture
 
@@ -73,6 +74,12 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_sand(img, rng)
 		Tile.FLOWER:
 			_flower(img, rng)
+		Tile.WORKBENCH_TOP:
+			_workbench_top(img, rng)
+		Tile.WORKBENCH_SIDE:
+			_workbench_side(img, rng)
+		Tile.SAPLING:
+			_sapling(img, rng)
 	return img
 
 
@@ -261,6 +268,68 @@ static func _flower(img: Image, rng: RandomNumberGenerator) -> void:
 				if absi(dx) + absi(dy) <= 2 and not (absi(dx) == 2 and dy != 0) and not (absi(dy) == 2 and dx != 0):
 					img.set_pixel(sx + dx, head_y + dy, petal.darkened(0.12) if absi(dx) + absi(dy) == 2 else petal)
 		img.set_pixel(sx, head_y, Color(0.98, 0.78, 0.22))  # centre
+
+
+## Planks with a dark frame and a few worn tool marks across the middle.
+static func _workbench_top(img: Image, rng: RandomNumberGenerator) -> void:
+	_planks(img, rng)
+	var frame := Color(0.34, 0.23, 0.13)
+	for i in range(TILE):
+		for t in range(2):
+			img.set_pixel(i, t, frame)
+			img.set_pixel(i, TILE - 1 - t, frame)
+			img.set_pixel(t, i, frame)
+			img.set_pixel(TILE - 1 - t, i, frame)
+	for i in range(5):  # scratches and saw cuts
+		var y := rng.randi_range(6, TILE - 7)
+		var x0 := rng.randi_range(5, 14)
+		for x in range(x0, x0 + rng.randi_range(5, 12)):
+			img.set_pixel(x, y, img.get_pixel(x, y).darkened(0.25))
+	# A little hammer: a dark head and a lighter handle.
+	for x in range(19, 25):
+		img.set_pixel(x, 9, Color(0.3, 0.3, 0.32))
+		img.set_pixel(x, 10, Color(0.3, 0.3, 0.32))
+	for y in range(11, 20):
+		img.set_pixel(21, y, Color(0.62, 0.45, 0.25))
+
+
+## Planks with a thick top edge and dark gaps between two legs.
+static func _workbench_side(img: Image, rng: RandomNumberGenerator) -> void:
+	_planks(img, rng)
+	var edge := Color(0.42, 0.29, 0.16)
+	var gap := Color(0.16, 0.11, 0.07)
+	for x in range(TILE):
+		for y in range(5):
+			img.set_pixel(x, y, edge if y < 4 else edge.darkened(0.3))
+	for y in range(12, TILE):
+		for x in range(6, TILE - 6):
+			img.set_pixel(x, y, gap.lightened(rng.randf_range(0.0, 0.05)))
+	for x in range(6, TILE - 6):  # a shelf between the legs
+		img.set_pixel(x, 20, edge)
+		img.set_pixel(x, 21, edge.darkened(0.2))
+
+
+## A young tree on a transparent background: a thin stem with a few clumps of leaves.
+static func _sapling(img: Image, rng: RandomNumberGenerator) -> void:
+	img.fill(Color(0, 0, 0, 0))
+	var stem := Color(0.4, 0.29, 0.17)
+	var cx := 16  # middle of the tile
+	for y in range(10, TILE):
+		img.set_pixel(cx, y, stem)
+		if y > 24:
+			img.set_pixel(cx - 1, y, stem.darkened(0.15))
+	for x in range(cx - 4, cx):  # two small branches
+		img.set_pixel(x, 18 - floori((cx - x) / 2.0), stem)
+	for x in range(cx + 1, cx + 5):
+		img.set_pixel(x, 14 - floori((x - cx) / 2.0), stem)
+	var leaf := Color(0.3, 0.56, 0.24)
+	for clump: Vector2i in [Vector2i(cx, 8), Vector2i(cx - 5, 14), Vector2i(cx + 5, 10), Vector2i(cx - 2, 4), Vector2i(cx + 3, 5)]:
+		for dy in range(-3, 4):
+			for dx in range(-3, 4):
+				if dx * dx + dy * dy <= 7 and rng.randf() < 0.85:
+					var p := clump + Vector2i(dx, dy)
+					if p.x >= 0 and p.x < TILE and p.y >= 0 and p.y < TILE:
+						img.set_pixelv(p, leaf.darkened(rng.randf_range(0.0, 0.25)) if dy > 0 else leaf.lightened(rng.randf_range(0.0, 0.15)))
 
 
 # --- Helpers ----------------------------------------------------------------------------------

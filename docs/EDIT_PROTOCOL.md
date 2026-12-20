@@ -13,7 +13,7 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | Direction | RPC | Payload | Notes |
 |-----------|-----|---------|-------|
 | C -> H | `req_edit` | x, y, z, block_id | Host takes the player id from `multiplayer.get_remote_sender_id()`. Never trust an id in the payload. Pass the player's server-side position as `player_pos` to enforce reach. |
-| H -> all | `edit_delta` | delta dict from `request_edit()` | Includes the host's own edits. |
+| H -> all | `edit_delta` | delta dict from `request_edit()` | Includes the host's own edits, and edits the world makes itself (saplings growing into trees: `by` is 0). |
 | H -> C | `edit_rejected` | error string | Client plays a "nope" sound / reverts any predicted block. Phase 1 has no prediction: wait for the echo. |
 | H -> C | `inventory_sync` | Inventory.to_dict() | The host keeps every player's inventory; it sends the owner a copy after each change (and on join, with the starter kit). Clients only display it. |
 | C -> H | `hello` | protocol_version, display_name | Host rejects mismatched protocol versions with a readable message. The protocol version also covers the terrain: `TERRAIN_VERSION` must equal `TerrainGenerator.VERSION` (tested), so players on different terrain are refused. A peer that sends no `hello` within 10 s is disconnected. |
@@ -25,6 +25,8 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | C -> H | `request_hour` | (none) | DayNight: sent once the client's world is ready. The host answers with `sync_hour` and then re-sends it every `sync_seconds` (data/day_night.json). |
 | H -> C | `sync_hour` | hour (0-24) | DayNight: the host's time of day. The client takes it and keeps running its own clock between syncs. |
 | owner -> all | `landing_effect` | strength (0-1) | Player node RPC (unreliable): dust and a thud where a player made a soft landing. Cosmetic only. |
+| C -> H | `req_craft` | recipe_id | CraftSync: the host crafts from its copy of that player's inventory (data/recipes.json). Workbench recipes need a workbench block within 4 blocks of where the host sees the player. At most 10 per second. The changed inventory follows as `inventory_sync`. |
+| H -> C | `craft_result` | recipe_id, error | "" when the craft worked, else a Crafter error code (missing_items, missing_station, no_space, ...). Only to the player who asked. |
 
 ## Join sequence (late join)
 0. Client loads the world scene while connecting (before `welcome`), so its PlayerSpawner exists when

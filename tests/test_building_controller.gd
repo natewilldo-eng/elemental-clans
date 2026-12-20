@@ -64,9 +64,9 @@ func test_rejected_edits_change_nothing() -> void:
 	var far := c.request_edit(air, TerrainGenerator.STONE, Vector3(air) + Vector3(50, 0, 0))
 	assert_eq(far.error, "out_of_reach")
 	# Ids the mesher cannot draw are refused even if an item maps to them.
-	# ("stone_bricks" is block 10, not drawn yet: the player holds one, so only the library check
+	# ("stone_bricks" is block 12, not drawn yet: the player holds one, so only the library check
 	# can refuse it.)
-	assert_eq(c.request_edit(air, 10).error, "invalid_block")
+	assert_eq(c.request_edit(air, 12).error, "invalid_block")
 	assert_eq(c.inventory.count("stone"), 5)
 	assert_eq(c.inventory.count("stone_bricks"), 1)
 	assert_eq(c.edit_log.edit_count(), 0)

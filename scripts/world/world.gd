@@ -18,6 +18,10 @@ var inventory: Inventory
 var building: BuildingController
 var spawner: PlayerSpawner
 var edit_sync: EditSync
+## Crafting requests and answers (the host does every craft).
+var craft_sync: CraftSync
+## Host only: grows planted saplings into trees.
+var grower: SaplingGrower
 ## Host of an online game only: saves the world (WorldSaver).
 var saver: WorldSaver
 ## Day/night cycle; the host's clock is the one every peer follows.
@@ -52,6 +56,10 @@ func _ready() -> void:
 	edit_sync.player_for = func(id: int) -> Node3D: return players.get_node_or_null(str(id))
 	edit_sync.new_inventory = _starter_inventory
 	add_child(edit_sync)
+	craft_sync = CraftSync.new()
+	craft_sync.name = "CraftSync"
+	craft_sync.player_for = edit_sync.player_for
+	add_child(craft_sync)
 
 	if multiplayer.is_server():
 		_start(world_seed)
@@ -105,6 +113,12 @@ func _start(p_seed: int) -> void:
 	edit_sync.attach(building)
 	if edit_sync.is_host:
 		_start_terrain()
+	craft_sync.attach(building, Crafter.load_file(registry), 1 if edit_sync.is_host else 0)
+	if edit_sync.is_host:
+		grower = SaplingGrower.new()
+		grower.name = "SaplingGrower"
+		grower.setup(building)  # after the save is loaded: saplings in it start growing again
+		add_child(grower)
 
 	day_night = DayNight.new()
 	day_night.name = "DayNight"  # same path on every peer: its RPCs depend on it
@@ -121,6 +135,7 @@ func _start(p_seed: int) -> void:
 	if OS.is_debug_build():
 		console.add_command("dropnext", _debug_drop_next)
 		console.add_command("drop", _debug_drop)
+		console.add_command("grow", _debug_grow)
 	add_child(console)
 
 	# Only a hosted game saves. Opening world.tscn straight from the editor never overwrites a world.
@@ -178,6 +193,10 @@ func _setup_local_player() -> void:
 	# Clients show the copy of their inventory the host keeps sending.
 	hotbar.setup(interactor, inventory if multiplayer.is_server() else edit_sync.local_inventory, registry)
 	add_child(hotbar)
+	var crafting := CraftingPanel.new()
+	crafting.name = "CraftingPanel"
+	crafting.setup(craft_sync, inventory if multiplayer.is_server() else edit_sync.local_inventory, p)
+	add_child(crafting)
 
 
 ## Client: a message in the middle of the screen until the host answers.
@@ -220,6 +239,14 @@ func _debug_time(args: PackedStringArray) -> String:
 			return Strings.t("debug.time_usage")
 		day_night.set_hour(args[0].to_float())
 	return Strings.t("debug.time", {"time": DayNight.format_hour(day_night.clock.hour)})
+
+
+## /grow (host, debug builds): every planted sapling grows into a tree now.
+func _debug_grow() -> String:
+	if grower == null:
+		return Strings.t("debug.host_only")
+	var count := grower.grow_all()
+	return Strings.t("debug.grow", {"count": count, "waiting": grower.waiting.size()})
 
 
 ## /drop [blocks]: lifts your player up (default 20 blocks) to try a soft landing. Every player

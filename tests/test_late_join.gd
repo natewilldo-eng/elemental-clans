@@ -95,7 +95,10 @@ func test_large_world_spans_several_packets() -> void:
 	_setup_host()
 	_host_edits(EditSync.SNAPSHOT_EDITS_PER_PACKET + 10)
 	var c := _join(2)
-	assert_eq(c.building.edit_log.edit_count(), EditSync.SNAPSHOT_EDITS_PER_PACKET + 10)
+	# Digging grass also pops the flowers on it: more edits than digs.
+	var count: int = host_sync.building.edit_log.edit_count()
+	assert_true(count > EditSync.SNAPSHOT_EDITS_PER_PACKET, "needs more than one packet")
+	assert_eq(c.building.edit_log.edit_count(), count)
 	assert_eq(_hash(c), _hash(host_sync))
 	_cleanup()
 
