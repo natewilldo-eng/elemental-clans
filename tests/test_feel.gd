@@ -157,3 +157,27 @@ func test_sounds_are_made_in_code_and_differ_by_material() -> void:
 	assert_true(stone.data != glass.data)
 	assert_eq(BlockSfx.stream("break", TerrainGenerator.STONE), stone, "generated once, then cached")
 	assert_eq(BlockSfx.stream("break", TerrainGenerator.GRASS).data, BlockSfx.stream("break", TerrainGenerator.DIRT).data, "grass and dirt share the soft-earth sound")
+
+
+func test_double_tapping_w_sprints_until_it_is_let_go() -> void:
+	var p := PC.new()
+	p.forward_pressed(10000)
+	assert_false(p.tap_sprint, "one press walks")
+	p.forward_pressed(10000 + PC.DOUBLE_TAP_MSEC - 50)
+	assert_true(p.tap_sprint, "a quick second tap sprints")
+	p.forward_released()
+	assert_false(p.tap_sprint, "letting go of W ends it")
+	p.forward_pressed(20000)
+	p.forward_pressed(20000 + PC.DOUBLE_TAP_MSEC + 100)
+	assert_false(p.tap_sprint, "a slow second tap does not")
+	p.forward_pressed(20000 + PC.DOUBLE_TAP_MSEC + 300)
+	assert_true(p.tap_sprint, "but a quick third one does")
+	assert_eq(PC.move_speed(true, false), PC.SPRINT_SPEED, "the same sprint as the sprint key")
+	p.free()
+
+
+func test_a_jump_clears_one_block_but_not_two() -> void:
+	var g: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+	var top := PC.JUMP_VELOCITY * PC.JUMP_VELOCITY / (2.0 * g)
+	assert_true(top > 1.3, "over one block with room to spare (%.2f m)" % top)
+	assert_true(top < 1.9, "never over a wall of two (%.2f m)" % top)

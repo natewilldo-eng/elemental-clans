@@ -115,7 +115,7 @@ func _solid(p: Vector3i) -> bool:
 
 
 ## Every place a player can stand (feet cell) that can be reached from `start` with steps of at most
-## one block up (a comfortable climb: the real jump is about two) and drops of any height, staying
+## one block up (a comfortable climb: the real jump is about one and a half) and drops of any height, staying
 ## within `box`.
 func _reachable(start: Vector3i, box: AABB) -> Dictionary:
 	var seen := {start: true}

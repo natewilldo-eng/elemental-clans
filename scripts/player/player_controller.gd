@@ -1,6 +1,7 @@
 class_name PlayerController
 extends CharacterBody3D
-## First-person player: WASD to move, Shift to sprint, mouse to look, Space to jump, Esc to free the
+## First-person player: WASD to move, Shift (or W tapped twice quickly) to sprint, mouse to look, Space
+## to jump, Esc to free the
 ## mouse (click to capture it again).
 ##
 ## Holding the Breeze Fan (Air), hold Space while falling to glide: a slow, gentle descent that
@@ -26,7 +27,8 @@ extends CharacterBody3D
 
 const WALK_SPEED := 5.0
 const SPRINT_SPEED := 8.0
-const JUMP_VELOCITY := 6.5
+## About 1.5 m at the top: over one block, never two (walls of two keep things out; S3-13).
+const JUMP_VELOCITY := 5.4
 ## Landing faster than this (about a 6-block drop) is a "big fall" with a soft landing.
 const SOFT_LANDING_SPEED := 11.0
 ## Landing speed at which the soft landing is strongest (about a 25-block drop).
@@ -35,6 +37,8 @@ const HARD_LANDING_SPEED := 22.0
 const STAGGER_SPEED_SCALE := 0.35
 const CAMERA_FOV := 80.0
 const SPRINT_FOV := 86.0
+## A second W press within this many milliseconds of the first starts a sprint until W is let go.
+const DOUBLE_TAP_MSEC := 300
 const MOUSE_SENSITIVITY := 0.0025
 ## Gliding: the fastest fall (m/s) and the speed over the ground.
 const GLIDE_FALL_SPEED := 2.5
@@ -85,6 +89,9 @@ var updraft_on := false
 var updraft_left := 0.0
 ## True after an updraft ends in the air, until the player is on the ground again.
 var floating_down := false
+## True while sprinting from a double tap of W (until W is let go).
+var tap_sprint := false
+var _last_forward_press := -100000
 ## True while lying in a bed (lie_down() / stand_up()).
 var sleeping := false
 
@@ -152,6 +159,17 @@ func set_updraft(seconds: float) -> void:
 		updraft_left = 0.0
 
 
+## W (move_forward) went down at `now_msec`: a second press soon after the first starts a sprint.
+func forward_pressed(now_msec: int) -> void:
+	tap_sprint = now_msec - _last_forward_press <= DOUBLE_TAP_MSEC
+	_last_forward_press = now_msec
+
+
+## W was let go: a double-tap sprint ends.
+func forward_released() -> void:
+	tap_sprint = false
+
+
 ## Ground speed for the given state.
 static func move_speed(sprinting: bool, staggering: bool) -> float:
 	var speed := SPRINT_SPEED if sprinting else WALK_SPEED
@@ -204,6 +222,8 @@ func _become_remote() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("move_forward") and not event.is_echo() and get_viewport().gui_get_focus_owner() == null:
+		forward_pressed(Time.get_ticks_msec())
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		rotate_y(-event.relative.x * MOUSE_SENSITIVITY)
 		head.rotation.x = clampf(head.rotation.x - event.relative.y * MOUSE_SENSITIVITY, -PI / 2 + 0.01, PI / 2 - 0.01)
@@ -267,8 +287,10 @@ func _physics_process(delta: float) -> void:
 
 	var input := Vector2.ZERO if typing else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var dir := (transform.basis * Vector3(input.x, 0.0, input.y)).normalized()
+	if tap_sprint and (typing or not Input.is_action_pressed("move_forward")):
+		forward_released()
 	# Sprint only forwards-ish, like most first-person games.
-	var sprinting := not typing and Input.is_action_pressed("sprint") and input.y < -0.1
+	var sprinting := not typing and (Input.is_action_pressed("sprint") or tap_sprint) and input.y < -0.1
 	stagger = maxf(stagger - delta, 0.0)
 	var speed := move_speed(sprinting, stagger > 0.0)
 	var glide := should_glide(is_on_floor(), velocity.y, not typing and Input.is_action_pressed("jump"),
