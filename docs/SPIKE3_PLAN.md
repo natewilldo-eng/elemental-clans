@@ -157,7 +157,8 @@ the time of day just as they left them.
 Memory stones now hold real Bible verses (decided 2026-12-20), replacing the original line at the
 watchtower.
 - **Verse library** in `data/verses/*.json`: reference, exact text, translation and level. The
-  translation is the World English Bible (public domain; decided 2026-12-20), and
+  translation is the World English Bible, British Edition (WEBBE: public domain, says "the LORD"
+  where the WEB says "Yahweh"; decided 2026-12-20), and
   its source and license go in `ASSETS.md` first.
 - **Levels:** level 1 is a short verse with two or three blanks; level 2 a full verse with more
   blanks; level 3 a longer passage. The stone shows the reference and its level before you start.
@@ -218,14 +219,16 @@ An optional parent setting, off by default and protected by a parent PIN, sets a
 (for example one hour). When it runs out the game saves, then shows a gentle "time for a break" screen
 that stays until the break is over or a parent enters the PIN. A second step can follow: a real-world
 task set by the parent (for example "tidy your room"), which the parent approves with the PIN before
-play goes on. The PIN and settings stay on that computer only; nothing is sent anywhere. The sandbox
+play goes on. When the parent approves the task, it also unlocks a special cosmetic in the game, one
+only earned this way (for example a lantern colour, a pet collar or a scarf; decided 2026-12-20). The PIN and settings stay on that computer only; nothing is sent anywhere. The sandbox
 works exactly as before when it is off.
 **Done when:** with a limit set, play stops for a break at the limit and resumes after the break or
-with the PIN; a set task needs the parent's approval; off by default; tests cover the timer and the
+with the PIN; a set task needs the parent's approval and grants its reward once per approval; off by default; tests cover the timer and the
 PIN check. (Requested 2026-12-20.)
 
 ## Open questions
-- **Translation:** decided 2026-12-20: the **World English Bible** (public domain). NIV and NLT were
+- **Translation:** decided 2026-12-20: the **World English Bible, British Edition** (WEBBE, public
+  domain), chosen for "the LORD" over the WEB's "Yahweh". NIV and NLT were
   considered but are copyrighted; the verse text lives in `data/verses/` so another translation
   could replace it later if permission were obtained.
 - **Which verses:** a starter list will be proposed for review before S3-10 is built.
