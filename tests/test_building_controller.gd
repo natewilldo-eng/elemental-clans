@@ -95,3 +95,10 @@ func test_library_draws_every_hotbar_block() -> void:
 	var ids := BlockLibrary.block_ids()
 	for item in BlockInteractor.HOTBAR_ITEMS:
 		assert_true(registry.block_id(item) in ids, item)
+
+
+func test_mouse_wheel_steps_through_the_hotbar_and_wraps() -> void:
+	var n := BlockInteractor.HOTBAR_ITEMS.size()
+	assert_eq(BlockInteractor.scrolled(0, 1, n), 1, "wheel down: next slot")
+	assert_eq(BlockInteractor.scrolled(0, -1, n), n - 1, "wheel up from the first slot: the last")
+	assert_eq(BlockInteractor.scrolled(n - 1, 1, n), 0, "wheel down from the last slot: the first")

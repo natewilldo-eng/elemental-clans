@@ -2,8 +2,9 @@ class_name BlockInteractor
 extends Node3D
 ## Player-side block input: aims at the block under the crosshair (reach REACH blocks), outlines it,
 ## breaks it with left click and places the selected hotbar block with right click. Keys 1-9 pick
-## the hotbar slot. Every change goes through BuildingController.request_edit(); this node never
-## touches voxels itself.
+## the hotbar slot, and the mouse wheel steps through the slots (wrapping round at each end).
+## Every change goes through BuildingController.request_edit(); this node never touches voxels
+## itself.
 
 ## Emitted when the selected hotbar slot changes.
 signal selection_changed(index: int)
@@ -73,6 +74,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if slot >= 0 and slot < HOTBAR_ITEMS.size():
 			select(slot)
 			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
+			and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		select(scrolled(selected, -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1, HOTBAR_ITEMS.size()))
+		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and has_target:
 		if event.button_index == MOUSE_BUTTON_LEFT:
@@ -87,6 +92,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func select(index: int) -> void:
 	selected = clampi(index, 0, HOTBAR_ITEMS.size() - 1)
 	selection_changed.emit(selected)
+
+
+## The slot `steps` away from `index` in a hotbar of `count` slots, wrapping round (wheel down = +1).
+static func scrolled(index: int, steps: int, count: int) -> int:
+	return posmod(index + steps, count)
 
 
 ## Places the selected block in front of the targeted face, unless it would trap the player.
