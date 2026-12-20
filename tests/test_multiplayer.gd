@@ -5,18 +5,51 @@ extends "res://tests/base_test.gd"
 
 const MM := preload("res://scripts/autoload/multiplayer_manager.gd")
 const Menu := preload("res://scripts/ui/main_menu.gd")
+const ID_A := "a1b2c3d4e5f60718"
+const ID_B := "ffeeddccbbaa9988"
 
 
 func test_hello_accepts_only_the_same_protocol_version() -> void:
-	assert_eq(MM.check_hello(MM.PROTOCOL_VERSION), {})
+	assert_eq(MM.check_hello(MM.PROTOCOL_VERSION, ID_A, []), {})
 	for bad in [MM.PROTOCOL_VERSION + 1, 0, -1, "1", null, 1.5, [1]]:
-		var r := MM.check_hello(bad)
+		var r := MM.check_hello(bad, ID_A, [])
 		assert_eq(r.get("key"), "net.version_mismatch", "refuses %s" % str(bad))
 		assert_eq(r.params.host, str(MM.PROTOCOL_VERSION))
 
 
+func test_hello_needs_a_player_id_not_already_in_the_game() -> void:
+	for bad in [null, "", "short", 12345678, "has space in it", "x".repeat(65), "caf\u00e9-caf\u00e9-caf\u00e9"]:
+		assert_eq(MM.check_hello(MM.PROTOCOL_VERSION, bad, []).get("key"), "net.bad_player_id", "refuses %s" % str(bad))
+	assert_eq(MM.check_hello(MM.PROTOCOL_VERSION, ID_A, [ID_B]), {}, "a different player is fine")
+	assert_eq(MM.check_hello(MM.PROTOCOL_VERSION, ID_A, [ID_B, ID_A]).get("key"), "net.same_player",
+		"the same copy of the game cannot join twice")
+	# A version mismatch is reported first, so an older game gets the readable version message.
+	assert_eq(MM.check_hello(MM.PROTOCOL_VERSION + 1, null, []).get("key"), "net.version_mismatch")
+	for key in ["net.bad_player_id", "net.same_player"]:
+		assert_true(Strings.has(key), key)
+
+
+func test_player_id_is_made_once_and_kept() -> void:
+	var old_path := GameSettings.path
+	var old_override := GameSettings.override_id
+	GameSettings.path = "user://test_settings_player_id.cfg"
+	GameSettings.override_id = ""
+	DirAccess.remove_absolute(GameSettings.path)
+	var first := GameSettings.local_player_id()
+	assert_true(GameSettings.is_valid_id(first), first)
+	assert_eq(GameSettings.local_player_id(), first, "the same ID every time")
+	assert_true(GameSettings.new_id() != first, "a new ID is random")
+	GameSettings.override_id = ID_B
+	assert_eq(GameSettings.local_player_id(), ID_B, "--player-id wins")
+	GameSettings.override_id = "bad id"
+	assert_eq(GameSettings.local_player_id(), first, "an unusable override is ignored")
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = old_path
+	GameSettings.override_id = old_override
+
+
 func test_refusal_message_is_readable() -> void:
-	var r := MM.check_hello(99)
+	var r := MM.check_hello(99, ID_A, [])
 	var text := Strings.t(r.key, r.params)
 	assert_true(text.contains("99") and text.contains(str(MM.PROTOCOL_VERSION)), text)
 	assert_false(text.contains("{"), "every placeholder filled: " + text)

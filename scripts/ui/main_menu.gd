@@ -10,6 +10,8 @@ extends Control
 ##   --name=NAME       display name
 ##   --world=NAME      save file to use (user://worlds/NAME.json; default "world")
 ##   --continue        continue the saved world straight away
+##   --player-id=ID    play as this player ID instead of the saved one (two copies on one PC
+##                     share the saved ID, and a host refuses the same player twice)
 
 var _name_edit: LineEdit
 var _address_edit: LineEdit
@@ -26,6 +28,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--world="):
 			MultiplayerManager.world_name = a.trim_prefix("--world=")
+		elif a.begins_with("--player-id="):
+			GameSettings.override_id = a.trim_prefix("--player-id=")
 	_build()
 	_message.text = MultiplayerManager.menu_message
 	MultiplayerManager.menu_message = ""

@@ -12,7 +12,10 @@ extends Node
 ##
 ## Claiming: give the cat a treat (catnip) and it becomes that player's cat, for good: treats from
 ## anyone else are enjoyed but change nothing. It follows its owner whenever they are in the world,
-## and remembers them in the save (by player name).
+## and remembers them in the save by player ID (MultiplayerManager.players[..].id), so a player
+## with the same name cannot take it, and renaming yourself keeps it. The name is kept too, for showing
+## whose cat it is. A Spike 2 save knows only the name: the first player to join with that name
+## becomes the owner (see adopt_owner).
 ##
 ## Home: the cat bed placed most recently (data: block BlockLibrary.CAT_BED), else the spawn meadow.
 ## Saved with the world (WorldSaver `pets`): the state machine's dictionary plus pos, sitting and
@@ -55,6 +58,8 @@ var state := "following"
 var sitting := false
 ## Replicated: the name of the player whose cat it is, or "" (nobody's yet).
 var owner_name := ""
+## HOST. The player ID of its owner, or "" (nobody's, or a Spike 2 claim known only by name).
+var owner_id := ""
 
 var _pose_left := 0.0
 var _pending: Array = []  # [method, args] that arrived before setup()
@@ -76,6 +81,7 @@ func setup(p_building: BuildingController, p_spawn_home: Vector3, terrain: Voxel
 		brain = PetBrain.new(machine)
 		brain.sitting = bool(saved.get("sitting", false))
 		owner_name = str(saved.get("owner", "")).left(MAX_OWNER_NAME)
+		owner_id = str(saved.get("owner_id", ""))
 		brain.home = find_home()
 		brain.event.connect(_on_brain_event)
 		cat.landed.connect(func(h: float) -> void: brain.on_landed(h))
@@ -85,7 +91,10 @@ func setup(p_building: BuildingController, p_spawn_home: Vector3, terrain: Voxel
 		building.edit_applied.connect(_on_edit)
 		var mm := get_node_or_null("/root/MultiplayerManager")
 		if mm != null:
-			mm.peer_joined.connect(func(id: int, _n: String) -> void: _send_state(id))
+			mm.peer_joined.connect(func(id: int, _n: String) -> void:
+				adopt_owner(id)
+				_send_state(id))
+		adopt_owner(BuildingController.LOCAL_PLAYER_ID)  # the host is in the world from the start
 		_sync_state()
 	for p: Array in _pending:
 		callv(p[0], p[1])
@@ -135,13 +144,29 @@ func request_interact(held_item: String = "") -> void:
 
 ## HOST. The peer the cat follows now: its owner if they are in the world, else leader_id.
 func leader_peer() -> int:
-	if owner_name != "":
-		var mm := get_node_or_null("/root/MultiplayerManager")
-		if mm != null:
-			for id: int in mm.players:
-				if str(mm.players[id].get("name", "")) == owner_name:
-					return id
+	var mm := get_node_or_null("/root/MultiplayerManager")
+	if mm != null and owner_id != "":
+		var peer: int = mm.peer_with_id(owner_id)
+		if peer != 0:
+			return peer
 	return leader_id
+
+
+## HOST. `peer` joined (or the world started with them in it). If they own the cat, their current name
+## is shown from now on. If the cat was claimed in Spike 2 (a name, no ID) and their name matches, it
+## becomes theirs by ID. Returns true if anything changed.
+func adopt_owner(peer: int) -> bool:
+	var p_id := _player_id(peer)
+	if p_id == "" or brain == null:
+		return false
+	var n := _player_name(peer)
+	if owner_id == "" and owner_name != "" and n == owner_name:
+		owner_id = p_id
+	elif owner_id != p_id or n == owner_name:
+		return false
+	owner_name = n
+	_sync_state(true)
+	return true
 
 
 ## HOST. `sender` pressed E on the cat, holding `item` ("" or a TREATS item). Returns what happened
@@ -174,9 +199,10 @@ func _give_treat(sender: int, item: String) -> String:
 		return "no_item"
 	var who := _player_name(sender)
 	var what := "treat"
-	if owner_name == "":
+	if owner_name == "" and owner_id == "":
 		what = "claimed"
 		owner_name = who
+		owner_id = _player_id(sender)
 		leader_id = sender
 	brain.machine.heal(PetBrain.COMFORT_HEAL)
 	_sync_state(true)
@@ -205,7 +231,7 @@ static func bed_spot(pos: Vector3i) -> Vector3:
 	return Vector3(pos) + Vector3(0.5, 0.3, 0.5)
 
 
-## HOST. What the save keeps: [the state machine's dictionary + pos + sitting + owner].
+## HOST. What the save keeps: [the state machine's dictionary + pos + sitting + owner + owner_id].
 func to_save() -> Array:
 	if brain == null:
 		return []
@@ -214,6 +240,7 @@ func to_save() -> Array:
 	d["pos"] = [p.x, p.y, p.z]
 	d["sitting"] = brain.sitting
 	d["owner"] = owner_name
+	d["owner_id"] = owner_id
 	return [d]
 
 
@@ -311,6 +338,15 @@ func _on_edit(delta: Dictionary) -> void:
 		brain.home = bed_spot(pos)  # the newest bed is home
 	elif brain.home == bed_spot(pos):
 		brain.home = find_home()  # its bed is gone: the next one, or the meadow
+
+
+## A player's ID as MultiplayerManager knows it, or "" (in tests: none unless set).
+func _player_id(id: int) -> String:
+	var mm := get_node_or_null("/root/MultiplayerManager")
+	if mm != null and mm.players.has(id):
+		var v: Variant = mm.players[id].get("id", "")
+		return v if GameSettings.is_valid_id(v) else ""
+	return ""
 
 
 ## A player's name as MultiplayerManager knows it, or "" (in tests: none).

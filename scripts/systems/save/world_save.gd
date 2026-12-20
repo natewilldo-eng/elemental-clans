@@ -15,7 +15,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 3
+const FORMAT_VERSION := 4
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -51,7 +51,15 @@ static func migrate(env: Dictionary) -> Dictionary:
 		# v2 -> v3: structure state (S2-5). Older worlds had no structures, so nothing was opened.
 		data["structures"] = {"opened_chests": []}
 		data["format_version"] = 3
-	# if v < 4: ...future migration steps go here, in order...
+	if v < 4:
+		# v3 -> v4: pets are owned by player ID (S3-0). Older saves knew only the owner's name; "" means
+		# "not known yet", and the first player to join with that name becomes the owner (PetSync).
+		if data.get("pets") is Array:
+			for p: Variant in data["pets"]:
+				if p is Dictionary and not (p as Dictionary).has("owner_id"):
+					p["owner_id"] = ""
+		data["format_version"] = 4
+	# if v < 5: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 

@@ -243,12 +243,12 @@ func test_joining_players_and_saves_see_emptied_chests() -> void:
 	c.free()
 	# Saves: the envelope carries them; v2 saves migrate to none opened.
 	var env := WorldSaver.make_envelope(WorldEditLog.new(SEED), null, ["watchtower/chest"])
-	assert_eq(env.format_version, 3)
+	assert_eq(env.format_version, WorldSave.FORMAT_VERSION)
 	assert_eq(WorldSaver.opened_chests_from(env), ["watchtower/chest"])
 	var old := {"format_version": 2, "terrain_version": 3, "world": {}, "pets": []}
 	var m := WorldSave.migrate(old)
 	assert_true(m.ok)
-	assert_eq(m.envelope.format_version, 3)
+	assert_eq(m.envelope.format_version, WorldSave.FORMAT_VERSION)
 	assert_eq(WorldSaver.opened_chests_from(m.envelope), [])
 	assert_eq(WorldSaver.opened_chests_from({"structures": {"opened_chests": [1, "a"]}}), ["a"])
 	assert_eq(WorldSaver.opened_chests_from({"structures": 7}), [])

@@ -5,6 +5,8 @@ extends "res://tests/base_test.gd"
 
 const SEED := 12345
 const HOME := Vector3(0.5, 30, 0.5)
+const GUEST_ID := "guest-0000-0001"
+const OTHER_ID := "other-0000-0002"
 
 
 func _brain() -> PetBrain:
@@ -189,13 +191,14 @@ func _host_pet(guest_at: Vector3, saved: Dictionary = {}) -> Dictionary:
 	var sent: Array = []
 	s.transport = func(peer: int, method: StringName, args: Array) -> void: sent.append([peer, method, args])
 	var mm := host.get_node("/root/MultiplayerManager")
-	mm.players[2] = {"name": "Guest"}
+	mm.players[2] = {"name": "Guest", "id": GUEST_ID}
 	s.setup(c, HOME, null, 1, saved)
 	return {"c": c, "s": s, "body": body, "mm": mm, "sent": sent}
 
 
 func _free_host_pet(h: Dictionary) -> void:
 	h.mm.players.erase(2)
+	h.mm.players.erase(3)
 	h.s.free()
 	h.body.free()
 	h.c.free()
@@ -357,7 +360,7 @@ func test_catnip_claims_the_cat() -> void:
 	assert_eq(s.leader_peer(), 2)
 	h.mm.players.erase(2)
 	assert_eq(s.leader_peer(), 7, "owner away: whoever looked after it last")
-	h.mm.players[2] = {"name": "Guest"}
+	h.mm.players[2] = {"name": "Guest", "id": GUEST_ID}
 	_free_host_pet(h)
 
 
@@ -384,3 +387,89 @@ func test_catnip_comes_from_wildflowers() -> void:
 		Strings.t("ui.interact.treat_pet", {"name": "Biscuit"}) + "\n" + Strings.t("ui.interact.owned_pet", {"player": "Guest"}))
 	assert_eq(InteractPrompt.cat_prompt_text("following", false, "Biscuit", "", "dirt"),
 		Strings.t("ui.interact.stay_pet", {"name": "Biscuit"}), "only a treat changes what E does")
+
+
+# --- Ownership by player ID (S3-0) ------------------------------------------------------------
+
+func _claim_as_guest(h: Dictionary) -> void:
+	h.body.global_position = h.s.cat.global_position + Vector3(1, -0.5, 0)
+	var inv := Inventory.new(h.c.registry)
+	inv.add("catnip", 1)
+	h.c.inventories[2] = inv
+	assert_eq(h.s.handle_interact(2, "catnip"), "claimed")
+
+
+func test_claim_records_the_player_id() -> void:
+	var h := _host_pet(Vector3(0, 30, 0))
+	_claim_as_guest(h)
+	assert_eq(h.s.owner_id, GUEST_ID)
+	assert_eq(h.s.owner_name, "Guest")
+	assert_eq(h.s.to_save()[0].owner_id, GUEST_ID, "saved with the world")
+	_free_host_pet(h)
+
+
+func test_same_name_is_not_the_owner() -> void:
+	var h := _host_pet(Vector3(0, 30, 0))
+	_claim_as_guest(h)
+	h.mm.players.erase(2)
+	h.mm.players[3] = {"name": "Guest", "id": OTHER_ID}
+	h.s.leader_id = 7
+	assert_false(h.s.adopt_owner(3), "a namesake takes nothing")
+	assert_eq(h.s.owner_id, GUEST_ID)
+	assert_eq(h.s.leader_peer(), 7, "it does not follow the namesake as its owner")
+	h.mm.players[2] = {"name": "Guest", "id": GUEST_ID}
+	assert_eq(h.s.leader_peer(), 2, "only the real owner")
+	_free_host_pet(h)
+
+
+func test_renamed_owner_keeps_the_cat() -> void:
+	var h := _host_pet(Vector3(0, 30, 0))
+	_claim_as_guest(h)
+	h.mm.players[2] = {"name": "Gus", "id": GUEST_ID}  # rejoined under a new name
+	h.sent.clear()
+	assert_true(h.s.adopt_owner(2))
+	assert_eq(h.s.owner_name, "Gus", "shown under the new name")
+	assert_eq(h.s.leader_peer(), 2)
+	assert_true(h.sent.has([2, &"pet_state", [h.s.state, h.s.sitting, "Gus"]]), "everyone sees the new name")
+	assert_false(h.s.adopt_owner(2), "nothing more to change")
+	_free_host_pet(h)
+
+
+func test_spike2_save_goes_to_the_player_with_that_name() -> void:
+	# A format 3 save: the owner is known only by name.
+	var machine := PetStateMachine.new()
+	var d := machine.to_dict()
+	d["owner"] = "Guest"
+	var old := {"format_version": 3, "terrain_version": TerrainGenerator.VERSION, "saved_unix": 0,
+		"world": WorldEditLog.new(SEED).to_dict(), "pets": [d], "structures": {"opened_chests": []}}
+	var r := WorldSave.migrate(JSON.parse_string(JSON.stringify(old)))
+	assert_true(r.ok)
+	assert_eq(r.envelope.format_version, 4)
+	assert_eq(r.envelope.pets[0].owner_id, "", "not known yet")
+	var pet := WorldSaver.pet_from(r.envelope, 0.0)
+	assert_eq(pet.owner, "Guest")
+	assert_eq(pet.owner_id, "")
+	var h := _host_pet(Vector3(0, 30, 0), pet)
+	assert_eq(h.s.owner_id, "", "nobody matched yet (the guest joins after the world starts)")
+	h.mm.players[3] = {"name": "Someone", "id": OTHER_ID}
+	assert_false(h.s.adopt_owner(3), "a different name does not take it")
+	assert_true(h.s.adopt_owner(2), "the player with the saved name does")
+	assert_eq(h.s.owner_id, GUEST_ID)
+	h.mm.players[3] = {"name": "Guest", "id": OTHER_ID}
+	assert_false(h.s.adopt_owner(3), "and a later namesake cannot")
+	assert_eq(h.s.owner_id, GUEST_ID)
+	_free_host_pet(h)
+
+
+func test_owner_id_survives_save_and_continue() -> void:
+	var h := _host_pet(Vector3(0, 30, 0))
+	_claim_as_guest(h)
+	var env := WorldSaver.make_envelope(h.c.edit_log, null, [], h.s.to_save())
+	_free_host_pet(h)
+	var pet := WorldSaver.pet_from(WorldSave.migrate(JSON.parse_string(JSON.stringify(env))).envelope, float(env.saved_unix))
+	assert_eq(pet.owner_id, GUEST_ID)
+	var h2 := _host_pet(Vector3(0, 30, 0), pet)
+	assert_eq(h2.s.owner_id, GUEST_ID)
+	assert_eq(h2.s.leader_peer(), 2)
+	_free_host_pet(h2)
+	assert_eq(WorldSaver.pet_from({"pets": [{"owner_id": "bad id"}]}, 0.0).owner_id, "", "junk ID ignored")

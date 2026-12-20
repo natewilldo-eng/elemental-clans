@@ -30,3 +30,50 @@ static func set_value(key: String, value: Variant) -> void:
 	cfg.load(path)  # missing is fine: it is made
 	cfg.set_value(SECTION, key, value)
 	cfg.save(path)
+
+
+# --- Player ID ---------------------------------------------------------------------------------
+# Each copy of the game has a permanent random ID, made the first time it is needed and kept in the
+# settings file. The host uses it, not the display name, to know who owns a pet, so two players
+# with the same name stay apart and renaming yourself keeps what is yours.
+
+const PLAYER_ID := "player_id"
+const ID_MIN_LENGTH := 8
+const ID_MAX_LENGTH := 64
+
+## When set (command line `--player-id=ID`, for testing two copies on one PC), used instead of the
+## saved ID.
+static var override_id := ""
+
+
+## This copy's player ID: the override, else the saved one, else a new one (saved for next time).
+static func local_player_id() -> String:
+	if is_valid_id(override_id):
+		return override_id
+	var cfg := ConfigFile.new()
+	cfg.load(path)
+	var saved: Variant = cfg.get_value(SECTION, PLAYER_ID, "")
+	if is_valid_id(saved):
+		return saved
+	var id := new_id()
+	set_value(PLAYER_ID, id)
+	return id
+
+
+## A fresh random ID (32 hex characters).
+static func new_id() -> String:
+	return Crypto.new().generate_random_bytes(16).hex_encode()
+
+
+## True for a usable player ID: a String of ID_MIN_LENGTH..ID_MAX_LENGTH letters, digits, - or _.
+static func is_valid_id(v: Variant) -> bool:
+	if not v is String:
+		return false
+	var s: String = v
+	if s.length() < ID_MIN_LENGTH or s.length() > ID_MAX_LENGTH:
+		return false
+	for c in s:
+		var ok := (c >= "a" and c <= "z") or (c >= "A" and c <= "Z") or (c >= "0" and c <= "9") or c == "-" or c == "_"
+		if not ok:
+			return false
+	return true

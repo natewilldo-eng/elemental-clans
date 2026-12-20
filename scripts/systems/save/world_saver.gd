@@ -3,12 +3,13 @@ extends Node
 ## HOST only. Saves the world with WorldSave every AUTOSAVE_SECONDS, when the game closes or leaves
 ## the world, and whenever save_now() is called (the Save button).
 ##
-## What is saved (WorldSave envelope, format_version 3):
+## What is saved (WorldSave envelope, format_version 4):
 ##   terrain_version the TerrainGenerator.VERSION the world was made with (checked on load)
 ##   world          the host's WorldEditLog (seed, seq and every edit)
 ##   pets           [the cat]: PetStateMachine.to_dict() plus "pos" [x, y, z] and "sitting" (both
 ##                  optional: a pet without them starts beside the spawn, not sitting), and "owner"
-##                  (the name of the player who claimed it; optional, "" = nobody's)
+##                  (the name of the player who claimed it; optional, "" = nobody's) and "owner_id"
+##                  (their player ID; "" = nobody's, or a Spike 2 claim known only by name)
 ##   structures     {opened_chests: [...]}: chests already emptied (from `opened_chests`)
 ##   host_inventory the host's own Inventory.to_dict() (carries its own format_version). Optional:
 ##                  saves without it load with the starter kit, so older saves stay valid.
@@ -53,7 +54,8 @@ static func make_envelope(log: WorldEditLog, host_inventory: Inventory, chests: 
 
 
 ## The world's cat from a loaded envelope, caught up on the time the game was closed:
-## {machine: PetStateMachine, pos: Vector3 (if saved), sitting: bool, was_lost: bool, owner: String},
+## {machine: PetStateMachine, pos: Vector3 (if saved), sitting: bool, was_lost: bool, owner: String,
+## owner_id: String},
 ## or {} if none.
 static func pet_from(envelope: Dictionary, now_unix: float) -> Dictionary:
 	var machines := WorldSave.restore_pets(envelope, now_unix)
@@ -61,7 +63,8 @@ static func pet_from(envelope: Dictionary, now_unix: float) -> Dictionary:
 		return {}
 	var d: Dictionary = (envelope.pets as Array).filter(func(p: Variant) -> bool: return p is Dictionary)[0]
 	var out := {"machine": machines[0], "sitting": d.get("sitting") == true, "was_lost": d.get("state") == "lost",
-		"owner": d.get("owner") if d.get("owner") is String else ""}
+		"owner": d.get("owner") if d.get("owner") is String else "",
+		"owner_id": d.get("owner_id") if GameSettings.is_valid_id(d.get("owner_id")) else ""}
 	var p: Variant = d.get("pos")
 	if p is Array and (p as Array).size() == 3 and (p as Array).all(func(v: Variant) -> bool: return v is float or v is int):
 		var v := Vector3(float(p[0]), float(p[1]), float(p[2]))
