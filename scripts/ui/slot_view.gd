@@ -25,17 +25,17 @@ var _label: Label
 var _item := ""
 
 
-func _init(p_index: int = 0, p_interactive: bool = true) -> void:
+func _init(p_index: int = 0, p_interactive: bool = true, p_size: Vector2 = SIZE) -> void:
 	index = p_index
 	interactive = p_interactive
-	custom_minimum_size = SIZE
+	custom_minimum_size = p_size
 	mouse_filter = Control.MOUSE_FILTER_STOP if interactive else Control.MOUSE_FILTER_IGNORE
 	var stack := VBoxContainer.new()
 	stack.alignment = BoxContainer.ALIGNMENT_CENTER
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(stack)
 	icon = TextureRect.new()
-	icon.custom_minimum_size = ICON_SIZE
+	icon.custom_minimum_size = ICON_SIZE * minf(p_size.y / SIZE.y, 1.0)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.visible = false
@@ -45,7 +45,7 @@ func _init(p_index: int = 0, p_interactive: bool = true) -> void:
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_label.custom_minimum_size = Vector2(SIZE.x - 8, 0)
+	_label.custom_minimum_size = Vector2(p_size.x - 8, 0)
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(_label)
 

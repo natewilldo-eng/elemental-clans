@@ -292,20 +292,17 @@ func _setup_local_player() -> void:
 	var hotbar := Hotbar.new()
 	hotbar.setup(interactor, my_inventory, registry)
 	add_child(hotbar)
-	var crafting := CraftingPanel.new()
-	crafting.name = "CraftingPanel"
-	crafting.setup(craft_sync, my_inventory, p)
-	add_child(crafting)
-	interactor.workbench_used.connect(func() -> void: crafting.set_open(true))
 	var screen := InventoryScreen.new()
 	screen.name = "InventoryScreen"
-	screen.setup(my_inventory, registry)
+	screen.setup(my_inventory, registry, craft_sync, p)
 	screen.move_requested.connect(edit_sync.request_move)
 	add_child(screen)
+	interactor.workbench_used.connect(screen.open_crafting)
 	var prompt := InteractPrompt.new()
 	prompt.name = "InteractPrompt"
 	prompt.setup(structures, p.get_node("Head/Camera3D"), terrain, pet_sync, npc_sync, memory)
 	prompt.held_item = interactor.selected_item
+	prompt.nothing_in_view.connect(func() -> void: screen.set_open(true))  # E opens the inventory (S3-12)
 	add_child(prompt)
 	var pets_panel := PetsPanel.new()
 	pets_panel.name = "PetsPanel"

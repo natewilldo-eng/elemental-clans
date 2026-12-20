@@ -9,6 +9,8 @@ extends CanvasLayer
 
 ## The player chose to lie down in the bed at `cell` (just before asking the host).
 signal bed_chosen(cell: Vector3i)
+## E was pressed with nothing to interact with in view (the world opens the inventory).
+signal nothing_in_view
 
 const MESSAGE_SECONDS := 5.0
 
@@ -172,6 +174,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.physical_keycode == KEY_E and not _target.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		interact(_target)
+		get_viewport().set_input_as_handled()
+	elif event.physical_keycode == KEY_E and _target.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		nothing_in_view.emit()
 		get_viewport().set_input_as_handled()
 
 

@@ -1,28 +1,85 @@
 class_name InventoryScreen
 extends CanvasLayer
-## Press Tab or I to open or close this player's whole inventory: the backpack (slots
-## HOTBAR_SIZE..35) above the hotbar row (slots 0..8). Click a slot to pick it up, then click another
-## to put it there (onto an empty slot, onto the same item, or swapping); or drag one onto another.
-## Every move is asked of the host (EditSync.request_move); the screen redraws when the inventory
-## the host sends back changes. Esc closes it too.
+## One screen for your things (S3-12). Left: your pack (slots HOTBAR_SIZE..35) above the hotbar row
+## (slots 0..8). Right: a small crafting area and the recipe book.
+##
+## Opening it: E when you are not looking at anything to talk to or read (InteractPrompt), Tab or I;
+## C opens it on the recipe book; right-clicking a workbench opens it too. E, Tab, I, C or Esc closes.
+##
+## Pack: click a slot to pick it up, then click another to put it there (onto an empty slot, onto the
+## same item, or swapping); or drag one onto another. Every move is asked of the host
+## (EditSync.request_move); the screen redraws when the inventory the host sends back changes.
+##
+## Recipe book: every recipe, the ones you can make now first; the rest are greyed with what they
+## still need. Workbench recipes are marked, and can be made while a workbench is near. Click one to
+## put it in the crafting area, then Craft: crafting goes through the host (CraftSync) as always.
 
 const COLUMNS := 9
+const SLOT_SIZE := Vector2(62, 58)
+const REFRESH_SECONDS := 0.5
+## Message for each CraftSync / Crafter error code.
+const ERROR_KEYS := {
+	"missing_items": "craft.error.missing_items",
+	"missing_station": "craft.error.missing_station",
+	"no_space": "craft.error.no_space",
+	"unknown_recipe": "craft.error.unknown_recipe",
+	"bad_amount": "craft.error.bad_amount",
+	"too_fast": "craft.error.too_fast",
+	"no_player": "craft.error.no_player",
+	"malformed": "craft.error.malformed",
+}
+const DIM := Color(1, 1, 1, 0.45)
 
 ## Emitted with (from, to) when the player moves a slot. The world sends it on to the host.
 signal move_requested(from: int, to: int)
 
 var _inventory: Inventory
 var _registry: ItemRegistry
+var _craft: CraftSync
+var _body: Node3D
 var _root: Control
 var _slots: Array[SlotView] = []
 ## The slot picked up by a click, or -1.
 var held := -1
+## The recipe in the crafting area, or "".
+var chosen := ""
+## Recipe ID -> its row (Button) in the recipe book.
+var book_rows: Dictionary = {}
+var _book: VBoxContainer
+var _book_scroll: ScrollContainer
+var _station_label: Label
+var _area_inputs: HBoxContainer
+var _area_output: SlotView
+var _area_title: Label
+var _craft_button: Button
+var _message: Label
+var _refresh_left := 0.0
+var _open_hint: Label
 
 
 ## Call once before adding to the tree. `inventory` is this player's (a client's local copy).
-func setup(inventory: Inventory, registry: ItemRegistry) -> void:
+## `craft` and `body` (the local player, for the workbench check) are optional: without them the
+## screen shows only the pack.
+func setup(inventory: Inventory, registry: ItemRegistry, craft: CraftSync = null, body: Node3D = null) -> void:
 	_inventory = inventory
 	_registry = registry
+	_craft = craft
+	_body = body
+
+
+## The recipe book's order for `inv` with `stations` near: [{id, ready: bool, error: String,
+## missing: {item: count}}], the ones that can be made now first, then by name.
+static func book_entries(crafter: Crafter, inv: Inventory, stations: Array) -> Array:
+	var out: Array = []
+	for id: String in crafter.recipe_ids():
+		var error := crafter.can_craft(inv, id, stations)
+		out.append({"id": id, "ready": error == "", "error": error, "missing": crafter.missing_items(inv, id)})
+	var names := {}
+	for e: Dictionary in out:
+		names[e.id] = _recipe_name(crafter, e.id)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return names[a.id] < names[b.id] if a.ready == b.ready else a.ready)
+	return out
 
 
 func _ready() -> void:
@@ -39,45 +96,122 @@ func _ready() -> void:
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.2, 0.17, 0.13, 0.96)  # a worn leather satchel
+	style.border_color = Color(0.55, 0.42, 0.26)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	style.set_content_margin_all(16)
+	panel.add_theme_stylebox_override("panel", style)
 	_root.add_child(panel)
-	var margin := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 16)
-	panel.add_child(margin)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 10)
-	margin.add_child(column)
+	var sides := HBoxContainer.new()
+	sides.add_theme_constant_override("separation", 22)
+	panel.add_child(sides)
 
-	var title := Label.new()
-	title.text = Strings.t("ui.inventory.title")
-	title.add_theme_font_size_override("font_size", 24)
-	column.add_child(title)
+	# The pack.
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	sides.add_child(column)
+	column.add_child(_title("ui.inventory.title"))
 	var backpack := GridContainer.new()
 	backpack.columns = COLUMNS
-	backpack.add_theme_constant_override("h_separation", 6)
-	backpack.add_theme_constant_override("v_separation", 6)
+	backpack.add_theme_constant_override("h_separation", 5)
+	backpack.add_theme_constant_override("v_separation", 5)
 	column.add_child(backpack)
 	var hotbar_title := Label.new()
 	hotbar_title.text = Strings.t("ui.inventory.hotbar")
 	column.add_child(hotbar_title)
 	var hotbar := HBoxContainer.new()
-	hotbar.add_theme_constant_override("separation", 6)
+	hotbar.add_theme_constant_override("separation", 5)
 	column.add_child(hotbar)
 	var hint := Label.new()
 	hint.text = Strings.t("ui.inventory.hint")
 	hint.modulate = Color(1, 1, 1, 0.6)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.custom_minimum_size = Vector2(COLUMNS * (SLOT_SIZE.x + 5), 0)
 	column.add_child(hint)
-
 	for i in _inventory.slot_count():
-		var s := SlotView.new(i)
+		var s := SlotView.new(i, true, SLOT_SIZE)
 		s.clicked.connect(click)
 		s.dropped.connect(func(from: int, to: int) -> void:
 			held = -1
 			move_requested.emit(from, to))
 		_slots.append(s)
 		(hotbar if i < Inventory.HOTBAR_SIZE else backpack).add_child(s)
-
 	_inventory.changed.connect(refresh)
+
+	if _craft != null:
+		sides.add_child(_make_crafting())
+		_craft.craft_finished.connect(_on_craft_finished)
+
+	var open_hint := Label.new()
+	_open_hint = open_hint
+	open_hint.text = Strings.t("ui.craft.open_hint")
+	open_hint.modulate = Color(1, 1, 1, 0.7)
+	open_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	open_hint.position += Vector2(16, -100)  # above the hotbar
+	add_child(open_hint)
+
+
+## The right side: the crafting area above the recipe book.
+func _make_crafting() -> Control:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	column.custom_minimum_size = Vector2(380, 0)
+	column.add_child(_title("ui.craft.title"))
+	var area := PanelContainer.new()
+	var area_style := StyleBoxFlat.new()
+	area_style.bg_color = Color(0.32, 0.26, 0.18)  # a little worktable
+	area_style.set_corner_radius_all(6)
+	area_style.set_content_margin_all(10)
+	area.add_theme_stylebox_override("panel", area_style)
+	column.add_child(area)
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 6)
+	area.add_child(inner)
+	_area_title = Label.new()
+	inner.add_child(_area_title)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 6)
+	inner.add_child(line)
+	_area_inputs = HBoxContainer.new()
+	_area_inputs.add_theme_constant_override("separation", 4)
+	line.add_child(_area_inputs)
+	var arrow := Label.new()
+	arrow.text = "  \u2192  "
+	arrow.add_theme_font_size_override("font_size", 22)
+	line.add_child(arrow)
+	_area_output = SlotView.new(-1, false, SLOT_SIZE)
+	line.add_child(_area_output)
+	_craft_button = Button.new()
+	_craft_button.text = Strings.t("ui.craft.button")
+	_craft_button.pressed.connect(craft_chosen)
+	inner.add_child(_craft_button)
+	_station_label = Label.new()
+	_station_label.modulate = Color(1, 1, 1, 0.8)
+	column.add_child(_station_label)
+	_message = Label.new()
+	_message.custom_minimum_size = Vector2(0, 22)
+	column.add_child(_message)
+	column.add_child(_title("ui.craft.book"))
+	_book_scroll = ScrollContainer.new()
+	_book_scroll.custom_minimum_size = Vector2(380, 230)
+	_book_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(_book_scroll)
+	_book = VBoxContainer.new()
+	_book.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_book.add_theme_constant_override("separation", 3)
+	_book_scroll.add_child(_book)
+	for id: String in _craft.crafter.recipe_ids():
+		var row := Button.new()
+		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		row.expand_icon = false
+		row.add_theme_constant_override("icon_max_width", 28)
+		row.icon = ItemIcons.icon_for(_main_output(id), _registry)
+		row.pressed.connect(choose.bind(id))
+		book_rows[id] = row
+		_book.add_child(row)
+	return column
 
 
 ## True while the screen is open.
@@ -93,8 +227,19 @@ func set_open(open: bool) -> void:
 				p.set_open(false)
 	_root.visible = open
 	held = -1
+	if _open_hint != null:
+		_open_hint.visible = not open  # the key hint is for the game view, not over this screen
+	if _message != null:
+		_message.text = ""
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
 	refresh()
+
+
+## Opens the screen on the recipe book (C, or a workbench), scrolled to the top.
+func open_crafting() -> void:
+	set_open(true)
+	if _book_scroll != null:
+		_book_scroll.scroll_vertical = 0
 
 
 ## A click on slot `index`: picks it up, or puts the held slot there (a second click on the held
@@ -112,7 +257,26 @@ func click(index: int) -> void:
 	refresh()
 
 
-## Redraws every slot.
+## Puts recipe `id` in the crafting area.
+func choose(id: String) -> void:
+	chosen = id
+	if _message != null:
+		_message.text = ""
+	refresh()
+
+
+## Asks the host to craft the recipe in the crafting area.
+func craft_chosen() -> void:
+	if _craft != null and chosen != "":
+		_craft.request_craft(chosen)
+
+
+## The stations near the local player ("workbench"...).
+func stations() -> Array:
+	return CraftSync.stations_near(_craft.building, _body.global_position) if _craft != null and _body != null else []
+
+
+## Redraws every slot, the crafting area and the recipe book.
 func refresh() -> void:
 	if not is_open():
 		return
@@ -121,12 +285,122 @@ func refresh() -> void:
 	for i in _slots.size():
 		_slots[i].show_slot(_inventory.slot(i), _registry, str(i + 1) if i < Inventory.HOTBAR_SIZE else "")
 		_slots[i].set_mark("held" if i == held else "")
+	if _craft != null:
+		_refresh_crafting()
+
+
+func _refresh_crafting() -> void:
+	var near := stations()
+	_station_label.text = Strings.t("ui.craft.at_workbench" if near.has("workbench") else "ui.craft.no_workbench")
+	var entries := book_entries(_craft.crafter, _inventory, near)
+	for i in entries.size():
+		var e: Dictionary = entries[i]
+		var row: Button = book_rows[e.id]
+		_book.move_child(row, i)
+		row.text = row_text(_craft.crafter, e)
+		row.modulate = Color.WHITE if e.ready else DIM
+		row.button_pressed = false
+		row.add_theme_color_override("font_color", Color(1.0, 0.92, 0.6) if e.id == chosen else Color(0.95, 0.95, 0.95))
+	# The crafting area.
+	for c in _area_inputs.get_children():
+		_area_inputs.remove_child(c)
+		c.queue_free()
+	if chosen == "":
+		_area_title.text = Strings.t("ui.craft.pick")
+		_area_output.show_slot({}, _registry)
+		_craft_button.disabled = true
+		return
+	var r: Dictionary = _craft.crafter.recipes[chosen]
+	_area_title.text = _recipe_name(_craft.crafter, chosen) + \
+		("  " + Strings.t("ui.craft.workbench_tag") if r.station == "workbench" else "")
+	for item: String in r.inputs:
+		var s := SlotView.new(-1, false, SLOT_SIZE)
+		s.show_slot({"item": item, "count": int(r.inputs[item])}, _registry)
+		s.modulate = Color.WHITE if _inventory.count(item) >= int(r.inputs[item]) else Color(1, 0.6, 0.55, 0.8)
+		_area_inputs.add_child(s)
+	var out := _main_output(chosen)
+	_area_output.show_slot({"item": out, "count": int(r.outputs[out])}, _registry)
+	var why := _craft.crafter.can_craft(_inventory, chosen, near)
+	_craft_button.disabled = why != ""
+	_craft_button.tooltip_text = "" if why == "" else _error_text(why)
+
+
+## A recipe book line: its name (and "at a workbench"), then what it takes, or what is still missing.
+static func row_text(crafter: Crafter, e: Dictionary) -> String:
+	var r: Dictionary = crafter.recipes[e.id]
+	var reg := crafter.registry
+	var head := _recipe_name(crafter, e.id)
+	if r.station == "workbench":
+		head += "  " + Strings.t("ui.craft.workbench_tag")
+	var list := func(items: Dictionary) -> String:
+		return ", ".join(items.keys().map(func(item: String) -> String:
+			return "%d %s" % [int(items[item]), reg.display_name(item)]))
+	if e.ready or (e.missing as Dictionary).is_empty():
+		var line := Strings.t("ui.craft.needs", {"items": list.call(r.inputs)})
+		if e.error == "missing_station":
+			line = Strings.t("ui.craft.needs_workbench")
+		elif e.error == "no_space":
+			line = Strings.t("craft.error.no_space")
+		return head + "\n" + line
+	return head + "\n" + Strings.t("ui.craft.still_needs", {"items": list.call(e.missing)})
+
+
+func _process(delta: float) -> void:
+	if not is_open() or _craft == null:
+		return
+	_refresh_left -= delta
+	if _refresh_left <= 0.0:
+		_refresh_left = REFRESH_SECONDS
+		_refresh_crafting()  # the player may have walked to or away from a workbench
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
-	var toggle: bool = event.physical_keycode == KEY_TAB or event.physical_keycode == KEY_I
-	if toggle or (is_open() and event.keycode == KEY_ESCAPE):
+	var key: int = event.physical_keycode
+	var toggle := key == KEY_TAB or key == KEY_I or (key == KEY_E and is_open())
+	if key == KEY_C and _craft != null:
+		if is_open():
+			set_open(false)
+		else:
+			open_crafting()
+		get_viewport().set_input_as_handled()
+	elif toggle or (is_open() and event.keycode == KEY_ESCAPE):
 		set_open(not is_open() if toggle else false)
 		get_viewport().set_input_as_handled()
+
+
+func _on_craft_finished(recipe_id: String, error: String) -> void:
+	var r: Dictionary = _craft.crafter.recipes.get(recipe_id, {})
+	if _message == null:
+		return
+	if error == "" and not r.is_empty():
+		var made := ", ".join(r.outputs.keys().map(func(item: String) -> String:
+			return "%d %s" % [int(r.outputs[item]), _registry.display_name(item)]))
+		_message.text = Strings.t("ui.craft.made", {"items": made})
+	else:
+		_message.text = _error_text(error)
+	refresh()
+
+
+func _main_output(id: String) -> String:
+	return str((_craft.crafter.recipes[id].outputs as Dictionary).keys()[0])
+
+
+static func _recipe_name(crafter: Crafter, id: String) -> String:
+	var outs: Dictionary = crafter.recipes[id].outputs
+	var item: String = outs.keys()[0]
+	var n := int(outs[item])
+	return crafter.registry.display_name(item) if n == 1 else "%d %s" % [n, crafter.registry.display_name(item)]
+
+
+static func _error_text(code: String) -> String:
+	return Strings.t(ERROR_KEYS.get(code, "craft.error.malformed"))
+
+
+func _title(key: String) -> Label:
+	var l := Label.new()
+	l.text = Strings.t(key)
+	l.add_theme_font_size_override("font_size", 22)
+	l.add_theme_color_override("font_color", Color(0.95, 0.86, 0.66))
+	return l
