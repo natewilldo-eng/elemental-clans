@@ -167,6 +167,10 @@ watchtower.
 - **Prize:** the first time a player completes a verse they receive a **charm**, a keepsake item
   that can't be crafted, with one charm for each level. Completing it again still makes the flowers
   bloom. Which verses each player has completed is saved by player ID (S3-0).
+- **Updraft charm (a prize option):** for a few minutes the breeze fan lifts you instead of only
+  gusting: hold it to rise and fly. A timer shows how long is left; when it runs out you float gently
+  down (no fall damage), so nobody drops out of the sky. The host times it, so every player sees the
+  same flight.
 - Still optional: no penalty for skipping or failing, and the "Show memory stones" setting still
   hides them all.
 

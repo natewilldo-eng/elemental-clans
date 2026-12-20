@@ -31,6 +31,11 @@ const FALL_DAMAGE_PER_BLOCK := 2.5
 const COMFORT_HEAL := 4.0
 ## A lost cat comes home after this long (the state machine's spirit return).
 const SPIRIT_RETURN_SECONDS := 90.0
+## Wild creatures: how far they roam from home, how close a player may come before they back away, and
+## how near a player must be for them to stay out wandering (else they go home).
+const WILD_ROAM := 7.0
+const WILD_SHY_DISTANCE := 3.0
+const WILD_CALM_DISTANCE := 32.0
 
 ## Emitted when something a player should hear about happens: "injured", "lost", "spirit_return",
 ## "recovering" (healed enough to get up), "recovered" (following again).
@@ -41,6 +46,9 @@ var machine: PetStateMachine
 var home := Vector3.ZERO
 ## Told to stay.
 var sitting := false
+## Wild (S3-6): where a wild creature lives, or null for a pet. A wild creature wanders near this
+## spot, keeps WILD_SHY_DISTANCE from players, walks back when nobody is near, and is never lost.
+var wild_home: Variant = null
 ## Walking and running speeds (its species'; a cat's by default).
 var walk_speed := WALK_SPEED
 var run_speed := RUN_SPEED
@@ -49,6 +57,10 @@ var _far_for := 0.0
 var _stuck_for := 0.0
 var _stuck_from := Vector3.INF
 var _returning := false
+var _wander_to: Variant = null
+var _wander_wait := 0.0
+var _wander_for := 0.0  # seconds spent on the current wander target (gives up if it cannot get there)
+var _rng := RandomNumberGenerator.new()
 
 
 func _init(p_machine: PetStateMachine = null) -> void:
@@ -88,6 +100,8 @@ func decide(pos: Vector3, players: Array, dt: float, leader: Variant = null) -> 
 		out.pose = "sit"
 		_reset_follow()
 		return out
+	if wild_home is Vector3:
+		return _decide_wild(pos, players, dt, out)
 	var nearest: Variant = _nearest(pos, players)
 	if nearest == null:
 		return out
@@ -119,6 +133,49 @@ func decide(pos: Vector3, players: Array, dt: float, leader: Variant = null) -> 
 	out.pose = "walk"
 	out.target = target
 	out.speed = run_speed if d > RUN_DISTANCE else walk_speed
+	return out
+
+
+## A wild creature's step (see wild_home): back away from a player who comes too close, wander
+## near home while players are about, and walk home when nobody is. Never lost.
+func _decide_wild(pos: Vector3, players: Array, dt: float, out: Dictionary) -> Dictionary:
+	var home_at: Vector3 = wild_home
+	var nearest: Variant = _nearest(pos, players)
+	var from_home := _flat_distance(pos, home_at)
+	if nearest is Vector3 and _flat_distance(pos, nearest) < WILD_SHY_DISTANCE:
+		var away := pos - (nearest as Vector3)
+		away.y = 0.0
+		away = away.normalized() if away.length() > 0.01 else Vector3(1, 0, 0)
+		var to := pos + away * 3.0
+		if _flat_distance(to, home_at) > WILD_ROAM + 4.0:
+			to = pos + (home_at - pos).cross(Vector3.UP).normalized() * 3.0  # sidestep, not further off
+		out.pose = "walk"
+		out.target = to
+		out.speed = walk_speed
+		_wander_to = null
+		return out
+	if nearest == null or _flat_distance(pos, nearest) > WILD_CALM_DISTANCE or from_home > WILD_ROAM + 2.0:
+		_wander_to = null
+		if from_home > 1.0:
+			out.pose = "walk"
+			out.target = home_at
+			out.speed = walk_speed
+		return out
+	if _wander_to == null:
+		_wander_wait -= dt
+		if _wander_wait > 0.0:
+			return out  # resting a moment
+		_wander_for = 0.0
+		var a := _rng.randf() * TAU
+		_wander_to = home_at + Vector3(cos(a), 0, sin(a)) * _rng.randf_range(1.0, WILD_ROAM)
+	_wander_for += dt
+	if _flat_distance(pos, _wander_to) < 0.6 or _wander_for > 10.0:
+		_wander_to = null
+		_wander_wait = _rng.randf_range(2.0, 6.0)
+		return out
+	out.pose = "walk"
+	out.target = _wander_to
+	out.speed = walk_speed * 0.5
 	return out
 
 

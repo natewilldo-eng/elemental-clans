@@ -8,12 +8,13 @@ extends Node
 ##
 ##   H -> C   pet_poses([[id, pos, yaw, pose, speed], ...])  POSE_HZ times a second, only the pets
 ##                                   within POSE_RANGE of that player (unreliable: the next one fixes a loss)
-##   H -> C   pet_state(id, species, name, state, sitting, owner)  when a pet appears or changes, and
+##   H -> C   pet_state(id, species, name, state, sitting, owner, wild)  when a pet appears or changes, and
 ##                                   every pet to a player who joins. A new ID makes the pet appear.
 ##   H -> all pet_event(id, kind, player)   something to tell players ("lost", "claimed", ...);
 ##                                   `player` names who did it, or ""
 ##   C -> H   req_pet_interact(id, item)    E on a pet, holding `item` ("" or one of its species'
 ##                                   treats); the host checks the player is close and has the item
+##   H -> C   pet_removed(id)             a wild creature faded out (nobody near its home)
 ##
 ## Claiming: give a pet nobody owns one of its treats and it becomes that player's, for good: treats
 ## from anyone else are enjoyed but change nothing. It follows its owner whenever they are in the
@@ -21,6 +22,12 @@ extends Node
 ## with the same name cannot take it, and renaming yourself keeps it. The owner's name is kept too,
 ## for showing whose pet it is. A Spike 2 save knows only the name: the first player to join with
 ## that name becomes the owner (see adopt_owner).
+##
+## Wild creatures (S3-6): WildSpawner places them from the seed, by biome. The host makes the ones
+## whose home is within WILD_NEAR of a player and lets them fade out once every player is more than
+## WILD_FAR away (they are part of the world, not saved). Their pet ID is their spot's key. Given
+## one of its treats, a wild creature becomes that player's pet: saved from then on, never lost, and
+## its spot stays empty for good (tamed_keys).
 ##
 ## The world's first pet (Biscuit, made with every new world) is `first`; the single-pet properties
 ## below (cat, brain, state, owner_name, ...) are shortcuts to it, for the code from before there were
@@ -46,6 +53,12 @@ const MAX_OWNER_NAME := 32
 const MAX_PET_NAME := 24
 ## Most pets one world keeps (saves, spawns and clients all stop here).
 const MAX_PETS := 64
+## Wild creatures: made within WILD_NEAR of a player, faded out beyond WILD_FAR of every player,
+## at most MAX_WILD at once, checked every WILD_CHECK_SECONDS.
+const WILD_NEAR := 80.0
+const WILD_FAR := 112.0
+const MAX_WILD := 40
+const WILD_CHECK_SECONDS := 1.0
 
 
 ## One pet. On clients `brain` is null and the rest is what the host last sent.
@@ -67,6 +80,10 @@ class Pet:
 	## HOST. Who it follows when its owner is not in the world (or it has none): the host at first,
 	## then whoever last pressed E on it. If that player has gone too, it follows the nearest one.
 	var leader_id := BuildingController.LOCAL_PLAYER_ID
+	## Wild: not anyone's, lives at brain.wild_home, not saved.
+	var wild := false
+	## The WildSpawner spot it came from ("" for pets that never were wild).
+	var wild_key := ""
 
 	func is_owned() -> bool:
 		return owner_id != "" or owner_name != ""
@@ -84,6 +101,11 @@ var player_for: Callable
 var transport: Callable
 ## Where pets rest when there is no bed: the spawn meadow.
 var spawn_home := Vector3.ZERO
+## HOST. Set by the world to have wild creatures (off in tests unless set).
+var wild_enabled := false
+var world_seed := 0
+## HOST. Spots whose creature was tamed: they stay empty.
+var tamed_keys: Dictionary = {}
 ## Where a brand-new world's cat appears, from spawn_home (the world puts it in view of new players).
 var new_cat_offset := Vector3(1.5, 0.5, 1.5)
 
@@ -132,6 +154,8 @@ var _terrain: VoxelTerrain
 var _is_set_up := false
 var _next_number := 1
 var _pose_left := 0.0
+var _wild_check_left := 0.0
+var _species_by_biome: Dictionary = {}
 var _pending: Array = []  # [method, args] that arrived before setup()
 static var _species_cache: Dictionary = {}
 
@@ -155,6 +179,9 @@ func setup(p_building: BuildingController, p_spawn_home: Vector3, terrain: Voxel
 			list = [{}]  # a new world: its cat
 		for d: Dictionary in list.slice(0, MAX_PETS):
 			_add_host_pet(d)
+		for p: Pet in pets.values():
+			if p.wild_key != "":
+				tamed_keys[p.wild_key] = true
 		building.edit_applied.connect(_on_edit)
 		var mm := get_node_or_null("/root/MultiplayerManager")
 		if mm != null:
@@ -176,9 +203,9 @@ static func species_for(species_id: String) -> PetSpecies:
 
 
 ## HOST. A new pet of `species_id` at `pos`, nobody's yet, following the host. Returns it, or null when
-## the world has MAX_PETS already. (The /pets debug command; wild creatures from S3-6.)
+## the world has MAX_PETS pets already (wild creatures do not count). (The /pets debug command.)
 func spawn_pet(species_id: String, pos: Vector3, p_name: String = "") -> Pet:
-	if not is_host or pets.size() >= MAX_PETS:
+	if not is_host or pet_count() >= MAX_PETS:
 		return null
 	var p := _add_host_pet({"species": species_id, "name": p_name})
 	p.body.global_position = pos
@@ -196,6 +223,11 @@ func _physics_process(delta: float) -> void:
 			leader_body.global_position if leader_body != null else null)
 		p.body.move_step(order, delta)
 		_sync_state(p)
+	if wild_enabled:
+		_wild_check_left -= delta
+		if _wild_check_left <= 0.0:
+			_wild_check_left = WILD_CHECK_SECONDS
+			update_wild(players)
 	_pose_left -= delta
 	if _pose_left <= 0.0:
 		_pose_left = 1.0 / POSE_HZ
@@ -203,6 +235,56 @@ func _physics_process(delta: float) -> void:
 			var near := poses_near(id)
 			if not near.is_empty():
 				_send(id, &"pet_poses", [near])
+
+
+## Pets that are not wild.
+func pet_count() -> int:
+	return pets.values().filter(func(p: Pet) -> bool: return not p.wild).size()
+
+
+## Wild creatures in the world now.
+func wild_count() -> int:
+	return pets.size() - pet_count()
+
+
+## HOST. Makes the wild creatures whose home is within WILD_NEAR of a player in `players` (positions)
+## and fades out those more than WILD_FAR from every player. Returns [made, faded].
+func update_wild(players: Array) -> Array:
+	if not is_host:
+		return [0, 0]
+	if _species_by_biome.is_empty():
+		var all := {}
+		for id: String in PetSpecies.load_all():
+			all[id] = species_for(id)
+		_species_by_biome = WildSpawner.by_biome(all)
+	var faded := 0
+	for p: Pet in pets.values():
+		if not p.wild:
+			continue
+		var home_at: Vector3 = p.brain.wild_home
+		if players.all(func(at: Vector3) -> bool: return Vector2(at.x - home_at.x, at.z - home_at.z).length() > WILD_FAR):
+			remove_pet(p.id)
+			faded += 1
+	var made := 0
+	for at: Vector3 in players:
+		for spot: Dictionary in WildSpawner.spots_near(world_seed, at, WILD_NEAR, _species_by_biome):
+			if wild_count() >= MAX_WILD:
+				return [made, faded]
+			if not pets.has(spot.key) and not tamed_keys.has(spot.key):
+				_add_wild(spot)
+				made += 1
+	return [made, faded]
+
+
+## HOST. Takes pet `id` out of the world (a wild creature fading out; owned pets are never removed).
+func remove_pet(id: String) -> void:
+	var p: Pet = pets.get(id)
+	if p == null or not p.wild:
+		return
+	pets.erase(id)
+	p.body.queue_free()
+	for peer in _clients():
+		_send(peer, &"pet_removed", [id])
 
 
 ## HOST. [[id, pos, yaw, pose, speed], ...] for the pets within POSE_RANGE of player `peer` (none if
@@ -295,7 +377,8 @@ func adopt_owner(peer: int) -> bool:
 
 ## HOST. `sender` pressed E on pet `id` (the first pet if ""), holding `item` ("" or one of its
 ## treats). Returns what happened ("stay", "follow", "comfort", "claimed", "treat" (already theirs))
-## or an error: "too_far", "away", "no_player", "no_item", "no_pet".
+## or "shy" (a wild creature, no treat), or an error: "too_far", "away", "no_player", "no_item",
+## "no_pet".
 func handle_interact(sender: int, item: String = "", id: String = "") -> String:
 	var p: Pet = pets.get(id) if id != "" else first
 	if p == null or p.brain == null:
@@ -309,6 +392,9 @@ func handle_interact(sender: int, item: String = "", id: String = "") -> String:
 		return "too_far"
 	if item != "":
 		return _give_treat(p, sender, item)
+	if p.wild:
+		_event_to(sender, p, "shy")  # it keeps its distance; a treat would help
+		return "shy"
 	var what := p.brain.interact()
 	if what != "":
 		p.leader_id = sender  # it follows whoever looked after it last
@@ -331,6 +417,11 @@ func _give_treat(p: Pet, sender: int, item: String) -> String:
 		p.owner_name = who
 		p.owner_id = _player_id(sender)
 		p.leader_id = sender
+		if p.wild:
+			# Tamed: a pet from now on (saved, never lost); its spot in the wild stays empty.
+			p.wild = false
+			p.brain.wild_home = null
+			tamed_keys[p.wild_key] = true
 	p.brain.machine.heal(PetBrain.COMFORT_HEAL)
 	_sync_state(p, true)
 	_event_all(p, what, who)
@@ -358,13 +449,15 @@ static func bed_spot(pos: Vector3i) -> Vector3:
 	return Vector3(pos) + Vector3(0.5, 0.3, 0.5)
 
 
-## HOST. What the save keeps, one dictionary per pet: the state machine's dictionary + id, species,
-## name, pos, sitting, owner, owner_id.
+## HOST. What the save keeps, one dictionary per pet (not wild creatures): the state machine's
+## dictionary + id, species, name, pos, sitting, owner, owner_id, wild_key.
 func to_save() -> Array:
 	var out: Array = []
 	if not is_host:
 		return out
 	for p: Pet in pets.values():
+		if p.wild:
+			continue  # part of the world: made again from the seed
 		var d := p.brain.machine.to_dict()
 		var pos := p.body.global_position
 		d["id"] = p.id
@@ -374,6 +467,7 @@ func to_save() -> Array:
 		d["sitting"] = p.brain.sitting
 		d["owner"] = p.owner_name
 		d["owner_id"] = p.owner_id
+		d["wild_key"] = p.wild_key
 		out.append(d)
 	return out
 
@@ -396,16 +490,16 @@ func pet_poses(list: Variant) -> void:
 
 ## H -> C. A new `id` makes the pet appear.
 @rpc("authority", "call_remote", "reliable")
-func pet_state(id: Variant, species_id: Variant, p_name: Variant, p_state: Variant, p_sitting: Variant, p_owner: Variant) -> void:
+func pet_state(id: Variant, species_id: Variant, p_name: Variant, p_state: Variant, p_sitting: Variant, p_owner: Variant, p_wild: Variant = false) -> void:
 	if not _is_set_up:
-		_pending.append([&"pet_state", [id, species_id, p_name, p_state, p_sitting, p_owner]])
+		_pending.append([&"pet_state", [id, species_id, p_name, p_state, p_sitting, p_owner, p_wild]])
 		return
 	if not (id is String and species_id is String and p_name is String and p_state is String and
-			p_sitting is bool and p_owner is String) or id == "":
+			p_sitting is bool and p_owner is String and p_wild is bool) or not is_valid_pet_id(id):
 		return
 	var p: Pet = pets.get(id)
 	if p == null:
-		if pets.size() >= MAX_PETS:
+		if pets.size() >= MAX_PETS + MAX_WILD:
 			return
 		p = Pet.new()
 		p.id = id
@@ -416,6 +510,17 @@ func pet_state(id: Variant, species_id: Variant, p_name: Variant, p_state: Varia
 	p.state = p_state
 	p.sitting = p_sitting
 	p.owner_name = (p_owner as String).left(MAX_OWNER_NAME)
+	p.wild = p_wild
+
+
+## H -> C. A wild creature faded out.
+@rpc("authority", "call_remote", "reliable")
+func pet_removed(id: Variant) -> void:
+	var p: Pet = pets.get(id) if id is String else null
+	if p == null:
+		return
+	pets.erase(id)
+	p.body.queue_free()
 
 
 ## H -> all clients.
@@ -455,6 +560,7 @@ const EVENT_KEYS := {
 	"comfort": "pet.comfort",
 	"claimed": "pet.claimed",
 	"treat": "pet.treat",
+	"shy": "pet.shy",
 }
 
 
@@ -465,7 +571,11 @@ func _add_host_pet(d: Dictionary) -> Pet:
 	var p := Pet.new()
 	var saved_id: Variant = d.get("id")
 	p.id = saved_id if saved_id is String and is_valid_pet_id(saved_id) and not pets.has(saved_id) else _new_id()
-	_next_number = maxi(_next_number, int(p.id.substr(1)) + 1)
+	if p.id.begins_with("p"):
+		_next_number = maxi(_next_number, int(p.id.substr(1)) + 1)
+	var wk: Variant = d.get("wild_key")
+	if wk is String and WildSpawner.is_valid_key(wk):
+		p.wild_key = wk
 	var sp: Variant = d.get("species")
 	p.species = species_for(sp if sp is String else DEFAULT_SPECIES)
 	var n: Variant = d.get("name")
@@ -491,8 +601,32 @@ func _add_host_pet(d: Dictionary) -> Pet:
 	return p
 
 
-## "p" followed by a number: the IDs the host gives pets.
+## HOST. A wild creature at WildSpawner `spot`, named after its species until someone tames it.
+func _add_wild(spot: Dictionary) -> Pet:
+	var p := Pet.new()
+	p.id = spot.key
+	p.wild = true
+	p.wild_key = spot.key
+	p.species = species_for(spot.species)
+	p.pet_name = Strings.t(p.species.name_key)
+	_make_body(p)
+	p.brain = PetBrain.new()
+	p.brain.walk_speed = p.species.walk_speed
+	p.brain.run_speed = p.species.run_speed
+	p.brain.wild_home = spot.pos
+	p.brain.home = find_home()
+	p.brain.event.connect(_on_brain_event.bind(p))
+	p.body.landed.connect(func(h: float) -> void: p.brain.on_landed(h))
+	p.body.global_position = spot.pos
+	pets[p.id] = p
+	_sync_state(p, true)
+	return p
+
+
+## "p" followed by a number (the IDs the host gives pets), or a wild spot's key (WildSpawner).
 static func is_valid_pet_id(id: String) -> bool:
+	if WildSpawner.is_valid_key(id):
+		return true
 	return id.length() >= 2 and id.length() <= 8 and id.begins_with("p") and id.substr(1).is_valid_int() \
 		and int(id.substr(1)) > 0
 
@@ -518,6 +652,14 @@ func _on_brain_event(kind: String, p: Pet) -> void:
 		_event_all(p, kind)
 
 
+## Tells only player `peer` about pet `p` (`kind` as in EVENT_KEYS).
+func _event_to(peer: int, p: Pet, kind: String) -> void:
+	if peer == multiplayer.get_unique_id() or peer == BuildingController.LOCAL_PLAYER_ID and is_host:
+		message.emit(event_text(kind, p.pet_name))
+	else:
+		_send(peer, &"pet_event", [p.id, kind, ""])
+
+
 func _event_all(p: Pet, kind: String, player: String = "") -> void:
 	for id in _clients():
 		_send(id, &"pet_event", [p.id, kind, player])
@@ -536,7 +678,7 @@ func _sync_state(p: Pet, force: bool = false) -> void:
 
 
 func _send_state(peer: int, p: Pet) -> void:
-	_send(peer, &"pet_state", [p.id, p.species.id, p.pet_name, p.state, p.sitting, p.owner_name])
+	_send(peer, &"pet_state", [p.id, p.species.id, p.pet_name, p.state, p.sitting, p.owner_name, p.wild])
 	_send(peer, &"pet_poses", [[[p.id, p.body.global_position, p.body.rotation.y, p.body.pose, 0.0]]])
 
 

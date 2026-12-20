@@ -164,6 +164,8 @@ func _start(p_seed: int) -> void:
 	# A new cat waits a few steps ahead of the spawn, towards the watchtower: in view from the start.
 	var ahead := Basis(Vector3.UP, PlayerSpawner.spawn_yaw_for(world_seed, meadow)) * Vector3.FORWARD * 5.0
 	pet_sync.new_cat_offset = Vector3(ahead.x, 1.0, ahead.z)
+	pet_sync.world_seed = world_seed
+	pet_sync.wild_enabled = edit_sync.is_host  # wild creatures live in the world (S3-6)
 	pet_sync.setup(building, meadow, terrain, 1 if edit_sync.is_host else 0, saved_pets)
 	elements.setup(building, structures, pet_sync, 1 if edit_sync.is_host else 0)
 	if edit_sync.is_host:
@@ -195,6 +197,7 @@ func _start(p_seed: int) -> void:
 	console.add_command("grove", _debug_grove)
 	console.add_command("pet", _debug_pet)
 	console.add_command("pets", _debug_pets)
+	console.add_command("wild", _debug_wild)
 	console.add_command("npc", _debug_npc)
 	console.add_command("stones", _debug_stones)
 	console.add_command("seq", func() -> String:
@@ -397,6 +400,26 @@ func _debug_pets(args: PackedStringArray) -> String:
 		if p.body.global_position.distance_to(me) <= PetSync.POSE_RANGE:
 			near += 1
 	return Strings.t("debug.pets", {"total": pet_sync.pets.size(), "near": near})
+
+
+## /wild: how many wild creatures are about, and where the nearest one is.
+func _debug_wild() -> String:
+	if local_player == null:
+		return Strings.t("debug.no_player")
+	var me := local_player.global_position
+	var best: PetSync.Pet = null
+	var count := 0
+	for p: PetSync.Pet in pet_sync.pets.values():
+		if p.wild:
+			count += 1
+			if best == null or p.body.global_position.distance_to(me) < best.body.global_position.distance_to(me):
+				best = p
+	if best == null:
+		return Strings.t("debug.wild_none")
+	var spots := WildSpawner.spots_near(world_seed, me, PetSync.WILD_NEAR, WildSpawner.by_biome(PetSpecies.load_all())).size()
+	var to := best.body.global_position - me
+	return Strings.t("debug.wild", {"count": count, "spots": spots, "species": Strings.t(best.species.name_key),
+		"distance": roundi(Vector2(to.x, to.z).length()), "direction": Strings.t(compass_key(to))})
 
 
 ## HOST. Where NPC lines come from: the AI when config/secrets.cfg (or GEMINI_API_KEY) has a key,

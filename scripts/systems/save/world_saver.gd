@@ -3,10 +3,11 @@ extends Node
 ## HOST only. Saves the world with WorldSave every AUTOSAVE_SECONDS, when the game closes or leaves
 ## the world, and whenever save_now() is called (the Save button).
 ##
-## What is saved (WorldSave envelope, format_version 6):
+## What is saved (WorldSave envelope, format_version 7):
 ##   terrain_version the TerrainGenerator.VERSION the world was made with (checked on load)
 ##   world          the host's WorldEditLog (seed, seq and every edit)
-##   pets           one per pet (PetSync.to_save): PetStateMachine.to_dict() plus "id" ("p1", ...),
+##   pets           one per pet, not wild creatures (PetSync.to_save): PetStateMachine.to_dict() plus
+##                  "id" ("p1", ..., or a wild spot's key), "wild_key" (the spot a tamed creature came from, or ""),
 ##                  "species" (data/pets), "name" ("" = the species' default), "pos" [x, y, z] and "sitting" (both
 ##                  optional: a pet without them starts beside the spawn, not sitting), and "owner"
 ##                  (the name of the player who claimed it; optional, "" = nobody's) and "owner_id"
@@ -93,7 +94,7 @@ static func _pet_entry(d: Dictionary, machine: PetStateMachine) -> Dictionary:
 	var out := {"machine": machine, "sitting": d.get("sitting") == true, "was_lost": d.get("state") == "lost",
 		"owner": d.get("owner") if d.get("owner") is String else "",
 		"owner_id": d.get("owner_id") if GameSettings.is_valid_id(d.get("owner_id")) else ""}
-	for field: String in ["id", "species", "name"]:
+	for field: String in ["id", "species", "name", "wild_key"]:
 		if d.get(field) is String:
 			out[field] = d[field]
 	var p: Variant = d.get("pos")

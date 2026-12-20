@@ -16,7 +16,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 6
+const FORMAT_VERSION := 7
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -78,7 +78,15 @@ static func migrate(env: Dictionary) -> Dictionary:
 					p["species"] = "cat"
 					p["name"] = ""
 		data["format_version"] = 6
-	# if v < 7: ...future migration steps go here, in order...
+	if v < 7:
+		# v6 -> v7: wild creatures (S3-6). A pet tamed from the wild keeps its spot's key so the spot stays
+		# empty; older pets never were wild.
+		if data.get("pets") is Array:
+			for p: Variant in data["pets"]:
+				if p is Dictionary and not (p as Dictionary).has("wild_key"):
+					p["wild_key"] = ""
+		data["format_version"] = 7
+	# if v < 8: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 
