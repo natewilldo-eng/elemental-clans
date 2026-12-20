@@ -1,8 +1,9 @@
-class_name PetCat
+class_name PetBody
 extends CharacterBody3D
-## The cat you see. On the HOST it moves with physics, as PetBrain orders (PetSync passes the
-## orders on). On clients it only shows the pose the host sends, smoothed. Built from boxes in code:
-## a ginger cat with a cream chest, legs that trot, and a tail that sways.
+## A pet you see. On the HOST it moves with physics, as PetBrain orders (PetSync passes the orders
+## on). On clients it only shows the pose the host sends, smoothed. Built from boxes in code, shaped
+## and coloured by its PetSpecies (data/pets): fur and chest colours, ears, tail and size, with legs
+## that trot and a tail that sways. Biscuit is a `cat`.
 ##
 ## Players pass through it (it is on its own collision layer) and it never blocks a path.
 
@@ -10,12 +11,12 @@ extends CharacterBody3D
 signal landed(height: float)
 
 const GRAVITY := 20.0
-## Clears a one-block step: 7² / (2 × 20) ≈ 1.2 blocks.
-const JUMP_VELOCITY := 7.0
 const TURN_SPEED := 8.0
 const PET_LAYER := 1 << 3
 
 var host_mode := true
+## What kind of animal it is (set in setup; a cat if never set).
+var species: PetSpecies = PetSpecies.new()
 ## "walk", "idle", "sit", "lie" or "away" (see PetBrain.decide).
 var pose := "idle"
 
@@ -40,8 +41,11 @@ var _has_net := false
 
 
 ## Call before adding to the tree. `terrain` lets the host wait for ground to load (null: never wait).
-func setup(p_host_mode: bool, terrain: VoxelTerrain) -> void:
+## `p_species`: its kind (null: a cat).
+func setup(p_host_mode: bool, terrain: VoxelTerrain, p_species: PetSpecies = null) -> void:
 	host_mode = p_host_mode
+	if p_species != null:
+		species = p_species
 	if terrain != null:
 		_voxel_tool = terrain.get_voxel_tool()
 		_voxel_tool.channel = VoxelBuffer.CHANNEL_TYPE
@@ -53,9 +57,9 @@ func _ready() -> void:
 	floor_max_angle = deg_to_rad(50)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(0.36, 0.42, 0.36)
+	box.size = Vector3(0.36, 0.42, 0.36) * species.size
 	shape.shape = box
-	shape.position.y = 0.21
+	shape.position.y = 0.21 * species.size
 	add_child(shape)
 	_build_visual()
 	set_physics_process(host_mode)
@@ -93,7 +97,7 @@ func move_step(order: Dictionary, delta: float) -> void:
 	_push = _push.move_toward(Vector3.ZERO, ElementSync.PUSH_DECAY * delta)
 	if is_on_floor():
 		if _blocked:
-			velocity.y = JUMP_VELOCITY  # hop up a block
+			velocity.y = species.jump_velocity  # hop up a block (a cat's 7 clears 1.2 blocks)
 	else:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
@@ -197,7 +201,7 @@ func _animate(delta: float) -> void:
 			_body.rotation.x = 0.55  # sitting up on its haunches
 			_head.position = Vector3(0, 0.5, -0.2)
 		"lie":
-			_visual.position.y = -0.14
+			_visual.position.y = -0.14 * species.size
 			_body.rotation.x = 0.0
 			_head.position = Vector3(0, 0.3, -0.27)
 		_:
@@ -214,18 +218,19 @@ func _animate(delta: float) -> void:
 func _build_visual() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
+	_visual.scale = Vector3.ONE * species.size
 	var fur := StandardMaterial3D.new()
-	fur.albedo_color = Color(0.86, 0.5, 0.22)  # ginger
+	fur.albedo_color = species.fur
 	_glow = fur
 	fur.emission_enabled = true
 	fur.emission = Color(1.0, 0.9, 0.6)
 	fur.emission_energy_multiplier = 0.0
 	var cream := StandardMaterial3D.new()
-	cream.albedo_color = Color(0.96, 0.88, 0.74)
+	cream.albedo_color = species.chest
 	var dark := StandardMaterial3D.new()
-	dark.albedo_color = Color(0.15, 0.12, 0.1)
+	dark.albedo_color = species.eyes
 	var pink := StandardMaterial3D.new()
-	pink.albedo_color = Color(0.9, 0.55, 0.55)
+	pink.albedo_color = species.nose
 
 	_body = _box(Vector3(0.26, 0.2, 0.46), fur, Vector3(0, 0.26, 0.02))
 	_visual.add_child(_body)
@@ -238,7 +243,7 @@ func _build_visual() -> void:
 	_head.add_child(_box(Vector3(0.03, 0.025, 0.02), pink, Vector3(0, -0.015, -0.122)))  # nose
 	for x in [-0.055, 0.055]:
 		_head.add_child(_box(Vector3(0.035, 0.035, 0.02), dark, Vector3(x, 0.03, -0.092)))  # eyes
-		_head.add_child(_box(Vector3(0.06, 0.07, 0.03), fur, Vector3(x * 1.4, 0.12, 0.0)))  # ears
+		_head.add_child(_ear(x, fur))
 	for p in [Vector3(-0.08, 0.16, -0.17), Vector3(0.08, 0.16, -0.17), Vector3(-0.08, 0.16, 0.19), Vector3(0.08, 0.16, 0.19)]:
 		var leg := _box(Vector3(0.07, 0.17, 0.07), fur, Vector3(0, -0.085, 0))
 		var hip := MeshInstance3D.new()  # the leg swings about its top
@@ -251,10 +256,35 @@ func _build_visual() -> void:
 	_tail = Node3D.new()
 	_tail.position = Vector3(0, 0.32, 0.25)
 	_visual.add_child(_tail)
-	# Starts at the rump and rises up behind (a negative tilt about x lifts the far end).
-	var tail := _box(Vector3(0.05, 0.05, 0.3), fur, Vector3(0, 0.097, 0.115))
-	tail.rotation.x = -0.7
-	_tail.add_child(tail)
+	_tail.add_child(_tail_mesh(fur))
+
+
+## One ear at `x` (left or right of the head), in the species' shape.
+func _ear(x: float, fur: Material) -> MeshInstance3D:
+	match species.ears:
+		"floppy":
+			# Hanging down beside the head.
+			var e := _box(Vector3(0.04, 0.1, 0.06), fur, Vector3(x * 2.1, 0.02, 0.0))
+			e.rotation.z = signf(x) * 0.25
+			return e
+		"round":
+			return _box(Vector3(0.06, 0.05, 0.03), fur, Vector3(x * 1.5, 0.11, 0.0))
+	return _box(Vector3(0.06, 0.07, 0.03), fur, Vector3(x * 1.4, 0.12, 0.0))  # pointed
+
+
+## The tail, in the species' shape. It starts at the rump and rises up behind (a negative tilt
+## about x lifts the far end).
+func _tail_mesh(fur: Material) -> MeshInstance3D:
+	var t: MeshInstance3D
+	match species.tail:
+		"short":
+			t = _box(Vector3(0.05, 0.05, 0.12), fur, Vector3(0, 0.04, 0.05))
+		"bushy":
+			t = _box(Vector3(0.1, 0.1, 0.28), fur, Vector3(0, 0.09, 0.11))
+		_:
+			t = _box(Vector3(0.05, 0.05, 0.3), fur, Vector3(0, 0.097, 0.115))
+	t.rotation.x = -0.7
+	return t
 
 
 static func _box(size: Vector3, mat: Material, pos: Vector3) -> MeshInstance3D:

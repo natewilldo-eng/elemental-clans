@@ -1,0 +1,142 @@
+class_name PetSpecies
+extends RefCounted
+## What kind of animal a pet is: its look, size, speeds, home biome and how it is tamed. Read from
+## data/pets/<id>.json (see the _comment in data/pets/cat.json). Pure data: PetBody draws it,
+## PetBrain moves at its speeds, PetSync takes its treats.
+##
+## Loading never fails: a missing or bad field gets the cat's value and is listed in `problems`
+## (tests check every species file has none).
+
+const DIR := "res://data/pets"
+const EARS := ["pointed", "floppy", "round"]
+const TAILS := ["long", "short", "bushy"]
+const BIOMES := ["meadow", "grove"]
+const TAMING := ["food", "patience", "return", "fetch"]
+const TEMPERAMENTS := ["curious", "shy", "playful", "calm"]
+
+var id := "cat"
+var name_key := "pet.species.cat"
+var default_name_key := "pet.default_name"
+var home_biome := "meadow"
+## Scales the whole body (1 = a cat).
+var size := 1.0
+var walk_speed := PetBrain.WALK_SPEED
+var run_speed := PetBrain.RUN_SPEED
+var jump_velocity := 7.0
+var fur := Color("#db8038")
+var chest := Color("#f5e0bd")
+var eyes := Color("#261f1a")
+var nose := Color("#e68c8c")
+var ears := "pointed"
+var tail := "long"
+var temperament := "curious"
+var taming_method := "food"
+## Items this pet loves (held out with E: a treat).
+var treats: Array[String] = ["catnip"]
+## What was missing or wrong in the file (empty for a good file).
+var problems: Array[String] = []
+
+
+## The species in data/pets/<id>.json, or the cat's values (with a problem listed) if there is none.
+static func load_id(species_id: String) -> PetSpecies:
+	return from_dict(JsonUtil.read_file(DIR.path_join(species_id + ".json")), species_id)
+
+
+## Every species in data/pets: id -> PetSpecies.
+static func load_all(dir_path: String = DIR) -> Dictionary:
+	var out := {}
+	var dir := DirAccess.open(dir_path)
+	if dir == null:
+		return out
+	for file_name in dir.get_files():
+		if file_name.ends_with(".json"):
+			var s := from_dict(JsonUtil.read_file(dir_path.path_join(file_name)), file_name.get_basename())
+			out[s.id] = s
+	return out
+
+
+## A species from a parsed file. `expected_id`: the file's name, which must match its "id".
+static func from_dict(raw: Variant, expected_id: String = "") -> PetSpecies:
+	var s := PetSpecies.new()
+	if not raw is Dictionary:
+		s.problems.append("not a JSON object")
+		if expected_id != "":
+			s.id = expected_id
+		return s
+	var d: Dictionary = raw
+	if int(JsonUtil.int_or(d.get("format_version"), 0)) != 1:
+		s.problems.append("format_version must be 1")
+	s.id = s._text(d, "id", s.id)
+	if expected_id != "" and s.id != expected_id:
+		s.problems.append("id %s does not match its file name %s" % [s.id, expected_id])
+	s.name_key = s._string_key(d, "name_key", s.name_key)
+	s.default_name_key = s._string_key(d, "default_name_key", s.default_name_key)
+	s.home_biome = s._choice(d, "home_biome", BIOMES, s.home_biome)
+	s.size = s._number(d, "size", s.size, 0.3, 3.0)
+	var speeds: Dictionary = d.get("speeds") if d.get("speeds") is Dictionary else {}
+	if speeds.is_empty():
+		s.problems.append("speeds missing")
+	s.walk_speed = s._number(speeds, "walk", s.walk_speed, 1.0, 12.0)
+	s.run_speed = s._number(speeds, "run", s.run_speed, s.walk_speed, 16.0)
+	s.jump_velocity = s._number(d, "jump_velocity", s.jump_velocity, 4.0, 12.0)
+	var look: Dictionary = d.get("look") if d.get("look") is Dictionary else {}
+	if look.is_empty():
+		s.problems.append("look missing")
+	s.fur = s._color(look, "fur", s.fur)
+	s.chest = s._color(look, "chest", s.chest)
+	s.eyes = s._color(look, "eyes", s.eyes)
+	s.nose = s._color(look, "nose", s.nose)
+	s.ears = s._choice(look, "ears", EARS, s.ears)
+	s.tail = s._choice(look, "tail", TAILS, s.tail)
+	s.temperament = s._choice(d, "temperament", TEMPERAMENTS, s.temperament)
+	var taming: Dictionary = d.get("taming") if d.get("taming") is Dictionary else {}
+	s.taming_method = s._choice(taming, "method", TAMING, s.taming_method)
+	var t: Variant = taming.get("treats")
+	if t is Array:
+		s.treats.clear()
+		for item: Variant in t:
+			if item is String and item != "":
+				s.treats.append(item)
+	else:
+		s.problems.append("taming.treats missing")
+	return s
+
+
+func _text(d: Dictionary, field: String, fallback: String) -> String:
+	var v: Variant = d.get(field)
+	if v is String and v != "":
+		return v
+	problems.append("%s missing" % field)
+	return fallback
+
+
+func _string_key(d: Dictionary, field: String, fallback: String) -> String:
+	var key := _text(d, field, fallback)
+	if not Strings.has(key):
+		problems.append("%s %s is not in data/strings.json" % [field, key])
+		return fallback
+	return key
+
+
+func _choice(d: Dictionary, field: String, allowed: Array, fallback: String) -> String:
+	var v: Variant = d.get(field)
+	if v is String and v in allowed:
+		return v
+	problems.append("%s must be one of %s" % [field, allowed])
+	return fallback
+
+
+func _number(d: Dictionary, field: String, fallback: float, lo: float, hi: float) -> float:
+	var v: Variant = d.get(field)
+	if (v is float or v is int) and float(v) >= lo and float(v) <= hi:
+		return float(v)
+	problems.append("%s must be a number from %s to %s" % [field, lo, hi])
+	return fallback
+
+
+func _color(d: Dictionary, field: String, fallback: Color) -> Color:
+	var v: Variant = d.get(field)
+	if v is String and v.begins_with("#") and Color.html_is_valid(v):
+		return Color(v)
+	problems.append("look.%s must be a #rrggbb colour" % field)
+	return fallback

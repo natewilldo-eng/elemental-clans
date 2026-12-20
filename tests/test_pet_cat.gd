@@ -313,7 +313,7 @@ func test_cat_hops_up_a_one_block_step() -> void:
 	# Floor top at y=0; a 1-block step starts at x=2 (top at y=1).
 	var floor_box := _static_box(Vector3(20, 1, 20), Vector3(0, -0.5, 0))
 	var step := _static_box(Vector3(10, 1, 20), Vector3(7, 0.5, 0))
-	var cat := PetCat.new()
+	var cat := PetBody.new()
 	cat.setup(true, null)
 	host.add_child(cat)
 	cat.global_position = Vector3(0, 0.05, 0)

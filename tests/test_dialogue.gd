@@ -316,3 +316,22 @@ func test_http_transport_against_local_mock_server() -> void:
 	var resp: Dictionary = await t.send(url + "/models/m:generateContent", PackedStringArray(["Content-Type: application/json"]), "{}", 5.0)
 	assert_true(resp["ok"])
 	assert_eq(resp["status"], 401)
+
+
+func test_no_third_party_ip_words_in_any_content() -> void:
+	# NPC files are checked above; this covers every other player-facing data file.
+	var files: Array[String] = ["res://data/strings.json", "res://data/items.json", "res://data/recipes.json"]
+	for dir_path: String in ["res://data/pets", "res://data/structures", "res://data/memory_challenges"]:
+		var dir := DirAccess.open(dir_path)
+		assert_true(dir != null, "%s exists" % dir_path)
+		if dir == null:
+			continue
+		for file_name in dir.get_files():
+			if file_name.ends_with(".json"):
+				files.append(dir_path.path_join(file_name))
+	assert_true(files.size() > 5, "found the content files")
+	for path in files:
+		var text := FileAccess.get_file_as_string(path).to_lower()
+		assert_true(text != "", "%s is readable" % path)
+		for w in FORBIDDEN_IP_WORDS:
+			assert_false(text.contains(w), "%s mentions third-party IP word '%s'" % [path, w])

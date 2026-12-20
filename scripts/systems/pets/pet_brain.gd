@@ -1,7 +1,7 @@
 class_name PetBrain
 extends RefCounted
 ## HOST ONLY. What the cat wants to do each moment, on top of PetStateMachine (health and the
-## states that always lead back to FOLLOWING). Pure logic: the cat's body (PetCat) does the moving.
+## states that always lead back to FOLLOWING). Pure logic: the pet's body (PetBody) does the moving.
 ##
 ##   FOLLOWING   walks after its person (see decide's `leader`), running when far behind. Told to
 ##               stay, it sits and stays put, and is never counted as lost. If it cannot get anywhere
@@ -41,6 +41,9 @@ var machine: PetStateMachine
 var home := Vector3.ZERO
 ## Told to stay.
 var sitting := false
+## Walking and running speeds (its species'; a cat's by default).
+var walk_speed := WALK_SPEED
+var run_speed := RUN_SPEED
 
 var _far_for := 0.0
 var _stuck_for := 0.0
@@ -115,7 +118,7 @@ func decide(pos: Vector3, players: Array, dt: float, leader: Variant = null) -> 
 		return out
 	out.pose = "walk"
 	out.target = target
-	out.speed = RUN_SPEED if d > RUN_DISTANCE else WALK_SPEED
+	out.speed = run_speed if d > RUN_DISTANCE else walk_speed
 	return out
 
 

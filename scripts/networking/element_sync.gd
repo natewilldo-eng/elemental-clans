@@ -27,7 +27,7 @@ const PUSH_CONE := 0.85
 ## The gust's speed (m/s): it fades as the target slides, carrying it about three blocks.
 const PUSH_SPEED := 9.0
 const PUSH_LIFT := 3.5
-## How fast a push fades (m/s per second); PlayerController and PetCat use it too.
+## How fast a push fades (m/s per second); PlayerController and PetBody use it too.
 const PUSH_DECAY := 12.0
 const LIGHT_RANGE := 8.0
 const COOLDOWN_MSEC := {"air": 700, "light": 2000}

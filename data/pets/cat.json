@@ -1,0 +1,21 @@
+{
+  "format_version": 1,
+  "_comment": "A pet species. Colours are #rrggbb. speeds are blocks per second (a walking player does 5). size scales the whole body. ears: pointed, floppy or round. tail: long, short or bushy. home_biome: meadow or grove. taming.method: food, patience, return or fetch (S3-7); taming.treats are items the pet loves.",
+  "id": "cat",
+  "name_key": "pet.species.cat",
+  "default_name_key": "pet.default_name",
+  "home_biome": "meadow",
+  "size": 1.0,
+  "speeds": {"walk": 5.5, "run": 9.0},
+  "jump_velocity": 7.0,
+  "look": {
+    "fur": "#db8038",
+    "chest": "#f5e0bd",
+    "eyes": "#261f1a",
+    "nose": "#e68c8c",
+    "ears": "pointed",
+    "tail": "long"
+  },
+  "temperament": "curious",
+  "taming": {"method": "food", "treats": ["catnip"]}
+}

@@ -1,13 +1,13 @@
 class_name PetSync
 extends Node
 ## The world's cat over the network (docs/EDIT_PROTOCOL.md). The HOST owns it: PetBrain decides,
-## PetCat moves, and the result is sent out. Clients only draw it and ask to interact.
+## PetBody moves, and the result is sent out. Clients only draw it and ask to interact.
 ##
 ##   H -> C   pet_pose(pos, yaw, pose, speed)  POSE_HZ times a second (unreliable: the next one fixes a loss)
 ##   H -> C   pet_state(state, sitting, owner) whenever it changes, and to a player who joins
 ##   H -> all pet_event(kind, player)          something to tell players ("lost", "claimed", ...);
 ##                                            `player` names who did it, or ""
-##   C -> H   req_pet_interact(item)           E on the cat, holding `item` ("" or a TREATS item); the
+##   C -> H   req_pet_interact(item)           E on the cat, holding `item` ("" or one of its species' treats); the
 ##                                            host checks the player is close and has the item
 ##
 ## Claiming: give the cat a treat (catnip) and it becomes that player's cat, for good: treats from
@@ -29,11 +29,14 @@ const POSE_HZ := 10.0
 const INTERACT_REACH := 4.0
 const HOST_REACH_SLACK := 1.5
 ## Items that claim the cat when given to it (one is used up).
-const TREATS := ["catnip"]
+## The species pets are when nothing says otherwise (Biscuit).
+const DEFAULT_SPECIES := "cat"
 ## Longest owner name kept from a save.
 const MAX_OWNER_NAME := 32
 
-var cat: PetCat
+var cat: PetBody
+## What kind of animal the pet is (data/pets). Its treats are what E with an item gives it.
+var species: PetSpecies
 ## HOST: the cat's mind. Null on clients.
 var brain: PetBrain
 var building: BuildingController
@@ -71,14 +74,17 @@ func setup(p_building: BuildingController, p_spawn_home: Vector3, terrain: Voxel
 	building = p_building
 	spawn_home = p_spawn_home
 	is_host = multiplayer.is_server() if host_mode < 0 else host_mode == 1
-	pet_name = Strings.t("pet.default_name")
-	cat = PetCat.new()
+	species = PetSpecies.load_id(DEFAULT_SPECIES)  # S3-5 gives each pet its own species
+	pet_name = Strings.t(species.default_name_key)
+	cat = PetBody.new()
 	cat.name = "Cat"
-	cat.setup(is_host, terrain)
+	cat.setup(is_host, terrain, species)
 	add_child(cat)
 	if is_host:
 		var machine: PetStateMachine = saved.get("machine") if saved.get("machine") is PetStateMachine else PetStateMachine.new()
 		brain = PetBrain.new(machine)
+		brain.walk_speed = species.walk_speed
+		brain.run_speed = species.run_speed
 		brain.sitting = bool(saved.get("sitting", false))
 		owner_name = str(saved.get("owner", "")).left(MAX_OWNER_NAME)
 		owner_id = str(saved.get("owner_id", ""))
@@ -133,9 +139,9 @@ func spot_in_view(from: Vector3, forward: Vector3, blocked: Callable = Callable(
 
 
 ## The local player pressed E on the cat, holding `held_item` (the selected hotbar item; a treat in
-## TREATS is given to the cat, anything else is ignored).
+## one of its species' treats is given to the cat, anything else is ignored).
 func request_interact(held_item: String = "") -> void:
-	var item := held_item if held_item in TREATS else ""
+	var item := held_item if held_item in species.treats else ""
 	if is_host:
 		handle_interact(BuildingController.LOCAL_PLAYER_ID, item)
 	else:
@@ -169,7 +175,7 @@ func adopt_owner(peer: int) -> bool:
 	return true
 
 
-## HOST. `sender` pressed E on the cat, holding `item` ("" or a TREATS item). Returns what happened
+## HOST. `sender` pressed E on the cat, holding `item` ("" or one of its treats). Returns what happened
 ## ("stay", "follow", "comfort", "claimed", "treat" (already theirs)) or an error: "too_far",
 ## "away", "no_player", "no_item".
 func handle_interact(sender: int, item: String = "") -> String:
@@ -195,7 +201,7 @@ func handle_interact(sender: int, item: String = "") -> String:
 ## nobody's yet it becomes theirs ("claimed"); a claimed cat stays its owner's for good ("treat").
 func _give_treat(sender: int, item: String) -> String:
 	var inv: Inventory = building.inventories.get(sender)
-	if not item in TREATS or inv == null or not inv.remove(item, 1):
+	if not item in species.treats or inv == null or not inv.remove(item, 1):
 		return "no_item"
 	var who := _player_name(sender)
 	var what := "treat"

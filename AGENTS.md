@@ -36,6 +36,8 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | Path | Purpose |
 |------|---------|
 | scripts/systems/pets/pet_state_machine.gd | Host-side pet logic: states, recovery, serialization |
+| scripts/systems/pets/pet_species.gd | Pet species from data/pets/*.json (look, size, speeds, biome, taming) |
+| scripts/world/pet_body.gd | A pet you see, built from its species; host physics, client smoothing |
 | scripts/systems/npcs/dialogue_service.gd | The only entry point for NPC lines (retry + fallback + limits) |
 | scripts/systems/npcs/npc_dialogue_provider.gd | Provider interface |
 | scripts/systems/npcs/gemini_provider.gd | Gemini REST provider (transport is injectable) |

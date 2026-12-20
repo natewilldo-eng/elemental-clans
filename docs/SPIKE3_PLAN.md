@@ -193,6 +193,12 @@ Haven's own style (no copied layouts).
 recipe book by hand and at a workbench; a guest's crafting is checked by the host; tests cover the
 key rules and the recipe list.
 
+### S3-13: Double-tap W to sprint
+Tapping W twice quickly starts the same sprint the sprint key gives (it stops when W is let go); the
+sprint key keeps working. Jump height stays one block (walls of two still keep things out; the Air
+tools are how you climb higher).
+**Done when:** a double tap sprints, a slow second tap does not, and a test covers the timing.
+
 ## Open questions
 - **Translation:** the World English Bible (modern public-domain English, easier for children) or the
   King James Version? Both are public domain.

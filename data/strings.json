@@ -91,6 +91,7 @@
     "pet.recovering": "{name} is feeling better.",
     "pet.spirit_return": "{name} found their way home.",
     "pet.default_name": "Biscuit",
+    "pet.species.cat": "Cat",
     "pet.recovered": "{name} is ready to go again.",
     "pet.stay": "{name} sits down to wait for you.",
     "pet.follow": "{name} trots along after you.",
