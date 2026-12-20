@@ -106,6 +106,22 @@ func apply_delta(delta: Dictionary) -> void:
 	edit_applied.emit(delta)
 
 
+## CLIENT. Replaces the whole edit log with one downloaded from the host (join or full resync), keeping
+## this controller's rules, and redraws every edit in chunks that are already loaded.
+func load_log(log: WorldEditLog) -> void:
+	log.allowed_block_ids = edit_log.allowed_block_ids
+	log.terrain_getter = edit_log.terrain_getter
+	edit_log = log
+	overlay.load_from(log)
+	if _voxel_tool == null:
+		return
+	for key in log.chunk_keys():
+		var edits: Dictionary = log.chunk_edits(key)
+		for pos in edits:
+			if _voxel_tool.is_area_editable(AABB(Vector3(pos), Vector3.ONE)):
+				_voxel_tool.set_voxel(pos, int(edits[pos]))
+
+
 ## CLIENT. Applies a delta the host broadcast: records it, then draws it if it was new.
 ## Returns WorldEditLog.apply_delta()'s result (need_resync: true means an earlier delta is missing).
 func receive_delta(delta: Dictionary) -> Dictionary:

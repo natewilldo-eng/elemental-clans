@@ -1,8 +1,9 @@
 class_name DebugConsole
 extends CanvasLayer
 ## Press / to type a debug command (Enter runs it, Esc cancels). Output shows on screen for a few
-## seconds and is printed to the log. Systems add commands with add_command("name", callable),
-## where the callable takes no arguments and returns the text to show.
+## seconds and is printed to the log. Systems add commands with add_command("name", callable). The
+## callable returns the text to show and takes either no arguments or one PackedStringArray with
+## the words typed after the command (`/dropnext 123` -> ["123"]).
 
 const SHOW_SECONDS := 8.0
 
@@ -12,22 +13,25 @@ var _output: Label
 var _hide_at := 0.0
 
 
-## Registers `/name`. `fn` returns the text to show.
+## Registers `/name`. `fn` returns the text to show; see the class comment for arguments.
 func add_command(command: String, fn: Callable) -> void:
 	_commands[command] = fn
 
 
 ## Runs a line such as "/hash". Returns the output (also shown and printed).
 func run(line: String) -> String:
-	var command := line.strip_edges().trim_prefix("/").to_lower()
+	var words := line.strip_edges().trim_prefix("/").split(" ", false)
+	var command := words[0].to_lower() if words.size() > 0 else ""
+	var args := words.slice(1)
 	var out: String
 	if _commands.has(command):
-		out = str(_commands[command].call())
+		var fn: Callable = _commands[command]
+		out = str(fn.call(args) if fn.get_argument_count() > 0 else fn.call())
 	else:
 		var names := _commands.keys()
 		names.sort()
 		out = Strings.t("debug.unknown", {"command": command, "commands": ", /".join(names)})
-	print("/%s -> %s" % [command, out])
+	print("/%s -> %s" % [" ".join(words), out])
 	if _output != null:
 		_output.text = out
 		_output.visible = true

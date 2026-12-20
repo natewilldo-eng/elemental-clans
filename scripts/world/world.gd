@@ -76,7 +76,15 @@ func _start(p_seed: int) -> void:
 	building.edit_applied.connect(func(d: Dictionary) -> void:
 		print("edit #%d (%d,%d,%d) -> %d, edit_count=%d" % [d.seq, d.x, d.y, d.z, d.id, building.edit_log.edit_count()]))
 	add_child(building)
+	# Clients draw terrain only once the host's edits are in, so no chunk is ever built without them.
+	edit_sync.went_live.connect(_start_terrain, CONNECT_ONE_SHOT)
+	edit_sync.snapshot_failed.connect(func(error: String) -> void:
+		var mm := get_node_or_null("/root/MultiplayerManager")
+		if mm != null:
+			mm.return_to_menu(Strings.t("net.snapshot_failed", {"error": error})))
 	edit_sync.attach(building)
+	if edit_sync.is_host:
+		_start_terrain()
 
 	var console := DebugConsole.new()
 	console.name = "DebugConsole"
@@ -84,8 +92,17 @@ func _start(p_seed: int) -> void:
 		return Strings.t("debug.seq", {"seq": building.edit_log.seq, "count": building.edit_log.edit_count()}))
 	console.add_command("hash", func() -> String:
 		return Strings.t("debug.hash", {"hash": building.edit_log.checksum(), "seq": building.edit_log.seq}))
+	if OS.is_debug_build():
+		console.add_command("dropnext", _debug_drop_next)
 	add_child(console)
 
+	if local_player != null:
+		_setup_local_player()
+
+
+## Gives the terrain its mesher, generator (seed + edits) and bounds. Host: at once. Client: when
+## EditSync has downloaded the world.
+func _start_terrain() -> void:
 	var mesher := VoxelMesherBlocky.new()
 	mesher.library = BlockLibrary.build()
 	terrain.mesher = mesher
@@ -96,9 +113,6 @@ func _start(p_seed: int) -> void:
 	terrain.bounds = AABB(
 		Vector3(-r, limits.min_y, -r),
 		Vector3(2 * r + 1, limits.max_y - limits.min_y + 1, 2 * r + 1))
-
-	if local_player != null:
-		_setup_local_player()
 
 
 func _on_player_ready(p: Node) -> void:
@@ -137,6 +151,23 @@ func _show_connecting(address: String, port: int) -> void:
 	label.add_theme_font_size_override("font_size", 24)
 	layer.add_child(label)
 	add_child(layer)
+
+
+## `/dropnext [peer_id]` (host, debug builds): the next edit is not sent to that client (default:
+## the first one), which then detects the gap and resyncs.
+func _debug_drop_next(args: PackedStringArray) -> String:
+	if not edit_sync.is_host:
+		return Strings.t("debug.host_only")
+	var clients := edit_sync.clients()
+	if clients.is_empty():
+		return Strings.t("debug.no_clients")
+	var id: int = clients[0]
+	if args.size() > 0:
+		if not args[0].is_valid_int() or not clients.has(args[0].to_int()):
+			return Strings.t("debug.no_such_client", {"peer": args[0], "clients": ", ".join(clients.map(str))})
+		id = args[0].to_int()
+	edit_sync.drop_next(id)
+	return Strings.t("debug.dropnext", {"peer": id})
 
 
 ## A new inventory holding data/starter_kit.json. Every player (host and guests) starts with one.
