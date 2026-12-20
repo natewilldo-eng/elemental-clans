@@ -1,0 +1,125 @@
+extends "res://tests/base_test.gd"
+
+## T3: hello handshake checks, menu input, strings, spawn points, and local vs remote players.
+## The real two-peer connection is exercised by running two copies (see docs/EDIT_PROTOCOL.md).
+
+const MM := preload("res://scripts/autoload/multiplayer_manager.gd")
+const Menu := preload("res://scripts/ui/main_menu.gd")
+
+
+func test_hello_accepts_only_the_same_protocol_version() -> void:
+	assert_eq(MM.check_hello(MM.PROTOCOL_VERSION), {})
+	for bad in [MM.PROTOCOL_VERSION + 1, 0, -1, "1", null, 1.5, [1]]:
+		var r := MM.check_hello(bad)
+		assert_eq(r.get("key"), "net.version_mismatch", "refuses %s" % str(bad))
+		assert_eq(r.params.host, str(MM.PROTOCOL_VERSION))
+
+
+func test_refusal_message_is_readable() -> void:
+	var r := MM.check_hello(99)
+	var text := Strings.t(r.key, r.params)
+	assert_true(text.contains("99") and text.contains(str(MM.PROTOCOL_VERSION)), text)
+	assert_false(text.contains("{"), "every placeholder filled: " + text)
+
+
+func test_display_names_are_cleaned() -> void:
+	assert_eq(MM.clean_name("  Ada  "), "Ada")
+	assert_eq(MM.clean_name(""), Strings.t("ui.default_player_name"))
+	assert_eq(MM.clean_name("   "), Strings.t("ui.default_player_name"))
+	assert_eq(MM.clean_name("x".repeat(100)).length(), MM.MAX_NAME_LENGTH)
+	assert_eq(MM.clean_name("a\nb\tc"), "abc")
+
+
+func test_port_field_parsing() -> void:
+	assert_eq(Menu.parse_port("7777"), 7777)
+	assert_eq(Menu.parse_port(" 1 "), 1)
+	assert_eq(Menu.parse_port("65535"), 65535)
+	for bad in ["", "0", "65536", "-5", "77a", "7.5"]:
+		assert_eq(Menu.parse_port(bad), -1, "rejects '%s'" % bad)
+
+
+func test_every_string_key_used_in_scripts_exists() -> void:
+	var re := RegEx.create_from_string("Strings\\.t\\(\"([a-z_.]+)\"")
+	var keys := {}
+	for path in _scripts("res://scripts"):
+		for m in re.search_all(FileAccess.get_file_as_string(path)):
+			keys[m.get_string(1)] = path
+	assert_true(keys.size() >= 10, "found the menu and network keys (%d)" % keys.size())
+	for k in keys:
+		assert_true(Strings.has(k), "%s (used in %s) is missing from data/strings.json" % [k, keys[k]])
+	# Keys the host sends to clients by name.
+	assert_true(Strings.has("net.version_mismatch"))
+
+
+func test_missing_string_shows_its_key() -> void:
+	assert_eq(Strings.t("no.such.key"), "no.such.key")
+
+
+func test_spawn_points_are_deterministic_and_above_ground() -> void:
+	for id in [1, 2, 1234567, 2147483647]:
+		var a := PlayerSpawner.spawn_point_for(12345, id)
+		assert_eq(a, PlayerSpawner.spawn_point_for(12345, id))
+		var gx := int(floor(a.x))
+		var gz := int(floor(a.z))
+		assert_eq(a.y, TerrainGenerator.height_at(12345, gx, gz) + 2.0, "two blocks above ground")
+		assert_true(absf(a.x) < 5 and absf(a.z) < 5, "near the origin")
+
+
+func _player(peer_name: String) -> CharacterBody3D:
+	var p: CharacterBody3D = load("res://scenes/player/player.tscn").instantiate()
+	p.name = peer_name
+	host.add_child(p)
+	return p
+
+
+func test_own_player_is_local() -> void:
+	# Offline the unique id is 1, like the host.
+	var p := _player("1")
+	assert_true(p.is_local())
+	assert_true(p.is_physics_processing())
+	assert_true(p.get_node("Head/Camera3D").current)
+	assert_false(p.get_node("Body").visible, "own body hidden from own camera")
+	p.free()
+
+
+func test_other_players_are_remote_copies() -> void:
+	var p := _player("987654")
+	assert_eq(p.get_multiplayer_authority(), 987654)
+	assert_false(p.is_local())
+	assert_false(p.is_physics_processing(), "remote copies do not simulate")
+	assert_false(p.get_node("Head/Camera3D").current)
+	assert_true(p.get_node("Body").visible)
+	await host.get_tree().process_frame
+	assert_false(p.has_node("VoxelViewer"), "remote copies do not load terrain")
+	p.free()
+
+
+func test_spawner_spawns_the_host_player_offline() -> void:
+	var root := Node3D.new()
+	var players := Node3D.new()
+	players.name = "Players"
+	root.add_child(players)
+	host.add_child(root)
+	var s := PlayerSpawner.new()
+	s.world_seed = 12345
+	s.spawn_path = NodePath("../Players")
+	root.add_child(s)
+	assert_true(players.has_node("1"), "single player spawns as peer 1")
+	assert_eq((players.get_node("1") as Node3D).position, PlayerSpawner.spawn_point_for(12345, 1))
+	s.spawn_player(1)
+	assert_eq(players.get_child_count(), 1, "spawning twice is a no-op")
+	s.despawn_player(1)
+	await host.get_tree().process_frame
+	assert_eq(players.get_child_count(), 0)
+	root.free()
+
+
+func _scripts(dir_path: String) -> Array:
+	var out: Array = []
+	var d := DirAccess.open(dir_path)
+	for f in d.get_files():
+		if f.ends_with(".gd"):
+			out.append(dir_path + "/" + f)
+	for sub in d.get_directories():
+		out.append_array(_scripts(dir_path + "/" + sub))
+	return out

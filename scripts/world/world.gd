@@ -1,0 +1,206 @@
+extends Node3D
+## Root of the playable world: a Voxel Tools blocky terrain generated from the world seed through
+## TerrainGenerator, one Player per peer (spawned by PlayerSpawner), and block building. The same
+## seed always produces the same terrain; player edits live in the BuildingController's
+## WorldEditLog on top of it.
+##
+## Opened straight from the editor (no network) it is a single-player sandbox. As a client it
+## waits for the host's `welcome` before building terrain, because the seed comes from the host.
+
+## Seed used when playing offline. When hosting or joining, MultiplayerManager.world_seed wins.
+@export var world_seed: int = 12345
+
+const STARTER_KIT_PATH := "res://data/starter_kit.json"
+
+var registry: ItemRegistry
+## The host's own inventory. Null on clients (the host owns inventories; see EditSync).
+var inventory: Inventory
+var building: BuildingController
+var spawner: PlayerSpawner
+var edit_sync: EditSync
+## Host of an online game only: saves the world (WorldSaver).
+var saver: WorldSaver
+## True once the terrain is set up from a known seed.
+var started := false
+var local_player: CharacterBody3D = null
+
+@onready var terrain: VoxelTerrain = $VoxelTerrain
+@onready var players: Node3D = $Players
+
+
+func _ready() -> void:
+	var mm := get_node_or_null("/root/MultiplayerManager")
+	if mm != null and mm.is_online():
+		world_seed = mm.world_seed
+
+	players.child_entered_tree.connect(func(n: Node) -> void:
+		n.ready.connect(_on_player_ready.bind(n), CONNECT_ONE_SHOT))
+
+	# The spawner must exist from the first frame on clients: the host replicates players to it
+	# as soon as the connection opens.
+	spawner = PlayerSpawner.new()
+	spawner.name = "PlayerSpawner"
+	spawner.world_seed = world_seed
+	spawner.spawn_path = NodePath("../Players")
+	add_child(spawner)
+
+	# Same for edits: deltas and our inventory may arrive right after `welcome`.
+	edit_sync = EditSync.new()
+	edit_sync.name = "EditSync"
+	edit_sync.player_for = func(id: int) -> Node3D: return players.get_node_or_null(str(id))
+	edit_sync.new_inventory = _starter_inventory
+	add_child(edit_sync)
+
+	if multiplayer.is_server():
+		_start(world_seed)
+	elif mm.welcomed:
+		_start(mm.world_seed)
+	else:
+		mm.world_seed_received.connect(_start, CONNECT_ONE_SHOT)
+		_show_connecting(mm.join_address, mm.join_port)
+
+
+## Builds the terrain from `p_seed`. Runs once, as soon as the seed is known.
+func _start(p_seed: int) -> void:
+	if started:
+		return
+	started = true
+	world_seed = p_seed
+	if has_node("Connecting"):
+		$Connecting.queue_free()
+	registry = ItemRegistry.load_file()
+	var mm := get_node_or_null("/root/MultiplayerManager")
+	var hosting: bool = mm != null and mm.is_online() and multiplayer.is_server()
+	# Continue: the host starts from a saved world (WorldSaver documents what is in it).
+	var save: Dictionary = {}
+	if hosting:
+		save = mm.loaded_save
+		mm.loaded_save = {}
+	if multiplayer.is_server():
+		if not save.is_empty():
+			inventory = WorldSaver.inventory_from(save.envelope, registry)
+		if inventory == null:
+			inventory = _starter_inventory()
+
+	building = BuildingController.new()
+	building.name = "BuildingController"
+	building.setup(world_seed, registry, inventory, terrain)
+	building.edit_applied.connect(func(d: Dictionary) -> void:
+		print("edit #%d (%d,%d,%d) -> %d, edit_count=%d" % [d.seq, d.x, d.y, d.z, d.id, building.edit_log.edit_count()]))
+	add_child(building)
+	if not save.is_empty():
+		building.load_log(save.log)
+		print("World: continuing %s (seq %d, %d edits%s)" % [mm.world_name, save.log.seq, save.log.edit_count(), ", from the backup" if save.used_backup else ""])
+	# Clients draw terrain only once the host's edits are in, so no chunk is ever built without them.
+	edit_sync.went_live.connect(_start_terrain, CONNECT_ONE_SHOT)
+	edit_sync.snapshot_failed.connect(func(error: String) -> void:
+		if mm != null:
+			mm.return_to_menu(Strings.t("net.snapshot_failed", {"error": error})))
+	edit_sync.attach(building)
+	if edit_sync.is_host:
+		_start_terrain()
+
+	var console := DebugConsole.new()
+	console.name = "DebugConsole"
+	console.add_command("seq", func() -> String:
+		return Strings.t("debug.seq", {"seq": building.edit_log.seq, "count": building.edit_log.edit_count()}))
+	console.add_command("hash", func() -> String:
+		return Strings.t("debug.hash", {"hash": building.edit_log.checksum(), "seq": building.edit_log.seq}))
+	if OS.is_debug_build():
+		console.add_command("dropnext", _debug_drop_next)
+	add_child(console)
+
+	# Only a hosted game saves. Opening world.tscn straight from the editor never overwrites a world.
+	if hosting:
+		saver = WorldSaver.new()
+		saver.name = "WorldSaver"
+		saver.setup(WorldSaver.path_for(mm.world_name), building, inventory)
+		add_child(saver)
+		var panel := SavePanel.new()
+		panel.setup(saver)
+		add_child(panel)
+		if not save.is_empty() and save.used_backup:
+			panel.show_message(Strings.t("save.used_backup"), 12.0)  # important: stays up longer
+
+	if local_player != null:
+		_setup_local_player()
+
+
+## Gives the terrain its mesher, generator (seed + edits) and bounds. Host: at once. Client: when
+## EditSync has downloaded the world.
+func _start_terrain() -> void:
+	var mesher := VoxelMesherBlocky.new()
+	mesher.library = BlockLibrary.build()
+	terrain.mesher = mesher
+	terrain.generator = SeedVoxelGenerator.new(world_seed, building.overlay)
+	# Same world limits the host's WorldEditLog enforces for edits.
+	var limits := building.edit_log
+	var r := limits.max_horizontal
+	terrain.bounds = AABB(
+		Vector3(-r, limits.min_y, -r),
+		Vector3(2 * r + 1, limits.max_y - limits.min_y + 1, 2 * r + 1))
+
+
+func _on_player_ready(p: Node) -> void:
+	if p is CharacterBody3D and p.is_local():
+		local_player = p
+		if started:
+			_setup_local_player()
+
+
+## Spawn point, void limit and building tools for the player this peer controls.
+func _setup_local_player() -> void:
+	var p := local_player
+	p.spawn_point = PlayerSpawner.spawn_point_for(world_seed, multiplayer.get_unique_id())
+	p.void_y = building.edit_log.min_y - 16.0  # well below the lowest block anyone can edit
+	p.respawn()  # hovers until the ground under it has loaded
+
+	var interactor := BlockInteractor.new()
+	interactor.name = "BlockInteractor"
+	interactor.setup(building, terrain, p.get_node("Head/Camera3D"), p)
+	p.add_child(interactor)
+	var hotbar := Hotbar.new()
+	# Clients show the copy of their inventory the host keeps sending.
+	hotbar.setup(interactor, inventory if multiplayer.is_server() else edit_sync.local_inventory, registry)
+	add_child(hotbar)
+
+
+## Client: a message in the middle of the screen until the host answers.
+func _show_connecting(address: String, port: int) -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "Connecting"
+	var label := Label.new()
+	label.text = Strings.t("ui.connecting", {"address": address, "port": port})
+	label.set_anchors_preset(Control.PRESET_CENTER)
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	label.grow_vertical = Control.GROW_DIRECTION_BOTH
+	label.add_theme_font_size_override("font_size", 24)
+	layer.add_child(label)
+	add_child(layer)
+
+
+## `/dropnext [peer_id]` (host, debug builds): the next edit is not sent to that client (default:
+## the first one), which then detects the gap and resyncs.
+func _debug_drop_next(args: PackedStringArray) -> String:
+	if not edit_sync.is_host:
+		return Strings.t("debug.host_only")
+	var clients := edit_sync.clients()
+	if clients.is_empty():
+		return Strings.t("debug.no_clients")
+	var id: int = clients[0]
+	if args.size() > 0:
+		if not args[0].is_valid_int() or not clients.has(args[0].to_int()):
+			return Strings.t("debug.no_such_client", {"peer": args[0], "clients": ", ".join(clients.map(str))})
+		id = args[0].to_int()
+	edit_sync.drop_next(id)
+	return Strings.t("debug.dropnext", {"peer": id})
+
+
+## A new inventory holding data/starter_kit.json. Every player (host and guests) starts with one.
+func _starter_inventory() -> Inventory:
+	var inv := Inventory.new(registry)
+	var data: Variant = JsonUtil.read_file(STARTER_KIT_PATH)
+	if data is Dictionary and data.get("items") is Dictionary:
+		for item in data["items"]:
+			inv.add(str(item), JsonUtil.int_or(data["items"][item], 0))
+	return inv

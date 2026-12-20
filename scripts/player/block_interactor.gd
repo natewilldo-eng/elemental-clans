@@ -1,0 +1,105 @@
+class_name BlockInteractor
+extends Node3D
+## Player-side block input: aims at the block under the crosshair (reach REACH blocks), outlines it,
+## breaks it with left click and places the selected hotbar block with right click. Keys 1-5 pick
+## the hotbar slot. Every change goes through BuildingController.request_edit(); this node never
+## touches voxels itself.
+
+## Emitted when the selected hotbar slot changes.
+signal selection_changed(index: int)
+
+const REACH := 6.0
+## Hotbar stub: one item per number key, in order. Counts come from the inventory.
+const HOTBAR_ITEMS := ["grass_block", "dirt", "stone", "planks", "glass"]
+## The player's collision capsule, from player.tscn (feet at the body origin).
+const BODY_RADIUS := 0.35
+const BODY_HEIGHT := 1.75
+
+var controller: BuildingController
+var camera: Camera3D
+var body: Node3D
+var selected := 0
+## Block under the crosshair and the empty cell in front of it; has_target is false when none.
+var has_target := false
+var target := Vector3i.ZERO
+var place_cell := Vector3i.ZERO
+
+var _voxel_tool: VoxelTool
+var _outline: MeshInstance3D
+
+
+## Call once before adding to the tree.
+func setup(p_controller: BuildingController, terrain: VoxelTerrain, p_camera: Camera3D, p_body: Node3D) -> void:
+	controller = p_controller
+	camera = p_camera
+	body = p_body
+	_voxel_tool = terrain.get_voxel_tool()
+
+
+func _ready() -> void:
+	# Twelve edges of a cube slightly larger than a block, drawn as lines.
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.05, 0.05, 0.05)
+	var lines := ImmediateMesh.new()
+	lines.surface_begin(Mesh.PRIMITIVE_LINES, mat)
+	var h := 0.505
+	for a in [-h, h]:
+		for b in [-h, h]:
+			for edge in [[Vector3(-h, a, b), Vector3(h, a, b)], [Vector3(a, -h, b), Vector3(a, h, b)], [Vector3(a, b, -h), Vector3(a, b, h)]]:
+				lines.surface_add_vertex(edge[0])
+				lines.surface_add_vertex(edge[1])
+	lines.surface_end()
+	_outline = MeshInstance3D.new()
+	_outline.mesh = lines
+	_outline.top_level = true
+	_outline.visible = false
+	add_child(_outline)
+
+
+func _process(_delta: float) -> void:
+	var hit := _voxel_tool.raycast(camera.global_position, -camera.global_basis.z, REACH)
+	has_target = hit != null
+	if has_target:
+		target = hit.position
+		place_cell = hit.previous_position
+		_outline.global_position = Vector3(target) + Vector3(0.5, 0.5, 0.5)
+	_outline.visible = has_target
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var slot: int = event.physical_keycode - KEY_1
+		if slot >= 0 and slot < HOTBAR_ITEMS.size():
+			select(slot)
+			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed \
+			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and has_target:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			controller.request_edit(target, TerrainGenerator.AIR, camera.global_position)
+			get_viewport().set_input_as_handled()
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			place_selected()
+			get_viewport().set_input_as_handled()
+
+
+## Selects hotbar slot `index` (0-based).
+func select(index: int) -> void:
+	selected = clampi(index, 0, HOTBAR_ITEMS.size() - 1)
+	selection_changed.emit(selected)
+
+
+## Places the selected block in front of the targeted face, unless it would trap the player.
+func place_selected() -> void:
+	if not has_target or overlaps_body(place_cell):
+		return
+	var block_id := controller.registry.block_id(HOTBAR_ITEMS[selected])
+	controller.request_edit(place_cell, block_id, camera.global_position)
+
+
+## True if a block at `cell` would intersect the player's body.
+func overlaps_body(cell: Vector3i) -> bool:
+	var feet := body.global_position
+	var player_box := AABB(feet - Vector3(BODY_RADIUS, 0, BODY_RADIUS),
+		Vector3(BODY_RADIUS * 2, BODY_HEIGHT, BODY_RADIUS * 2))
+	return player_box.intersects(AABB(Vector3(cell), Vector3.ONE))

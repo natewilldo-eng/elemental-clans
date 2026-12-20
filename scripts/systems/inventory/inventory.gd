@@ -129,5 +129,11 @@ static func from_dict(d: Dictionary, p_registry: ItemRegistry, slot_count: int =
 	return inv
 
 
+## Replaces every slot with `other`'s (e.g. a client applying the host's copy) and emits changed.
+func replace_with(other: Inventory) -> void:
+	_slots = other.to_dict()["slots"]
+	changed.emit()
+
+
 func duplicate_inventory() -> Inventory:
 	return Inventory.from_dict(to_dict(), registry, _slots.size())

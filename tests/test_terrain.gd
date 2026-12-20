@@ -67,3 +67,30 @@ func test_terrain_getter_integration_with_edit_log() -> void:
 	assert_eq(log.request_edit(1, Vector3i(0, h, 0), TerrainGenerator.GRASS).get("error"), "no_change", "placing existing grass")
 	assert_true(log.request_edit(1, Vector3i(0, h, 0), TerrainGenerator.AIR)["ok"], "digging the surface is a real edit")
 	assert_true(log.request_edit(1, Vector3i(0, h + 1, 0), 4)["ok"], "building on air is a real edit")
+
+
+## Voxel Tools generates on worker threads while the main thread may add a new seed. Many threads
+## creating and reading seeds at once must not crash and must still give the same heights.
+## (Threads share no arrays: Godot Arrays are not safe to read from several threads at once.)
+func test_concurrent_seeds_are_safe_and_unchanged() -> void:
+	var expected := PackedInt32Array()
+	for i in 200:
+		expected.append(TerrainGenerator.height_at(12345, i * 7, -i * 3))
+	var threads: Array[Thread] = []
+	for t in 8:
+		var thread := Thread.new()
+		thread.start(_heights_while_adding_seeds.bind(t))
+		threads.append(thread)
+	for i in 300:
+		TerrainGenerator.height_at(700000 + i, 0, 0)  # main thread adds seeds too
+	for t in 8:
+		var got: PackedInt32Array = threads[t].wait_to_finish()
+		assert_eq(got, expected, "thread %d" % t)
+
+
+func _heights_while_adding_seeds(t: int) -> PackedInt32Array:
+	var heights := PackedInt32Array()
+	for i in 200:
+		TerrainGenerator.height_at(900000 + t * 1000 + i, i, -i)  # a new seed every call
+		heights.append(TerrainGenerator.height_at(12345, i * 7, -i * 3))
+	return heights

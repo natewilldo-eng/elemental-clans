@@ -1,0 +1,265 @@
+extends Node
+## Autoload "MultiplayerManager": hosting and joining LAN games over ENet, the `hello` handshake,
+## and moving between the main menu and the world.
+##
+## Flow (see docs/EDIT_PROTOCOL.md):
+##   Host:   host(port) -> world scene. Every client that says a valid `hello` gets `welcome`
+##           (protocol version + world seed) and peer_joined fires.
+##   Client: join(address, port) -> world scene right away (so the player spawner exists before
+##           the host starts replicating) -> connected -> `hello` -> `welcome` -> world_seed_received.
+## Anything that ends a session (failed connect, host left, rejected) returns to the main menu with
+## a message from data/strings.json in `menu_message`.
+
+## Bump when any RPC or replicated property changes meaning. Mismatched peers are refused.
+const PROTOCOL_VERSION := 1
+const DEFAULT_PORT := 7777
+const DEFAULT_WORLD_SEED := 12345
+const MAX_CLIENTS := 8
+const MAX_NAME_LENGTH := 24
+## A connected peer that has not sent `hello` within this time is disconnected.
+const HELLO_TIMEOUT_SEC := 10.0
+## Lets the `rejected` message reach the client before the host cuts the connection.
+const REJECT_GRACE_SEC := 0.5
+## A client that has not been welcomed by the host within this time gives up (ENet alone takes
+## about 30 s to notice an address where nobody is hosting).
+const CONNECT_TIMEOUT_SEC := 10.0
+
+const MENU_SCENE := "res://scenes/ui/main_menu.tscn"
+const WORLD_SCENE := "res://scenes/world/world.tscn"
+
+## Host: a peer passed `hello` and is now in the game.
+signal peer_joined(peer_id: int, display_name: String)
+## Host: a peer that had joined disconnected. Clients: emitted for nobody (the host owns the list).
+signal peer_left(peer_id: int)
+## Client: the connection could not be made or was refused. `message` is ready to show.
+signal connection_failed(message: String)
+## Client: the host accepted our `hello`. The world uses the seed to build the terrain.
+signal world_seed_received(world_seed: int)
+## Client: the host disconnected.
+signal host_left
+
+## Seed every peer generates terrain from. The host sets it; clients receive it in `welcome`.
+var world_seed: int = DEFAULT_WORLD_SEED
+## Host: peer_id -> {"name": String} for every peer that passed `hello` (the host itself is 1).
+var players: Dictionary = {}
+## Our own display name, sent in `hello`.
+var display_name: String = ""
+## Shown by the main menu the next time it opens, then cleared.
+var menu_message: String = ""
+## Client: true once `welcome` arrived (world_seed is valid).
+var welcomed := false
+## Host: the saved world this game is saved to (user://worlds/<world_name>.json).
+var world_name: String = "world"
+## Host: WorldSave.load() result to start from (Continue), or {} for a new world. The world takes
+## it once and clears it.
+var loaded_save: Dictionary = {}
+## Client: where we are connecting (for messages).
+var join_address: String = ""
+var join_port: int = 0
+
+var _hello_timers: Dictionary = {}
+var _connect_timer: Timer = null
+
+
+func _ready() -> void:
+	multiplayer.peer_connected.connect(_on_peer_connected)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	multiplayer.connected_to_server.connect(_on_connected_to_server)
+	multiplayer.connection_failed.connect(_on_connection_failed)
+	multiplayer.server_disconnected.connect(_on_server_disconnected)
+
+
+## Closing the game says goodbye, so the others remove our player at once instead of after the
+## ENet timeout.
+func _exit_tree() -> void:
+	leave()
+
+
+## True while hosting or connected (or connecting) as a client.
+func is_online() -> bool:
+	return multiplayer.multiplayer_peer != null \
+		and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer)
+
+
+## Starts hosting on `port` and loads the world. `save` is a successful WorldSave.load() result to
+## continue from (its seed wins over `p_seed`), or {} for a new world. Returns OK or the ENet error.
+func host(port: int = DEFAULT_PORT, p_name: String = "", p_seed: int = DEFAULT_WORLD_SEED, save: Dictionary = {}) -> Error:
+	leave()
+	if not save.is_empty():
+		p_seed = save.log.world_seed
+	var peer := ENetMultiplayerPeer.new()
+	var err := peer.create_server(port, MAX_CLIENTS)
+	if err != OK:
+		return err
+	multiplayer.multiplayer_peer = peer
+	world_seed = p_seed
+	display_name = clean_name(p_name)
+	players = {1: {"name": display_name}}
+	loaded_save = save
+	get_tree().change_scene_to_file.call_deferred(WORLD_SCENE)
+	return OK
+
+
+## Starts connecting to a host and loads the world, which waits for `welcome`. Returns OK or the
+## ENet error (a bad address fails here; an unreachable host fails later via connection_failed).
+func join(address: String, port: int = DEFAULT_PORT, p_name: String = "") -> Error:
+	leave()
+	var peer := ENetMultiplayerPeer.new()
+	var err := peer.create_client(address, port)
+	if err != OK:
+		return err
+	multiplayer.multiplayer_peer = peer
+	join_address = address
+	join_port = port
+	display_name = clean_name(p_name)
+	_connect_timer = Timer.new()
+	_connect_timer.one_shot = true
+	_connect_timer.wait_time = CONNECT_TIMEOUT_SEC
+	_connect_timer.timeout.connect(_on_connection_failed)
+	add_child(_connect_timer)
+	_connect_timer.start()
+	get_tree().change_scene_to_file.call_deferred(WORLD_SCENE)
+	return OK
+
+
+## Closes any connection and forgets the session. Safe to call when offline.
+func leave() -> void:
+	for t in _hello_timers.values():
+		(t as Timer).queue_free()
+	_hello_timers.clear()
+	if _connect_timer != null:
+		_connect_timer.queue_free()
+		_connect_timer = null
+	if is_online():
+		multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	players.clear()
+	welcomed = false
+
+
+## Leaves the game and shows the main menu with `message` (may be empty).
+func return_to_menu(message: String = "") -> void:
+	leave()
+	menu_message = message
+	get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
+
+
+## Trims a display name, caps its length, and falls back to the default when empty.
+static func clean_name(raw: String) -> String:
+	var n := raw.strip_edges().strip_escapes()
+	if n.length() > MAX_NAME_LENGTH:
+		n = n.substr(0, MAX_NAME_LENGTH).strip_edges()
+	return n if not n.is_empty() else Strings.t("ui.default_player_name")
+
+
+## Host-side check of a `hello`. Returns {} to accept, or {"key", "params"} to refuse.
+static func check_hello(protocol_version: Variant) -> Dictionary:
+	if not protocol_version is int or protocol_version != PROTOCOL_VERSION:
+		return {"key": "net.version_mismatch",
+			"params": {"yours": str(protocol_version), "host": str(PROTOCOL_VERSION)}}
+	return {}
+
+
+# --- RPCs (all reliable; see docs/EDIT_PROTOCOL.md) ---
+
+## C -> H. First message after connecting.
+@rpc("any_peer", "call_remote", "reliable")
+func hello(protocol_version: Variant, p_name: Variant) -> void:
+	if not multiplayer.is_server():
+		return
+	var id := multiplayer.get_remote_sender_id()
+	if players.has(id):
+		return  # duplicate hello
+	_stop_hello_timer(id)
+	var refusal := check_hello(protocol_version)
+	if not refusal.is_empty():
+		print("MultiplayerManager: refused peer %d (%s)" % [id, refusal.key])
+		rejected.rpc_id(id, refusal.key, refusal.params)
+		get_tree().create_timer(REJECT_GRACE_SEC).timeout.connect(_kick.bind(id))
+		return
+	var n := clean_name(str(p_name) if p_name is String else "")
+	players[id] = {"name": n}
+	welcome.rpc_id(id, PROTOCOL_VERSION, world_seed)
+	print("MultiplayerManager: %s joined as peer %d" % [n, id])
+	peer_joined.emit(id, n)
+
+
+## H -> C. The host accepted our hello.
+@rpc("authority", "call_remote", "reliable")
+func welcome(host_protocol: int, p_seed: int) -> void:
+	if host_protocol != PROTOCOL_VERSION:
+		_fail(Strings.t("net.version_mismatch", {"yours": PROTOCOL_VERSION, "host": host_protocol}))
+		return
+	world_seed = p_seed
+	welcomed = true
+	if _connect_timer != null:
+		_connect_timer.queue_free()
+		_connect_timer = null
+	world_seed_received.emit(p_seed)
+
+
+## H -> C. The host refused us; it disconnects shortly after.
+@rpc("authority", "call_remote", "reliable")
+func rejected(key: String, params: Dictionary) -> void:
+	# Our side reports the version we really run.
+	if key == "net.version_mismatch":
+		params["yours"] = PROTOCOL_VERSION
+	_fail(Strings.t(key, params))
+
+
+# --- Connection events ---
+
+func _on_peer_connected(id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var timer := Timer.new()
+	timer.one_shot = true
+	timer.wait_time = HELLO_TIMEOUT_SEC
+	timer.timeout.connect(func() -> void:
+		print("MultiplayerManager: peer %d never said hello" % id)
+		_kick(id))
+	add_child(timer)
+	timer.start()
+	_hello_timers[id] = timer
+
+
+func _on_peer_disconnected(id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	_stop_hello_timer(id)
+	if players.erase(id):
+		print("MultiplayerManager: peer %d left" % id)
+		peer_left.emit(id)
+
+
+func _on_connected_to_server() -> void:
+	hello.rpc_id(1, PROTOCOL_VERSION, display_name)
+
+
+func _on_connection_failed() -> void:
+	_fail(Strings.t("net.connection_failed"))
+
+
+func _on_server_disconnected() -> void:
+	host_left.emit()
+	# Deferred: we are inside the peer's own poll here.
+	return_to_menu.call_deferred(Strings.t("net.host_left"))
+
+
+func _fail(message: String) -> void:
+	connection_failed.emit(message)
+	return_to_menu.call_deferred(message)
+
+
+func _kick(id: int) -> void:
+	_stop_hello_timer(id)
+	if multiplayer.is_server() and multiplayer.get_peers().has(id):
+		# Through SceneMultiplayer (not the ENet peer) so replication forgets the peer right away
+		# instead of sending to a half-closed connection.
+		(multiplayer as SceneMultiplayer).disconnect_peer(id)
+
+
+func _stop_hello_timer(id: int) -> void:
+	if _hello_timers.has(id):
+		(_hello_timers[id] as Timer).queue_free()
+		_hello_timers.erase(id)

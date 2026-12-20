@@ -1,9 +1,19 @@
 ; Engine configuration file.
-; Edit via the Godot editor where possible.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
 
 config_version=5
 
 [application]
 
 config/name="Elemental Clans (working title)"
+run/main_scene="res://scenes/ui/main_menu.tscn"
 config/features=PackedStringArray("4.4")
+
+[autoload]
+
+MultiplayerManager="*res://scripts/autoload/multiplayer_manager.gd"
