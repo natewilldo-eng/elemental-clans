@@ -16,7 +16,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 5
+const FORMAT_VERSION := 6
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -66,7 +66,19 @@ static func migrate(env: Dictionary) -> Dictionary:
 		# start their wait again.
 		data["guest_inventories"] = {}
 		data["format_version"] = 5
-	# if v < 6: ...future migration steps go here, in order...
+	if v < 6:
+		# v5 -> v6: many pets (S3-5). Each pet gets an ID, a species and a name; every older save had
+		# only the cat, Biscuit ("" name = the species' default name).
+		if data.get("pets") is Array:
+			var n := 0
+			for p: Variant in data["pets"]:
+				if p is Dictionary:
+					n += 1
+					p["id"] = "p%d" % n
+					p["species"] = "cat"
+					p["name"] = ""
+		data["format_version"] = 6
+	# if v < 7: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 

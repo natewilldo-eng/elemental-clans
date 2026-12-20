@@ -157,7 +157,7 @@ func test_a_gust_nudges_the_cat() -> void:
 	pet.cat.global_position = Vector3(3, 40, 0)
 	h.me.global_position = Vector3(0, 39, 0)
 	var r: Dictionary = h.e.handle_use(1, "breeze_fan", Vector3.RIGHT, 0)
-	assert_eq(r.target, "cat")
+	assert_eq(r.target, "pet:" + pet.first.id)
 	assert_eq(pet.cat._push, Vector3(ElementSync.PUSH_SPEED, 0, 0))
 	pet.free()
 	_free(h)

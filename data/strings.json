@@ -137,6 +137,8 @@
     "ui.tool.pushed": "{player}'s breeze nudges you along.",
     "ui.dialogue.thinking": "...",
     "debug.pet": "{name} is {state}, {distance} blocks from you.",
-    "debug.pet_usage": "Use /pet, or (host) /pet hurt, /pet lose or /pet home."
+    "debug.pet_usage": "Use /pet, or (host) /pet hurt, /pet lose or /pet home.",
+    "debug.pets": "{total} pets in the world, {near} near you.",
+    "debug.pets_spawned": "{count} new pets appeared around you ({total} in the world)."
   }
 }

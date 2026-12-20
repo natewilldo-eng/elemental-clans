@@ -159,12 +159,12 @@ func _start(p_seed: int) -> void:
 	memory.setup(world_seed, building, 1 if edit_sync.is_host else 0, GameSettings.get_bool(GameSettings.SHOW_MEMORY_STONES))
 	if not save.is_empty():
 		structures.load_opened(WorldSaver.opened_chests_from(save.envelope))
-	var saved_pet: Dictionary = WorldSaver.pet_from(save.envelope, Time.get_unix_time_from_system()) if not save.is_empty() else {}
+	var saved_pets: Array = WorldSaver.pets_from(save.envelope, Time.get_unix_time_from_system()) if not save.is_empty() else []
 	var meadow := Vector3(0.5, TerrainGenerator.height_at(world_seed, 0, 0) + 1, 0.5)
 	# A new cat waits a few steps ahead of the spawn, towards the watchtower: in view from the start.
 	var ahead := Basis(Vector3.UP, PlayerSpawner.spawn_yaw_for(world_seed, meadow)) * Vector3.FORWARD * 5.0
 	pet_sync.new_cat_offset = Vector3(ahead.x, 1.0, ahead.z)
-	pet_sync.setup(building, meadow, terrain, 1 if edit_sync.is_host else 0, saved_pet)
+	pet_sync.setup(building, meadow, terrain, 1 if edit_sync.is_host else 0, saved_pets)
 	elements.setup(building, structures, pet_sync, 1 if edit_sync.is_host else 0)
 	if edit_sync.is_host:
 		grower = SaplingGrower.new()
@@ -194,6 +194,7 @@ func _start(p_seed: int) -> void:
 	console.add_command("tower", _debug_tower)
 	console.add_command("grove", _debug_grove)
 	console.add_command("pet", _debug_pet)
+	console.add_command("pets", _debug_pets)
 	console.add_command("npc", _debug_npc)
 	console.add_command("stones", _debug_stones)
 	console.add_command("seq", func() -> String:
@@ -373,6 +374,30 @@ func _debug_pet(args: PackedStringArray) -> String:
 				return Strings.t("debug.pet_usage")
 	return Strings.t("debug.pet", {"name": pet_sync.pet_name, "state": pet_sync.state,
 		"distance": roundi(cat.global_position.distance_to(local_player.global_position))})
+
+## /pets: how many pets the world has and how many are near you. Host, debug builds: /pets spawn [N]
+## [species] puts N (default 10, at most 20) new pets in a ring around you (they follow the host).
+func _debug_pets(args: PackedStringArray) -> String:
+	if local_player == null:
+		return Strings.t("debug.no_player")
+	var me := local_player.global_position
+	if args.size() > 0 and args[0] == "spawn" and OS.is_debug_build():
+		if not edit_sync.is_host:
+			return Strings.t("debug.host_only")
+		var n := clampi(args[1].to_int() if args.size() > 1 else 10, 1, 20)
+		var sp := args[2] if args.size() > 2 else PetSync.DEFAULT_SPECIES
+		var made := 0
+		for i in n:
+			var a := TAU * i / n
+			if pet_sync.spawn_pet(sp, me + Vector3(cos(a) * 4.0, 1.0, sin(a) * 4.0), "%s %d" % [Strings.t(PetSync.species_for(sp).name_key), pet_sync.pets.size()]) != null:
+				made += 1
+		return Strings.t("debug.pets_spawned", {"count": made, "total": pet_sync.pets.size()})
+	var near := 0
+	for p: PetSync.Pet in pet_sync.pets.values():
+		if p.body.global_position.distance_to(me) <= PetSync.POSE_RANGE:
+			near += 1
+	return Strings.t("debug.pets", {"total": pet_sync.pets.size(), "near": near})
+
 
 ## HOST. Where NPC lines come from: the AI when config/secrets.cfg (or GEMINI_API_KEY) has a key,
 ## always falling back to each NPC's scripted lines. Every call goes through DialogueService.

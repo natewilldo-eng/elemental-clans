@@ -94,7 +94,8 @@ func _process(delta: float) -> void:
 		_target = _sync.spot_in_view(eye, forward, _blocked)
 	_prompt.visible = not _target.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if _prompt.visible:
-		_prompt.text = cat_prompt_text(_pet.state, _pet.sitting, _pet.pet_name, _pet.owner_name, _holding(), _pet.species.treats) if _target.type == "cat" \
+		var p: PetSync.Pet = _pet.pet(_target.key) if _target.type == "cat" else null
+		_prompt.text = cat_prompt_text(p.state, p.sitting, p.pet_name, p.owner_name, _holding(), p.species.treats) if p != null \
 			else prompt_text(_target, _sync.opened.has(_target.key) or _sync.revealed.has(_target.key))
 
 
@@ -146,7 +147,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## (read) or a chest (open).
 func interact(spot: Dictionary) -> void:
 	if spot.type == "cat":
-		_pet.request_interact(_holding())
+		_pet.request_interact(_holding(), str(spot.key))
 	elif spot.type == "npc":
 		_npc.request_talk(spot.key, _camera.global_position)
 	elif spot.type == "memory_stone":

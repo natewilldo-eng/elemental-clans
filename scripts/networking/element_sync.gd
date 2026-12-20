@@ -114,8 +114,10 @@ func handle_use(sender: int, item: Variant, forward: Variant, now_msec: int = -1
 				_push_local(impulse, who)
 			else:
 				_send(id, &"air_push", [impulse, who])
-		elif out.target == "cat":
-			pet.cat.nudge(impulse)
+		elif out.target is String and (out.target as String).begins_with("pet:"):
+			var p: PetSync.Pet = pet.pet((out.target as String).substr(4))
+			if p != null:
+				p.body.nudge(impulse)
 		air_gust(eye, dir)
 		for id in _clients():
 			_send(id, &"air_gust", [eye, dir])
@@ -126,7 +128,7 @@ func handle_use(sender: int, item: Variant, forward: Variant, now_msec: int = -1
 	return out
 
 
-## HOST. Who a gust from `eye` along `dir` catches: the nearest player (peer id) or the cat ("cat")
+## HOST. Who a gust from `eye` along `dir` catches: the nearest player (peer id) or pet ("pet:" + its ID)
 ## within PUSH_RANGE and PUSH_CONE, or "" if nobody.
 func _push_target(sender: int, eye: Vector3, dir: Vector3) -> Variant:
 	var best: Variant = ""
@@ -138,8 +140,10 @@ func _push_target(sender: int, eye: Vector3, dir: Vector3) -> Variant:
 			var b: Node3D = player_for.call(id)
 			if id != sender and b != null:
 				candidates[id] = b.global_position + Vector3(0, 0.9, 0)
-	if pet != null and pet.cat != null and pet.cat.visible:
-		candidates["cat"] = pet.cat.global_position + Vector3(0, 0.3, 0)
+	if pet != null:
+		for p: PetSync.Pet in pet.pets.values():
+			if p.body.visible:
+				candidates["pet:" + p.id] = p.body.global_position + Vector3(0, 0.3, 0)
 	for who: Variant in candidates:
 		var to: Vector3 = candidates[who] - eye
 		var d := to.length()

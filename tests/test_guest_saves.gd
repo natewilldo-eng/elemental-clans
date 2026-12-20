@@ -103,7 +103,7 @@ func test_format_4_saves_migrate() -> void:
 		"structures": {"opened_chests": []}}
 	var r := WorldSave.migrate(old)
 	assert_true(r.ok)
-	assert_eq(r.envelope.format_version, 5)
+	assert_eq(r.envelope.format_version, WorldSave.FORMAT_VERSION)
 	assert_eq(r.envelope.guest_inventories, {})
 	assert_eq(WorldSaver.hour_from(r.envelope), -1.0, "no time saved: the usual start hour")
 	assert_eq(WorldSaver.saplings_from(r.envelope), [])

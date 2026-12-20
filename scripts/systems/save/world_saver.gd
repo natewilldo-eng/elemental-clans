@@ -3,10 +3,11 @@ extends Node
 ## HOST only. Saves the world with WorldSave every AUTOSAVE_SECONDS, when the game closes or leaves
 ## the world, and whenever save_now() is called (the Save button).
 ##
-## What is saved (WorldSave envelope, format_version 5):
+## What is saved (WorldSave envelope, format_version 6):
 ##   terrain_version the TerrainGenerator.VERSION the world was made with (checked on load)
 ##   world          the host's WorldEditLog (seed, seq and every edit)
-##   pets           [the cat]: PetStateMachine.to_dict() plus "pos" [x, y, z] and "sitting" (both
+##   pets           one per pet (PetSync.to_save): PetStateMachine.to_dict() plus "id" ("p1", ...),
+##                  "species" (data/pets), "name" ("" = the species' default), "pos" [x, y, z] and "sitting" (both
 ##                  optional: a pet without them starts beside the spawn, not sitting), and "owner"
 ##                  (the name of the player who claimed it; optional, "" = nobody's) and "owner_id"
 ##                  (their player ID; "" = nobody's, or a Spike 2 claim known only by name)
@@ -67,18 +68,34 @@ static func make_envelope(log: WorldEditLog, host_inventory: Inventory, chests: 
 	return env
 
 
+## Every pet from a loaded envelope, caught up on the time the game was closed, as pet_from() gives
+## each (plus "id", "species", "name" when saved). At most PetSync.MAX_PETS.
+static func pets_from(envelope: Dictionary, now_unix: float) -> Array:
+	var machines := WorldSave.restore_pets(envelope, now_unix)
+	var dicts: Array = (envelope.pets as Array).filter(func(p: Variant) -> bool: return p is Dictionary) \
+		if envelope.get("pets") is Array else []
+	var out: Array = []
+	for i in mini(machines.size(), PetSync.MAX_PETS):
+		out.append(_pet_entry(dicts[i], machines[i]))
+	return out
+
+
 ## The world's cat from a loaded envelope, caught up on the time the game was closed:
 ## {machine: PetStateMachine, pos: Vector3 (if saved), sitting: bool, was_lost: bool, owner: String,
 ## owner_id: String},
 ## or {} if none.
 static func pet_from(envelope: Dictionary, now_unix: float) -> Dictionary:
-	var machines := WorldSave.restore_pets(envelope, now_unix)
-	if machines.is_empty():
-		return {}
-	var d: Dictionary = (envelope.pets as Array).filter(func(p: Variant) -> bool: return p is Dictionary)[0]
-	var out := {"machine": machines[0], "sitting": d.get("sitting") == true, "was_lost": d.get("state") == "lost",
+	var all := pets_from(envelope, now_unix)
+	return all[0] if not all.is_empty() else {}
+
+
+static func _pet_entry(d: Dictionary, machine: PetStateMachine) -> Dictionary:
+	var out := {"machine": machine, "sitting": d.get("sitting") == true, "was_lost": d.get("state") == "lost",
 		"owner": d.get("owner") if d.get("owner") is String else "",
 		"owner_id": d.get("owner_id") if GameSettings.is_valid_id(d.get("owner_id")) else ""}
+	for field: String in ["id", "species", "name"]:
+		if d.get(field) is String:
+			out[field] = d[field]
 	var p: Variant = d.get("pos")
 	if p is Array and (p as Array).size() == 3 and (p as Array).all(func(v: Variant) -> bool: return v is float or v is int):
 		var v := Vector3(float(p[0]), float(p[1]), float(p[2]))

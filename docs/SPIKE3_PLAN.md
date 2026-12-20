@@ -199,6 +199,13 @@ sprint key keeps working. Jump height stays one block (walls of two still keep t
 tools are how you climb higher).
 **Done when:** a double tap sprints, a slow second tap does not, and a test covers the timing.
 
+### S3-14: Cats curl up in beds
+A cat with nothing to do (resting, told to stay, or its person standing still nearby) that is within
+a few blocks of a free cat bed walks over, hops in and curls up on it. It gets up again when its
+person walks off or calls it. One cat per bed; the host decides, clients see the pose.
+**Done when:** a cat near a bed lies down in it when idle and follows again when you leave; two cats
+never share a bed; tests cover choosing a bed and getting up.
+
 ## Open questions
 - **Translation:** the World English Bible (modern public-domain English, easier for children) or the
   King James Version? Both are public domain.

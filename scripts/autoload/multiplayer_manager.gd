@@ -23,7 +23,8 @@ extends Node
 ## 10: player IDs (hello carries the player ID; pets are owned by ID).
 ## 11: `welcome` carries the world's terrain version (old worlds keep their terrain).
 ## 12: terrain v4 (the Ancient Grove, tree kinds) and its new blocks (ids 15-26).
-const PROTOCOL_VERSION := 12
+## 13: many pets (pet_poses, and pet_state, pet_event and req_pet_interact carry the pet's ID).
+const PROTOCOL_VERSION := 13
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.
