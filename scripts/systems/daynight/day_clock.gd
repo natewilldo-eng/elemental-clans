@@ -33,6 +33,8 @@ var keys: Array[Dictionary] = []
 ## fade_seconds: float}. Always complete (GROVE_DEFAULTS fill any gap).
 var grove: Dictionary = {}
 var hour := 8.0
+## Days gone by since the world began (counted each time the clock passes midnight).
+var day := 0
 
 
 ## Builds a clock from a settings dictionary (as in data/day_night.json). Invalid parts use DEFAULTS.
@@ -75,7 +77,10 @@ static func _parse_grove(raw: Variant) -> Dictionary:
 
 ## Moves the clock on by `seconds` of real time.
 func advance(seconds: float) -> void:
-	hour = wrap_hour(hour + seconds * 24.0 / day_length_seconds)
+	var h := wrap_hour(hour + seconds * 24.0 / day_length_seconds)
+	if h < hour:
+		day += 1
+	hour = h
 
 
 ## The look at `at_hour`, blended between the two keys around it (wrapping past midnight).

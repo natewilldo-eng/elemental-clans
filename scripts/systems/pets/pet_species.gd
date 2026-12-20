@@ -12,6 +12,7 @@ const EARS := ["pointed", "floppy", "round"]
 const TAILS := ["long", "short", "bushy"]
 const BIOMES := ["meadow", "grove"]
 const TAMING := ["food", "patience", "return", "fetch"]
+const NEEDS := {"food": 1.0, "patience": 20.0, "return": 3.0, "fetch": 3.0}
 const TEMPERAMENTS := ["curious", "shy", "playful", "calm"]
 
 var id := "cat"
@@ -27,10 +28,16 @@ var fur := Color("#db8038")
 var chest := Color("#f5e0bd")
 var eyes := Color("#261f1a")
 var nose := Color("#e68c8c")
+## Coats: [{fur, chest, eyes}] (Color each). Coat 0 is the look's own fur, chest and eyes; look.coats
+## adds more (a wild creature's coat is picked from the seed; a pet keeps its coat for good).
+var coats: Array = []
 var ears := "pointed"
 var tail := "long"
 var temperament := "curious"
 var taming_method := "food"
+## How much a time-taking method needs: seconds for "patience", different days for "return", good
+## games for "fetch" (taming.needs; NEEDS gives the default for each).
+var taming_needs := 1.0
 ## Items this pet loves (held out with E: a treat).
 var treats: Array[String] = ["catnip"]
 ## What was missing or wrong in the file (empty for a good file).
@@ -86,11 +93,20 @@ static func from_dict(raw: Variant, expected_id: String = "") -> PetSpecies:
 	s.chest = s._color(look, "chest", s.chest)
 	s.eyes = s._color(look, "eyes", s.eyes)
 	s.nose = s._color(look, "nose", s.nose)
+	s.coats = [{"fur": s.fur, "chest": s.chest, "eyes": s.eyes}]
+	if look.get("coats") is Array:
+		for c: Variant in (look.coats as Array).slice(0, 16):
+			if c is Dictionary:
+				s.coats.append({"fur": s._color(c, "fur", s.fur), "chest": s._color(c, "chest", s.chest),
+					"eyes": s._color(c, "eyes", s.eyes) if c.has("eyes") else s.eyes})
 	s.ears = s._choice(look, "ears", EARS, s.ears)
 	s.tail = s._choice(look, "tail", TAILS, s.tail)
 	s.temperament = s._choice(d, "temperament", TEMPERAMENTS, s.temperament)
 	var taming: Dictionary = d.get("taming") if d.get("taming") is Dictionary else {}
 	s.taming_method = s._choice(taming, "method", TAMING, s.taming_method)
+	s.taming_needs = NEEDS[s.taming_method]
+	if taming.has("needs"):
+		s.taming_needs = s._number(taming, "needs", s.taming_needs, 1.0, 600.0)
 	var t: Variant = taming.get("treats")
 	if t is Array:
 		s.treats.clear()
@@ -100,6 +116,13 @@ static func from_dict(raw: Variant, expected_id: String = "") -> PetSpecies:
 	else:
 		s.problems.append("taming.treats missing")
 	return s
+
+
+## Coat `index` ({fur, chest, eyes}); out-of-range indexes give coat 0.
+func coat(index: int) -> Dictionary:
+	if coats.is_empty():
+		return {"fur": fur, "chest": chest, "eyes": eyes}
+	return coats[index] if index >= 0 and index < coats.size() else coats[0]
 
 
 func _text(d: Dictionary, field: String, fallback: String) -> String:

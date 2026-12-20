@@ -36,6 +36,10 @@ const SPIRIT_RETURN_SECONDS := 90.0
 const WILD_ROAM := 7.0
 const WILD_SHY_DISTANCE := 3.0
 const WILD_CALM_DISTANCE := 32.0
+## Fetch: how near the stick it must get, how near the thrower to drop it, and when it gives up.
+const FETCH_REACH := 0.8
+const FETCH_DROP := 2.0
+const FETCH_GIVE_UP := 15.0
 
 ## Emitted when something a player should hear about happens: "injured", "lost", "spirit_return",
 ## "recovering" (healed enough to get up), "recovered" (following again).
@@ -61,6 +65,9 @@ var _wander_to: Variant = null
 var _wander_wait := 0.0
 var _wander_for := 0.0  # seconds spent on the current wander target (gives up if it cannot get there)
 var _rng := RandomNumberGenerator.new()
+var _fetch_to: Variant = null  # where the stick landed (wild fetch), or null
+var _fetch_back := false  # got the stick, bringing it back
+var _fetch_for := 0.0
 
 
 func _init(p_machine: PetStateMachine = null) -> void:
@@ -101,7 +108,7 @@ func decide(pos: Vector3, players: Array, dt: float, leader: Variant = null) -> 
 		_reset_follow()
 		return out
 	if wild_home is Vector3:
-		return _decide_wild(pos, players, dt, out)
+		return _decide_wild(pos, players, dt, out, leader)
 	var nearest: Variant = _nearest(pos, players)
 	if nearest == null:
 		return out
@@ -138,8 +145,10 @@ func decide(pos: Vector3, players: Array, dt: float, leader: Variant = null) -> 
 
 ## A wild creature's step (see wild_home): back away from a player who comes too close, wander
 ## near home while players are about, and walk home when nobody is. Never lost.
-func _decide_wild(pos: Vector3, players: Array, dt: float, out: Dictionary) -> Dictionary:
+func _decide_wild(pos: Vector3, players: Array, dt: float, out: Dictionary, leader: Variant = null) -> Dictionary:
 	var home_at: Vector3 = wild_home
+	if _fetch_to is Vector3:
+		return _decide_fetch(pos, dt, out, leader)
 	var nearest: Variant = _nearest(pos, players)
 	var from_home := _flat_distance(pos, home_at)
 	if nearest is Vector3 and _flat_distance(pos, nearest) < WILD_SHY_DISTANCE:
@@ -176,6 +185,42 @@ func _decide_wild(pos: Vector3, players: Array, dt: float, out: Dictionary) -> D
 	out.pose = "walk"
 	out.target = _wander_to
 	out.speed = walk_speed * 0.5
+	return out
+
+
+## Wild fetch: the stick landed at `at`. It runs there, then back to the thrower (decide()'s `leader`),
+## and emits "fetched" on dropping it, or "fetch_gave_up" after FETCH_GIVE_UP seconds.
+func start_fetch(at: Vector3) -> void:
+	_fetch_to = at
+	_fetch_back = false
+	_fetch_for = 0.0
+
+
+func stop_fetch() -> void:
+	_fetch_to = null
+	_fetch_back = false
+
+
+func is_fetching() -> bool:
+	return _fetch_to is Vector3
+
+
+func _decide_fetch(pos: Vector3, dt: float, out: Dictionary, leader: Variant) -> Dictionary:
+	_fetch_for += dt
+	if _fetch_for > FETCH_GIVE_UP or (_fetch_back and not leader is Vector3):
+		stop_fetch()
+		event.emit("fetch_gave_up")
+		return out
+	if not _fetch_back and _flat_distance(pos, _fetch_to) <= FETCH_REACH:
+		_fetch_back = true
+	var to: Vector3 = leader if _fetch_back else _fetch_to
+	if _fetch_back and _flat_distance(pos, to) <= FETCH_DROP:
+		stop_fetch()
+		event.emit("fetched")
+		return out
+	out.pose = "walk"
+	out.target = to
+	out.speed = run_speed
 	return out
 
 

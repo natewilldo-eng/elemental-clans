@@ -8,13 +8,20 @@ extends Node
 ##
 ##   H -> C   pet_poses([[id, pos, yaw, pose, speed], ...])  POSE_HZ times a second, only the pets
 ##                                   within POSE_RANGE of that player (unreliable: the next one fixes a loss)
-##   H -> C   pet_state(id, species, name, state, sitting, owner, wild)  when a pet appears or changes, and
+##   H -> C   pet_state(id, species, name, state, sitting, owner, wild, coat)  when a pet appears or changes, and
 ##                                   every pet to a player who joins. A new ID makes the pet appear.
 ##   H -> all pet_event(id, kind, player)   something to tell players ("lost", "claimed", ...);
 ##                                   `player` names who did it, or ""
 ##   C -> H   req_pet_interact(id, item)    E on a pet, holding `item` ("" or one of its species'
 ##                                   treats); the host checks the player is close and has the item
 ##   H -> C   pet_removed(id)             a wild creature faded out (nobody near its home)
+##   C -> H   req_pet_command(id, command, arg)  from the Pets panel: follow, stay, home, rename, give,
+##                                   accept, decline (see handle_command)
+##   C -> H   req_pet_calm()              about once a second while the player stands near a patient
+##                                   creature with nothing in hand (see handle_calm)
+##   H -> C   pet_offer(id, from)         another player offers you their pet; answer with accept/decline
+##   H -> C   pet_players([[peer, name], ...])  who is in the world (for giving a pet), on every join
+##                                   and leave
 ##
 ## Claiming: give a pet nobody owns one of its treats and it becomes that player's, for good: treats
 ## from anyone else are enjoyed but change nothing. It follows its owner whenever they are in the
@@ -25,9 +32,14 @@ extends Node
 ##
 ## Wild creatures (S3-6): WildSpawner places them from the seed, by biome. The host makes the ones
 ## whose home is within WILD_NEAR of a player and lets them fade out once every player is more than
-## WILD_FAR away (they are part of the world, not saved). Their pet ID is their spot's key. Given
-## one of its treats, a wild creature becomes that player's pet: saved from then on, never lost, and
-## its spot stays empty for good (tamed_keys).
+## WILD_FAR away (they are part of the world, not saved). Their pet ID is their spot's key.
+##
+## Taming (S3-7): each species is won over its own way (PetSpecies.taming_method): a treat (food),
+## standing still nearby with nothing in hand (patience), saying hello on different days (return), or
+## games of fetch with a stick (fetch). PetTrust keeps the progress. A tamed creature becomes that
+## player's pet: saved from then on, never lost, and its spot stays empty for good (tamed_keys). Each
+## player looks after at most MAX_OWNED pets, names them (PetNames checks every name), tells them to
+## follow, stay or go home, and can give one to another player who accepts it.
 ##
 ## The world's first pet (Biscuit, made with every new world) is `first`; the single-pet properties
 ## below (cat, brain, state, owner_name, ...) are shortcuts to it, for the code from before there were
@@ -39,6 +51,10 @@ extends Node
 
 ## Emitted on every peer with player-facing text (already translated) about a pet.
 signal message(text: String)
+## The local player tamed pet `id` and may name it (the Pets panel asks).
+signal name_wanted(id: String)
+## Another player offers the local player their pet `id`.
+signal offer_received(id: String, from_name: String)
 
 const POSE_HZ := 10.0
 ## Pets further than this (blocks, along the ground) from a player send that player no poses.
@@ -59,6 +75,13 @@ const WILD_NEAR := 80.0
 const WILD_FAR := 112.0
 const MAX_WILD := 40
 const WILD_CHECK_SECONDS := 1.0
+## Most pets one player looks after.
+const MAX_OWNED := 3
+## Patience: how near a player stands, and how little they may move between messages, to count.
+const PATIENCE_RANGE := 6.0
+const CALM_STILL := 0.4
+## Fetch: how far past the creature the stick lands.
+const FETCH_THROW := 7.0
 
 
 ## One pet. On clients `brain` is null and the rest is what the host last sent.
@@ -84,6 +107,10 @@ class Pet:
 	var wild := false
 	## The WildSpawner spot it came from ("" for pets that never were wild).
 	var wild_key := ""
+	## Which of its species' coats it wears (PetSpecies.coat); kept for good.
+	var coat := 0
+	## HOST. Who threw the stick it is fetching (0: none).
+	var fetch_peer := 0
 
 	func is_owned() -> bool:
 		return owner_id != "" or owner_name != ""
@@ -106,6 +133,16 @@ var wild_enabled := false
 var world_seed := 0
 ## HOST. Spots whose creature was tamed: they stay empty.
 var tamed_keys: Dictionary = {}
+## HOST. How far players have got winning wild creatures over (saved with the world).
+var trust := PetTrust.new()
+## HOST. Callable() -> int: the day count (DayClock.day), for "return" taming. 0 if unset.
+var day_now: Callable
+## HOST. Pet ID -> {to: peer, from: peer, owner_id}: pets offered to another player, not yet answered.
+var offers: Dictionary = {}
+## Callable() -> String: the item the local player holds ("" for nothing), and Callable() -> Node3D:
+## the local player's body. Used to tell the host when this player waits patiently (req_pet_calm).
+var local_hand: Callable
+var local_body: Callable
 ## Where a brand-new world's cat appears, from spawn_home (the world puts it in view of new players).
 var new_cat_offset := Vector3(1.5, 0.5, 1.5)
 
@@ -155,6 +192,9 @@ var _is_set_up := false
 var _next_number := 1
 var _pose_left := 0.0
 var _wild_check_left := 0.0
+var _calm_at: Dictionary = {}  # HOST: peer -> {time, pos} of their last patience message
+var _calm_left := 0.0
+var _players_here: Array = []  # CLIENT: [[peer, name], ...] from pet_players
 var _species_by_biome: Dictionary = {}
 var _pending: Array = []  # [method, args] that arrived before setup()
 static var _species_cache: Dictionary = {}
@@ -185,8 +225,12 @@ func setup(p_building: BuildingController, p_spawn_home: Vector3, terrain: Voxel
 		building.edit_applied.connect(_on_edit)
 		var mm := get_node_or_null("/root/MultiplayerManager")
 		if mm != null:
+			mm.peer_left.connect(func(id: int) -> void:
+				_forget_peer(id)
+				_send_players())
 			mm.peer_joined.connect(func(id: int, _n: String) -> void:
 				adopt_owner(id)
+				_send_players()
 				for p: Pet in pets.values():
 					_send_state(id, p))
 		adopt_owner(BuildingController.LOCAL_PLAYER_ID)  # the host is in the world from the start
@@ -218,7 +262,8 @@ func _physics_process(delta: float) -> void:
 		return
 	var players: Array = player_positions.call() if player_positions.is_valid() else []
 	for p: Pet in pets.values():
-		var leader_body: Node3D = player_for.call(leader_peer_of(p)) if player_for.is_valid() else null
+		var leader_peer := p.fetch_peer if p.wild and p.fetch_peer != 0 else leader_peer_of(p)
+		var leader_body: Node3D = player_for.call(leader_peer) if player_for.is_valid() else null
 		var order := p.brain.decide(p.body.global_position, players, delta,
 			leader_body.global_position if leader_body != null else null)
 		p.body.move_step(order, delta)
@@ -328,12 +373,13 @@ func pet(id: String) -> Pet:
 
 
 ## The local player pressed E on pet `id` (the first pet if ""), holding `held_item` (the selected
-## hotbar item; one of its species' treats is given to it, anything else is ignored).
+## hotbar item; one of its species' treats is given to it, a stick thrown for a fetch-loving one,
+## anything else is ignored).
 func request_interact(held_item: String = "", id: String = "") -> void:
 	var p: Pet = pets.get(id) if id != "" else first
 	if p == null:
 		return
-	var item := held_item if held_item in p.species.treats else ""
+	var item := held_item if held_item in p.species.treats or held_item == "stick" and p.species.taming_method == "fetch" else ""
 	if is_host:
 		handle_interact(BuildingController.LOCAL_PLAYER_ID, item, p.id)
 	else:
@@ -375,9 +421,10 @@ func adopt_owner(peer: int) -> bool:
 	return changed
 
 
-## HOST. `sender` pressed E on pet `id` (the first pet if ""), holding `item` ("" or one of its
-## treats). Returns what happened ("stay", "follow", "comfort", "claimed", "treat" (already theirs))
-## or "shy" (a wild creature, no treat), or an error: "too_far", "away", "no_player", "no_item",
+## HOST. `sender` pressed E on pet `id` (the first pet if ""), holding `item` ("" , one of its treats,
+## or "stick"). Returns what happened ("stay", "follow", "comfort", "claimed", "treat" (already
+## theirs), "visit", "thrown") or why not: "shy" (wild: this is not how it is won over), "full" (they
+## have MAX_OWNED pets), "busy" (already fetching), "too_far", "away", "no_player", "no_item",
 ## "no_pet".
 func handle_interact(sender: int, item: String = "", id: String = "") -> String:
 	var p: Pet = pets.get(id) if id != "" else first
@@ -390,11 +437,12 @@ func handle_interact(sender: int, item: String = "", id: String = "") -> String:
 		return "away"
 	if (body.global_position + Vector3(0, 1, 0)).distance_to(p.body.global_position) > INTERACT_REACH + HOST_REACH_SLACK:
 		return "too_far"
-	if item != "":
-		return _give_treat(p, sender, item)
 	if p.wild:
-		_event_to(sender, p, "shy")  # it keeps its distance; a treat would help
-		return "shy"
+		return _win_over(p, sender, item)
+	if item in p.species.treats:
+		return _give_treat(p, sender, item)
+	if item != "":
+		return "no_item"
 	var what := p.brain.interact()
 	if what != "":
 		p.leader_id = sender  # it follows whoever looked after it last
@@ -404,28 +452,324 @@ func handle_interact(sender: int, item: String = "", id: String = "") -> String:
 	return what if what != "" else "away"
 
 
+## HOST. E on a wild creature: each species is won over its own way (PetSpecies.taming_method).
+func _win_over(p: Pet, sender: int, item: String) -> String:
+	var method := p.species.taming_method
+	if method == "food" and item in p.species.treats:
+		return _give_treat(p, sender, item)
+	if method == "fetch" and item == "stick":
+		return _throw_stick(p, sender)
+	if item != "" and not (item in p.species.treats or item == "stick"):
+		return "no_item"
+	if method == "return" and item == "":
+		var before := trust.amount(p.wild_key, _trust_id(sender), method, p.species.taming_needs)
+		var days := trust.add_visit(p.wild_key, _trust_id(sender), day_now.call() if day_now.is_valid() else 0)
+		if days >= p.species.taming_needs:
+			return _tame(p, sender)
+		var again := is_equal_approx(before, trust.amount(p.wild_key, _trust_id(sender), method, p.species.taming_needs))
+		_event_to(sender, p, "visit_again" if again else "visit")
+		return "visit"
+	_event_to(sender, p, "shy" if method == "food" else "hint_" + method)
+	return "shy"
+
+
 ## HOST. `sender` gives pet `p` a treat: it is used up and the pet is comforted. If it is nobody's
-## yet it becomes theirs ("claimed"); a claimed pet stays its owner's for good ("treat").
+## yet it becomes theirs ("claimed", if they have room: else "full" and the treat is kept); a claimed
+## pet stays its owner's for good ("treat").
 func _give_treat(p: Pet, sender: int, item: String) -> String:
 	var inv: Inventory = building.inventories.get(sender)
-	if not item in p.species.treats or inv == null or not inv.remove(item, 1):
+	if not item in p.species.treats or inv == null or inv.count(item) < 1:
 		return "no_item"
-	var who := _player_name(sender)
-	var what := "treat"
-	if not p.is_owned():
-		what = "claimed"
-		p.owner_name = who
-		p.owner_id = _player_id(sender)
-		p.leader_id = sender
-		if p.wild:
-			# Tamed: a pet from now on (saved, never lost); its spot in the wild stays empty.
-			p.wild = false
-			p.brain.wild_home = null
-			tamed_keys[p.wild_key] = true
+	if not p.is_owned() and not has_room(sender):
+		_event_to(sender, p, "full")
+		return "full"
+	inv.remove(item, 1)
 	p.brain.machine.heal(PetBrain.COMFORT_HEAL)
+	if not p.is_owned():
+		return _tame(p, sender)
 	_sync_state(p, true)
-	_event_all(p, what, who)
-	return what
+	_event_all(p, "treat", _player_name(sender))
+	return "treat"
+
+
+## HOST. Pet `p` becomes `sender`'s ("claimed"), if they have room ("full" if not). A wild creature
+## becomes a pet: saved from now on, never lost, and its spot in the wild stays empty. The new owner
+## is asked to name it.
+func _tame(p: Pet, sender: int) -> String:
+	if not has_room(sender):
+		_event_to(sender, p, "full")
+		return "full"
+	var who := _player_name(sender)
+	p.owner_name = who
+	p.owner_id = _player_id(sender)
+	p.leader_id = sender
+	if p.wild:
+		p.wild = false
+		p.brain.wild_home = null
+		p.brain.stop_fetch()
+		p.fetch_peer = 0
+		tamed_keys[p.wild_key] = true
+		trust.forget(p.wild_key)
+	_sync_state(p, true)
+	_event_all(p, "claimed", who)
+	_event_to(sender, p, "name_it")
+	return "claimed"
+
+
+## HOST. `sender` throws a stick for fetch-loving creature `p`: it runs past where it stands, away from
+## them, and brings it back (a "fetched" brain event; see _on_brain_event). The stick is not used up.
+func _throw_stick(p: Pet, sender: int) -> String:
+	var inv: Inventory = building.inventories.get(sender)
+	if inv == null or inv.count("stick") < 1:
+		return "no_item"
+	if p.brain.is_fetching():
+		return "busy"
+	var thrower: Node3D = player_for.call(sender)
+	var dir := p.body.global_position - thrower.global_position
+	dir.y = 0.0
+	dir = dir.normalized() if dir.length() > 0.01 else Vector3(0, 0, -1)
+	p.brain.start_fetch(p.body.global_position + dir * FETCH_THROW)
+	p.fetch_peer = sender
+	_event_to(sender, p, "thrown")
+	return "thrown"
+
+
+## HOST. `sender` (with nothing in hand, says their game) has been standing near patient creatures:
+## every patience creature within PATIENCE_RANGE counts the time since their last message if they
+## have hardly moved. `now`: seconds (tests pass it; else the clock). Returns the creatures tamed.
+func handle_calm(sender: int, now: float = -1.0) -> int:
+	var body: Node3D = player_for.call(sender) if player_for.is_valid() else null
+	if body == null:
+		return 0
+	if now < 0.0:
+		now = Time.get_ticks_msec() / 1000.0
+	var last: Dictionary = _calm_at.get(sender, {})
+	if not last.is_empty() and now - float(last.time) < 0.5:
+		return 0  # too often
+	_calm_at[sender] = {"time": now, "pos": body.global_position}
+	if last.is_empty() or body.global_position.distance_to(last.pos) > CALM_STILL:
+		return 0  # just arrived, or moving: patience starts now
+	var dt := now - float(last.time)
+	var tamed := 0
+	for p: Pet in pets.values():
+		if not p.wild or p.species.taming_method != "patience":
+			continue
+		if body.global_position.distance_to(p.body.global_position) > PATIENCE_RANGE:
+			continue
+		var needed := p.species.taming_needs
+		var before := trust.amount(p.wild_key, _trust_id(sender), "patience", needed)
+		trust.add_calm(p.wild_key, _trust_id(sender), dt)
+		var after := trust.amount(p.wild_key, _trust_id(sender), "patience", needed)
+		if after >= 1.0:
+			if _tame(p, sender) == "claimed":
+				tamed += 1
+		elif before < 0.5 and after >= 0.5:
+			_event_to(sender, p, "patience_half")
+	return tamed
+
+
+## HOST. How many pets the player at `peer` looks after.
+func owned_count(peer: int) -> int:
+	return pets_of(peer).size()
+
+
+## HOST. The pets (not wild) the player at `peer` looks after.
+func pets_of(peer: int) -> Array:
+	var pid := _player_id(peer)
+	var who := _player_name(peer)
+	return pets.values().filter(func(p: Pet) -> bool:
+		return not p.wild and (p.owner_id == pid if pid != "" else (who != "" and p.owner_name == who)))
+
+
+## HOST. Whether the player at `peer` may take on another pet (fewer than MAX_OWNED).
+func has_room(peer: int) -> bool:
+	return owned_count(peer) < MAX_OWNED
+
+
+## The local player asks the host to do `command` to pet `id` (see handle_command).
+func request_command(id: String, command: String, arg: String = "") -> void:
+	if is_host:
+		handle_command(BuildingController.LOCAL_PLAYER_ID, id, command, arg)
+	else:
+		_send(1, &"req_pet_command", [id, command, arg])
+
+
+## HOST. A command from the Pets panel. `command`:
+##   follow / stay / home   for a pet of theirs (home: it goes to its bed and stays there)
+##   rename                 `arg` is the new name (PetNames: refused names are never shown to others)
+##   give                   `arg` is the peer to offer it to (they must have room)
+##   accept / decline       an offer made to them
+## Returns what happened, or why not ("not_yours", "no_pet", "away", "empty", "too_long",
+## "bad_characters", "not_kind", "no_player", "full", "no_offer", "bad_command").
+func handle_command(sender: int, id: String, command: String, arg: String = "") -> String:
+	var p: Pet = pets.get(id)
+	if p == null or p.wild or p.brain == null:
+		return "no_pet"
+	if command == "accept" or command == "decline":
+		return _answer_offer(sender, p, command == "accept")
+	if not _owns(sender, p):
+		_event_to(sender, p, "not_yours")
+		return "not_yours"
+	match command:
+		"follow", "stay":
+			if p.brain.machine.state != PetStateMachine.State.FOLLOWING:
+				return "away"
+			p.brain.sitting = command == "stay"
+			if command == "follow":
+				p.leader_id = sender
+			_sync_state(p)
+			_event_to(sender, p, command)
+			return command
+		"home":
+			if p.brain.machine.state == PetStateMachine.State.LOST:
+				return "away"  # it is coming home by itself
+			p.body.global_position = p.brain.home
+			p.body.velocity = Vector3.ZERO
+			p.brain.sitting = p.brain.machine.state == PetStateMachine.State.FOLLOWING
+			p.body.spirit_glow()
+			_sync_state(p, true)
+			_event_to(sender, p, "went_home")
+			return "home"
+		"rename":
+			var r := PetNames.check(arg)
+			if r.error != "":
+				_event_to(sender, p, "name_" + r.error)
+				return r.error
+			p.pet_name = r.name
+			_sync_state(p, true)
+			_event_to(sender, p, "renamed")
+			return "renamed"
+		"give":
+			var to := int(arg) if arg.is_valid_int() else 0
+			if to == sender or _player_id(to) == "" and _player_name(to) == "":
+				return "no_player"
+			if not has_room(to):
+				_event_to(sender, p, "full_other", _player_name(to))
+				return "full"
+			offers[p.id] = {"to": to, "from": sender, "owner_id": p.owner_id}
+			if to == BuildingController.LOCAL_PLAYER_ID and is_host:
+				offer_received.emit(p.id, _player_name(sender))
+			else:
+				_send(to, &"pet_offer", [p.id, _player_name(sender)])
+			_event_to(sender, p, "offered", _player_name(to))
+			return "offered"
+	return "bad_command"
+
+
+func _answer_offer(sender: int, p: Pet, yes: bool) -> String:
+	var offer: Dictionary = offers.get(p.id, {})
+	if offer.is_empty() or int(offer.to) != sender or p.owner_id != offer.owner_id:
+		return "no_offer"
+	offers.erase(p.id)
+	if not yes:
+		_event_to(int(offer.from), p, "declined", _player_name(sender))
+		return "declined"
+	if not has_room(sender):
+		_event_to(sender, p, "full")
+		return "full"
+	p.owner_id = _player_id(sender)
+	p.owner_name = _player_name(sender)
+	p.leader_id = sender
+	p.brain.sitting = false
+	_sync_state(p, true)
+	_event_all(p, "given", p.owner_name)
+	return "given"
+
+
+## HOST. Whether `peer` owns pet `p` (by player ID; by name for a test or Spike 2 player with none).
+func _owns(peer: int, p: Pet) -> bool:
+	var pid := _player_id(peer)
+	if pid != "":
+		return p.owner_id == pid
+	return p.owner_name != "" and p.owner_name == _player_name(peer)
+
+
+## HOST. A game of fetch ended: a good one (`good`) counts towards taming it.
+func _on_fetch_done(p: Pet, good: bool) -> void:
+	var peer := p.fetch_peer
+	p.fetch_peer = 0
+	if not good or not p.wild or peer == 0 or player_for.is_valid() and player_for.call(peer) == null:
+		return
+	var games := trust.add_game(p.wild_key, _trust_id(peer))
+	if games >= p.species.taming_needs:
+		_tame(p, peer)
+	else:
+		_event_to(peer, p, "fetch_good")
+
+
+## Everyone in the world but the local player: [[peer, name], ...] (to give a pet to).
+func other_players() -> Array:
+	var out: Array = []
+	if is_host:
+		var mm := get_node_or_null("/root/MultiplayerManager")
+		if mm != null:
+			for peer: int in mm.players:
+				if peer != BuildingController.LOCAL_PLAYER_ID:
+					out.append([peer, _player_name(peer)])
+		return out
+	return _players_here.filter(func(e: Array) -> bool: return e[0] != multiplayer.get_unique_id())
+
+
+## Whether pet `p` is the local player's (by name: clients know only that).
+func is_mine(p: Pet) -> bool:
+	var mm := get_node_or_null("/root/MultiplayerManager")
+	if p.wild or mm == null:
+		return false
+	if is_host:
+		return _owns(BuildingController.LOCAL_PLAYER_ID, p)
+	return p.owner_name != "" and p.owner_name == mm.display_name
+
+
+func _send_players() -> void:
+	var mm := get_node_or_null("/root/MultiplayerManager")
+	if mm == null:
+		return
+	var list: Array = []
+	for peer: int in mm.players:
+		list.append([peer, _player_name(peer)])
+	for id in _clients():
+		_send(id, &"pet_players", [list])
+
+
+## HOST. `peer` left: offers to or from them lapse (the pet stays with its owner), and a creature
+## fetching for them gives up.
+func _forget_peer(peer: int) -> void:
+	for id: String in offers.keys():
+		if int(offers[id].to) == peer or int(offers[id].from) == peer:
+			offers.erase(id)
+	for p: Pet in pets.values():
+		if p.fetch_peer == peer:
+			p.fetch_peer = 0
+			p.brain.stop_fetch()
+	_calm_at.erase(peer)
+
+
+## Every peer: about once a second, if the local player stands near a patient wild creature with
+## nothing in hand, tells the host (it checks they really are near and still).
+func _process(delta: float) -> void:
+	if not _is_set_up or not local_body.is_valid() or not local_hand.is_valid():
+		return
+	_calm_left -= delta
+	if _calm_left > 0.0:
+		return
+	_calm_left = 1.0
+	var me: Node3D = local_body.call()
+	if me == null or str(local_hand.call()) != "":
+		return
+	for p: Pet in pets.values():
+		if p.wild and p.species.taming_method == "patience" \
+				and me.global_position.distance_to(p.body.global_position) <= PATIENCE_RANGE:
+			if is_host:
+				handle_calm(BuildingController.LOCAL_PLAYER_ID)
+			else:
+				_send(1, &"req_pet_calm", [])
+			return
+
+
+## The key PetTrust keeps a player's progress under: their player ID, or their name if they have none.
+func _trust_id(peer: int) -> String:
+	var pid := _player_id(peer)
+	return pid if pid != "" else "name:" + _player_name(peer)
 
 
 ## HOST. Where pets go home: the bed nearest the spawn meadow, on top of it. (A newly placed bed
@@ -468,6 +812,7 @@ func to_save() -> Array:
 		d["owner"] = p.owner_name
 		d["owner_id"] = p.owner_id
 		d["wild_key"] = p.wild_key
+		d["coat"] = p.coat
 		out.append(d)
 	return out
 
@@ -490,12 +835,12 @@ func pet_poses(list: Variant) -> void:
 
 ## H -> C. A new `id` makes the pet appear.
 @rpc("authority", "call_remote", "reliable")
-func pet_state(id: Variant, species_id: Variant, p_name: Variant, p_state: Variant, p_sitting: Variant, p_owner: Variant, p_wild: Variant = false) -> void:
+func pet_state(id: Variant, species_id: Variant, p_name: Variant, p_state: Variant, p_sitting: Variant, p_owner: Variant, p_wild: Variant = false, p_coat: Variant = 0) -> void:
 	if not _is_set_up:
-		_pending.append([&"pet_state", [id, species_id, p_name, p_state, p_sitting, p_owner, p_wild]])
+		_pending.append([&"pet_state", [id, species_id, p_name, p_state, p_sitting, p_owner, p_wild, p_coat]])
 		return
 	if not (id is String and species_id is String and p_name is String and p_state is String and
-			p_sitting is bool and p_owner is String and p_wild is bool) or not is_valid_pet_id(id):
+			p_sitting is bool and p_owner is String and p_wild is bool and p_coat is int) or not is_valid_pet_id(id):
 		return
 	var p: Pet = pets.get(id)
 	if p == null:
@@ -504,6 +849,7 @@ func pet_state(id: Variant, species_id: Variant, p_name: Variant, p_state: Varia
 		p = Pet.new()
 		p.id = id
 		p.species = species_for(species_id)
+		p.coat = clampi(p_coat, 0, p.species.coats.size() - 1)
 		_make_body(p)
 		pets[id] = p
 	p.pet_name = (p_name as String).left(MAX_PET_NAME)
@@ -529,7 +875,7 @@ func pet_event(id: Variant, kind: Variant, player: Variant) -> void:
 	var p: Pet = pets.get(id) if id is String else null
 	if p == null or not kind is String or not player is String:
 		return
-	message.emit(event_text(kind, p.pet_name, player))
+	_show_event(p, kind, player)
 
 
 ## C -> H.
@@ -542,6 +888,44 @@ func req_pet_interact(id: Variant, item: Variant) -> void:
 	if mm != null and mm.players.has(sender) and id is String and pets.has(id):
 		handle_interact(sender, str(item) if item is String else "", id)
 
+
+## C -> H. A Pets panel command (see handle_command).
+@rpc("any_peer", "call_remote", "reliable")
+func req_pet_command(id: Variant, command: Variant, arg: Variant) -> void:
+	if not is_host:
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	var mm := get_node_or_null("/root/MultiplayerManager")
+	if mm != null and mm.players.has(sender) and id is String and command is String and arg is String \
+			and (arg as String).length() <= 64:
+		handle_command(sender, id, command, arg)
+
+
+## C -> H. The player is waiting patiently (see handle_calm).
+@rpc("any_peer", "call_remote", "unreliable")
+func req_pet_calm() -> void:
+	if not is_host:
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	var mm := get_node_or_null("/root/MultiplayerManager")
+	if mm != null and mm.players.has(sender):
+		handle_calm(sender)
+
+
+## H -> C. Who is in the world.
+@rpc("authority", "call_remote", "reliable")
+func pet_players(list: Variant) -> void:
+	if not list is Array:
+		return
+	_players_here = (list as Array).slice(0, 64).filter(func(e: Variant) -> bool:
+		return e is Array and (e as Array).size() == 2 and e[0] is int and e[1] is String)
+
+
+## H -> C. Another player offers you their pet.
+@rpc("authority", "call_remote", "reliable")
+func pet_offer(id: Variant, from_name: Variant) -> void:
+	if id is String and from_name is String and pets.has(id):
+		offer_received.emit(id, (from_name as String).left(MAX_OWNER_NAME))
 
 ## Text for a PetBrain event or interaction, or "" for none. `player`: who did it (for "claimed").
 static func event_text(kind: String, p_name: String, player: String = "") -> String:
@@ -561,6 +945,26 @@ const EVENT_KEYS := {
 	"claimed": "pet.claimed",
 	"treat": "pet.treat",
 	"shy": "pet.shy",
+	"hint_patience": "pet.hint_patience",
+	"hint_return": "pet.hint_return",
+	"hint_fetch": "pet.hint_fetch",
+	"visit": "pet.visit",
+	"visit_again": "pet.visit_again",
+	"patience_half": "pet.patience_half",
+	"thrown": "pet.thrown",
+	"fetch_good": "pet.fetch_good",
+	"full": "pet.full",
+	"full_other": "pet.full_other",
+	"not_yours": "pet.not_yours",
+	"went_home": "pet.went_home",
+	"renamed": "pet.renamed",
+	"name_empty": "pet.name.empty",
+	"name_too_long": "pet.name.too_long",
+	"name_bad_characters": "pet.name.bad_characters",
+	"name_not_kind": "pet.name.not_kind",
+	"offered": "pet.offered",
+	"given": "pet.given",
+	"declined": "pet.declined",
 }
 
 
@@ -578,6 +982,8 @@ func _add_host_pet(d: Dictionary) -> Pet:
 		p.wild_key = wk
 	var sp: Variant = d.get("species")
 	p.species = species_for(sp if sp is String else DEFAULT_SPECIES)
+	var c: Variant = d.get("coat")
+	p.coat = clampi(int(c), 0, p.species.coats.size() - 1) if c is float or c is int else 0
 	var n: Variant = d.get("name")
 	p.pet_name = (n as String).strip_edges().left(MAX_PET_NAME) if n is String and (n as String).strip_edges() != "" \
 		else Strings.t(p.species.default_name_key)
@@ -609,6 +1015,7 @@ func _add_wild(spot: Dictionary) -> Pet:
 	p.wild_key = spot.key
 	p.species = species_for(spot.species)
 	p.pet_name = Strings.t(p.species.name_key)
+	p.coat = int(spot.get("coat_roll", 0)) % maxi(p.species.coats.size(), 1)
 	_make_body(p)
 	p.brain = PetBrain.new()
 	p.brain.walk_speed = p.species.walk_speed
@@ -641,23 +1048,33 @@ func _new_id() -> String:
 func _make_body(p: Pet) -> void:
 	p.body = PetBody.new()
 	p.body.name = "Pet_" + p.id
-	p.body.setup(is_host, _terrain, p.species)
+	p.body.setup(is_host, _terrain, p.species, p.coat)
 	add_child(p.body)
 
 
 func _on_brain_event(kind: String, p: Pet) -> void:
+	if kind == "fetched" or kind == "fetch_gave_up":
+		_on_fetch_done(p, kind == "fetched")
+		return
 	_sync_state(p)
 	# Players hear about their own pets and the world's first one, not every creature in the world.
 	if p.is_owned() or p == first:
 		_event_all(p, kind)
 
 
-## Tells only player `peer` about pet `p` (`kind` as in EVENT_KEYS).
-func _event_to(peer: int, p: Pet, kind: String) -> void:
+## Tells only player `peer` about pet `p` (`kind` as in EVENT_KEYS; "name_it" asks them to name it).
+func _event_to(peer: int, p: Pet, kind: String, player: String = "") -> void:
 	if peer == multiplayer.get_unique_id() or peer == BuildingController.LOCAL_PLAYER_ID and is_host:
-		message.emit(event_text(kind, p.pet_name))
+		_show_event(p, kind, player)
 	else:
-		_send(peer, &"pet_event", [p.id, kind, ""])
+		_send(peer, &"pet_event", [p.id, kind, player])
+
+
+func _show_event(p: Pet, kind: String, player: String) -> void:
+	if kind == "name_it":
+		name_wanted.emit(p.id)
+	else:
+		message.emit(event_text(kind, p.pet_name, player))
 
 
 func _event_all(p: Pet, kind: String, player: String = "") -> void:
@@ -678,7 +1095,7 @@ func _sync_state(p: Pet, force: bool = false) -> void:
 
 
 func _send_state(peer: int, p: Pet) -> void:
-	_send(peer, &"pet_state", [p.id, p.species.id, p.pet_name, p.state, p.sitting, p.owner_name, p.wild])
+	_send(peer, &"pet_state", [p.id, p.species.id, p.pet_name, p.state, p.sitting, p.owner_name, p.wild, p.coat])
 	_send(peer, &"pet_poses", [[[p.id, p.body.global_position, p.body.rotation.y, p.body.pose, 0.0]]])
 
 

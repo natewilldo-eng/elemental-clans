@@ -95,7 +95,7 @@ func _process(delta: float) -> void:
 	_prompt.visible = not _target.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if _prompt.visible:
 		var p: PetSync.Pet = _pet.pet(_target.key) if _target.type == "cat" else null
-		_prompt.text = cat_prompt_text(p.state, p.sitting, p.pet_name, p.owner_name, _holding(), p.species.treats, p.wild) if p != null \
+		_prompt.text = cat_prompt_text(p.state, p.sitting, p.pet_name, p.owner_name, _holding(), p.species.treats, p.wild, p.species.taming_method) if p != null \
 			else prompt_text(_target, _sync.opened.has(_target.key) or _sync.revealed.has(_target.key))
 
 
@@ -114,12 +114,21 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 
 ## What the prompt says when looking at the cat: what E does (give it the treat being held, comfort
 ## it, or ask it to stay or come), and whose cat it is (`owner`, "" for nobody's). `treats`: the items
-## its species loves (a cat's by default). `wild`: a wild creature (it only takes treats).
+## its species loves (a cat's by default). `wild`: a wild creature, won over by `method`
+## (PetSpecies.taming_method): the prompt says how.
 static func cat_prompt_text(state: String, sitting: bool, pet_name: String, owner: String = "", treat: String = "",
-		treats: Array = ["catnip"], wild: bool = false) -> String:
+		treats: Array = ["catnip"], wild: bool = false, method: String = "food") -> String:
 	var params := {"name": pet_name, "player": owner}
 	var action: String
-	if treat != "" and treat in treats:
+	if wild and method != "food":
+		match method:
+			"patience":
+				action = Strings.t("ui.interact.wild_wait", params)
+			"return":
+				action = Strings.t("ui.interact.wild_hello", params)
+			_:
+				action = Strings.t("ui.interact.throw_stick" if treat == "stick" else "ui.interact.wild_stick", params)
+	elif treat != "" and treat in treats:
 		action = Strings.t("ui.interact.treat_pet", params)
 	elif wild:
 		action = Strings.t("ui.interact.wild_pet", params)

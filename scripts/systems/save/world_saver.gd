@@ -8,7 +8,7 @@ extends Node
 ##   world          the host's WorldEditLog (seed, seq and every edit)
 ##   pets           one per pet, not wild creatures (PetSync.to_save): PetStateMachine.to_dict() plus
 ##                  "id" ("p1", ..., or a wild spot's key), "wild_key" (the spot a tamed creature came from, or ""),
-##                  "species" (data/pets), "name" ("" = the species' default), "pos" [x, y, z] and "sitting" (both
+##                  "coat" (which of its species' coats; 0 if missing), "species" (data/pets), "name" ("" = the species' default), "pos" [x, y, z] and "sitting" (both
 ##                  optional: a pet without them starts beside the spawn, not sitting), and "owner"
 ##                  (the name of the player who claimed it; optional, "" = nobody's) and "owner_id"
 ##                  (their player ID; "" = nobody's, or a Spike 2 claim known only by name)
@@ -17,8 +17,9 @@ extends Node
 ##                  saves without it load with the starter kit, so older saves stay valid.
 ##   guest_inventories {player ID: Inventory.to_dict()}: every guest who has played here (EditSync).
 ##                  A returning guest gets theirs back. Optional.
-##   time           {hour}: the time of day (DayNight). Optional: a world without it starts at the
+##   time           {hour, day}: the time of day and days gone by (DayNight; day from format 8). Optional: a world without it starts at the
 ##                  usual start hour.
+##   pet_trust      PetTrust.to_dict(): how far players have got taming wild creatures (format 8)
 ##   saplings       [[x, y, z, seconds_left], ...]: how long each planted sapling still has to grow
 ##                  (SaplingGrower). Optional: saplings not listed start their wait again.
 
@@ -42,6 +43,10 @@ var pets: Callable
 var guest_inventories: Callable
 ## Callable() -> float, the hour of day (DayNight). Optional.
 var hour: Callable
+## Returns the day count (DayClock.day), saved in "time" with the hour.
+var day: Callable
+## Returns PetTrust.to_dict() (S3-7), saved as "pet_trust".
+var pet_trust: Callable
 ## Callable() -> Array of sapling timers (SaplingGrower.to_save). Optional.
 var saplings: Callable
 
@@ -97,6 +102,9 @@ static func _pet_entry(d: Dictionary, machine: PetStateMachine) -> Dictionary:
 	for field: String in ["id", "species", "name", "wild_key"]:
 		if d.get(field) is String:
 			out[field] = d[field]
+	var coat: Variant = d.get("coat")
+	if (coat is float or coat is int) and is_finite(float(coat)):
+		out["coat"] = clampi(int(coat), 0, 64)
 	var p: Variant = d.get("pos")
 	if p is Array and (p as Array).size() == 3 and (p as Array).all(func(v: Variant) -> bool: return v is float or v is int):
 		var v := Vector3(float(p[0]), float(p[1]), float(p[2]))
@@ -128,6 +136,13 @@ static func guest_inventories_from(envelope: Dictionary, registry: ItemRegistry)
 
 
 ## The saved hour of day (0..24), or -1.0 if the save has none.
+## The saved day count (DayClock.day), or 0.
+static func day_from(envelope: Dictionary) -> int:
+	var t: Variant = envelope.get("time")
+	var d: Variant = t.get("day") if t is Dictionary else null
+	return clampi(int(d), 0, 1000000000) if (d is float or d is int) and is_finite(float(d)) else 0
+
+
 static func hour_from(envelope: Dictionary) -> float:
 	var t: Variant = envelope.get("time")
 	var h: Variant = t.get("hour") if t is Dictionary else null
@@ -173,7 +188,9 @@ func save_now() -> Dictionary:
 	if guest_inventories.is_valid():
 		extras["guest_inventories"] = guest_inventories.call()
 	if hour.is_valid():
-		extras["time"] = {"hour": hour.call()}
+		extras["time"] = {"hour": hour.call(), "day": day.call() if day.is_valid() else 0}
+	if pet_trust.is_valid():
+		extras["pet_trust"] = pet_trust.call()
 	if saplings.is_valid():
 		extras["saplings"] = saplings.call()
 	var r := WorldSave.save(path, make_envelope(building.edit_log, inventory,

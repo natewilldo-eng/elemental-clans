@@ -216,7 +216,7 @@ func test_host_checks_who_may_touch_the_cat() -> void:
 	assert_eq(s.handle_interact(2), "stay")
 	assert_eq(s.leader_id, 2, "it follows whoever looked after it last")
 	assert_true(s.sitting)
-	assert_true(h.sent.has([2, &"pet_state", ["p1", "cat", "Biscuit", "following", true, "", false]]), "players learn it is sitting")
+	assert_true(h.sent.has([2, &"pet_state", ["p1", "cat", "Biscuit", "following", true, "", false, 0]]), "players learn it is sitting")
 	assert_true(h.sent.has([2, &"pet_event", ["p1", "stay", "Guest"]]))
 	assert_eq(messages, [Strings.t("pet.stay", {"name": "Biscuit"})])
 	s.brain.machine.mark_lost()
@@ -345,7 +345,7 @@ func test_catnip_claims_the_cat() -> void:
 	assert_eq(s.owner_name, "Guest")
 	assert_eq(guest.count("catnip"), 1, "one is used up")
 	assert_near(s.brain.machine.health, s.brain.machine.max_health - 5.0 + PetBrain.COMFORT_HEAL, 0.01, "and it is comforted")
-	assert_true(h.sent.has([2, &"pet_state", ["p1", "cat", "Biscuit", "following", false, "Guest", false]]), "everyone learns whose cat it is")
+	assert_true(h.sent.has([2, &"pet_state", ["p1", "cat", "Biscuit", "following", false, "Guest", false, 0]]), "everyone learns whose cat it is")
 	assert_true(h.sent.has([2, &"pet_event", ["p1", "claimed", "Guest"]]))
 	assert_eq(s.handle_interact(2, "catnip"), "treat", "already theirs")
 	assert_eq(guest.count("catnip"), 0)
@@ -431,7 +431,7 @@ func test_renamed_owner_keeps_the_cat() -> void:
 	assert_true(h.s.adopt_owner(2))
 	assert_eq(h.s.owner_name, "Gus", "shown under the new name")
 	assert_eq(h.s.leader_peer(), 2)
-	assert_true(h.sent.has([2, &"pet_state", ["p1", "cat", "Biscuit", h.s.state, h.s.sitting, "Gus", false]]), "everyone sees the new name")
+	assert_true(h.sent.has([2, &"pet_state", ["p1", "cat", "Biscuit", h.s.state, h.s.sitting, "Gus", false, 0]]), "everyone sees the new name")
 	assert_false(h.s.adopt_owner(2), "nothing more to change")
 	_free_host_pet(h)
 
@@ -617,3 +617,12 @@ func test_fuzz_many_pets_always_recover() -> void:
 	assert_eq(WorldSaver.pets_from(WorldSave.migrate(JSON.parse_string(JSON.stringify(
 		WorldSaver.make_envelope(h.c.edit_log, null, [], s.to_save())))).envelope, 0.0).size(), 12)
 	_free_host_pet(h)
+
+
+func test_a_pet_down_inside_a_bed_steps_up_onto_the_cushion() -> void:
+	var bed := BlockLibrary.CAT_BED
+	assert_near(PetBody.small_top(bed, Vector3(0.5, 0.0, 0.5)), 0.3, 0.001, "on the bed's floor: up to the top")
+	assert_eq(PetBody.small_top(bed, Vector3(0.5, 0.3, 0.5)), 0.0, "already on top")
+	assert_eq(PetBody.small_top(bed, Vector3(0.02, 0.0, 0.5)), 0.0, "beside the bed, not in it")
+	assert_eq(PetBody.small_top(TerrainGenerator.GRASS, Vector3(0.5, 0.0, 0.5)), 0.0)
+	assert_near(PetBody.small_top(BlockLibrary.LANTERN, Vector3(0.5, 0.2, 0.5)), 0.62, 0.001)

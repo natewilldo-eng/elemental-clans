@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "_comment": "A pet species. Colours are #rrggbb. speeds are blocks per second (a walking player does 5). size scales the whole body. ears: pointed, floppy or round. tail: long, short or bushy. home_biome: meadow or grove. taming.method: food, patience, return or fetch (S3-7); taming.treats are items the pet loves.",
+  "_comment": "A pet species. Colours are #rrggbb. speeds are blocks per second (a walking player does 5). size scales the whole body. ears: pointed, floppy or round. tail: long, short or bushy. look.coats: more coats ({fur, chest, eyes optional}) besides the look's own (coat 0); wild ones get one from the seed. home_biome: meadow or grove. taming.method: food (one treat), patience (stand still nearby, nothing in hand), return (say hello on different days) or fetch (throw a stick with E); taming.needs: seconds, days or games (optional); taming.treats are items the pet loves.",
   "id": "cat",
   "name_key": "pet.species.cat",
   "default_name_key": "pet.default_name",
@@ -14,7 +14,16 @@
     "eyes": "#261f1a",
     "nose": "#e68c8c",
     "ears": "pointed",
-    "tail": "long"
+    "tail": "long",
+    "coats": [
+      {"fur": "#8c8d93", "chest": "#dcdde0"},
+      {"fur": "#2a292d", "chest": "#3d3b40", "eyes": "#c9b336"},
+      {"fur": "#e6cf9f", "chest": "#f7eedb"},
+      {"fur": "#77563a", "chest": "#d7c19f"},
+      {"fur": "#ecebe6", "chest": "#ffffff", "eyes": "#4f7fb3"},
+      {"fur": "#242327", "chest": "#f2f0ea", "eyes": "#9cb94a"},
+      {"fur": "#a9704a", "chest": "#ead8bd"}
+    ]
   },
   "temperament": "curious",
   "taming": {"method": "food", "treats": ["catnip"]}

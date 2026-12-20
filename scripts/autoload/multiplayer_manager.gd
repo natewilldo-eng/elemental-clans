@@ -25,7 +25,9 @@ extends Node
 ## 12: terrain v4 (the Ancient Grove, tree kinds) and its new blocks (ids 15-26).
 ## 13: many pets (pet_poses, and pet_state, pet_event and req_pet_interact carry the pet's ID).
 ## 14: wild creatures (pet_state carries `wild`; pet_removed).
-const PROTOCOL_VERSION := 14
+## 15: taming and the Pets panel (pet_state carries `coat`; req_pet_command, req_pet_calm, pet_offer,
+## pet_players).
+const PROTOCOL_VERSION := 15
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.

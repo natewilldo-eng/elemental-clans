@@ -115,7 +115,7 @@ Each species has its own way to win trust, set in its species file:
 - **A favorite food** held out to it (as with catnip today).
 - **Patience:** stand still nearby with no tool out until it comes to you.
 - **Coming back:** visit it on a few different days before it follows you.
-- **Play:** throw a stick for it (right-click with a stick); after a few good games it follows you.
+- **Play:** throw a stick for it (E with a stick in hand); after a few good games it follows you.
 
 Each player can have **up to three pets** (Biscuit counts if you own it). A creature won't take to
 a player who already has three, and the game says why. A small **Pets panel** lists your pets with
@@ -182,6 +182,9 @@ verse file (fields present, text not empty, level valid) and the stone placement
 A bed block (crafted at the workbench) that you can lie down in once evening comes. When everyone in
 the world is in bed, the night skips to morning for everyone; anyone can get up again before then.
 The host checks it is really night and that every player is in bed, and the morning is saved like any other time of day (S3-1).
+**Shorter nights** (requested 2026-12-20): the clock runs faster between dusk and dawn, so a night
+lasts about a third as long as a day. The speed is set in `data/day_night.json` ("night_speed"), the
+host keeps the time, and guests follow it as now.
 **Done when:** one player alone can sleep to morning; with two players, the night only skips once
 both are in bed; getting up cancels it; tests cover the rules.
 

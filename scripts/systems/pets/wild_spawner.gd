@@ -19,7 +19,7 @@ const SPAWN_CLEAR := 20.0
 
 
 ## The spots in region (rx, rz): [{key, pos: Vector3 (standing on the ground), species: String,
-## biome: String}]. `species_by_biome`: biome -> Array of species IDs living there (see by_biome()).
+## biome: String, coat_roll: int (picks its coat: coat_roll % the species' coat count)}]. `species_by_biome`: biome -> Array of species IDs living there (see by_biome()).
 static func spots_in_region(world_seed: int, rx: int, rz: int, species_by_biome: Dictionary) -> Array:
 	var out: Array = []
 	for slot in SLOTS:
@@ -36,7 +36,7 @@ static func spots_in_region(world_seed: int, rx: int, rz: int, species_by_biome:
 			continue
 		var species: String = kinds[(r >> 12) % kinds.size()]
 		out.append({"key": key_for(rx, rz, slot), "pos": Vector3(x + 0.5, TerrainGenerator.height_at(world_seed, x, z) + 1.05, z + 0.5),
-			"species": species, "biome": biome})
+			"species": species, "biome": biome, "coat_roll": (r >> 4) & 0xffff})
 	return out
 
 

@@ -1,0 +1,14 @@
+{
+  "format_version": 1,
+  "_comment": "Words a pet name may not contain (family-friendly filter, S3-7). Names are lower-cased, common look-alike characters are mapped (0->o, 1->i, 3->e, 4->a, 5->s, 7->t, @->a, $->s) and spaces and punctuation removed before checking. 'anywhere' words are refused inside other words too; 'whole_words' only on their own, so names like Cassie or Grape stay fine. Extend freely.",
+  "anywhere": [
+    "fuck", "fuk", "shit", "bitch", "cunt", "dick", "cock", "pussy", "asshole", "arse", "bastard",
+    "whore", "slut", "porn", "penis", "vagina", "dildo", "boob", "tits", "nigg", "fagg", "retard",
+    "wank", "twat", "bollock", "jizz", "semen", "orgasm", "horny", "nazi", "hitler", "kill", "murder",
+    "suicide", "sexy", "stupid", "idiot"
+  ],
+  "whole_words": [
+    "ass", "fag", "sex", "cum", "hell", "damn", "crap", "piss", "rape", "kkk", "poop", "butt",
+    "dumb", "hate", "die", "dead", "drug", "drugs", "weed", "beer", "gay", "homo", "spic", "chink"
+  ]
+}

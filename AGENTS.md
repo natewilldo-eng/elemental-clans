@@ -38,6 +38,10 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/pets/pet_state_machine.gd | Host-side pet logic: states, recovery, serialization |
 | scripts/systems/pets/pet_species.gd | Pet species from data/pets/*.json (look, size, speeds, biome, taming) |
 | scripts/world/pet_body.gd | A pet you see, built from its species; host physics, client smoothing |
+| scripts/systems/pets/wild_spawner.gd | Where wild creatures live, from the seed, by biome (pure functions) |
+| scripts/systems/pets/pet_trust.gd | Taming progress per creature and player (patience, return, fetch); saved |
+| scripts/systems/pets/pet_names.gd | Pet name rules and the family-friendly word filter (data/name_filter.json) |
+| scripts/ui/pets_panel.gd | P: your pets; follow, stay, go home, rename, give |
 | scripts/systems/npcs/dialogue_service.gd | The only entry point for NPC lines (retry + fallback + limits) |
 | scripts/systems/npcs/npc_dialogue_provider.gd | Provider interface |
 | scripts/systems/npcs/gemini_provider.gd | Gemini REST provider (transport is injectable) |

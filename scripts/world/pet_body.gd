@@ -17,6 +17,8 @@ const PET_LAYER := 1 << 3
 var host_mode := true
 ## What kind of animal it is (set in setup; a cat if never set).
 var species: PetSpecies = PetSpecies.new()
+## Which of its species' coats it wears (PetSpecies.coat).
+var coat := 0
 ## "walk", "idle", "sit", "lie" or "away" (see PetBrain.decide).
 var pose := "idle"
 
@@ -42,10 +44,11 @@ var _has_net := false
 
 ## Call before adding to the tree. `terrain` lets the host wait for ground to load (null: never wait).
 ## `p_species`: its kind (null: a cat).
-func setup(p_host_mode: bool, terrain: VoxelTerrain, p_species: PetSpecies = null) -> void:
+func setup(p_host_mode: bool, terrain: VoxelTerrain, p_species: PetSpecies = null, p_coat: int = 0) -> void:
 	host_mode = p_host_mode
 	if p_species != null:
 		species = p_species
+	coat = p_coat
 	if terrain != null:
 		_voxel_tool = terrain.get_voxel_tool()
 		_voxel_tool.channel = VoxelBuffer.CHANNEL_TYPE
@@ -141,12 +144,19 @@ func _process(delta: float) -> void:
 	_animate(delta)
 
 
-## Inside a solid block (it fell in before the ground's collision loaded, or someone built on it):
-## step up onto the top of it.
+## Inside a solid block (it fell in before the ground's collision loaded, or someone built on it),
+## or down inside a bed or lantern (it arrived before the bed's collision loaded, and physics does not
+## push it back up): step up onto the top of it.
 func _unstick() -> void:
 	if _voxel_tool == null:
 		return
 	var cell := Vector3i(global_position.floor())
+	var top := small_top(_voxel_tool.get_voxel(cell), global_position - Vector3(cell))
+	if top > 0.0:
+		global_position.y = cell.y + top + 0.01
+		velocity.y = 0.0
+		_air_top = global_position.y
+		return
 	var lifted := false
 	for i in 64:
 		if not _is_solid(_voxel_tool.get_voxel(cell)):
@@ -157,6 +167,18 @@ func _unstick() -> void:
 		global_position.y = cell.y + 0.01
 		velocity.y = 0.0
 		_air_top = global_position.y
+
+
+## If `local` (a position inside a cell, 0..1) is down inside small block `id`'s box (a bed, a
+## lantern), the height of that box's top in the cell; else 0.
+static func small_top(id: int, local: Vector3) -> float:
+	if not BlockLibrary.SMALL.has(id):
+		return 0.0
+	var box: AABB = BlockLibrary.SMALL[id]
+	if local.y >= box.end.y - 0.02 or local.x < box.position.x or local.x > box.end.x \
+			or local.z < box.position.z or local.z > box.end.z:
+		return 0.0
+	return box.end.y
 
 
 ## Whether the cat cannot stand inside block `id` (plants, beds and lanterns it can).
@@ -220,15 +242,16 @@ func _build_visual() -> void:
 	add_child(_visual)
 	_visual.scale = Vector3.ONE * species.size
 	var fur := StandardMaterial3D.new()
-	fur.albedo_color = species.fur
+	var colors := species.coat(coat)
+	fur.albedo_color = colors.fur
 	_glow = fur
 	fur.emission_enabled = true
 	fur.emission = Color(1.0, 0.9, 0.6)
 	fur.emission_energy_multiplier = 0.0
 	var cream := StandardMaterial3D.new()
-	cream.albedo_color = species.chest
+	cream.albedo_color = colors.chest
 	var dark := StandardMaterial3D.new()
-	dark.albedo_color = species.eyes
+	dark.albedo_color = colors.eyes
 	var pink := StandardMaterial3D.new()
 	pink.albedo_color = species.nose
 

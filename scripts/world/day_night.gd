@@ -131,9 +131,13 @@ func apply() -> void:
 		_env.ambient_light_energy = look.ambient
 
 
-## HOST. Sets the time for everyone (the /time command).
+## HOST. Sets the time for everyone (the /time command). Time only goes forward: an earlier hour is
+## that hour tomorrow.
 func set_hour(h: float) -> void:
-	clock.hour = DayClock.wrap_hour(h)
+	var wrapped := DayClock.wrap_hour(h)
+	if wrapped < clock.hour:
+		clock.day += 1
+	clock.hour = wrapped
 	apply()
 	hour_set.emit(clock.hour)
 	for id: int in listeners:

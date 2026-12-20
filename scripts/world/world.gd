@@ -166,6 +166,8 @@ func _start(p_seed: int) -> void:
 	pet_sync.new_cat_offset = Vector3(ahead.x, 1.0, ahead.z)
 	pet_sync.world_seed = world_seed
 	pet_sync.wild_enabled = edit_sync.is_host  # wild creatures live in the world (S3-6)
+	if not save.is_empty():
+		pet_sync.trust = PetTrust.from_dict(save.envelope.get("pet_trust"))  # taming progress (S3-7)
 	pet_sync.setup(building, meadow, terrain, 1 if edit_sync.is_host else 0, saved_pets)
 	elements.setup(building, structures, pet_sync, 1 if edit_sync.is_host else 0)
 	if edit_sync.is_host:
@@ -181,12 +183,14 @@ func _start(p_seed: int) -> void:
 	var clock := DayClock.load_default()
 	if not save.is_empty() and WorldSaver.hour_from(save.envelope) >= 0.0:
 		clock.hour = WorldSaver.hour_from(save.envelope)  # Continue: the same time of day
+		clock.day = WorldSaver.day_from(save.envelope)
 	day_night.setup(clock, $WorldEnvironment.environment, $Sun, edit_sync.is_host)
 	day_night.grove_weight = func() -> float:
 		if local_player == null:
 			return 0.0
 		var p := local_player.global_position
 		return TerrainGenerator.grove_weight(world_seed, floori(p.x), floori(p.z))
+	pet_sync.day_now = func() -> int: return day_night.clock.day
 	add_child(day_night)
 	npc_sync.setup(world_seed, day_night, make_dialogue() if edit_sync.is_host else null, 1 if edit_sync.is_host else 0)
 
@@ -220,6 +224,8 @@ func _start(p_seed: int) -> void:
 		saver.pets = pet_sync.to_save
 		saver.guest_inventories = edit_sync.guest_inventories_to_save
 		saver.hour = func() -> float: return day_night.clock.hour
+		saver.day = func() -> int: return day_night.clock.day
+		saver.pet_trust = func() -> Dictionary: return pet_sync.trust.to_dict()
 		saver.saplings = grower.to_save
 		add_child(saver)
 		var panel := SavePanel.new()
@@ -288,6 +294,12 @@ func _setup_local_player() -> void:
 	prompt.setup(structures, p.get_node("Head/Camera3D"), terrain, pet_sync, npc_sync, memory)
 	prompt.held_item = interactor.selected_item
 	add_child(prompt)
+	var pets_panel := PetsPanel.new()
+	pets_panel.name = "PetsPanel"
+	pets_panel.setup(pet_sync)
+	add_child(pets_panel)
+	pet_sync.local_hand = interactor.selected_item
+	pet_sync.local_body = func() -> Node3D: return p
 	var speech := DialogueBox.new()
 	speech.name = "DialogueBox"
 	speech.setup(npc_sync)
