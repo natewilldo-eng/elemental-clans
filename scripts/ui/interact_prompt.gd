@@ -1,16 +1,17 @@
 class_name InteractPrompt
 extends CanvasLayer
-## Look at a note or a chest (StructureSync), the cat (PetSync) or an NPC (NpcSync), and press E. A
-## prompt under the crosshair says what E will do; notes open in a panel (E or Esc closes it),
-## chests ask the host and say what was inside, the cat stays, comes along or is comforted, and NPCs
-## talk (their lines show in the DialogueBox). Messages about the cat (lost, home again...) show
-## here too.
+## Look at a note or a chest (StructureSync), the cat (PetSync), an NPC (NpcSync) or a memory stone
+## (MemorySync), and press E. A prompt under the crosshair says what E will do; notes open in a panel
+## (E or Esc closes it), chests ask the host and say what was inside, the cat stays, comes along or
+## is comforted, NPCs talk (their lines show in the DialogueBox), and memory stones open the
+## MemoryPanel. Messages about the cat (lost, home again...) show here too.
 
 const MESSAGE_SECONDS := 5.0
 
 var _sync: StructureSync
 var _pet: PetSync
 var _npc: NpcSync
+var _memory: MemorySync
 ## Callable() -> String: the item in the selected hotbar slot (a treat is given to the cat). Optional.
 var held_item: Callable
 var _camera: Camera3D
@@ -25,9 +26,11 @@ var _message_left := 0.0
 
 
 ## Call once before adding to the tree. `terrain` hides notes and chests behind walls (null: never).
-## `pet` may be null (no cat), and `npc` too (nobody to talk to).
-func setup(sync: StructureSync, camera: Camera3D, terrain: VoxelTerrain, pet: PetSync = null, npc: NpcSync = null) -> void:
+## `pet` may be null (no cat), `npc` too (nobody to talk to), and `memory` (no memory stones).
+func setup(sync: StructureSync, camera: Camera3D, terrain: VoxelTerrain, pet: PetSync = null, npc: NpcSync = null,
+		memory: MemorySync = null) -> void:
 	_sync = sync
+	_memory = memory
 	_pet = pet
 	_npc = npc
 	_camera = camera
@@ -85,6 +88,8 @@ func _process(delta: float) -> void:
 	_target = _pet.spot_in_view(eye, forward, _blocked) if _pet != null else {}
 	if _target.is_empty() and _npc != null:
 		_target = _npc.spot_in_view(eye, forward, _blocked)
+	if _target.is_empty() and _memory != null:
+		_target = _memory.spot_in_view(eye, forward, _blocked)
 	if _target.is_empty():
 		_target = _sync.spot_in_view(eye, forward, _blocked)
 	_prompt.visible = not _target.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
@@ -97,6 +102,8 @@ func _process(delta: float) -> void:
 static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 	if spot.type == "npc":
 		return Strings.t("ui.interact.talk", {"name": str(spot.get("name", ""))})
+	if spot.type == "memory_stone":
+		return Strings.t("ui.interact.memory_stone")
 	if spot.type == "note":
 		return Strings.t("ui.interact.read")
 	return Strings.t("ui.interact.chest_empty") if is_open else Strings.t("ui.interact.open_chest")
@@ -131,12 +138,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Acts on `spot`: the cat, an NPC (talk), a note (read) or a chest (open).
+## Acts on `spot`: the cat, an NPC (talk), a memory stone (MemoryPanel opens), a note (read) or a chest (open).
 func interact(spot: Dictionary) -> void:
 	if spot.type == "cat":
 		_pet.request_interact(_holding())
 	elif spot.type == "npc":
 		_npc.request_talk(spot.key, _camera.global_position)
+	elif spot.type == "memory_stone":
+		_memory.open_stone(spot.key)
 	elif spot.type == "note":
 		_note_title.text = Strings.t(str(spot.marker.get("title", "")))
 		_note_text.text = Strings.t(str(spot.marker.get("text", "")))

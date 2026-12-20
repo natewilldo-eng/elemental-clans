@@ -32,6 +32,7 @@ var structures: StructureSync
 var pet_sync: PetSync
 ## NPCs who live at structures, and talking to them.
 var npc_sync: NpcSync
+var memory: MemorySync
 ## Host of an online game only: saves the world (WorldSaver).
 var saver: WorldSaver
 ## Day/night cycle; the host's clock is the one every peer follows.
@@ -86,6 +87,10 @@ func _ready() -> void:
 	npc_sync.pet_info = func() -> Dictionary:
 		return {"name": pet_sync.pet_name, "state": pet_sync.state} if pet_sync.cat != null else {}
 	add_child(npc_sync)
+	memory = MemorySync.new()
+	memory.name = "MemorySync"
+	memory.player_for = edit_sync.player_for
+	add_child(memory)
 
 	if multiplayer.is_server():
 		_start(world_seed)
@@ -141,6 +146,7 @@ func _start(p_seed: int) -> void:
 		_start_terrain()
 	craft_sync.attach(building, Crafter.load_file(registry), 1 if edit_sync.is_host else 0)
 	structures.setup(world_seed, building, 1 if edit_sync.is_host else 0)
+	memory.setup(world_seed, building, 1 if edit_sync.is_host else 0, GameSettings.get_bool(GameSettings.SHOW_MEMORY_STONES))
 	if not save.is_empty():
 		structures.load_opened(WorldSaver.opened_chests_from(save.envelope))
 	var saved_pet: Dictionary = WorldSaver.pet_from(save.envelope, Time.get_unix_time_from_system()) if not save.is_empty() else {}
@@ -167,6 +173,7 @@ func _start(p_seed: int) -> void:
 	console.add_command("tower", _debug_tower)
 	console.add_command("pet", _debug_pet)
 	console.add_command("npc", _debug_npc)
+	console.add_command("stones", _debug_stones)
 	console.add_command("seq", func() -> String:
 		return Strings.t("debug.seq", {"seq": building.edit_log.seq, "count": building.edit_log.edit_count()}))
 	console.add_command("hash", func() -> String:
@@ -175,6 +182,7 @@ func _start(p_seed: int) -> void:
 		console.add_command("dropnext", _debug_drop_next)
 		console.add_command("drop", _debug_drop)
 		console.add_command("grow", _debug_grow)
+		console.add_command("bloom", _debug_bloom)
 	add_child(console)
 
 	# Only a hosted game saves. Opening world.tscn straight from the editor never overwrites a world.
@@ -248,13 +256,20 @@ func _setup_local_player() -> void:
 	add_child(screen)
 	var prompt := InteractPrompt.new()
 	prompt.name = "InteractPrompt"
-	prompt.setup(structures, p.get_node("Head/Camera3D"), terrain, pet_sync, npc_sync)
+	prompt.setup(structures, p.get_node("Head/Camera3D"), terrain, pet_sync, npc_sync, memory)
 	prompt.held_item = interactor.selected_item
 	add_child(prompt)
 	var speech := DialogueBox.new()
 	speech.name = "DialogueBox"
 	speech.setup(npc_sync)
 	add_child(speech)
+	var stone_panel := MemoryPanel.new()
+	stone_panel.name = "MemoryPanel"
+	stone_panel.setup(memory)
+	add_child(stone_panel)
+	memory.bloomed.connect(func(_key: String, player: String) -> void:
+		if not stone_panel.is_open():
+			prompt.show_message(Strings.t("ui.memory.bloomed", {"player": player})))
 
 
 ## Client: a message in the middle of the screen until the host answers.
@@ -345,6 +360,27 @@ func _debug_npc() -> String:
 	return "\n".join(out)
 
 ## /tower says where the watchtower is from you. /tower go (debug builds) puts you on its turret roof.
+## `/bloom` (host, debug builds): every memory stone blooms as if its words were remembered.
+func _debug_bloom() -> String:
+	if not edit_sync.is_host:
+		return Strings.t("debug.host_only")
+	var count := 0
+	for key: String in memory.spots:
+		count += memory.bloom(key)
+	return Strings.t("debug.bloom", {"count": count})
+
+
+## `/stones on|off`: shows or hides memory stones for this player (saved in GameSettings).
+func _debug_stones(args: PackedStringArray) -> String:
+	if args.size() == 1 and args[0] in ["on", "off"]:
+		var on := args[0] == "on"
+		GameSettings.set_value(GameSettings.SHOW_MEMORY_STONES, on)
+		memory.set_stones_visible(on)
+	elif not args.is_empty():
+		return Strings.t("debug.stones.usage")
+	return Strings.t("debug.stones", {"state": Strings.t("debug.stones.shown" if memory.stones_visible else "debug.stones.hidden")})
+
+
 func _debug_tower(args: PackedStringArray) -> String:
 	var places := StructurePlacer.placements(world_seed)
 	if places.is_empty() or local_player == null:

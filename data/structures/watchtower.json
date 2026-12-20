@@ -16,7 +16,7 @@
         {"leave": 14.5, "path": [[8, 0, 1], [0, 0, 1], [0, 0, 12], [8, 0, 11]]},
         {"leave": 20.5, "path": [[8, 0, 11], [6, 0, 11], [6, 1, 10], [6, 1, 9], [6, 1, 6]]}
       ]},
-    {"type": "memory_stone", "id": "stone", "pos": [3, 0, 11]}
+    {"type": "memory_stone", "id": "stone", "pos": [3, 0, 11], "challenge": "watchtower_stone"}
   ],
   "layers": [
     [".............", ".............", ".............", "...BBBBBBBB..", "...BBBBBBB.G.", "...BBBBBBBS.S", "...BBBBBBBBS.", "...BBBBBBBSG.", ".S.BBBBBBBB..", ".G.BBBBBBB...", ".....BBS.....", ".............", "............."],

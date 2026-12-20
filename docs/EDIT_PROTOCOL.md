@@ -38,6 +38,9 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | C -> H | `req_pet_interact` | item | E on the cat. The host checks the player is within 5.5 blocks. item "" asks it to stay or come along, or comforts it (heals) when hurt. item "catnip" (the selected hotbar item) is taken from the sender's inventory, comforts the cat and makes it the sender's if it is nobody's yet (for good: later treats from others change nothing). It follows its owner whenever they are in the world. A sender without one gets nothing. |
 | C -> H | `req_talk` | key | NpcSync: E on an NPC (key "<structure>:<marker>", e.g. "watchtower:keeper"). The host checks the player is within 6 blocks of where the NPC is at the shared hour (NPCs walk a daily route worked out from the clock on every peer, so their positions are never sent), one question at a time and at most one a second. It asks DialogueService for a line (AI if configured, else the NPC's scripted lines). |
 | H -> C | `npc_line` | key, line, emotion | The answer, to the asking player only. Flavor text: it changes nothing in the game. |
+| C -> H | `req_memory_answer` | key, words | MemorySync: the words a player picked for a memory stone (key "<structure>/<marker>", e.g. "watchtower/stone"). The host checks the player is within 5.5 blocks and tries at most every 1.5 s, then checks the words. |
+| H -> C | `memory_result` | key, error, correct | The answer, to that player only. Wrong words cost nothing. |
+| H -> all | `memory_bloom` | key, player | Right words: sparkles at the stone. The flowers themselves arrive as ordinary edits (player id 0), so they are saved and reach late joiners. |
 
 ## Join sequence (late join)
 0. Client loads the world scene while connecting (before `welcome`), so its PlayerSpawner exists when

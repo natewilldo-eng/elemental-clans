@@ -10,4 +10,4 @@ with its source and license BEFORE it is committed. No unlicensed assets.
 ## Generated in code (no asset files)
 These are made by the game's own scripts at startup, so they are original and need no license:
 block textures (`scripts/systems/building/block_textures.gd`), the night-sky stars
-(`scripts/world/day_night.gd`), the pet cat's box model (`scripts/world/pet_cat.gd`), the NPC figures (`scripts/world/npc_body.gd`) and the block/landing sound effects (`scripts/systems/effects/block_sfx.gd`).
+(`scripts/world/day_night.gd`), the pet cat's box model (`scripts/world/pet_cat.gd`), the NPC figures (`scripts/world/npc_body.gd`), the memory stone (`scripts/networking/memory_sync.gd`) and the block/landing sound effects (`scripts/systems/effects/block_sfx.gd`).
