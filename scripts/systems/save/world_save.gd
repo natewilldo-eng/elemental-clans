@@ -2,7 +2,8 @@ class_name WorldSave
 extends RefCounted
 ## Versioned, crash-safe world saves.
 ##
-## Envelope: {format_version, terrain_version, saved_unix, world: <WorldEditLog.to_dict()>, pets: [<pet dicts>]}
+## Envelope: {format_version, terrain_version, saved_unix, world: <WorldEditLog.to_dict()>, pets: [<pet dicts>],
+##            structures: {opened_chests: [<chest keys>]}}
 ##
 ## terrain_version is the TerrainGenerator.VERSION that made the ground under the saved edits. Edits are
 ## stored on top of generated terrain, so a world is only opened by a game whose generator has the same
@@ -14,12 +15,13 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 2
+const FORMAT_VERSION := 3
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
 
-static func build_envelope(log: WorldEditLog, pets: Array = []) -> Dictionary:
+## `opened_chests`: keys of the structure chests already emptied (StructureSync).
+static func build_envelope(log: WorldEditLog, pets: Array = [], opened_chests: Array = []) -> Dictionary:
 	var pet_dicts: Array = []
 	for p in pets:
 		pet_dicts.append(p.to_dict() if p is PetStateMachine else p)
@@ -29,6 +31,7 @@ static func build_envelope(log: WorldEditLog, pets: Array = []) -> Dictionary:
 		"saved_unix": int(Time.get_unix_time_from_system()),
 		"world": log.to_dict(),
 		"pets": pet_dicts,
+		"structures": {"opened_chests": opened_chests.duplicate()},
 	}
 
 
@@ -44,7 +47,11 @@ static func migrate(env: Dictionary) -> Dictionary:
 		# v1 -> v2: record the terrain version. Every v1 save was made by TerrainGenerator v1.
 		data["terrain_version"] = 1
 		data["format_version"] = 2
-	# if v < 3: ...future migration steps go here, in order...
+	if v < 3:
+		# v2 -> v3: structure state (S2-5). Older worlds had no structures, so nothing was opened.
+		data["structures"] = {"opened_chests": []}
+		data["format_version"] = 3
+	# if v < 4: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 

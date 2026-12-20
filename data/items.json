@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "comment": "block_id links an item to a WorldEditLog block id (BlockLibrary draws ids 0-11). bonus_drop: breaking that block may also give another item.",
+  "comment": "block_id links an item to a WorldEditLog block id (BlockLibrary draws ids 0-12). bonus_drop: breaking that block may also give another item.",
   "items": {
     "grass_block":   {"name": "Grass Block",   "max_stack": 64, "block_id": 1},
     "dirt":          {"name": "Dirt",          "max_stack": 64, "block_id": 2},

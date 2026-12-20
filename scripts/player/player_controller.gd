@@ -42,6 +42,8 @@ var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9
 var waiting_for_ground := true
 ## Where respawn() puts the player. The world sets it at spawn.
 var spawn_point := Vector3.ZERO
+## Which way the player faces after (re)spawning (radians about Y; 0 looks along -Z).
+var spawn_yaw := 0.0
 ## Falling below this height (e.g. after digging through the bottom of the world) respawns.
 var void_y := -80.0
 ## Seconds of stagger left after a soft landing (0 = none).
@@ -124,6 +126,9 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Puts the player back at spawn_point, standing still, waiting for ground as at startup.
 func respawn() -> void:
 	global_position = spawn_point
+	rotation.y = spawn_yaw
+	if head != null:
+		head.rotation.x = 0.0
 	velocity = Vector3.ZERO
 	waiting_for_ground = true
 	_fall_speed = 0.0  # a respawn is not a landing

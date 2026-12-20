@@ -1,0 +1,155 @@
+class_name InteractPrompt
+extends CanvasLayer
+## Look at a note or a chest (StructureSync) and press E. A prompt under the crosshair says what E
+## will do; notes open in a panel (E or Esc closes it), chests ask the host and say what was inside.
+
+const MESSAGE_SECONDS := 5.0
+
+var _sync: StructureSync
+var _camera: Camera3D
+var _voxel_tool: VoxelTool
+var _prompt: Label
+var _message: Label
+var _note: PanelContainer
+var _note_title: Label
+var _note_text: Label
+var _target: Dictionary = {}
+var _message_left := 0.0
+
+
+## Call once before adding to the tree. `terrain` hides notes and chests behind walls (null: never).
+func setup(sync: StructureSync, camera: Camera3D, terrain: VoxelTerrain) -> void:
+	_sync = sync
+	_camera = camera
+	if terrain != null:
+		_voxel_tool = terrain.get_voxel_tool()
+
+
+func _ready() -> void:
+	_prompt = _centered_label(48)
+	_message = _centered_label(84)
+
+	_note = PanelContainer.new()
+	_note.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_note.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_note.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_note.visible = false
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.93, 0.88, 0.74)  # old paper
+	style.set_corner_radius_all(4)
+	style.set_content_margin_all(24)
+	_note.add_theme_stylebox_override("panel", style)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	_note.add_child(column)
+	_note_title = Label.new()
+	_note_title.add_theme_font_size_override("font_size", 24)
+	_note_title.add_theme_color_override("font_color", Color(0.25, 0.18, 0.1))
+	column.add_child(_note_title)
+	_note_text = Label.new()
+	_note_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_note_text.custom_minimum_size = Vector2(460, 0)
+	_note_text.add_theme_color_override("font_color", Color(0.2, 0.15, 0.1))
+	column.add_child(_note_text)
+	var hint := Label.new()
+	hint.text = Strings.t("ui.note.close_hint")
+	hint.add_theme_color_override("font_color", Color(0.35, 0.28, 0.2, 0.8))
+	column.add_child(hint)
+	add_child(_note)
+
+	_sync.chest_finished.connect(_on_chest_finished)
+
+
+func _process(delta: float) -> void:
+	_message_left -= delta
+	_message.visible = _message_left > 0.0
+	if _note.visible:
+		_prompt.visible = false
+		return
+	_target = _sync.spot_in_view(_camera.global_position, -_camera.global_basis.z, _blocked)
+	_prompt.visible = not _target.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if _prompt.visible:
+		_prompt.text = prompt_text(_target, _sync.opened.has(_target.key))
+
+
+## What the prompt says for `spot`.
+static func prompt_text(spot: Dictionary, is_open: bool) -> String:
+	if spot.type == "note":
+		return Strings.t("ui.interact.read")
+	return Strings.t("ui.interact.chest_empty") if is_open else Strings.t("ui.interact.open_chest")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if _note.visible and (event.physical_keycode == KEY_E or event.keycode == KEY_ESCAPE):
+		_note.visible = false
+		get_viewport().set_input_as_handled()
+	elif event.physical_keycode == KEY_E and not _target.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		interact(_target)
+		get_viewport().set_input_as_handled()
+
+
+## Reads the note or opens the chest in `spot`.
+func interact(spot: Dictionary) -> void:
+	if spot.type == "note":
+		_note_title.text = Strings.t(str(spot.marker.get("title", "")))
+		_note_text.text = Strings.t(str(spot.marker.get("text", "")))
+		_note.visible = true
+	elif not _sync.opened.has(spot.key):
+		_sync.request_open(spot.key)
+
+
+## True while a note is open.
+func is_reading() -> bool:
+	return _note.visible
+
+
+func _on_chest_finished(_key: String, error: String, items: Dictionary) -> void:
+	if error == "":
+		var reg := _sync.building.registry
+		var parts := PackedStringArray()
+		for item: String in items:
+			parts.append("%d %s" % [int(items[item]), reg.display_name(item)])
+		show_message(Strings.t("ui.chest.found", {"items": ", ".join(parts)}))
+	else:
+		show_message(Strings.t(CHEST_ERROR_KEYS.get(error, "chest.error.unknown")))
+
+
+## Message for each StructureSync chest error code.
+const CHEST_ERROR_KEYS := {
+	"opened": "chest.error.opened",
+	"too_far": "chest.error.too_far",
+	"no_space": "chest.error.no_space",
+	"unknown": "chest.error.unknown",
+	"no_player": "chest.error.unknown",
+	"malformed": "chest.error.unknown",
+}
+
+
+## Shows `text` under the crosshair for a few seconds.
+func show_message(text: String) -> void:
+	_message.text = text
+	_message_left = MESSAGE_SECONDS
+	_message.visible = true
+
+
+func _blocked(from: Vector3, to: Vector3) -> bool:
+	if _voxel_tool == null:
+		return false
+	var dist := from.distance_to(to)
+	var hit := _voxel_tool.raycast(from, (to - from) / dist, dist)
+	return hit != null
+
+
+func _centered_label(below_center: float) -> Label:
+	var label := Label.new()
+	label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.position.y += below_center
+	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	label.add_theme_constant_override("outline_size", 6)
+	label.visible = false
+	add_child(label)
+	return label

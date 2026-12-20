@@ -22,6 +22,8 @@ var edit_sync: EditSync
 var craft_sync: CraftSync
 ## Host only: grows planted saplings into trees.
 var grower: SaplingGrower
+## Notes and chests in structures (the watchtower).
+var structures: StructureSync
 ## Host of an online game only: saves the world (WorldSaver).
 var saver: WorldSaver
 ## Day/night cycle; the host's clock is the one every peer follows.
@@ -60,6 +62,10 @@ func _ready() -> void:
 	craft_sync.name = "CraftSync"
 	craft_sync.player_for = edit_sync.player_for
 	add_child(craft_sync)
+	structures = StructureSync.new()
+	structures.name = "StructureSync"
+	structures.player_for = edit_sync.player_for
+	add_child(structures)
 
 	if multiplayer.is_server():
 		_start(world_seed)
@@ -114,6 +120,9 @@ func _start(p_seed: int) -> void:
 	if edit_sync.is_host:
 		_start_terrain()
 	craft_sync.attach(building, Crafter.load_file(registry), 1 if edit_sync.is_host else 0)
+	structures.setup(world_seed, building, 1 if edit_sync.is_host else 0)
+	if not save.is_empty():
+		structures.load_opened(WorldSaver.opened_chests_from(save.envelope))
 	if edit_sync.is_host:
 		grower = SaplingGrower.new()
 		grower.name = "SaplingGrower"
@@ -128,6 +137,7 @@ func _start(p_seed: int) -> void:
 	var console := DebugConsole.new()
 	console.name = "DebugConsole"
 	console.add_command("time", _debug_time)
+	console.add_command("tower", _debug_tower)
 	console.add_command("seq", func() -> String:
 		return Strings.t("debug.seq", {"seq": building.edit_log.seq, "count": building.edit_log.edit_count()}))
 	console.add_command("hash", func() -> String:
@@ -143,6 +153,7 @@ func _start(p_seed: int) -> void:
 		saver = WorldSaver.new()
 		saver.name = "WorldSaver"
 		saver.setup(WorldSaver.path_for(mm.world_name), building, inventory)
+		saver.opened_chests = structures.opened_keys
 		add_child(saver)
 		var panel := SavePanel.new()
 		panel.setup(saver)
@@ -182,6 +193,7 @@ func _on_player_ready(p: Node) -> void:
 func _setup_local_player() -> void:
 	var p := local_player
 	p.spawn_point = PlayerSpawner.spawn_point_for(world_seed, multiplayer.get_unique_id())
+	p.spawn_yaw = PlayerSpawner.spawn_yaw_for(world_seed, p.spawn_point)  # facing the watchtower
 	p.void_y = building.edit_log.min_y - 16.0  # well below the lowest block anyone can edit
 	p.respawn()  # hovers until the ground under it has loaded
 
@@ -197,6 +209,10 @@ func _setup_local_player() -> void:
 	crafting.name = "CraftingPanel"
 	crafting.setup(craft_sync, inventory if multiplayer.is_server() else edit_sync.local_inventory, p)
 	add_child(crafting)
+	var prompt := InteractPrompt.new()
+	prompt.name = "InteractPrompt"
+	prompt.setup(structures, p.get_node("Head/Camera3D"), terrain)
+	add_child(prompt)
 
 
 ## Client: a message in the middle of the screen until the host answers.
@@ -240,6 +256,28 @@ func _debug_time(args: PackedStringArray) -> String:
 		day_night.set_hour(args[0].to_float())
 	return Strings.t("debug.time", {"time": DayNight.format_hour(day_night.clock.hour)})
 
+
+## /tower says where the watchtower is from you. /tower go (debug builds) puts you on its turret roof.
+func _debug_tower(args: PackedStringArray) -> String:
+	var places := StructurePlacer.placements(world_seed)
+	if places.is_empty() or local_player == null:
+		return Strings.t("debug.no_player")
+	var p: StructurePlacer.Placement = places[0]
+	var name_text := Strings.t(p.structure.name_key)
+	if args.size() > 0 and args[0] == "go" and OS.is_debug_build():
+		local_player.global_position = Vector3(p.origin) + Vector3(4.5, p.structure.size.y - 0.5, 4.5)
+		local_player.velocity = Vector3.ZERO
+		return Strings.t("debug.tower_go", {"name": name_text})
+	var to := p.center() - local_player.global_position
+	return Strings.t("debug.tower", {"name": name_text, "x": p.origin.x, "z": p.origin.z, "y": p.origin.y,
+		"distance": roundi(Vector2(to.x, to.z).length()), "direction": Strings.t(compass_key(to))})
+
+
+## "dir.n" ... "dir.nw" for a direction (north is -Z).
+static func compass_key(v: Vector3) -> String:
+	var keys := ["dir.n", "dir.ne", "dir.e", "dir.se", "dir.s", "dir.sw", "dir.w", "dir.nw"]
+	var angle := atan2(v.x, -v.z)  # 0 = north, clockwise
+	return keys[posmod(roundi(angle / (PI / 4.0)), 8)]
 
 ## /grow (host, debug builds): every planted sapling grows into a tree now.
 func _debug_grow() -> String:

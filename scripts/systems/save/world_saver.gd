@@ -3,10 +3,11 @@ extends Node
 ## HOST only. Saves the world with WorldSave every AUTOSAVE_SECONDS, when the game closes or leaves
 ## the world, and whenever save_now() is called (the Save button).
 ##
-## What is saved (WorldSave envelope, format_version 2):
+## What is saved (WorldSave envelope, format_version 3):
 ##   terrain_version the TerrainGenerator.VERSION the world was made with (checked on load)
 ##   world          the host's WorldEditLog (seed, seq and every edit)
 ##   pets           [] for now (no pets exist yet)
+##   structures     {opened_chests: [...]}: chests already emptied (from `opened_chests`)
 ##   host_inventory the host's own Inventory.to_dict() (carries its own format_version). Optional:
 ##                  saves without it load with the starter kit, so older saves stay valid.
 ## Guests' inventories are NOT saved: peer ids are random every session, so there is nothing yet to
@@ -22,6 +23,8 @@ var path: String
 var building: BuildingController
 ## The host's own inventory (saved as host_inventory).
 var inventory: Inventory
+## Callable() -> Array of opened chest keys (StructureSync.opened_keys). Optional.
+var opened_chests: Callable
 
 var _done_on_exit := false
 
@@ -38,11 +41,18 @@ static func has_save(world_name: String) -> bool:
 
 
 ## The envelope WorldSave writes for this world.
-static func make_envelope(log: WorldEditLog, host_inventory: Inventory) -> Dictionary:
-	var env := WorldSave.build_envelope(log, [])
+static func make_envelope(log: WorldEditLog, host_inventory: Inventory, chests: Array = []) -> Dictionary:
+	var env := WorldSave.build_envelope(log, [], chests)
 	if host_inventory != null:
 		env["host_inventory"] = host_inventory.to_dict()
 	return env
+
+
+## Opened chest keys from a loaded envelope ([] if none).
+static func opened_chests_from(envelope: Dictionary) -> Array:
+	var s: Variant = envelope.get("structures")
+	var keys: Variant = s.get("opened_chests") if s is Dictionary else null
+	return (keys as Array).filter(func(k: Variant) -> bool: return k is String) if keys is Array else []
 
 
 ## Restores the host's inventory from a loaded envelope, or null if the save has none.
@@ -68,7 +78,7 @@ func _ready() -> void:
 
 ## Saves now. Returns {ok, error}.
 func save_now() -> Dictionary:
-	var r := WorldSave.save(path, make_envelope(building.edit_log, inventory))
+	var r := WorldSave.save(path, make_envelope(building.edit_log, inventory, opened_chests.call() if opened_chests.is_valid() else []))
 	if r.ok:
 		print("WorldSaver: saved %s (seq %d)" % [path, building.edit_log.seq])
 	else:

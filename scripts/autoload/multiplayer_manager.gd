@@ -13,11 +13,12 @@ extends Node
 ## Bump when any RPC or replicated property changes meaning, or the terrain changes (see
 ## TERRAIN_VERSION). Mismatched peers are refused.
 ## 2: Spike 2 (landing_effect and DayNight RPCs, Sunlit Meadows terrain v2).
-const PROTOCOL_VERSION := 2
+## 3: crafting and chest RPCs, terrain v3 (structures).
+const PROTOCOL_VERSION := 3
 ## The TerrainGenerator.VERSION this protocol version was made with. Two games with different terrain
 ## would show different ground under the same edits, so a terrain change must also bump
 ## PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.
-const TERRAIN_VERSION := 2
+const TERRAIN_VERSION := 3
 const DEFAULT_PORT := 7777
 const DEFAULT_WORLD_SEED := 12345
 const MAX_CLIENTS := 8

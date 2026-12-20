@@ -15,8 +15,8 @@ const VARIANTS := 3
 
 ## Rows of the atlas.
 enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP, LEAVES, SAND, FLOWER,
-	WORKBENCH_TOP, WORKBENCH_SIDE, SAPLING }
-const TILE_COUNT := 14
+	WORKBENCH_TOP, WORKBENCH_SIDE, SAPLING, STONE_BRICKS }
+const TILE_COUNT := 15
 
 static var _atlas: ImageTexture
 
@@ -80,6 +80,8 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_workbench_side(img, rng)
 		Tile.SAPLING:
 			_sapling(img, rng)
+		Tile.STONE_BRICKS:
+			_stone_bricks(img, rng)
 	return img
 
 
@@ -330,6 +332,37 @@ static func _sapling(img: Image, rng: RandomNumberGenerator) -> void:
 					var p := clump + Vector2i(dx, dy)
 					if p.x >= 0 and p.x < TILE and p.y >= 0 and p.y < TILE:
 						img.set_pixelv(p, leaf.darkened(rng.randf_range(0.0, 0.25)) if dy > 0 else leaf.lightened(rng.randf_range(0.0, 0.15)))
+
+
+## Old dressed stone: four courses of offset bricks with sunken mortar, worn edges and a little moss.
+static func _stone_bricks(img: Image, rng: RandomNumberGenerator) -> void:
+	var base := Color(0.56, 0.54, 0.5)
+	var mortar := Color(0.36, 0.35, 0.32)
+	var big := _noise_grid(rng, 4)
+	var shades: Array[float] = []
+	for i in range(16):
+		shades.append(rng.randf_range(-0.06, 0.06))  # each brick a slightly different stone
+	for y in range(TILE):
+		var course := floori(y / 8.0)
+		var offset := 8 if course % 2 == 1 else 0
+		for x in range(TILE):
+			var bx := posmod(x + offset, TILE)
+			var brick := course * 2 + floori(bx / 16.0)
+			if y % 8 == 7 or bx % 16 == 15:
+				img.set_pixel(x, y, mortar.lightened(rng.randf_range(0.0, 0.06)))
+				continue
+			var n := (_sample(big, 4, x, y) - 0.5) * 0.12 + shades[brick] + rng.randf_range(-0.03, 0.03)
+			var c := _shade(base, n)
+			if y % 8 == 0 or bx % 16 == 0:
+				c = c.lightened(0.06)  # a worn, lit top and left edge
+			elif y % 8 == 6 or bx % 16 == 14:
+				c = c.darkened(0.08)
+			img.set_pixel(x, y, c)
+	for i in range(rng.randi_range(4, 9)):  # moss in the mortar lines
+		var y := floori(rng.randi_range(0, 3) * 8.0) + 7
+		var x := rng.randi_range(0, TILE - 1)
+		for dx in range(rng.randi_range(1, 4)):
+			img.set_pixel((x + dx) % TILE, y, Color(0.3, 0.45, 0.22).darkened(rng.randf_range(0.0, 0.2)))
 
 
 # --- Helpers ----------------------------------------------------------------------------------

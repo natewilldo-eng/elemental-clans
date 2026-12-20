@@ -10,6 +10,7 @@ const GLASS := 5
 const SAND := 8
 const WORKBENCH := 10
 const SAPLING := 11
+const STONE_BRICKS := 12
 
 ## Average colour (sRGB) per block id, in id order: used for particles and anything that needs one
 ## colour for a block. Index 0 (air) has no mesh.
@@ -25,6 +26,7 @@ const COLORS := {
 	TerrainGenerator.FLOWER: Color(0.9, 0.8, 0.4),
 	WORKBENCH: Color(0.6, 0.45, 0.27),
 	SAPLING: Color(0.32, 0.55, 0.25),
+	STONE_BRICKS: Color(0.54, 0.52, 0.48),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -174,6 +176,8 @@ static func tiles_for(id: int) -> Array[int]:
 			return w
 		SAPLING:
 			return all.call(BlockTextures.Tile.SAPLING)
+		STONE_BRICKS:
+			return all.call(BlockTextures.Tile.STONE_BRICKS)
 	return all.call(BlockTextures.Tile.STONE)
 
 

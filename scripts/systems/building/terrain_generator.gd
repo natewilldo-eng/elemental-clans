@@ -11,8 +11,10 @@ extends RefCounted
 ##
 ## Version 2, Sunlit Meadows: broad rolling hills with small bumps, groves of round-topped trees,
 ## patches of wildflowers, and a clear meadow around the world origin where players start.
+## Version 3: hand-built structures (StructurePlacer, data/structures/): the watchtower, on ground
+## flattened under it, with no trees close by. height_at() is unchanged (it is the natural ground).
 
-const VERSION := 2
+const VERSION := 3
 const BASE_HEIGHT := 28
 ## How far the broad hills rise and fall from BASE_HEIGHT, and the small bumps on top of them.
 const HILL_AMPLITUDE := 9.0
@@ -62,22 +64,37 @@ static func block_at(world_seed: int, x: int, y: int, z: int) -> int:
 
 
 ## Everything about column x, z that block_in_column() needs, computed once per column:
-## {h: ground height, top: highest non-air y, tree: tree_in_cell() result or {}, flower: bool}.
+## {h: natural ground height, top: highest non-air y, tree: tree_in_cell() result or {}, flower: bool,
+## site: the StructurePlacer.Placement whose site holds this column, or null}.
 static func column_at(world_seed: int, x: int, z: int) -> Dictionary:
 	var h := height_at(world_seed, x, z)
 	var tree := tree_in_cell(world_seed, floori(float(x) / TREE_CELL), floori(float(z) / TREE_CELL))
 	var top := h
 	if not tree.is_empty() and absi(x - int(tree.x)) <= 2 and absi(z - int(tree.z)) <= 2:
 		top = maxi(top, int(tree.base) + int(tree.height))
+	var site := StructurePlacer.at_column(world_seed, x, z)
+	if site != null:
+		return {"h": h, "top": site.origin.y + site.structure.size.y - 1, "tree": {}, "flower": false, "site": site}
 	var flower := _has_flower(world_seed, x, z)
 	if flower:
 		top = maxi(top, h + 1)
-	return {"h": h, "top": top, "tree": tree, "flower": flower}
+	return {"h": h, "top": top, "tree": tree, "flower": flower, "site": null}
 
 
 ## Block id at x, y, z given that column's column_at() result.
 static func block_in_column(col: Dictionary, x: int, y: int, z: int) -> int:
 	var h: int = col.h
+	var site: StructurePlacer.Placement = col.site
+	if site != null:
+		# A structure's site: flattened ground (grass on dirt) up to its floor, then the structure.
+		var base := site.origin.y
+		if y >= base:
+			return site.structure.block_at(Vector3i(x, y, z) - site.origin)
+		if y == base - 1:
+			return GRASS
+		if y >= base - 4:
+			return DIRT
+		return STONE if y <= h else DIRT
 	if y <= h:
 		if y == h:
 			return GRASS
@@ -107,6 +124,8 @@ static func tree_in_cell(world_seed: int, cx: int, cz: int) -> Dictionary:
 		return {}
 	var tx := cx * TREE_CELL + 2 + (r >> 8) % (TREE_CELL - 4)
 	var tz := cz * TREE_CELL + 2 + (r >> 16) % (TREE_CELL - 4)
+	if StructurePlacer.near(world_seed, tx, tz, StructurePlacer.TREE_MARGIN):
+		return {}  # no trees crowding a structure
 	var height := TREE_MIN_HEIGHT + (r >> 24) % (TREE_MAX_HEIGHT - TREE_MIN_HEIGHT + 1)
 	return {"x": tx, "z": tz, "base": height_at(world_seed, tx, tz) + 1, "height": height}
 

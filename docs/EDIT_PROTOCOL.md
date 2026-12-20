@@ -27,6 +27,10 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | owner -> all | `landing_effect` | strength (0-1) | Player node RPC (unreliable): dust and a thud where a player made a soft landing. Cosmetic only. |
 | C -> H | `req_craft` | recipe_id | CraftSync: the host crafts from its copy of that player's inventory (data/recipes.json). Workbench recipes need a workbench block within 4 blocks of where the host sees the player. At most 10 per second. The changed inventory follows as `inventory_sync`. |
 | H -> C | `craft_result` | recipe_id, error | "" when the craft worked, else a Crafter error code (missing_items, missing_station, no_space, ...). Only to the player who asked. |
+| C -> H | `req_open_chest` | key | StructureSync: a structure chest ("watchtower/chest"). The host checks it is still full, the player stands within 5.5 blocks of it and has room for all of it, then adds the loot to that player's inventory. |
+| H -> C | `chest_result` | key, error, items | "" and the loot when it opened, else opened / too_far / no_space / unknown. Only to the player who asked. |
+| H -> all | `chest_opened` | key | The chest is empty now (once per world, saved). |
+| H -> C | `chest_state` | keys | Every emptied chest, sent when a player joins. |
 
 ## Join sequence (late join)
 0. Client loads the world scene while connecting (before `welcome`), so its PlayerSpawner exists when
