@@ -19,7 +19,8 @@ extends Node
 ## 6: claiming the cat (req_pet_interact item, owner in pet_state, player in pet_event).
 ## 7: talking to NPCs (req_talk, npc_line).
 ## 8: memory stones (req_memory_answer, memory_result, memory_bloom).
-const PROTOCOL_VERSION := 8
+## 9: elemental tools (req_use_tool, use_failed, air_push, air_gust, light_shone; synced Player.gliding).
+const PROTOCOL_VERSION := 9
 ## The TerrainGenerator.VERSION this protocol version was made with. Two games with different terrain
 ## would show different ground under the same edits, so a terrain change must also bump
 ## PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.

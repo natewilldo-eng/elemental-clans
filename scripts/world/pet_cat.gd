@@ -33,6 +33,7 @@ var _speed := 0.0
 var _air_top := 0.0
 var _was_on_floor := true
 var _blocked := false
+var _push := Vector3.ZERO  # a gust's push along the ground, fading (ElementSync)
 var _net_pos := Vector3.ZERO
 var _net_yaw := 0.0
 var _has_net := false
@@ -60,6 +61,13 @@ func _ready() -> void:
 	set_physics_process(host_mode)
 
 
+## HOST. A gust nudges the cat: `impulse` along the ground fades as it slides; its upward part hops it.
+func nudge(impulse: Vector3) -> void:
+	_push = Vector3(impulse.x, 0, impulse.z)
+	if is_on_floor():
+		velocity.y = impulse.y
+
+
 ## HOST. Carries out one PetBrain.decide() order.
 func move_step(order: Dictionary, delta: float) -> void:
 	pose = order.pose
@@ -80,8 +88,9 @@ func move_step(order: Dictionary, delta: float) -> void:
 		if to.length() > 0.05:
 			want = to.normalized() * float(order.speed)
 			rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), clampf(TURN_SPEED * delta, 0.0, 1.0))
-	velocity.x = want.x
-	velocity.z = want.z
+	velocity.x = want.x + _push.x
+	velocity.z = want.z + _push.z
+	_push = _push.move_toward(Vector3.ZERO, ElementSync.PUSH_DECAY * delta)
 	if is_on_floor():
 		if _blocked:
 			velocity.y = JUMP_VELOCITY  # hop up a block

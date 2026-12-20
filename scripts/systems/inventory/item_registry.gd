@@ -1,7 +1,11 @@
 class_name ItemRegistry
 extends RefCounted
 ## Item definitions loaded from data/items.json. Item ids are lowercase strings.
-## Items with a "block_id" are placeable blocks (that id is what WorldEditLog stores).
+## Items with a "block_id" are placeable blocks (that id is what WorldEditLog stores); items with a
+## "tool" are elemental tools (ElementSync).
+
+## Kinds of elemental tool an item can be ("tool" in data/items.json).
+const TOOL_KINDS := ["air", "light"]
 
 var _items: Dictionary = {}
 
@@ -26,6 +30,7 @@ static func from_dict(d: Dictionary) -> ItemRegistry:
 					"max_stack": clampi(JsonUtil.int_or(def.get("max_stack"), 64), 1, 9999),
 					"block_id": JsonUtil.int_or(def.get("block_id"), -1),
 					"bonus_drop": _bonus(def.get("bonus_drop")),
+					"tool": str(def.get("tool", "")) if def.get("tool") in TOOL_KINDS else "",
 				}
 	return reg
 
@@ -49,6 +54,11 @@ func max_stack(id: String) -> int:
 ## Block id for a placeable item, or -1.
 func block_id(id: String) -> int:
 	return _items[id]["block_id"] if _items.has(id) else -1
+
+
+## The elemental tool an item is ("air" or "light"), or "" for an ordinary item.
+func tool_kind(id: String) -> String:
+	return _items[id]["tool"] if _items.has(id) else ""
 
 
 ## Extra item breaking this item's block may give: {item, chance (0-1)}, or {} if none.

@@ -15,6 +15,8 @@ const STARTER_KIT_PATH := "res://data/starter_kit.json"
 const SECRETS_PATH := "res://config/secrets.cfg"
 ## Most AI lines the host asks for in one session (cost control); scripted lines after that.
 const AI_LINES_PER_SESSION := 200
+## What a tool does, shown when it is picked in the hotbar.
+const TOOL_HINTS := {"air": "ui.tool.hint_air", "light": "ui.tool.hint_light"}
 
 var registry: ItemRegistry
 ## The host's own inventory. Null on clients (the host owns inventories; see EditSync).
@@ -33,6 +35,7 @@ var pet_sync: PetSync
 ## NPCs who live at structures, and talking to them.
 var npc_sync: NpcSync
 var memory: MemorySync
+var elements: ElementSync
 ## Host of an online game only: saves the world (WorldSaver).
 var saver: WorldSaver
 ## Day/night cycle; the host's clock is the one every peer follows.
@@ -91,6 +94,11 @@ func _ready() -> void:
 	memory.name = "MemorySync"
 	memory.player_for = edit_sync.player_for
 	add_child(memory)
+	elements = ElementSync.new()
+	elements.name = "ElementSync"
+	elements.player_for = edit_sync.player_for
+	elements.local_player = func() -> Node3D: return local_player
+	add_child(elements)
 
 	if multiplayer.is_server():
 		_start(world_seed)
@@ -155,6 +163,7 @@ func _start(p_seed: int) -> void:
 	var ahead := Basis(Vector3.UP, PlayerSpawner.spawn_yaw_for(world_seed, meadow)) * Vector3.FORWARD * 5.0
 	pet_sync.new_cat_offset = Vector3(ahead.x, 1.0, ahead.z)
 	pet_sync.setup(building, meadow, terrain, 1 if edit_sync.is_host else 0, saved_pet)
+	elements.setup(building, structures, pet_sync, 1 if edit_sync.is_host else 0)
 	if edit_sync.is_host:
 		grower = SaplingGrower.new()
 		grower.name = "SaplingGrower"
@@ -263,6 +272,18 @@ func _setup_local_player() -> void:
 	speech.name = "DialogueBox"
 	speech.setup(npc_sync)
 	add_child(speech)
+	# Elemental tools: right click uses one, holding the fan lets you glide.
+	var camera: Camera3D = p.get_node("Head/Camera3D")
+	interactor.tool_used.connect(func(item: String) -> void: elements.request_use(item, -camera.global_basis.z))
+	p.can_glide = func() -> bool: return registry.tool_kind(interactor.selected_item()) == "air"
+	interactor.selection_changed.connect(func(_i: int) -> void:
+		var hint: String = TOOL_HINTS.get(registry.tool_kind(interactor.selected_item()), "")
+		if hint != "":
+			prompt.show_message(Strings.t(hint)))
+	elements.pushed.connect(func(player: String) -> void: prompt.show_message(Strings.t("ui.tool.pushed", {"player": player})))
+	structures.inscription_revealed.connect(func(key: String) -> void:
+		if (structures.spots[key].center as Vector3).distance_to(p.global_position) < ElementSync.LIGHT_RANGE + 4.0:
+			prompt.show_message(Strings.t("ui.tool.revealed")))
 	var stone_panel := MemoryPanel.new()
 	stone_panel.name = "MemoryPanel"
 	stone_panel.setup(memory)

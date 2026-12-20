@@ -23,7 +23,7 @@ func test_watchtower_data_is_pinned() -> void:
 		"watchtower.json changed: that changes every world. Bump TerrainGenerator.VERSION, then update this")
 	var types: Array = s.markers.map(func(m: Dictionary) -> String: return m.type)
 	types.sort()
-	assert_eq(types, ["chest", "memory_stone", "note", "npc_spot"])
+	assert_eq(types, ["chest", "inscription", "memory_stone", "note", "npc_spot"])
 	assert_eq(Strings.t(s.name_key), "watchtower")
 
 
@@ -200,7 +200,7 @@ func test_chest_gives_its_loot_once() -> void:
 	var chest := Vector3(p.to_world(Vector3i(4, 13, 4)))
 	var h := _host(chest + Vector3(30, 0, 0))
 	var s: StructureSync = h.s
-	assert_eq(s.spots.keys().size(), 2, "the note and the chest")
+	assert_eq(s.spots.keys().size(), 3, "the note, the chest and the carving")
 	var sent: Array = []
 	s.transport = func(peer: int, method: StringName, args: Array) -> void: sent.append([peer, method, args])
 	assert_eq(s.handle_open(2, "watchtower/chest").error, "too_far")

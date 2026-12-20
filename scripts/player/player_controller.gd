@@ -1,6 +1,11 @@
+class_name PlayerController
 extends CharacterBody3D
 ## First-person player: WASD to move, Shift to sprint, mouse to look, Space to jump, Esc to free the
 ## mouse (click to capture it again).
+##
+## Holding the Breeze Fan (Air), hold Space while falling to glide: a slow, gentle descent that
+## every player sees (the synced `gliding` flag spreads a leaf kite overhead). A gust from someone
+## else's fan nudges the player along (push()).
 ##
 ## Falls never hurt. A big fall ends in a soft landing: a short stagger (slower for a moment), the
 ## camera dips and recovers, and a puff of dust and a thud that every player sees and hears.
@@ -24,6 +29,10 @@ const STAGGER_SPEED_SCALE := 0.35
 const CAMERA_FOV := 80.0
 const SPRINT_FOV := 86.0
 const MOUSE_SENSITIVITY := 0.0025
+## Gliding: the fastest fall (m/s) and the speed over the ground.
+const GLIDE_FALL_SPEED := 2.5
+const GLIDE_SPEED := 7.0
+const GLIDE_START_SPEED := 4.0
 ## How far below the player to look for ground before gravity is allowed to start.
 const GROUND_PROBE := 64.0
 
@@ -48,10 +57,21 @@ var spawn_yaw := 0.0
 var void_y := -80.0
 ## Seconds of stagger left after a soft landing (0 = none).
 var stagger := 0.0
+## Callable() -> bool: true while this player holds something to glide with (the world sets it).
+var can_glide: Callable
+## True while gliding. Synced to every peer (player.tscn), which shows the kite.
+var gliding := false:
+	set(v):
+		gliding = v
+		if _kite != null:
+			_kite.visible = v
+## A gust's push along the ground (m/s); it fades at ElementSync.PUSH_DECAY.
+var push_velocity := Vector3.ZERO
 
 var _fall_speed := 0.0  # downward speed in the last airborne frame
 var _was_on_floor := true
 var _dip := 0.0         # how far the camera is pushed down by a landing
+var _kite: Node3D
 @onready var head: Node3D = $Head
 @onready var _head_height: float = $Head.position.y
 @onready var _camera: Camera3D = $Head/Camera3D
@@ -62,6 +82,14 @@ static func landing_strength(fall_speed: float) -> float:
 	if fall_speed < SOFT_LANDING_SPEED:
 		return 0.0
 	return clampf((fall_speed - SOFT_LANDING_SPEED) / (HARD_LANDING_SPEED - SOFT_LANDING_SPEED), 0.0, 1.0) * 0.8 + 0.2
+
+
+## True if a player in this state glides: in the air, holding Space and a glider, and falling (a
+## glide starts once the fall is faster than GLIDE_START_SPEED, so an ordinary jump stays a jump).
+static func should_glide(on_floor: bool, velocity_y: float, holding_jump: bool, has_glider: bool, already: bool = false) -> bool:
+	if on_floor or not holding_jump or not has_glider:
+		return false
+	return velocity_y < -GLIDE_START_SPEED or (already and velocity_y < 0.0)
 
 
 ## Ground speed for the given state.
@@ -89,6 +117,8 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	_kite = _make_kite()
+	add_child(_kite)
 	if not is_local():
 		_become_remote()
 		return
@@ -123,6 +153,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+## A gust nudges the player: `impulse` along the ground fades as they slide, its upward part lifts them.
+func push(impulse: Vector3) -> void:
+	push_velocity = Vector3(impulse.x, 0, impulse.z)
+	velocity.y = maxf(velocity.y, impulse.y)
+	waiting_for_ground = false
+
+
 ## Puts the player back at spawn_point, standing still, waiting for ground as at startup.
 func respawn() -> void:
 	global_position = spawn_point
@@ -130,6 +167,8 @@ func respawn() -> void:
 	if head != null:
 		head.rotation.x = 0.0
 	velocity = Vector3.ZERO
+	push_velocity = Vector3.ZERO
+	gliding = false
 	waiting_for_ground = true
 	_fall_speed = 0.0  # a respawn is not a landing
 	_was_on_floor = true
@@ -164,8 +203,16 @@ func _physics_process(delta: float) -> void:
 	var sprinting := not typing and Input.is_action_pressed("sprint") and input.y < -0.1
 	stagger = maxf(stagger - delta, 0.0)
 	var speed := move_speed(sprinting, stagger > 0.0)
-	velocity.x = dir.x * speed
-	velocity.z = dir.z * speed
+	var glide := should_glide(is_on_floor(), velocity.y, not typing and Input.is_action_pressed("jump"),
+		can_glide.is_valid() and can_glide.call(), gliding)
+	if glide != gliding:
+		gliding = glide
+	if gliding:
+		velocity.y = maxf(velocity.y, -GLIDE_FALL_SPEED)
+		speed = GLIDE_SPEED
+	velocity.x = dir.x * speed + push_velocity.x
+	velocity.z = dir.z * speed + push_velocity.z
+	push_velocity = push_velocity.move_toward(Vector3.ZERO, ElementSync.PUSH_DECAY * delta)
 	if not is_on_floor():
 		_fall_speed = maxf(-velocity.y, 0.0)
 	move_and_slide()
@@ -203,6 +250,34 @@ func landing_effect(strength: float) -> void:
 	var feet := global_position + Vector3(0, 0.1, 0)
 	BlockEffects.burst(self, feet, Color(0.78, 0.72, 0.6), int(8 + 16 * strength), 2.0 + 2.0 * strength, 0.09)
 	BlockEffects.sound(self, feet, BlockSfx.stream("land"), linear_to_db(0.6 + 0.4 * strength))
+
+
+## A kite of woven leaves held overhead while gliding (hidden otherwise).
+func _make_kite() -> Node3D:
+	var kite := Node3D.new()
+	kite.position = Vector3(0, 2.25, 0)
+	kite.visible = gliding
+	var leaf := StandardMaterial3D.new()
+	leaf.albedo_color = Color(0.42, 0.62, 0.3)
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.5, 0.36, 0.2)
+	for side in [-1, 1]:
+		var wing := MeshInstance3D.new()
+		var m := BoxMesh.new()
+		m.size = Vector3(0.9, 0.03, 0.6)
+		m.material = leaf
+		wing.mesh = m
+		wing.position = Vector3(0.45 * side, 0, 0)
+		wing.rotation.z = -0.18 * side  # a shallow V
+		kite.add_child(wing)
+	var spar := MeshInstance3D.new()
+	var s := BoxMesh.new()
+	s.size = Vector3(0.05, 0.6, 0.05)
+	s.material = wood
+	spar.mesh = s
+	spar.position = Vector3(0, -0.3, 0)
+	kite.add_child(spar)
+	return kite
 
 
 func _ground_below() -> bool:

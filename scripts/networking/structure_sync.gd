@@ -1,7 +1,8 @@
 class_name StructureSync
 extends Node3D
-## The things inside structures that are not blocks: notes you can read and chests you can open
-## (markers in data/structures/*.json). Every peer shows them; the HOST decides about chests.
+## The things inside structures that are not blocks: notes you can read, chests you can open, and
+## carvings (inscriptions) that are faint until the Dawn Lens makes them glow (markers in
+## data/structures/*.json). Every peer shows them; the HOST decides about chests.
 ##
 ##   C -> H   req_open_chest(key)            host checks the chest is full and the player is next to it
 ##   H -> C   chest_result(key, error, items) to the player who asked ("" and the loot on success)
@@ -17,10 +18,16 @@ extends Node3D
 signal chest_finished(key: String, error: String, items: Dictionary)
 ## Emitted on every peer when a chest becomes empty (or is loaded empty).
 signal chest_changed(key: String)
+## Emitted on every peer when light makes a carving glow.
+signal inscription_revealed(key: String)
 
 ## How close (blocks from the chest's centre) a player must be; the host allows a little more for lag.
 const REACH := 4.0
 const HOST_REACH_SLACK := 1.5
+## A faint carving can only be made out from this close; a glowing one from REACH.
+const FAINT_REACH := 2.2
+## How long a carving glows after light reaches it.
+const REVEAL_SECONDS := 90.0
 
 var building: BuildingController
 var is_host := true
@@ -32,8 +39,11 @@ var transport: Callable
 var spots: Dictionary = {}
 ## Emptied chests: key -> true.
 var opened: Dictionary = {}
+## Glowing carvings: key -> seconds left.
+var revealed: Dictionary = {}
 
 var _lids: Dictionary = {}  # key -> Node3D (the chest's lid)
+var _glows: Dictionary = {}  # key -> [material, OmniLight3D] of a carving
 var _pending_opened: Array = []  # chest_state that arrived before setup()
 
 
@@ -44,10 +54,15 @@ func setup(world_seed: int, p_building: BuildingController, host_mode: int = -1)
 	is_host = multiplayer.is_server() if host_mode < 0 else host_mode == 1
 	for p: StructurePlacer.Placement in StructurePlacer.placements(world_seed):
 		for m in p.structure.markers:
-			if m.type != "chest" and m.type != "note":
+			if not m.type in ["chest", "note", "inscription"]:
 				continue
 			var key := "%s/%s" % [p.id, str(m.get("id", ""))]
 			var cell := p.to_world(m.pos)
+			if m.type == "inscription":
+				var wall := _wall_dir(m)
+				spots[key] = {"key": key, "type": m.type, "marker": m, "center": Vector3(cell) + Vector3(0.5, 0.7, 0.5) + Vector3(wall) * 0.48}
+				add_child(_make_inscription(key, cell, wall))
+				continue
 			spots[key] = {"key": key, "type": m.type, "marker": m, "center": Vector3(cell) + Vector3(0.5, 0.25, 0.5)}
 			add_child(_make_chest(key, cell) if m.type == "chest" else _make_note(cell))
 	load_opened(_pending_opened)
@@ -58,7 +73,8 @@ func setup(world_seed: int, p_building: BuildingController, host_mode: int = -1)
 			mm.peer_joined.connect(func(id: int, _n: String) -> void: _send(id, &"chest_state", [opened_keys()]))
 
 
-## The note or chest the camera is pointing at within REACH, or {} if none. `blocked`:
+## The note, chest or carving the camera is pointing at within REACH (a faint carving: FAINT_REACH),
+## or {} if none. `blocked`:
 ## Callable(from: Vector3, to: Vector3) -> bool, true if a block hides `to` (null: nothing does).
 func spot_in_view(from: Vector3, forward: Vector3, blocked: Callable = Callable()) -> Dictionary:
 	var best := {}
@@ -67,9 +83,10 @@ func spot_in_view(from: Vector3, forward: Vector3, blocked: Callable = Callable(
 		var center: Vector3 = spots[key].center
 		var v := center - from
 		var d := v.dot(forward)
-		if d < 0.0 or d > REACH or (v - forward * d).length() > 0.6 or d >= best_d:
+		var reach := FAINT_REACH if spots[key].type == "inscription" and not revealed.has(key) else REACH
+		if d < 0.0 or d > reach or (v - forward * d).length() > 0.6 or d >= best_d:
 			continue
-		if blocked.is_valid() and blocked.call(from, center):
+		if blocked.is_valid() and blocked.call(from, center - forward * 0.1):
 			continue
 		best = spots[key]
 		best_d = d
@@ -127,6 +144,31 @@ func load_opened(keys: Array) -> void:
 	for k: Variant in keys:
 		if k is String and spots.has(k):
 			_mark_opened(k)
+
+
+## Light shone at `origin` (every peer, from ElementSync): carvings within `light_range` glow for
+## REVEAL_SECONDS. Returns the keys of the carvings it reached.
+func reveal_near(origin: Vector3, light_range: float) -> Array:
+	var out: Array = []
+	for key: String in spots:
+		if spots[key].type == "inscription" and (spots[key].center as Vector3).distance_to(origin) <= light_range:
+			out.append(key)
+			var was := revealed.has(key)
+			revealed[key] = REVEAL_SECONDS
+			_set_glow(key, 1.0)
+			if not was:
+				inscription_revealed.emit(key)
+	return out
+
+
+func _process(delta: float) -> void:
+	for key: String in revealed.keys():
+		revealed[key] -= delta
+		if revealed[key] <= 0.0:
+			revealed.erase(key)
+			_set_glow(key, 0.0)
+		elif revealed[key] < 5.0:
+			_set_glow(key, revealed[key] / 5.0)  # fades out
 
 
 # --- RPCs ---
@@ -257,6 +299,49 @@ func _make_note(cell: Vector3i) -> Node3D:
 	pebble.position = Vector3(0.12, 0.045, -0.18)
 	root.add_child(pebble)
 	return root
+
+
+## The direction from the marker cell to the wall the carving is on (default: -z).
+static func _wall_dir(m: Dictionary) -> Vector3i:
+	var w: Variant = m.get("wall")
+	if w is Array and w.size() == 3:
+		var v := Vector3i(JsonUtil.int_or(w[0], 0), JsonUtil.int_or(w[1], 0), JsonUtil.int_or(w[2], 0))
+		if v.length_squared() == 1:
+			return v
+	return Vector3i(0, 0, -1)
+
+
+## Lines of carving on the face of the wall: barely lighter than the stone until light reaches them.
+func _make_inscription(key: String, cell: Vector3i, wall: Vector3i) -> Node3D:
+	var root := Node3D.new()
+	root.position = Vector3(cell) + Vector3(0.5, 0.7, 0.5) + Vector3(wall) * 0.495
+	root.basis = Basis.looking_at(Vector3(wall))  # -z towards the wall, lines lie on its face
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.62, 0.61, 0.58)
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.88, 0.5)
+	mat.emission_energy_multiplier = 0.0
+	var widths := [0.7, 0.55, 0.75, 0.4]
+	for i in widths.size():
+		var line := _box(Vector3(widths[i], 0.035, 0.01), mat)
+		line.position = Vector3(0, 0.18 - i * 0.12, 0)
+		root.add_child(line)
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(1.0, 0.85, 0.5)
+	glow.omni_range = 3.0
+	glow.light_energy = 0.0
+	glow.position = Vector3(0, 0, 0.4)
+	root.add_child(glow)
+	_glows[key] = [mat, glow]
+	return root
+
+
+func _set_glow(key: String, amount: float) -> void:
+	var g: Array = _glows.get(key, [])
+	if g.is_empty():
+		return
+	(g[0] as StandardMaterial3D).emission_energy_multiplier = 2.5 * amount
+	(g[1] as OmniLight3D).light_energy = 1.2 * amount
 
 
 static func _box(size: Vector3, mat: Material) -> MeshInstance3D:

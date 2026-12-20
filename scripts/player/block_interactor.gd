@@ -2,7 +2,8 @@ class_name BlockInteractor
 extends Node3D
 ## Player-side block input: aims at the block under the crosshair (reach REACH blocks), outlines it,
 ## breaks it with left click and places the block in the selected hotbar slot (the inventory's first
-## Inventory.HOTBAR_SIZE slots) with right click. Right click on a workbench opens crafting instead.
+## Inventory.HOTBAR_SIZE slots) with right click. Right click on a workbench opens crafting instead, and right click holding an
+## elemental tool uses it (tool_used).
 ## Keys 1-9 pick the hotbar slot, and the mouse wheel steps through the slots (wrapping round).
 ## Every change goes through BuildingController.request_edit(); this node never touches voxels
 ## itself.
@@ -11,6 +12,8 @@ extends Node3D
 signal selection_changed(index: int)
 ## Emitted when the player right-clicks a workbench (the world opens the crafting panel).
 signal workbench_used
+## Emitted when the player right-clicks holding an elemental tool (the world asks ElementSync).
+signal tool_used(item: String)
 
 const REACH := 6.0
 ## The player's collision capsule, from player.tscn (feet at the body origin).
@@ -83,6 +86,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 		select(scrolled(selected, -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1, Inventory.HOTBAR_SIZE))
 		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
+			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and holding_tool() \
+			and not (has_target and _voxel_tool.get_voxel(target) == BlockLibrary.WORKBENCH):
+		tool_used.emit(selected_item())  # tools work anywhere, even pointing at the sky
+		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and has_target:
 		if event.button_index == MOUSE_BUTTON_LEFT:
@@ -110,6 +118,11 @@ static func scrolled(index: int, steps: int, count: int) -> int:
 ## The item in the selected hotbar slot, or "" if it is empty.
 func selected_item() -> String:
 	return str(inventory.slot(selected).get("item", "")) if inventory != null else ""
+
+
+## True if the selected hotbar slot holds an elemental tool.
+func holding_tool() -> bool:
+	return controller.registry.tool_kind(selected_item()) != ""
 
 
 ## Places the selected block in front of the targeted face, unless it would trap the player. Items

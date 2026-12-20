@@ -6,7 +6,7 @@ extends RefCounted
 ##   palette  one character -> item id (data/items.json; the item's block_id is placed). "." is air.
 ##   layers   layers[y][z] is a string of size.x characters, from the floor (y = 0) up
 ##   markers  [{type, id, pos: [x, y, z], ...}] spots the game uses: "note", "chest", "npc_spot",
-##            "memory_stone". Extra keys (loot, title, text) belong to the marker's type.
+##            "memory_stone", "inscription". Extra keys (loot, title, text, wall) belong to the marker's type.
 ##
 ## Structures are part of the generated world (StructurePlacer, TerrainGenerator): every block of the
 ## structure's box is its block or air, the same on every PC, and none of it is stored as edits.

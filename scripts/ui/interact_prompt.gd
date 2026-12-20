@@ -1,6 +1,6 @@
 class_name InteractPrompt
 extends CanvasLayer
-## Look at a note or a chest (StructureSync), the cat (PetSync), an NPC (NpcSync) or a memory stone
+## Look at a note, a carving or a chest (StructureSync), the cat (PetSync), an NPC (NpcSync) or a memory stone
 ## (MemorySync), and press E. A prompt under the crosshair says what E will do; notes open in a panel
 ## (E or Esc closes it), chests ask the host and say what was inside, the cat stays, comes along or
 ## is comforted, NPCs talk (their lines show in the DialogueBox), and memory stones open the
@@ -95,10 +95,10 @@ func _process(delta: float) -> void:
 	_prompt.visible = not _target.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if _prompt.visible:
 		_prompt.text = cat_prompt_text(_pet.state, _pet.sitting, _pet.pet_name, _pet.owner_name, _holding()) if _target.type == "cat" \
-			else prompt_text(_target, _sync.opened.has(_target.key))
+			else prompt_text(_target, _sync.opened.has(_target.key) or _sync.revealed.has(_target.key))
 
 
-## What the prompt says for `spot`.
+## What the prompt says for `spot`. `is_open`: the chest is empty, or the carving is glowing.
 static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 	if spot.type == "npc":
 		return Strings.t("ui.interact.talk", {"name": str(spot.get("name", ""))})
@@ -106,6 +106,8 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 		return Strings.t("ui.interact.memory_stone")
 	if spot.type == "note":
 		return Strings.t("ui.interact.read")
+	if spot.type == "inscription":
+		return Strings.t("ui.interact.read_carving") if is_open else Strings.t("ui.interact.read_faint")
 	return Strings.t("ui.interact.chest_empty") if is_open else Strings.t("ui.interact.open_chest")
 
 
@@ -138,7 +140,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Acts on `spot`: the cat, an NPC (talk), a memory stone (MemoryPanel opens), a note (read) or a chest (open).
+## Acts on `spot`: the cat, an NPC (talk), a memory stone (MemoryPanel opens), a note or carving
+## (read) or a chest (open).
 func interact(spot: Dictionary) -> void:
 	if spot.type == "cat":
 		_pet.request_interact(_holding())
@@ -146,7 +149,7 @@ func interact(spot: Dictionary) -> void:
 		_npc.request_talk(spot.key, _camera.global_position)
 	elif spot.type == "memory_stone":
 		_memory.open_stone(spot.key)
-	elif spot.type == "note":
+	elif spot.type == "note" or spot.type == "inscription":
 		_note_title.text = Strings.t(str(spot.marker.get("title", "")))
 		_note_text.text = Strings.t(str(spot.marker.get("text", "")))
 		_note.visible = true

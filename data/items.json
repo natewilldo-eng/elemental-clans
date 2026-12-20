@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "comment": "block_id links an item to a WorldEditLog block id (BlockLibrary draws ids 0-14). bonus_drop: breaking that block may also give another item.",
+  "comment": "block_id links an item to a WorldEditLog block id (BlockLibrary draws ids 0-14). bonus_drop: breaking that block may also give another item. tool: an elemental tool (air or light), used with right click (ElementSync).",
   "items": {
     "grass_block":   {"name": "Grass Block",   "max_stack": 64, "block_id": 1},
     "dirt":          {"name": "Dirt",          "max_stack": 64, "block_id": 2},
@@ -17,6 +17,8 @@
     "lantern":       {"name": "Lantern",       "max_stack": 16, "block_id": 13},
     "cat_bed":       {"name": "Cat Bed",       "max_stack": 4,  "block_id": 14},
     "stick":         {"name": "Stick",         "max_stack": 64},
-    "catnip":        {"name": "Catnip",        "max_stack": 64}
+    "catnip":        {"name": "Catnip",        "max_stack": 64},
+    "breeze_fan":    {"name": "Breeze Fan",    "max_stack": 1, "tool": "air"},
+    "dawn_lens":     {"name": "Dawn Lens",     "max_stack": 1, "tool": "light"}
   }
 }
