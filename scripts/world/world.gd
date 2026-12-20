@@ -11,6 +11,12 @@ extends Node3D
 @export var world_seed: int = 12345
 
 const STARTER_KIT_PATH := "res://data/starter_kit.json"
+## The AI key for NPC lines (git-ignored; see config/secrets.cfg.example).
+const SECRETS_PATH := "res://config/secrets.cfg"
+## Most AI lines the host asks for in one session (cost control); scripted lines after that.
+const AI_LINES_PER_SESSION := 200
+## What a tool does, shown when it is picked in the hotbar.
+const TOOL_HINTS := {"air": "ui.tool.hint_air", "light": "ui.tool.hint_light"}
 
 var registry: ItemRegistry
 ## The host's own inventory. Null on clients (the host owns inventories; see EditSync).
@@ -18,8 +24,22 @@ var inventory: Inventory
 var building: BuildingController
 var spawner: PlayerSpawner
 var edit_sync: EditSync
+## Crafting requests and answers (the host does every craft).
+var craft_sync: CraftSync
+## Host only: grows planted saplings into trees.
+var grower: SaplingGrower
+## Notes and chests in structures (the watchtower).
+var structures: StructureSync
+## The world's cat (host-owned).
+var pet_sync: PetSync
+## NPCs who live at structures, and talking to them.
+var npc_sync: NpcSync
+var memory: MemorySync
+var elements: ElementSync
 ## Host of an online game only: saves the world (WorldSaver).
 var saver: WorldSaver
+## Day/night cycle; the host's clock is the one every peer follows.
+var day_night: DayNight
 ## True once the terrain is set up from a known seed.
 var started := false
 var local_player: CharacterBody3D = null
@@ -50,6 +70,35 @@ func _ready() -> void:
 	edit_sync.player_for = func(id: int) -> Node3D: return players.get_node_or_null(str(id))
 	edit_sync.new_inventory = _starter_inventory
 	add_child(edit_sync)
+	craft_sync = CraftSync.new()
+	craft_sync.name = "CraftSync"
+	craft_sync.player_for = edit_sync.player_for
+	add_child(craft_sync)
+	structures = StructureSync.new()
+	structures.name = "StructureSync"
+	structures.player_for = edit_sync.player_for
+	add_child(structures)
+	pet_sync = PetSync.new()
+	pet_sync.name = "PetSync"
+	pet_sync.player_for = edit_sync.player_for
+	pet_sync.player_positions = func() -> Array:
+		return players.get_children().map(func(n: Node) -> Vector3: return (n as Node3D).global_position)
+	add_child(pet_sync)
+	npc_sync = NpcSync.new()
+	npc_sync.name = "NpcSync"
+	npc_sync.player_for = edit_sync.player_for
+	npc_sync.pet_info = func() -> Dictionary:
+		return {"name": pet_sync.pet_name, "state": pet_sync.state} if pet_sync.cat != null else {}
+	add_child(npc_sync)
+	memory = MemorySync.new()
+	memory.name = "MemorySync"
+	memory.player_for = edit_sync.player_for
+	add_child(memory)
+	elements = ElementSync.new()
+	elements.name = "ElementSync"
+	elements.player_for = edit_sync.player_for
+	elements.local_player = func() -> Node3D: return local_player
+	add_child(elements)
 
 	if multiplayer.is_server():
 		_start(world_seed)
@@ -88,6 +137,10 @@ func _start(p_seed: int) -> void:
 	building.edit_applied.connect(func(d: Dictionary) -> void:
 		print("edit #%d (%d,%d,%d) -> %d, edit_count=%d" % [d.seq, d.x, d.y, d.z, d.id, building.edit_log.edit_count()]))
 	add_child(building)
+	var effects := BlockEffects.new()
+	effects.name = "BlockEffects"
+	effects.attach(building)
+	add_child(effects)
 	if not save.is_empty():
 		building.load_log(save.log)
 		print("World: continuing %s (seq %d, %d edits%s)" % [mm.world_name, save.log.seq, save.log.edit_count(), ", from the backup" if save.used_backup else ""])
@@ -99,15 +152,46 @@ func _start(p_seed: int) -> void:
 	edit_sync.attach(building)
 	if edit_sync.is_host:
 		_start_terrain()
+	craft_sync.attach(building, Crafter.load_file(registry), 1 if edit_sync.is_host else 0)
+	structures.setup(world_seed, building, 1 if edit_sync.is_host else 0)
+	memory.setup(world_seed, building, 1 if edit_sync.is_host else 0, GameSettings.get_bool(GameSettings.SHOW_MEMORY_STONES))
+	if not save.is_empty():
+		structures.load_opened(WorldSaver.opened_chests_from(save.envelope))
+	var saved_pet: Dictionary = WorldSaver.pet_from(save.envelope, Time.get_unix_time_from_system()) if not save.is_empty() else {}
+	var meadow := Vector3(0.5, TerrainGenerator.height_at(world_seed, 0, 0) + 1, 0.5)
+	# A new cat waits a few steps ahead of the spawn, towards the watchtower: in view from the start.
+	var ahead := Basis(Vector3.UP, PlayerSpawner.spawn_yaw_for(world_seed, meadow)) * Vector3.FORWARD * 5.0
+	pet_sync.new_cat_offset = Vector3(ahead.x, 1.0, ahead.z)
+	pet_sync.setup(building, meadow, terrain, 1 if edit_sync.is_host else 0, saved_pet)
+	elements.setup(building, structures, pet_sync, 1 if edit_sync.is_host else 0)
+	if edit_sync.is_host:
+		grower = SaplingGrower.new()
+		grower.name = "SaplingGrower"
+		grower.setup(building)  # after the save is loaded: saplings in it start growing again
+		add_child(grower)
+
+	day_night = DayNight.new()
+	day_night.name = "DayNight"  # same path on every peer: its RPCs depend on it
+	day_night.setup(DayClock.load_default(), $WorldEnvironment.environment, $Sun, edit_sync.is_host)
+	add_child(day_night)
+	npc_sync.setup(world_seed, day_night, make_dialogue() if edit_sync.is_host else null, 1 if edit_sync.is_host else 0)
 
 	var console := DebugConsole.new()
 	console.name = "DebugConsole"
+	console.add_command("time", _debug_time)
+	console.add_command("tower", _debug_tower)
+	console.add_command("pet", _debug_pet)
+	console.add_command("npc", _debug_npc)
+	console.add_command("stones", _debug_stones)
 	console.add_command("seq", func() -> String:
 		return Strings.t("debug.seq", {"seq": building.edit_log.seq, "count": building.edit_log.edit_count()}))
 	console.add_command("hash", func() -> String:
 		return Strings.t("debug.hash", {"hash": building.edit_log.checksum(), "seq": building.edit_log.seq}))
 	if OS.is_debug_build():
 		console.add_command("dropnext", _debug_drop_next)
+		console.add_command("drop", _debug_drop)
+		console.add_command("grow", _debug_grow)
+		console.add_command("bloom", _debug_bloom)
 	add_child(console)
 
 	# Only a hosted game saves. Opening world.tscn straight from the editor never overwrites a world.
@@ -115,6 +199,8 @@ func _start(p_seed: int) -> void:
 		saver = WorldSaver.new()
 		saver.name = "WorldSaver"
 		saver.setup(WorldSaver.path_for(mm.world_name), building, inventory)
+		saver.opened_chests = structures.opened_keys
+		saver.pets = pet_sync.to_save
 		add_child(saver)
 		var panel := SavePanel.new()
 		panel.setup(saver)
@@ -131,6 +217,8 @@ func _start(p_seed: int) -> void:
 func _start_terrain() -> void:
 	var mesher := VoxelMesherBlocky.new()
 	mesher.library = BlockLibrary.build()
+	mesher.occlusion_enabled = true  # soft dark corners where blocks meet (vertex colour)
+	mesher.occlusion_darkness = 0.7
 	terrain.mesher = mesher
 	terrain.generator = SeedVoxelGenerator.new(world_seed, building.overlay)
 	# Same world limits the host's WorldEditLog enforces for edits.
@@ -152,17 +240,57 @@ func _on_player_ready(p: Node) -> void:
 func _setup_local_player() -> void:
 	var p := local_player
 	p.spawn_point = PlayerSpawner.spawn_point_for(world_seed, multiplayer.get_unique_id())
+	p.spawn_yaw = PlayerSpawner.spawn_yaw_for(world_seed, p.spawn_point)  # facing the watchtower
 	p.void_y = building.edit_log.min_y - 16.0  # well below the lowest block anyone can edit
 	p.respawn()  # hovers until the ground under it has loaded
 
+	# Clients show and use the copy of their inventory the host keeps sending.
+	var my_inventory: Inventory = inventory if multiplayer.is_server() else edit_sync.local_inventory
 	var interactor := BlockInteractor.new()
 	interactor.name = "BlockInteractor"
-	interactor.setup(building, terrain, p.get_node("Head/Camera3D"), p)
+	interactor.setup(building, terrain, p.get_node("Head/Camera3D"), p, my_inventory)
 	p.add_child(interactor)
 	var hotbar := Hotbar.new()
-	# Clients show the copy of their inventory the host keeps sending.
-	hotbar.setup(interactor, inventory if multiplayer.is_server() else edit_sync.local_inventory, registry)
+	hotbar.setup(interactor, my_inventory, registry)
 	add_child(hotbar)
+	var crafting := CraftingPanel.new()
+	crafting.name = "CraftingPanel"
+	crafting.setup(craft_sync, my_inventory, p)
+	add_child(crafting)
+	interactor.workbench_used.connect(func() -> void: crafting.set_open(true))
+	var screen := InventoryScreen.new()
+	screen.name = "InventoryScreen"
+	screen.setup(my_inventory, registry)
+	screen.move_requested.connect(edit_sync.request_move)
+	add_child(screen)
+	var prompt := InteractPrompt.new()
+	prompt.name = "InteractPrompt"
+	prompt.setup(structures, p.get_node("Head/Camera3D"), terrain, pet_sync, npc_sync, memory)
+	prompt.held_item = interactor.selected_item
+	add_child(prompt)
+	var speech := DialogueBox.new()
+	speech.name = "DialogueBox"
+	speech.setup(npc_sync)
+	add_child(speech)
+	# Elemental tools: right click uses one, holding the fan lets you glide.
+	var camera: Camera3D = p.get_node("Head/Camera3D")
+	interactor.tool_used.connect(func(item: String) -> void: elements.request_use(item, -camera.global_basis.z))
+	p.can_glide = func() -> bool: return registry.tool_kind(interactor.selected_item()) == "air"
+	interactor.selection_changed.connect(func(_i: int) -> void:
+		var hint: String = TOOL_HINTS.get(registry.tool_kind(interactor.selected_item()), "")
+		if hint != "":
+			prompt.show_message(Strings.t(hint)))
+	elements.pushed.connect(func(player: String) -> void: prompt.show_message(Strings.t("ui.tool.pushed", {"player": player})))
+	structures.inscription_revealed.connect(func(key: String) -> void:
+		if (structures.spots[key].center as Vector3).distance_to(p.global_position) < ElementSync.LIGHT_RANGE + 4.0:
+			prompt.show_message(Strings.t("ui.tool.revealed")))
+	var stone_panel := MemoryPanel.new()
+	stone_panel.name = "MemoryPanel"
+	stone_panel.setup(memory)
+	add_child(stone_panel)
+	memory.bloomed.connect(func(_key: String, player: String) -> void:
+		if not stone_panel.is_open():
+			prompt.show_message(Strings.t("ui.memory.bloomed", {"player": player})))
 
 
 ## Client: a message in the middle of the screen until the host answers.
@@ -194,6 +322,126 @@ func _debug_drop_next(args: PackedStringArray) -> String:
 		id = args[0].to_int()
 	edit_sync.drop_next(id)
 	return Strings.t("debug.dropnext", {"peer": id})
+
+
+## /time shows the time of day; /time HOUR (host only, 0-24, e.g. 18.5) sets it for everyone.
+func _debug_time(args: PackedStringArray) -> String:
+	if args.size() > 0:
+		if not edit_sync.is_host:
+			return Strings.t("debug.host_only")
+		if not args[0].is_valid_float():
+			return Strings.t("debug.time_usage")
+		day_night.set_hour(args[0].to_float())
+	return Strings.t("debug.time", {"time": DayNight.format_hour(day_night.clock.hour)})
+
+
+## /pet tells you how the cat is. Host, debug builds: /pet hurt (a bad fall), /pet lose (it wanders
+## off), /pet home (a lost cat comes home now).
+func _debug_pet(args: PackedStringArray) -> String:
+	var cat := pet_sync.cat
+	if cat == null or local_player == null:
+		return Strings.t("debug.no_player")
+	if args.size() > 0 and OS.is_debug_build():
+		var brain := pet_sync.brain
+		if brain == null:
+			return Strings.t("debug.host_only")
+		match args[0]:
+			"hurt":
+				brain.machine.apply_damage(brain.machine.max_health)
+			"lose":
+				brain.machine.mark_lost()
+			"home":
+				if brain.machine.state == PetStateMachine.State.LOST:
+					brain.machine.tick(brain.machine.spirit_return_seconds)
+			_:
+				return Strings.t("debug.pet_usage")
+	return Strings.t("debug.pet", {"name": pet_sync.pet_name, "state": pet_sync.state,
+		"distance": roundi(cat.global_position.distance_to(local_player.global_position))})
+
+## HOST. Where NPC lines come from: the AI when config/secrets.cfg (or GEMINI_API_KEY) has a key,
+## always falling back to each NPC's scripted lines. Every call goes through DialogueService.
+func make_dialogue() -> DialogueService:
+	var ai := GeminiProvider.from_config_file(SECRETS_PATH, Callable(GeminiHttpTransport.new(self), "send"))
+	var service := DialogueService.new(ai if not ai.api_key.is_empty() else null)
+	service.session_attempt_limit = AI_LINES_PER_SESSION
+	print("World: NPC lines from %s" % ("the AI (scripted lines as fallback)" if service.primary != null else "scripted lines (no AI key)"))
+	return service
+
+
+## /npc says where each NPC is from you and where the last line came from (host: ai or scripted).
+func _debug_npc() -> String:
+	if local_player == null or npc_sync.residents.is_empty():
+		return Strings.t("debug.no_player")
+	var out: Array[String] = []
+	for key: String in npc_sync.residents:
+		var to: Vector3 = npc_sync.where(key).pos - local_player.global_position
+		out.append(Strings.t("debug.npc", {"name": npc_sync.display_name(key), "distance": roundi(Vector2(to.x, to.z).length()),
+			"direction": Strings.t(compass_key(to)), "source": npc_sync.last_source if npc_sync.last_source != "" else "-",
+			"reason": npc_sync.last_fallback_reason}))
+	return "\n".join(out)
+
+## /tower says where the watchtower is from you. /tower go (debug builds) puts you on its turret roof.
+## `/bloom` (host, debug builds): every memory stone blooms as if its words were remembered.
+func _debug_bloom() -> String:
+	if not edit_sync.is_host:
+		return Strings.t("debug.host_only")
+	var count := 0
+	for key: String in memory.spots:
+		count += memory.bloom(key)
+	return Strings.t("debug.bloom", {"count": count})
+
+
+## `/stones on|off`: shows or hides memory stones for this player (saved in GameSettings).
+func _debug_stones(args: PackedStringArray) -> String:
+	if args.size() == 1 and args[0] in ["on", "off"]:
+		var on := args[0] == "on"
+		GameSettings.set_value(GameSettings.SHOW_MEMORY_STONES, on)
+		memory.set_stones_visible(on)
+	elif not args.is_empty():
+		return Strings.t("debug.stones.usage")
+	return Strings.t("debug.stones", {"state": Strings.t("debug.stones.shown" if memory.stones_visible else "debug.stones.hidden")})
+
+
+func _debug_tower(args: PackedStringArray) -> String:
+	var places := StructurePlacer.placements(world_seed)
+	if places.is_empty() or local_player == null:
+		return Strings.t("debug.no_player")
+	var p: StructurePlacer.Placement = places[0]
+	var name_text := Strings.t(p.structure.name_key)
+	if args.size() > 0 and args[0] == "go" and OS.is_debug_build():
+		local_player.global_position = Vector3(p.origin) + Vector3(4.5, p.structure.size.y - 0.5, 4.5)
+		local_player.velocity = Vector3.ZERO
+		return Strings.t("debug.tower_go", {"name": name_text})
+	var to := p.center() - local_player.global_position
+	return Strings.t("debug.tower", {"name": name_text, "x": p.origin.x, "z": p.origin.z, "y": p.origin.y,
+		"distance": roundi(Vector2(to.x, to.z).length()), "direction": Strings.t(compass_key(to))})
+
+
+## "dir.n" ... "dir.nw" for a direction (north is -Z).
+static func compass_key(v: Vector3) -> String:
+	var keys := ["dir.n", "dir.ne", "dir.e", "dir.se", "dir.s", "dir.sw", "dir.w", "dir.nw"]
+	var angle := atan2(v.x, -v.z)  # 0 = north, clockwise
+	return keys[posmod(roundi(angle / (PI / 4.0)), 8)]
+
+## /grow (host, debug builds): every planted sapling grows into a tree now.
+func _debug_grow() -> String:
+	if grower == null:
+		return Strings.t("debug.host_only")
+	var count := grower.grow_all()
+	return Strings.t("debug.grow", {"count": count, "waiting": grower.waiting.size()})
+
+
+## /drop [blocks]: lifts your player up (default 20 blocks) to try a soft landing. Every player
+## should see the dust where you land.
+func _debug_drop(args: PackedStringArray) -> String:
+	if local_player == null:
+		return Strings.t("debug.no_player")
+	var blocks := 20
+	if args.size() > 0 and args[0].is_valid_int():
+		blocks = clampi(args[0].to_int(), 1, 100)
+	local_player.global_position += Vector3.UP * blocks
+	local_player.velocity = Vector3.ZERO
+	return Strings.t("debug.drop", {"blocks": blocks})
 
 
 ## A new inventory holding data/starter_kit.json. Every player (host and guests) starts with one.

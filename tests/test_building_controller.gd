@@ -54,7 +54,10 @@ func test_breaking_a_placed_block_returns_it() -> void:
 
 
 func test_rejected_edits_change_nothing() -> void:
-	var c := _make({"stone": 5, "log": 1})
+	# An item whose block id (15) the library has no model for.
+	var c := _make({"stone": 5})
+	c.registry._items["mystery"] = {"name": "Mystery", "max_stack": 64, "block_id": 15, "bonus_drop": {}}
+	c.inventory.add("mystery", 1)
 	var rejections: Array = []
 	c.edit_rejected.connect(func(e: String) -> void: rejections.append(e))
 	var air := _surface(1, 1) + Vector3i.UP * 3
@@ -64,10 +67,10 @@ func test_rejected_edits_change_nothing() -> void:
 	var far := c.request_edit(air, TerrainGenerator.STONE, Vector3(air) + Vector3(50, 0, 0))
 	assert_eq(far.error, "out_of_reach")
 	# Ids the mesher cannot draw are refused even if an item maps to them.
-	# ("log" is block 6: the player holds one, so only the library check can refuse it.)
-	assert_eq(c.request_edit(air, 6).error, "invalid_block")
+	# (The player holds one, so only the library check can refuse it.)
+	assert_eq(c.request_edit(air, 15).error, "invalid_block")
 	assert_eq(c.inventory.count("stone"), 5)
-	assert_eq(c.inventory.count("log"), 1)
+	assert_eq(c.inventory.count("mystery"), 1)
 	assert_eq(c.edit_log.edit_count(), 0)
 	assert_eq(rejections.size(), 4)
 	c.free()
@@ -89,8 +92,16 @@ func test_generator_reloads_edited_chunks_with_their_edits() -> void:
 	c.free()
 
 
-func test_library_draws_every_hotbar_block() -> void:
+func test_library_draws_every_placeable_item() -> void:
 	var registry := ItemRegistry.load_file()
 	var ids := BlockLibrary.block_ids()
-	for item in BlockInteractor.HOTBAR_ITEMS:
-		assert_true(registry.block_id(item) in ids, item)
+	for item: String in registry.item_ids():
+		if registry.block_id(item) >= 0:
+			assert_true(registry.block_id(item) in ids, item)
+
+
+func test_mouse_wheel_steps_through_the_hotbar_and_wraps() -> void:
+	var n := Inventory.HOTBAR_SIZE
+	assert_eq(BlockInteractor.scrolled(0, 1, n), 1, "wheel down: next slot")
+	assert_eq(BlockInteractor.scrolled(0, -1, n), n - 1, "wheel up from the first slot: the last")
+	assert_eq(BlockInteractor.scrolled(n - 1, 1, n), 0, "wheel down from the last slot: the first")

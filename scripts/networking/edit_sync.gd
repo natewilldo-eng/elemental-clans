@@ -9,6 +9,8 @@ extends Node
 ##   H -> all edit_delta(delta)             every accepted edit, the host's own included
 ##   H -> C   edit_rejected(error)          only to the player who asked
 ##   H -> C   inventory_sync(dict)          that player's inventory after it changed
+##   C -> H   req_move_slot(from, to)       rearrange our own inventory (Inventory.move); refused
+##                                          moves are answered with inventory_sync, so the view is right
 ##   H -> C   snapshot_packet(packet)       the whole edit log on join (header first, in order)
 ##   C -> H   resync(have_seq)              "I missed something": host sends the missing deltas
 ##   H -> C   resync_done()                 end of a resync answer
@@ -140,6 +142,26 @@ func handle_request(sender: int, x: Variant, y: Variant, z: Variant, block_id: V
 	return building.host_edit(sender, Vector3i(x, y, z), block_id, eye, building.inventories.get(sender))
 
 
+## Moves inventory slot `from` onto `to` for the local player (the inventory screen). The host does
+## it at once; a client asks the host, and the result arrives as inventory_sync.
+func request_move(from: int, to: int) -> void:
+	if is_host:
+		if building.inventory != null:
+			building.inventory.move(from, to)
+	else:
+		_send(1, &"req_move_slot", [from, to])
+
+
+## HOST. `sender` asks to move a slot in their own inventory. Returns whether it moved.
+func handle_move(sender: int, from: Variant, to: Variant) -> bool:
+	if building == null or not _is_joined(sender) or not (from is int and to is int):
+		return false
+	var inv: Inventory = building.inventories.get(sender)
+	if inv == null or not allow_rate(sender, Time.get_ticks_msec()):
+		return false
+	return inv.move(from, to)
+
+
 ## HOST. Answers `resync(have_seq)` from `sender`: the deltas after have_seq, or a full snapshot
 ## when the journal no longer reaches back that far. Returns "deltas", "snapshot" or "ignored".
 func handle_resync(sender: int, have_seq: Variant, now_msec: int) -> String:
@@ -188,6 +210,16 @@ func req_edit(x: Variant, y: Variant, z: Variant, block_id: Variant) -> void:
 	var r := handle_request(sender, x, y, z, block_id)
 	if not r.ok and r.error != "not_joined":
 		_send(sender, &"edit_rejected", [str(r.error)])
+
+
+## C -> H.
+@rpc("any_peer", "call_remote", "reliable")
+func req_move_slot(from: Variant, to: Variant) -> void:
+	if not is_host:
+		return
+	var sender := _sender()
+	if not handle_move(sender, from, to):
+		_send_inventory(sender)  # put their view right
 
 
 ## C -> H. The client missed a delta.

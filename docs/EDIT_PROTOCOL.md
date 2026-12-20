@@ -13,15 +13,40 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | Direction | RPC | Payload | Notes |
 |-----------|-----|---------|-------|
 | C -> H | `req_edit` | x, y, z, block_id | Host takes the player id from `multiplayer.get_remote_sender_id()`. Never trust an id in the payload. Pass the player's server-side position as `player_pos` to enforce reach. |
-| H -> all | `edit_delta` | delta dict from `request_edit()` | Includes the host's own edits. |
+| H -> all | `edit_delta` | delta dict from `request_edit()` | Includes the host's own edits, and edits the world makes itself (saplings growing into trees: `by` is 0). |
 | H -> C | `edit_rejected` | error string | Client plays a "nope" sound / reverts any predicted block. Phase 1 has no prediction: wait for the echo. |
 | H -> C | `inventory_sync` | Inventory.to_dict() | The host keeps every player's inventory; it sends the owner a copy after each change (and on join, with the starter kit). Clients only display it. |
-| C -> H | `hello` | protocol_version, display_name | Host rejects mismatched protocol versions with a readable message. A peer that sends no `hello` within 10 s is disconnected. |
+| C -> H | `req_move_slot` | from, to | The inventory screen: move slot `from` onto `to` in the sender's own inventory (into an empty slot, onto the same item as far as it stacks, or swapping). Slots 0-8 are the hotbar. Counts against the 30-a-second edit limit. A refused move is answered with `inventory_sync` so the screen shows the truth. |
+| C -> H | `hello` | protocol_version, display_name | Host rejects mismatched protocol versions with a readable message. The protocol version also covers the terrain: `TERRAIN_VERSION` must equal `TerrainGenerator.VERSION` (tested), so players on different terrain are refused. A peer that sends no `hello` within 10 s is disconnected. |
 | H -> C | `welcome` | protocol_version, world_seed | Hello accepted. The client builds terrain from `world_seed`; the host then spawns the client's player. |
 | H -> C | `rejected` | string key, params | Hello refused (e.g. `net.version_mismatch`). The client shows `data/strings.json[key]` and returns to the menu; the host disconnects it 0.5 s later. |
 | H -> C | `snapshot_packet` | one entry of `snapshot_packets()` | Header first, then edit packets, in order. |
 | C -> H | `resync` | have_seq | Host answers with `edits_since(have_seq)` as `edit_delta`s, or a full snapshot if that returns null. At most one answer per player per second; the client asks again if the gap is still there after 2 s. |
 | H -> C | `resync_done` | (none) | Ends a delta answer to `resync`. (A snapshot answer needs no end marker: the header says how many packets follow.) |
+| C -> H | `request_hour` | (none) | DayNight: sent once the client's world is ready. The host answers with `sync_hour` and then re-sends it every `sync_seconds` (data/day_night.json). |
+| H -> C | `sync_hour` | hour (0-24) | DayNight: the host's time of day. The client takes it and keeps running its own clock between syncs. |
+| owner -> all | `landing_effect` | strength (0-1) | Player node RPC (unreliable): dust and a thud where a player made a soft landing. Cosmetic only. |
+| C -> H | `req_craft` | recipe_id | CraftSync: the host crafts from its copy of that player's inventory (data/recipes.json). Workbench recipes need a workbench block within 4 blocks of where the host sees the player. At most 10 per second. The changed inventory follows as `inventory_sync`. |
+| H -> C | `craft_result` | recipe_id, error | "" when the craft worked, else a Crafter error code (missing_items, missing_station, no_space, ...). Only to the player who asked. |
+| C -> H | `req_open_chest` | key | StructureSync: a structure chest ("watchtower/chest"). The host checks it is still full, the player stands within 5.5 blocks of it and has room for all of it, then adds the loot to that player's inventory. |
+| H -> C | `chest_result` | key, error, items | "" and the loot when it opened, else opened / too_far / no_space / unknown. Only to the player who asked. |
+| H -> all | `chest_opened` | key | The chest is empty now (once per world, saved). |
+| H -> C | `chest_state` | keys | Every emptied chest, sent when a player joins. |
+| H -> C | `pet_pose` | pos, yaw, pose, speed | PetSync, 10 times a second (unreliable). pose: walk, idle, sit, lie or away (lost: not drawn). The host moves the cat; clients only draw it. |
+| H -> C | `pet_state` | state, sitting, owner | When it changes, and to a player who joins (with a pose). owner: the name of the player whose cat it is, or "". |
+| H -> all | `pet_event` | kind, player | injured, lost, spirit_return, recovering, recovered, stay, follow, comfort, claimed or treat: each peer shows the message from data/strings.json. player: who did it, or "". |
+| C -> H | `req_pet_interact` | item | E on the cat. The host checks the player is within 5.5 blocks. item "" asks it to stay or come along, or comforts it (heals) when hurt. item "catnip" (the selected hotbar item) is taken from the sender's inventory, comforts the cat and makes it the sender's if it is nobody's yet (for good: later treats from others change nothing). It follows its owner whenever they are in the world. A sender without one gets nothing. |
+| C -> H | `req_talk` | key | NpcSync: E on an NPC (key "<structure>:<marker>", e.g. "watchtower:keeper"). The host checks the player is within 6 blocks of where the NPC is at the shared hour (NPCs walk a daily route worked out from the clock on every peer, so their positions are never sent), one question at a time and at most one a second. It asks DialogueService for a line (AI if configured, else the NPC's scripted lines). |
+| H -> C | `npc_line` | key, line, emotion | The answer, to the asking player only. Flavor text: it changes nothing in the game. |
+| C -> H | `req_memory_answer` | key, words | MemorySync: the words a player picked for a memory stone (key "<structure>/<marker>", e.g. "watchtower/stone"). The host checks the player is within 5.5 blocks and tries at most every 1.5 s, then checks the words. |
+| H -> C | `memory_result` | key, error, correct | The answer, to that player only. Wrong words cost nothing. |
+| H -> all | `memory_bloom` | key, player | Right words: sparkles at the stone. The flowers themselves arrive as ordinary edits (player id 0), so they are saved and reach late joiners. |
+| C -> H | `req_use_tool` | item, forward | ElementSync: a right click holding an elemental tool (`tool` in data/items.json), looking along `forward`. The host checks the player has the tool and its cooldown (Air 0.7 s, Light 2 s). |
+| H -> C | `use_failed` | error | The use was refused (malformed, not_a_tool, no_tool, no_player, too_fast). |
+| H -> C | `air_push` | impulse, player | To the player a gust caught (the nearest player or the cat within 6 blocks, in a cone ahead). Their own peer moves them, as with walking; the host moves the cat. |
+| H -> all | `air_gust` | origin, forward | Streaks of wind, drawn everywhere (unreliable: only an effect). |
+| H -> all | `light_shone` | origin | The Dawn Lens. Every peer makes carvings within 8 blocks of `origin` glow for 90 s (StructureSync.reveal_near). |
+| sync | `Player.gliding` | bool | Set by the gliding player's own peer, copied to everyone by the player's MultiplayerSynchronizer: a kite shows over gliding players. |
 
 ## Join sequence (late join)
 0. Client loads the world scene while connecting (before `welcome`), so its PlayerSpawner exists when

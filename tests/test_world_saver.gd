@@ -110,6 +110,16 @@ func test_damaged_and_newer_saves_give_clear_messages() -> void:
 	assert_eq(r.error, "newer_version")
 	assert_true(MenuScript.load_error_message(r.error).contains("newer version"))
 
+	var env := WorldSave.build_envelope(WorldEditLog.new(1), [])
+	env["terrain_version"] = TerrainGenerator.VERSION + 1
+	f = FileAccess.open(p, FileAccess.WRITE)
+	f.store_string(JSON.stringify(env))
+	f.close()
+	r = WorldSave.load(p)
+	assert_eq(r.error, "terrain_newer")
+	assert_eq(MenuScript.load_error_message(r.error), Strings.t("save.terrain_newer"))
+	assert_eq(MenuScript.load_error_message("terrain_older"), Strings.t("save.terrain_older"))
+
 	assert_eq(MenuScript.load_error_message("not_found"), Strings.t("save.not_found"))
 	assert_true(MenuScript.load_error_message("weird").contains("weird"), "unknown errors still say something")
 	_cleanup(n)

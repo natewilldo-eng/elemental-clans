@@ -10,8 +10,21 @@ extends Node
 ## Anything that ends a session (failed connect, host left, rejected) returns to the main menu with
 ## a message from data/strings.json in `menu_message`.
 
-## Bump when any RPC or replicated property changes meaning. Mismatched peers are refused.
-const PROTOCOL_VERSION := 1
+## Bump when any RPC or replicated property changes meaning, or the terrain changes (see
+## TERRAIN_VERSION). Mismatched peers are refused.
+## 2: Spike 2 (landing_effect and DayNight RPCs, Sunlit Meadows terrain v2).
+## 3: crafting and chest RPCs, terrain v3 (structures).
+## 4: the pet cat (PetSync RPCs).
+## 5: inventory slot moves (req_move_slot).
+## 6: claiming the cat (req_pet_interact item, owner in pet_state, player in pet_event).
+## 7: talking to NPCs (req_talk, npc_line).
+## 8: memory stones (req_memory_answer, memory_result, memory_bloom).
+## 9: elemental tools (req_use_tool, use_failed, air_push, air_gust, light_shone; synced Player.gliding).
+const PROTOCOL_VERSION := 9
+## The TerrainGenerator.VERSION this protocol version was made with. Two games with different terrain
+## would show different ground under the same edits, so a terrain change must also bump
+## PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.
+const TERRAIN_VERSION := 3
 const DEFAULT_PORT := 7777
 const DEFAULT_WORLD_SEED := 12345
 const MAX_CLIENTS := 8

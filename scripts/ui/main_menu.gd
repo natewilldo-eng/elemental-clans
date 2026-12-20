@@ -82,6 +82,13 @@ func _build() -> void:
 	join_button.pressed.connect(_on_join_pressed)
 	box.add_child(join_button)
 
+	# Optional layers can be turned off per player (saved in user://settings.cfg).
+	var stones := CheckBox.new()
+	stones.text = Strings.t("ui.menu.show_memory_stones")
+	stones.button_pressed = GameSettings.get_bool(GameSettings.SHOW_MEMORY_STONES)
+	stones.toggled.connect(func(on: bool) -> void: GameSettings.set_value(GameSettings.SHOW_MEMORY_STONES, on))
+	box.add_child(stones)
+
 	var quit_button := Button.new()
 	quit_button.text = Strings.t("ui.quit")
 	quit_button.pressed.connect(func() -> void: get_tree().quit())

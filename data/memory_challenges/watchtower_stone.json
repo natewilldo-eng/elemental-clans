@@ -1,0 +1,8 @@
+{
+  "format_version": 1,
+  "id": "watchtower_stone",
+  "comment": "A memory stone. `title` and `phrase` are keys in data/strings.json. Words in [brackets] in the phrase are hidden when practising; `extra_words` (comma separated) are wrong choices shown beside them. Any short hopeful line, or a verse, can go here.",
+  "title": "memory.watchtower.title",
+  "phrase": "memory.watchtower.phrase",
+  "extra_words": "memory.watchtower.extra_words"
+}

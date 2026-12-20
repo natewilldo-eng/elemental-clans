@@ -1,6 +1,7 @@
-# Elemental Clans (working title)
+# Haven (working title; formerly Elemental Clans)
 
 Co-op voxel sandbox with permanent pets and living NPCs. LAN-first, commercial path later.
+Design: docs/GAME_DESIGN.md. Current plan: docs/SPIKE2_PLAN.md.
 See AGENTS.md for architecture and rules.
 
 ## Status

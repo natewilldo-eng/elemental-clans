@@ -1,5 +1,6 @@
 {
   "format_version": 1,
+  "comment": "block_id links an item to a WorldEditLog block id (BlockLibrary draws ids 0-14). bonus_drop: breaking that block may also give another item. tool: an elemental tool (air or light), used with right click (ElementSync).",
   "items": {
     "grass_block":   {"name": "Grass Block",   "max_stack": 64, "block_id": 1},
     "dirt":          {"name": "Dirt",          "max_stack": 64, "block_id": 2},
@@ -7,12 +8,17 @@
     "planks":        {"name": "Planks",        "max_stack": 64, "block_id": 4},
     "glass":         {"name": "Glass",         "max_stack": 64, "block_id": 5},
     "log":           {"name": "Log",           "max_stack": 64, "block_id": 6},
-    "leaves":        {"name": "Leaves",        "max_stack": 64, "block_id": 7},
+    "leaves":        {"name": "Leaves",        "max_stack": 64, "block_id": 7, "bonus_drop": {"item": "sapling", "chance": 0.25}},
     "sand":          {"name": "Sand",          "max_stack": 64, "block_id": 8},
-    "stone_bricks":  {"name": "Stone Bricks",  "max_stack": 64, "block_id": 9},
-    "lantern":       {"name": "Lantern",       "max_stack": 16, "block_id": 10},
-    "cat_bed":       {"name": "Cat Bed",       "max_stack": 4,  "block_id": 11},
-    "workbench":     {"name": "Workbench",     "max_stack": 4,  "block_id": 12},
-    "stick":         {"name": "Stick",         "max_stack": 64}
+    "wildflower":    {"name": "Wildflower",    "max_stack": 64, "block_id": 9, "bonus_drop": {"item": "catnip", "chance": 0.3}},
+    "workbench":     {"name": "Workbench",     "max_stack": 4,  "block_id": 10},
+    "sapling":       {"name": "Sapling",       "max_stack": 64, "block_id": 11},
+    "stone_bricks":  {"name": "Stone Bricks",  "max_stack": 64, "block_id": 12},
+    "lantern":       {"name": "Lantern",       "max_stack": 16, "block_id": 13},
+    "cat_bed":       {"name": "Cat Bed",       "max_stack": 4,  "block_id": 14},
+    "stick":         {"name": "Stick",         "max_stack": 64},
+    "catnip":        {"name": "Catnip",        "max_stack": 64},
+    "breeze_fan":    {"name": "Breeze Fan",    "max_stack": 1, "tool": "air"},
+    "dawn_lens":     {"name": "Dawn Lens",     "max_stack": 1, "tool": "light"}
   }
 }

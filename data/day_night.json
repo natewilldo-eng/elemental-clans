@@ -1,0 +1,20 @@
+{
+  "format_version": 1,
+  "_comment": "Day/night look. hour is 0-24 (0 = midnight, 6 = sunrise, 12 = noon, 18 = sunset). Values between keys are blended. Colours are #rrggbb.",
+  "day_length_seconds": 1200,
+  "start_hour": 8.0,
+  "sync_seconds": 10,
+  "keys": [
+    {"hour": 0.0,  "sky_top": "#060a1c", "sky_horizon": "#141c36", "sun_color": "#ffffff", "sun_energy": 0.0,  "moon_energy": 0.22, "ambient": 0.18, "fog_color": "#0d1428", "fog_density": 0.006,  "stars": 1.0},
+    {"hour": 4.8,  "sky_top": "#0b1230", "sky_horizon": "#2a2c4a", "sun_color": "#ffffff", "sun_energy": 0.0,  "moon_energy": 0.18, "ambient": 0.22, "fog_color": "#1c2036", "fog_density": 0.006,  "stars": 0.8},
+    {"hour": 6.0,  "sky_top": "#3a4a7a", "sky_horizon": "#f0905a", "sun_color": "#ff9a52", "sun_energy": 0.35, "moon_energy": 0.0,  "ambient": 0.45, "fog_color": "#c9907a", "fog_density": 0.007,  "stars": 0.1},
+    {"hour": 7.2,  "sky_top": "#5f8ac4", "sky_horizon": "#f4c08a", "sun_color": "#ffc98a", "sun_energy": 0.8,  "moon_energy": 0.0,  "ambient": 0.75, "fog_color": "#e2c4a4", "fog_density": 0.005,  "stars": 0.0},
+    {"hour": 9.0,  "sky_top": "#4f86d0", "sky_horizon": "#c4dcef", "sun_color": "#fff2dc", "sun_energy": 1.0,  "moon_energy": 0.0,  "ambient": 1.0,  "fog_color": "#b8cfe2", "fog_density": 0.004,  "stars": 0.0},
+    {"hour": 12.0, "sky_top": "#3f7fd4", "sky_horizon": "#bcd8ee", "sun_color": "#fffaf0", "sun_energy": 1.1,  "moon_energy": 0.0,  "ambient": 1.0,  "fog_color": "#b8d0e6", "fog_density": 0.0035, "stars": 0.0},
+    {"hour": 16.0, "sky_top": "#4a82cc", "sky_horizon": "#d2dcea", "sun_color": "#fff0d6", "sun_energy": 1.0,  "moon_energy": 0.0,  "ambient": 0.95, "fog_color": "#c6d2e0", "fog_density": 0.004,  "stars": 0.0},
+    {"hour": 17.4, "sky_top": "#5a78b8", "sky_horizon": "#f6b46e", "sun_color": "#ffb45e", "sun_energy": 0.9,  "moon_energy": 0.0,  "ambient": 0.8,  "fog_color": "#e6b88e", "fog_density": 0.005,  "stars": 0.0},
+    {"hour": 18.2, "sky_top": "#3c4a86", "sky_horizon": "#f07a48", "sun_color": "#ff8a44", "sun_energy": 0.4,  "moon_energy": 0.0,  "ambient": 0.5,  "fog_color": "#c27a62", "fog_density": 0.006,  "stars": 0.15},
+    {"hour": 19.5, "sky_top": "#141a40", "sky_horizon": "#4a3a5c", "sun_color": "#ffffff", "sun_energy": 0.0,  "moon_energy": 0.15, "ambient": 0.28, "fog_color": "#2a2640", "fog_density": 0.006,  "stars": 0.7},
+    {"hour": 21.0, "sky_top": "#080c22", "sky_horizon": "#18203c", "sun_color": "#ffffff", "sun_energy": 0.0,  "moon_energy": 0.22, "ambient": 0.18, "fog_color": "#0f162a", "fog_density": 0.006,  "stars": 1.0}
+  ]
+}

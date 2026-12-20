@@ -1,7 +1,8 @@
 class_name Inventory
 extends RefCounted
 ## Slot-based inventory. HOST-AUTHORITATIVE: only the host mutates it; clients get to_dict() copies.
-## Slots 0..HOTBAR_SIZE-1 are the hotbar.
+## Slots 0..HOTBAR_SIZE-1 are the hotbar; add() fills the first empty slot, so new items land there
+## while it has room. move() rearranges slots (the inventory screen).
 ##
 ## add() returns what did NOT fit (0 = all added). remove() is all-or-nothing.
 ## from_dict() always returns a sane inventory: unknown items and bad counts are dropped.
@@ -103,6 +104,31 @@ func remove(item: String, amount: int) -> bool:
 			left -= take
 			if int(s["count"]) == 0:
 				_slots[i] = {}
+	changed.emit()
+	return true
+
+
+## Moves slot `from` onto slot `to`: into an empty slot, onto a stack of the same item (as much as
+## fits; the rest stays behind), or swapping with a different item. Returns false (and changes
+## nothing) if either index is out of range, `from` is empty, or they are the same slot.
+func move(from: int, to: int) -> bool:
+	if from < 0 or to < 0 or from >= _slots.size() or to >= _slots.size() or from == to:
+		return false
+	var a: Dictionary = _slots[from]
+	var b: Dictionary = _slots[to]
+	if a.is_empty():
+		return false
+	if not b.is_empty() and b["item"] == a["item"]:
+		var put := mini(registry.max_stack(a["item"]) - int(b["count"]), int(a["count"]))
+		if put <= 0:
+			return false  # that stack is already full
+		b["count"] = int(b["count"]) + put
+		a["count"] = int(a["count"]) - put
+		if int(a["count"]) == 0:
+			_slots[from] = {}
+	else:
+		_slots[from] = b
+		_slots[to] = a
 	changed.emit()
 	return true
 

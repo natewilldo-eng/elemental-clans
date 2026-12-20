@@ -1,17 +1,13 @@
 class_name Hotbar
 extends CanvasLayer
-## Crosshair plus a row of hotbar slots at the bottom of the screen. Shows each slot's key, item
-## name and how many the inventory holds, and highlights the selected slot. Display only.
-
-const SLOT_SIZE := Vector2(104, 52)
-const SELECTED_COLOR := Color(1, 0.92, 0.6)
-const NORMAL_COLOR := Color(1, 1, 1, 0.75)
+## Crosshair plus the hotbar at the bottom of the screen: the inventory's first
+## Inventory.HOTBAR_SIZE slots, with their number keys, and the selected slot highlighted.
+## Display only (rearrange slots in the InventoryScreen).
 
 var _interactor: BlockInteractor
 var _inventory: Inventory
 var _registry: ItemRegistry
-var _labels: Array[Label] = []
-var _panels: Array[PanelContainer] = []
+var _slots: Array[SlotView] = []
 
 
 ## Call once before adding to the tree.
@@ -36,26 +32,20 @@ func _ready() -> void:
 	row.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	row.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	row.position.y -= 16
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
-	for i in BlockInteractor.HOTBAR_ITEMS.size():
-		var panel := PanelContainer.new()
-		panel.custom_minimum_size = SLOT_SIZE
-		var label := Label.new()
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		panel.add_child(label)
-		row.add_child(panel)
-		_panels.append(panel)
-		_labels.append(label)
+	for i in Inventory.HOTBAR_SIZE:
+		var s := SlotView.new(i, false)
+		row.add_child(s)
+		_slots.append(s)
 
 	_inventory.changed.connect(refresh)
 	_interactor.selection_changed.connect(func(_i: int) -> void: refresh())
 	refresh()
 
 
-## Redraws counts and the selection highlight.
+## Redraws the slots and the selection highlight.
 func refresh() -> void:
-	for i in _labels.size():
-		var item: String = BlockInteractor.HOTBAR_ITEMS[i]
-		_labels[i].text = "%d  %s\n%d" % [i + 1, _registry.display_name(item), _inventory.count(item)]
-		_panels[i].modulate = SELECTED_COLOR if i == _interactor.selected else NORMAL_COLOR
+	for i in _slots.size():
+		_slots[i].show_slot(_inventory.slot(i), _registry, str(i + 1))
+		_slots[i].set_mark("selected" if i == _interactor.selected else "")

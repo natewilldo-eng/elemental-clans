@@ -1,0 +1,317 @@
+class_name MemorySync
+extends Node3D
+## Memory stones (S2-8): "memory_stone" markers in data/structures/*.json, each with a challenge from
+## data/memory_challenges/. Read the stone, then pick its missing words; get them right and flowers
+## bloom around it for everyone. Entirely optional: no reward is needed and nothing is lost for
+## skipping or getting it wrong, and each player can hide every stone (GameSettings).
+##
+##   C -> H   req_memory_answer(key, words)    host checks the player is near and the words
+##   H -> C   memory_result(key, error, right) to the player who asked
+##   H -> all memory_bloom(key, player)        sparkles at the stone (the flowers come as edits)
+##
+## The flowers are ordinary world edits made by the host (BuildingController.world_edit), so they
+## are saved, sent to late joiners, and can be picked like any other flower. Keys are
+## "<structure id>/<marker id>", e.g. "watchtower/stone".
+
+## The local player opened stone `key` (InteractPrompt -> MemoryPanel).
+signal stone_opened(key: String)
+## The answer to this player's try: `error` "" (then `correct` says if the words were right) or
+## one of unknown | too_far | too_fast | no_player | malformed.
+signal answer_finished(key: String, error: String, correct: bool)
+## On every peer: someone remembered stone `key`'s words.
+signal bloomed(key: String, player: String)
+
+const REACH := 4.0
+const HOST_REACH_SLACK := 1.5
+const TRY_COOLDOWN_MSEC := 1500
+## Flowers grow on free grass within this many blocks of the stone, at most BLOOM_MAX each time.
+const BLOOM_RADIUS := 4
+const BLOOM_MAX := 10
+
+var building: BuildingController
+var is_host := true
+## HOST: Callable(peer_id) -> Node3D (that player's body, or null).
+var player_for: Callable
+## Optional Callable(peer_id, method: StringName, args: Array) used instead of RPCs (tests).
+var transport: Callable
+## Every stone: key -> {key, type "memory_stone", challenge: MemoryChallenge, cell: Vector3i, center}.
+var spots: Dictionary = {}
+## False when this player hides the stones: they are not drawn and cannot be used.
+var stones_visible := true
+
+var _nodes: Dictionary = {}  # key -> Node3D
+var _last_try: Dictionary = {}  # peer -> msec
+
+
+## Finds the memory stones of the world made from `world_seed`. Stones whose challenge is missing
+## are left out. `host_mode`: 1 host, 0 client, -1 decide from the multiplayer peer.
+func setup(world_seed: int, p_building: BuildingController, host_mode: int = -1, show_stones: bool = true) -> void:
+	building = p_building
+	is_host = multiplayer.is_server() if host_mode < 0 else host_mode == 1
+	for p: StructurePlacer.Placement in StructurePlacer.placements(world_seed):
+		for m: Dictionary in p.structure.markers_of("memory_stone"):
+			var challenge := MemoryChallenge.load_id(str(m.get("challenge", "")))
+			if challenge == null:
+				push_warning("MemorySync: %s/%s has no usable challenge" % [p.id, m.get("id", "")])
+				continue
+			var key := "%s/%s" % [p.id, str(m.get("id", ""))]
+			var cell := p.to_world(m.pos)
+			spots[key] = {"key": key, "type": "memory_stone", "challenge": challenge, "cell": cell,
+				"center": Vector3(cell) + Vector3(0.5, 0.6, 0.5)}
+			var node := _make_stone(cell)
+			_nodes[key] = node
+			add_child(node)
+	set_stones_visible(show_stones)
+
+
+## Shows or hides every stone for this player.
+func set_stones_visible(on: bool) -> void:
+	stones_visible = on
+	for key: String in _nodes:
+		(_nodes[key] as Node3D).visible = on
+
+
+## The stone the camera points at within REACH, or {} (always {} while hidden). `blocked` as in
+## StructureSync.spot_in_view.
+func spot_in_view(from: Vector3, forward: Vector3, blocked: Callable = Callable()) -> Dictionary:
+	if not stones_visible:
+		return {}
+	var best := {}
+	var best_d := INF
+	for key: String in spots:
+		var center: Vector3 = spots[key].center
+		var v := center - from
+		var d := v.dot(forward)
+		if d < 0.0 or d > REACH or (v - forward * d).length() > 0.7 or d >= best_d:
+			continue
+		if blocked.is_valid() and blocked.call(from, center):
+			continue
+		best = spots[key]
+		best_d = d
+	return best
+
+
+## The local player starts reading stone `key`.
+func open_stone(key: String) -> void:
+	if stones_visible and spots.has(key):
+		stone_opened.emit(key)
+
+
+## The local player offers `words` for stone `key`. The answer arrives as answer_finished.
+func request_answer(key: String, words: Array) -> void:
+	if is_host:
+		var r := handle_answer(BuildingController.LOCAL_PLAYER_ID, key, words)
+		answer_finished.emit(key, str(r.error), bool(r.correct))
+	else:
+		_send(1, &"req_memory_answer", [key, words])
+
+
+## HOST. Checks `sender`'s `words` for stone `key`. Right words make flowers bloom around it.
+## Returns {ok, error, correct, flowers (how many grew)}.
+func handle_answer(sender: int, key: Variant, words: Variant, now_msec: int = -1) -> Dictionary:
+	var out := {"ok": false, "error": "", "correct": false, "flowers": 0}
+	if not key is String or not words is Array or (words as Array).size() > 32:
+		out.error = "malformed"
+		return out
+	var spot: Dictionary = spots.get(key, {})
+	if spot.is_empty():
+		out.error = "unknown"
+		return out
+	var body: Node3D = player_for.call(sender) if player_for.is_valid() else null
+	if body == null:
+		out.error = "no_player"
+		return out
+	if (body.global_position + Vector3(0, 1, 0)).distance_to(spot.center) > REACH + HOST_REACH_SLACK:
+		out.error = "too_far"
+		return out
+	var now := Time.get_ticks_msec() if now_msec < 0 else now_msec
+	if _last_try.has(sender) and now - int(_last_try[sender]) < TRY_COOLDOWN_MSEC:
+		out.error = "too_fast"
+		return out
+	_last_try[sender] = now
+	out.ok = true
+	out.correct = (spot.challenge as MemoryChallenge).check(words)
+	if out.correct:
+		out.flowers = bloom(key)
+		var who := _player_name(sender)
+		bloomed.emit(key, who)
+		for id in _clients():
+			_send(id, &"memory_bloom", [key, who])
+	return out
+
+
+## HOST. Grows flowers on free grass around stone `key`, nearest first; returns how many grew.
+## Also used by the /bloom debug command.
+func bloom(key: String) -> int:
+	var spot: Dictionary = spots.get(key, {})
+	if spot.is_empty() or building == null:
+		return 0
+	var grown := 0
+	for cell in bloom_cells(spot.cell):
+		if grown >= BLOOM_MAX:
+			break
+		if building.world_edit(cell, TerrainGenerator.FLOWER).ok:
+			grown += 1
+	return grown
+
+
+## Free cells near `stone` (feet level) where a flower can grow: air above grass or dirt, within
+## BLOOM_RADIUS, a little up or down to follow the ground. Nearest first, the same order every time.
+func bloom_cells(stone: Vector3i) -> Array[Vector3i]:
+	var found: Array[Vector3i] = []
+	for dx in range(-BLOOM_RADIUS, BLOOM_RADIUS + 1):
+		for dz in range(-BLOOM_RADIUS, BLOOM_RADIUS + 1):
+			if (dx == 0 and dz == 0) or dx * dx + dz * dz > BLOOM_RADIUS * BLOOM_RADIUS:
+				continue
+			for dy in [0, 1, -1]:
+				var c := stone + Vector3i(dx, dy, dz)
+				if building.block_at(c) == TerrainGenerator.AIR and building.block_at(c + Vector3i.DOWN) in BlockLibrary.SOIL:
+					found.append(c)
+					break
+	found.sort_custom(func(a: Vector3i, b: Vector3i) -> bool:
+		var da := (a - stone).length_squared()
+		var db := (b - stone).length_squared()
+		return da < db if da != db else (a.x < b.x if a.x != b.x else a.z < b.z))
+	return found
+
+
+# --- RPCs ---
+
+## C -> H.
+@rpc("any_peer", "call_remote", "reliable")
+func req_memory_answer(key: Variant, words: Variant) -> void:
+	if not is_host:
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	var mm := get_node_or_null("/root/MultiplayerManager")
+	if mm == null or not mm.players.has(sender):
+		return
+	var r := handle_answer(sender, key, words)
+	_send(sender, &"memory_result", [str(key), str(r.error), bool(r.correct)])
+
+
+## H -> C.
+@rpc("authority", "call_remote", "reliable")
+func memory_result(key: String, error: String, correct: bool) -> void:
+	answer_finished.emit(key, error, correct)
+
+
+## H -> all clients.
+@rpc("authority", "call_remote", "reliable")
+func memory_bloom(key: String, player: String) -> void:
+	bloomed.emit(key, player)
+
+
+# --- Internals ---
+
+func _ready() -> void:
+	bloomed.connect(func(key: String, _p: String) -> void: _sparkle(key))
+
+
+func _player_name(id: int) -> String:
+	var mm := get_node_or_null("/root/MultiplayerManager")
+	if mm != null and mm.players.has(id):
+		return str(mm.players[id].get("name", ""))
+	return ""
+
+
+func _clients() -> Array:
+	var mm := get_node_or_null("/root/MultiplayerManager")
+	var out: Array = []
+	if mm != null:
+		for id: int in mm.players:
+			if id != multiplayer.get_unique_id():
+				out.append(id)
+	return out
+
+
+func _send(peer: int, method: StringName, args: Array) -> void:
+	if transport.is_valid():
+		transport.call(peer, method, args)
+	elif multiplayer.has_multiplayer_peer() and multiplayer.get_peers().has(peer):
+		callv(&"rpc_id", [peer, method] + args)
+
+
+## Petals of light rise around the stone for a moment.
+func _sparkle(key: String) -> void:
+	var node: Node3D = _nodes.get(key)
+	if node == null or not node.visible:
+		return
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.amount = 40
+	p.lifetime = 2.5
+	p.explosiveness = 0.6
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 1.5
+	p.direction = Vector3.UP
+	p.spread = 30.0
+	p.initial_velocity_min = 0.4
+	p.initial_velocity_max = 1.0
+	p.gravity = Vector3(0, 0.3, 0)
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(0.08, 0.08)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.albedo_color = Color(1.0, 0.92, 0.6)
+	mesh.material = mat
+	p.mesh = mesh
+	p.position = Vector3(0, 0.6, 0)
+	node.add_child(p)
+	p.emitting = true
+	p.finished.connect(p.queue_free)
+
+
+## A low mossy boulder with a slanted face, like a reading desk, carved with faintly glowing lines.
+## (No collision: it is never in the way.)
+func _make_stone(cell: Vector3i) -> Node3D:
+	var root := Node3D.new()
+	root.position = Vector3(cell) + Vector3(0.5, 0, 0.5)
+	root.rotation.y = -0.25
+	var rock := StandardMaterial3D.new()
+	rock.albedo_color = Color(0.55, 0.55, 0.52)
+	rock.roughness = 0.95
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.47, 0.47, 0.45)
+	dark.roughness = 0.95
+	var moss := StandardMaterial3D.new()
+	moss.albedo_color = Color(0.33, 0.45, 0.25)
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = Color(0.95, 0.88, 0.6)
+	glow.emission_enabled = true
+	glow.emission = Color(1.0, 0.9, 0.55)
+	glow.emission_energy_multiplier = 0.6
+	var body := _box(Vector3(0.8, 0.5, 0.62), rock)
+	body.position.y = 0.25
+	root.add_child(body)
+	var shoulder := _box(Vector3(0.6, 0.22, 0.5), dark)  # a rounder top
+	shoulder.position = Vector3(0.04, 0.56, -0.04)
+	root.add_child(shoulder)
+	var face := Node3D.new()  # the slanted reading face, tipped towards the reader (+z)
+	face.position = Vector3(0, 0.62, 0.08)
+	face.rotation.x = 0.55
+	root.add_child(face)
+	face.add_child(_box(Vector3(0.66, 0.1, 0.46), rock))
+	for i in 3:  # lines of carving
+		var line := _box(Vector3(0.46 - i * 0.08, 0.012, 0.035), glow)
+		line.position = Vector3(0, 0.054, -0.12 + i * 0.11)
+		face.add_child(line)
+	for spot in [Vector3(-0.3, 0.12, 0.2), Vector3(0.32, 0.4, -0.2)]:
+		var patch := _box(Vector3(0.24, 0.1, 0.26), moss)
+		patch.position = spot
+		root.add_child(patch)
+	for pebble in [Vector3(0.5, 0.06, 0.25), Vector3(-0.45, 0.05, -0.3)]:
+		var p := _box(Vector3(0.14, 0.12, 0.12), dark)
+		p.position = pebble
+		root.add_child(p)
+	return root
+
+
+static func _box(size: Vector3, mat: Material) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh.material = mat
+	m.mesh = mesh
+	return m

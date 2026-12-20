@@ -1,0 +1,97 @@
+class_name SlotView
+extends PanelContainer
+## One inventory slot on screen: the item's name and count (and, later, a thumbnail in `icon`).
+## Click it, or drag it onto another SlotView; the owner (InventoryScreen) decides what that means.
+
+## Left click on this slot.
+signal clicked(index: int)
+## A slot was dragged from `from` and dropped on this one (`to`).
+signal dropped(from: int, to: int)
+
+const SIZE := Vector2(96, 56)
+const NORMAL_COLOR := Color(1, 1, 1, 0.75)
+const SELECTED_COLOR := Color(1, 0.92, 0.6)
+const HELD_COLOR := Color(0.6, 0.9, 1.0)
+
+## The inventory slot this shows.
+var index := 0
+## Whether this slot may be dragged and dropped on (the HUD hotbar may not).
+var interactive := true
+## For a block thumbnail later; hidden while it has no texture.
+var icon: TextureRect
+var _label: Label
+var _item := ""
+
+
+func _init(p_index: int = 0, p_interactive: bool = true) -> void:
+	index = p_index
+	interactive = p_interactive
+	custom_minimum_size = SIZE
+	mouse_filter = Control.MOUSE_FILTER_STOP if interactive else Control.MOUSE_FILTER_IGNORE
+	var stack := VBoxContainer.new()
+	stack.alignment = BoxContainer.ALIGNMENT_CENTER
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(stack)
+	icon = TextureRect.new()
+	icon.custom_minimum_size = Vector2(24, 24)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.visible = false
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_child(icon)
+	_label = Label.new()
+	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_label.custom_minimum_size = Vector2(SIZE.x - 8, 0)
+	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_child(_label)
+
+
+## Shows `slot` ({} or {item, count}). `key`: a number key to show in the corner, or "" for none.
+func show_slot(slot: Dictionary, registry: ItemRegistry, key: String = "") -> void:
+	_item = str(slot.get("item", ""))
+	_label.text = text_for(slot, registry, key)
+	tooltip_text = registry.display_name(_item) if _item != "" else ""
+
+
+## What a slot's label says: "[key]  name\ncount", or just the key when empty.
+static func text_for(slot: Dictionary, registry: ItemRegistry, key: String = "") -> String:
+	var prefix := key + "  " if key != "" else ""
+	if slot.is_empty():
+		return key
+	return "%s%s\n%d" % [prefix, registry.display_name(str(slot.item)), int(slot["count"])]
+
+
+## Highlight: "selected" (hotbar choice), "held" (picked up in the inventory screen) or "".
+func set_mark(mark: String) -> void:
+	match mark:
+		"held":
+			modulate = HELD_COLOR
+		"selected":
+			modulate = SELECTED_COLOR
+		_:
+			modulate = NORMAL_COLOR
+
+
+func _gui_input(event: InputEvent) -> void:
+	if interactive and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		clicked.emit(index)
+		accept_event()
+
+
+func _get_drag_data(_at: Vector2) -> Variant:
+	if not interactive or _item == "":
+		return null
+	var preview := Label.new()
+	preview.text = _label.text
+	set_drag_preview(preview)
+	return {"slot_from": index}
+
+
+func _can_drop_data(_at: Vector2, data: Variant) -> bool:
+	return interactive and data is Dictionary and (data as Dictionary).has("slot_from")
+
+
+func _drop_data(_at: Vector2, data: Variant) -> void:
+	dropped.emit(int(data.slot_from), index)

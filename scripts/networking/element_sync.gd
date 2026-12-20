@@ -1,0 +1,265 @@
+class_name ElementSync
+extends Node3D
+## The elemental tools (S2-9): gentle helpers for moving and finding things, never weapons.
+##   Air (Breeze Fan):  right click sends a gust that nudges the player or the cat in front of you
+##                      a few blocks; holding Space while falling glides (PlayerController).
+##   Light (Dawn Lens): right click shines a light that makes nearby carvings glow for everyone
+##                      (StructureSync.reveal_near). Carvings can still be read up close without it.
+## Tools are items with "tool" in data/items.json, crafted at the workbench. The HOST checks every
+## use: the player has the tool, is in the game, and is not using it faster than its cooldown.
+##
+##   C -> H     req_use_tool(item, forward)   a right click with a tool (forward: where they look)
+##   H -> C     air_push(impulse, player)     to the player the gust caught: their own peer moves them
+##   H -> all   air_gust(origin, forward)     the gust, drawn on every peer
+##   H -> all   light_shone(origin)           a flash of light; every peer reveals carvings near it
+##
+## Pushes and light change no saved state. Gliding is movement, so each player's own peer does it
+## (like walking) and its synced `gliding` flag shows the glide to everyone.
+
+## On the pushed player's peer: someone's gust moved them.
+signal pushed(player: String)
+## On the asking peer: the host refused a use (error is one of the codes below).
+signal use_refused(error: String)
+
+const PUSH_RANGE := 6.0
+## How far off the look direction a target may be (cosine of the angle).
+const PUSH_CONE := 0.85
+## The gust's speed (m/s): it fades as the target slides, carrying it about three blocks.
+const PUSH_SPEED := 9.0
+const PUSH_LIFT := 3.5
+## How fast a push fades (m/s per second); PlayerController and PetCat use it too.
+const PUSH_DECAY := 12.0
+const LIGHT_RANGE := 8.0
+const COOLDOWN_MSEC := {"air": 700, "light": 2000}
+const EYE := Vector3(0, 1.6, 0)
+
+var building: BuildingController
+var structures: StructureSync
+var pet: PetSync
+var is_host := true
+## Callable(peer_id) -> Node3D: that player's body, or null (HOST).
+var player_for: Callable
+## Callable() -> Node3D: the player this peer controls, or null (every peer: pushes land on it).
+var local_player: Callable
+## Optional Callable(peer_id, method: StringName, args: Array) used instead of RPCs (tests).
+var transport: Callable
+
+var _last_use: Dictionary = {}  # "peer:kind" -> msec
+
+
+## Call once the world has started. `host_mode`: 1 host, 0 client, -1 decide from the peer.
+func setup(p_building: BuildingController, p_structures: StructureSync, p_pet: PetSync, host_mode: int = -1) -> void:
+	building = p_building
+	structures = p_structures
+	pet = p_pet
+	is_host = multiplayer.is_server() if host_mode < 0 else host_mode == 1
+
+
+## The push a gust along `forward` gives: mostly along the ground, with a little lift.
+static func push_impulse(forward: Vector3) -> Vector3:
+	var flat := Vector3(forward.x, 0, forward.z)
+	if flat.length() < 0.01:
+		return Vector3.UP * PUSH_LIFT
+	return flat.normalized() * PUSH_SPEED + Vector3.UP * PUSH_LIFT
+
+
+## The local player uses `item` looking along `forward`.
+func request_use(item: String, forward: Vector3) -> void:
+	if is_host:
+		var r := handle_use(BuildingController.LOCAL_PLAYER_ID, item, forward)
+		if not r.ok:
+			use_refused.emit(str(r.error))
+	else:
+		_send(1, &"req_use_tool", [item, forward])
+
+
+## HOST. `sender` uses `item` looking along `forward`. Returns {ok, error, kind, target}: target is
+## the peer id pushed, "cat", or "" (a gust that caught nothing, or light). Errors: malformed |
+## not_a_tool | no_tool | no_player | too_fast.
+func handle_use(sender: int, item: Variant, forward: Variant, now_msec: int = -1) -> Dictionary:
+	var out := {"ok": false, "error": "", "kind": "", "target": ""}
+	if building == null or not item is String or not forward is Vector3 or not (forward as Vector3).is_finite() \
+			or (forward as Vector3).length() < 0.01:
+		out.error = "malformed"
+		return out
+	var kind := building.registry.tool_kind(item)
+	if kind == "":
+		out.error = "not_a_tool"
+		return out
+	var inv: Inventory = building.inventories.get(sender)
+	if inv == null or inv.count(item) < 1:
+		out.error = "no_tool"
+		return out
+	var body: Node3D = player_for.call(sender) if player_for.is_valid() else null
+	if body == null:
+		out.error = "no_player"
+		return out
+	var now := Time.get_ticks_msec() if now_msec < 0 else now_msec
+	var stamp := "%d:%s" % [sender, kind]
+	if _last_use.has(stamp) and now - int(_last_use[stamp]) < int(COOLDOWN_MSEC[kind]):
+		out.error = "too_fast"
+		return out
+	_last_use[stamp] = now
+	out.ok = true
+	out.kind = kind
+	var dir := (forward as Vector3).normalized()
+	var eye := body.global_position + EYE
+	if kind == "air":
+		out.target = _push_target(sender, eye, dir)
+		var impulse := push_impulse(dir)
+		var who := _player_name(sender)
+		if out.target is int:
+			var id: int = out.target
+			if id == multiplayer.get_unique_id():
+				_push_local(impulse, who)
+			else:
+				_send(id, &"air_push", [impulse, who])
+		elif out.target == "cat":
+			pet.cat.nudge(impulse)
+		air_gust(eye, dir)
+		for id in _clients():
+			_send(id, &"air_gust", [eye, dir])
+	else:
+		light_shone(eye)
+		for id in _clients():
+			_send(id, &"light_shone", [eye])
+	return out
+
+
+## HOST. Who a gust from `eye` along `dir` catches: the nearest player (peer id) or the cat ("cat")
+## within PUSH_RANGE and PUSH_CONE, or "" if nobody.
+func _push_target(sender: int, eye: Vector3, dir: Vector3) -> Variant:
+	var best: Variant = ""
+	var best_d := INF
+	var candidates: Dictionary = {}
+	var mm := get_node_or_null("/root/MultiplayerManager")
+	if mm != null and player_for.is_valid():
+		for id: int in mm.players:
+			var b: Node3D = player_for.call(id)
+			if id != sender and b != null:
+				candidates[id] = b.global_position + Vector3(0, 0.9, 0)
+	if pet != null and pet.cat != null and pet.cat.visible:
+		candidates["cat"] = pet.cat.global_position + Vector3(0, 0.3, 0)
+	for who: Variant in candidates:
+		var to: Vector3 = candidates[who] - eye
+		var d := to.length()
+		if d <= PUSH_RANGE and d < best_d and (d < 0.5 or to.normalized().dot(dir) >= PUSH_CONE):
+			best = who
+			best_d = d
+	return best
+
+
+# --- RPCs ---
+
+## C -> H.
+@rpc("any_peer", "call_remote", "reliable")
+func req_use_tool(item: Variant, forward: Variant) -> void:
+	if not is_host:
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	var mm := get_node_or_null("/root/MultiplayerManager")
+	if mm == null or not mm.players.has(sender):
+		return
+	var r := handle_use(sender, item, forward)
+	if not r.ok:
+		_send(sender, &"use_failed", [str(r.error)])
+
+
+## H -> C: the asking player's use was refused.
+@rpc("authority", "call_remote", "reliable")
+func use_failed(error: String) -> void:
+	use_refused.emit(error)
+
+
+## H -> the pushed player's peer.
+@rpc("authority", "call_remote", "reliable")
+func air_push(impulse: Vector3, player: String) -> void:
+	if impulse.is_finite() and impulse.length() <= PUSH_SPEED + PUSH_LIFT + 0.01:
+		_push_local(impulse, player)
+
+
+## H -> all (and the host itself): streaks of wind from `origin` along `forward`.
+@rpc("authority", "call_remote", "unreliable")
+func air_gust(origin: Vector3, forward: Vector3) -> void:
+	if not is_inside_tree() or not origin.is_finite() or not forward.is_finite():
+		return
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.amount = 24
+	p.lifetime = 0.7
+	p.explosiveness = 0.8
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.4
+	p.direction = forward
+	p.spread = 12.0
+	p.initial_velocity_min = 7.0
+	p.initial_velocity_max = 10.0
+	p.gravity = Vector3.ZERO
+	p.damping_min = 6.0
+	p.damping_max = 8.0
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(0.25, 0.03)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.albedo_color = Color(1, 1, 1, 0.55)
+	mesh.material = mat
+	p.mesh = mesh
+	add_child(p)
+	p.global_position = origin + forward * 0.8 - Vector3(0, 0.3, 0)
+	p.emitting = true
+	p.finished.connect(p.queue_free)
+
+
+## H -> all (and the host itself): a warm flash at `origin`; carvings near it glow.
+@rpc("authority", "call_remote", "reliable")
+func light_shone(origin: Vector3) -> void:
+	if not origin.is_finite():
+		return
+	if structures != null:
+		structures.reveal_near(origin, LIGHT_RANGE)
+	if not is_inside_tree():
+		return
+	var flash := OmniLight3D.new()
+	flash.light_color = Color(1.0, 0.9, 0.65)
+	flash.omni_range = LIGHT_RANGE
+	flash.light_energy = 3.0
+	add_child(flash)
+	flash.global_position = origin + Vector3(0, 0.3, 0)
+	var t := create_tween()
+	t.tween_property(flash, "light_energy", 0.0, 1.5)
+	t.tween_callback(flash.queue_free)
+
+
+# --- Internals ---
+
+func _push_local(impulse: Vector3, player: String) -> void:
+	var body: Node3D = local_player.call() if local_player.is_valid() else null
+	if body != null and body.has_method("push"):
+		body.push(impulse)
+	pushed.emit(player)
+
+
+func _player_name(id: int) -> String:
+	var mm := get_node_or_null("/root/MultiplayerManager")
+	if mm != null and mm.players.has(id):
+		return str(mm.players[id].get("name", ""))
+	return ""
+
+
+func _clients() -> Array:
+	var mm := get_node_or_null("/root/MultiplayerManager")
+	var out: Array = []
+	if mm != null:
+		for id: int in mm.players:
+			if id != multiplayer.get_unique_id():
+				out.append(id)
+	return out
+
+
+func _send(peer: int, method: StringName, args: Array) -> void:
+	if transport.is_valid():
+		transport.call(peer, method, args)
+	elif multiplayer.has_multiplayer_peer() and multiplayer.get_peers().has(peer):
+		callv(&"rpc_id", [peer, method] + args)

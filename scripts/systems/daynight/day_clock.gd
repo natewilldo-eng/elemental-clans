@@ -1,0 +1,115 @@
+class_name DayClock
+extends RefCounted
+## The time of day and what the world looks like at each hour. Pure logic: no nodes, no network.
+## Settings come from data/day_night.json (see its _comment); bad or missing data falls back to
+## DEFAULTS so the game always has a day.
+##
+## hour runs 0..24: 0 midnight, 6 sunrise, 12 noon, 18 sunset.
+
+const DATA_PATH := "res://data/day_night.json"
+const NUMBER_FIELDS := ["sun_energy", "moon_energy", "ambient", "fog_density", "stars"]
+const COLOR_FIELDS := ["sky_top", "sky_horizon", "sun_color", "fog_color"]
+const DEFAULTS := {
+	"day_length_seconds": 1200.0,
+	"start_hour": 8.0,
+	"sync_seconds": 10.0,
+	"keys": [
+		{"hour": 0.0, "sky_top": "#060a1c", "sky_horizon": "#141c36", "sun_color": "#ffffff", "sun_energy": 0.0,
+			"moon_energy": 0.2, "ambient": 0.2, "fog_color": "#0d1428", "fog_density": 0.006, "stars": 1.0},
+		{"hour": 12.0, "sky_top": "#3f7fd4", "sky_horizon": "#bcd8ee", "sun_color": "#fffaf0", "sun_energy": 1.1,
+			"moon_energy": 0.0, "ambient": 1.0, "fog_color": "#b8d0e6", "fog_density": 0.0035, "stars": 0.0},
+	],
+}
+
+## Real seconds for one full day.
+var day_length_seconds: float
+## How often the host re-sends the time (seconds).
+var sync_seconds: float
+## Look keyframes sorted by hour: numbers as floats, colours as Color.
+var keys: Array[Dictionary] = []
+var hour := 8.0
+
+
+## Builds a clock from a settings dictionary (as in data/day_night.json). Invalid parts use DEFAULTS.
+static func from_settings(settings: Variant) -> DayClock:
+	var s: Dictionary = settings if settings is Dictionary else {}
+	var c := DayClock.new()
+	c.day_length_seconds = _positive(s.get("day_length_seconds"), DEFAULTS.day_length_seconds)
+	c.sync_seconds = _positive(s.get("sync_seconds"), DEFAULTS.sync_seconds)
+	c.keys = _parse_keys(s.get("keys"))
+	if c.keys.size() < 2:
+		c.keys = _parse_keys(DEFAULTS.keys)
+	var start: Variant = s.get("start_hour")
+	c.hour = wrap_hour(float(start)) if (start is float or start is int) else DEFAULTS.start_hour
+	return c
+
+
+## The clock described by data/day_night.json.
+static func load_default() -> DayClock:
+	return from_settings(JsonUtil.read_file(DATA_PATH))
+
+
+## `h` folded into 0..24.
+static func wrap_hour(h: float) -> float:
+	return fposmod(h, 24.0)
+
+
+## Moves the clock on by `seconds` of real time.
+func advance(seconds: float) -> void:
+	hour = wrap_hour(hour + seconds * 24.0 / day_length_seconds)
+
+
+## The look at `at_hour`, blended between the two keys around it (wrapping past midnight).
+## Returns the same fields as a key: numbers as floats, colours as Color.
+func sample(at_hour: float) -> Dictionary:
+	var h := wrap_hour(at_hour)
+	var after := 0
+	while after < keys.size() and float(keys[after].hour) <= h:
+		after += 1
+	var a: Dictionary = keys[(after - 1 + keys.size()) % keys.size()]
+	var b: Dictionary = keys[after % keys.size()]
+	var span := wrap_hour(float(b.hour) - float(a.hour))
+	var t := 0.0 if span == 0.0 else wrap_hour(h - float(a.hour)) / span
+	t = smoothstep(0.0, 1.0, t)
+	var out := {"hour": h}
+	for f in NUMBER_FIELDS:
+		out[f] = lerpf(a[f], b[f], t)
+	for f in COLOR_FIELDS:
+		out[f] = (a[f] as Color).lerp(b[f], t)
+	return out
+
+
+## Unit vector pointing TOWARDS the sun: rises in the east (+x) at 6, highest at 12, sets in the
+## west (-x) at 18, below the ground at night. Tilted a little south so noon is not straight overhead.
+static func sun_direction(at_hour: float) -> Vector3:
+	var a := (wrap_hour(at_hour) - 6.0) / 12.0 * PI
+	return Vector3(cos(a), sin(a), 0.35).normalized()
+
+
+static func _positive(v: Variant, fallback: float) -> float:
+	if (v is float or v is int) and float(v) > 0.0:
+		return float(v)
+	return fallback
+
+
+static func _parse_keys(raw: Variant) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not raw is Array:
+		return out
+	for k: Variant in raw:
+		if not k is Dictionary or not (k.get("hour") is float or k.get("hour") is int):
+			continue
+		var key := {"hour": wrap_hour(float(k.hour))}
+		var ok := true
+		for f in NUMBER_FIELDS:
+			var v: Variant = k.get(f)
+			ok = ok and (v is float or v is int)
+			key[f] = float(v) if ok else 0.0
+		for f in COLOR_FIELDS:
+			var v: Variant = k.get(f)
+			ok = ok and v is String and Color.html_is_valid(v)
+			key[f] = Color.html(v) if ok else Color.BLACK
+		if ok:
+			out.append(key)
+	out.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x.hour) < float(y.hour))
+	return out
