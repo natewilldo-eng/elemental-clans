@@ -20,6 +20,8 @@ var spawner: PlayerSpawner
 var edit_sync: EditSync
 ## Host of an online game only: saves the world (WorldSaver).
 var saver: WorldSaver
+## Day/night cycle; the host's clock is the one every peer follows.
+var day_night: DayNight
 ## True once the terrain is set up from a known seed.
 var started := false
 var local_player: CharacterBody3D = null
@@ -104,8 +106,14 @@ func _start(p_seed: int) -> void:
 	if edit_sync.is_host:
 		_start_terrain()
 
+	day_night = DayNight.new()
+	day_night.name = "DayNight"  # same path on every peer: its RPCs depend on it
+	day_night.setup(DayClock.load_default(), $WorldEnvironment.environment, $Sun, edit_sync.is_host)
+	add_child(day_night)
+
 	var console := DebugConsole.new()
 	console.name = "DebugConsole"
+	console.add_command("time", _debug_time)
 	console.add_command("seq", func() -> String:
 		return Strings.t("debug.seq", {"seq": building.edit_log.seq, "count": building.edit_log.edit_count()}))
 	console.add_command("hash", func() -> String:
@@ -199,6 +207,17 @@ func _debug_drop_next(args: PackedStringArray) -> String:
 		id = args[0].to_int()
 	edit_sync.drop_next(id)
 	return Strings.t("debug.dropnext", {"peer": id})
+
+
+## /time shows the time of day; /time HOUR (host only, 0-24, e.g. 18.5) sets it for everyone.
+func _debug_time(args: PackedStringArray) -> String:
+	if args.size() > 0:
+		if not edit_sync.is_host:
+			return Strings.t("debug.host_only")
+		if not args[0].is_valid_float():
+			return Strings.t("debug.time_usage")
+		day_night.set_hour(args[0].to_float())
+	return Strings.t("debug.time", {"time": DayNight.format_hour(day_night.clock.hour)})
 
 
 ## /drop [blocks]: lifts your player up (default 20 blocks) to try a soft landing. Every player
