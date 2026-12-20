@@ -3,11 +3,12 @@ extends Node
 ## HOST only. Saves the world with WorldSave every AUTOSAVE_SECONDS, when the game closes or leaves
 ## the world, and whenever save_now() is called (the Save button).
 ##
-## What is saved (WorldSave envelope, format_version 1):
+## What is saved (WorldSave envelope, format_version 2):
+##   terrain_version the TerrainGenerator.VERSION the world was made with (checked on load)
 ##   world          the host's WorldEditLog (seed, seq and every edit)
 ##   pets           [] for now (no pets exist yet)
 ##   host_inventory the host's own Inventory.to_dict() (carries its own format_version). Optional:
-##                  saves without it load with the starter kit, so older v1 saves stay valid.
+##                  saves without it load with the starter kit, so older saves stay valid.
 ## Guests' inventories are NOT saved: peer ids are random every session, so there is nothing yet to
 ## match a returning guest to.
 

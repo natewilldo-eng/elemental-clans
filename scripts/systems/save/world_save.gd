@@ -2,14 +2,19 @@ class_name WorldSave
 extends RefCounted
 ## Versioned, crash-safe world saves.
 ##
-## Envelope: {format_version, saved_unix, world: <WorldEditLog.to_dict()>, pets: [<pet dicts>]}
+## Envelope: {format_version, terrain_version, saved_unix, world: <WorldEditLog.to_dict()>, pets: [<pet dicts>]}
+##
+## terrain_version is the TerrainGenerator.VERSION that made the ground under the saved edits. Edits are
+## stored on top of generated terrain, so a world is only opened by a game whose generator has the same
+## version; anything else would put the edits on different ground. Such saves are refused, not repaired.
+##
 ## Write path: write .tmp -> verify it parses -> rotate current file to .bak -> rename .tmp into place.
 ## Load path: main file, then .bak if the main file is missing/corrupt.
-## Saves from a NEWER game version are refused (never silently downgraded).
+## Saves from a NEWER game version, or from a different terrain version, are refused (never silently downgraded).
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 1
+const FORMAT_VERSION := 2
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -20,6 +25,7 @@ static func build_envelope(log: WorldEditLog, pets: Array = []) -> Dictionary:
 		pet_dicts.append(p.to_dict() if p is PetStateMachine else p)
 	return {
 		"format_version": FORMAT_VERSION,
+		"terrain_version": TerrainGenerator.VERSION,
 		"saved_unix": int(Time.get_unix_time_from_system()),
 		"world": log.to_dict(),
 		"pets": pet_dicts,
@@ -34,7 +40,11 @@ static func migrate(env: Dictionary) -> Dictionary:
 	var data := env.duplicate(true)
 	if v < 1:
 		data["format_version"] = 1 # v0 -> v1: version stamp only
-	# if v < 2: ...future migration steps go here, in order...
+	if v < 2:
+		# v1 -> v2: record the terrain version. Every v1 save was made by TerrainGenerator v1.
+		data["terrain_version"] = 1
+		data["format_version"] = 2
+	# if v < 3: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 
@@ -61,8 +71,10 @@ static func save(path: String, envelope: Dictionary) -> Dictionary:
 	return {"ok": true, "error": ""}
 
 
-## Result: {ok, envelope, log, dropped, used_backup, error}. error is "not_found", "corrupt" or "newer_version".
-static func load(path: String) -> Dictionary:
+## Result: {ok, envelope, log, dropped, used_backup, error}. error is "not_found", "corrupt",
+## "newer_version", or "terrain_newer" / "terrain_older" when the save was made with a different
+## `terrain_version` (the game that made it has newer / older terrain than this one).
+static func load(path: String, terrain_version: int = TerrainGenerator.VERSION) -> Dictionary:
 	var any_exists := false
 	for candidate in [path, path + ".bak"]:
 		if not FileAccess.file_exists(candidate):
@@ -74,6 +86,9 @@ static func load(path: String) -> Dictionary:
 		var m := migrate(data)
 		if not m["ok"]:
 			return {"ok": false, "error": m["error"]} # refuse; do not fall back to an older backup
+		var terrain_error := terrain_check(m["envelope"], terrain_version)
+		if terrain_error != "":
+			return {"ok": false, "error": terrain_error} # refuse; never put these edits on other ground
 		var world: Variant = m["envelope"].get("world")
 		if not (world is Dictionary):
 			continue
@@ -85,6 +100,15 @@ static func load(path: String) -> Dictionary:
 			"used_backup": candidate != path, "error": "",
 		}
 	return {"ok": false, "error": "corrupt" if any_exists else "not_found"}
+
+
+## "" if `envelope` (already migrated) was made with `terrain_version`, else "terrain_newer" or
+## "terrain_older".
+static func terrain_check(envelope: Dictionary, terrain_version: int) -> String:
+	var saved := WorldEditLog.int_or(envelope.get("terrain_version"), -1)
+	if saved == terrain_version:
+		return ""
+	return "terrain_newer" if saved > terrain_version else "terrain_older"
 
 
 ## Rebuilds pets from a loaded envelope and lets them "live" through the time the game was closed.

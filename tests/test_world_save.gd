@@ -105,6 +105,52 @@ func test_unversioned_old_save_is_migrated() -> void:
 	_clean("old")
 
 
+func test_saves_record_the_terrain_version() -> void:
+	_clean("tv")
+	var env: Dictionary = Save.build_envelope(_world(3, 4))
+	assert_eq(env["terrain_version"], TerrainGenerator.VERSION)
+	assert_true(Save.save(_path("tv"), env)["ok"])
+	var r: Dictionary = Save.load(_path("tv"))
+	assert_true(r["ok"], str(r))
+	assert_eq(int(r["envelope"]["terrain_version"]), TerrainGenerator.VERSION)
+	_clean("tv")
+
+
+func test_v1_saves_migrate_as_terrain_v1() -> void:
+	_clean("v1")
+	var env: Dictionary = Save.build_envelope(_world(5, 6))
+	env.erase("terrain_version")
+	env["format_version"] = 1
+	_write_raw(_path("v1"), JSON.stringify(env))
+	var r: Dictionary = Save.load(_path("v1"), 1)
+	assert_true(r["ok"], str(r))
+	assert_eq(r["envelope"]["format_version"], Save.FORMAT_VERSION)
+	assert_eq(r["envelope"]["terrain_version"], 1)
+	assert_eq(r["log"].edit_count(), 6)
+	# The same v1 save under a later generator is refused, not loaded onto different ground.
+	assert_eq(Save.load(_path("v1"), 2)["error"], "terrain_older")
+	_clean("v1")
+
+
+func test_other_terrain_versions_are_refused_without_using_the_backup() -> void:
+	_clean("tm")
+	assert_true(Save.save(_path("tm"), Save.build_envelope(_world(7, 3)))["ok"])
+	var r: Dictionary = Save.load(_path("tm"), TerrainGenerator.VERSION + 1)
+	assert_false(r["ok"])
+	assert_eq(r["error"], "terrain_older")
+	assert_eq(Save.load(_path("tm"), TerrainGenerator.VERSION - 1)["error"], "terrain_newer")
+
+	# A save from newer terrain must not quietly fall back to an older, matching .bak.
+	assert_true(Save.save(_path("tm"), Save.build_envelope(_world(7, 5)))["ok"]) # first save -> .bak
+	var newer: Dictionary = Save.build_envelope(_world(7, 9))
+	newer["terrain_version"] = TerrainGenerator.VERSION + 1
+	_write_raw(_path("tm"), JSON.stringify(newer))
+	r = Save.load(_path("tm"))
+	assert_false(r["ok"])
+	assert_eq(r["error"], "terrain_newer")
+	_clean("tm")
+
+
 func test_pets_catch_up_on_time_spent_offline() -> void:
 	var hurt = Pet.new()
 	hurt.apply_damage(1000.0)

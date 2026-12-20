@@ -55,7 +55,11 @@ wood without labels; all players see identical blocks; the frame rate on this PC
 
 ### S2-3: Sunlit Meadows terrain pass (bumps TerrainGenerator.VERSION)
 Gentle hills, flowers, trees (log + leaves), maybe a shallow stream. Deterministic from the seed.
-**Done when:** golden values are regenerated, the old version is handled by S2-0, and a screenshot
+Players on different terrain versions would see different ground under the same edits, so the
+join handshake must refuse them too: bump `MultiplayerManager.PROTOCOL_VERSION` together with
+`TerrainGenerator.VERSION` (or send the terrain version in `hello`), with a test.
+**Done when:** golden values are regenerated, the old version is handled by S2-0, a client on the
+old terrain is refused with a clear message, and a screenshot
 looks like a place you'd want to walk around.
 
 ### S2-4: Gathering, replanting and the workbench (absorbs T6.5)
