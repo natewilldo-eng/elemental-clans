@@ -174,6 +174,13 @@ watchtower.
 one stone; a player gets a charm the first time only, and keeps it after a save; tests check every
 verse file (fields present, text not empty, level valid) and the stone placement.
 
+### S3-11: Sleeping through the night
+A bed block (crafted at the workbench) that you can lie down in once evening comes. When everyone in
+the world is in bed, the night skips to morning for everyone; anyone can get up again before then.
+The host checks it is really night and that every player is in bed, and the morning is saved like any other time of day (S3-1).
+**Done when:** one player alone can sleep to morning; with two players, the night only skips once
+both are in bed; getting up cancels it; tests cover the rules.
+
 ## Open questions
 - **Translation:** the World English Bible (modern public-domain English, easier for children) or the
   King James Version? Both are public domain.
