@@ -27,6 +27,7 @@ func test_bad_settings_fall_back_to_defaults() -> void:
 
 func test_one_day_length_is_24_hours_and_wraps() -> void:
 	var c := _clock()
+	c.night_speed = 1.0  # (shorter nights are tested below)
 	c.hour = 10.0
 	c.advance(c.day_length_seconds)
 	assert_near(c.hour, 10.0, 0.001)
@@ -226,3 +227,25 @@ func test_grove_look_follows_the_player_slowly() -> void:
 		dn._follow_grove(0.25)
 	assert_eq(dn.grove_amount, 0.0, "and fades out again")
 	dn.free()
+
+
+func test_nights_are_about_a_third_as_long_as_days() -> void:
+	var c := DayClock.load_default()
+	assert_true(c.night_speed > 1.0, "set in data/day_night.json")
+	var ratio := c.night_seconds() / c.day_seconds()
+	assert_true(ratio > 0.28 and ratio < 0.4, "night / day = %.2f" % ratio)
+	assert_true(c.is_night(23.0) and c.is_night(2.0) and not c.is_night(12.0) and not c.is_night(c.dawn_hour))
+	# Run the clock through a whole night in small steps: it takes night_seconds of real time.
+	c.hour = c.dusk_hour
+	var t := 0.0
+	while c.is_night(c.hour):
+		c.advance(0.5)
+		t += 0.5
+	assert_near(t, c.night_seconds(), 1.0)
+	assert_eq(c.day, 1, "midnight was passed once")
+	# Sleep time starts a little before dark and ends at dawn.
+	assert_true(c.is_sleep_time(18.6) and c.is_sleep_time(3.0))
+	assert_false(c.is_sleep_time(12.0) or c.is_sleep_time(c.dawn_hour))
+	var bad := DayClock.from_settings({"night_speed": -2, "dusk_hour": "x"})
+	assert_eq(bad.night_speed, 1.0, "bad data falls back")
+	assert_eq(bad.dusk_hour, 19.0)

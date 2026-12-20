@@ -95,6 +95,12 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 	if block_id in BlockLibrary.PLANTS and not block_at(pos + Vector3i.DOWN) in BlockLibrary.SOIL:
 		return {"ok": false, "error": "needs_soil"}
 	var old_id := block_at(pos)
+	var head := Vector3i.ZERO
+	if block_id == BlockLibrary.BED:  # a bed is two blocks: its head goes the way the player faces
+		head = pos + bed_direction(player_pos, pos)
+		if block_at(head) != TerrainGenerator.AIR:
+			return {"ok": false, "error": "no_room"}
+	var partner: Variant = bed_partner(pos) if block_id == TerrainGenerator.AIR else null
 	var result := edit_log.request_edit(player_id, pos, block_id, player_pos)
 	if not result.ok:
 		return result
@@ -102,6 +108,21 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 		inv.remove(place_item, 1)
 	_give_drops(inv, old_id, pos, int(result.delta.seq))
 	apply_delta(result.delta)
+	if block_id == BlockLibrary.BED:
+		var h := edit_log.request_edit(player_id, head, BlockLibrary.BED_HEAD, null)
+		if not h.ok:  # put things back as they were
+			var undo := edit_log.request_edit(player_id, pos, TerrainGenerator.AIR, null)
+			if undo.ok:
+				apply_delta(undo.delta)
+			inv.add(place_item, 1)
+			return h
+		apply_delta(h.delta)
+	if partner != null:  # the other half of a bed goes with it (and the foot gives the bed back)
+		var other_id := block_at(partner)
+		var gone := edit_log.request_edit(player_id, partner, TerrainGenerator.AIR, null)
+		if gone.ok:
+			_give_drops(inv, other_id, partner, int(gone.delta.seq))
+			apply_delta(gone.delta)
 	# A plant standing on this block loses its footing.
 	var above := pos + Vector3i.UP
 	var above_id := block_at(above)
@@ -111,6 +132,46 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 			_give_drops(inv, above_id, above, int(popped.delta.seq))
 			apply_delta(popped.delta)
 	return result
+
+
+## Which way a bed placed at `pos` by a player whose eye is at `eye` points (towards its head): the
+## way they face, along x or z. +x if `eye` is null.
+static func bed_direction(eye: Variant, pos: Vector3i) -> Vector3i:
+	if not eye is Vector3:
+		return Vector3i(1, 0, 0)
+	var d := Vector3(pos) + Vector3(0.5, 0, 0.5) - (eye as Vector3)
+	if absf(d.x) >= absf(d.z):
+		return Vector3i(1 if d.x >= 0.0 else -1, 0, 0)
+	return Vector3i(0, 0, 1 if d.z >= 0.0 else -1)
+
+
+## The other half of the bed at `cell` (its head for a foot, its foot for a head), or null if `cell`
+## is not a bed or has lost its other half. Beds side by side never mix up: a half next to two
+## possible partners picks the one with no other choice.
+func bed_partner(cell: Vector3i) -> Variant:
+	var id := block_at(cell)
+	var want := BlockLibrary.BED_HEAD if id == BlockLibrary.BED else (BlockLibrary.BED if id == BlockLibrary.BED_HEAD else -1)
+	if want < 0:
+		return null
+	var found: Array[Vector3i] = []
+	for d: Vector3i in [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]:
+		if block_at(cell + d) == want:
+			found.append(cell + d)
+	if found.size() > 1:
+		for c in found:
+			var choices := 0
+			for d: Vector3i in [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]:
+				if block_at(c + d) == id:
+					choices += 1
+			if choices == 1:
+				return c
+	return found[0] if not found.is_empty() else null
+
+
+## HOST. Places a whole bed (foot at `foot`, head one step along `dir`) as a world edit (tests and
+## debug). Returns true if both halves were placed.
+func world_bed(foot: Vector3i, dir: Vector3i = Vector3i(1, 0, 0)) -> bool:
+	return world_edit(foot, BlockLibrary.BED).ok and world_edit(foot + dir, BlockLibrary.BED_HEAD).ok
 
 
 ## HOST. An edit made by the world itself (a sapling growing), not by a player: no inventory, no

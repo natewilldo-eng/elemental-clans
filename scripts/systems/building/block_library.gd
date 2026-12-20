@@ -17,6 +17,11 @@ const CAT_BED := 14
 const BIRCH_SAPLING := 24
 const PINE_SAPLING := 25
 const ELDER_SAPLING := 26
+## A bed for players (S3-11): two blocks long, the foot (BED, the "bed" item places it) and the
+## head with its pillow (BED_HEAD), placed and broken together (BuildingController). Lie down in it
+## at night (SleepSync).
+const BED := 27
+const BED_HEAD := 28
 ## Sapling block -> the tree kind it grows into (SaplingGrower).
 const SAPLING_KINDS := {SAPLING: "oak", BIRCH_SAPLING: "birch", PINE_SAPLING: "pine", ELDER_SAPLING: "elder"}
 
@@ -49,6 +54,8 @@ const COLORS := {
 	BIRCH_SAPLING: Color(0.45, 0.62, 0.27),
 	PINE_SAPLING: Color(0.18, 0.38, 0.26),
 	ELDER_SAPLING: Color(0.2, 0.42, 0.22),
+	BED: Color(0.55, 0.62, 0.78),
+	BED_HEAD: Color(0.85, 0.83, 0.78),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -61,6 +68,8 @@ const GLOWING := [TerrainGenerator.GLOWCAP]
 const SMALL := {
 	LANTERN: AABB(Vector3(0.28, 0.0, 0.28), Vector3(0.44, 0.62, 0.44)),
 	CAT_BED: AABB(Vector3(0.06, 0.0, 0.06), Vector3(0.88, 0.3, 0.88)),
+	BED: AABB(Vector3(0.0, 0.0, 0.0), Vector3(1.0, 0.5, 1.0)),
+	BED_HEAD: AABB(Vector3(0.0, 0.0, 0.0), Vector3(1.0, 0.5, 1.0)),
 }
 ## Blocks a plant can be placed on.
 const SOIL := [TerrainGenerator.GRASS, TerrainGenerator.DIRT, TerrainGenerator.MOSS]
@@ -276,6 +285,16 @@ static func tiles_for(id: int) -> Array[int]:
 			var c: Array[int] = all.call(BlockTextures.Tile.CAT_BED_SIDE)
 			c[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.CAT_BED_TOP
 			return c
+		BED:
+			var b: Array[int] = all.call(BlockTextures.Tile.BED_SIDE)
+			b[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.BED_TOP
+			b[VoxelBlockyModel.SIDE_NEGATIVE_Y] = BlockTextures.Tile.PLANKS
+			return b
+		BED_HEAD:
+			var h: Array[int] = all.call(BlockTextures.Tile.BED_SIDE)
+			h[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.BED_HEAD_TOP
+			h[VoxelBlockyModel.SIDE_NEGATIVE_Y] = BlockTextures.Tile.PLANKS
+			return h
 		TerrainGenerator.BIRCH_LOG:
 			return _log_tiles(all.call(BlockTextures.Tile.BIRCH_SIDE), BlockTextures.Tile.BIRCH_TOP)
 		TerrainGenerator.PINE_LOG:

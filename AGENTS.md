@@ -61,4 +61,5 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | data/verses/*.json | Memory stone verses (WEBBE, public domain): reference, exact text, level, blanks |
 | scripts/systems/memory/{memory_challenge,stone_placer}.gd | A verse and its blanks; where stones stand in the open (pure functions of the seed) |
 | scripts/networking/memory_sync.gd | Memory stones: host checks answers, blooms, first-time charms (saved by player ID) |
+| scripts/networking/sleep_sync.gd | Beds and sleeping: host checks night, beds and who is in bed; skips to morning when all are |
 | tests/ | Headless tests; runner is tests/run_tests.gd |

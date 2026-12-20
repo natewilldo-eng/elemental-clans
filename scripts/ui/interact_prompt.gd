@@ -5,6 +5,10 @@ extends CanvasLayer
 ## (E or Esc closes it), chests ask the host and say what was inside, the cat stays, comes along or
 ## is comforted, NPCs talk (their lines show in the DialogueBox), and memory stones open the
 ## MemoryPanel. Messages about the cat (lost, home again...) show here too.
+## A bed (BlockLibrary.BED) you look at offers sleep once evening comes (SleepSync).
+
+## The player chose to lie down in the bed at `cell` (just before asking the host).
+signal bed_chosen(cell: Vector3i)
 
 const MESSAGE_SECONDS := 5.0
 
@@ -14,6 +18,8 @@ var _npc: NpcSync
 var _memory: MemorySync
 ## Callable() -> String: the item in the selected hotbar slot (a treat is given to the cat). Optional.
 var held_item: Callable
+## Optional: beds you look at can be slept in (S3-11).
+var sleep: SleepSync
 var _camera: Camera3D
 var _voxel_tool: VoxelTool
 var _prompt: Label
@@ -92,6 +98,8 @@ func _process(delta: float) -> void:
 		_target = _memory.spot_in_view(eye, forward, _blocked)
 	if _target.is_empty():
 		_target = _sync.spot_in_view(eye, forward, _blocked)
+	if _target.is_empty() and sleep != null and _voxel_tool != null:
+		_target = bed_in_view(eye, forward)
 	_prompt.visible = not _target.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if _prompt.visible:
 		var p: PetSync.Pet = _pet.pet(_target.key) if _target.type == "cat" else null
@@ -99,8 +107,21 @@ func _process(delta: float) -> void:
 			else prompt_text(_target, _sync.opened.has(_target.key) or _sync.revealed.has(_target.key))
 
 
+## The bed block the camera points at within SleepSync.REACH, as a spot {type "bed", key, cell,
+## night (true when it is time to sleep)}, or {}.
+func bed_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
+	var hit := _voxel_tool.raycast(eye, forward, SleepSync.REACH)
+	if hit == null or not sleep.building.block_at(hit.position) in [BlockLibrary.BED, BlockLibrary.BED_HEAD]:
+		return {}
+	var clock: DayClock = sleep.day_night.clock if sleep.day_night != null else null
+	return {"type": "bed", "key": "bed", "cell": hit.position,
+		"night": clock != null and clock.is_sleep_time(clock.hour)}
+
+
 ## What the prompt says for `spot`. `is_open`: the chest is empty, or the carving is glowing.
 static func prompt_text(spot: Dictionary, is_open: bool) -> String:
+	if spot.type == "bed":
+		return Strings.t("ui.interact.bed" if spot.get("night", false) else "ui.interact.bed_day")
 	if spot.type == "npc":
 		return Strings.t("ui.interact.talk", {"name": str(spot.get("name", ""))})
 	if spot.type == "memory_stone":
@@ -163,6 +184,12 @@ func interact(spot: Dictionary) -> void:
 		_npc.request_talk(spot.key, _camera.global_position)
 	elif spot.type == "memory_stone":
 		_memory.open_stone(spot.key)
+	elif spot.type == "bed":
+		if spot.get("night", false):
+			bed_chosen.emit(spot.cell)
+			sleep.request_sleep(spot.cell)
+		else:
+			show_message(Strings.t("ui.sleep.error.not_night"))
 	elif spot.type == "note" or spot.type == "inscription":
 		_note_title.text = Strings.t(str(spot.marker.get("title", "")))
 		_note_text.text = Strings.t(str(spot.marker.get("text", "")))

@@ -4,6 +4,12 @@
   "day_length_seconds": 1200,
   "start_hour": 8.0,
   "sync_seconds": 10,
+  "_night_comment": "The night (dusk_hour to dawn_hour) runs night_speed times faster, so it lasts about a third as long as the day. Players may sleep from sleep_from_hour; when everyone is in bed the time jumps to wake_hour.",
+  "night_speed": 2.3,
+  "dusk_hour": 19.0,
+  "dawn_hour": 5.5,
+  "sleep_from_hour": 18.5,
+  "wake_hour": 6.5,
   "_grove_comment": "Inside the Ancient Grove the light turns green and the air misty. fog_color is scaled by the hour's ambient light, so nights stay dark. mix: how strongly the sun and sky take the tint.",
   "grove": {"fog_color": "#6f9a66", "fog_density": 0.014, "light_tint": "#c8f0b0", "mix": 0.45, "fade_seconds": 3.0},
   "keys": [

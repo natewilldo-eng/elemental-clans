@@ -11,6 +11,9 @@ extends CharacterBody3D
 ## player: they fly. Without Space, or holding something else, they sink slowly. When it ends they
 ## drift gently down to the ground (floating_down).
 ##
+## In bed (S3-11, SleepSync) the player lies still on the bed with the view low; moving or jumping
+## gets up (wants_to_get_up).
+##
 ## Falls never hurt. A big fall ends in a soft landing: a short stagger (slower for a moment), the
 ## camera dips and recovers, and a puff of dust and a thud that every player sees and hears.
 ##
@@ -82,6 +85,11 @@ var updraft_on := false
 var updraft_left := 0.0
 ## True after an updraft ends in the air, until the player is on the ground again.
 var floating_down := false
+## True while lying in a bed (lie_down() / stand_up()).
+var sleeping := false
+
+## The player pressed a movement key or jump while in bed: they want to get up.
+signal wants_to_get_up
 
 var _fall_speed := 0.0  # downward speed in the last airborne frame
 var _was_on_floor := true
@@ -116,6 +124,19 @@ static func flight_velocity_y(velocity_y: float, holding_jump: bool, has_fan: bo
 	if on_updraft or floating:
 		return maxf(velocity_y, -FLOAT_FALL_SPEED)
 	return velocity_y
+
+
+## Lies down on a bed: still, at `at` (SleepSync.bed_top), the view low.
+func lie_down(at: Vector3) -> void:
+	sleeping = true
+	global_position = at
+	velocity = Vector3.ZERO
+	push_velocity = Vector3.ZERO
+
+
+## Gets out of bed (nothing happens if not in bed).
+func stand_up() -> void:
+	sleeping = false
 
 
 ## The host started (`seconds` > 0) or ended (0) this player's updraft. Ending it in the air lets
@@ -201,6 +222,7 @@ func push(impulse: Vector3) -> void:
 
 ## Puts the player back at spawn_point, standing still, waiting for ground as at startup.
 func respawn() -> void:
+	sleeping = false
 	global_position = spawn_point
 	rotation.y = spawn_yaw
 	if head != null:
@@ -231,6 +253,13 @@ func _physics_process(delta: float) -> void:
 
 	# Typing in a text field (e.g. the debug console) must not walk or jump.
 	var typing := get_viewport().gui_get_focus_owner() != null
+	if sleeping:
+		velocity = Vector3.ZERO
+		head.position.y = move_toward(head.position.y, _head_height - 1.1, delta * 3.0)
+		if not typing and (Input.is_action_just_pressed("jump") or Input.get_vector("move_left", "move_right", "move_forward", "move_back") != Vector2.ZERO):
+			stand_up()
+			wants_to_get_up.emit()
+		return
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 	elif Input.is_action_just_pressed("jump") and not typing:

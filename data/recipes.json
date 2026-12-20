@@ -11,6 +11,7 @@
     {"id": "stone_bricks",     "station": "workbench", "inputs": {"stone": 4},                "outputs": {"stone_bricks": 4}},
     {"id": "lantern",          "station": "workbench", "inputs": {"glass": 4, "stick": 1},    "outputs": {"lantern": 1}},
     {"id": "cat_bed",          "station": "workbench", "inputs": {"planks": 4, "leaves": 2},  "outputs": {"cat_bed": 1}},
+    {"id": "bed",              "station": "workbench", "inputs": {"planks": 6, "leaves": 4},  "outputs": {"bed": 1}},
     {"id": "catnip",           "station": "hand",      "inputs": {"wildflower": 2},           "outputs": {"catnip": 1}},
     {"id": "breeze_fan",       "station": "workbench", "inputs": {"stick": 2, "leaves": 4},  "outputs": {"breeze_fan": 1}},
     {"id": "dawn_lens",        "station": "workbench", "inputs": {"glass": 2, "stick": 1, "wildflower": 1}, "outputs": {"dawn_lens": 1}}

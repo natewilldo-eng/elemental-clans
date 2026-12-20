@@ -16,6 +16,7 @@
     "stone_bricks":  {"name": "Stone Bricks",  "max_stack": 64, "block_id": 12},
     "lantern":       {"name": "Lantern",       "max_stack": 16, "block_id": 13},
     "cat_bed":       {"name": "Cat Bed",       "max_stack": 4,  "block_id": 14},
+    "bed":           {"name": "Bed",           "max_stack": 4,  "block_id": 27},
     "birch_log":     {"name": "Birch Log",     "max_stack": 64, "block_id": 15},
     "birch_leaves":  {"name": "Birch Leaves",  "max_stack": 64, "block_id": 16, "bonus_drop": {"item": "birch_sapling", "chance": 0.25}},
     "pine_log":      {"name": "Pine Log",      "max_stack": 64, "block_id": 17},

@@ -17,6 +17,9 @@ const SECRETS_PATH := "res://config/secrets.cfg"
 const AI_LINES_PER_SESSION := 200
 ## What a tool does, shown when it is picked in the hotbar.
 const TOOL_HINTS := {"air": "ui.tool.hint_air", "light": "ui.tool.hint_light", "updraft": "ui.tool.hint_updraft"}
+## Message for each SleepSync refusal (others: ui.sleep.error.unknown).
+const SLEEP_ERRORS := {"not_night": "ui.sleep.error.not_night", "taken": "ui.sleep.error.taken",
+	"too_far": "ui.sleep.error.too_far"}
 
 var registry: ItemRegistry
 ## The host's own inventory. Null on clients (the host owns inventories; see EditSync).
@@ -36,6 +39,7 @@ var pet_sync: PetSync
 var npc_sync: NpcSync
 var memory: MemorySync
 var elements: ElementSync
+var sleep: SleepSync
 ## Host of an online game only: saves the world (WorldSaver).
 var saver: WorldSaver
 ## Day/night cycle; the host's clock is the one every peer follows.
@@ -99,6 +103,10 @@ func _ready() -> void:
 	elements.player_for = edit_sync.player_for
 	elements.local_player = func() -> Node3D: return local_player
 	add_child(elements)
+	sleep = SleepSync.new()
+	sleep.name = "SleepSync"  # same path on every peer: its RPCs depend on it
+	sleep.player_for = edit_sync.player_for
+	add_child(sleep)
 
 	if multiplayer.is_server():
 		_start(world_seed)
@@ -193,6 +201,7 @@ func _start(p_seed: int) -> void:
 		return TerrainGenerator.grove_weight(world_seed, floori(p.x), floori(p.z))
 	pet_sync.day_now = func() -> int: return day_night.clock.day
 	add_child(day_night)
+	sleep.setup(building, day_night, 1 if edit_sync.is_host else 0)
 	npc_sync.setup(world_seed, day_night, make_dialogue() if edit_sync.is_host else null, 1 if edit_sync.is_host else 0)
 
 	var console := DebugConsole.new()
@@ -344,6 +353,30 @@ func _setup_local_player() -> void:
 	structures.inscription_revealed.connect(func(key: String) -> void:
 		if (structures.spots[key].center as Vector3).distance_to(p.global_position) < ElementSync.LIGHT_RANGE + 4.0:
 			prompt.show_message(Strings.t("ui.tool.revealed")))
+	# Beds (S3-11): E on a bed at night lies down; when everyone is in bed it is morning.
+	prompt.sleep = sleep
+	var sleep_view := _make_sleep_view()
+	var my_bed := {"cell": Vector3i.ZERO}
+	var me := multiplayer.get_unique_id()
+	sleep.sleepers_changed.connect(func(peers: Array, total: int) -> void:
+		if peers.has(me):
+			if not p.sleeping:
+				p.lie_down(sleep.lie_point(my_bed.cell))
+			sleep_view.text.text = Strings.t("ui.sleep.alone") if total <= 1 \
+				else Strings.t("ui.sleep.waiting", {"asleep": peers.size(), "total": total})
+		elif p.sleeping:
+			p.stand_up()
+		sleep_view.layer.visible = p.sleeping)
+	sleep.woke_up.connect(func() -> void:
+		p.stand_up()
+		sleep_view.layer.visible = false
+		prompt.show_message(Strings.t("ui.sleep.morning")))
+	sleep.refused.connect(func(error: String) -> void:
+		prompt.show_message(Strings.t(SLEEP_ERRORS.get(error, "ui.sleep.error.unknown"))))
+	p.wants_to_get_up.connect(func() -> void:
+		sleep_view.layer.visible = false
+		sleep.request_wake())
+	prompt.bed_chosen.connect(func(cell: Vector3i) -> void: my_bed.cell = cell)
 	var stone_panel := MemoryPanel.new()
 	stone_panel.name = "MemoryPanel"
 	stone_panel.setup(memory)
@@ -357,6 +390,28 @@ func _setup_local_player() -> void:
 static func clock_text(seconds: float) -> String:
 	var s := maxi(ceili(seconds), 0)
 	return "%d:%02d" % [s / 60, s % 60]
+
+
+## A dim veil and a line of text while this player is in bed: {layer: CanvasLayer, text: Label}.
+func _make_sleep_view() -> Dictionary:
+	var layer := CanvasLayer.new()
+	layer.name = "SleepView"
+	layer.layer = 4
+	layer.visible = false
+	var veil := ColorRect.new()
+	veil.color = Color(0.02, 0.03, 0.08, 0.6)
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(veil)
+	var label := Label.new()
+	label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	label.grow_vertical = Control.GROW_DIRECTION_BOTH
+	label.add_theme_font_size_override("font_size", 22)
+	label.add_theme_color_override("font_color", Color(0.9, 0.9, 1.0))
+	layer.add_child(label)
+	add_child(layer)
+	return {"layer": layer, "text": label}
 
 
 ## The updraft timer at the top of the screen (hidden until a flight starts).

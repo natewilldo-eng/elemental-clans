@@ -15,6 +15,11 @@ const DEFAULTS := {
 	"day_length_seconds": 1200.0,
 	"start_hour": 8.0,
 	"sync_seconds": 10.0,
+	"night_speed": 1.0,
+	"dusk_hour": 19.0,
+	"dawn_hour": 5.5,
+	"sleep_from_hour": 18.5,
+	"wake_hour": 6.5,
 	"keys": [
 		{"hour": 0.0, "sky_top": "#060a1c", "sky_horizon": "#141c36", "sun_color": "#ffffff", "sun_energy": 0.0,
 			"moon_energy": 0.2, "ambient": 0.2, "fog_color": "#0d1428", "fog_density": 0.006, "stars": 1.0},
@@ -23,8 +28,16 @@ const DEFAULTS := {
 	],
 }
 
-## Real seconds for one full day.
+## Real seconds for one full day if the night ran at day speed. Nights run night_speed times faster.
 var day_length_seconds: float
+## How much faster the clock runs between dusk_hour and dawn_hour (1 = as fast as the day).
+var night_speed := 1.0
+## Night, for night_speed: from dusk_hour until dawn_hour (past midnight).
+var dusk_hour := 19.0
+var dawn_hour := 5.5
+## Players may sleep from sleep_from_hour until dawn_hour; sleeping wakes everyone at wake_hour.
+var sleep_from_hour := 18.5
+var wake_hour := 6.5
 ## How often the host re-sends the time (seconds).
 var sync_seconds: float
 ## Look keyframes sorted by hour: numbers as floats, colours as Color.
@@ -43,6 +56,10 @@ static func from_settings(settings: Variant) -> DayClock:
 	var c := DayClock.new()
 	c.day_length_seconds = _positive(s.get("day_length_seconds"), DEFAULTS.day_length_seconds)
 	c.sync_seconds = _positive(s.get("sync_seconds"), DEFAULTS.sync_seconds)
+	c.night_speed = clampf(_positive(s.get("night_speed"), DEFAULTS.night_speed), 1.0, 10.0)
+	for field: String in ["dusk_hour", "dawn_hour", "sleep_from_hour", "wake_hour"]:
+		var v: Variant = s.get(field)
+		c.set(field, wrap_hour(float(v)) if (v is float or v is int) else float(DEFAULTS[field]))
 	c.keys = _parse_keys(s.get("keys"))
 	if c.keys.size() < 2:
 		c.keys = _parse_keys(DEFAULTS.keys)
@@ -75,9 +92,33 @@ static func _parse_grove(raw: Variant) -> Dictionary:
 	return out
 
 
-## Moves the clock on by `seconds` of real time.
+## True between dusk_hour and dawn_hour.
+func is_night(at_hour: float) -> bool:
+	return _between(at_hour, dusk_hour, dawn_hour)
+
+
+## True when players may go to bed: from sleep_from_hour until dawn_hour.
+func is_sleep_time(at_hour: float) -> bool:
+	return _between(at_hour, sleep_from_hour, dawn_hour)
+
+
+## Real seconds the night (dusk to dawn) lasts, and the day (dawn to dusk).
+func night_seconds() -> float:
+	return wrap_hour(dawn_hour - dusk_hour) * day_length_seconds / 24.0 / night_speed
+
+
+func day_seconds() -> float:
+	return wrap_hour(dusk_hour - dawn_hour) * day_length_seconds / 24.0
+
+
+static func _between(h: float, from: float, to: float) -> bool:
+	h = wrap_hour(h)
+	return (h >= from and h < to) if from <= to else (h >= from or h < to)
+
+
+## Moves the clock on by `seconds` of real time (night_speed times faster at night).
 func advance(seconds: float) -> void:
-	var h := wrap_hour(hour + seconds * 24.0 / day_length_seconds)
+	var h := wrap_hour(hour + seconds * 24.0 / day_length_seconds * (night_speed if is_night(hour) else 1.0))
 	if h < hour:
 		day += 1
 	hour = h

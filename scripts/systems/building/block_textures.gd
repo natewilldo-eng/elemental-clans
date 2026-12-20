@@ -19,8 +19,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	LANTERN, CAT_BED_SIDE, CAT_BED_TOP,
 	# Version 4 terrain (always add new rows at the end: existing tiles keep their pictures)
 	BIRCH_SIDE, BIRCH_TOP, BIRCH_LEAVES, PINE_SIDE, PINE_NEEDLES, ELDER_SIDE, ELDER_TOP, ELDER_LEAVES,
-	MOSS_TOP, MOSS_SIDE, FERN, GLOWCAP, BIRCH_SAPLING, PINE_SAPLING, ELDER_SAPLING }
-const TILE_COUNT := 33
+	MOSS_TOP, MOSS_SIDE, FERN, GLOWCAP, BIRCH_SAPLING, PINE_SAPLING, ELDER_SAPLING,
+	# Spike 3
+	BED_TOP, BED_SIDE, BED_HEAD_TOP }
+const TILE_COUNT := 36
 
 static var _atlas: ImageTexture
 
@@ -92,6 +94,12 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_wicker(img, rng)
 		Tile.CAT_BED_TOP:
 			_cushion(img, rng)
+		Tile.BED_TOP:
+			_quilt(img, rng)
+		Tile.BED_SIDE:
+			_bed_side(img, rng)
+		Tile.BED_HEAD_TOP:
+			_pillow(img, rng)
 		Tile.BIRCH_SIDE:
 			_birch_bark(img, rng)
 		Tile.BIRCH_TOP:
@@ -444,6 +452,46 @@ static func _cushion(img: Image, rng: RandomNumberGenerator) -> void:
 			if (x + y) % 6 == 0:
 				c = c.darkened(0.06)  # a faint pattern in the cloth
 			img.set_pixel(x, y, c.lightened(rng.randf_range(-0.03, 0.03)))
+
+
+## A patchwork quilt (the foot of the bed).
+static func _quilt(img: Image, rng: RandomNumberGenerator) -> void:
+	var patches := [Color(0.42, 0.52, 0.72), Color(0.86, 0.8, 0.66), Color(0.5, 0.64, 0.46), Color(0.74, 0.5, 0.5)]
+	for y in range(TILE):
+		for x in range(TILE):
+			var c: Color = patches[(floori(x / 8.0) + floori(y / 8.0) * 3) % patches.size()]
+			if x % 8 == 0 or y % 8 == 0:
+				c = c.darkened(0.25)  # stitching between patches
+			img.set_pixel(x, y, c.lightened(rng.randf_range(-0.03, 0.04)))
+
+
+## The head of the bed: a soft pillow on a pale sheet (the same from every side, so the bed can
+## face any way).
+static func _pillow(img: Image, rng: RandomNumberGenerator) -> void:
+	var sheet := Color(0.88, 0.87, 0.82)
+	var pillow := Color(0.97, 0.96, 0.92)
+	for y in range(TILE):
+		for x in range(TILE):
+			var d := maxf(absf(x - 15.5) / 12.0, absf(y - 15.5) / 9.0)
+			var c := sheet
+			if d < 1.0:
+				c = pillow.darkened(0.12 * d * d)  # puffed up in the middle
+			elif d < 1.1:
+				c = sheet.darkened(0.18)  # the pillow's edge
+			if x == 0 or y == 0 or x == TILE - 1 or y == TILE - 1:
+				c = c.darkened(0.15)
+			img.set_pixel(x, y, c.lightened(rng.randf_range(-0.02, 0.03)))
+
+
+## The bed's side: the quilt hanging over a wooden frame.
+static func _bed_side(img: Image, rng: RandomNumberGenerator) -> void:
+	_planks(img, rng)
+	for y in range(0, 12):
+		for x in range(TILE):
+			var c := Color(0.42, 0.52, 0.72) if floori(x / 8.0) % 2 == 0 else Color(0.86, 0.8, 0.66)
+			if y == 11:
+				c = c.darkened(0.3)  # the quilt's hem
+			img.set_pixel(x, y, c.lightened(rng.randf_range(-0.03, 0.04)))
 
 
 # --- Version 4 materials ------------------------------------------------------------------------
