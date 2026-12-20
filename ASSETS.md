@@ -6,3 +6,8 @@ with its source and license BEFORE it is committed. No unlicensed assets.
 | File | Source (URL / author) | License | Commercial use OK? | Date added |
 |------|-----------------------|---------|--------------------|------------|
 | addons/zylann.voxel/ (Voxel Tools 1.4.1 GDExtension) | https://github.com/Zylann/godot_voxel/releases/tag/v1.4.1x (Marc Gilleron) | MIT (addons/zylann.voxel/LICENSE.md) | Yes (keep license notice) | 2026-12-19 |
+
+## Generated in code (no asset files)
+These are made by the game's own scripts at startup, so they are original and need no license:
+block textures (`scripts/systems/building/block_textures.gd`), the night-sky stars
+(`scripts/world/day_night.gd`) and the block/landing sound effects (`scripts/systems/effects/block_sfx.gd`).

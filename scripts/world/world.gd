@@ -144,6 +144,8 @@ func _start(p_seed: int) -> void:
 func _start_terrain() -> void:
 	var mesher := VoxelMesherBlocky.new()
 	mesher.library = BlockLibrary.build()
+	mesher.occlusion_enabled = true  # soft dark corners where blocks meet (vertex colour)
+	mesher.occlusion_darkness = 0.7
 	terrain.mesher = mesher
 	terrain.generator = SeedVoxelGenerator.new(world_seed, building.overlay)
 	# Same world limits the host's WorldEditLog enforces for edits.

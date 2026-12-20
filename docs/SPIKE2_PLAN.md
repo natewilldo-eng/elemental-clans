@@ -119,6 +119,8 @@ avatar customization, online play.
 - **Visual style: textured voxel with some realism.** No flat single-colour blocks, and no
   hand-painted art either. Blocks get small (32x32) textures with grain and natural variation;
   realism comes from lighting (ambient occlusion, soft shadows, fog, golden hour), not detail. See S2-2a.
+- **Texture source: generated in code** (S2-2a), like the sounds and stars: original, deterministic,
+  nothing to download or license.
 
 ## IP note
 The design doc names Narnia, Middle-earth, Avatar and Warrior Cats as *influences*. That's fine for

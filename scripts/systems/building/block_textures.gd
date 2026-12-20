@@ -1,0 +1,204 @@
+class_name BlockTextures
+extends RefCounted
+## Block textures, generated in code (no image assets, nothing to license). Deterministic: the same
+## atlas every run, on every PC.
+##
+## The atlas is a grid of TILE x TILE pixel tiles: one ROW per tile kind (see Tile), and VARIANTS
+## columns per row with different random details. The block shader (block.gdshader) picks the column
+## from each block's position, so a meadow doesn't look like one stamp repeated.
+##
+## Each tile wraps (its left edge matches its right, top matches bottom) so neighbouring blocks join
+## without seams.
+
+const TILE := 32
+const VARIANTS := 3
+
+## Rows of the atlas.
+enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS }
+const TILE_COUNT := 6
+
+static var _atlas: ImageTexture
+
+
+## The atlas as a mipmapped texture (cached).
+static func atlas() -> ImageTexture:
+	if _atlas == null:
+		var img := make_image()
+		img.generate_mipmaps()
+		_atlas = ImageTexture.create_from_image(img)
+	return _atlas
+
+
+## Atlas size in tiles, for VoxelBlockyModelCube.atlas_size_in_tiles.
+static func atlas_size() -> Vector2i:
+	return Vector2i(VARIANTS, TILE_COUNT)
+
+
+## The whole atlas image (no mipmaps).
+static func make_image() -> Image:
+	var img := Image.create(TILE * VARIANTS, TILE * TILE_COUNT, false, Image.FORMAT_RGBA8)
+	for row in range(TILE_COUNT):
+		for v in range(VARIANTS):
+			var tile := make_tile(row, v)
+			img.blit_rect(tile, Rect2i(0, 0, TILE, TILE), Vector2i(v * TILE, row * TILE))
+	return img
+
+
+## One TILE x TILE tile of kind `kind` (a Tile value), variant `variant`.
+static func make_tile(kind: int, variant: int) -> Image:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1000 + kind * 37 + variant * 7919
+	var img := Image.create(TILE, TILE, false, Image.FORMAT_RGBA8)
+	match kind:
+		Tile.GRASS_TOP:
+			_grass(img, rng)
+		Tile.GRASS_SIDE:
+			_dirt(img, rng)
+			_grass_fringe(img, rng)
+		Tile.DIRT:
+			_dirt(img, rng)
+		Tile.STONE:
+			_stone(img, rng)
+		Tile.PLANKS:
+			_planks(img, rng)
+		Tile.GLASS:
+			_glass(img, rng)
+	return img
+
+
+# --- Materials --------------------------------------------------------------------------------
+
+static func _grass(img: Image, rng: RandomNumberGenerator) -> void:
+	var base := Color(0.36, 0.62, 0.28)
+	var big := _noise_grid(rng, 4)
+	var fine := _noise_grid(rng, 8)
+	for y in range(TILE):
+		for x in range(TILE):
+			var n := (_sample(big, 4, x, y) - 0.5) * 0.16 + (_sample(fine, 8, x, y) - 0.5) * 0.08
+			var c := _shade(base, n)
+			var r := rng.randf()
+			if r < 0.12:
+				c = c.darkened(0.18)   # shadowed blades
+			elif r < 0.19:
+				c = c.lightened(0.14)  # sunlit tips
+			elif r < 0.195:
+				c = Color(0.86, 0.82, 0.45)  # a rare tiny flower speck
+			img.set_pixel(x, y, c)
+
+
+static func _dirt(img: Image, rng: RandomNumberGenerator) -> void:
+	var base := Color(0.47, 0.33, 0.21)
+	var big := _noise_grid(rng, 4)
+	for y in range(TILE):
+		for x in range(TILE):
+			var n := (_sample(big, 4, x, y) - 0.5) * 0.14 + rng.randf_range(-0.04, 0.04)
+			img.set_pixel(x, y, _shade(base, n))
+	for i in range(22):  # pebbles and dark crumbs
+		var p := Vector2i(rng.randi_range(0, TILE - 1), rng.randi_range(0, TILE - 1))
+		var c := Color(0.6, 0.5, 0.4) if rng.randf() < 0.5 else Color(0.3, 0.2, 0.12)
+		img.set_pixelv(p, c)
+		if rng.randf() < 0.4:
+			img.set_pixel((p.x + 1) % TILE, p.y, c.darkened(0.1))
+
+
+static func _grass_fringe(img: Image, rng: RandomNumberGenerator) -> void:
+	# Grass hangs over the top of the dirt, ragged; depth wraps so neighbours line up.
+	var depth := _noise_grid(rng, 8)
+	for x in range(TILE):
+		var d := 4 + int(_sample(depth, 8, x, 0) * 6.0) + (1 if rng.randf() < 0.3 else 0)
+		for y in range(d):
+			var c := Color(0.36, 0.62, 0.28)
+			c = _shade(c, rng.randf_range(-0.06, 0.06))
+			if y == d - 1:
+				c = c.darkened(0.25)  # shadow line at the edge
+			img.set_pixel(x, y, c)
+
+
+static func _stone(img: Image, rng: RandomNumberGenerator) -> void:
+	var base := Color(0.52, 0.51, 0.49)  # a touch warm: plain grey reads blue under a blue sky
+	var big := _noise_grid(rng, 4)
+	var fine := _noise_grid(rng, 8)
+	for y in range(TILE):
+		for x in range(TILE):
+			var n := (_sample(big, 4, x, y) - 0.5) * 0.16 + (_sample(fine, 8, x, y) - 0.5) * 0.08 + rng.randf_range(-0.03, 0.03)
+			var c := _shade(base, n)
+			if rng.randf() < 0.03:
+				c = c.lightened(0.12)  # mineral flecks
+			img.set_pixel(x, y, c)
+	var cracked := {}
+	for _crack in range(2):  # thin hairline cracks, each pixel darkened once
+		var p := Vector2i(rng.randi_range(0, TILE - 1), rng.randi_range(0, TILE - 1))
+		for _step in range(rng.randi_range(5, 9)):
+			if not cracked.has(p):
+				cracked[p] = true
+				img.set_pixelv(p, img.get_pixelv(p).darkened(0.2))
+			p = Vector2i(posmod(p.x + rng.randi_range(-1, 1), TILE), posmod(p.y + 1, TILE))  # always moves on
+
+
+static func _planks(img: Image, rng: RandomNumberGenerator) -> void:
+	var base := Color(0.72, 0.55, 0.33)
+	var board_h := 8  # four boards per tile
+	for board in range(4):
+		var tone := rng.randf_range(-0.07, 0.07)
+		var seam_x := rng.randi_range(0, TILE - 1)
+		var phase := rng.randf_range(0.0, TAU)
+		for y in range(board * board_h, (board + 1) * board_h):
+			for x in range(TILE):
+				var grain := sin(float(x) / TILE * TAU * 2.0 + phase + float(y) * 1.7) * 0.05
+				var c := _shade(base, tone + grain + rng.randf_range(-0.025, 0.025))
+				if y == (board + 1) * board_h - 1:
+					c = c.darkened(0.38)  # gap between boards
+				elif x == seam_x:
+					c = c.darkened(0.3)   # end of a board
+				img.set_pixel(x, y, c)
+		if rng.randf() < 0.7:  # nail heads near the seam
+			var ny := board * board_h + 4
+			img.set_pixel(posmod(seam_x - 2, TILE), ny, Color(0.25, 0.22, 0.2))
+			img.set_pixel(posmod(seam_x + 2, TILE), ny, Color(0.25, 0.22, 0.2))
+
+
+static func _glass(img: Image, rng: RandomNumberGenerator) -> void:
+	var pane := Color(0.75, 0.9, 0.95, 0.22)
+	var frame := Color(0.9, 0.96, 1.0, 0.75)
+	for y in range(TILE):
+		for x in range(TILE):
+			var edge := x == 0 or y == 0 or x == TILE - 1 or y == TILE - 1
+			img.set_pixel(x, y, frame if edge else pane)
+	var start := rng.randi_range(4, 14)
+	for i in range(2):  # diagonal glints
+		for t in range(rng.randi_range(5, 9)):
+			var x := start + i * 4 + t
+			var y := TILE - 6 - t - i * 2
+			if x > 0 and x < TILE - 1 and y > 0 and y < TILE - 1:
+				img.set_pixel(x, y, Color(1, 1, 1, 0.55))
+
+
+# --- Helpers ----------------------------------------------------------------------------------
+
+## `c` made lighter (n > 0) or darker (n < 0) by about |n|.
+static func _shade(c: Color, n: float) -> Color:
+	return Color(clampf(c.r + n, 0, 1), clampf(c.g + n, 0, 1), clampf(c.b + n * 0.8, 0, 1), c.a)
+
+
+## A cells x cells grid of random values for _sample().
+static func _noise_grid(rng: RandomNumberGenerator, cells: int) -> PackedFloat32Array:
+	var g := PackedFloat32Array()
+	g.resize(cells * cells)
+	for i in range(g.size()):
+		g[i] = rng.randf()
+	return g
+
+
+## Smooth value noise in 0..1 at pixel (x, y), wrapping at the tile edge.
+static func _sample(grid: PackedFloat32Array, cells: int, x: int, y: int) -> float:
+	var fx := float(x) / TILE * cells
+	var fy := float(y) / TILE * cells
+	var x0 := int(floorf(fx)) % cells
+	var y0 := int(floorf(fy)) % cells
+	var x1 := (x0 + 1) % cells
+	var y1 := (y0 + 1) % cells
+	var tx := smoothstep(0.0, 1.0, fx - floorf(fx))
+	var ty := smoothstep(0.0, 1.0, fy - floorf(fy))
+	var top := lerpf(grid[y0 * cells + x0], grid[y0 * cells + x1], tx)
+	var bottom := lerpf(grid[y1 * cells + x0], grid[y1 * cells + x1], tx)
+	return lerpf(top, bottom, ty)
