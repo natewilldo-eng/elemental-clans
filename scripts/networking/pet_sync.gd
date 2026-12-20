@@ -10,8 +10,9 @@ extends Node
 ##   C -> H   req_pet_interact(item)           E on the cat, holding `item` ("" or a TREATS item); the
 ##                                            host checks the player is close and has the item
 ##
-## Claiming: give the cat a treat (catnip) and it becomes that player's cat. It follows its owner
-## whenever they are in the world, and remembers them in the save (by player name).
+## Claiming: give the cat a treat (catnip) and it becomes that player's cat, for good: treats from
+## anyone else are enjoyed but change nothing. It follows its owner whenever they are in the world,
+## and remembers them in the save (by player name).
 ##
 ## Home: the cat bed placed most recently (data: block BlockLibrary.CAT_BED), else the spawn meadow.
 ## Saved with the world (WorldSaver `pets`): the state machine's dictionary plus pos, sitting and
@@ -165,16 +166,18 @@ func handle_interact(sender: int, item: String = "") -> String:
 	return what if what != "" else "away"
 
 
-## HOST. `sender` gives the cat a treat: it is used up, the cat is comforted, and it becomes
-## theirs ("claimed"), or was already ("treat").
+## HOST. `sender` gives the cat a treat: it is used up and the cat is comforted. If the cat is
+## nobody's yet it becomes theirs ("claimed"); a claimed cat stays its owner's for good ("treat").
 func _give_treat(sender: int, item: String) -> String:
 	var inv: Inventory = building.inventories.get(sender)
 	if not item in TREATS or inv == null or not inv.remove(item, 1):
 		return "no_item"
 	var who := _player_name(sender)
-	var what := "treat" if who == owner_name else "claimed"
-	owner_name = who
-	leader_id = sender
+	var what := "treat"
+	if owner_name == "":
+		what = "claimed"
+		owner_name = who
+		leader_id = sender
 	brain.machine.heal(PetBrain.COMFORT_HEAL)
 	_sync_state(true)
 	_event_all(what, who)

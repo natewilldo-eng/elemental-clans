@@ -345,6 +345,12 @@ func test_catnip_claims_the_cat() -> void:
 	assert_true(h.sent.has([2, &"pet_event", ["claimed", "Guest"]]))
 	assert_eq(s.handle_interact(2, "catnip"), "treat", "already theirs")
 	assert_eq(guest.count("catnip"), 0)
+	# Claimed for good: another player's treat changes nothing.
+	s.owner_name = "Someone"
+	guest.add("catnip", 1)
+	assert_eq(s.handle_interact(2, "catnip"), "treat")
+	assert_eq(s.owner_name, "Someone", "still Someone's cat")
+	s.owner_name = "Guest"
 	assert_eq(s.handle_interact(2, "stick"), "no_item", "only treats")
 	# It follows its owner, even after someone else asked it to come along.
 	s.leader_id = 7
