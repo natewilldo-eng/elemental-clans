@@ -415,3 +415,98 @@ func test_prompt_says_how_each_creature_is_won_over() -> void:
 	assert_eq(t.call("fetch", ""), Strings.t("ui.interact.wild_stick", {"name": "Cat", "player": ""}))
 	assert_eq(PetsPanel.state_text("following", true), Strings.t("ui.pets.state.sitting"))
 	assert_eq(PetsPanel.state_text("lost", false), Strings.t("ui.pets.state.lost"))
+
+
+# --- Debug commands (S3-9) ---
+
+func test_pets_command_lists_every_pet_with_owner_and_state() -> void:
+	var w := _world()
+	var p := _tamed(w)
+	w.s.handle_command(A, p.id, "rename", "Pepper")
+	w.s.handle_command(A, p.id, "stay")
+	_wild(w, "cat")
+	var text: String = w.s.roster_text()
+	var lines := text.split("\n")
+	assert_eq(lines.size(), 3, text)
+	assert_eq(lines[0], Strings.t("debug.pets_line", {"id": "p1", "name": "Biscuit", "species": Strings.t("pet.species.cat"),
+		"owner": Strings.t("debug.pets_nobody"), "state": Strings.t("ui.pets.state.following")}))
+	assert_eq(lines[1], Strings.t("debug.pets_line", {"id": p.id, "name": "Pepper", "species": Strings.t("pet.species.cat"),
+		"owner": "Ana", "state": Strings.t("ui.pets.state.sitting")}))
+	assert_eq(lines[2], Strings.t("debug.pets", {"total": 2, "wild": 1}), "wild ones are counted, not listed")
+	for i in 3:
+		w.s.spawn_pet("cat", HOME, "Extra %d" % i)
+	var short: String = w.s.roster_text(2)
+	assert_true(short.contains(Strings.t("debug.pets_more", {"count": 3})), short)
+	_free(w)
+
+
+func test_tamepet_tames_the_nearest_wild_creature_within_reach() -> void:
+	var w := _world()
+	var me: Vector3 = w.bodies[A].global_position
+	assert_eq(w.s.tame_nearest(A, me + Vector3(100, 0, 0)).result, "none", "nothing near")
+	var near := _wild(w, "cat")
+	var far: PetSync.Pet = w.s._add_wild({"key": "w300_0_0", "pos": me + Vector3(9, 0.5, 0), "species": "cat", "coat_roll": 0})
+	var r: Dictionary = w.s.tame_nearest(A, me)
+	assert_eq(r.result, "claimed")
+	assert_eq(r.pet, near)
+	assert_eq(near.owner_id, ID_A)
+	assert_true(far.wild)
+	assert_eq(w.s.tame_nearest(A, me).result, "claimed")
+	assert_false(far.wild, "the next nearest")
+	_wild(w, "cat")
+	assert_eq(w.s.tame_nearest(A, me).result, "claimed", "three now")
+	var fourth := _wild(w, "cat")
+	assert_eq(w.s.tame_nearest(A, me).result, "full", "the limit still applies")
+	assert_true(fourth.wild)
+	_free(w)
+
+
+func test_a_pet_waits_for_its_owner_and_comes_running_when_they_return() -> void:
+	var w := _world()
+	var p := _tamed(w)
+	var waited_at := p.body.global_position
+	w.mm.players.erase(A)  # Ana leaves; Ben walks far away
+	w.bodies[B].global_position = waited_at + Vector3(200, 0, 0)
+	assert_true(w.s.owner_away(p))
+	for i in 600:  # 60 seconds
+		w.s._physics_process(0.1)
+	assert_eq(p.brain.state_name(), "following", "never lost while waiting")
+	var moved := p.body.global_position - waited_at
+	assert_true(Vector2(moved.x, moved.z).length() < 1.0, "it stayed where she left it (no ground in tests: only falls)")
+	assert_false(w.s.owner_away(w.s.first), "nobody's pets are not waiting for anyone")
+	w.mm.players[A] = {"name": "Ana", "id": ID_A}  # she is back, far off
+	w.bodies[A].global_position = waited_at + Vector3(0, 0, 80)
+	w.sent.clear()
+	w.s._physics_process(0.1)
+	assert_true(p.waiting, "it gives them a moment to arrive")
+	for i in 40:
+		w.s._physics_process(0.1)
+	var gap: Vector3 = p.body.global_position - w.bodies[A].global_position
+	assert_true(Vector2(gap.x, gap.z).length() < 3.0, "it comes running")
+	assert_eq(_sent_kinds(w, A), ["welcome"])
+	assert_false(p.waiting)
+	_free(w)
+
+
+func test_a_guest_places_every_pet_from_poses_sent_before_it_was_ready() -> void:
+	var reg := ItemRegistry.load_file()
+	var c := BuildingController.new()
+	c.setup(SEED, reg, Inventory.new(reg))
+	var s := PetSync.new()
+	host.add_child(s)
+	# The host sends state and a first pose as the guest joins, before its world is set up.
+	s.pet_state("w9_9_0", "cat", "Cat", "following", false, "", true, 0)
+	s.pet_poses([["w9_9_0", Vector3(400, 31, 420), 0.0, "idle", 0.0]])
+	s.setup(c, HOME, null, 0)
+	var p: PetSync.Pet = s.pet("w9_9_0")
+	assert_eq(p.body.global_position, Vector3(400, 31, 420), "not left at the world's origin")
+	assert_true(p.body.visible)
+	s.pet_state("w9_9_1", "cat", "Cat", "following", false, "", true, 0)
+	assert_false(s.pet("w9_9_1").body.visible, "hidden until a pose says where it is")
+	# A pose that overtakes the message making the pet is kept for it.
+	s.pet_poses([["w9_9_2", Vector3(10, 31, 12), 0.0, "idle", 0.0]])
+	s.pet_state("w9_9_2", "cat", "Cat", "following", false, "", true, 0)
+	assert_eq(s.pet("w9_9_2").body.global_position, Vector3(10, 31, 12))
+	assert_true(s.pet("w9_9_2").body.visible)
+	s.free()
+	c.free()

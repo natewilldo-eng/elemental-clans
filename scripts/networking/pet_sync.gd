@@ -82,6 +82,10 @@ const PATIENCE_RANGE := 6.0
 const CALM_STILL := 0.4
 ## Fetch: how far past the creature the stick lands.
 const FETCH_THROW := 7.0
+## A pet further than this from its owner when they come back comes running to them.
+const WELCOME_DISTANCE := 16.0
+## ...a few seconds after they arrive, so their world has loaded and they see it.
+const WELCOME_AFTER := 4.0
 ## Night creatures that love light gather by a lantern this near their home.
 const LURE_RANGE := 14.0
 
@@ -113,6 +117,10 @@ class Pet:
 	var coat := 0
 	## HOST. Who threw the stick it is fetching (0: none).
 	var fetch_peer := 0
+	## HOST. Its owner was away and it has been waiting for them.
+	var waiting := false
+	## HOST. Seconds since its owner came back (it greets them after WELCOME_AFTER).
+	var back_for := 0.0
 
 	func is_owned() -> bool:
 		return owner_id != "" or owner_name != ""
@@ -197,6 +205,7 @@ var _wild_check_left := 0.0
 var _calm_at: Dictionary = {}  # HOST: peer -> {time, pos} of their last patience message
 var _calm_left := 0.0
 var _players_here: Array = []  # CLIENT: [[peer, name], ...] from pet_players
+var _early_poses: Dictionary = {}  # CLIENT: pet ID -> its latest pose, for pets not made yet
 var _lanterns: Dictionary = {}  # HOST: Vector3i -> true, every placed lantern (lures night creatures)
 var _species_by_biome: Dictionary = {}
 var _pending: Array = []  # [method, args] that arrived before setup()
@@ -270,8 +279,19 @@ func _physics_process(delta: float) -> void:
 		return
 	var players: Array = player_positions.call() if player_positions.is_valid() else []
 	for p: Pet in pets.values():
+		if owner_away(p):
+			# Its owner is not in the world: it waits where it is (never lost) until they come back.
+			p.waiting = true
+			p.back_for = 0.0
+			p.body.move_step(p.brain.decide(p.body.global_position, [], delta, null), delta)
+			_sync_state(p)
+			continue
 		var leader_peer := p.fetch_peer if p.wild and p.fetch_peer != 0 else leader_peer_of(p)
 		var leader_body: Node3D = player_for.call(leader_peer) if player_for.is_valid() else null
+		if p.waiting and leader_body != null:
+			p.back_for += delta
+			if p.back_for >= WELCOME_AFTER:  # their world has had time to load
+				_welcome_back(p, leader_peer, leader_body)
 		var order := p.brain.decide(p.body.global_position, players, delta,
 			leader_body.global_position if leader_body != null else null)
 		p.body.move_step(order, delta)
@@ -345,6 +365,35 @@ func lantern_near(home: Vector3) -> Variant:
 	return best
 
 
+## Every pet that is not wild, one line each (id, name, species, owner, state), then how many wild
+## creatures are about: the /pets debug command. At most `max_lines` pet lines.
+func roster_text(max_lines: int = 20) -> String:
+	var lines: Array[String] = []
+	var tame := pets.values().filter(func(p: Pet) -> bool: return not p.wild)
+	for p: Pet in tame.slice(0, max_lines):
+		var state := PetsPanel.state_text(p.state, p.sitting)
+		lines.append(Strings.t("debug.pets_line", {"id": p.id, "name": p.pet_name, "species": Strings.t(p.species.name_key),
+			"owner": p.owner_name if p.owner_name != "" else Strings.t("debug.pets_nobody"), "state": state}))
+	if tame.size() > max_lines:
+		lines.append(Strings.t("debug.pets_more", {"count": tame.size() - max_lines}))
+	lines.append(Strings.t("debug.pets", {"total": tame.size(), "wild": wild_count()}))
+	return "\n".join(lines)
+
+
+## HOST. Tames the nearest wild creature within `reach` blocks of `at` for player `peer`, as if they
+## had won it over (the limit of three still applies): the /tamepet debug command. Returns
+## {result: "claimed", "full" or "none", pet: Pet or null}.
+func tame_nearest(peer: int, at: Vector3, reach: float = 12.0) -> Dictionary:
+	var best: Pet = null
+	for p: Pet in pets.values():
+		if p.wild and p.body.global_position.distance_to(at) <= reach and \
+				(best == null or p.body.global_position.distance_to(at) < best.body.global_position.distance_to(at)):
+			best = p
+	if best == null:
+		return {"result": "none", "pet": null}
+	return {"result": _tame(best, peer), "pet": best}
+
+
 ## HOST. Takes pet `id` out of the world (a wild creature fading out; owned pets are never removed).
 func remove_pet(id: String) -> void:
 	var p: Pet = pets.get(id)
@@ -413,6 +462,30 @@ func request_interact(held_item: String = "", id: String = "") -> void:
 ## HOST. The peer the first pet follows now (see leader_peer_of).
 func leader_peer() -> int:
 	return leader_peer_of(first) if first != null else BuildingController.LOCAL_PLAYER_ID
+
+
+## HOST. Whether pet `p` has an owner (by player ID) who is not in the world now. Such a pet waits
+## where it is instead of following someone else, so its owner finds it on coming back.
+func owner_away(p: Pet) -> bool:
+	if p.wild or p.owner_id == "":
+		return false
+	var mm := get_node_or_null("/root/MultiplayerManager")
+	return mm != null and mm.peer_with_id(p.owner_id) == 0
+
+
+## HOST. Pet `p` waited for its owner, who is back (at `owner_body`): if they are far off, it comes
+## running (appears beside them with the spirit glow) and says hello.
+func _welcome_back(p: Pet, peer: int, owner_body: Node3D) -> void:
+	p.waiting = false
+	if p.brain.machine.state == PetStateMachine.State.LOST:
+		return  # it is finding its way home and will turn up
+	if p.body.global_position.distance_to(owner_body.global_position) > WELCOME_DISTANCE:
+		p.body.global_position = owner_body.global_position + Vector3(1.5, 0.5, 1.0)
+		p.body.velocity = Vector3.ZERO
+		p.body.spirit_glow()
+	p.brain.sitting = false
+	_sync_state(p, true)
+	_event_to(peer, p, "welcome")
 
 
 ## HOST. The peer pet `p` follows now: its owner if they are in the world, else its leader_id.
@@ -846,15 +919,24 @@ func to_save() -> Array:
 ## H -> C.
 @rpc("authority", "call_remote", "unreliable")
 func pet_poses(list: Variant) -> void:
-	if not list is Array or not _is_set_up:
-		return  # not set up yet; the next poses will do
+	if not list is Array:
+		return
+	if not _is_set_up:
+		if _pending.size() < 512:
+			_pending.append([&"pet_poses", [list]])  # after the pets they move (pet_state) are made
+		return
 	for e: Variant in list:
 		if not (e is Array and (e as Array).size() == 5 and e[0] is String and e[1] is Vector3 and
 				(e[2] is float or e[2] is int) and e[3] is String and (e[4] is float or e[4] is int)):
 			continue
+		if not (e[1] as Vector3).is_finite():
+			continue
 		var p: Pet = pets.get(e[0])
-		if p != null and (e[1] as Vector3).is_finite():
+		if p != null:
 			p.body.show_pose(e[1], float(e[2]), e[3], float(e[4]))
+		elif _early_poses.size() < MAX_PETS + MAX_WILD and is_valid_pet_id(e[0]):
+			# Poses travel unreliably and can overtake the pet_state that makes the pet: keep it.
+			_early_poses[e[0]] = e
 
 
 ## H -> C. A new `id` makes the pet appear.
@@ -875,6 +957,11 @@ func pet_state(id: Variant, species_id: Variant, p_name: Variant, p_state: Varia
 		p.species = species_for(species_id)
 		p.coat = clampi(p_coat, 0, p.species.coats.size() - 1)
 		_make_body(p)
+		p.body.visible = false  # hidden until its first pose says where it is
+		var early: Variant = _early_poses.get(id)
+		if early != null:
+			_early_poses.erase(id)
+			p.body.show_pose(early[1], float(early[2]), early[3], float(early[4]))
 		pets[id] = p
 	p.pet_name = (p_name as String).left(MAX_PET_NAME)
 	p.state = p_state
@@ -992,6 +1079,7 @@ const EVENT_KEYS := {
 	"offered": "pet.offered",
 	"given": "pet.given",
 	"declined": "pet.declined",
+	"welcome": "pet.welcome",
 }
 
 

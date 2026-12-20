@@ -213,6 +213,8 @@ func _start(p_seed: int) -> void:
 		console.add_command("drop", _debug_drop)
 		console.add_command("grow", _debug_grow)
 		console.add_command("bloom", _debug_bloom)
+		console.add_command("spawnpet", _debug_spawnpet)
+		console.add_command("tamepet", _debug_tamepet)
 	add_child(console)
 
 	# Only a hosted game saves. Opening world.tscn straight from the editor never overwrites a world.
@@ -407,11 +409,35 @@ func _debug_pets(args: PackedStringArray) -> String:
 			if pet_sync.spawn_pet(sp, me + Vector3(cos(a) * 4.0, 1.0, sin(a) * 4.0), "%s %d" % [Strings.t(PetSync.species_for(sp).name_key), pet_sync.pets.size()]) != null:
 				made += 1
 		return Strings.t("debug.pets_spawned", {"count": made, "total": pet_sync.pets.size()})
-	var near := 0
-	for p: PetSync.Pet in pet_sync.pets.values():
-		if p.body.global_position.distance_to(me) <= PetSync.POSE_RANGE:
-			near += 1
-	return Strings.t("debug.pets", {"total": pet_sync.pets.size(), "near": near})
+	return pet_sync.roster_text()
+
+
+## /spawnpet <species> [count] (debug builds, host): new pets of that kind around you, nobody's yet.
+func _debug_spawnpet(args: PackedStringArray) -> String:
+	if not edit_sync.is_host:
+		return Strings.t("debug.host_only")
+	var kinds: Array = PetSpecies.load_all().keys()
+	kinds.sort()
+	if args.is_empty() or not args[0] in kinds:
+		return Strings.t("debug.spawnpet_usage", {"species": ", ".join(kinds)})
+	return _debug_pets(PackedStringArray(["spawn", args[1] if args.size() > 1 else "1", args[0]]))
+
+
+## /tamepet [name] (debug builds, host): the nearest wild creature (within 12 blocks) becomes yours.
+func _debug_tamepet(args: PackedStringArray) -> String:
+	if not edit_sync.is_host:
+		return Strings.t("debug.host_only")
+	if local_player == null:
+		return Strings.t("debug.no_player")
+	var r := pet_sync.tame_nearest(BuildingController.LOCAL_PLAYER_ID, local_player.global_position)
+	if r.result == "none":
+		return Strings.t("debug.tamepet_none")
+	var p: PetSync.Pet = r.pet
+	if r.result != "claimed":
+		return Strings.t("pet.full", {"name": p.pet_name})
+	if args.size() > 0:
+		pet_sync.handle_command(BuildingController.LOCAL_PLAYER_ID, p.id, "rename", " ".join(args))
+	return Strings.t("debug.tamepet", {"name": p.pet_name, "species": Strings.t(p.species.name_key), "id": p.id})
 
 
 ## /wild: how many wild creatures are about, and where the nearest one is.
