@@ -15,7 +15,8 @@ extends Node
 ## 2: Spike 2 (landing_effect and DayNight RPCs, Sunlit Meadows terrain v2).
 ## 3: crafting and chest RPCs, terrain v3 (structures).
 ## 4: the pet cat (PetSync RPCs).
-const PROTOCOL_VERSION := 4
+## 5: inventory slot moves (req_move_slot).
+const PROTOCOL_VERSION := 5
 ## The TerrainGenerator.VERSION this protocol version was made with. Two games with different terrain
 ## would show different ground under the same edits, so a terrain change must also bump
 ## PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.

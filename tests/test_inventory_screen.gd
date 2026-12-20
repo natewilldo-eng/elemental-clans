@@ -1,0 +1,114 @@
+extends "res://tests/base_test.gd"
+
+## The inventory screen: a real hotbar (the first 9 slots), slot moves the host checks, and
+## right-click on a workbench opening crafting.
+
+
+func _inv(items: Dictionary = {}) -> Inventory:
+	var inv := Inventory.new(ItemRegistry.load_file())
+	for item in items:
+		inv.add(item, items[item])
+	return inv
+
+
+func test_new_items_land_in_the_hotbar_while_it_has_room() -> void:
+	var inv := _inv()
+	for item in ["dirt", "stone", "log", "planks", "glass", "leaves", "sapling", "workbench", "stick"]:
+		inv.add(item, 1)
+	for i in Inventory.HOTBAR_SIZE:
+		assert_false(inv.slot(i).is_empty(), "hotbar slot %d filled" % (i + 1))
+	inv.add("lantern", 1)
+	assert_eq(inv.slot(Inventory.HOTBAR_SIZE).get("item"), "lantern", "a full hotbar: the backpack next")
+	inv.add("dirt", 3)
+	assert_eq(inv.slot(0), {"item": "dirt", "count": 4}, "more of an item joins its stack")
+
+
+func test_moves_into_empty_slots_swap_and_stack() -> void:
+	var inv := _inv({"dirt": 10, "stone": 5})  # dirt in slot 0, stone in slot 1
+	var changes := [0]
+	inv.changed.connect(func() -> void: changes[0] += 1)
+	assert_true(inv.move(0, 20))
+	assert_eq([inv.slot(0), inv.slot(20)], [{}, {"item": "dirt", "count": 10}], "into an empty slot")
+	assert_true(inv.move(1, 20))
+	assert_eq([inv.slot(1), inv.slot(20)], [{"item": "dirt", "count": 10}, {"item": "stone", "count": 5}], "swapped")
+	inv.add("stone", 3)  # joins the stone stack in slot 20
+	assert_eq(changes[0], 3)
+	var max_dirt := inv.registry.max_stack("dirt")
+	inv._slots[2] = {"item": "dirt", "count": max_dirt - 4}
+	assert_true(inv.move(1, 2))
+	assert_eq([inv.slot(1), inv.slot(2)], [{"item": "dirt", "count": 6}, {"item": "dirt", "count": max_dirt}],
+		"stacked as far as it goes, the rest stays behind")
+	assert_false(inv.move(1, 2), "onto a full stack: nothing")
+	assert_false(inv.move(5, 6), "an empty slot does not move")
+	assert_false(inv.move(1, 1))
+	assert_false(inv.move(-1, 3))
+	assert_false(inv.move(1, Inventory.SLOT_COUNT))
+	assert_eq(inv.count("dirt"), 10 + max_dirt - 4, "nothing made or lost")
+
+
+func _host_sync() -> Dictionary:
+	var reg := ItemRegistry.load_file()
+	var c := BuildingController.new()
+	c.setup(12345, reg, Inventory.new(reg))
+	host.add_child(c)
+	var guest := Inventory.new(reg)
+	guest.add("planks", 3)
+	c.inventories[2] = guest
+	var s := EditSync.new()
+	host.add_child(s)
+	s.building = c
+	var sent: Array = []
+	s.transport = func(peer: int, method: StringName, args: Array) -> void: sent.append([peer, method, args])
+	var mm := host.get_node("/root/MultiplayerManager")
+	mm.players[2] = {"name": "Guest"}
+	return {"c": c, "s": s, "guest": guest, "mm": mm, "sent": sent}
+
+
+func test_host_checks_slot_moves() -> void:
+	var h := _host_sync()
+	var s: EditSync = h.s
+	assert_false(s.handle_move(9, 0, 5), "not a player in this world")
+	assert_false(s.handle_move(2, "0", 5), "malformed")
+	assert_false(s.handle_move(2, 0, 99), "no such slot")
+	assert_false(s.handle_move(2, 7, 8), "nothing there")
+	assert_true(s.handle_move(2, 0, 30))
+	assert_eq(h.guest.slot(30), {"item": "planks", "count": 3}, "the guest's own inventory")
+	assert_true(h.c.inventory.slot(30).is_empty(), "the host's untouched")
+	h.mm.players.erase(2)
+	s.free()
+	h.c.free()
+
+
+func test_screen_click_picks_up_then_puts_down() -> void:
+	var inv := _inv({"dirt": 2})
+	var screen := InventoryScreen.new()
+	screen.setup(inv, inv.registry)
+	host.add_child(screen)
+	var asked: Array = []
+	screen.move_requested.connect(func(a: int, b: int) -> void: asked.append([a, b]))
+	screen.click(5)
+	assert_eq(screen.held, -1, "an empty slot is not picked up")
+	screen.click(0)
+	assert_eq(screen.held, 0)
+	screen.click(0)
+	assert_eq(screen.held, -1, "clicked again: put back")
+	screen.click(0)
+	screen.click(12)
+	assert_eq(asked, [[0, 12]], "asks to move it")
+	assert_eq(screen.held, -1)
+	screen.free()
+	assert_eq(SlotView.text_for({}, inv.registry, "3"), "3")
+	assert_eq(SlotView.text_for({"item": "dirt", "count": 2}, inv.registry, "1"), "1  %s\n2" % inv.registry.display_name("dirt"))
+
+
+func test_hotbar_places_what_is_in_the_selected_slot() -> void:
+	var inv := _inv({"stick": 2, "lantern": 1})  # slot 0: stick, slot 1: lantern
+	var b := BlockInteractor.new()
+	b.inventory = inv
+	assert_eq(b.selected_item(), "stick")
+	b.select(1)
+	assert_eq(b.selected_item(), "lantern")
+	b.select(42)
+	assert_eq(b.selected, Inventory.HOTBAR_SIZE - 1, "only hotbar slots")
+	assert_eq(b.selected_item(), "")
+	b.free()

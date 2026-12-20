@@ -1,9 +1,10 @@
 class_name CraftingPanel
 extends CanvasLayer
-## Press C to open or close the crafting panel. It lists every recipe in data/recipes.json with what
-## it needs, and a Craft button for each. Buttons are greyed when this player cannot craft that
-## recipe right now, judged from the local copy of the inventory; the host still checks every craft
-## (CraftSync). Workbench recipes need a workbench block nearby.
+## Press C (or right-click a workbench) to open the crafting panel; C or Esc closes it. It lists
+## every recipe in data/recipes.json with what it needs, and a Craft button for each. Buttons are
+## greyed when this player cannot craft that recipe right now, judged from the local copy of the
+## inventory; the host still checks every craft (CraftSync). Workbench recipes need a workbench
+## block nearby.
 
 const REFRESH_SECONDS := 0.5
 ## Message for each CraftSync / Crafter error code.
@@ -39,6 +40,7 @@ func setup(sync: CraftSync, inventory: Inventory, body: Node3D) -> void:
 
 func _ready() -> void:
 	layer = 5
+	add_to_group(&"ui_panel")
 	_root = ColorRect.new()
 	(_root as ColorRect).color = Color(0, 0, 0, 0.35)
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -100,8 +102,13 @@ func is_open() -> bool:
 	return _root.visible
 
 
-## Opens or closes the panel. Open: frees the mouse so the buttons can be clicked.
+## Opens or closes the panel. Open: closes any other panel and frees the mouse so the buttons can
+## be clicked.
 func set_open(open: bool) -> void:
+	if open:
+		for p in get_tree().get_nodes_in_group(&"ui_panel"):
+			if p != self and p.is_open():
+				p.set_open(false)
 	_root.visible = open
 	_message.text = ""
 	if open:

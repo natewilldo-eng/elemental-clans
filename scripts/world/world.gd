@@ -213,18 +213,25 @@ func _setup_local_player() -> void:
 	p.void_y = building.edit_log.min_y - 16.0  # well below the lowest block anyone can edit
 	p.respawn()  # hovers until the ground under it has loaded
 
+	# Clients show and use the copy of their inventory the host keeps sending.
+	var my_inventory: Inventory = inventory if multiplayer.is_server() else edit_sync.local_inventory
 	var interactor := BlockInteractor.new()
 	interactor.name = "BlockInteractor"
-	interactor.setup(building, terrain, p.get_node("Head/Camera3D"), p)
+	interactor.setup(building, terrain, p.get_node("Head/Camera3D"), p, my_inventory)
 	p.add_child(interactor)
 	var hotbar := Hotbar.new()
-	# Clients show the copy of their inventory the host keeps sending.
-	hotbar.setup(interactor, inventory if multiplayer.is_server() else edit_sync.local_inventory, registry)
+	hotbar.setup(interactor, my_inventory, registry)
 	add_child(hotbar)
 	var crafting := CraftingPanel.new()
 	crafting.name = "CraftingPanel"
-	crafting.setup(craft_sync, inventory if multiplayer.is_server() else edit_sync.local_inventory, p)
+	crafting.setup(craft_sync, my_inventory, p)
 	add_child(crafting)
+	interactor.workbench_used.connect(func() -> void: crafting.set_open(true))
+	var screen := InventoryScreen.new()
+	screen.name = "InventoryScreen"
+	screen.setup(my_inventory, registry)
+	screen.move_requested.connect(edit_sync.request_move)
+	add_child(screen)
 	var prompt := InteractPrompt.new()
 	prompt.name = "InteractPrompt"
 	prompt.setup(structures, p.get_node("Head/Camera3D"), terrain, pet_sync)
