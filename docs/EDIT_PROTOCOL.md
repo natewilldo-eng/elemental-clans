@@ -15,11 +15,18 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | C -> H | `req_edit` | x, y, z, block_id | Host takes the player id from `multiplayer.get_remote_sender_id()`. Never trust an id in the payload. Pass the player's server-side position as `player_pos` to enforce reach. |
 | H -> all | `edit_delta` | delta dict from `request_edit()` | Includes the host's own edits. |
 | H -> C | `edit_rejected` | error string | Client plays a "nope" sound / reverts any predicted block. Phase 1 has no prediction: wait for the echo. |
-| C -> H | `hello` | protocol_version, display_name | Host rejects mismatched protocol versions with a readable message. |
+| C -> H | `hello` | protocol_version, display_name | Host rejects mismatched protocol versions with a readable message. A peer that sends no `hello` within 10 s is disconnected. |
+| H -> C | `welcome` | protocol_version, world_seed | Hello accepted. The client builds terrain from `world_seed`; the host then spawns the client's player. |
+| H -> C | `rejected` | string key, params | Hello refused (e.g. `net.version_mismatch`). The client shows `data/strings.json[key]` and returns to the menu; the host disconnects it 0.5 s later. |
 | H -> C | `snapshot_packet` | one entry of `snapshot_packets()` | Header first, then edit packets, in order. |
 | C -> H | `resync` | have_seq | Host answers with `edits_since(have_seq)` as `edit_delta`s, or a full snapshot if that returns null. |
 
 ## Join sequence (late join)
+0. Client loads the world scene while connecting (before `welcome`), so its PlayerSpawner exists when
+   the host starts replicating players. Players: MultiplayerSpawner + one MultiplayerSynchronizer per
+   player (position, body yaw, head pitch); each peer is the authority of its own player node, named
+   after its peer id. Implemented in `scripts/autoload/multiplayer_manager.gd` (PROTOCOL_VERSION) and
+   `scripts/networking/player_spawner.gd`.
 1. Client connects and sends `hello`.
 2. In ONE frame, host (a) calls `snapshot_packets()` and (b) adds the peer to the `edit_delta` broadcast set.
    This guarantees the joiner receives every edit made after the snapshot.
@@ -37,3 +44,6 @@ All messages below are RPCs on the **reliable, ordered** channel.
 ## Debug commands worth adding
 - `/seq` prints the local seq and edit count. `/hash` prints a checksum of `_flat()` so two machines can compare worlds.
 - `/dropnext` (debug builds): host skips sending the next delta to one client, to exercise the resync path on real machines.
+- Two copies on one PC: run the game with `-- --host` in one and `-- --join=127.0.0.1` in the other
+  (also `--port=N`, `--name=NAME`). From a shell:
+  `godot --path . -- --host --name=Ana` and `godot --path . -- --join=127.0.0.1 --name=Ben`.

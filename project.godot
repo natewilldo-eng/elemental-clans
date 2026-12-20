@@ -11,5 +11,9 @@ config_version=5
 [application]
 
 config/name="Elemental Clans (working title)"
-run/main_scene="res://scenes/world/world.tscn"
+run/main_scene="res://scenes/ui/main_menu.tscn"
 config/features=PackedStringArray("4.4")
+
+[autoload]
+
+MultiplayerManager="*res://scripts/autoload/multiplayer_manager.gd"

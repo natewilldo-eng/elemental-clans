@@ -1,26 +1,67 @@
 extends Node3D
-## Root of the playable world: a Voxel Tools blocky terrain generated from `world_seed` through
-## TerrainGenerator, the local player, and block building. The same seed always produces the same
-## terrain; player edits live in the BuildingController's WorldEditLog on top of it.
+## Root of the playable world: a Voxel Tools blocky terrain generated from the world seed through
+## TerrainGenerator, one Player per peer (spawned by PlayerSpawner), and block building. The same
+## seed always produces the same terrain; player edits live in the BuildingController's
+## WorldEditLog on top of it.
+##
+## Opened straight from the editor (no network) it is a single-player sandbox. As a client it
+## waits for the host's `welcome` before building terrain, because the seed comes from the host.
 
-## Seed shared by every peer. Later tickets set it from the host / save file before _ready().
+## Seed used when playing offline. When hosting or joining, MultiplayerManager.world_seed wins.
 @export var world_seed: int = 12345
 
 const STARTER_KIT_PATH := "res://data/starter_kit.json"
 
 var registry: ItemRegistry
-## The host's inventory (single player for now).
+## The host's inventory. Null on clients (the host owns inventories).
 var inventory: Inventory
 var building: BuildingController
+var spawner: PlayerSpawner
+## True once the terrain is set up from a known seed.
+var started := false
+var local_player: CharacterBody3D = null
 
 @onready var terrain: VoxelTerrain = $VoxelTerrain
-@onready var player: CharacterBody3D = $Player
+@onready var players: Node3D = $Players
 
 
 func _ready() -> void:
+	var mm := get_node_or_null("/root/MultiplayerManager")
+	if mm != null and mm.is_online():
+		world_seed = mm.world_seed
+
+	players.child_entered_tree.connect(func(n: Node) -> void:
+		n.ready.connect(_on_player_ready.bind(n), CONNECT_ONE_SHOT))
+
+	# The spawner must exist from the first frame on clients: the host replicates players to it
+	# as soon as the connection opens.
+	spawner = PlayerSpawner.new()
+	spawner.name = "PlayerSpawner"
+	spawner.world_seed = world_seed
+	spawner.spawn_path = NodePath("../Players")
+	add_child(spawner)
+
+	if multiplayer.is_server():
+		_start(world_seed)
+	elif mm.welcomed:
+		_start(mm.world_seed)
+	else:
+		mm.world_seed_received.connect(_start, CONNECT_ONE_SHOT)
+		_show_connecting(mm.join_address, mm.join_port)
+
+
+## Builds the terrain from `p_seed`. Runs once, as soon as the seed is known.
+func _start(p_seed: int) -> void:
+	if started:
+		return
+	started = true
+	world_seed = p_seed
+	if has_node("Connecting"):
+		$Connecting.queue_free()
 	registry = ItemRegistry.load_file()
-	inventory = Inventory.new(registry)
-	_give_starter_kit()
+	if multiplayer.is_server():
+		inventory = Inventory.new(registry)
+		_give_starter_kit()
 
 	building = BuildingController.new()
 	building.name = "BuildingController"
@@ -40,19 +81,49 @@ func _ready() -> void:
 		Vector3(-r, limits.min_y, -r),
 		Vector3(2 * r + 1, limits.max_y - limits.min_y + 1, 2 * r + 1))
 
+	if local_player != null:
+		_setup_local_player()
+
+
+func _on_player_ready(p: Node) -> void:
+	if p is CharacterBody3D and p.is_local():
+		local_player = p
+		if started:
+			_setup_local_player()
+
+
+## Spawn point, void limit and (on the host) building tools for the player this peer controls.
+func _setup_local_player() -> void:
+	var p := local_player
+	p.spawn_point = PlayerSpawner.spawn_point_for(world_seed, multiplayer.get_unique_id())
+	p.void_y = building.edit_log.min_y - 16.0  # well below the lowest block anyone can edit
+	p.respawn()  # hovers until the ground under it has loaded
+
+	# Clients get building in T4, when edits travel through the host. Until then only the host
+	# builds, so no client ever changes its world on its own.
+	if not multiplayer.is_server():
+		return
 	var interactor := BlockInteractor.new()
 	interactor.name = "BlockInteractor"
-	interactor.setup(building, terrain, player.get_node("Head/Camera3D"), player)
-	player.add_child(interactor)
+	interactor.setup(building, terrain, p.get_node("Head/Camera3D"), p)
+	p.add_child(interactor)
 	var hotbar := Hotbar.new()
 	hotbar.setup(interactor, inventory, registry)
 	add_child(hotbar)
 
-	# Spawn above the centre of block (0, 0); the player waits in the air until ground exists.
-	var ground := TerrainGenerator.height_at(world_seed, 0, 0)
-	player.spawn_point = Vector3(0.5, ground + 2.0, 0.5)
-	player.void_y = limits.min_y - 16.0  # well below the lowest block anyone can edit
-	player.respawn()
+
+## Client: a message in the middle of the screen until the host answers.
+func _show_connecting(address: String, port: int) -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "Connecting"
+	var label := Label.new()
+	label.text = Strings.t("ui.connecting", {"address": address, "port": port})
+	label.set_anchors_preset(Control.PRESET_CENTER)
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	label.grow_vertical = Control.GROW_DIRECTION_BOTH
+	label.add_theme_font_size_override("font_size", 24)
+	layer.add_child(label)
+	add_child(layer)
 
 
 func _give_starter_kit() -> void:

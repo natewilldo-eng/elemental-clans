@@ -1,6 +1,10 @@
 extends CharacterBody3D
 ## First-person player: WASD to move, mouse to look, Space to jump, Esc to free the mouse
-## (click to capture it again). Local only for now; networking arrives in T3.
+## (click to capture it again).
+##
+## In multiplayer each peer has one Player node named after its peer id; that peer is its
+## authority and moves it, and the MultiplayerSynchronizer copies position and look to the others.
+## Copies of other players (remote) only show a body: no camera, input, physics or terrain loading.
 ##
 ## Until the terrain below has collision, the player hovers in place instead of falling through
 ## the world (Voxel Tools builds chunks over several frames after the scene starts).
@@ -42,9 +46,36 @@ static func ensure_input_actions() -> void:
 		InputMap.action_add_event(action, ev)
 
 
+func _enter_tree() -> void:
+	# Spawned players are named after their peer id (see PlayerSpawner). A player placed in a scene
+	# by hand keeps the default authority (the host), which is right for single player.
+	if name.is_valid_int():
+		set_multiplayer_authority(name.to_int())
+
+
 func _ready() -> void:
+	if not is_local():
+		_become_remote()
+		return
 	ensure_input_actions()
+	$Body.visible = false  # the camera sits inside it
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## True for the player this peer controls.
+func is_local() -> bool:
+	return is_multiplayer_authority()
+
+
+## Strips what only the controlling peer needs and gives the body a per-player colour.
+func _become_remote() -> void:
+	set_process_unhandled_input(false)
+	set_physics_process(false)
+	$Head/Camera3D.current = false
+	$VoxelViewer.queue_free()
+	var mat: StandardMaterial3D = $Body.get_surface_override_material(0).duplicate()
+	mat.albedo_color = Color.from_hsv(float(absi(hash(name)) % 360) / 360.0, 0.55, 0.9)
+	$Body.set_surface_override_material(0, mat)
 
 
 func _unhandled_input(event: InputEvent) -> void:
