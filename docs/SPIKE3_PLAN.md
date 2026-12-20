@@ -235,6 +235,15 @@ tests/test_terrain.gd; existing worlds keep their old terrain.
 into glass; old worlds load unchanged; terrain tests pass at the new version. (Requested 2026-12-20;
 it could also wait for Spike 4.)
 
+### S3-17: Lying down in bed (follow-up to S3-11)
+Right-clicking a bed lies you down, the same as E. In bed the view drops to a lying-down camera on
+the pillow, and other players see you lying in it, not standing on it. Once everyone is in bed you
+rest about 10 seconds (the screen dimming) before the skip to morning, instead of it happening at once;
+getting up in that time still cancels it.
+**Done when:** right click and E both lie you down; the view and the pose show lying down; the skip
+waits about 10 seconds and is cancelled by getting up; tests cover the wait and the cancel.
+(Requested 2026-12-20.)
+
 ## Open questions
 - **Translation:** decided 2026-12-20: the **World English Bible, British Edition** (WEBBE, public
   domain), chosen for "the LORD" over the WEB's "Yahweh". NIV and NLT were
