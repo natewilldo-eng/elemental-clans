@@ -12,6 +12,11 @@ const GOOD_JSON := '{"line": "Mind the step, friend.", "emotion": "warm", "inten
 const FORBIDDEN_IP_WORDS: Array[String] = [
 	"narnia", "aslan", "tumnus", "gandalf", "frodo", "mordor", "hobbit", "sauron", "middle-earth",
 	"tolkien", "lothlorien", "rohan", "gondor", "shire",
+	# Well-known creatures and animal characters (extended for S3-8's new creatures).
+	"pikachu", "pokemon", "eevee", "snorlax", "totoro", "catbus", "moogle", "chocobo", "creeper",
+	"enderman", "ewok", "wookiee", "furby", "tribble", "kirby", "yoshi", "thumper", "bambi", "pooh",
+	"tigger", "eeyore", "piglet", "lassie", "snoopy", "scooby", "clifford", "toothless", "mossflower",
+	"redwall", "watership", "hazel-rah", "ori and", "kodama", "korok", "slowpoke",
 ]
 
 var _npc := {

@@ -1,0 +1,30 @@
+{
+  "format_version": 1,
+  "_comment": "The meadow hopper: small, quick and long-eared, shy at first, loves clover (from grass). See cat.json for the fields.",
+  "id": "hopper",
+  "name_key": "pet.species.hopper",
+  "default_name_key": "pet.default_name.hopper",
+  "home_biome": "meadow",
+  "size": 0.85,
+  "speeds": {"walk": 6.5, "run": 11.0},
+  "jump_velocity": 8.5,
+  "look": {
+    "build": "compact",
+    "fur": "#9c8061",
+    "chest": "#efe4d0",
+    "eyes": "#221a14",
+    "nose": "#d99a9a",
+    "ears": "long",
+    "tail": "puff",
+    "coats": [
+      {"fur": "#b49d78", "chest": "#f4ecdc"},
+      {"fur": "#8a8580", "chest": "#e6e2dc"},
+      {"fur": "#ece8e0", "chest": "#ffffff", "eyes": "#8a3b3b"},
+      {"fur": "#5e4634", "chest": "#cdb69a"}
+    ]
+  },
+  "gait": "hop",
+  "temperament": "shy",
+  "taming": {"method": "food", "treats": ["clover"]},
+  "wild": {"weight": 1.0}
+}

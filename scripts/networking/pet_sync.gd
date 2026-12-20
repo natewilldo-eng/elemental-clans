@@ -82,6 +82,8 @@ const PATIENCE_RANGE := 6.0
 const CALM_STILL := 0.4
 ## Fetch: how far past the creature the stick lands.
 const FETCH_THROW := 7.0
+## Night creatures that love light gather by a lantern this near their home.
+const LURE_RANGE := 14.0
 
 
 ## One pet. On clients `brain` is null and the rest is what the host last sent.
@@ -195,6 +197,7 @@ var _wild_check_left := 0.0
 var _calm_at: Dictionary = {}  # HOST: peer -> {time, pos} of their last patience message
 var _calm_left := 0.0
 var _players_here: Array = []  # CLIENT: [[peer, name], ...] from pet_players
+var _lanterns: Dictionary = {}  # HOST: Vector3i -> true, every placed lantern (lures night creatures)
 var _species_by_biome: Dictionary = {}
 var _pending: Array = []  # [method, args] that arrived before setup()
 static var _species_cache: Dictionary = {}
@@ -222,6 +225,11 @@ func setup(p_building: BuildingController, p_spawn_home: Vector3, terrain: Voxel
 		for p: Pet in pets.values():
 			if p.wild_key != "":
 				tamed_keys[p.wild_key] = true
+		for key in building.edit_log.chunk_keys():
+			var edits: Dictionary = building.edit_log.chunk_edits(key)
+			for pos: Vector3i in edits:
+				if int(edits[pos]) == BlockLibrary.LANTERN:
+					_lanterns[pos] = true
 		building.edit_applied.connect(_on_edit)
 		var mm := get_node_or_null("/root/MultiplayerManager")
 		if mm != null:
@@ -310,6 +318,9 @@ func update_wild(players: Array) -> Array:
 		if players.all(func(at: Vector3) -> bool: return Vector2(at.x - home_at.x, at.z - home_at.z).length() > WILD_FAR):
 			remove_pet(p.id)
 			faded += 1
+	for p: Pet in pets.values():
+		if p.wild and p.species.drawn_to_light:
+			p.brain.lure = lantern_near(p.brain.wild_home) if PetBody.night > 0.5 else null
 	var made := 0
 	for at: Vector3 in players:
 		for spot: Dictionary in WildSpawner.spots_near(world_seed, at, WILD_NEAR, _species_by_biome):
@@ -319,6 +330,19 @@ func update_wild(players: Array) -> Array:
 				_add_wild(spot)
 				made += 1
 	return [made, faded]
+
+
+## HOST. Where a night creature living at `home` would gather: beside the nearest lantern within
+## LURE_RANGE blocks, or null.
+func lantern_near(home: Vector3) -> Variant:
+	var best: Variant = null
+	var best_d := LURE_RANGE
+	for pos: Vector3i in _lanterns:
+		var d := Vector3(pos).distance_to(home)
+		if d < best_d:
+			best_d = d
+			best = Vector3(pos) + Vector3(0.5, 0.0, 0.5)
+	return best
 
 
 ## HOST. Takes pet `id` out of the world (a wild creature fading out; owned pets are never removed).
@@ -928,8 +952,11 @@ func pet_offer(id: Variant, from_name: Variant) -> void:
 		offer_received.emit(id, (from_name as String).left(MAX_OWNER_NAME))
 
 ## Text for a PetBrain event or interaction, or "" for none. `player`: who did it (for "claimed").
-static func event_text(kind: String, p_name: String, player: String = "") -> String:
+## A species may have its own wording: "<key>.<species>" (pet.claimed.cat) is used when it exists.
+static func event_text(kind: String, p_name: String, player: String = "", species_id: String = "") -> String:
 	var key: String = EVENT_KEYS.get(kind, "")
+	if key != "" and species_id != "" and Strings.has(key + "." + species_id):
+		key += "." + species_id
 	return Strings.t(key, {"name": p_name, "player": player}) if key != "" else ""
 
 
@@ -992,6 +1019,7 @@ func _add_host_pet(d: Dictionary) -> Pet:
 	p.brain = PetBrain.new(machine)
 	p.brain.walk_speed = p.species.walk_speed
 	p.brain.run_speed = p.species.run_speed
+	p.brain.follow_style = p.species.follow_style
 	p.brain.sitting = bool(d.get("sitting", false))
 	p.owner_name = str(d.get("owner", "")).left(MAX_OWNER_NAME)
 	p.owner_id = str(d.get("owner_id", ""))
@@ -1020,6 +1048,7 @@ func _add_wild(spot: Dictionary) -> Pet:
 	p.brain = PetBrain.new()
 	p.brain.walk_speed = p.species.walk_speed
 	p.brain.run_speed = p.species.run_speed
+	p.brain.follow_style = p.species.follow_style
 	p.brain.wild_home = spot.pos
 	p.brain.home = find_home()
 	p.brain.event.connect(_on_brain_event.bind(p))
@@ -1074,13 +1103,13 @@ func _show_event(p: Pet, kind: String, player: String) -> void:
 	if kind == "name_it":
 		name_wanted.emit(p.id)
 	else:
-		message.emit(event_text(kind, p.pet_name, player))
+		message.emit(event_text(kind, p.pet_name, player, p.species.id))
 
 
 func _event_all(p: Pet, kind: String, player: String = "") -> void:
 	for id in _clients():
 		_send(id, &"pet_event", [p.id, kind, player])
-	message.emit(event_text(kind, p.pet_name, player))
+	message.emit(event_text(kind, p.pet_name, player, p.species.id))
 
 
 ## HOST. Sends pet `p`'s state to every client if it changed (or `force`).
@@ -1101,6 +1130,10 @@ func _send_state(peer: int, p: Pet) -> void:
 
 func _on_edit(delta: Dictionary) -> void:
 	var pos := Vector3i(int(delta.x), int(delta.y), int(delta.z))
+	if int(delta.id) == BlockLibrary.LANTERN:
+		_lanterns[pos] = true
+	else:
+		_lanterns.erase(pos)
 	for p: Pet in pets.values():
 		if int(delta.id) == BlockLibrary.CAT_BED:
 			p.brain.home = bed_spot(pos)  # the newest bed is home

@@ -408,7 +408,7 @@ func test_species_taming_needs() -> void:
 func test_prompt_says_how_each_creature_is_won_over() -> void:
 	var t := func(method: String, held: String) -> String:
 		return InteractPrompt.cat_prompt_text("following", false, "Cat", "", held, ["catnip"], true, method)
-	assert_eq(t.call("food", "catnip"), Strings.t("ui.interact.treat_pet", {"name": "Cat", "player": ""}))
+	assert_eq(t.call("food", "catnip"), Strings.t("ui.interact.treat_pet", {"name": "Cat", "player": "", "item": "catnip"}))
 	assert_eq(t.call("patience", ""), Strings.t("ui.interact.wild_wait", {"name": "Cat", "player": ""}))
 	assert_eq(t.call("return", ""), Strings.t("ui.interact.wild_hello", {"name": "Cat", "player": ""}))
 	assert_eq(t.call("fetch", "stick"), Strings.t("ui.interact.throw_stick", {"name": "Cat", "player": ""}))

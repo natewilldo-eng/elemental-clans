@@ -118,7 +118,7 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 ## (PetSpecies.taming_method): the prompt says how.
 static func cat_prompt_text(state: String, sitting: bool, pet_name: String, owner: String = "", treat: String = "",
 		treats: Array = ["catnip"], wild: bool = false, method: String = "food") -> String:
-	var params := {"name": pet_name, "player": owner}
+	var params := {"name": pet_name, "player": owner, "item": treat.replace("_", " ")}
 	var action: String
 	if wild and method != "food":
 		match method:

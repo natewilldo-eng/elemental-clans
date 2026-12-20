@@ -6,7 +6,7 @@ extends RefCounted
 ##   the world uses): the top lit brightest, the two sides shaded. Blocks smaller than a cell (the
 ##   lantern, the cat bed) are drawn at their own size.
 ## - Plants (wildflower, sapling) show their picture flat, as they look in the world.
-## - Items that are not blocks (stick, catnip, the elemental tools) have a small drawing each.
+## - Items that are not blocks (stick, catnip, clover, the elemental tools) have a small drawing each.
 ##
 ## Pictures are cached: each is drawn once per run.
 ##   ItemIcons.icon_for("planks", registry)  -> Texture2D, or null for an unknown item
@@ -46,6 +46,8 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _stick()
 		"catnip":
 			return _catnip()
+		"clover":
+			return _clover()
 		"breeze_fan":
 			return _fan()
 		"dawn_lens":
@@ -121,6 +123,21 @@ static func _catnip() -> Image:
 		_line(img, Vector2(24, y), Vector2(24 + side * 9.0, y - 4.0), 3.0, leaf)
 	for p: Vector2 in [Vector2(24, 9), Vector2(21, 12), Vector2(27, 12)]:
 		_disc(img, p, 2.4, Color(0.78, 0.66, 0.92))  # small lavender flowers
+	return img
+
+
+## A sprig of three-leaf clover with a pink-white flower head.
+static func _clover() -> Image:
+	var img := _blank()
+	_line(img, Vector2(22, 44), Vector2(25, 16), 1.6, Color(0.3, 0.5, 0.22))
+	for a in [-90.0, 30.0, 150.0]:
+		var c := Vector2(14, 28) + Vector2(cos(deg_to_rad(a)), sin(deg_to_rad(a))) * 5.0
+		_disc(img, c, 5.2, Color(0.32, 0.6, 0.28))
+		_disc(img, c, 3.4, Color(0.42, 0.72, 0.36))
+	_line(img, Vector2(16, 30), Vector2(23, 34), 1.2, Color(0.3, 0.5, 0.22))
+	for p: Vector2 in [Vector2(26, 13), Vector2(23, 11), Vector2(29, 11), Vector2(26, 9), Vector2(24, 15), Vector2(28, 15)]:
+		_disc(img, p, 2.6, Color(0.93, 0.78, 0.85))
+	_disc(img, Vector2(26, 12), 1.6, Color(0.98, 0.9, 0.94))
 	return img
 
 

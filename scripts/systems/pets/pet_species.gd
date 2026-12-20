@@ -8,8 +8,11 @@ extends RefCounted
 ## (tests check every species file has none).
 
 const DIR := "res://data/pets"
-const EARS := ["pointed", "floppy", "round"]
-const TAILS := ["long", "short", "bushy"]
+const EARS := ["pointed", "floppy", "round", "long"]
+const TAILS := ["long", "short", "bushy", "puff"]
+const BUILDS := ["slim", "round", "compact", "sturdy"]
+const GAITS := ["trot", "hop", "waddle"]
+const FOLLOW_STYLES := ["beside", "ahead"]
 const BIOMES := ["meadow", "grove"]
 const TAMING := ["food", "patience", "return", "fetch"]
 const NEEDS := {"food": 1.0, "patience": 20.0, "return": 3.0, "fetch": 3.0}
@@ -34,6 +37,19 @@ var coats: Array = []
 var ears := "pointed"
 var tail := "long"
 var temperament := "curious"
+## Body proportions (PetBody.BUILDS) and how it moves: "trot", "hop" (bounds along) or "waddle".
+var build := "slim"
+var gait := "trot"
+## Glows softly at night, in glow_color.
+var glows := false
+var glow_color := Color("#a6e07a")
+## Wild: how often it is picked for a home (relative to the other species in its biome), how many
+## live together (a pack of dogs), and whether it wanders towards lanterns at night.
+var wild_weight := 1.0
+var pack := 1
+var drawn_to_light := false
+## Tamed: "beside" (stays near you) or "ahead" (trots on ahead and checks back).
+var follow_style := "beside"
 var taming_method := "food"
 ## How much a time-taking method needs: seconds for "patience", different days for "return", good
 ## games for "fetch" (taming.needs; NEEDS gives the default for each).
@@ -102,6 +118,22 @@ static func from_dict(raw: Variant, expected_id: String = "") -> PetSpecies:
 	s.ears = s._choice(look, "ears", EARS, s.ears)
 	s.tail = s._choice(look, "tail", TAILS, s.tail)
 	s.temperament = s._choice(d, "temperament", TEMPERAMENTS, s.temperament)
+	# Optional (S3-8): a file without them is a cat-like walker.
+	if look.has("build"):
+		s.build = s._choice(look, "build", BUILDS, s.build)
+	if d.has("gait"):
+		s.gait = s._choice(d, "gait", GAITS, s.gait)
+	if d.has("follow_style"):
+		s.follow_style = s._choice(d, "follow_style", FOLLOW_STYLES, s.follow_style)
+	if look.has("glow"):
+		s.glows = true
+		s.glow_color = s._color(look, "glow", s.glow_color)
+	var wild: Dictionary = d.get("wild") if d.get("wild") is Dictionary else {}
+	if wild.has("weight"):
+		s.wild_weight = s._number(wild, "weight", 1.0, 0.1, 10.0)
+	if wild.has("pack"):
+		s.pack = int(s._number(wild, "pack", 1.0, 1.0, WildSpawner.PACK_MAX))
+	s.drawn_to_light = wild.get("drawn_to_light") == true
 	var taming: Dictionary = d.get("taming") if d.get("taming") is Dictionary else {}
 	s.taming_method = s._choice(taming, "method", TAMING, s.taming_method)
 	s.taming_needs = NEEDS[s.taming_method]

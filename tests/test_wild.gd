@@ -132,7 +132,7 @@ func test_wild_creatures_are_shy_until_tamed_then_a_saved_pet() -> void:
 	s.update_wild([Vector3.ZERO])
 	var w: PetSync.Pet = null
 	for p: PetSync.Pet in s.pets.values():
-		if p.wild:
+		if p.wild and p.species.id == "cat":
 			w = p
 			break
 	assert_true(w != null)
@@ -192,7 +192,7 @@ func test_clients_add_and_remove_wild_creatures() -> void:
 		Strings.t("ui.interact.wild_pet", {"name": "Cat", "player": ""}))
 	s.pet_removed("w1_2_0")
 	assert_false(s.pets.has("w1_2_0"))
-	s.pet_state("w1_2_9", "cat", "Cat", "following", false, "", true)
-	assert_false(s.pets.has("w1_2_9"), "not a real spot key")
+	s.pet_state("w1_2_99", "cat", "Cat", "following", false, "", true)
+	assert_false(s.pets.has("w1_2_99"), "not a real spot key")
 	s.free()
 	c.free()

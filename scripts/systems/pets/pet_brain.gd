@@ -37,6 +37,11 @@ const WILD_ROAM := 7.0
 const WILD_SHY_DISTANCE := 3.0
 const WILD_CALM_DISTANCE := 32.0
 ## Fetch: how near the stick it must get, how near the thrower to drop it, and when it gives up.
+## Going ahead: how far in front of a walking player, and how often (seconds) it comes back to check,
+## for how long.
+const AHEAD_DISTANCE := 3.5
+const CHECK_BACK_EVERY := 9.0
+const CHECK_BACK_FOR := 2.5
 const FETCH_REACH := 0.8
 const FETCH_DROP := 2.0
 const FETCH_GIVE_UP := 15.0
@@ -50,6 +55,11 @@ var machine: PetStateMachine
 var home := Vector3.ZERO
 ## Told to stay.
 var sitting := false
+## "beside" (keeps near the player it follows) or "ahead" (trots on ahead of them and checks back
+## now and then: a dog). PetSpecies.follow_style.
+var follow_style := "beside"
+## Wild: somewhere it would rather wander near than its home (a lantern at night), or null.
+var lure: Variant = null
 ## Wild (S3-6): where a wild creature lives, or null for a pet. A wild creature wanders near this
 ## spot, keeps WILD_SHY_DISTANCE from players, walks back when nobody is near, and is never lost.
 var wild_home: Variant = null
@@ -62,6 +72,9 @@ var _stuck_for := 0.0
 var _stuck_from := Vector3.INF
 var _returning := false
 var _wander_to: Variant = null
+var _leader_last: Variant = null
+var _lead_dir := Vector3.ZERO
+var _check_in := 0.0
 var _wander_wait := 0.0
 var _wander_for := 0.0  # seconds spent on the current wander target (gives up if it cannot get there)
 var _rng := RandomNumberGenerator.new()
@@ -113,6 +126,8 @@ func decide(pos: Vector3, players: Array, dt: float, leader: Variant = null) -> 
 	if nearest == null:
 		return out
 	var target: Vector3 = leader if leader is Vector3 else nearest
+	if follow_style == "ahead":
+		target = _ahead_of(target, dt)
 	var d := _flat_distance(pos, target)
 	if _flat_distance(pos, nearest) > LOST_DISTANCE:
 		_far_for += dt
@@ -146,7 +161,7 @@ func decide(pos: Vector3, players: Array, dt: float, leader: Variant = null) -> 
 ## A wild creature's step (see wild_home): back away from a player who comes too close, wander
 ## near home while players are about, and walk home when nobody is. Never lost.
 func _decide_wild(pos: Vector3, players: Array, dt: float, out: Dictionary, leader: Variant = null) -> Dictionary:
-	var home_at: Vector3 = wild_home
+	var home_at: Vector3 = lure if lure is Vector3 else wild_home
 	if _fetch_to is Vector3:
 		return _decide_fetch(pos, dt, out, leader)
 	var nearest: Variant = _nearest(pos, players)
@@ -186,6 +201,24 @@ func _decide_wild(pos: Vector3, players: Array, dt: float, out: Dictionary, lead
 	out.target = _wander_to
 	out.speed = walk_speed * 0.5
 	return out
+
+
+## Where an "ahead" pet heads when following a player at `leader`: a little in front of them while
+## they walk, except for a moment every CHECK_BACK_EVERY seconds when it comes back to them.
+func _ahead_of(leader: Vector3, dt: float) -> Vector3:
+	if _leader_last is Vector3 and dt > 0.0:
+		var v := (leader - (_leader_last as Vector3)) / dt
+		v.y = 0.0
+		_lead_dir = _lead_dir.lerp(v, clampf(dt * 3.0, 0.0, 1.0))
+	_leader_last = leader
+	_check_in += dt
+	if _check_in >= CHECK_BACK_EVERY:
+		if _check_in >= CHECK_BACK_EVERY + CHECK_BACK_FOR:
+			_check_in = 0.0
+		return leader  # checking back on you
+	if _lead_dir.length() < 1.5:
+		return leader
+	return leader + _lead_dir.normalized() * AHEAD_DISTANCE
 
 
 ## Wild fetch: the stick landed at `at`. It runs there, then back to the thrower (decide()'s `leader`),

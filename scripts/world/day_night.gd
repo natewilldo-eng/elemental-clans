@@ -109,6 +109,7 @@ static func with_grove(look: Dictionary, grove: Dictionary, amount: float) -> Di
 
 ## Draws the current hour: sun and moon direction and strength, sky colours, stars, fog, ambient.
 func apply() -> void:
+	PetBody.night = PetBody.night_from_hour(clock.hour)  # night-glowing creatures shine with it
 	var look := with_grove(clock.sample(clock.hour), clock.grove, grove_amount)
 	var to_sun := DayClock.sun_direction(clock.hour)
 	if _sun != null:

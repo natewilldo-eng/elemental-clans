@@ -385,7 +385,7 @@ func test_catnip_comes_from_wildflowers() -> void:
 	assert_eq(crafter.recipes["catnip"].inputs, {"wildflower": 2})
 	assert_eq(crafter.recipes["catnip"].station, "hand")
 	assert_eq(InteractPrompt.cat_prompt_text("following", false, "Biscuit", "Guest", "catnip"),
-		Strings.t("ui.interact.treat_pet", {"name": "Biscuit"}) + "\n" + Strings.t("ui.interact.owned_pet", {"player": "Guest"}))
+		Strings.t("ui.interact.treat_pet", {"name": "Biscuit", "item": "catnip"}) + "\n" + Strings.t("ui.interact.owned_pet", {"player": "Guest"}))
 	assert_eq(InteractPrompt.cat_prompt_text("following", false, "Biscuit", "", "dirt"),
 		Strings.t("ui.interact.stay_pet", {"name": "Biscuit"}), "only a treat changes what E does")
 

@@ -2,7 +2,7 @@
   "format_version": 1,
   "comment": "block_id links an item to a WorldEditLog block id (BlockLibrary draws ids 0-26). bonus_drop: breaking that block may also give another item. tool: an elemental tool (air or light), used with right click (ElementSync).",
   "items": {
-    "grass_block":   {"name": "Grass Block",   "max_stack": 64, "block_id": 1},
+    "grass_block":   {"name": "Grass Block",   "max_stack": 64, "block_id": 1, "bonus_drop": {"item": "clover", "chance": 0.15}},
     "dirt":          {"name": "Dirt",          "max_stack": 64, "block_id": 2},
     "stone":         {"name": "Stone",         "max_stack": 64, "block_id": 3},
     "planks":        {"name": "Planks",        "max_stack": 64, "block_id": 4},
@@ -30,6 +30,7 @@
     "elder_sapling": {"name": "Elderwood Sapling", "max_stack": 64, "block_id": 26},
     "stick":         {"name": "Stick",         "max_stack": 64},
     "catnip":        {"name": "Catnip",        "max_stack": 64},
+    "clover":        {"name": "Clover",        "max_stack": 64},
     "breeze_fan":    {"name": "Breeze Fan",    "max_stack": 1, "tool": "air"},
     "dawn_lens":     {"name": "Dawn Lens",     "max_stack": 1, "tool": "light"}
   }

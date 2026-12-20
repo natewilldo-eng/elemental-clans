@@ -29,6 +29,7 @@ var _head: Node3D
 var _legs: Array[MeshInstance3D] = []
 var _leg_rest: Array[Vector3] = []  # each hip's standing position
 var _tail: Node3D
+var _ears: Array[MeshInstance3D] = []
 var _glow: StandardMaterial3D
 var _glow_left := 0.0
 var _anim := 0.0
@@ -60,9 +61,10 @@ func _ready() -> void:
 	floor_max_angle = deg_to_rad(50)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(0.36, 0.42, 0.36) * species.size
+	var h: float = build().height
+	box.size = Vector3(0.36, h, 0.36) * species.size
 	shape.shape = box
-	shape.position.y = 0.21 * species.size
+	shape.position.y = h / 2.0 * species.size
 	add_child(shape)
 	_build_visual()
 	set_physics_process(host_mode)
@@ -191,12 +193,56 @@ func _ground_ready() -> bool:
 	return _voxel_tool.is_area_editable(AABB(global_position - Vector3(1, 3, 1), Vector3(2, 4, 2)))
 
 
+## Body proportions for each PetSpecies.build (blocks, before species.size): body box and its centre,
+## head box and where it sits standing, leg length and width, the hips' x and z (front, back),
+## muzzle box, where the tail starts, and the collision box height.
+const BUILDS := {
+	"slim": {"body": Vector3(0.26, 0.2, 0.46), "body_y": 0.26, "head": Vector3(0.22, 0.18, 0.18), "head_at": Vector3(0, 0.36, -0.27),
+		"leg": 0.17, "leg_w": 0.07, "hip_x": 0.08, "hip_z": Vector2(-0.17, 0.19), "muzzle": Vector3(0.1, 0.06, 0.04),
+		"tail_at": Vector3(0, 0.32, 0.25), "height": 0.42},
+	"round": {"body": Vector3(0.34, 0.28, 0.38), "body_y": 0.24, "head": Vector3(0.24, 0.2, 0.18), "head_at": Vector3(0, 0.36, -0.23),
+		"leg": 0.1, "leg_w": 0.08, "hip_x": 0.1, "hip_z": Vector2(-0.12, 0.12), "muzzle": Vector3(0.08, 0.04, 0.03),
+		"tail_at": Vector3(0, 0.28, 0.2), "height": 0.44},
+	"compact": {"body": Vector3(0.2, 0.2, 0.32), "body_y": 0.21, "head": Vector3(0.18, 0.16, 0.17), "head_at": Vector3(0, 0.34, -0.19),
+		"leg": 0.11, "leg_w": 0.06, "hip_x": 0.06, "hip_z": Vector2(-0.11, 0.12), "muzzle": Vector3(0.08, 0.05, 0.04),
+		"tail_at": Vector3(0, 0.24, 0.17), "height": 0.4},
+	"sturdy": {"body": Vector3(0.3, 0.24, 0.56), "body_y": 0.35, "head": Vector3(0.22, 0.2, 0.2), "head_at": Vector3(0, 0.5, -0.34),
+		"leg": 0.24, "leg_w": 0.08, "hip_x": 0.1, "hip_z": Vector2(-0.2, 0.22), "muzzle": Vector3(0.12, 0.09, 0.12),
+		"tail_at": Vector3(0, 0.43, 0.3), "height": 0.6},
+}
+
+## How bright night-glowing species shine at full night (PetSpecies.glow).
+const NIGHT_GLOW := 0.3
+## 0 by day, 1 at night: set by the world from the time of day; night-glowing species shine with it.
+static var night := 0.0
+
+
+## How much it is night at `hour`: 0 from 7:00 to 18:00, 1 from 20:00 to 5:00, easing between.
+static func night_from_hour(hour: float) -> float:
+	if hour >= 20.0 or hour <= 5.0:
+		return 1.0
+	if hour >= 18.0:
+		return (hour - 18.0) / 2.0
+	if hour < 7.0:
+		return (7.0 - hour) / 2.0
+	return 0.0
+
+
+## This body's proportions (BUILDS).
+func build() -> Dictionary:
+	return BUILDS.get(species.build, BUILDS.slim)
+
+
 func _animate(delta: float) -> void:
+	var b := build()
 	_anim += delta * (4.0 + _speed * 2.0)
 	var walking := pose == "walk" and _speed > 0.3
 	var sitting := pose == "sit"
+	var leg_len: float = b.leg
 	for i in _legs.size():
 		var phase := 0.0 if i % 3 == 0 else PI  # diagonal pairs move together
+		if species.gait == "hop":
+			phase = 0.0 if i < 2 else 0.6  # front pair, then back pair, together
 		var leg := _legs[i]
 		leg.visible = pose != "lie"
 		leg.position = _leg_rest[i]
@@ -204,40 +250,61 @@ func _animate(delta: float) -> void:
 		leg.rotation.x = sin(_anim + phase) * 0.6 if walking else 0.0
 		if sitting and i < 2:
 			# Front legs: straight and planted, reaching up to the raised chest.
-			leg.position = _leg_rest[i] + Vector3(0, 0.13, -0.03)
+			leg.position = _leg_rest[i] + Vector3(0, leg_len * 0.76, -0.03)
 			leg.scale = Vector3(1, 1.75, 1)
 		elif sitting:
 			# Back legs: folded forward under the haunches, flat on the ground.
-			leg.position = Vector3(_leg_rest[i].x * 1.4, 0.05, 0.12)
+			leg.position = Vector3(_leg_rest[i].x * 1.4, leg_len * 0.3, _leg_rest[i].z * 0.6)
 			leg.rotation.x = 1.45
+	var tail_at: Vector3 = b.tail_at
 	if sitting:
-		# Tail: flat on the ground, curled round beside the cat towards its front paws.
-		_tail.position = Vector3(0.12, 0.02, 0.2)
+		# Tail: flat on the ground, curled round beside it towards its front paws.
+		_tail.position = Vector3(0.12, 0.02, tail_at.z * 0.8)
 		_tail.rotation = Vector3(0.7, 2.75, sin(_anim * 0.3) * 0.05)
 	else:
-		_tail.position = Vector3(0, 0.32, 0.25)
-		_tail.rotation = Vector3(0, 0, sin(_anim * 0.5) * (0.15 if walking else 0.35))
+		_tail.position = tail_at
+		var wag := 0.15 if walking else 0.35
+		if species.temperament == "playful" and not walking:
+			wag = 0.6  # a happy wag
+		_tail.rotation = Vector3(0, 0, sin(_anim * (1.4 if species.temperament == "playful" else 0.5)) * wag)
+	var head_at: Vector3 = b.head_at
+	_visual.rotation.z = 0.0
 	match pose:
 		"sit":
 			_visual.position.y = 0.0
 			_body.rotation.x = 0.55  # sitting up on its haunches
-			_head.position = Vector3(0, 0.5, -0.2)
+			_head.position = head_at + Vector3(0, 0.14, 0.07)
 		"lie":
-			_visual.position.y = -0.14 * species.size
+			_visual.position.y = -(leg_len - 0.03) * species.size
 			_body.rotation.x = 0.0
-			_head.position = Vector3(0, 0.3, -0.27)
+			_head.position = head_at + Vector3(0, -0.06, 0)
 		_:
-			_visual.position.y = 0.0
 			_body.rotation.x = 0.0
-			_head.position = Vector3(0, 0.36, -0.27)
+			_head.position = head_at
+			_visual.position.y = 0.0
+			if walking and species.gait == "hop":
+				_visual.position.y = absf(sin(_anim * 0.5)) * 0.18 * species.size  # bounding along
+				_body.rotation.x = -cos(_anim * 0.5) * 0.25
+			elif walking and species.gait == "waddle":
+				_visual.rotation.z = sin(_anim * 0.5) * 0.12  # rolling side to side
+			elif not walking and pose == "idle":
+				_head.rotation.y = sin(_anim * 0.15) * 0.35  # looking about
+	for e: MeshInstance3D in _ears:
+		var twitch := sin(_anim * 0.9 + e.position.x * 40.0)
+		e.rotation.x = (twitch * 0.15 if twitch > 0.85 else 0.0) + (0.25 if species.ears == "long" else 0.0)
 	if _glow_left > 0.0:
 		_glow_left -= delta
+		_glow.emission = Color(1.0, 0.9, 0.6)
 		_glow.emission_energy_multiplier = maxf(_glow_left, 0.0) * 1.5
+	elif species.glows:
+		_glow.emission = species.glow_color
+		_glow.emission_energy_multiplier = night * NIGHT_GLOW * (0.85 + 0.15 * sin(_anim * 0.2))
 	else:
 		_glow.emission_energy_multiplier = 0.0
 
 
 func _build_visual() -> void:
+	var b := build()
 	_visual = Node3D.new()
 	add_child(_visual)
 	_visual.scale = Vector3.ONE * species.size
@@ -255,44 +322,63 @@ func _build_visual() -> void:
 	var pink := StandardMaterial3D.new()
 	pink.albedo_color = species.nose
 
-	_body = _box(Vector3(0.26, 0.2, 0.46), fur, Vector3(0, 0.26, 0.02))
+	var body_size: Vector3 = b.body
+	_body = _box(body_size, fur, Vector3(0, b.body_y, 0.02))
 	_visual.add_child(_body)
-	var chest := _box(Vector3(0.2, 0.12, 0.05), cream, Vector3(0, -0.02, -0.22))
+	var chest := _box(Vector3(body_size.x * 0.77, body_size.y * 0.6, 0.05), cream, Vector3(0, -body_size.y * 0.1, -body_size.z / 2.0 + 0.01))
 	_body.add_child(chest)
+	if species.build == "round":
+		# A soft mossy tuft on its back.
+		_body.add_child(_box(Vector3(body_size.x * 0.6, 0.06, body_size.z * 0.5), cream, Vector3(0, body_size.y / 2.0 + 0.02, 0.02)))
 	_head = Node3D.new()
+	_head.position = b.head_at
 	_visual.add_child(_head)
-	_head.add_child(_box(Vector3(0.22, 0.18, 0.18), fur, Vector3.ZERO))
-	_head.add_child(_box(Vector3(0.1, 0.06, 0.04), cream, Vector3(0, -0.04, -0.1)))  # muzzle
-	_head.add_child(_box(Vector3(0.03, 0.025, 0.02), pink, Vector3(0, -0.015, -0.122)))  # nose
-	for x in [-0.055, 0.055]:
-		_head.add_child(_box(Vector3(0.035, 0.035, 0.02), dark, Vector3(x, 0.03, -0.092)))  # eyes
-		_head.add_child(_ear(x, fur))
-	for p in [Vector3(-0.08, 0.16, -0.17), Vector3(0.08, 0.16, -0.17), Vector3(-0.08, 0.16, 0.19), Vector3(0.08, 0.16, 0.19)]:
-		var leg := _box(Vector3(0.07, 0.17, 0.07), fur, Vector3(0, -0.085, 0))
+	var head: Vector3 = b.head
+	var muzzle: Vector3 = b.muzzle
+	_head.add_child(_box(head, fur, Vector3.ZERO))
+	var muzzle_z := -head.z / 2.0 - muzzle.z / 2.0 + 0.01
+	_head.add_child(_box(muzzle, cream, Vector3(0, -head.y * 0.22, muzzle_z)))
+	_head.add_child(_box(Vector3(0.03, 0.025, 0.02), pink, Vector3(0, -head.y * 0.22 + muzzle.y * 0.4, muzzle_z - muzzle.z / 2.0 - 0.002)))  # nose
+	for side in [-1.0, 1.0]:
+		var x: float = side * head.x * 0.25
+		_head.add_child(_box(Vector3(0.035, 0.035, 0.02), dark, Vector3(x, head.y * 0.17, -head.z / 2.0 - 0.002)))  # eyes
+		var ear := _ear(side * head.x * 0.25, head, fur)
+		_ears.append(ear)
+		_head.add_child(ear)
+	var leg_len: float = b.leg
+	var leg_w: float = b.leg_w
+	var hip_z: Vector2 = b.hip_z
+	for p in [Vector3(-b.hip_x, leg_len - 0.01, hip_z.x), Vector3(b.hip_x, leg_len - 0.01, hip_z.x),
+			Vector3(-b.hip_x, leg_len - 0.01, hip_z.y), Vector3(b.hip_x, leg_len - 0.01, hip_z.y)]:
+		var leg := _box(Vector3(leg_w, leg_len, leg_w), fur, Vector3(0, -leg_len / 2.0, 0))
 		var hip := MeshInstance3D.new()  # the leg swings about its top
 		hip.position = p
 		_leg_rest.append(p)
 		hip.add_child(leg)
 		_visual.add_child(hip)
 		_legs.append(hip)
-		leg.add_child(_box(Vector3(0.075, 0.03, 0.08), cream, Vector3(0, -0.085, -0.005)))  # paws
+		leg.add_child(_box(Vector3(leg_w + 0.005, 0.03, leg_w + 0.01), cream, Vector3(0, -leg_len / 2.0, -0.005)))  # paws
 	_tail = Node3D.new()
-	_tail.position = Vector3(0, 0.32, 0.25)
+	_tail.position = b.tail_at
 	_visual.add_child(_tail)
 	_tail.add_child(_tail_mesh(fur))
 
 
-## One ear at `x` (left or right of the head), in the species' shape.
-func _ear(x: float, fur: Material) -> MeshInstance3D:
+## One ear at `x` (left or right of a head of size `head`), in the species' shape.
+func _ear(x: float, head: Vector3, fur: Material) -> MeshInstance3D:
+	var top := head.y / 2.0
 	match species.ears:
 		"floppy":
 			# Hanging down beside the head.
-			var e := _box(Vector3(0.04, 0.1, 0.06), fur, Vector3(x * 2.1, 0.02, 0.0))
+			var e := _box(Vector3(0.04, 0.12, 0.07), fur, Vector3(x * 2.1, top - 0.08, 0.0))
 			e.rotation.z = signf(x) * 0.25
 			return e
 		"round":
-			return _box(Vector3(0.06, 0.05, 0.03), fur, Vector3(x * 1.5, 0.11, 0.0))
-	return _box(Vector3(0.06, 0.07, 0.03), fur, Vector3(x * 1.4, 0.12, 0.0))  # pointed
+			return _box(Vector3(0.06, 0.05, 0.03), fur, Vector3(x * 1.5, top + 0.02, 0.0))
+		"long":
+			# Tall, upright and leaning back a little: they twitch now and then.
+			return _box(Vector3(0.045, 0.2, 0.025), fur, Vector3(x * 1.1, top + 0.09, 0.02))
+	return _box(Vector3(0.06, 0.07, 0.03), fur, Vector3(x * 1.4, top + 0.03, 0.0))  # pointed
 
 
 ## The tail, in the species' shape. It starts at the rump and rises up behind (a negative tilt
@@ -304,6 +390,10 @@ func _tail_mesh(fur: Material) -> MeshInstance3D:
 			t = _box(Vector3(0.05, 0.05, 0.12), fur, Vector3(0, 0.04, 0.05))
 		"bushy":
 			t = _box(Vector3(0.1, 0.1, 0.28), fur, Vector3(0, 0.09, 0.11))
+		"puff":
+			t = _box(Vector3(0.09, 0.09, 0.08), fur, Vector3(0, 0.0, 0.03))
+			t.rotation.x = 0.0
+			return t
 		_:
 			t = _box(Vector3(0.05, 0.05, 0.3), fur, Vector3(0, 0.097, 0.115))
 	t.rotation.x = -0.7

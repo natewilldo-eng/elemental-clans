@@ -1,0 +1,30 @@
+{
+  "format_version": 1,
+  "_comment": "The moss puff: a round, slow, moss-coated creature of the grove with round ears. It glows softly at night, wanders towards lanterns after dark, and is won over by patience. See cat.json for the fields.",
+  "id": "mosspuff",
+  "name_key": "pet.species.mosspuff",
+  "default_name_key": "pet.default_name.mosspuff",
+  "home_biome": "grove",
+  "size": 1.0,
+  "speeds": {"walk": 3.2, "run": 6.0},
+  "jump_velocity": 6.5,
+  "look": {
+    "build": "round",
+    "fur": "#5f7f44",
+    "chest": "#9ec472",
+    "eyes": "#1b2216",
+    "nose": "#6e5240",
+    "ears": "round",
+    "tail": "puff",
+    "glow": "#8fd65e",
+    "coats": [
+      {"fur": "#4c6a3a", "chest": "#86ae62"},
+      {"fur": "#8a8a3c", "chest": "#c8c77a"},
+      {"fur": "#3f6a5c", "chest": "#7fb3a0"}
+    ]
+  },
+  "gait": "waddle",
+  "temperament": "calm",
+  "taming": {"method": "patience", "needs": 20, "treats": ["glowcap"]},
+  "wild": {"weight": 1.0, "drawn_to_light": true}
+}

@@ -12,7 +12,7 @@ func test_every_species_file_loads_without_problems() -> void:
 		assert_eq(s.problems, [] as Array[String], "%s has no problems" % id)
 		assert_true(Strings.has(s.name_key) and Strings.has(s.default_name_key), "%s has names" % id)
 		assert_true(s.run_speed >= s.walk_speed, "%s runs at least as fast as it walks" % id)
-		assert_true(not s.treats.is_empty(), "%s has a treat" % id)
+		assert_true(not s.treats.is_empty() or s.taming_method != "food", "%s, tamed by food, has a treat" % id)
 		for item in s.treats:
 			assert_true(reg.has_item(item), "%s's treat %s is a real item" % [id, item])
 
@@ -80,6 +80,6 @@ func test_the_brain_and_the_prompt_use_the_species() -> void:
 	var far := b.decide(Vector3.ZERO, [Vector3(20, 0, 0)], 0.1)
 	assert_eq(far.speed, 4.0)
 	assert_eq(InteractPrompt.cat_prompt_text("following", false, "Rex", "", "stick", ["stick"]),
-		Strings.t("ui.interact.treat_pet", {"name": "Rex", "player": ""}))
+		Strings.t("ui.interact.treat_pet", {"name": "Rex", "player": "", "item": "stick"}))
 	assert_eq(InteractPrompt.cat_prompt_text("following", false, "Rex", "", "catnip", ["stick"]),
 		Strings.t("ui.interact.stay_pet", {"name": "Rex", "player": ""}), "not this species' treat")

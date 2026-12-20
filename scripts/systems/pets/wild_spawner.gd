@@ -16,10 +16,15 @@ const SLOTS := 3
 const SLOT_CHANCE := 0.75
 ## No wild creatures this close to the world's origin (players arrive there; Biscuit lives there).
 const SPAWN_CLEAR := 20.0
+## Most creatures in one pack (PetSpecies.pack): the leader at the spot, the rest close by.
+const PACK_MAX := 4
 
 
 ## The spots in region (rx, rz): [{key, pos: Vector3 (standing on the ground), species: String,
-## biome: String, coat_roll: int (picks its coat: coat_roll % the species' coat count)}]. `species_by_biome`: biome -> Array of species IDs living there (see by_biome()).
+## biome: String, coat_roll: int (picks its coat: coat_roll % the species' coat count)}].
+## `species_by_biome`: biome -> the species living there (see by_biome()): species IDs, or
+## {id, weight, pack} to pick some more often than others and have them live in packs. A pack's other
+## members stand a few blocks from the spot, with keys after the SLOTS spot keys (pack_key).
 static func spots_in_region(world_seed: int, rx: int, rz: int, species_by_biome: Dictionary) -> Array:
 	var out: Array = []
 	for slot in SLOTS:
@@ -34,10 +39,39 @@ static func spots_in_region(world_seed: int, rx: int, rz: int, species_by_biome:
 		var kinds: Array = species_by_biome.get(biome, [])
 		if kinds.is_empty():
 			continue
-		var species: String = kinds[(r >> 12) % kinds.size()]
+		var kind := _pick(kinds, TerrainGenerator._unit(TerrainGenerator._hash(world_seed ^ 0x2545f491, rx * SLOTS + slot, rz)))
 		out.append({"key": key_for(rx, rz, slot), "pos": Vector3(x + 0.5, TerrainGenerator.height_at(world_seed, x, z) + 1.05, z + 0.5),
-			"species": species, "biome": biome, "coat_roll": (r >> 4) & 0xffff})
+			"species": kind.id, "biome": biome, "coat_roll": (r >> 4) & 0xffff})
+		for m in range(1, mini(int(kind.pack), PACK_MAX)):
+			var mr := TerrainGenerator._hash(world_seed ^ 0x61c88647, (rx * SLOTS + slot) * PACK_MAX + m, rz)
+			var mx := x + (mr % 5) - 2 + (2 if m % 2 == 1 else -2)
+			var mz := z + ((mr >> 8) % 5) - 2
+			if TerrainGenerator.is_grove(world_seed, mx, mz) != (biome == "grove"):
+				continue
+			out.append({"key": key_for(rx, rz, pack_slot(slot, m)), "pos": Vector3(mx + 0.5, TerrainGenerator.height_at(world_seed, mx, mz) + 1.05, mz + 0.5),
+				"species": kind.id, "biome": biome, "coat_roll": (mr >> 4) & 0xffff})
 	return out
+
+
+## The slot number of member `m` (1..PACK_MAX-1) of the pack at `slot`.
+static func pack_slot(slot: int, m: int) -> int:
+	return SLOTS + slot * PACK_MAX + m
+
+
+## One of `kinds` (IDs or {id, weight, pack}), chosen by `u` (0..1) in proportion to the weights.
+## Returns {id, weight, pack}.
+static func _pick(kinds: Array, u: float) -> Dictionary:
+	var list := kinds.map(func(k: Variant) -> Dictionary:
+		return k if k is Dictionary else {"id": k, "weight": 1.0, "pack": 1})
+	var total := 0.0
+	for k: Dictionary in list:
+		total += float(k.weight)
+	var at := u * total
+	for k: Dictionary in list:
+		at -= float(k.weight)
+		if at < 0.0:
+			return k
+	return list[-1]
 
 
 ## Every spot whose region lies within `radius` blocks (along the ground) of `center`.
@@ -57,7 +91,8 @@ static func spots_near(world_seed: int, center: Vector3, radius: float, species_
 	return out
 
 
-## biome -> sorted species IDs that live there, from `species` (id -> PetSpecies).
+## biome -> [{id, weight, pack}] for the species that live there (sorted by ID), from `species`
+## (id -> PetSpecies).
 static func by_biome(species: Dictionary) -> Dictionary:
 	var out := {}
 	var ids: Array = species.keys()
@@ -66,7 +101,7 @@ static func by_biome(species: Dictionary) -> Dictionary:
 		var s: PetSpecies = species[id]
 		if not out.has(s.home_biome):
 			out[s.home_biome] = []
-		out[s.home_biome].append(id)
+		out[s.home_biome].append({"id": id, "weight": s.wild_weight, "pack": s.pack})
 	return out
 
 
@@ -80,4 +115,4 @@ static func is_valid_key(key: String) -> bool:
 		return false
 	var parts := key.substr(1).split("_")
 	return parts.size() == 3 and parts[0].is_valid_int() and parts[1].is_valid_int() and parts[2].is_valid_int() \
-		and int(parts[2]) >= 0 and int(parts[2]) < SLOTS
+		and int(parts[2]) >= 0 and int(parts[2]) < SLOTS + SLOTS * PACK_MAX
