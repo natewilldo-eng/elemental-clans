@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "john_1_5",
+  "reference": "John 1:5",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "The light shines in the darkness, and the darkness hasn’t overcome it.",
+  "blanks": ["light", "darkness", "overcome"],
+  "extra_words": ["river", "morning", "found", "hidden"]
+}

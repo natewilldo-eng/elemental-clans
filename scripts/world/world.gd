@@ -16,7 +16,7 @@ const SECRETS_PATH := "res://config/secrets.cfg"
 ## Most AI lines the host asks for in one session (cost control); scripted lines after that.
 const AI_LINES_PER_SESSION := 200
 ## What a tool does, shown when it is picked in the hotbar.
-const TOOL_HINTS := {"air": "ui.tool.hint_air", "light": "ui.tool.hint_light"}
+const TOOL_HINTS := {"air": "ui.tool.hint_air", "light": "ui.tool.hint_light", "updraft": "ui.tool.hint_updraft"}
 
 var registry: ItemRegistry
 ## The host's own inventory. Null on clients (the host owns inventories; see EditSync).
@@ -168,6 +168,7 @@ func _start(p_seed: int) -> void:
 	pet_sync.wild_enabled = edit_sync.is_host  # wild creatures live in the world (S3-6)
 	if not save.is_empty():
 		pet_sync.trust = PetTrust.from_dict(save.envelope.get("pet_trust"))  # taming progress (S3-7)
+		memory.load_saved(save.envelope.get("memory"))  # verses remembered (S3-10)
 	pet_sync.setup(building, meadow, terrain, 1 if edit_sync.is_host else 0, saved_pets)
 	elements.setup(building, structures, pet_sync, 1 if edit_sync.is_host else 0)
 	if edit_sync.is_host:
@@ -228,6 +229,7 @@ func _start(p_seed: int) -> void:
 		saver.hour = func() -> float: return day_night.clock.hour
 		saver.day = func() -> int: return day_night.clock.day
 		saver.pet_trust = func() -> Dictionary: return pet_sync.trust.to_dict()
+		saver.memory = memory.to_save
 		saver.saplings = grower.to_save
 		add_child(saver)
 		var panel := SavePanel.new()
@@ -315,6 +317,30 @@ func _setup_local_player() -> void:
 		if hint != "":
 			prompt.show_message(Strings.t(hint)))
 	elements.pushed.connect(func(player: String) -> void: prompt.show_message(Strings.t("ui.tool.pushed", {"player": player})))
+	# The Updraft Charm (S3-10): the host starts and ends each flight; a timer shows what is left.
+	var flight_label := _make_flight_label()
+	elements.updraft_changed.connect(func(peer: int, seconds: float) -> void:
+		if peer != multiplayer.get_unique_id():
+			return
+		var was_on: bool = p.updraft_on
+		p.set_updraft(seconds)
+		if seconds > 0.0:
+			prompt.show_message(Strings.t("ui.tool.updraft_on"))
+		elif was_on:
+			prompt.show_message(Strings.t("ui.tool.updraft_over")))
+	elements.use_refused.connect(func(error: String, seconds: float) -> void:
+		if error == "flying":
+			prompt.show_message(Strings.t("ui.tool.updraft_flying"))
+		elif error == "resting":
+			prompt.show_message(Strings.t("ui.tool.updraft_resting", {"time": clock_text(seconds)})))
+	var flight_timer := Timer.new()
+	flight_timer.wait_time = 0.25
+	flight_timer.autostart = true
+	flight_timer.timeout.connect(func() -> void:
+		flight_label.visible = p.updraft_on
+		if p.updraft_on:
+			flight_label.text = Strings.t("ui.tool.updraft_time", {"time": clock_text(p.updraft_left)}))
+	add_child(flight_timer)
 	structures.inscription_revealed.connect(func(key: String) -> void:
 		if (structures.spots[key].center as Vector3).distance_to(p.global_position) < ElementSync.LIGHT_RANGE + 4.0:
 			prompt.show_message(Strings.t("ui.tool.revealed")))
@@ -325,6 +351,30 @@ func _setup_local_player() -> void:
 	memory.bloomed.connect(func(_key: String, player: String) -> void:
 		if not stone_panel.is_open():
 			prompt.show_message(Strings.t("ui.memory.bloomed", {"player": player})))
+
+
+## "m:ss" for `seconds` (rounded up).
+static func clock_text(seconds: float) -> String:
+	var s := maxi(ceili(seconds), 0)
+	return "%d:%02d" % [s / 60, s % 60]
+
+
+## The updraft timer at the top of the screen (hidden until a flight starts).
+func _make_flight_label() -> Label:
+	var layer := CanvasLayer.new()
+	layer.name = "FlightTimer"
+	var label := Label.new()
+	label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	label.position.y = 18
+	label.add_theme_font_size_override("font_size", 22)
+	label.add_theme_color_override("font_color", Color(0.85, 0.95, 1.0))
+	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+	label.add_theme_constant_override("outline_size", 4)
+	label.visible = false
+	layer.add_child(label)
+	add_child(layer)
+	return label
 
 
 ## Client: a message in the middle of the screen until the host answers.

@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_119_105",
+  "reference": "Psalm 119:105",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "Your word is a lamp to my feet, and a light for my path.",
+  "blanks": ["lamp", "light", "path"],
+  "extra_words": ["candle", "road", "stone", "door"]
+}

@@ -5,7 +5,7 @@ extends RefCounted
 ## "tool" are elemental tools (ElementSync).
 
 ## Kinds of elemental tool an item can be ("tool" in data/items.json).
-const TOOL_KINDS := ["air", "light"]
+const TOOL_KINDS := ["air", "light", "updraft"]
 
 var _items: Dictionary = {}
 
@@ -56,7 +56,7 @@ func block_id(id: String) -> int:
 	return _items[id]["block_id"] if _items.has(id) else -1
 
 
-## The elemental tool an item is ("air" or "light"), or "" for an ordinary item.
+## The elemental tool an item is ("air", "light" or "updraft"), or "" for an ordinary item.
 func tool_kind(id: String) -> String:
 	return _items[id]["tool"] if _items.has(id) else ""
 

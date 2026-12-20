@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_56_3",
+  "reference": "Psalm 56:3",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "When I am afraid, I will put my trust in you.",
+  "blanks": ["afraid", "trust"],
+  "extra_words": ["tired", "hope", "alone", "hand"]
+}

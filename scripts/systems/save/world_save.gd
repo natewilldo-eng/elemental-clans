@@ -16,7 +16,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 8
+const FORMAT_VERSION := 9
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -93,7 +93,12 @@ static func migrate(env: Dictionary) -> Dictionary:
 		if data.get("time") is Dictionary and not (data["time"] as Dictionary).has("day"):
 			data["time"]["day"] = 0
 		data["format_version"] = 8
-	# if v < 9: ...future migration steps go here, in order...
+	if v < 9:
+		# v8 -> v9: which verses each player has remembered at the memory stones (S3-10).
+		if not data.get("memory") is Dictionary:
+			data["memory"] = {}
+		data["format_version"] = 9
+	# if v < 10: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 

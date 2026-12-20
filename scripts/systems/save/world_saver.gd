@@ -3,7 +3,7 @@ extends Node
 ## HOST only. Saves the world with WorldSave every AUTOSAVE_SECONDS, when the game closes or leaves
 ## the world, and whenever save_now() is called (the Save button).
 ##
-## What is saved (WorldSave envelope, format_version 7):
+## What is saved (WorldSave envelope, format_version 9):
 ##   terrain_version the TerrainGenerator.VERSION the world was made with (checked on load)
 ##   world          the host's WorldEditLog (seed, seq and every edit)
 ##   pets           one per pet, not wild creatures (PetSync.to_save): PetStateMachine.to_dict() plus
@@ -20,6 +20,7 @@ extends Node
 ##   time           {hour, day}: the time of day and days gone by (DayNight; day from format 8). Optional: a world without it starts at the
 ##                  usual start hour.
 ##   pet_trust      PetTrust.to_dict(): how far players have got taming wild creatures (format 8)
+##   memory         MemorySync.to_save(): {player ID: [verse IDs remembered]} (format 9)
 ##   saplings       [[x, y, z, seconds_left], ...]: how long each planted sapling still has to grow
 ##                  (SaplingGrower). Optional: saplings not listed start their wait again.
 
@@ -47,6 +48,8 @@ var hour: Callable
 var day: Callable
 ## Returns PetTrust.to_dict() (S3-7), saved as "pet_trust".
 var pet_trust: Callable
+## Returns MemorySync.to_save() (S3-10), saved as "memory".
+var memory: Callable
 ## Callable() -> Array of sapling timers (SaplingGrower.to_save). Optional.
 var saplings: Callable
 
@@ -191,6 +194,8 @@ func save_now() -> Dictionary:
 		extras["time"] = {"hour": hour.call(), "day": day.call() if day.is_valid() else 0}
 	if pet_trust.is_valid():
 		extras["pet_trust"] = pet_trust.call()
+	if memory.is_valid():
+		extras["memory"] = memory.call()
 	if saplings.is_valid():
 		extras["saplings"] = saplings.call()
 	var r := WorldSave.save(path, make_envelope(building.edit_log, inventory,

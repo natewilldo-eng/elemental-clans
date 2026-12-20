@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "genesis_1_1",
+  "reference": "Genesis 1:1",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "In the beginning, God created the heavens and the earth.",
+  "blanks": ["beginning", "created", "earth"],
+  "extra_words": ["middle", "built", "sea", "garden"]
+}

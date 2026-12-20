@@ -58,4 +58,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/util/json_util.gd | Shared JSON helpers (lenient ints, silent parse) |
 | data/items.json, data/recipes.json | Item and recipe definitions (block_id links an item to a WorldEditLog block id) |
 | data/npcs/*.json | NPC personas, knowledge, and 24 fallback lines each |
+| data/verses/*.json | Memory stone verses (WEBBE, public domain): reference, exact text, level, blanks |
+| scripts/systems/memory/{memory_challenge,stone_placer}.gd | A verse and its blanks; where stones stand in the open (pure functions of the seed) |
+| scripts/networking/memory_sync.gd | Memory stones: host checks answers, blooms, first-time charms (saved by player ID) |
 | tests/ | Headless tests; runner is tests/run_tests.gd |

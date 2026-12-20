@@ -6,7 +6,8 @@ extends RefCounted
 ##   the world uses): the top lit brightest, the two sides shaded. Blocks smaller than a cell (the
 ##   lantern, the cat bed) are drawn at their own size.
 ## - Plants (wildflower, sapling) show their picture flat, as they look in the world.
-## - Items that are not blocks (stick, catnip, clover, the elemental tools) have a small drawing each.
+## - Items that are not blocks (stick, catnip, clover, the elemental tools, the charms) have a small
+##   drawing each.
 ##
 ## Pictures are cached: each is drawn once per run.
 ##   ItemIcons.icon_for("planks", registry)  -> Texture2D, or null for an unknown item
@@ -52,6 +53,8 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _fan()
 		"dawn_lens":
 			return _lens()
+		"sprout_charm", "lamp_charm", "star_charm", "updraft_charm":
+			return _charm(item)
 	return _unknown()
 
 
@@ -161,6 +164,37 @@ static func _lens() -> Image:
 	_disc(img, c, 14.0, Color(0.85, 0.66, 0.26))  # golden rim
 	_disc(img, c, 11.5, Color(0.8, 0.9, 1.0, 0.85))  # glass
 	_disc(img, c + Vector2(-4, -4), 3.0, Color(1, 1, 1, 0.95))  # a glint of light
+	return img
+
+
+## A memory stone keepsake: a smooth round stone on a cord, with its sign in the middle.
+static func _charm(item: String) -> Image:
+	var img := _blank()
+	var c := Vector2(24, 28)
+	_line(img, Vector2(15, 6), c + Vector2(-6, -10), 1.2, Color(0.55, 0.4, 0.25))  # the cord
+	_line(img, Vector2(33, 6), c + Vector2(6, -10), 1.2, Color(0.55, 0.4, 0.25))
+	_line(img, Vector2(15, 6), Vector2(33, 6), 1.2, Color(0.55, 0.4, 0.25))
+	_disc(img, c, 14.0, Color(0.42, 0.44, 0.46))  # the stone
+	_disc(img, c, 12.0, Color(0.66, 0.68, 0.66))
+	match item:
+		"sprout_charm":  # two leaves on a stem
+			_line(img, c + Vector2(0, 8), c + Vector2(0, -2), 1.4, Color(0.3, 0.55, 0.25))
+			_disc(img, c + Vector2(-4, -3), 3.8, Color(0.45, 0.75, 0.35))
+			_disc(img, c + Vector2(4, -5), 3.8, Color(0.55, 0.82, 0.4))
+		"lamp_charm":  # a small flame
+			_disc(img, c + Vector2(0, 3), 5.0, Color(0.98, 0.7, 0.25))
+			_line(img, c + Vector2(0, 2), c + Vector2(0, -7), 2.4, Color(0.98, 0.7, 0.25))
+			_disc(img, c + Vector2(0, 3), 2.6, Color(1.0, 0.95, 0.7))
+		"star_charm":  # a four-pointed star
+			_line(img, c + Vector2(0, -9), c + Vector2(0, 9), 1.6, Color(1.0, 0.92, 0.55))
+			_line(img, c + Vector2(-9, 0), c + Vector2(9, 0), 1.6, Color(1.0, 0.92, 0.55))
+			_disc(img, c, 3.2, Color(1.0, 0.97, 0.8))
+		"updraft_charm":  # streaks of wind rising
+			for i in 3:
+				var x := -6.0 + i * 6.0
+				_line(img, c + Vector2(x, 8), c + Vector2(x, -6), 1.4, Color(0.65, 0.85, 1.0))
+				_line(img, c + Vector2(x, -6), c + Vector2(x - 2.5, -3), 1.2, Color(0.65, 0.85, 1.0))
+				_line(img, c + Vector2(x, -6), c + Vector2(x + 2.5, -3), 1.2, Color(0.65, 0.85, 1.0))
 	return img
 
 

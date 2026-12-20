@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "philippians_4_13",
+  "reference": "Philippians 4:13",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "I can do all things through Christ who strengthens me.",
+  "blanks": ["all", "through", "Christ", "strengthens"],
+  "extra_words": ["some", "without", "carries", "helps"]
+}

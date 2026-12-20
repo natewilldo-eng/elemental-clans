@@ -7,6 +7,10 @@ extends CharacterBody3D
 ## every player sees (the synced `gliding` flag spreads a leaf kite overhead). A gust from someone
 ## else's fan nudges the player along (push()).
 ##
+## With an updraft from the Updraft Charm (ElementSync, S3-10), holding the fan and Space lifts the
+## player: they fly. Without Space, or holding something else, they sink slowly. When it ends they
+## drift gently down to the ground (floating_down).
+##
 ## Falls never hurt. A big fall ends in a soft landing: a short stagger (slower for a moment), the
 ## camera dips and recovers, and a puff of dust and a thud that every player sees and hears.
 ##
@@ -33,6 +37,11 @@ const MOUSE_SENSITIVITY := 0.0025
 const GLIDE_FALL_SPEED := 2.5
 const GLIDE_SPEED := 7.0
 const GLIDE_START_SPEED := 4.0
+## Flying on an updraft: rising speed, gentlest sink, speed over the ground, and the highest point.
+const FLY_RISE_SPEED := 5.0
+const FLOAT_FALL_SPEED := 2.0
+const FLY_SPEED := 8.0
+const FLY_CEILING := 160.0
 ## How far below the player to look for ground before gravity is allowed to start.
 const GROUND_PROBE := 64.0
 
@@ -67,6 +76,12 @@ var gliding := false:
 			_kite.visible = v
 ## A gust's push along the ground (m/s); it fades at ElementSync.PUSH_DECAY.
 var push_velocity := Vector3.ZERO
+## True while this player has an updraft (set by the host, via set_updraft()).
+var updraft_on := false
+## Seconds of updraft left, counting down here for the timer (the host decides when it ends).
+var updraft_left := 0.0
+## True after an updraft ends in the air, until the player is on the ground again.
+var floating_down := false
 
 var _fall_speed := 0.0  # downward speed in the last airborne frame
 var _was_on_floor := true
@@ -90,6 +105,30 @@ static func should_glide(on_floor: bool, velocity_y: float, holding_jump: bool, 
 	if on_floor or not holding_jump or not has_glider:
 		return false
 	return velocity_y < -GLIDE_START_SPEED or (already and velocity_y < 0.0)
+
+
+## The upward speed while flying or floating down: rise at FLY_RISE_SPEED holding Space and the
+## fan on an updraft; otherwise never sink faster than FLOAT_FALL_SPEED. Other players: unchanged.
+static func flight_velocity_y(velocity_y: float, holding_jump: bool, has_fan: bool, on_updraft: bool,
+		floating: bool, height: float) -> float:
+	if on_updraft and has_fan and holding_jump:
+		return FLY_RISE_SPEED if height < FLY_CEILING else 0.0
+	if on_updraft or floating:
+		return maxf(velocity_y, -FLOAT_FALL_SPEED)
+	return velocity_y
+
+
+## The host started (`seconds` > 0) or ended (0) this player's updraft. Ending it in the air lets
+## them drift down gently.
+func set_updraft(seconds: float) -> void:
+	if seconds > 0.0:
+		updraft_on = true
+		updraft_left = seconds
+		floating_down = false
+	else:
+		floating_down = updraft_on and not is_on_floor()
+		updraft_on = false
+		updraft_left = 0.0
 
 
 ## Ground speed for the given state.
@@ -205,9 +244,21 @@ func _physics_process(delta: float) -> void:
 	var speed := move_speed(sprinting, stagger > 0.0)
 	var glide := should_glide(is_on_floor(), velocity.y, not typing and Input.is_action_pressed("jump"),
 		can_glide.is_valid() and can_glide.call(), gliding)
+	updraft_left = maxf(updraft_left - delta, 0.0)
+	if floating_down and is_on_floor():
+		floating_down = false
+	var flying := updraft_on or floating_down
+	if flying:
+		glide = not is_on_floor() or velocity.y > 0.0  # the kite shows while in the air
 	if glide != gliding:
 		gliding = glide
-	if gliding:
+	if flying:
+		var held: bool = can_glide.is_valid() and can_glide.call()
+		velocity.y = flight_velocity_y(velocity.y, not typing and Input.is_action_pressed("jump"), held,
+			updraft_on, floating_down, global_position.y)
+		if not is_on_floor():
+			speed = FLY_SPEED
+	elif gliding:
 		velocity.y = maxf(velocity.y, -GLIDE_FALL_SPEED)
 		speed = GLIDE_SPEED
 	velocity.x = dir.x * speed + push_velocity.x

@@ -32,6 +32,10 @@
     "catnip":        {"name": "Catnip",        "max_stack": 64},
     "clover":        {"name": "Clover",        "max_stack": 64},
     "breeze_fan":    {"name": "Breeze Fan",    "max_stack": 1, "tool": "air"},
-    "dawn_lens":     {"name": "Dawn Lens",     "max_stack": 1, "tool": "light"}
+    "dawn_lens":     {"name": "Dawn Lens",     "max_stack": 1, "tool": "light"},
+    "sprout_charm":  {"name": "Sprout Charm",  "max_stack": 64},
+    "lamp_charm":    {"name": "Lamp Charm",    "max_stack": 64},
+    "star_charm":    {"name": "Star Charm",    "max_stack": 64},
+    "updraft_charm": {"name": "Updraft Charm", "max_stack": 1, "tool": "updraft"}
   }
 }

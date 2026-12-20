@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "1_corinthians_13_4_7",
+  "reference": "1 Corinthians 13:4–7",
+  "translation": "WEBBE",
+  "level": 3,
+  "text": "Love is patient and is kind. Love doesn’t envy. Love doesn’t brag, is not proud, doesn’t behave itself inappropriately, doesn’t seek its own way, is not provoked, takes no account of evil; doesn’t rejoice in unrighteousness, but rejoices with the truth; bears all things, believes all things, hopes all things, and endures all things.",
+  "blanks": ["patient", "kind", "envy", "proud", "provoked", "truth", "bears", "hopes", "endures"],
+  "extra_words": ["angry", "quick", "boast", "lies", "gives"]
+}

@@ -1,23 +1,26 @@
 class_name MemorySync
 extends Node3D
-## Memory stones (S2-8): "memory_stone" markers in data/structures/*.json, each with a challenge from
-## data/memory_challenges/. Read the stone, then pick its missing words; get them right and flowers
-## bloom around it for everyone. Entirely optional: no reward is needed and nothing is lost for
-## skipping or getting it wrong, and each player can hide every stone (GameSettings).
+## Memory stones (S2-8, S3-10): the "memory_stone" markers in data/structures/*.json (each names a
+## verse) and the small stones in the meadow and the grove (StonePlacer), each with a Bible verse from
+## data/verses/ (MemoryChallenge). Read the stone, then pick its missing words; get them right and
+## flowers bloom around it for everyone. The first time a player remembers a verse they get its
+## charm, a keepsake (saved by player ID). Entirely optional: nothing is lost for skipping or getting
+## it wrong, and each player can hide every stone (GameSettings).
 ##
 ##   C -> H   req_memory_answer(key, words)    host checks the player is near and the words
-##   H -> C   memory_result(key, error, right) to the player who asked
+##   H -> C   memory_result(key, error, right, charm) to the player who asked (charm: the item given, or "")
 ##   H -> all memory_bloom(key, player)        sparkles at the stone (the flowers come as edits)
 ##
 ## The flowers are ordinary world edits made by the host (BuildingController.world_edit), so they
 ## are saved, sent to late joiners, and can be picked like any other flower. Keys are
-## "<structure id>/<marker id>", e.g. "watchtower/stone".
+## "<structure id>/<marker id>", e.g. "watchtower/stone", or "s<rx>_<rz>" for a stone in the open.
 
 ## The local player opened stone `key` (InteractPrompt -> MemoryPanel).
 signal stone_opened(key: String)
-## The answer to this player's try: `error` "" (then `correct` says if the words were right) or
-## one of unknown | too_far | too_fast | no_player | malformed.
-signal answer_finished(key: String, error: String, correct: bool)
+## The answer to this player's try: `error` "" (then `correct` says if the words were right, and
+## `charm` names the keepsake they got for the first time, or "") or one of unknown | too_far |
+## too_fast | no_player | malformed.
+signal answer_finished(key: String, error: String, correct: bool, charm: String)
 ## On every peer: someone remembered stone `key`'s words.
 signal bloomed(key: String, player: String)
 
@@ -27,6 +30,10 @@ const TRY_COOLDOWN_MSEC := 1500
 ## Flowers grow on free grass within this many blocks of the stone, at most BLOOM_MAX each time.
 const BLOOM_RADIUS := 4
 const BLOOM_MAX := 10
+## Stones further than this from the camera are not drawn.
+const DRAW_DISTANCE := 96.0
+## Most players whose remembered verses are kept (a family world never gets near this).
+const MAX_PLAYERS_SAVED := 256
 
 var building: BuildingController
 var is_host := true
@@ -38,30 +45,70 @@ var transport: Callable
 var spots: Dictionary = {}
 ## False when this player hides the stones: they are not drawn and cannot be used.
 var stones_visible := true
+## HOST. Which verses each player has remembered: player ID -> [verse IDs] (saved; see to_save()).
+var remembered: Dictionary = {}
+## HOST. Callable(peer) -> String: that player's ID (tests). Otherwise MultiplayerManager.players.
+var player_id_for: Callable
 
 var _nodes: Dictionary = {}  # key -> Node3D
 var _last_try: Dictionary = {}  # peer -> msec
 
 
-## Finds the memory stones of the world made from `world_seed`. Stones whose challenge is missing
-## are left out. `host_mode`: 1 host, 0 client, -1 decide from the multiplayer peer.
+## Finds the memory stones of the world made from `world_seed`: the structures' stones and the ones
+## in the open. Stones whose verse is missing are left out. `host_mode`: 1 host, 0 client, -1 decide from the multiplayer peer.
 func setup(world_seed: int, p_building: BuildingController, host_mode: int = -1, show_stones: bool = true) -> void:
 	building = p_building
 	is_host = multiplayer.is_server() if host_mode < 0 else host_mode == 1
 	for p: StructurePlacer.Placement in StructurePlacer.placements(world_seed):
 		for m: Dictionary in p.structure.markers_of("memory_stone"):
-			var challenge := MemoryChallenge.load_id(str(m.get("challenge", "")))
+			var challenge := MemoryChallenge.load_id(str(m.get("verse", "")))
 			if challenge == null:
-				push_warning("MemorySync: %s/%s has no usable challenge" % [p.id, m.get("id", "")])
+				push_warning("MemorySync: %s/%s has no usable verse" % [p.id, m.get("id", "")])
 				continue
-			var key := "%s/%s" % [p.id, str(m.get("id", ""))]
-			var cell := p.to_world(m.pos)
-			spots[key] = {"key": key, "type": "memory_stone", "challenge": challenge, "cell": cell,
-				"center": Vector3(cell) + Vector3(0.5, 0.6, 0.5)}
-			var node := _make_stone(cell)
-			_nodes[key] = node
-			add_child(node)
+			_add_spot("%s/%s" % [p.id, str(m.get("id", ""))], p.to_world(m.pos), challenge)
+	var verses := MemoryChallenge.all()
+	for s: Dictionary in StonePlacer.stones(world_seed, verses.size()):
+		_add_spot(s.key, s.cell, verses[s.verse_index])
 	set_stones_visible(show_stones)
+
+
+## Every stone that reads verse `verse_id` (keys).
+func stones_with(verse_id: String) -> Array:
+	var out: Array = []
+	for key: String in spots:
+		if (spots[key].challenge as MemoryChallenge).id == verse_id:
+			out.append(key)
+	return out
+
+
+## HOST. True if player `pid` has remembered verse `verse_id` before.
+func has_remembered(pid: String, verse_id: String) -> bool:
+	return (remembered.get(pid, []) as Array).has(verse_id)
+
+
+## HOST. What to save: {player ID: [verse IDs]}.
+func to_save() -> Dictionary:
+	return remembered.duplicate(true)
+
+
+## HOST. Restores to_save() output, skipping anything malformed or unknown.
+func load_saved(d: Variant) -> void:
+	remembered = {}
+	if not d is Dictionary:
+		return
+	var known := {}
+	for c: MemoryChallenge in MemoryChallenge.all():
+		known[c.id] = true
+	for pid: Variant in d:
+		if remembered.size() >= MAX_PLAYERS_SAVED:
+			break
+		if not pid is String or pid == "" or not d[pid] is Array:
+			continue
+		var list: Array = []
+		for v: Variant in d[pid]:
+			if v is String and known.has(v) and not list.has(v):
+				list.append(v)
+		remembered[pid] = list
 
 
 ## Shows or hides every stone for this player.
@@ -101,15 +148,16 @@ func open_stone(key: String) -> void:
 func request_answer(key: String, words: Array) -> void:
 	if is_host:
 		var r := handle_answer(BuildingController.LOCAL_PLAYER_ID, key, words)
-		answer_finished.emit(key, str(r.error), bool(r.correct))
+		answer_finished.emit(key, str(r.error), bool(r.correct), str(r.charm))
 	else:
 		_send(1, &"req_memory_answer", [key, words])
 
 
-## HOST. Checks `sender`'s `words` for stone `key`. Right words make flowers bloom around it.
-## Returns {ok, error, correct, flowers (how many grew)}.
+## HOST. Checks `sender`'s `words` for stone `key`. Right words make flowers bloom around it, and
+## the first time this player remembers the verse they get its charm. Returns {ok, error, correct,
+## flowers (how many grew), charm (the item given, or "")}.
 func handle_answer(sender: int, key: Variant, words: Variant, now_msec: int = -1) -> Dictionary:
-	var out := {"ok": false, "error": "", "correct": false, "flowers": 0}
+	var out := {"ok": false, "error": "", "correct": false, "flowers": 0, "charm": ""}
 	if not key is String or not words is Array or (words as Array).size() > 32:
 		out.error = "malformed"
 		return out
@@ -133,6 +181,7 @@ func handle_answer(sender: int, key: Variant, words: Variant, now_msec: int = -1
 	out.correct = (spot.challenge as MemoryChallenge).check(words)
 	if out.correct:
 		out.flowers = bloom(key)
+		out.charm = _give_charm(sender, spot.challenge)
 		var who := _player_name(sender)
 		bloomed.emit(key, who)
 		for id in _clients():
@@ -187,13 +236,13 @@ func req_memory_answer(key: Variant, words: Variant) -> void:
 	if mm == null or not mm.players.has(sender):
 		return
 	var r := handle_answer(sender, key, words)
-	_send(sender, &"memory_result", [str(key), str(r.error), bool(r.correct)])
+	_send(sender, &"memory_result", [str(key), str(r.error), bool(r.correct), str(r.charm)])
 
 
 ## H -> C.
 @rpc("authority", "call_remote", "reliable")
-func memory_result(key: String, error: String, correct: bool) -> void:
-	answer_finished.emit(key, error, correct)
+func memory_result(key: String, error: String, correct: bool, charm: String) -> void:
+	answer_finished.emit(key, error, correct, charm)
 
 
 ## H -> all clients.
@@ -206,6 +255,41 @@ func memory_bloom(key: String, player: String) -> void:
 
 func _ready() -> void:
 	bloomed.connect(func(key: String, _p: String) -> void: _sparkle(key))
+
+
+## HOST. The first time `sender` remembers `c`, they get its charm (if it fits in their bag: if not,
+## they can have it next time). Returns the item given, or "".
+func _give_charm(sender: int, c: MemoryChallenge) -> String:
+	var pid := _player_id(sender)
+	var item := c.charm_item()
+	if pid == "" or item == "" or has_remembered(pid, c.id) or building == null:
+		return ""
+	var inv: Inventory = building.inventories.get(sender)
+	if inv == null or not inv.can_add(item, 1):
+		return ""
+	inv.add(item, 1)
+	if not remembered.has(pid):
+		remembered[pid] = []
+	(remembered[pid] as Array).append(c.id)
+	return item
+
+
+func _player_id(peer: int) -> String:
+	if player_id_for.is_valid():
+		return str(player_id_for.call(peer))
+	var mm := get_node_or_null("/root/MultiplayerManager")
+	if mm != null and mm.players.has(peer):
+		return str(mm.players[peer].get("id", ""))
+	return ""
+
+
+## Adds stone `key` at `cell` reading `challenge`, and draws it.
+func _add_spot(key: String, cell: Vector3i, challenge: MemoryChallenge) -> void:
+	spots[key] = {"key": key, "type": "memory_stone", "challenge": challenge, "cell": cell,
+		"center": Vector3(cell) + Vector3(0.5, 0.6, 0.5)}
+	var node := _make_stone(cell)
+	_nodes[key] = node
+	add_child(node)
 
 
 func _player_name(id: int) -> String:
@@ -310,6 +394,7 @@ func _make_stone(cell: Vector3i) -> Node3D:
 
 static func _box(size: Vector3, mat: Material) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
+	m.visibility_range_end = DRAW_DISTANCE
 	var mesh := BoxMesh.new()
 	mesh.size = size
 	mesh.material = mat

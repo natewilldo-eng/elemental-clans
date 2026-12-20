@@ -226,6 +226,15 @@ works exactly as before when it is off.
 with the PIN; a set task needs the parent's approval and grants its reward once per approval; off by default; tests cover the timer and the
 PIN check. (Requested 2026-12-20.)
 
+### S3-16: Water and sand (placement to be decided)
+Lakes and a river with sandy shores, as a new terrain feature: water you can see and wade through,
+sand to dig, and glass smelted from sand (glass today comes only from the starter kit). This changes
+TerrainGenerator, so it bumps TerrainGenerator.VERSION and regenerates the golden values in
+tests/test_terrain.gd; existing worlds keep their old terrain.
+**Done when:** new worlds have lakes or a river with sand around them; sand can be dug and smelted
+into glass; old worlds load unchanged; terrain tests pass at the new version. (Requested 2026-12-20;
+it could also wait for Spike 4.)
+
 ## Open questions
 - **Translation:** decided 2026-12-20: the **World English Bible, British Edition** (WEBBE, public
   domain), chosen for "the LORD" over the WEB's "Yahweh". NIV and NLT were

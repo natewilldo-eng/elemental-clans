@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "ephesians_4_32",
+  "reference": "Ephesians 4:32",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "And be kind to one another, tender hearted, forgiving each other, just as God also in Christ forgave you.",
+  "blanks": ["kind", "tender", "forgiving", "forgave"],
+  "extra_words": ["patient", "gentle", "helping", "loved"]
+}

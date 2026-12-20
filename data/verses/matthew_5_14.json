@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "matthew_5_14",
+  "reference": "Matthew 5:14",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "You are the light of the world. A city located on a hill can’t be hidden.",
+  "blanks": ["light", "hill", "hidden"],
+  "extra_words": ["salt", "river", "lost", "tower"]
+}

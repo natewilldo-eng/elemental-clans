@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "matthew_5_16",
+  "reference": "Matthew 5:16",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "Even so, let your light shine before men, that they may see your good works and glorify your Father who is in heaven.",
+  "blanks": ["light", "shine", "good", "glorify", "heaven"],
+  "extra_words": ["lamp", "hide", "quiet", "praise", "earth"]
+}

@@ -326,7 +326,7 @@ func test_http_transport_against_local_mock_server() -> void:
 func test_no_third_party_ip_words_in_any_content() -> void:
 	# NPC files are checked above; this covers every other player-facing data file.
 	var files: Array[String] = ["res://data/strings.json", "res://data/items.json", "res://data/recipes.json"]
-	for dir_path: String in ["res://data/pets", "res://data/structures", "res://data/memory_challenges"]:
+	for dir_path: String in ["res://data/pets", "res://data/structures", "res://data/verses"]:
 		var dir := DirAccess.open(dir_path)
 		assert_true(dir != null, "%s exists" % dir_path)
 		if dir == null:

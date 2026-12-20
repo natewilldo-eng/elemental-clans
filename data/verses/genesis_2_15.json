@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "genesis_2_15",
+  "reference": "Genesis 2:15",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "The LORD God took the man, and put him into the garden of Eden to cultivate and keep it.",
+  "blanks": ["LORD", "garden", "cultivate", "keep"],
+  "extra_words": ["forest", "build", "plant", "leave"]
+}
