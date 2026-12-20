@@ -21,8 +21,8 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	BIRCH_SIDE, BIRCH_TOP, BIRCH_LEAVES, PINE_SIDE, PINE_NEEDLES, ELDER_SIDE, ELDER_TOP, ELDER_LEAVES,
 	MOSS_TOP, MOSS_SIDE, FERN, GLOWCAP, BIRCH_SAPLING, PINE_SAPLING, ELDER_SAPLING,
 	# Spike 3
-	BED_TOP, BED_SIDE, BED_HEAD_TOP }
-const TILE_COUNT := 36
+	BED_TOP, BED_SIDE, BED_HEAD_TOP, SUNRISE_LANTERN }
+const TILE_COUNT := 37
 
 static var _atlas: ImageTexture
 
@@ -90,6 +90,8 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_stone_bricks(img, rng)
 		Tile.LANTERN:
 			_lantern(img, rng)
+		Tile.SUNRISE_LANTERN:
+			_sunrise_lantern(img, rng)
 		Tile.CAT_BED_SIDE:
 			_wicker(img, rng)
 		Tile.CAT_BED_TOP:
@@ -426,6 +428,24 @@ static func _lantern(img: Image, rng: RandomNumberGenerator) -> void:
 			else:
 				var d := Vector2(x - 15.5, y - 15.5).length() / 16.0  # brightest in the middle
 				img.set_pixel(x, y, Color(1.0, 0.86, 0.5).lerp(Color(0.95, 0.6, 0.25), d))
+
+
+## The Sunrise Lantern (S3-15): pale gold frame, rose-to-gold glass, a small sun in the middle.
+static func _sunrise_lantern(img: Image, rng: RandomNumberGenerator) -> void:
+	var frame := Color(0.83, 0.68, 0.36)
+	for y in range(TILE):
+		for x in range(TILE):
+			var edge := x < 3 or x >= TILE - 3 or y < 3 or y >= TILE - 3
+			if edge:
+				img.set_pixel(x, y, frame.lightened(rng.randf_range(0.0, 0.1)))
+				continue
+			var d := Vector2(x - 15.5, y - 15.5).length()
+			var glass := Color(1.0, 0.55, 0.55).lerp(Color(1.0, 0.82, 0.45), y / float(TILE))  # dawn sky
+			if d < 5.0:
+				glass = Color(1.0, 0.96, 0.75)  # the sun
+			elif d < 9.0 and (x + y) % 4 == 0:
+				glass = Color(1.0, 0.9, 0.6)  # its rays
+			img.set_pixel(x, y, glass)
 
 
 ## Woven wicker: alternating over-under strands.

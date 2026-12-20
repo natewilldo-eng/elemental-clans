@@ -29,6 +29,7 @@ var spawner: PlayerSpawner
 var edit_sync: EditSync
 ## Crafting requests and answers (the host does every craft).
 var craft_sync: CraftSync
+var reward_sync: RewardSync
 ## Host only: grows planted saplings into trees.
 var grower: SaplingGrower
 ## Notes and chests in structures (the watchtower).
@@ -78,6 +79,9 @@ func _ready() -> void:
 	craft_sync.name = "CraftSync"
 	craft_sync.player_for = edit_sync.player_for
 	add_child(craft_sync)
+	reward_sync = RewardSync.new()
+	reward_sync.name = "RewardSync"
+	add_child(reward_sync)
 	structures = StructureSync.new()
 	structures.name = "StructureSync"
 	structures.player_for = edit_sync.player_for
@@ -163,6 +167,7 @@ func _start(p_seed: int) -> void:
 	if edit_sync.is_host:
 		_start_terrain()
 	craft_sync.attach(building, Crafter.load_file(registry), 1 if edit_sync.is_host else 0)
+	reward_sync.attach(building, 1 if edit_sync.is_host else 0)
 	structures.setup(world_seed, building, 1 if edit_sync.is_host else 0)
 	memory.setup(world_seed, building, 1 if edit_sync.is_host else 0, GameSettings.get_bool(GameSettings.SHOW_MEMORY_STONES))
 	if not save.is_empty():
@@ -381,6 +386,17 @@ func _setup_local_player() -> void:
 	memory.bloomed.connect(func(_key: String, player: String) -> void:
 		if not stone_panel.is_open():
 			prompt.show_message(Strings.t("ui.memory.bloomed", {"player": player})))
+	# Break time (S3-15): optional, set by a parent in the main menu. Off: this does nothing.
+	var break_screen := BreakScreen.new()
+	break_screen.name = "BreakScreen"
+	break_screen.setup(BreakTime.load_saved(), reward_sync, func() -> void:
+		if saver != null:
+			saver.save_now())
+	break_screen.showing_changed.connect(func(on: bool) -> void: p.held_still = on)
+	break_screen.reward_arrived.connect(func() -> void: prompt.show_message(Strings.t("ui.break.reward")))
+	break_screen.reward_problem.connect(prompt.show_message)
+	add_child(break_screen)
+	p.held_still = break_screen.is_showing()
 
 
 ## "m:ss" for `seconds` (rounded up).

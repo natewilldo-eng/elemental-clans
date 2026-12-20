@@ -52,6 +52,8 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | H -> all | `air_gust` | origin, forward | Streaks of wind, drawn everywhere (unreliable: only an effect). |
 | H -> all | `light_shone` | origin | The Dawn Lens. Every peer makes carvings within 8 blocks of `origin` glow for 90 s (StructureSync.reveal_near). |
 | sync | `Player.gliding` | bool | Set by the gliding player's own peer, copied to everyone by the player's MultiplayerSynchronizer: a kite shows over gliding players. |
+| C -> H | `req_reward` | (none) | RewardSync (S3-15): a parent approved a real-world task on this player's computer. The host adds one Sunrise Lantern to that player's pack, at most 3 per player ID per day (the PIN is checked on the player's computer, which the host cannot see). |
+| H -> C | `reward_result` | error | "" when it arrived, else no_space, too_many or no_player. |
 
 ## Join sequence (late join)
 0. Client loads the world scene while connecting (before `welcome`), so its PlayerSpawner exists when

@@ -254,7 +254,7 @@ func setup(p_building: BuildingController, p_spawn_home: Vector3, terrain: Voxel
 		for key in building.edit_log.chunk_keys():
 			var edits: Dictionary = building.edit_log.chunk_edits(key)
 			for pos: Vector3i in edits:
-				if int(edits[pos]) == BlockLibrary.LANTERN:
+				if int(edits[pos]) in [BlockLibrary.LANTERN, BlockLibrary.SUNRISE_LANTERN]:
 					_lanterns[pos] = true
 		building.edit_applied.connect(_on_edit)
 		var mm := get_node_or_null("/root/MultiplayerManager")
@@ -1313,7 +1313,7 @@ func _send_state(peer: int, p: Pet) -> void:
 
 func _on_edit(delta: Dictionary) -> void:
 	var pos := Vector3i(int(delta.x), int(delta.y), int(delta.z))
-	if int(delta.id) == BlockLibrary.LANTERN:
+	if int(delta.id) in [BlockLibrary.LANTERN, BlockLibrary.SUNRISE_LANTERN]:
 		_lanterns[pos] = true
 	else:
 		_lanterns.erase(pos)

@@ -22,6 +22,8 @@ const ELDER_SAPLING := 26
 ## at night (SleepSync).
 const BED := 27
 const BED_HEAD := 28
+## A rose-gold lantern earned only when a parent approves a real-world task (S3-15; RewardSync).
+const SUNRISE_LANTERN := 29
 ## Sapling block -> the tree kind it grows into (SaplingGrower).
 const SAPLING_KINDS := {SAPLING: "oak", BIRCH_SAPLING: "birch", PINE_SAPLING: "pine", ELDER_SAPLING: "elder"}
 
@@ -56,6 +58,7 @@ const COLORS := {
 	ELDER_SAPLING: Color(0.2, 0.42, 0.22),
 	BED: Color(0.55, 0.62, 0.78),
 	BED_HEAD: Color(0.85, 0.83, 0.78),
+	SUNRISE_LANTERN: Color(0.98, 0.62, 0.55),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -70,6 +73,7 @@ const SMALL := {
 	CAT_BED: AABB(Vector3(0.06, 0.0, 0.06), Vector3(0.88, 0.3, 0.88)),
 	BED: AABB(Vector3(0.0, 0.0, 0.0), Vector3(1.0, 0.5, 1.0)),
 	BED_HEAD: AABB(Vector3(0.0, 0.0, 0.0), Vector3(1.0, 0.5, 1.0)),
+	SUNRISE_LANTERN: AABB(Vector3(0.28, 0.0, 0.28), Vector3(0.44, 0.62, 0.44)),
 }
 ## Blocks a plant can be placed on.
 const SOIL := [TerrainGenerator.GRASS, TerrainGenerator.DIRT, TerrainGenerator.MOSS]
@@ -276,6 +280,11 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.SAPLING)
 		STONE_BRICKS:
 			return all.call(BlockTextures.Tile.STONE_BRICKS)
+		SUNRISE_LANTERN:
+			var s: Array[int] = all.call(BlockTextures.Tile.SUNRISE_LANTERN)
+			s[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.BIRCH_TOP  # a pale wooden cap
+			s[VoxelBlockyModel.SIDE_NEGATIVE_Y] = BlockTextures.Tile.BIRCH_TOP
+			return s
 		LANTERN:
 			var n: Array[int] = all.call(BlockTextures.Tile.LANTERN)
 			n[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.LOG_TOP  # a dark wooden cap

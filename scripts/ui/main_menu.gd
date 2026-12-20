@@ -93,10 +93,31 @@ func _build() -> void:
 	stones.toggled.connect(func(on: bool) -> void: GameSettings.set_value(GameSettings.SHOW_MEMORY_STONES, on))
 	box.add_child(stones)
 
+	# Break time (S3-15): optional, set by a parent with a PIN.
+	var parent_button := Button.new()
+	parent_button.text = Strings.t("ui.parent.button")
+	parent_button.pressed.connect(open_parent_settings)
+	box.add_child(parent_button)
+
 	var quit_button := Button.new()
 	quit_button.text = Strings.t("ui.quit")
 	quit_button.pressed.connect(func() -> void: get_tree().quit())
 	box.add_child(quit_button)
+
+
+## Opens the parent settings over the menu (S3-15).
+func open_parent_settings() -> void:
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.6)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(shade)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(center)
+	var panel := ParentPanel.new()
+	panel.name = "ParentPanel"
+	center.add_child(panel)
+	panel.closed.connect(shade.queue_free)
 
 
 func _field(parent: Node, label_key: String, value: String) -> LineEdit:

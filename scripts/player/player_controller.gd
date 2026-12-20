@@ -94,6 +94,8 @@ var tap_sprint := false
 var _last_forward_press := -100000
 ## True while lying in a bed (lie_down() / stand_up()).
 var sleeping := false
+## True while the break screen is up (S3-15): no walking, jumping or looking about.
+var held_still := false
 
 ## The player pressed a movement key or jump while in bed: they want to get up.
 signal wants_to_get_up
@@ -272,7 +274,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	# Typing in a text field (e.g. the debug console) must not walk or jump.
-	var typing := get_viewport().gui_get_focus_owner() != null
+	var typing := held_still or get_viewport().gui_get_focus_owner() != null
 	if sleeping:
 		velocity = Vector3.ZERO
 		head.position.y = move_toward(head.position.y, _head_height - 1.1, delta * 3.0)
