@@ -88,6 +88,16 @@ const WELCOME_DISTANCE := 16.0
 const WELCOME_AFTER := 4.0
 ## Night creatures that love light gather by a lantern this near their home.
 const LURE_RANGE := 14.0
+## S3-14: cats curl up in cat beds. A free bed this near (blocks) when it has nothing to do: told to
+## stay, or its person standing still (within STILL_MOVE) for STILL_SECONDS. It gets up when its person
+## is further than BED_LEAVE_DISTANCE from the bed (unless told to stay), or calls it; after a call it
+## does not look for a bed again for BED_CALLED_WAIT seconds.
+const BED_REACH := 6.0
+const BED_LEAVE_DISTANCE := 6.0
+const STILL_SECONDS := 3.0
+const STILL_MOVE := 0.6
+const BED_LOOK_SECONDS := 0.5
+const BED_CALLED_WAIT := 20.0
 
 
 ## One pet. On clients `brain` is null and the rest is what the host last sent.
@@ -121,6 +131,11 @@ class Pet:
 	var waiting := false
 	## HOST. Seconds since its owner came back (it greets them after WELCOME_AFTER).
 	var back_for := 0.0
+	## HOST. S3-14: the cat bed block it has chosen (Vector3i), or null; and its person keeping still.
+	var bed: Variant = null
+	var still_from: Variant = null
+	var still_for := 0.0
+	var bed_look_left := 0.0
 
 	func is_owned() -> bool:
 		return owner_id != "" or owner_name != ""
@@ -149,6 +164,8 @@ var trust := PetTrust.new()
 var day_now: Callable
 ## HOST. Pet ID -> {to: peer, from: peer, owner_id}: pets offered to another player, not yet answered.
 var offers: Dictionary = {}
+## HOST. S3-14: cat bed block (Vector3i) -> the ID of the pet lying in it (one pet per bed).
+var bed_claims: Dictionary = {}
 ## Callable() -> String: the item the local player holds ("" for nothing), and Callable() -> Node3D:
 ## the local player's body. Used to tell the host when this player waits patiently (req_pet_calm).
 var local_hand: Callable
@@ -292,6 +309,7 @@ func _physics_process(delta: float) -> void:
 			p.back_for += delta
 			if p.back_for >= WELCOME_AFTER:  # their world has had time to load
 				_welcome_back(p, leader_peer, leader_body)
+		_bed_step(p, leader_body, delta)
 		var order := p.brain.decide(p.body.global_position, players, delta,
 			leader_body.global_position if leader_body != null else null)
 		p.body.move_step(order, delta)
@@ -541,6 +559,8 @@ func handle_interact(sender: int, item: String = "", id: String = "") -> String:
 	if item != "":
 		return "no_item"
 	var what := p.brain.interact()
+	if what == "follow":
+		leave_bed(p, true)
 	if what != "":
 		p.leader_id = sender  # it follows whoever looked after it last
 	_sync_state(p)
@@ -714,12 +734,14 @@ func handle_command(sender: int, id: String, command: String, arg: String = "") 
 			p.brain.sitting = command == "stay"
 			if command == "follow":
 				p.leader_id = sender
+				leave_bed(p, true)  # called: it gets up
 			_sync_state(p)
 			_event_to(sender, p, command)
 			return command
 		"home":
 			if p.brain.machine.state == PetStateMachine.State.LOST:
 				return "away"  # it is coming home by itself
+			leave_bed(p)
 			p.body.global_position = p.brain.home
 			p.body.velocity = Vector3.ZERO
 			p.brain.sitting = p.brain.machine.state == PetStateMachine.State.FOLLOWING
@@ -867,6 +889,79 @@ func _process(delta: float) -> void:
 func _trust_id(peer: int) -> String:
 	var pid := _player_id(peer)
 	return pid if pid != "" else "name:" + _player_name(peer)
+
+
+## HOST. S3-14, each step for pet `p` (its person: `leader_body`, or null): a cat with nothing to do
+## picks a free cat bed near by; it gets up when its person walks off, when it is not well, or when
+## the bed is broken. (Being called is leave_bed, from the command.)
+func _bed_step(p: Pet, leader_body: Node3D, delta: float) -> void:
+	if p.wild or not p.species.sleeps_in_beds:
+		return
+	var leader: Variant = leader_body.global_position if leader_body != null else null
+	if leader is Vector3:
+		if p.still_from is Vector3 and (leader as Vector3).distance_to(p.still_from) <= STILL_MOVE:
+			p.still_for += delta
+		else:
+			p.still_from = leader
+			p.still_for = 0.0
+	var well := p.brain.machine.state == PetStateMachine.State.FOLLOWING
+	if p.bed is Vector3i:
+		var walked_off := not p.brain.sitting and (not leader is Vector3 or _flat(leader, bed_spot(p.bed)) > BED_LEAVE_DISTANCE)
+		if not well or walked_off or building.block_at(p.bed) != BlockLibrary.CAT_BED:
+			leave_bed(p)
+		return
+	p.bed_look_left -= delta
+	if not well or p.bed_look_left > 0.0:
+		return
+	if not (p.brain.sitting or (leader is Vector3 and p.still_for >= STILL_SECONDS)):
+		return
+	p.bed_look_left = BED_LOOK_SECONDS
+	var cell: Variant = free_bed_near(p.body.global_position, null if p.brain.sitting else leader)
+	if cell is Vector3i:
+		p.bed = cell
+		bed_claims[cell] = p.id
+		p.brain.bed_spot = bed_spot(cell)
+
+
+## HOST. Pet `p` gets out of its bed (if it is in one). `called`: its person called it, so it does not
+## look for a bed again for BED_CALLED_WAIT seconds.
+func leave_bed(p: Pet, called: bool = false) -> void:
+	if p.bed is Vector3i and bed_claims.get(p.bed) == p.id:
+		bed_claims.erase(p.bed)
+	p.bed = null
+	if p.brain != null:
+		p.brain.bed_spot = null
+	p.still_for = 0.0
+	if called:
+		p.bed_look_left = BED_CALLED_WAIT
+
+
+## HOST. The nearest cat bed within BED_REACH of `from` that no pet has chosen, or null. With
+## `person` (a position), only beds within BED_LEAVE_DISTANCE of them, so the cat would stay in it.
+func free_bed_near(from: Vector3, person: Variant = null) -> Variant:
+	var best: Variant = null
+	var best_d := INF
+	var c := Vector3i(from.floor())
+	var r := int(ceil(BED_REACH))
+	for x in range(c.x - r, c.x + r + 1):
+		for z in range(c.z - r, c.z + r + 1):
+			for y in range(c.y - 3, c.y + 4):
+				var cell := Vector3i(x, y, z)
+				if building.edit_log.get_block(cell) != BlockLibrary.CAT_BED or bed_claims.has(cell):
+					continue
+				var spot := bed_spot(cell)
+				var d := from.distance_to(spot)
+				if d > BED_REACH or d >= best_d:
+					continue
+				if person is Vector3 and _flat(person, spot) > BED_LEAVE_DISTANCE - 1.0:
+					continue
+				best = cell
+				best_d = d
+	return best
+
+
+static func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
 ## HOST. Where pets go home: the bed nearest the spawn meadow, on top of it. (A newly placed bed

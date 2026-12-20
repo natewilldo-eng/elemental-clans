@@ -19,7 +19,7 @@ var host_mode := true
 var species: PetSpecies = PetSpecies.new()
 ## Which of its species' coats it wears (PetSpecies.coat).
 var coat := 0
-## "walk", "idle", "sit", "lie" or "away" (see PetBrain.decide).
+## "walk", "idle", "sit", "lie", "curl" (asleep in a cat bed) or "away" (see PetBrain.decide).
 var pose := "idle"
 
 var _voxel_tool: VoxelTool
@@ -86,6 +86,10 @@ func move_step(order: Dictionary, delta: float) -> void:
 		velocity = Vector3.ZERO
 		_air_top = global_position.y
 		spirit_glow()
+	if order.get("place") is Vector3:
+		global_position = order.place  # hopping into its bed
+		velocity = Vector3.ZERO
+		_air_top = global_position.y
 	if pose == "away" or not _ground_ready():
 		velocity = Vector3.ZERO
 		return
@@ -244,7 +248,7 @@ func _animate(delta: float) -> void:
 		if species.gait == "hop":
 			phase = 0.0 if i < 2 else 0.6  # front pair, then back pair, together
 		var leg := _legs[i]
-		leg.visible = pose != "lie"
+		leg.visible = pose != "lie" and pose != "curl"
 		leg.position = _leg_rest[i]
 		leg.scale = Vector3.ONE
 		leg.rotation.x = sin(_anim + phase) * 0.6 if walking else 0.0
@@ -257,7 +261,11 @@ func _animate(delta: float) -> void:
 			leg.position = Vector3(_leg_rest[i].x * 1.4, leg_len * 0.3, _leg_rest[i].z * 0.6)
 			leg.rotation.x = 1.45
 	var tail_at: Vector3 = b.tail_at
-	if sitting:
+	if pose == "curl":
+		# Curled up: the tail wrapped round its front, nearly still.
+		_tail.position = Vector3(0.14, 0.04, tail_at.z * 0.5)
+		_tail.rotation = Vector3(0.0, 2.4, sin(_anim * 0.2) * 0.03)
+	elif sitting:
 		# Tail: flat on the ground, curled round beside it towards its front paws.
 		_tail.position = Vector3(0.12, 0.02, tail_at.z * 0.8)
 		_tail.rotation = Vector3(0.7, 2.75, sin(_anim * 0.3) * 0.05)
@@ -269,6 +277,7 @@ func _animate(delta: float) -> void:
 		_tail.rotation = Vector3(0, 0, sin(_anim * (1.4 if species.temperament == "playful" else 0.5)) * wag)
 	var head_at: Vector3 = b.head_at
 	_visual.rotation.z = 0.0
+	_head.rotation.y = 0.0
 	match pose:
 		"sit":
 			_visual.position.y = 0.0
@@ -278,6 +287,11 @@ func _animate(delta: float) -> void:
 			_visual.position.y = -(leg_len - 0.03) * species.size
 			_body.rotation.x = 0.0
 			_head.position = head_at + Vector3(0, -0.06, 0)
+		"curl":
+			_visual.position.y = -(leg_len - 0.03) * species.size
+			_body.rotation.x = 0.0
+			_head.position = head_at + Vector3(0.06, -0.1, -0.02)  # tucked down onto its paws
+			_head.rotation.y = 0.5
 		_:
 			_body.rotation.x = 0.0
 			_head.position = head_at

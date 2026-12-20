@@ -48,6 +48,8 @@ var glow_color := Color("#a6e07a")
 var wild_weight := 1.0
 var pack := 1
 var drawn_to_light := false
+## S3-14: curls up in a free cat bed near by when it has nothing to do ("sleeps_in_beds": true).
+var sleeps_in_beds := false
 ## Tamed: "beside" (stays near you) or "ahead" (trots on ahead and checks back).
 var follow_style := "beside"
 var taming_method := "food"
@@ -134,6 +136,7 @@ static func from_dict(raw: Variant, expected_id: String = "") -> PetSpecies:
 	if wild.has("pack"):
 		s.pack = int(s._number(wild, "pack", 1.0, 1.0, WildSpawner.PACK_MAX))
 	s.drawn_to_light = wild.get("drawn_to_light") == true
+	s.sleeps_in_beds = d.get("sleeps_in_beds") == true
 	var taming: Dictionary = d.get("taming") if d.get("taming") is Dictionary else {}
 	s.taming_method = s._choice(taming, "method", TAMING, s.taming_method)
 	s.taming_needs = NEEDS[s.taming_method]

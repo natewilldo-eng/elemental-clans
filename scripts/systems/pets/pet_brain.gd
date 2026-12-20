@@ -45,6 +45,9 @@ const CHECK_BACK_FOR := 2.5
 const FETCH_REACH := 0.8
 const FETCH_DROP := 2.0
 const FETCH_GIVE_UP := 15.0
+## Beds: within this many blocks it hops the last bit in; walking longer than BED_WALK_FOR it hops anyway.
+const BED_HOP := 1.3
+const BED_WALK_FOR := 8.0
 
 ## Emitted when something a player should hear about happens: "injured", "lost", "spirit_return",
 ## "recovering" (healed enough to get up), "recovered" (following again).
@@ -55,6 +58,8 @@ var machine: PetStateMachine
 var home := Vector3.ZERO
 ## Told to stay.
 var sitting := false
+## S3-14: where it lies in the cat bed it has chosen (PetSync picks it and lets it go), or null.
+var bed_spot: Variant = null
 ## "beside" (keeps near the player it follows) or "ahead" (trots on ahead of them and checks back
 ## now and then: a dog). PetSpecies.follow_style.
 var follow_style := "beside"
@@ -81,6 +86,7 @@ var _rng := RandomNumberGenerator.new()
 var _fetch_to: Variant = null  # where the stick landed (wild fetch), or null
 var _fetch_back := false  # got the stick, bringing it back
 var _fetch_for := 0.0
+var _bed_walk_for := 0.0
 
 
 func _init(p_machine: PetStateMachine = null) -> void:
@@ -102,6 +108,7 @@ func _init(p_machine: PetStateMachine = null) -> void:
 ##   target    where to walk (Vector3), or null to stand still
 ##   speed     walking speed (blocks per second)
 ##   teleport  a position to appear at now (coming home, or catching up), or null
+##   place     (beds only) a position to hop to now, without the spirit glow; absent otherwise
 func decide(pos: Vector3, players: Array, dt: float, leader: Variant = null) -> Dictionary:
 	machine.tick(dt)
 	var out := {"pose": "idle", "target": null, "speed": 0.0, "teleport": null}
@@ -116,6 +123,9 @@ func decide(pos: Vector3, players: Array, dt: float, leader: Variant = null) -> 
 			out.pose = "lie"
 			_reset_follow()
 			return out
+	if bed_spot is Vector3:
+		return _decide_bed(pos, dt, out)
+	_bed_walk_for = 0.0
 	if sitting:
 		out.pose = "sit"
 		_reset_follow()
@@ -155,6 +165,23 @@ func decide(pos: Vector3, players: Array, dt: float, leader: Variant = null) -> 
 	out.pose = "walk"
 	out.target = target
 	out.speed = run_speed if d > RUN_DISTANCE else walk_speed
+	return out
+
+
+## Going to its bed (bed_spot) and curling up there: walks over, then hops in ("curl" pose).
+func _decide_bed(pos: Vector3, dt: float, out: Dictionary) -> Dictionary:
+	_reset_follow()
+	var spot: Vector3 = bed_spot
+	var d := _flat_distance(pos, spot)
+	if d <= BED_HOP or _bed_walk_for >= BED_WALK_FOR:
+		out.pose = "curl"
+		if d > 0.15 or absf(pos.y - spot.y) > 0.4:
+			out.place = spot
+		return out
+	_bed_walk_for += dt
+	out.pose = "walk"
+	out.target = spot
+	out.speed = walk_speed
 	return out
 
 
