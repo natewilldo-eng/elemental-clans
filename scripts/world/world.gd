@@ -235,6 +235,7 @@ func _setup_local_player() -> void:
 	var prompt := InteractPrompt.new()
 	prompt.name = "InteractPrompt"
 	prompt.setup(structures, p.get_node("Head/Camera3D"), terrain, pet_sync)
+	prompt.held_item = interactor.selected_item
 	add_child(prompt)
 
 

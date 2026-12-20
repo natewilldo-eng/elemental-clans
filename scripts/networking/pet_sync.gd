@@ -4,12 +4,18 @@ extends Node
 ## PetCat moves, and the result is sent out. Clients only draw it and ask to interact.
 ##
 ##   H -> C   pet_pose(pos, yaw, pose, speed)  POSE_HZ times a second (unreliable: the next one fixes a loss)
-##   H -> C   pet_state(state, sitting)        whenever it changes, and to a player who joins
-##   H -> all pet_event(kind)                  something to tell players ("lost", "spirit_return", ...)
-##   C -> H   req_pet_interact()               E on the cat; the host checks the player is close
+##   H -> C   pet_state(state, sitting, owner) whenever it changes, and to a player who joins
+##   H -> all pet_event(kind, player)          something to tell players ("lost", "claimed", ...);
+##                                            `player` names who did it, or ""
+##   C -> H   req_pet_interact(item)           E on the cat, holding `item` ("" or a TREATS item); the
+##                                            host checks the player is close and has the item
+##
+## Claiming: give the cat a treat (catnip) and it becomes that player's cat. It follows its owner
+## whenever they are in the world, and remembers them in the save (by player name).
 ##
 ## Home: the cat bed placed most recently (data: block BlockLibrary.CAT_BED), else the spawn meadow.
-## Saved with the world (WorldSaver `pets`): the state machine's dictionary plus pos and sitting.
+## Saved with the world (WorldSaver `pets`): the state machine's dictionary plus pos, sitting and
+## owner.
 ## The world adds this node (named "PetSync") from its first frame and calls setup() later.
 
 ## Emitted on every peer with player-facing text (already translated) about the cat.
@@ -18,6 +24,10 @@ signal message(text: String)
 const POSE_HZ := 10.0
 const INTERACT_REACH := 4.0
 const HOST_REACH_SLACK := 1.5
+## Items that claim the cat when given to it (one is used up).
+const TREATS := ["catnip"]
+## Longest owner name kept from a save.
+const MAX_OWNER_NAME := 32
 
 var cat: PetCat
 ## HOST: the cat's mind. Null on clients.
@@ -36,12 +46,14 @@ var transport: Callable
 var spawn_home := Vector3.ZERO
 ## Where a brand-new cat appears, from spawn_home (the world puts it in view of new players).
 var new_cat_offset := Vector3(1.5, 0.5, 1.5)
-## HOST. The peer the cat follows: the host at first, then whoever last pressed E on it. If that
-## player is not in the world, it follows the nearest one.
+## HOST. Who the cat follows when its owner is not in the world (or it has none): the host at first,
+## then whoever last pressed E on it. If that player has gone too, it follows the nearest one.
 var leader_id := BuildingController.LOCAL_PLAYER_ID
 ## Replicated: the state machine's state name and whether it was told to stay (clients read these).
 var state := "following"
 var sitting := false
+## Replicated: the name of the player whose cat it is, or "" (nobody's yet).
+var owner_name := ""
 
 var _pose_left := 0.0
 var _pending: Array = []  # [method, args] that arrived before setup()
@@ -62,6 +74,7 @@ func setup(p_building: BuildingController, p_spawn_home: Vector3, terrain: Voxel
 		var machine: PetStateMachine = saved.get("machine") if saved.get("machine") is PetStateMachine else PetStateMachine.new()
 		brain = PetBrain.new(machine)
 		brain.sitting = bool(saved.get("sitting", false))
+		owner_name = str(saved.get("owner", "")).left(MAX_OWNER_NAME)
 		brain.home = find_home()
 		brain.event.connect(_on_brain_event)
 		cat.landed.connect(func(h: float) -> void: brain.on_landed(h))
@@ -82,7 +95,7 @@ func _physics_process(delta: float) -> void:
 	if not is_host or brain == null:
 		return
 	var players: Array = player_positions.call() if player_positions.is_valid() else []
-	var leader_body: Node3D = player_for.call(leader_id) if player_for.is_valid() else null
+	var leader_body: Node3D = player_for.call(leader_peer()) if player_for.is_valid() else null
 	var order := brain.decide(cat.global_position, players, delta,
 		leader_body.global_position if leader_body != null else null)
 	cat.move_step(order, delta)
@@ -109,17 +122,31 @@ func spot_in_view(from: Vector3, forward: Vector3, blocked: Callable = Callable(
 	return {"type": "cat", "key": "cat", "distance": d}
 
 
-## The local player pressed E on the cat.
-func request_interact() -> void:
+## The local player pressed E on the cat, holding `held_item` (the selected hotbar item; a treat in
+## TREATS is given to the cat, anything else is ignored).
+func request_interact(held_item: String = "") -> void:
+	var item := held_item if held_item in TREATS else ""
 	if is_host:
-		handle_interact(BuildingController.LOCAL_PLAYER_ID)
+		handle_interact(BuildingController.LOCAL_PLAYER_ID, item)
 	else:
-		_send(1, &"req_pet_interact", [])
+		_send(1, &"req_pet_interact", [item])
 
 
-## HOST. `sender` pressed E on the cat. Returns what happened ("stay", "follow", "comfort") or an
-## error: "too_far", "away", "no_player".
-func handle_interact(sender: int) -> String:
+## HOST. The peer the cat follows now: its owner if they are in the world, else leader_id.
+func leader_peer() -> int:
+	if owner_name != "":
+		var mm := get_node_or_null("/root/MultiplayerManager")
+		if mm != null:
+			for id: int in mm.players:
+				if str(mm.players[id].get("name", "")) == owner_name:
+					return id
+	return leader_id
+
+
+## HOST. `sender` pressed E on the cat, holding `item` ("" or a TREATS item). Returns what happened
+## ("stay", "follow", "comfort", "claimed", "treat" (already theirs)) or an error: "too_far",
+## "away", "no_player", "no_item".
+func handle_interact(sender: int, item: String = "") -> String:
 	var body: Node3D = player_for.call(sender) if player_for.is_valid() else null
 	if body == null or brain == null:
 		return "no_player"
@@ -127,13 +154,31 @@ func handle_interact(sender: int) -> String:
 		return "away"
 	if (body.global_position + Vector3(0, 1, 0)).distance_to(cat.global_position) > INTERACT_REACH + HOST_REACH_SLACK:
 		return "too_far"
+	if item != "":
+		return _give_treat(sender, item)
 	var what := brain.interact()
 	if what != "":
 		leader_id = sender  # it follows whoever looked after it last
 	_sync_state()
 	if what != "":
-		_event_all(what)
+		_event_all(what, _player_name(sender))
 	return what if what != "" else "away"
+
+
+## HOST. `sender` gives the cat a treat: it is used up, the cat is comforted, and it becomes
+## theirs ("claimed"), or was already ("treat").
+func _give_treat(sender: int, item: String) -> String:
+	var inv: Inventory = building.inventories.get(sender)
+	if not item in TREATS or inv == null or not inv.remove(item, 1):
+		return "no_item"
+	var who := _player_name(sender)
+	var what := "treat" if who == owner_name else "claimed"
+	owner_name = who
+	leader_id = sender
+	brain.machine.heal(PetBrain.COMFORT_HEAL)
+	_sync_state(true)
+	_event_all(what, who)
+	return what
 
 
 ## HOST. The cat's home: the bed nearest the spawn meadow, on top of it. (A newly placed bed becomes
@@ -157,7 +202,7 @@ static func bed_spot(pos: Vector3i) -> Vector3:
 	return Vector3(pos) + Vector3(0.5, 0.3, 0.5)
 
 
-## HOST. What the save keeps: [the state machine's dictionary + pos + sitting].
+## HOST. What the save keeps: [the state machine's dictionary + pos + sitting + owner].
 func to_save() -> Array:
 	if brain == null:
 		return []
@@ -165,6 +210,7 @@ func to_save() -> Array:
 	var p := cat.global_position
 	d["pos"] = [p.x, p.y, p.z]
 	d["sitting"] = brain.sitting
+	d["owner"] = owner_name
 	return [d]
 
 
@@ -180,35 +226,36 @@ func pet_pose(pos: Vector3, yaw: float, pose: String, speed: float) -> void:
 
 ## H -> C.
 @rpc("authority", "call_remote", "reliable")
-func pet_state(p_state: String, p_sitting: bool) -> void:
+func pet_state(p_state: String, p_sitting: bool, p_owner: String) -> void:
 	if cat == null:
-		_pending.append([&"pet_state", [p_state, p_sitting]])
+		_pending.append([&"pet_state", [p_state, p_sitting, p_owner]])
 		return
 	state = p_state
 	sitting = p_sitting
+	owner_name = p_owner
 
 
 ## H -> all clients.
 @rpc("authority", "call_remote", "reliable")
-func pet_event(kind: String) -> void:
-	message.emit(event_text(kind, pet_name if pet_name != "" else Strings.t("pet.default_name")))
+func pet_event(kind: String, player: String) -> void:
+	message.emit(event_text(kind, pet_name if pet_name != "" else Strings.t("pet.default_name"), player))
 
 
 ## C -> H.
 @rpc("any_peer", "call_remote", "reliable")
-func req_pet_interact() -> void:
+func req_pet_interact(item: Variant) -> void:
 	if not is_host:
 		return
 	var sender := multiplayer.get_remote_sender_id()
 	var mm := get_node_or_null("/root/MultiplayerManager")
 	if mm != null and mm.players.has(sender):
-		handle_interact(sender)
+		handle_interact(sender, str(item) if item is String else "")
 
 
-## Text for a PetBrain event or interaction, or "" for none.
-static func event_text(kind: String, p_name: String) -> String:
+## Text for a PetBrain event or interaction, or "" for none. `player`: who did it (for "claimed").
+static func event_text(kind: String, p_name: String, player: String = "") -> String:
 	var key: String = EVENT_KEYS.get(kind, "")
-	return Strings.t(key, {"name": p_name}) if key != "" else ""
+	return Strings.t(key, {"name": p_name, "player": player}) if key != "" else ""
 
 
 const EVENT_KEYS := {
@@ -220,6 +267,8 @@ const EVENT_KEYS := {
 	"stay": "pet.stay",
 	"follow": "pet.follow",
 	"comfort": "pet.comfort",
+	"claimed": "pet.claimed",
+	"treat": "pet.treat",
 }
 
 
@@ -230,16 +279,16 @@ func _on_brain_event(kind: String) -> void:
 	_event_all(kind)
 
 
-func _event_all(kind: String) -> void:
+func _event_all(kind: String, player: String = "") -> void:
 	for id in _clients():
-		_send(id, &"pet_event", [kind])
-	message.emit(event_text(kind, pet_name))
+		_send(id, &"pet_event", [kind, player])
+	message.emit(event_text(kind, pet_name, player))
 
 
-## HOST. Sends the state to every client if it changed.
-func _sync_state() -> void:
+## HOST. Sends the state to every client if it changed (or `force`).
+func _sync_state(force: bool = false) -> void:
 	var s := brain.state_name()
-	if s == state and brain.sitting == sitting:
+	if s == state and brain.sitting == sitting and not force:
 		return
 	state = s
 	sitting = brain.sitting
@@ -248,7 +297,7 @@ func _sync_state() -> void:
 
 
 func _send_state(id: int) -> void:
-	_send(id, &"pet_state", [state, sitting])
+	_send(id, &"pet_state", [state, sitting, owner_name])
 	if cat != null:
 		_send(id, &"pet_pose", [cat.global_position, cat.rotation.y, cat.pose, 0.0])
 
@@ -259,6 +308,14 @@ func _on_edit(delta: Dictionary) -> void:
 		brain.home = bed_spot(pos)  # the newest bed is home
 	elif brain.home == bed_spot(pos):
 		brain.home = find_home()  # its bed is gone: the next one, or the meadow
+
+
+## A player's name as MultiplayerManager knows it, or "" (in tests: none).
+func _player_name(id: int) -> String:
+	var mm := get_node_or_null("/root/MultiplayerManager")
+	if mm != null and mm.players.has(id):
+		return str(mm.players[id].get("name", "")).left(MAX_OWNER_NAME)
+	return ""
 
 
 func _clients() -> Array:

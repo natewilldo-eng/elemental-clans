@@ -7,7 +7,8 @@ extends Node
 ##   terrain_version the TerrainGenerator.VERSION the world was made with (checked on load)
 ##   world          the host's WorldEditLog (seed, seq and every edit)
 ##   pets           [the cat]: PetStateMachine.to_dict() plus "pos" [x, y, z] and "sitting" (both
-##                  optional: a pet without them starts beside the spawn, not sitting)
+##                  optional: a pet without them starts beside the spawn, not sitting), and "owner"
+##                  (the name of the player who claimed it; optional, "" = nobody's)
 ##   structures     {opened_chests: [...]}: chests already emptied (from `opened_chests`)
 ##   host_inventory the host's own Inventory.to_dict() (carries its own format_version). Optional:
 ##                  saves without it load with the starter kit, so older saves stay valid.
@@ -52,13 +53,15 @@ static func make_envelope(log: WorldEditLog, host_inventory: Inventory, chests: 
 
 
 ## The world's cat from a loaded envelope, caught up on the time the game was closed:
-## {machine: PetStateMachine, pos: Vector3 (if saved), sitting: bool, was_lost: bool}, or {} if none.
+## {machine: PetStateMachine, pos: Vector3 (if saved), sitting: bool, was_lost: bool, owner: String},
+## or {} if none.
 static func pet_from(envelope: Dictionary, now_unix: float) -> Dictionary:
 	var machines := WorldSave.restore_pets(envelope, now_unix)
 	if machines.is_empty():
 		return {}
 	var d: Dictionary = (envelope.pets as Array).filter(func(p: Variant) -> bool: return p is Dictionary)[0]
-	var out := {"machine": machines[0], "sitting": d.get("sitting") == true, "was_lost": d.get("state") == "lost"}
+	var out := {"machine": machines[0], "sitting": d.get("sitting") == true, "was_lost": d.get("state") == "lost",
+		"owner": d.get("owner") if d.get("owner") is String else ""}
 	var p: Variant = d.get("pos")
 	if p is Array and (p as Array).size() == 3 and (p as Array).all(func(v: Variant) -> bool: return v is float or v is int):
 		var v := Vector3(float(p[0]), float(p[1]), float(p[2]))

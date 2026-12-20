@@ -33,7 +33,8 @@ func test_block_ids_are_unique_and_valid() -> void:
 func test_every_recipe_output_is_reachable() -> void:
 	# Order-independent: an item is obtainable if it is a raw material, or some recipe makes it from
 	# obtainable inputs. Catches dead-end content (e.g. a recipe whose input nothing produces).
-	var obtainable := {"log": true, "stone": true, "sand": true, "leaves": true, "dirt": true}
+	# Raw materials: what the terrain grows or holds (wildflowers grow in the meadow).
+	var obtainable := {"log": true, "stone": true, "sand": true, "leaves": true, "dirt": true, "wildflower": true}
 	var changed := true
 	while changed:
 		changed = false

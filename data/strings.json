@@ -88,9 +88,13 @@
     "pet.stay": "{name} sits down to wait for you.",
     "pet.follow": "{name} trots along after you.",
     "pet.comfort": "{name} purrs and leans against you.",
+    "pet.claimed": "{name} rolls in the catnip, purring. {name} is {player}'s cat now.",
+    "pet.treat": "{name} rolls happily in the catnip.",
     "ui.interact.stay_pet": "E: ask {name} to stay",
     "ui.interact.call_pet": "E: call {name} along",
     "ui.interact.comfort_pet": "E: comfort {name}",
+    "ui.interact.treat_pet": "E: give {name} catnip",
+    "ui.interact.owned_pet": "{player}'s cat",
     "debug.pet": "{name} is {state}, {distance} blocks from you.",
     "debug.pet_usage": "Use /pet, or (host) /pet hurt, /pet lose or /pet home."
   }

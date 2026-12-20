@@ -33,9 +33,9 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | H -> all | `chest_opened` | key | The chest is empty now (once per world, saved). |
 | H -> C | `chest_state` | keys | Every emptied chest, sent when a player joins. |
 | H -> C | `pet_pose` | pos, yaw, pose, speed | PetSync, 10 times a second (unreliable). pose: walk, idle, sit, lie or away (lost: not drawn). The host moves the cat; clients only draw it. |
-| H -> C | `pet_state` | state, sitting | When it changes, and to a player who joins (with a pose). |
-| H -> all | `pet_event` | kind | injured, lost, spirit_return, recovering, recovered, stay, follow or comfort: each peer shows the message from data/strings.json. |
-| C -> H | `req_pet_interact` | (none) | E on the cat. The host checks the player is within 5.5 blocks, then asks it to stay or come along, or comforts it (heals) when hurt. |
+| H -> C | `pet_state` | state, sitting, owner | When it changes, and to a player who joins (with a pose). owner: the name of the player whose cat it is, or "". |
+| H -> all | `pet_event` | kind, player | injured, lost, spirit_return, recovering, recovered, stay, follow, comfort, claimed or treat: each peer shows the message from data/strings.json. player: who did it, or "". |
+| C -> H | `req_pet_interact` | item | E on the cat. The host checks the player is within 5.5 blocks. item "" asks it to stay or come along, or comforts it (heals) when hurt. item "catnip" (the selected hotbar item) is taken from the sender's inventory, comforts the cat and makes it the sender's: it follows its owner whenever they are in the world. A sender without one gets nothing. |
 
 ## Join sequence (late join)
 0. Client loads the world scene while connecting (before `welcome`), so its PlayerSpawner exists when

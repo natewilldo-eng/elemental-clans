@@ -10,12 +10,13 @@
     "log":           {"name": "Log",           "max_stack": 64, "block_id": 6},
     "leaves":        {"name": "Leaves",        "max_stack": 64, "block_id": 7, "bonus_drop": {"item": "sapling", "chance": 0.25}},
     "sand":          {"name": "Sand",          "max_stack": 64, "block_id": 8},
-    "wildflower":    {"name": "Wildflower",    "max_stack": 64, "block_id": 9},
+    "wildflower":    {"name": "Wildflower",    "max_stack": 64, "block_id": 9, "bonus_drop": {"item": "catnip", "chance": 0.3}},
     "workbench":     {"name": "Workbench",     "max_stack": 4,  "block_id": 10},
     "sapling":       {"name": "Sapling",       "max_stack": 64, "block_id": 11},
     "stone_bricks":  {"name": "Stone Bricks",  "max_stack": 64, "block_id": 12},
     "lantern":       {"name": "Lantern",       "max_stack": 16, "block_id": 13},
     "cat_bed":       {"name": "Cat Bed",       "max_stack": 4,  "block_id": 14},
-    "stick":         {"name": "Stick",         "max_stack": 64}
+    "stick":         {"name": "Stick",         "max_stack": 64},
+    "catnip":        {"name": "Catnip",        "max_stack": 64}
   }
 }

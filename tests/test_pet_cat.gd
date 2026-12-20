@@ -213,8 +213,8 @@ func test_host_checks_who_may_touch_the_cat() -> void:
 	assert_eq(s.handle_interact(2), "stay")
 	assert_eq(s.leader_id, 2, "it follows whoever looked after it last")
 	assert_true(s.sitting)
-	assert_true(h.sent.has([2, &"pet_state", ["following", true]]), "players learn it is sitting")
-	assert_true(h.sent.has([2, &"pet_event", ["stay"]]))
+	assert_true(h.sent.has([2, &"pet_state", ["following", true, ""]]), "players learn it is sitting")
+	assert_true(h.sent.has([2, &"pet_event", ["stay", "Guest"]]))
 	assert_eq(messages, [Strings.t("pet.stay", {"name": "Biscuit"})])
 	s.brain.machine.mark_lost()
 	s.cat.visible = false
@@ -274,10 +274,11 @@ func test_clients_draw_what_the_host_sends() -> void:
 	var c := _controller()
 	var s := PetSync.new()
 	host.add_child(s)
-	s.pet_state("injured", false)  # arrives before the world started
+	s.pet_state("injured", false, "Guest")  # arrives before the world started
 	s.setup(c, HOME, null, 0)
 	assert_eq(s.brain, null, "clients have no brain")
 	assert_eq(s.state, "injured", "applied once set up")
+	assert_eq(s.owner_name, "Guest")
 	s.pet_pose(Vector3(3, 30, 3), 1.0, "lie", 0.0)
 	assert_eq(s.cat.global_position, Vector3(3, 30, 3), "first sight: straight there")
 	assert_eq(s.cat.pose, "lie")
@@ -285,7 +286,7 @@ func test_clients_draw_what_the_host_sends() -> void:
 	assert_false(s.cat.visible, "a lost cat is not drawn")
 	var messages: Array = []
 	s.message.connect(func(t: String) -> void: messages.append(t))
-	s.pet_event("spirit_return")
+	s.pet_event("spirit_return", "")
 	assert_eq(messages, [Strings.t("pet.spirit_return", {"name": "Biscuit"})])
 	assert_eq(InteractPrompt.cat_prompt_text("injured", false, "Biscuit"), Strings.t("ui.interact.comfort_pet", {"name": "Biscuit"}))
 	assert_eq(InteractPrompt.cat_prompt_text("following", true, "Biscuit"), Strings.t("ui.interact.call_pet", {"name": "Biscuit"}))
@@ -322,3 +323,58 @@ func test_cat_hops_up_a_one_block_step() -> void:
 	cat.free()
 	step.free()
 	floor_box.free()
+
+
+# --- Claiming ---------------------------------------------------------------------------------
+
+func test_catnip_claims_the_cat() -> void:
+	var h := _host_pet(Vector3(0, 30, 0))
+	var s: PetSync = h.s
+	h.body.global_position = s.cat.global_position + Vector3(1, -0.5, 0)
+	var guest := Inventory.new(h.c.registry)
+	h.c.inventories[2] = guest
+	assert_eq(s.handle_interact(2, "catnip"), "no_item", "no catnip, no claim")
+	assert_eq(s.owner_name, "")
+	guest.add("catnip", 2)
+	s.brain.machine.apply_damage(5.0)
+	assert_eq(s.handle_interact(2, "catnip"), "claimed")
+	assert_eq(s.owner_name, "Guest")
+	assert_eq(guest.count("catnip"), 1, "one is used up")
+	assert_near(s.brain.machine.health, s.brain.machine.max_health - 5.0 + PetBrain.COMFORT_HEAL, 0.01, "and it is comforted")
+	assert_true(h.sent.has([2, &"pet_state", ["following", false, "Guest"]]), "everyone learns whose cat it is")
+	assert_true(h.sent.has([2, &"pet_event", ["claimed", "Guest"]]))
+	assert_eq(s.handle_interact(2, "catnip"), "treat", "already theirs")
+	assert_eq(guest.count("catnip"), 0)
+	assert_eq(s.handle_interact(2, "stick"), "no_item", "only treats")
+	# It follows its owner, even after someone else asked it to come along.
+	s.leader_id = 7
+	assert_eq(s.leader_peer(), 2)
+	h.mm.players.erase(2)
+	assert_eq(s.leader_peer(), 7, "owner away: whoever looked after it last")
+	h.mm.players[2] = {"name": "Guest"}
+	_free_host_pet(h)
+
+
+func test_owner_is_saved() -> void:
+	var h := _host_pet(Vector3(0, 30, 0))
+	h.s.owner_name = "Guest"
+	var env := WorldSaver.make_envelope(h.c.edit_log, null, [], h.s.to_save())
+	_free_host_pet(h)
+	var pet := WorldSaver.pet_from(WorldSave.migrate(JSON.parse_string(JSON.stringify(env))).envelope, float(env.saved_unix))
+	assert_eq(pet.owner, "Guest")
+	var h2 := _host_pet(Vector3(0, 30, 0), pet)
+	assert_eq(h2.s.owner_name, "Guest", "still their cat after Continue")
+	_free_host_pet(h2)
+	assert_eq(WorldSaver.pet_from({"pets": [{"owner": 5}]}, 0.0).owner, "", "junk owner ignored")
+
+
+func test_catnip_comes_from_wildflowers() -> void:
+	var reg := ItemRegistry.load_file()
+	assert_eq(reg.bonus_drop("wildflower").get("item"), "catnip", "picking flowers sometimes gives catnip")
+	var crafter := Crafter.load_file(reg)
+	assert_eq(crafter.recipes["catnip"].inputs, {"wildflower": 2})
+	assert_eq(crafter.recipes["catnip"].station, "hand")
+	assert_eq(InteractPrompt.cat_prompt_text("following", false, "Biscuit", "Guest", "catnip"),
+		Strings.t("ui.interact.treat_pet", {"name": "Biscuit"}) + "\n" + Strings.t("ui.interact.owned_pet", {"player": "Guest"}))
+	assert_eq(InteractPrompt.cat_prompt_text("following", false, "Biscuit", "", "dirt"),
+		Strings.t("ui.interact.stay_pet", {"name": "Biscuit"}), "only a treat changes what E does")

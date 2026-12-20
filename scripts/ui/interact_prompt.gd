@@ -9,6 +9,8 @@ const MESSAGE_SECONDS := 5.0
 
 var _sync: StructureSync
 var _pet: PetSync
+## Callable() -> String: the item in the selected hotbar slot (a treat is given to the cat). Optional.
+var held_item: Callable
 var _camera: Camera3D
 var _voxel_tool: VoxelTool
 var _prompt: Label
@@ -82,7 +84,7 @@ func _process(delta: float) -> void:
 		_target = _sync.spot_in_view(eye, forward, _blocked)
 	_prompt.visible = not _target.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if _prompt.visible:
-		_prompt.text = cat_prompt_text(_pet.state, _pet.sitting, _pet.pet_name) if _target.type == "cat" \
+		_prompt.text = cat_prompt_text(_pet.state, _pet.sitting, _pet.pet_name, _pet.owner_name, _holding()) if _target.type == "cat" \
 			else prompt_text(_target, _sync.opened.has(_target.key))
 
 
@@ -93,11 +95,22 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 	return Strings.t("ui.interact.chest_empty") if is_open else Strings.t("ui.interact.open_chest")
 
 
-## What the prompt says when looking at the cat, by its state.
-static func cat_prompt_text(state: String, sitting: bool, pet_name: String) -> String:
-	if state == "injured" or state == "recovering":
-		return Strings.t("ui.interact.comfort_pet", {"name": pet_name})
-	return Strings.t("ui.interact.call_pet" if sitting else "ui.interact.stay_pet", {"name": pet_name})
+## What the prompt says when looking at the cat: what E does (give it the treat being held, comfort
+## it, or ask it to stay or come), and whose cat it is (`owner`, "" for nobody's).
+static func cat_prompt_text(state: String, sitting: bool, pet_name: String, owner: String = "", treat: String = "") -> String:
+	var params := {"name": pet_name, "player": owner}
+	var action: String
+	if treat in PetSync.TREATS:
+		action = Strings.t("ui.interact.treat_pet", params)
+	elif state == "injured" or state == "recovering":
+		action = Strings.t("ui.interact.comfort_pet", params)
+	else:
+		action = Strings.t("ui.interact.call_pet" if sitting else "ui.interact.stay_pet", params)
+	return action + "\n" + Strings.t("ui.interact.owned_pet", params) if owner != "" else action
+
+
+func _holding() -> String:
+	return str(held_item.call()) if held_item.is_valid() else ""
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -114,7 +127,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Reads the note or opens the chest in `spot`.
 func interact(spot: Dictionary) -> void:
 	if spot.type == "cat":
-		_pet.request_interact()
+		_pet.request_interact(_holding())
 	elif spot.type == "note":
 		_note_title.text = Strings.t(str(spot.marker.get("title", "")))
 		_note_text.text = Strings.t(str(spot.marker.get("text", "")))
