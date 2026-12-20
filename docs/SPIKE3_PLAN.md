@@ -1,0 +1,170 @@
+# Spike 3: Wild Companions (draft)
+
+Built from `docs/GAME_DESIGN.md` and the goal set after Spike 2: **many wild pets, each living in its
+own biome, that players can tame. Plenty for everyone, not one per player.** Each player can keep up
+to three pets at a time and can give a pet to another player.
+
+Spike 2 gave us one meadow, one ruin and one cat. Spike 3 adds a second biome and turns the single cat
+into a system: species defined in data, wild creatures that live where they belong, and taming that
+every player can do, up to three pets each.
+
+**The spike in one sentence:** walk from the Sunlit Meadow into the Ancient Grove, meet the creatures
+that live in each, tame a few with the right food or patience, and have your little group follow you
+home and still be yours next time you play.
+
+Everything follows `AGENTS.md`. Pets never die and are never permanently lost; the sandbox works with
+zero quests and zero AI; content lives in `data/`; every new asset is logged in `ASSETS.md`; original
+IP only.
+
+## How it maps to the design pillars
+| Pillar | In this spike |
+|--------|---------------|
+| Sandbox first | Taming is optional; wild creatures are just there to meet. |
+| Beauty and wonder | A second biome, trees of several species and heights, glowing mushrooms and soft light. |
+| Safe companionship | Every tamed pet keeps the full recovery path the cat has today. |
+| Meaningful interaction | Each species has its own temperament and its own way to win its trust. |
+| Family multiplayer | Every player can have up to three pets and give one to someone else; everyone sees everyone's. |
+
+## What has to change first
+Three things from Spike 2 block this spike:
+- **Owners are matched by player name.** Two players with the same name, or a renamed player, break
+  ownership. Many pets per player needs a stable player ID. Guest inventories can't be saved for the
+  same reason.
+- **Saves from another terrain version are refused** (S2-0). A new biome changes the terrain, so every
+  existing world would stop loading. We need to keep the old generator so old worlds still open.
+- **The cat is one hard-wired object** (`PetSync` + `PetCat`, one per world). It has to become many
+  pets of several species.
+
+## Tickets (in order; each has a "done when")
+
+### S3-0: Stable player identity
+Each install gets a random player ID, stored in `user://settings.cfg` (`GameSettings`) and sent in
+`hello`. The host keys owners and inventories by ID, not name; the name stays for display. A save that
+still has an owner *name* (Spike 2) is migrated: the first player to join with that name takes it
+over. Bump `WorldSave.FORMAT_VERSION` and `PROTOCOL_VERSION`.
+**Done when:** two players with the same name each keep their own pet; renaming yourself keeps your
+pet; a Spike 2 save with a claimed Biscuit still gives Biscuit to its owner; tests cover all three.
+
+### S3-1: Save what Spike 2 forgot, plus the workbench polish
+- Guest inventories saved by player ID and returned when they rejoin.
+- Time of day and sapling growth timers saved with the world.
+- Right-clicking a workbench opens the crafting menu.
+- Item pictures in the hotbar and inventory, rendered in code from the block textures (and a small
+  drawn icon for non-block items such as the fan and lens), so every item is recognizable without
+  reading its name.
+
+**Done when:** a guest leaves and rejoins with the same items; Continue restores the same time of day
+and half-grown saplings; every item shows a picture; tests cover the saves.
+
+### S3-2: Keep old worlds loading (terrain generators by version)
+Freeze today's generator as version 3 and let each world use the terrain version it was made with.
+New worlds use the newest. Golden values are kept for every version, so an old world can never shift
+under its edits. The join handshake sends the world's terrain version instead of assuming the latest.
+**Done when:** a world made before this spike still loads with the same ground; a new world gets the
+new terrain; golden tests exist for v3 and v4.
+
+### S3-3: Biome map, varied trees and the Ancient Grove (terrain v4)
+A low-frequency biome map decides where each biome is, with gentle blending at the borders. Spawn
+always stays in the Sunlit Meadow. The **Ancient Grove**: tall trees with thick trunks, moss on the
+ground, glowing mushrooms (a block that gives off soft light at night), ferns, and a deeper green fog
+and light tint while you're inside it.
+
+**Varied trees.** Today every tree is the same shape. Trees come in several species and many
+heights, chosen from the seed:
+- **Meadow:** a broad, round oak-like tree (short to tall), a slim pale-barked tree that grows in
+  small clusters, and a tall narrow evergreen on higher hills.
+- **Grove:** giant old trees with thick trunks and high canopies, with young trees of the same kind
+  growing between them.
+
+Each species has its own bark and leaf blocks, its own sapling, and a sapling grows back into its own
+kind at a random height. All logs still make planks, so the recipes stay simple.
+
+New blocks get generated textures, like Spike 2. Bump
+`TerrainGenerator.VERSION`, `MultiplayerManager.TERRAIN_VERSION` and `PROTOCOL_VERSION`.
+**Done when:** from spawn you can walk into a grove within a couple of minutes; the grove looks and
+feels different by day and night; a walk through the meadow shows trees of several
+kinds and heights; replanting a sapling grows the same kind; golden values for v4 are generated; screenshots are checked.
+
+### S3-4: Pet species in data
+Move what makes Biscuit a cat into `data/pets/*.json`: species ID, display name key, home biome,
+size, speeds, look (colors, ears, tail; the body is still built in code), temperament, and how it is
+tamed. `PetCat` becomes a general `PetBody` that builds itself from a species. Biscuit becomes a `cat`
+with no visible change. The forbidden-word test, which today scans only NPC files, is extended to scan `data/pets/`, `data/structures/`, `data/memory_challenges/` and `data/strings.json` too.
+**Done when:** Biscuit looks and behaves exactly as before; a test loads every species file and checks
+its fields.
+
+### S3-5: Many pets at once
+`PetSync` keeps a roster of pets, each with an ID, a species, an owner (player ID or none) and its own
+`PetStateMachine`. Only pets near a player send pose updates, so 30 pets don't flood the LAN. Each pet
+is saved on its own. Every owned pet keeps the full recovery path: rest when hurt, find its way home
+when lost, spirit return. The pet fuzz test runs over many pets at once.
+**Done when:** a debug command spawns ten pets and every player sees them move smoothly; a save and
+Continue brings all of them back; the fuzz test passes with many pets.
+
+### S3-6: Wild creatures in their biomes
+Each region of the world gets wild creatures placed from the seed, by biome: meadow creatures in the
+meadow, grove creatures in the grove. Wild creatures wander near where they live, keep their distance
+until trust is earned, and come back to their spot when nobody is around. A wild creature is part of
+the world, not anyone's pet, so it can fade out far from players and reappear later; once tamed, it is
+a pet and the "never lost" rule applies in full. A limit per region keeps numbers sensible.
+**Done when:** every player sees the same wild creatures in the same places; creatures only appear in
+their own biome; there are always more than enough for every player to tame three.
+
+### S3-7: Taming and your group of pets
+Each species has its own way to win trust, set in its species file:
+- **A favorite food** held out to it (as with catnip today).
+- **Patience:** stand still nearby with no tool out until it comes to you.
+- **Coming back:** visit it on a few different days before it follows you.
+- **Play:** throw a stick for it (right-click with a stick); after a few good games it follows you.
+
+Each player can have **up to three pets** (Biscuit counts if you own it). A creature won't take to
+a player who already has three, and the game says why. A small **Pets panel** lists your pets with
+their name, species and state, and lets you tell each one to follow, stay, or go home.
+
+**Naming:** you type a name when you tame a pet and can rename it from the panel. Names are short
+(up to 16 letters, spaces and simple punctuation) and go through a family-friendly word filter on
+the host; a blocked name is refused with a gentle message, never shown to others.
+
+**Giving a pet away:** from the panel you can offer a pet to another player in the world. They see
+the offer and accept or decline. It only goes through if they have room (fewer than three pets). The
+pet keeps its name and history, and the host makes the change, so a pet always has exactly one owner
+and is never lost in between. The host checks every taming attempt, rename and gift.
+**Done when:** a player can tame three different creatures, name them and manage them from the panel;
+a fourth won't follow them; a pet given to another player follows its new owner and survives a save;
+a blocked name is refused; another player can't take a pet without a gift; everything survives a save; tests cover each taming method and the panel
+commands.
+
+### S3-8: The new creatures
+Three or four original creatures, generated in code like the cat (logged in `ASSETS.md`):
+- **Meadow:** a small, quick, long-eared hopper that loves clover and is shy at first.
+- **Grove:** a moss-coated, round-eared creature that is drawn to light, glows softly at night, and is
+  tamed by patience.
+- **Wild dog:** a friendly, scruffy dog that roams the open meadow in small groups. Curious but
+  wary at first; tamed by play (fetch). Once tamed it trots ahead and checks back on you.
+- **Optional:** a small bird that lives in grove treetops and rides on your shoulder once tamed.
+
+Names, looks and sounds are original; the IP word list is extended before adding them.
+**Done when:** each creature looks right in a render and in play, has its own movement and idle
+behavior, and can be tamed its own way.
+
+### S3-9: Pet debug commands and LAN check
+`/pets` lists every pet with its owner and state; `/spawnpet <species>` and `/tamepet` help testing.
+A two-window LAN session tames, saves, rejoins and checks that everything matches.
+**Done when:** the commands work on the host, and a guest who rejoins finds their pets, inventory and
+the time of day just as they left them.
+
+## Deliberately not in this spike
+Biomes beyond the Grove (Highlands, Coastal Reaches, Ruinwood), a ruin or NPC in the Grove, pet
+breeding, pet tricks or levels, riding, Earth and Water tools, weather, vehicles, online play.
+
+## Decisions (2026-12-20)
+- **Creatures:** the meadow hopper, the mossy grove creature and the optional bird as proposed, plus
+  a **wild dog** that can be tamed.
+- **Pet limit:** three per player. A player can give a pet to another player who has room.
+- **Names:** typed in, with a family-friendly word filter on the host.
+- **Trees:** several species and heights per biome (added to S3-3).
+
+## IP note
+Creature species and names must be original. Avoid names and terms from Warrior Cats, Avatar, Narnia,
+Middle-earth and Pokémon. Extend the forbidden-word list in `tests/test_dialogue.gd` before adding species. Today that test
+scans only NPC files; S3-4 widens it to every content folder and `data/strings.json`.
