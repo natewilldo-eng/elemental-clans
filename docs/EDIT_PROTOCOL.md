@@ -31,6 +31,10 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | H -> C | `chest_result` | key, error, items | "" and the loot when it opened, else opened / too_far / no_space / unknown. Only to the player who asked. |
 | H -> all | `chest_opened` | key | The chest is empty now (once per world, saved). |
 | H -> C | `chest_state` | keys | Every emptied chest, sent when a player joins. |
+| H -> C | `pet_pose` | pos, yaw, pose, speed | PetSync, 10 times a second (unreliable). pose: walk, idle, sit, lie or away (lost: not drawn). The host moves the cat; clients only draw it. |
+| H -> C | `pet_state` | state, sitting | When it changes, and to a player who joins (with a pose). |
+| H -> all | `pet_event` | kind | injured, lost, spirit_return, recovering, recovered, stay, follow or comfort: each peer shows the message from data/strings.json. |
+| C -> H | `req_pet_interact` | (none) | E on the cat. The host checks the player is within 5.5 blocks, then asks it to stay or come along, or comforts it (heals) when hurt. |
 
 ## Join sequence (late join)
 0. Client loads the world scene while connecting (before `welcome`), so its PlayerSpawner exists when

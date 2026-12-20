@@ -24,6 +24,8 @@ var craft_sync: CraftSync
 var grower: SaplingGrower
 ## Notes and chests in structures (the watchtower).
 var structures: StructureSync
+## The world's cat (host-owned).
+var pet_sync: PetSync
 ## Host of an online game only: saves the world (WorldSaver).
 var saver: WorldSaver
 ## Day/night cycle; the host's clock is the one every peer follows.
@@ -66,6 +68,12 @@ func _ready() -> void:
 	structures.name = "StructureSync"
 	structures.player_for = edit_sync.player_for
 	add_child(structures)
+	pet_sync = PetSync.new()
+	pet_sync.name = "PetSync"
+	pet_sync.player_for = edit_sync.player_for
+	pet_sync.player_positions = func() -> Array:
+		return players.get_children().map(func(n: Node) -> Vector3: return (n as Node3D).global_position)
+	add_child(pet_sync)
 
 	if multiplayer.is_server():
 		_start(world_seed)
@@ -123,6 +131,12 @@ func _start(p_seed: int) -> void:
 	structures.setup(world_seed, building, 1 if edit_sync.is_host else 0)
 	if not save.is_empty():
 		structures.load_opened(WorldSaver.opened_chests_from(save.envelope))
+	var saved_pet: Dictionary = WorldSaver.pet_from(save.envelope, Time.get_unix_time_from_system()) if not save.is_empty() else {}
+	var meadow := Vector3(0.5, TerrainGenerator.height_at(world_seed, 0, 0) + 1, 0.5)
+	# A new cat waits a few steps ahead of the spawn, towards the watchtower: in view from the start.
+	var ahead := Basis(Vector3.UP, PlayerSpawner.spawn_yaw_for(world_seed, meadow)) * Vector3.FORWARD * 5.0
+	pet_sync.new_cat_offset = Vector3(ahead.x, 1.0, ahead.z)
+	pet_sync.setup(building, meadow, terrain, 1 if edit_sync.is_host else 0, saved_pet)
 	if edit_sync.is_host:
 		grower = SaplingGrower.new()
 		grower.name = "SaplingGrower"
@@ -138,6 +152,7 @@ func _start(p_seed: int) -> void:
 	console.name = "DebugConsole"
 	console.add_command("time", _debug_time)
 	console.add_command("tower", _debug_tower)
+	console.add_command("pet", _debug_pet)
 	console.add_command("seq", func() -> String:
 		return Strings.t("debug.seq", {"seq": building.edit_log.seq, "count": building.edit_log.edit_count()}))
 	console.add_command("hash", func() -> String:
@@ -154,6 +169,7 @@ func _start(p_seed: int) -> void:
 		saver.name = "WorldSaver"
 		saver.setup(WorldSaver.path_for(mm.world_name), building, inventory)
 		saver.opened_chests = structures.opened_keys
+		saver.pets = pet_sync.to_save
 		add_child(saver)
 		var panel := SavePanel.new()
 		panel.setup(saver)
@@ -211,7 +227,7 @@ func _setup_local_player() -> void:
 	add_child(crafting)
 	var prompt := InteractPrompt.new()
 	prompt.name = "InteractPrompt"
-	prompt.setup(structures, p.get_node("Head/Camera3D"), terrain)
+	prompt.setup(structures, p.get_node("Head/Camera3D"), terrain, pet_sync)
 	add_child(prompt)
 
 
@@ -256,6 +272,29 @@ func _debug_time(args: PackedStringArray) -> String:
 		day_night.set_hour(args[0].to_float())
 	return Strings.t("debug.time", {"time": DayNight.format_hour(day_night.clock.hour)})
 
+
+## /pet tells you how the cat is. Host, debug builds: /pet hurt (a bad fall), /pet lose (it wanders
+## off), /pet home (a lost cat comes home now).
+func _debug_pet(args: PackedStringArray) -> String:
+	var cat := pet_sync.cat
+	if cat == null or local_player == null:
+		return Strings.t("debug.no_player")
+	if args.size() > 0 and OS.is_debug_build():
+		var brain := pet_sync.brain
+		if brain == null:
+			return Strings.t("debug.host_only")
+		match args[0]:
+			"hurt":
+				brain.machine.apply_damage(brain.machine.max_health)
+			"lose":
+				brain.machine.mark_lost()
+			"home":
+				if brain.machine.state == PetStateMachine.State.LOST:
+					brain.machine.tick(brain.machine.spirit_return_seconds)
+			_:
+				return Strings.t("debug.pet_usage")
+	return Strings.t("debug.pet", {"name": pet_sync.pet_name, "state": pet_sync.state,
+		"distance": roundi(cat.global_position.distance_to(local_player.global_position))})
 
 ## /tower says where the watchtower is from you. /tower go (debug builds) puts you on its turret roof.
 func _debug_tower(args: PackedStringArray) -> String:

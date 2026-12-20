@@ -54,7 +54,10 @@ func test_breaking_a_placed_block_returns_it() -> void:
 
 
 func test_rejected_edits_change_nothing() -> void:
-	var c := _make({"stone": 5, "lantern": 1})
+	# An item whose block id (15) the library has no model for.
+	var c := _make({"stone": 5})
+	c.registry._items["mystery"] = {"name": "Mystery", "max_stack": 64, "block_id": 15, "bonus_drop": {}}
+	c.inventory.add("mystery", 1)
 	var rejections: Array = []
 	c.edit_rejected.connect(func(e: String) -> void: rejections.append(e))
 	var air := _surface(1, 1) + Vector3i.UP * 3
@@ -64,11 +67,10 @@ func test_rejected_edits_change_nothing() -> void:
 	var far := c.request_edit(air, TerrainGenerator.STONE, Vector3(air) + Vector3(50, 0, 0))
 	assert_eq(far.error, "out_of_reach")
 	# Ids the mesher cannot draw are refused even if an item maps to them.
-	# ("lantern" is block 13, not drawn yet: the player holds one, so only the library check
-	# can refuse it.)
-	assert_eq(c.request_edit(air, 13).error, "invalid_block")
+	# (The player holds one, so only the library check can refuse it.)
+	assert_eq(c.request_edit(air, 15).error, "invalid_block")
 	assert_eq(c.inventory.count("stone"), 5)
-	assert_eq(c.inventory.count("lantern"), 1)
+	assert_eq(c.inventory.count("mystery"), 1)
 	assert_eq(c.edit_log.edit_count(), 0)
 	assert_eq(rejections.size(), 4)
 	c.free()

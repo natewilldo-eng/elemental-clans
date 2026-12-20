@@ -6,7 +6,8 @@ extends Node
 ## What is saved (WorldSave envelope, format_version 3):
 ##   terrain_version the TerrainGenerator.VERSION the world was made with (checked on load)
 ##   world          the host's WorldEditLog (seed, seq and every edit)
-##   pets           [] for now (no pets exist yet)
+##   pets           [the cat]: PetStateMachine.to_dict() plus "pos" [x, y, z] and "sitting" (both
+##                  optional: a pet without them starts beside the spawn, not sitting)
 ##   structures     {opened_chests: [...]}: chests already emptied (from `opened_chests`)
 ##   host_inventory the host's own Inventory.to_dict() (carries its own format_version). Optional:
 ##                  saves without it load with the starter kit, so older saves stay valid.
@@ -25,6 +26,8 @@ var building: BuildingController
 var inventory: Inventory
 ## Callable() -> Array of opened chest keys (StructureSync.opened_keys). Optional.
 var opened_chests: Callable
+## Callable() -> Array of pet dictionaries (PetSync.to_save). Optional.
+var pets: Callable
 
 var _done_on_exit := false
 
@@ -41,11 +44,27 @@ static func has_save(world_name: String) -> bool:
 
 
 ## The envelope WorldSave writes for this world.
-static func make_envelope(log: WorldEditLog, host_inventory: Inventory, chests: Array = []) -> Dictionary:
-	var env := WorldSave.build_envelope(log, [], chests)
+static func make_envelope(log: WorldEditLog, host_inventory: Inventory, chests: Array = [], pet_dicts: Array = []) -> Dictionary:
+	var env := WorldSave.build_envelope(log, pet_dicts, chests)
 	if host_inventory != null:
 		env["host_inventory"] = host_inventory.to_dict()
 	return env
+
+
+## The world's cat from a loaded envelope, caught up on the time the game was closed:
+## {machine: PetStateMachine, pos: Vector3 (if saved), sitting: bool, was_lost: bool}, or {} if none.
+static func pet_from(envelope: Dictionary, now_unix: float) -> Dictionary:
+	var machines := WorldSave.restore_pets(envelope, now_unix)
+	if machines.is_empty():
+		return {}
+	var d: Dictionary = (envelope.pets as Array).filter(func(p: Variant) -> bool: return p is Dictionary)[0]
+	var out := {"machine": machines[0], "sitting": d.get("sitting") == true, "was_lost": d.get("state") == "lost"}
+	var p: Variant = d.get("pos")
+	if p is Array and (p as Array).size() == 3 and (p as Array).all(func(v: Variant) -> bool: return v is float or v is int):
+		var v := Vector3(float(p[0]), float(p[1]), float(p[2]))
+		if v.is_finite():
+			out["pos"] = v
+	return out
 
 
 ## Opened chest keys from a loaded envelope ([] if none).
@@ -78,7 +97,8 @@ func _ready() -> void:
 
 ## Saves now. Returns {ok, error}.
 func save_now() -> Dictionary:
-	var r := WorldSave.save(path, make_envelope(building.edit_log, inventory, opened_chests.call() if opened_chests.is_valid() else []))
+	var r := WorldSave.save(path, make_envelope(building.edit_log, inventory,
+		opened_chests.call() if opened_chests.is_valid() else [], pets.call() if pets.is_valid() else []))
 	if r.ok:
 		print("WorldSaver: saved %s (seq %d)" % [path, building.edit_log.seq])
 	else:

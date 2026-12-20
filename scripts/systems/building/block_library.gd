@@ -11,6 +11,8 @@ const SAND := 8
 const WORKBENCH := 10
 const SAPLING := 11
 const STONE_BRICKS := 12
+const LANTERN := 13
+const CAT_BED := 14
 
 ## Average colour (sRGB) per block id, in id order: used for particles and anything that needs one
 ## colour for a block. Index 0 (air) has no mesh.
@@ -27,11 +29,18 @@ const COLORS := {
 	WORKBENCH: Color(0.6, 0.45, 0.27),
 	SAPLING: Color(0.32, 0.55, 0.25),
 	STONE_BRICKS: Color(0.54, 0.52, 0.48),
+	LANTERN: Color(0.95, 0.75, 0.4),
+	CAT_BED: Color(0.7, 0.5, 0.35),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
 ## Small plants drawn as two crossed pictures. You walk through them; you can still break them.
 const PLANTS := [TerrainGenerator.FLOWER, SAPLING]
+## Blocks smaller than their cell: id -> the box they fill (also their collision box).
+const SMALL := {
+	LANTERN: AABB(Vector3(0.28, 0.0, 0.28), Vector3(0.44, 0.62, 0.44)),
+	CAT_BED: AABB(Vector3(0.06, 0.0, 0.06), Vector3(0.88, 0.3, 0.88)),
+}
 ## Blocks a plant can be placed on.
 const SOIL := [TerrainGenerator.GRASS, TerrainGenerator.DIRT]
 const SHADER_PATH := "res://scripts/systems/building/block.gdshader"
@@ -63,6 +72,8 @@ static func build() -> VoxelBlockyLibrary:
 		var model: VoxelBlockyModel
 		if id in PLANTS:
 			model = plant_model(tiles_for(id)[0], cutout)
+		elif SMALL.has(id):
+			model = small_model(SMALL[id], tiles_for(id), opaque)
 		else:
 			var cube := VoxelBlockyModelCube.new()
 			cube.color = Color.WHITE  # the texture gives the colour; vertex colour only carries occlusion
@@ -93,6 +104,62 @@ static func plant_model(tile: int, mat: Material) -> VoxelBlockyModelMesh:
 	m.culls_neighbors = false
 	m.transparency_index = 2
 	return m
+
+
+## A block that fills only `box` of its cell (a lantern, a cat bed), textured per side with `tiles`
+## (by VoxelBlockyModel.SIDE_*). It does not hide its neighbours' faces.
+static func small_model(box: AABB, tiles: Array[int], mat: Material) -> VoxelBlockyModelMesh:
+	var m := VoxelBlockyModelMesh.new()
+	m.mesh = box_mesh(box, tiles)
+	m.set_material_override(0, mat)
+	m.collision_aabbs = [box]
+	m.culls_neighbors = false
+	return m
+
+
+## The six faces of `box`, each showing column 0 of its atlas row from `tiles` (by SIDE_*).
+static func box_mesh(box: AABB, tiles: Array[int]) -> ArrayMesh:
+	var a := box.position
+	var b := box.end
+	# Each face: side, outward normal, four corners going round (bottom-left first, seen from outside).
+	var faces := [
+		[VoxelBlockyModel.SIDE_NEGATIVE_X, Vector3.LEFT, [Vector3(a.x, a.y, a.z), Vector3(a.x, a.y, b.z), Vector3(a.x, b.y, b.z), Vector3(a.x, b.y, a.z)]],
+		[VoxelBlockyModel.SIDE_POSITIVE_X, Vector3.RIGHT, [Vector3(b.x, a.y, b.z), Vector3(b.x, a.y, a.z), Vector3(b.x, b.y, a.z), Vector3(b.x, b.y, b.z)]],
+		[VoxelBlockyModel.SIDE_NEGATIVE_Z, Vector3.FORWARD, [Vector3(b.x, a.y, a.z), Vector3(a.x, a.y, a.z), Vector3(a.x, b.y, a.z), Vector3(b.x, b.y, a.z)]],
+		[VoxelBlockyModel.SIDE_POSITIVE_Z, Vector3.BACK, [Vector3(a.x, a.y, b.z), Vector3(b.x, a.y, b.z), Vector3(b.x, b.y, b.z), Vector3(a.x, b.y, b.z)]],
+		[VoxelBlockyModel.SIDE_POSITIVE_Y, Vector3.UP, [Vector3(a.x, b.y, b.z), Vector3(b.x, b.y, b.z), Vector3(b.x, b.y, a.z), Vector3(a.x, b.y, a.z)]],
+		[VoxelBlockyModel.SIDE_NEGATIVE_Y, Vector3.DOWN, [Vector3(a.x, a.y, a.z), Vector3(b.x, a.y, a.z), Vector3(b.x, a.y, b.z), Vector3(a.x, a.y, b.z)]],
+	]
+	var size := BlockTextures.atlas_size()
+	var verts := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	for f: Array in faces:
+		var row: int = tiles[int(f[0])]
+		var v0 := float(row) / size.y
+		var v1 := float(row + 1) / size.y
+		var u1 := 1.0 / size.x
+		var start := verts.size()
+		verts.append_array(f[2])
+		uvs.append_array([Vector2(0, v1), Vector2(u1, v1), Vector2(u1, v0), Vector2(0, v0)])
+		for i in range(4):
+			normals.append(f[1])
+			colors.append(Color.WHITE)
+		# Both windings: the face shows whichever way round the renderer counts as front.
+		indices.append_array([start, start + 1, start + 2, start, start + 2, start + 3])
+		indices.append_array([start, start + 2, start + 1, start, start + 3, start + 2])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
 ## Two quads crossing diagonally through a block cell, textured with column 0 of atlas row `tile`.
@@ -178,6 +245,15 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.SAPLING)
 		STONE_BRICKS:
 			return all.call(BlockTextures.Tile.STONE_BRICKS)
+		LANTERN:
+			var n: Array[int] = all.call(BlockTextures.Tile.LANTERN)
+			n[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.LOG_TOP  # a dark wooden cap
+			n[VoxelBlockyModel.SIDE_NEGATIVE_Y] = BlockTextures.Tile.LOG_TOP
+			return n
+		CAT_BED:
+			var c: Array[int] = all.call(BlockTextures.Tile.CAT_BED_SIDE)
+			c[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.CAT_BED_TOP
+			return c
 	return all.call(BlockTextures.Tile.STONE)
 
 

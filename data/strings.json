@@ -79,6 +79,16 @@
     "pet.injured": "{name} is hurt and needs rest.",
     "pet.lost": "{name} wandered off. They will find their way back.",
     "pet.recovering": "{name} is feeling better.",
-    "pet.spirit_return": "{name} found their way home."
+    "pet.spirit_return": "{name} found their way home.",
+    "pet.default_name": "Biscuit",
+    "pet.recovered": "{name} is ready to go again.",
+    "pet.stay": "{name} sits down to wait for you.",
+    "pet.follow": "{name} trots along after you.",
+    "pet.comfort": "{name} purrs and leans against you.",
+    "ui.interact.stay_pet": "E: ask {name} to stay",
+    "ui.interact.call_pet": "E: call {name} along",
+    "ui.interact.comfort_pet": "E: comfort {name}",
+    "debug.pet": "{name} is {state}, {distance} blocks from you.",
+    "debug.pet_usage": "Use /pet, or (host) /pet hurt, /pet lose or /pet home."
   }
 }

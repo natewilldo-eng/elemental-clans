@@ -15,8 +15,9 @@ const VARIANTS := 3
 
 ## Rows of the atlas.
 enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP, LEAVES, SAND, FLOWER,
-	WORKBENCH_TOP, WORKBENCH_SIDE, SAPLING, STONE_BRICKS }
-const TILE_COUNT := 15
+	WORKBENCH_TOP, WORKBENCH_SIDE, SAPLING, STONE_BRICKS,
+	LANTERN, CAT_BED_SIDE, CAT_BED_TOP }
+const TILE_COUNT := 18
 
 static var _atlas: ImageTexture
 
@@ -82,6 +83,12 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_sapling(img, rng)
 		Tile.STONE_BRICKS:
 			_stone_bricks(img, rng)
+		Tile.LANTERN:
+			_lantern(img, rng)
+		Tile.CAT_BED_SIDE:
+			_wicker(img, rng)
+		Tile.CAT_BED_TOP:
+			_cushion(img, rng)
 	return img
 
 
@@ -363,6 +370,46 @@ static func _stone_bricks(img: Image, rng: RandomNumberGenerator) -> void:
 		var x := rng.randi_range(0, TILE - 1)
 		for dx in range(rng.randi_range(1, 4)):
 			img.set_pixel((x + dx) % TILE, y, Color(0.3, 0.45, 0.22).darkened(rng.randf_range(0.0, 0.2)))
+
+
+## A lantern pane: a dark iron frame round warm, glowing glass.
+static func _lantern(img: Image, rng: RandomNumberGenerator) -> void:
+	var iron := Color(0.2, 0.2, 0.22)
+	for y in range(TILE):
+		for x in range(TILE):
+			var edge := x < 4 or x >= TILE - 4 or y < 4 or y >= TILE - 4
+			var bar := x == 15 or x == 16 or y == 15 or y == 16
+			if edge or bar:
+				img.set_pixel(x, y, iron.lightened(rng.randf_range(0.0, 0.08)))
+			else:
+				var d := Vector2(x - 15.5, y - 15.5).length() / 16.0  # brightest in the middle
+				img.set_pixel(x, y, Color(1.0, 0.86, 0.5).lerp(Color(0.95, 0.6, 0.25), d))
+
+
+## Woven wicker: alternating over-under strands.
+static func _wicker(img: Image, rng: RandomNumberGenerator) -> void:
+	var light := Color(0.78, 0.62, 0.38)
+	var dark := Color(0.55, 0.4, 0.22)
+	for y in range(TILE):
+		for x in range(TILE):
+			var over := (floori(x / 4.0) + floori(y / 4.0)) % 2 == 0
+			var c := light if over else dark
+			if (over and y % 4 == 3) or (not over and x % 4 == 3):
+				c = c.darkened(0.25)  # the gap between strands
+			img.set_pixel(x, y, c.lightened(rng.randf_range(-0.04, 0.06)))
+
+
+## A soft cushion inside a wicker rim.
+static func _cushion(img: Image, rng: RandomNumberGenerator) -> void:
+	_wicker(img, rng)
+	var cloth := Color(0.62, 0.3, 0.3)
+	for y in range(5, TILE - 5):
+		for x in range(5, TILE - 5):
+			var d := Vector2(x - 15.5, y - 15.5).length() / 11.0
+			var c := cloth.lightened(0.15 * (1.0 - d)).darkened(0.12 * d)
+			if (x + y) % 6 == 0:
+				c = c.darkened(0.06)  # a faint pattern in the cloth
+			img.set_pixel(x, y, c.lightened(rng.randf_range(-0.03, 0.03)))
 
 
 # --- Helpers ----------------------------------------------------------------------------------

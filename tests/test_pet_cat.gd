@@ -1,0 +1,324 @@
+extends "res://tests/base_test.gd"
+
+## S2-6: the cat in the world. PetBrain (what it wants), PetSync (host-owned, sent to players, saved).
+## Hard rule: whatever happens, it comes back to following without anyone's help.
+
+const SEED := 12345
+const HOME := Vector3(0.5, 30, 0.5)
+
+
+func _brain() -> PetBrain:
+	var b := PetBrain.new()
+	b.home = HOME
+	return b
+
+
+func _events(b: PetBrain) -> Array:
+	var out: Array = []
+	b.event.connect(func(k: String) -> void: out.append(k))
+	return out
+
+
+# --- PetBrain --------------------------------------------------------------------------------
+
+func test_follows_the_nearest_player_and_runs_to_catch_up() -> void:
+	var b := _brain()
+	var cat := Vector3(0, 30, 0)
+	var o := b.decide(cat, [Vector3(6, 30, 0), Vector3(-20, 30, 0)], 0.1)
+	assert_eq(o.pose, "walk")
+	assert_eq(o.target, Vector3(6, 30, 0), "the nearest player")
+	assert_eq(o.speed, PetBrain.WALK_SPEED)
+	assert_eq(b.decide(cat, [Vector3(15, 30, 0)], 0.1).speed, PetBrain.RUN_SPEED, "far behind: runs")
+	var close := b.decide(cat, [Vector3(1, 31, 1)], 0.1)
+	assert_eq([close.pose, close.target], ["idle", null], "close enough: waits")
+	assert_eq(b.decide(cat, [], 0.1).pose, "idle", "nobody about")
+
+
+func test_follows_its_person_not_whoever_is_nearest() -> void:
+	var b := _brain()
+	var me := Vector3(20, 30, 0)
+	var idle_friend := Vector3(1, 30, 1)
+	var o := b.decide(Vector3.ZERO, [me, idle_friend], 0.1, me)
+	assert_eq([o.pose, o.target], ["walk", me], "after its person, past the nearer friend")
+	# Its person far off, a friend close by: it keeps going, and is not lost.
+	var far_me := Vector3(100, 30, 0)
+	for i in 20:
+		b.decide(Vector3.ZERO, [far_me, idle_friend], 1.0, far_me)
+	assert_eq(b.state_name(), "following")
+
+
+func test_a_cat_chasing_its_person_is_not_stuck() -> void:
+	var b := _brain()
+	var cat := Vector3.ZERO
+	var me := Vector3(6, 30, 0)
+	for i in 100:  # 10 s: the player walks away, the cat runs after (a little behind)
+		var o := b.decide(cat, [me], 0.1, me)
+		assert_eq(o.teleport, null, "no hop while it is getting somewhere (step %d)" % i)
+		cat.x += 0.45
+		me.x += 0.5
+
+
+func test_stay_means_stay_and_never_lost() -> void:
+	var b := _brain()
+	var events := _events(b)
+	assert_eq(b.interact(), "stay")
+	for i in 100:
+		var o := b.decide(Vector3.ZERO, [Vector3(200, 30, 0)], 1.0)
+		assert_eq(o.pose, "sit")
+	assert_eq(b.state_name(), "following", "a cat told to stay is not lost")
+	assert_eq(b.interact(), "follow")
+	assert_eq(b.decide(Vector3.ZERO, [Vector3(5, 30, 0)], 0.1).pose, "walk")
+	assert_eq(events, [])
+
+
+func test_left_far_behind_it_gets_lost_then_comes_home_by_itself() -> void:
+	var b := _brain()
+	var events := _events(b)
+	var far := [Vector3(60, 30, 0)]
+	var t := 0.0
+	while b.state_name() != "lost" and t < 30.0:
+		b.decide(Vector3.ZERO, far, 0.5)
+		t += 0.5
+	assert_near(t, PetBrain.LOST_AFTER, 0.6, "lost after a few seconds")
+	assert_eq(b.decide(Vector3.ZERO, far, 0.5).pose, "away")
+	# Nobody does anything: it comes home as a spirit light, rests, then follows again.
+	var home_seen := false
+	var limit := b.machine.worst_case_recovery_seconds() + 5.0
+	t = 0.0
+	while b.state_name() != "following" and t < limit:
+		var o := b.decide(Vector3.ZERO, far, 1.0)
+		if o.teleport != null:
+			assert_eq(o.teleport, HOME)
+			home_seen = true
+		t += 1.0
+	assert_true(home_seen, "it appeared at home")
+	assert_eq(b.state_name(), "following", "back to following within %.0f s" % limit)
+	assert_eq(events.slice(0, 2), ["lost", "spirit_return"])
+	assert_eq(events.back(), "recovered")
+
+
+func test_a_long_fall_hurts_and_comfort_helps() -> void:
+	var b := _brain()
+	var events := _events(b)
+	b.on_landed(PetBrain.SAFE_FALL)
+	assert_eq(b.state_name(), "following", "short falls are fine")
+	b.on_landed(14.0)
+	assert_eq(b.state_name(), "injured")
+	assert_eq(b.decide(Vector3.ZERO, [Vector3(5, 30, 0)], 0.1).pose, "lie")
+	var comforts := 0
+	while b.state_name() == "injured" and comforts < 20:
+		assert_eq(b.interact(), "comfort")
+		comforts += 1
+	assert_eq(b.state_name(), "recovering", "comfort gets it up sooner (%d)" % comforts)
+	assert_true(comforts <= 3)
+	assert_eq(events, ["injured", "recovering"])
+	b.decide(Vector3.ZERO, [], b.machine.worst_case_recovery_seconds())
+	b.decide(Vector3.ZERO, [], 1.0)
+	assert_eq(b.state_name(), "following")
+
+
+func test_injured_cat_gets_up_by_itself_where_it_lies() -> void:
+	var b := _brain()
+	b.machine.apply_damage(100.0)
+	var limit := b.machine.worst_case_recovery_seconds() + 5.0
+	var t := 0.0
+	while b.state_name() != "following" and t < limit:
+		var o := b.decide(Vector3.ZERO, [], 1.0)
+		assert_eq(o.teleport, null, "an injured cat is not whisked home")
+		t += 1.0
+	assert_eq(b.state_name(), "following")
+
+
+func test_stuck_cat_hops_to_the_player() -> void:
+	var b := _brain()
+	var player := Vector3(12, 30, 0)
+	var hop: Variant = null
+	var t := 0.0
+	while hop == null and t < 10.0:
+		hop = b.decide(Vector3.ZERO, [player], 0.5).teleport  # it never gets any closer
+		t += 0.5
+	assert_true(hop != null, "hopped")
+	assert_near(t, PetBrain.STUCK_AFTER, 0.6)
+	assert_true(PetBrain._flat_distance(hop, player) < 2.0, "just behind the player")
+
+
+func test_every_state_recovers_without_help() -> void:
+	# The hard rule, fuzzed: random events, then nobody touches it.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2026
+	for run in 40:
+		var b := _brain()
+		for i in 30:
+			match rng.randi_range(0, 4):
+				0: b.on_landed(rng.randf_range(0, 40))
+				1: b.interact()
+				2: b.decide(Vector3.ZERO, [Vector3(rng.randf_range(-80, 80), 30, 0)], rng.randf_range(0.1, 8))
+				3: b.machine.mark_lost()
+				4: b.decide(Vector3.ZERO, [], rng.randf_range(0.1, 30))
+		b.sitting = false
+		var limit := b.machine.worst_case_recovery_seconds() + 5.0
+		var t := 0.0
+		while b.state_name() != "following" and t < limit:
+			b.decide(Vector3.ZERO, [], 1.0)
+			t += 1.0
+		assert_eq(b.state_name(), "following", "run %d" % run)
+		assert_true(b.machine.is_valid())
+
+
+# --- PetSync ---------------------------------------------------------------------------------
+
+func _controller() -> BuildingController:
+	var reg := ItemRegistry.load_file()
+	var inv := Inventory.new(reg)
+	inv.add("cat_bed", 2)
+	var c := BuildingController.new()
+	c.setup(SEED, reg, inv)
+	return c
+
+
+func _host_pet(guest_at: Vector3, saved: Dictionary = {}) -> Dictionary:
+	var c := _controller()
+	host.add_child(c)
+	var body := Node3D.new()
+	host.add_child(body)
+	body.global_position = guest_at
+	var s := PetSync.new()
+	s.player_for = func(id: int) -> Node3D: return body if id == 2 else null
+	s.player_positions = func() -> Array: return [body.global_position]
+	host.add_child(s)
+	var sent: Array = []
+	s.transport = func(peer: int, method: StringName, args: Array) -> void: sent.append([peer, method, args])
+	var mm := host.get_node("/root/MultiplayerManager")
+	mm.players[2] = {"name": "Guest"}
+	s.setup(c, HOME, null, 1, saved)
+	return {"c": c, "s": s, "body": body, "mm": mm, "sent": sent}
+
+
+func _free_host_pet(h: Dictionary) -> void:
+	h.mm.players.erase(2)
+	h.s.free()
+	h.body.free()
+	h.c.free()
+
+
+func test_host_checks_who_may_touch_the_cat() -> void:
+	var h := _host_pet(Vector3(30, 30, 0))
+	var s: PetSync = h.s
+	assert_eq(s.cat.global_position, HOME + Vector3(1.5, 0.5, 1.5), "a new cat starts beside the spawn")
+	var messages: Array = []
+	s.message.connect(func(t: String) -> void: messages.append(t))
+	assert_eq(s.handle_interact(99), "no_player")
+	assert_eq(s.handle_interact(2), "too_far")
+	h.body.global_position = s.cat.global_position + Vector3(1, -0.5, 0)
+	assert_eq(s.handle_interact(2), "stay")
+	assert_eq(s.leader_id, 2, "it follows whoever looked after it last")
+	assert_true(s.sitting)
+	assert_true(h.sent.has([2, &"pet_state", ["following", true]]), "players learn it is sitting")
+	assert_true(h.sent.has([2, &"pet_event", ["stay"]]))
+	assert_eq(messages, [Strings.t("pet.stay", {"name": "Biscuit"})])
+	s.brain.machine.mark_lost()
+	s.cat.visible = false
+	assert_eq(s.handle_interact(2), "away")
+	_free_host_pet(h)
+
+
+func test_newest_bed_is_home() -> void:
+	var h := _host_pet(Vector3(0, 30, 0))
+	var s: PetSync = h.s
+	var c: BuildingController = h.c
+	assert_eq(s.brain.home, HOME, "no bed: the spawn meadow")
+	var bed := Vector3i(4, TerrainGenerator.height_at(SEED, 4, 4) + 1, 4)
+	assert_true(c.request_edit(bed, BlockLibrary.CAT_BED).ok)
+	assert_eq(s.brain.home, PetSync.bed_spot(bed))
+	assert_true(c.request_edit(bed, TerrainGenerator.AIR).ok)
+	assert_eq(s.brain.home, HOME, "bed gone: back to the meadow")
+	_free_host_pet(h)
+
+
+func test_cat_survives_save_and_continue() -> void:
+	var h := _host_pet(Vector3(0, 30, 0))
+	var s: PetSync = h.s
+	s.brain.sitting = true
+	s.brain.machine.apply_damage(3.0)
+	s.cat.global_position = Vector3(7, 31, -2)
+	var env := WorldSaver.make_envelope(h.c.edit_log, null, [], s.to_save())
+	_free_host_pet(h)
+	var loaded := WorldSave.migrate(JSON.parse_string(JSON.stringify(env)))
+	var pet := WorldSaver.pet_from(loaded.envelope, float(env.saved_unix) + 5.0)
+	assert_eq(pet.pos, Vector3(7, 31, -2))
+	assert_true(pet.sitting)
+	var h2 := _host_pet(Vector3(0, 30, 0), pet)
+	assert_eq(h2.s.cat.global_position, Vector3(7, 31, -2), "where it was")
+	assert_true(h2.s.brain.sitting, "still waiting")
+	assert_near(h2.s.brain.machine.health, 17.0, 0.01)
+	_free_host_pet(h2)
+
+
+func test_a_cat_saved_while_lost_is_home_on_continue() -> void:
+	var m := PetStateMachine.new()
+	m.mark_lost()
+	var d := m.to_dict()
+	d["pos"] = [100, 30, 100]
+	var env := {"saved_unix": 1000, "pets": [d]}
+	var pet := WorldSaver.pet_from(env, 1000.0 + 86400.0)  # a day later
+	assert_true(pet.was_lost)
+	var h := _host_pet(Vector3(0, 30, 0), pet)
+	assert_eq(h.s.brain.state_name(), "following", "came back while the game was closed")
+	assert_eq(h.s.cat.global_position, HOME, "waiting at home")
+	_free_host_pet(h)
+	assert_eq(WorldSaver.pet_from({"pets": []}, 0.0), {})
+	assert_eq(WorldSaver.pet_from({"pets": [{"pos": ["x", 1, 2]}]}, 0.0).has("pos"), false, "junk position ignored")
+
+
+func test_clients_draw_what_the_host_sends() -> void:
+	var c := _controller()
+	var s := PetSync.new()
+	host.add_child(s)
+	s.pet_state("injured", false)  # arrives before the world started
+	s.setup(c, HOME, null, 0)
+	assert_eq(s.brain, null, "clients have no brain")
+	assert_eq(s.state, "injured", "applied once set up")
+	s.pet_pose(Vector3(3, 30, 3), 1.0, "lie", 0.0)
+	assert_eq(s.cat.global_position, Vector3(3, 30, 3), "first sight: straight there")
+	assert_eq(s.cat.pose, "lie")
+	s.pet_pose(Vector3(3, 30, 3), 1.0, "away", 0.0)
+	assert_false(s.cat.visible, "a lost cat is not drawn")
+	var messages: Array = []
+	s.message.connect(func(t: String) -> void: messages.append(t))
+	s.pet_event("spirit_return")
+	assert_eq(messages, [Strings.t("pet.spirit_return", {"name": "Biscuit"})])
+	assert_eq(InteractPrompt.cat_prompt_text("injured", false, "Biscuit"), Strings.t("ui.interact.comfort_pet", {"name": "Biscuit"}))
+	assert_eq(InteractPrompt.cat_prompt_text("following", true, "Biscuit"), Strings.t("ui.interact.call_pet", {"name": "Biscuit"}))
+	s.free()
+	c.free()
+
+
+func _static_box(size: Vector3, pos: Vector3) -> StaticBody3D:
+	var b := StaticBody3D.new()
+	var s := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	s.shape = shape
+	b.add_child(s)
+	host.add_child(b)
+	b.global_position = pos
+	return b
+
+
+func test_cat_hops_up_a_one_block_step() -> void:
+	# Floor top at y=0; a 1-block step starts at x=2 (top at y=1).
+	var floor_box := _static_box(Vector3(20, 1, 20), Vector3(0, -0.5, 0))
+	var step := _static_box(Vector3(10, 1, 20), Vector3(7, 0.5, 0))
+	var cat := PetCat.new()
+	cat.setup(true, null)
+	host.add_child(cat)
+	cat.global_position = Vector3(0, 0.05, 0)
+	var order := {"pose": "walk", "target": Vector3(6, 1, 0), "speed": PetBrain.WALK_SPEED, "teleport": null}
+	for i in 240:  # 4 seconds at 60 Hz
+		cat.move_step(order, 1.0 / 60.0)
+		await host.get_tree().physics_frame
+	assert_true(cat.global_position.y > 0.9, "on top of the step (y %.2f)" % cat.global_position.y)
+	assert_true(cat.global_position.x > 3.0, "and walked on (x %.2f)" % cat.global_position.x)
+	cat.free()
+	step.free()
+	floor_box.free()

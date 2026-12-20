@@ -3,7 +3,7 @@ extends CanvasLayer
 ## Crosshair plus a row of hotbar slots at the bottom of the screen. Shows each slot's key, item
 ## name and how many the inventory holds, and highlights the selected slot. Display only.
 
-const SLOT_SIZE := Vector2(104, 52)
+const SLOT_SIZE := Vector2(96, 52)
 const SELECTED_COLOR := Color(1, 0.92, 0.6)
 const NORMAL_COLOR := Color(1, 1, 1, 0.75)
 
@@ -57,5 +57,5 @@ func _ready() -> void:
 func refresh() -> void:
 	for i in _labels.size():
 		var item: String = BlockInteractor.HOTBAR_ITEMS[i]
-		_labels[i].text = "%d  %s\n%d" % [i + 1, _registry.display_name(item), _inventory.count(item)]
+		_labels[i].text = "%d  %s\n%d" % [(i + 1) % 10, _registry.display_name(item), _inventory.count(item)]
 		_panels[i].modulate = SELECTED_COLOR if i == _interactor.selected else NORMAL_COLOR

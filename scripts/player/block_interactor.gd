@@ -1,8 +1,8 @@
 class_name BlockInteractor
 extends Node3D
 ## Player-side block input: aims at the block under the crosshair (reach REACH blocks), outlines it,
-## breaks it with left click and places the selected hotbar block with right click. Keys 1-9 pick
-## the hotbar slot, and the mouse wheel steps through the slots (wrapping round at each end).
+## breaks it with left click and places the selected hotbar block with right click. Keys 1-9 and 0
+## pick the hotbar slot, and the mouse wheel steps through the slots (wrapping round at each end).
 ## Every change goes through BuildingController.request_edit(); this node never touches voxels
 ## itself.
 
@@ -11,7 +11,7 @@ signal selection_changed(index: int)
 
 const REACH := 6.0
 ## Hotbar stub: one item per number key, in order. Counts come from the inventory.
-const HOTBAR_ITEMS := ["grass_block", "dirt", "stone", "log", "planks", "glass", "leaves", "sapling", "workbench"]
+const HOTBAR_ITEMS := ["grass_block", "dirt", "stone", "log", "planks", "glass", "leaves", "sapling", "workbench", "cat_bed"]
 ## The player's collision capsule, from player.tscn (feet at the body origin).
 const BODY_RADIUS := 0.35
 const BODY_HEIGHT := 1.75
@@ -70,7 +70,7 @@ func _process(_delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		var slot: int = event.physical_keycode - KEY_1
+		var slot: int = 9 if event.physical_keycode == KEY_0 else event.physical_keycode - KEY_1
 		if slot >= 0 and slot < HOTBAR_ITEMS.size():
 			select(slot)
 			get_viewport().set_input_as_handled()

@@ -1,11 +1,14 @@
 class_name InteractPrompt
 extends CanvasLayer
-## Look at a note or a chest (StructureSync) and press E. A prompt under the crosshair says what E
-## will do; notes open in a panel (E or Esc closes it), chests ask the host and say what was inside.
+## Look at a note or a chest (StructureSync), or the cat (PetSync), and press E. A prompt under
+## the crosshair says what E will do; notes open in a panel (E or Esc closes it), chests ask the
+## host and say what was inside, and the cat stays, comes along or is comforted. Messages about
+## the cat (lost, home again...) show here too.
 
 const MESSAGE_SECONDS := 5.0
 
 var _sync: StructureSync
+var _pet: PetSync
 var _camera: Camera3D
 var _voxel_tool: VoxelTool
 var _prompt: Label
@@ -18,8 +21,10 @@ var _message_left := 0.0
 
 
 ## Call once before adding to the tree. `terrain` hides notes and chests behind walls (null: never).
-func setup(sync: StructureSync, camera: Camera3D, terrain: VoxelTerrain) -> void:
+## `pet` may be null (no cat).
+func setup(sync: StructureSync, camera: Camera3D, terrain: VoxelTerrain, pet: PetSync = null) -> void:
 	_sync = sync
+	_pet = pet
 	_camera = camera
 	if terrain != null:
 		_voxel_tool = terrain.get_voxel_tool()
@@ -58,6 +63,10 @@ func _ready() -> void:
 	add_child(_note)
 
 	_sync.chest_finished.connect(_on_chest_finished)
+	if _pet != null:
+		_pet.message.connect(func(text: String) -> void:
+			if text != "":
+				show_message(text))
 
 
 func _process(delta: float) -> void:
@@ -66,10 +75,15 @@ func _process(delta: float) -> void:
 	if _note.visible:
 		_prompt.visible = false
 		return
-	_target = _sync.spot_in_view(_camera.global_position, -_camera.global_basis.z, _blocked)
+	var eye := _camera.global_position
+	var forward := -_camera.global_basis.z
+	_target = _pet.spot_in_view(eye, forward, _blocked) if _pet != null else {}
+	if _target.is_empty():
+		_target = _sync.spot_in_view(eye, forward, _blocked)
 	_prompt.visible = not _target.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if _prompt.visible:
-		_prompt.text = prompt_text(_target, _sync.opened.has(_target.key))
+		_prompt.text = cat_prompt_text(_pet.state, _pet.sitting, _pet.pet_name) if _target.type == "cat" \
+			else prompt_text(_target, _sync.opened.has(_target.key))
 
 
 ## What the prompt says for `spot`.
@@ -77,6 +91,13 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 	if spot.type == "note":
 		return Strings.t("ui.interact.read")
 	return Strings.t("ui.interact.chest_empty") if is_open else Strings.t("ui.interact.open_chest")
+
+
+## What the prompt says when looking at the cat, by its state.
+static func cat_prompt_text(state: String, sitting: bool, pet_name: String) -> String:
+	if state == "injured" or state == "recovering":
+		return Strings.t("ui.interact.comfort_pet", {"name": pet_name})
+	return Strings.t("ui.interact.call_pet" if sitting else "ui.interact.stay_pet", {"name": pet_name})
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -92,7 +113,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Reads the note or opens the chest in `spot`.
 func interact(spot: Dictionary) -> void:
-	if spot.type == "note":
+	if spot.type == "cat":
+		_pet.request_interact()
+	elif spot.type == "note":
 		_note_title.text = Strings.t(str(spot.marker.get("title", "")))
 		_note_text.text = Strings.t(str(spot.marker.get("text", "")))
 		_note.visible = true
