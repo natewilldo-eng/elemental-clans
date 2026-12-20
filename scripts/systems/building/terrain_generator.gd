@@ -3,18 +3,27 @@ extends RefCounted
 ## Deterministic terrain from a seed. Pure functions, no scene or Voxel Tools dependency, so it can
 ## be tested headless and used identically by host, clients, and (later) a dedicated server.
 ##
-## CHANGING THE OUTPUT OF THIS CLASS CHANGES EVERY EXISTING WORLD: edits are stored on top of this
-## terrain. Bump VERSION whenever height_at()/block_at() results change (saves made with another
-## version are refused, see WorldSave), keep MultiplayerManager.TERRAIN_VERSION equal to it and bump
-## MultiplayerManager.PROTOCOL_VERSION (players on another terrain must not join), and regenerate the
-## golden values in tests/test_terrain.gd.
+## VERSIONS. Edits are stored on top of this terrain, so a world must always be built by the terrain
+## version that made it. Every world records its version (saves: terrain_version; joining players
+## learn it in `welcome`), and the game keeps every version from OLDEST_SUPPORTED to VERSION working:
+## `version` is the one in use for the current world (use_version()).
+##
+## To change the terrain: bump VERSION, put every change behind `if version >= <new VERSION>:` so older
+## versions give exactly what they gave before, add golden values for the new version in
+## tests/test_terrain.gd (never edit an old version's), keep MultiplayerManager.TERRAIN_VERSION equal
+## to VERSION and bump MultiplayerManager.PROTOCOL_VERSION. Dropping an old version (raising
+## OLDEST_SUPPORTED) makes its worlds unopenable: don't, unless you mean to.
 ##
 ## Version 2, Sunlit Meadows: broad rolling hills with small bumps, groves of round-topped trees,
 ## patches of wildflowers, and a clear meadow around the world origin where players start.
 ## Version 3: hand-built structures (StructurePlacer, data/structures/): the watchtower, on ground
 ## flattened under it, with no trees close by. height_at() is unchanged (it is the natural ground).
 
+## The newest terrain version: new worlds are made with it.
 const VERSION := 3
+## The oldest version this game can still build. Worlds from before it (v1, v2: Spike 1 and the first
+## Spike 2 builds) are refused with a clear message.
+const OLDEST_SUPPORTED := 3
 const BASE_HEIGHT := 28
 ## How far the broad hills rise and fall from BASE_HEIGHT, and the small bumps on top of them.
 const HILL_AMPLITUDE := 9.0
@@ -44,10 +53,28 @@ class Noises:
 	var groves: FastNoiseLite
 	var flowers: FastNoiseLite
 
+## The terrain version of the world being played (see VERSIONS above). Set with use_version() before
+## the world's terrain is built; worker threads only read it.
+static var version := VERSION
 static var _noise_cache: Dictionary = {}
 ## Voxel Tools worker threads call height_at()/block_at() while the main thread may add a new seed
 ## to the cache, so every cache access is locked. (Does not affect the generated terrain.)
 static var _cache_mutex := Mutex.new()
+
+
+## True if this game can build terrain version `v`.
+static func supports(v: Variant) -> bool:
+	return v is int and v >= OLDEST_SUPPORTED and v <= VERSION
+
+
+## Builds terrain as version `v` from now on (a supported version; anything else is refused and
+## returns false). Call before the world's terrain is generated.
+static func use_version(v: int) -> bool:
+	if not supports(v):
+		push_error("TerrainGenerator: version %d is not supported" % v)
+		return false
+	version = v
+	return true
 
 
 ## Height of the ground (the grass block) at column x, z.

@@ -81,6 +81,7 @@
     "net.version_mismatch": "This game is version {yours} but the host is running version {host}. Both players need the same version.",
     "net.bad_player_id": "The host could not read this game's player ID. Try restarting the game.",
     "net.same_player": "Someone in this world is already playing from this copy of the game.",
+    "net.terrain_unsupported": "The host's world has land this version of the game can't build. Both players need the same version.",
     "net.snapshot_failed": "Could not download the world from the host ({error}).",
     "pet.injured": "{name} is hurt and needs rest.",
     "pet.lost": "{name} wandered off. They will find their way back.",

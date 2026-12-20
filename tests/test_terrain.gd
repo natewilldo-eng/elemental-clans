@@ -1,22 +1,59 @@
 extends "res://tests/base_test.gd"
 
-## Golden values: these pin TerrainGenerator output so nobody changes existing worlds by accident.
-## If you change the generator on purpose, bump TerrainGenerator.VERSION and regenerate these.
+## Golden values: these pin TerrainGenerator output for every supported terrain version, so nobody
+## changes existing worlds by accident. When you add a terrain version, ADD its values here; never
+## change an older version's (those worlds exist on players' PCs).
 ## (Values were produced by Godot 4.4.1's FastNoiseLite; a new Godot version could change them,
 ## which is itself something you want to find out immediately.)
 const SAMPLE_POINTS := [[0, 0], [100, -50], [-300, 421], [17, 17], [5000, 5000]]
+## version -> {"heights": {seed: heights at SAMPLE_POINTS}, "blocks": {seed: _fingerprint(seed)}}
 const GOLDEN := {
-	12345: [28, 24, 27, 31, 28],
-	777: [28, 26, 31, 27, 30],
+	3: {
+		"heights": {12345: [28, 24, 27, 31, 28], 777: [28, 26, 31, 27, 30]},
+		"blocks": {12345: "4486bcc65e8b4371105fbc36a6c4ebef4c3bda897d83b6fda6b3c6275db7d347",
+			777: "59ba7248793428206bedeeddc1a769f9d11ed03c3c87660ff464b7b198d129b3"},
+	},
 }
 
 
-func test_golden_heights() -> void:
-	for world_seed in GOLDEN:
-		var got: Array = []
-		for p in SAMPLE_POINTS:
-			got.append(TerrainGenerator.height_at(world_seed, p[0], p[1]))
-		assert_eq(got, GOLDEN[world_seed], "seed %d" % world_seed)
+func test_golden_heights_and_blocks_for_every_version() -> void:
+	assert_eq(GOLDEN.keys().size(), TerrainGenerator.VERSION - TerrainGenerator.OLDEST_SUPPORTED + 1,
+		"golden values for every supported version")
+	var before := TerrainGenerator.version
+	for v: int in GOLDEN:
+		assert_true(TerrainGenerator.use_version(v), "version %d is supported" % v)
+		for world_seed: int in GOLDEN[v].heights:
+			var got: Array = []
+			for p in SAMPLE_POINTS:
+				got.append(TerrainGenerator.height_at(world_seed, p[0], p[1]))
+			assert_eq(got, GOLDEN[v].heights[world_seed], "v%d heights, seed %d" % [v, world_seed])
+		for world_seed: int in GOLDEN[v].blocks:
+			assert_eq(_fingerprint(world_seed), GOLDEN[v].blocks[world_seed], "v%d blocks, seed %d" % [v, world_seed])
+	TerrainGenerator.version = before
+
+
+## A hash of the blocks in a wide sample of columns around the spawn (trees, flowers and the tower
+## included), from two below the ground to the top of each column.
+func _fingerprint(world_seed: int) -> String:
+	var parts := PackedStringArray()
+	for x in range(-72, 73, 3):
+		for z in range(-72, 73, 3):
+			var col := TerrainGenerator.column_at(world_seed, x, z)
+			var ids := PackedStringArray()
+			for y in range(int(col.h) - 2, int(col.top) + 1):
+				ids.append(str(TerrainGenerator.block_in_column(col, x, y, z)))
+			parts.append("%d,%d:%d:%s" % [x, z, int(col.h), ",".join(ids)])
+	return ";".join(parts).sha256_text()
+
+
+func test_only_supported_versions_can_be_used() -> void:
+	var before := TerrainGenerator.version
+	for bad in [TerrainGenerator.OLDEST_SUPPORTED - 1, TerrainGenerator.VERSION + 1, 0, -3]:
+		assert_false(TerrainGenerator.supports(bad), "v%d" % bad)
+	assert_false(TerrainGenerator.supports("3"), "only ints")
+	assert_true(TerrainGenerator.supports(TerrainGenerator.VERSION))
+	assert_false(TerrainGenerator.use_version(TerrainGenerator.VERSION + 1), "refused")
+	assert_eq(TerrainGenerator.version, before, "nothing changed")
 
 
 func test_same_seed_same_world_different_seed_different_world() -> void:

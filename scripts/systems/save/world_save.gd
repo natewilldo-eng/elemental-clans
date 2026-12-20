@@ -5,9 +5,10 @@ extends RefCounted
 ## Envelope: {format_version, terrain_version, saved_unix, world: <WorldEditLog.to_dict()>, pets: [<pet dicts>],
 ##            structures: {opened_chests: [<chest keys>]}}
 ##
-## terrain_version is the TerrainGenerator.VERSION that made the ground under the saved edits. Edits are
-## stored on top of generated terrain, so a world is only opened by a game whose generator has the same
-## version; anything else would put the edits on different ground. Such saves are refused, not repaired.
+## terrain_version is the terrain version that made the ground under the saved edits. Edits are stored
+## on top of generated terrain, so the world is always built with that same version (the game keeps
+## TerrainGenerator.OLDEST_SUPPORTED..VERSION working). A save whose version this game cannot build is
+## refused, not repaired.
 ##
 ## Write path: write .tmp -> verify it parses -> rotate current file to .bak -> rename .tmp into place.
 ## Load path: main file, then .bak if the main file is missing/corrupt.
@@ -27,7 +28,7 @@ static func build_envelope(log: WorldEditLog, pets: Array = [], opened_chests: A
 		pet_dicts.append(p.to_dict() if p is PetStateMachine else p)
 	return {
 		"format_version": FORMAT_VERSION,
-		"terrain_version": TerrainGenerator.VERSION,
+		"terrain_version": TerrainGenerator.version,  # the version the world is being played with
 		"saved_unix": int(Time.get_unix_time_from_system()),
 		"world": log.to_dict(),
 		"pets": pet_dicts,
@@ -93,9 +94,9 @@ static func save(path: String, envelope: Dictionary) -> Dictionary:
 
 
 ## Result: {ok, envelope, log, dropped, used_backup, error}. error is "not_found", "corrupt",
-## "newer_version", or "terrain_newer" / "terrain_older" when the save was made with a different
-## `terrain_version` (the game that made it has newer / older terrain than this one).
-static func load(path: String, terrain_version: int = TerrainGenerator.VERSION) -> Dictionary:
+## "newer_version", or "terrain_newer" / "terrain_older" when the save's `terrain_version` is outside
+## `oldest`..`newest` (by default the versions this game can build).
+static func load(path: String, newest: int = TerrainGenerator.VERSION, oldest: int = TerrainGenerator.OLDEST_SUPPORTED) -> Dictionary:
 	var any_exists := false
 	for candidate in [path, path + ".bak"]:
 		if not FileAccess.file_exists(candidate):
@@ -107,7 +108,7 @@ static func load(path: String, terrain_version: int = TerrainGenerator.VERSION) 
 		var m := migrate(data)
 		if not m["ok"]:
 			return {"ok": false, "error": m["error"]} # refuse; do not fall back to an older backup
-		var terrain_error := terrain_check(m["envelope"], terrain_version)
+		var terrain_error := terrain_check(m["envelope"], newest, oldest)
 		if terrain_error != "":
 			return {"ok": false, "error": terrain_error} # refuse; never put these edits on other ground
 		var world: Variant = m["envelope"].get("world")
@@ -123,13 +124,18 @@ static func load(path: String, terrain_version: int = TerrainGenerator.VERSION) 
 	return {"ok": false, "error": "corrupt" if any_exists else "not_found"}
 
 
-## "" if `envelope` (already migrated) was made with `terrain_version`, else "terrain_newer" or
-## "terrain_older".
-static func terrain_check(envelope: Dictionary, terrain_version: int) -> String:
+## "" if `envelope` (already migrated) was made with a terrain version in `oldest`..`newest`, else
+## "terrain_newer" or "terrain_older".
+static func terrain_check(envelope: Dictionary, newest: int = TerrainGenerator.VERSION, oldest: int = TerrainGenerator.OLDEST_SUPPORTED) -> String:
 	var saved := WorldEditLog.int_or(envelope.get("terrain_version"), -1)
-	if saved == terrain_version:
-		return ""
-	return "terrain_newer" if saved > terrain_version else "terrain_older"
+	if saved > newest:
+		return "terrain_newer"
+	return "terrain_older" if saved < oldest else ""
+
+
+## The terrain version a loaded, checked envelope was made with.
+static func terrain_version_of(envelope: Dictionary) -> int:
+	return WorldEditLog.int_or(envelope.get("terrain_version"), TerrainGenerator.VERSION)
 
 
 ## Rebuilds pets from a loaded envelope and lets them "live" through the time the game was closed.

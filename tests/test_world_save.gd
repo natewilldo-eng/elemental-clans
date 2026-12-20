@@ -98,7 +98,7 @@ func test_unversioned_old_save_is_migrated() -> void:
 	env.erase("format_version")
 	env["world"].erase("format_version")
 	_write_raw(_path("old"), JSON.stringify(env))
-	var r: Dictionary = Save.load(_path("old"), 1)  # a pre-v2 save is always terrain v1
+	var r: Dictionary = Save.load(_path("old"), 1, 1)  # a pre-v2 save is always terrain v1
 	assert_true(r["ok"], str(r))
 	assert_eq(r["envelope"]["format_version"], Save.FORMAT_VERSION)
 	assert_eq(r["log"].edit_count(), 5)
@@ -122,23 +122,26 @@ func test_v1_saves_migrate_as_terrain_v1() -> void:
 	env.erase("terrain_version")
 	env["format_version"] = 1
 	_write_raw(_path("v1"), JSON.stringify(env))
-	var r: Dictionary = Save.load(_path("v1"), 1)
+	var r: Dictionary = Save.load(_path("v1"), 1, 1)  # a game that builds terrain v1 only
 	assert_true(r["ok"], str(r))
 	assert_eq(r["envelope"]["format_version"], Save.FORMAT_VERSION)
 	assert_eq(r["envelope"]["terrain_version"], 1)
 	assert_eq(r["log"].edit_count(), 6)
 	# The same v1 save under a later generator is refused, not loaded onto different ground.
-	assert_eq(Save.load(_path("v1"), 2)["error"], "terrain_older")
+	assert_eq(Save.load(_path("v1"), 2, 2)["error"], "terrain_older")
+	assert_eq(Save.load(_path("v1"))["error"], "terrain_older", "this game no longer builds v1")
 	_clean("v1")
 
 
 func test_other_terrain_versions_are_refused_without_using_the_backup() -> void:
 	_clean("tm")
 	assert_true(Save.save(_path("tm"), Save.build_envelope(_world(7, 3)))["ok"])
-	var r: Dictionary = Save.load(_path("tm"), TerrainGenerator.VERSION + 1)
+	var r: Dictionary = Save.load(_path("tm"), TerrainGenerator.VERSION + 1, TerrainGenerator.VERSION + 1)
 	assert_false(r["ok"])
 	assert_eq(r["error"], "terrain_older")
-	assert_eq(Save.load(_path("tm"), TerrainGenerator.VERSION - 1)["error"], "terrain_newer")
+	assert_eq(Save.load(_path("tm"), TerrainGenerator.VERSION - 1, TerrainGenerator.VERSION - 1)["error"], "terrain_newer")
+	assert_true(Save.load(_path("tm"), TerrainGenerator.VERSION + 1, TerrainGenerator.VERSION).ok,
+		"a game that builds several versions opens a world of any of them")
 
 	# A save from newer terrain must not quietly fall back to an older, matching .bak.
 	assert_true(Save.save(_path("tm"), Save.build_envelope(_world(7, 5)))["ok"]) # first save -> .bak
@@ -149,6 +152,16 @@ func test_other_terrain_versions_are_refused_without_using_the_backup() -> void:
 	assert_false(r["ok"])
 	assert_eq(r["error"], "terrain_newer")
 	_clean("tm")
+
+
+func test_saves_keep_the_terrain_version_they_were_played_with() -> void:
+	var before := TerrainGenerator.version
+	TerrainGenerator.version = TerrainGenerator.VERSION - 1  # as if continuing an older world
+	var env: Dictionary = Save.build_envelope(_world(2, 2))
+	TerrainGenerator.version = before
+	assert_eq(env["terrain_version"], TerrainGenerator.VERSION - 1, "not silently moved to the newest terrain")
+	assert_eq(Save.terrain_version_of(env), TerrainGenerator.VERSION - 1)
+	assert_eq(Save.terrain_version_of({}), TerrainGenerator.VERSION)
 
 
 func test_pets_catch_up_on_time_spent_offline() -> void:

@@ -8,7 +8,9 @@ extends RefCounted
 ## around the spawn meadow, close enough to see from spawn. Its site is flattened to one ground level
 ## (TerrainGenerator does that), and no generated tree grows within TREE_MARGIN blocks of it.
 ##
-## Changing placement or a structure's data changes generated worlds: bump TerrainGenerator.VERSION.
+## Changing placement or a structure's data changes generated worlds: treat it as a terrain change
+## (TerrainGenerator, VERSIONS): bump TerrainGenerator.VERSION and keep older versions placing exactly
+## as before. Placements are cached per seed and terrain version.
 
 const WATCHTOWER := "watchtower"
 ## Distances from the world origin tried, nearest first.
@@ -41,7 +43,7 @@ class Placement:
 		return Vector3(origin) + Vector3(structure.size.x, 0, structure.size.z) * 0.5
 
 
-static var _placements: Dictionary = {}  # seed -> Array[Placement]
+static var _placements: Dictionary = {}  # terrain version -> {seed -> Array[Placement]}
 static var _structures: Dictionary = {}  # id -> Structure
 ## Voxel Tools worker threads ask from several threads at once (see TerrainGenerator).
 static var _mutex := Mutex.new()
@@ -50,10 +52,11 @@ static var _mutex := Mutex.new()
 ## Every structure in the world made from `world_seed`.
 static func placements(world_seed: int) -> Array:
 	_mutex.lock()
-	var cached: Variant = _placements.get(world_seed)
+	var by_seed: Dictionary = _placements.get_or_add(TerrainGenerator.version, {})
+	var cached: Variant = by_seed.get(world_seed)
 	if cached == null:
 		cached = _place_all(world_seed)
-		_placements[world_seed] = cached
+		by_seed[world_seed] = cached
 	_mutex.unlock()
 	return cached
 

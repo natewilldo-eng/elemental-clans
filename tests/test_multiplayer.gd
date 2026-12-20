@@ -156,3 +156,42 @@ func _scripts(dir_path: String) -> Array:
 	for sub in d.get_directories():
 		out.append_array(_scripts(dir_path + "/" + sub))
 	return out
+
+
+func test_welcome_needs_a_terrain_version_this_game_can_build() -> void:
+	assert_eq(MM.check_welcome(MM.PROTOCOL_VERSION, TerrainGenerator.VERSION), "")
+	assert_eq(MM.check_welcome(MM.PROTOCOL_VERSION, TerrainGenerator.OLDEST_SUPPORTED), "", "old worlds can be joined")
+	for bad in [TerrainGenerator.VERSION + 1, TerrainGenerator.OLDEST_SUPPORTED - 1, null, "3"]:
+		assert_eq(MM.check_welcome(MM.PROTOCOL_VERSION, bad), Strings.t("net.terrain_unsupported"), "refuses %s" % str(bad))
+	assert_true(MM.check_welcome(MM.PROTOCOL_VERSION + 1, TerrainGenerator.VERSION).contains(str(MM.PROTOCOL_VERSION + 1)),
+		"a protocol mismatch is reported first")
+
+
+## Every RPC is sent with as many arguments as its function takes (a mismatch is only an error at
+## run time, on the other player's game).
+func test_rpc_calls_match_their_functions() -> void:
+	var src := FileAccess.get_file_as_string("res://scripts/autoload/multiplayer_manager.gd")
+	for m in ["hello", "welcome", "rejected"]:
+		var params := _top_level_args(RegEx.create_from_string("func %s\\(([^)]*)\\)" % m).search(src).get_string(1))
+		var call := RegEx.create_from_string("%s\\.rpc_id\\(([^\\n]*)\\)\\s*$" % m)
+		var sent := 0
+		for line in src.split("\n"):
+			var r := call.search(line.strip_edges())
+			if r != null:
+				sent = _top_level_args(r.get_string(1)) - 1  # minus the peer id
+				assert_eq(sent, params, "%s: sent with %d arguments, takes %d" % [m, sent, params])
+		assert_true(sent > 0, "%s is sent somewhere" % m)
+
+
+## How many comma-separated arguments `s` has, not counting commas inside (), [] or {}.
+func _top_level_args(s: String) -> int:
+	var depth := 0
+	var n := 1
+	for c in s:
+		if c in ["(", "[", "{"]:
+			depth += 1
+		elif c in [")", "]", "}"]:
+			depth -= 1
+		elif c == "," and depth == 0:
+			n += 1
+	return n
