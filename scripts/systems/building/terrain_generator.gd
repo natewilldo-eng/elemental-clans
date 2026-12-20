@@ -18,9 +18,13 @@ extends RefCounted
 ## patches of wildflowers, and a clear meadow around the world origin where players start.
 ## Version 3: hand-built structures (StructurePlacer, data/structures/): the watchtower, on ground
 ## flattened under it, with no trees close by. height_at() is unchanged (it is the natural ground).
+## Version 4 (Spike 3): a biome map (grove_weight) adds the Ancient Grove: moss ground, ferns,
+## glowcaps and giant elderwood trees with young ones between them. Meadow trees come in kinds and
+## many heights: broad oaks, birches in small clusters, pines on the higher hills. Heights are
+## unchanged. Version 3 worlds keep exactly their v3 ground (every v4 change checks `version >= 4`).
 
 ## The newest terrain version: new worlds are made with it.
-const VERSION := 3
+const VERSION := 4
 ## The oldest version this game can still build. Worlds from before it (v1, v2: Spike 1 and the first
 ## Spike 2 builds) are refused with a clear message.
 const OLDEST_SUPPORTED := 3
@@ -36,6 +40,38 @@ const STONE := 3
 const LOG := 6
 const LEAVES := 7
 const FLOWER := 9
+# Version 4 blocks (BlockLibrary draws them; items in data/items.json).
+const BIRCH_LOG := 15
+const BIRCH_LEAVES := 16
+const PINE_LOG := 17
+const PINE_NEEDLES := 18
+const ELDER_LOG := 19
+const ELDER_LEAVES := 20
+const MOSS := 21
+const FERN := 22
+const GLOWCAP := 23
+
+## Tree kinds -> [trunk block, leaf block].
+const TREE_BLOCKS := {
+	"oak": [LOG, LEAVES],
+	"birch": [BIRCH_LOG, BIRCH_LEAVES],
+	"pine": [PINE_LOG, PINE_NEEDLES],
+	"elder": [ELDER_LOG, ELDER_LEAVES],
+}
+
+# --- Version 4: biomes and trees ---
+## The biome map's scale: groves are a few hundred blocks across.
+const GROVE_FREQUENCY := 0.0045
+## The spawn meadow: no grove within this distance of the origin (the watchtower stands inside it).
+const SPAWN_MEADOW_RADIUS := 80.0
+## Every world has a grove centred this far from the origin (in a direction from the seed), so one is
+## always a short walk away, whatever the biome noise does.
+const FIRST_GROVE_DISTANCE := 135.0
+const FIRST_GROVE_RADIUS := 55.0
+## Giant elderwood trees: at most one per GIANT_CELL x GIANT_CELL square, in the grove only.
+const GIANT_CELL := 16
+## Columns this high above BASE_HEIGHT count as "higher hills", where pines grow.
+const PINE_HILL := 4
 
 ## Trees: at most one per TREE_CELL x TREE_CELL square of columns, with its trunk kept away from the
 ## square's edges so its crown (radius 2) never crosses into a neighbouring square.
@@ -52,6 +88,7 @@ class Noises:
 	var bumps: FastNoiseLite
 	var groves: FastNoiseLite
 	var flowers: FastNoiseLite
+	var biomes: FastNoiseLite  # version 4: where the Ancient Grove is
 
 ## The terrain version of the world being played (see VERSIONS above). Set with use_version() before
 ## the world's terrain is built; worker threads only read it.
@@ -94,6 +131,8 @@ static func block_at(world_seed: int, x: int, y: int, z: int) -> int:
 ## {h: natural ground height, top: highest non-air y, tree: tree_in_cell() result or {}, flower: bool,
 ## site: the StructurePlacer.Placement whose site holds this column, or null}.
 static func column_at(world_seed: int, x: int, z: int) -> Dictionary:
+	if version >= 4:
+		return _column_v4(world_seed, x, z)
 	var h := height_at(world_seed, x, z)
 	var tree := tree_in_cell(world_seed, floori(float(x) / TREE_CELL), floori(float(z) / TREE_CELL))
 	var top := h
@@ -124,21 +163,28 @@ static func block_in_column(col: Dictionary, x: int, y: int, z: int) -> int:
 		return STONE if y <= h else DIRT
 	if y <= h:
 		if y == h:
-			return GRASS
+			return col.get("ground", GRASS)  # v4: moss in the grove
 		return DIRT if y >= h - 3 else STONE
 	var tree: Dictionary = col.tree
 	if not tree.is_empty():
 		var part := tree_block(tree, x, y, z)
 		if part != AIR:
 			return part
+	if col.has("trees"):  # v4: this column may sit under more than one tree (a giant and a young one)
+		for t: Dictionary in col.trees:
+			var part := tree_block(t, x, y, z)
+			if part != AIR:
+				return part
 	if col.flower and y == h + 1:
-		return FLOWER
+		return col.get("plant", FLOWER)
 	return AIR
 
 
 ## The tree in square (cx, cz) of TREE_CELL columns, or {} if it has none:
 ## {x, z: trunk column, base: first trunk block y, height: trunk length}.
 static func tree_in_cell(world_seed: int, cx: int, cz: int) -> Dictionary:
+	if version >= 4:
+		return _tree_in_cell_v4(world_seed, cx, cz)
 	var n := _noises_for(world_seed)
 	var center := Vector2((cx + 0.5) * TREE_CELL, (cz + 0.5) * TREE_CELL)
 	if center.length() < CLEARING_RADIUS + TREE_CELL / 2.0:
@@ -160,6 +206,8 @@ static func tree_in_cell(world_seed: int, cx: int, cz: int) -> Dictionary:
 ## LOG, LEAVES or AIR for `tree` ({x, z, base, height}, as tree_in_cell() gives) at x, y, z. Saplings
 ## that grow (SaplingGrower) use the same shape.
 static func tree_block(tree: Dictionary, x: int, y: int, z: int) -> int:
+	if tree.has("kind"):
+		return _tree_block_v4(tree, x, y, z)  # v4 trees (and saplings of the v4 kinds)
 	var dx := absi(x - int(tree.x))
 	var dz := absi(z - int(tree.z))
 	var top: int = int(tree.base) + int(tree.height) - 1  # last trunk block
@@ -171,6 +219,205 @@ static func tree_block(tree: Dictionary, x: int, y: int, z: int) -> int:
 		return LEAVES
 	if layer == 1 and dx <= 1 and dz <= 1:
 		return LEAVES
+	return AIR
+
+
+# --- Version 4: biomes, grove ground and tree kinds -------------------------------------------
+
+## How much column x, z belongs to the Ancient Grove: 0 (meadow) to 1 (deep grove). Always 0 before
+## version 4. The grove is where this is above 0.5; around 0.5 the two blend into each other.
+static func grove_weight(world_seed: int, x: int, z: int) -> float:
+	if version < 4:
+		return 0.0
+	var n := _noises_for(world_seed)
+	var p := Vector2(x, z)
+	var w := smoothstep(0.08, 0.32, n.biomes.get_noise_2d(p.x, p.y))
+	var d := p.distance_to(first_grove_center(world_seed))
+	w = maxf(w, 1.0 - smoothstep(FIRST_GROVE_RADIUS * 0.55, FIRST_GROVE_RADIUS, d))
+	return w * smoothstep(SPAWN_MEADOW_RADIUS, SPAWN_MEADOW_RADIUS + 30.0, p.length())
+
+
+## True if column x, z is in the Ancient Grove (version 4 only).
+static func is_grove(world_seed: int, x: int, z: int) -> bool:
+	return grove_weight(world_seed, x, z) > 0.5
+
+
+## The middle of the grove every version 4 world has near its spawn.
+static func first_grove_center(world_seed: int) -> Vector2:
+	var angle := roll(world_seed, 9101, 77) * TAU
+	return Vector2(cos(angle), sin(angle)) * FIRST_GROVE_DISTANCE
+
+
+static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
+	var h := height_at(world_seed, x, z)
+	var site := StructurePlacer.at_column(world_seed, x, z)
+	if site != null:
+		return {"h": h, "top": site.origin.y + site.structure.size.y - 1, "tree": {}, "flower": false, "site": site}
+	var w := grove_weight(world_seed, x, z)
+	var r := _unit(_hash(world_seed ^ 0x2545f491, x, z))
+	var ground := MOSS if w > 0.35 + r * 0.3 else GRASS  # a ragged edge where meadow meets grove
+	var trees: Array = []
+	var top := h
+	var giant := giant_in_cell(world_seed, floori(float(x) / GIANT_CELL), floori(float(z) / GIANT_CELL))
+	var small := tree_in_cell(world_seed, floori(float(x) / TREE_CELL), floori(float(z) / TREE_CELL))
+	for t: Dictionary in [giant, small]:  # the giant first: its trunk wins
+		if not t.is_empty() and tree_covers(t, x, z):
+			trees.append(t)
+			top = maxi(top, tree_top(t))
+	var plant := _plant_v4(world_seed, x, z, w, ground)
+	if plant != AIR:
+		top = maxi(top, h + 1)
+	return {"h": h, "top": top, "tree": {}, "trees": trees, "flower": plant != AIR, "plant": plant,
+		"ground": ground, "site": null}
+
+
+## The plant on top of column x, z (version 4): wildflowers in the meadow, ferns and the odd glowcap
+## on grove moss, or AIR.
+static func _plant_v4(world_seed: int, x: int, z: int, w: float, ground: int) -> int:
+	if ground == MOSS:
+		var n := _noises_for(world_seed)
+		var patch: float = n.flowers.get_noise_2d(float(x), float(z))
+		var r := _unit(_hash(world_seed ^ 0x1b873593, x, z))
+		if r < 0.03:
+			return GLOWCAP
+		if r < 0.08 or (patch > 0.15 and r < 0.32):
+			return FERN
+		return AIR
+	return FLOWER if w < 0.3 and _has_flower(world_seed, x, z) else AIR
+
+
+## Version 4 trees: one per TREE_CELL square at most. In the grove: young elderwood between the
+## giants. In the meadow: oak, birch (in small clusters) or pine (on higher hills), of many heights.
+## {x, z, base, height, kind, radius}, or {}.
+static func _tree_in_cell_v4(world_seed: int, cx: int, cz: int) -> Dictionary:
+	var center := Vector2((cx + 0.5) * TREE_CELL, (cz + 0.5) * TREE_CELL)
+	if center.length() < CLEARING_RADIUS + TREE_CELL / 2.0:
+		return {}
+	var w := grove_weight(world_seed, int(center.x), int(center.y))
+	var r := _hash(world_seed, cx, cz)
+	# Trunks 3-4 blocks into the square, so a crown of radius 3 stays inside it.
+	var tx := cx * TREE_CELL + 3 + (r >> 8) % 2
+	var tz := cz * TREE_CELL + 3 + (r >> 16) % 2
+	var size := _unit(_hash(world_seed ^ 0x51ed270b, cx, cz))
+	var kind := "oak"
+	var height := 0
+	var radius := 2
+	var g := giant_in_cell(world_seed, floori(float(tx) / GIANT_CELL), floori(float(tz) / GIANT_CELL))
+	if not g.is_empty() and Vector2(tx - int(g.x) - 0.5, tz - int(g.z) - 0.5).length() < int(g.radius) + 3.5:
+		return {}  # no tree inside a giant's crown
+	if w > 0.5:
+		if _unit(r) >= 0.3:
+			return {}
+		kind = "elder"
+		height = 4 + int(size * 3.0)
+	else:
+		var n := _noises_for(world_seed)
+		var chance := clampf(0.06 + n.groves.get_noise_2d(center.x, center.y) * 0.9, 0.0, 0.75)
+		if w > 0.25:
+			chance = maxf(chance, 0.3)  # the woods thicken towards the grove
+		if _unit(r) >= chance:
+			return {}
+		var pick := _unit(_hash(world_seed ^ 0x2f6b8a43, cx, cz))
+		var birch_zone := _unit(_hash(world_seed ^ 0x6b43a9b5, floori(cx / 3.0), floori(cz / 3.0))) < 0.3
+		if height_at(world_seed, tx, tz) >= BASE_HEIGHT + PINE_HILL and pick < 0.75:
+			kind = "pine"
+			height = 7 + int(size * 5.0)
+			radius = 3
+		elif birch_zone and pick < 0.85:
+			kind = "birch"
+			height = 5 + int(size * 4.0)
+		else:
+			height = 4 + int(size * 5.0)
+			radius = 3 if height >= 7 else 2
+	if StructurePlacer.near(world_seed, tx, tz, StructurePlacer.TREE_MARGIN + radius - 2):
+		return {}
+	return {"x": tx, "z": tz, "base": height_at(world_seed, tx, tz) + 1, "height": height, "kind": kind, "radius": radius}
+
+
+## The giant elderwood in square (gx, gz) of GIANT_CELL columns (grove only, version 4), or {}:
+## {x, z: the trunk's first column (it is 2 x 2), base, height, kind "elder", radius, giant: true}.
+static func giant_in_cell(world_seed: int, gx: int, gz: int) -> Dictionary:
+	if version < 4:
+		return {}
+	var r := _hash(world_seed ^ 0x3c6ef372, gx, gz)
+	var tx := gx * GIANT_CELL + 7 + (r >> 8) % 2
+	var tz := gz * GIANT_CELL + 7 + (r >> 16) % 2
+	if _unit(r) >= 0.75 or grove_weight(world_seed, tx, tz) <= 0.55:
+		return {}
+	var radius := 4 + (r >> 24) % 2
+	if StructurePlacer.near(world_seed, tx, tz, StructurePlacer.TREE_MARGIN + radius):
+		return {}
+	var base := mini(mini(height_at(world_seed, tx, tz), height_at(world_seed, tx + 1, tz)),
+		mini(height_at(world_seed, tx, tz + 1), height_at(world_seed, tx + 1, tz + 1))) + 1
+	var height := 9 + int(_unit(_hash(world_seed ^ 0x7f4a7c15, gx, gz)) * 5.0)
+	return {"x": tx, "z": tz, "base": base, "height": height, "kind": "elder", "radius": radius, "giant": true}
+
+
+## True if `tree`'s crown or trunk can reach column x, z.
+static func tree_covers(tree: Dictionary, x: int, z: int) -> bool:
+	var reach := float(tree.get("radius", 2)) + 0.5
+	var off := 1.0 if tree.get("giant", false) else 0.5  # a giant's trunk is 2 x 2
+	var cx := float(tree.x) + off
+	var cz := float(tree.z) + off
+	return absf(x + 0.5 - cx) <= reach + 0.01 and absf(z + 0.5 - cz) <= reach + 0.01
+
+
+## The highest block of `tree` (a version 4 tree).
+static func tree_top(tree: Dictionary) -> int:
+	var top := int(tree.base) + int(tree.height) - 1
+	return top + (3 if tree.get("giant", false) else 1)
+
+
+## Block of a version 4 tree (`kind` set) at x, y, z: its trunk, its leaves or AIR.
+static func _tree_block_v4(t: Dictionary, x: int, y: int, z: int) -> int:
+	var blocks: Array = TREE_BLOCKS.get(t.kind, TREE_BLOCKS.oak)
+	var trunk: int = blocks[0]
+	var leaf: int = blocks[1]
+	var base := int(t.base)
+	var top := base + int(t.height) - 1
+	var giant: bool = t.get("giant", false)
+	var dx := x - int(t.x)
+	var dz := z - int(t.z)
+	var in_trunk := (dx == 0 and dz == 0) or (giant and dx >= 0 and dx <= 1 and dz >= 0 and dz <= 1)
+	if in_trunk and y >= base and y <= top:
+		return trunk
+	var r := int(t.get("radius", 2))
+	var layer := y - top
+	match String(t.kind):
+		"pine":
+			# A cone of needles in tiers, from two blocks above the base to one above the top.
+			if y < base + 2 or layer > 1:
+				return AIR
+			var down := 1 - layer  # 0 at the tip
+			var rr := mini(r, int((down + 1) / 2.0))
+			if down > 2 and down % 2 == 1:
+				rr = maxi(rr - 1, 1)
+			return leaf if dx * dx + dz * dz <= rr * rr + (1 if rr > 0 else 0) else AIR
+		"birch":
+			# A narrow crown near the top of a tall, slim trunk.
+			var rr := -1
+			match layer:
+				1:
+					rr = 0
+				0, -3:
+					rr = 1
+				-1, -2:
+					rr = 2
+			return leaf if rr >= 0 and dx * dx + dz * dz <= rr * rr else AIR
+	if giant:
+		# A broad, slightly lumpy dome over the 2 x 2 trunk.
+		var px := (x + 0.5) - (int(t.x) + 1.0)
+		var pz := (z + 0.5) - (int(t.z) + 1.0)
+		var py := float(layer)
+		if py < -2.5:
+			return AIR
+		var wobble := (_unit(_hash(int(t.x) * 31 + y, x, z)) - 0.5) * 0.3
+		return leaf if (px * px + pz * pz) / float(r * r) + (py * py) / 9.0 <= 1.0 + wobble else AIR
+	# Oaks and young elderwood: a rounded crown around the top of the trunk and a small cap.
+	if layer >= -r and layer <= 0 and dx * dx + dz * dz <= r * r + 1:
+		return leaf
+	if layer == 1 and dx * dx + dz * dz <= (r - 1) * (r - 1) + 1:
+		return leaf
 	return AIR
 
 
@@ -237,9 +484,16 @@ static func _make_noises(world_seed: int) -> Noises:
 	flowers.seed = s ^ 0x3456
 	flowers.frequency = 0.05
 	flowers.fractal_type = FastNoiseLite.FRACTAL_NONE
+	var biomes := FastNoiseLite.new()
+	biomes.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	biomes.seed = s ^ 0x4567
+	biomes.frequency = GROVE_FREQUENCY
+	biomes.fractal_type = FastNoiseLite.FRACTAL_FBM
+	biomes.fractal_octaves = 2
 	var out := Noises.new()
 	out.hills = hills
 	out.bumps = bumps
 	out.groves = groves
 	out.flowers = flowers
+	out.biomes = biomes
 	return out

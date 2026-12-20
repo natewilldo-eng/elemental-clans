@@ -13,6 +13,12 @@ const SAPLING := 11
 const STONE_BRICKS := 12
 const LANTERN := 13
 const CAT_BED := 14
+## Version 4 saplings (the trees themselves come from TerrainGenerator: BIRCH_LOG .. GLOWCAP).
+const BIRCH_SAPLING := 24
+const PINE_SAPLING := 25
+const ELDER_SAPLING := 26
+## Sapling block -> the tree kind it grows into (SaplingGrower).
+const SAPLING_KINDS := {SAPLING: "oak", BIRCH_SAPLING: "birch", PINE_SAPLING: "pine", ELDER_SAPLING: "elder"}
 
 ## Average colour (sRGB) per block id, in id order: used for particles and anything that needs one
 ## colour for a block. Index 0 (air) has no mesh.
@@ -31,22 +37,37 @@ const COLORS := {
 	STONE_BRICKS: Color(0.54, 0.52, 0.48),
 	LANTERN: Color(0.95, 0.75, 0.4),
 	CAT_BED: Color(0.7, 0.5, 0.35),
+	TerrainGenerator.BIRCH_LOG: Color(0.86, 0.84, 0.78),
+	TerrainGenerator.BIRCH_LEAVES: Color(0.45, 0.62, 0.27),
+	TerrainGenerator.PINE_LOG: Color(0.42, 0.27, 0.18),
+	TerrainGenerator.PINE_NEEDLES: Color(0.16, 0.34, 0.24),
+	TerrainGenerator.ELDER_LOG: Color(0.33, 0.31, 0.25),
+	TerrainGenerator.ELDER_LEAVES: Color(0.17, 0.38, 0.2),
+	TerrainGenerator.MOSS: Color(0.27, 0.45, 0.2),
+	TerrainGenerator.FERN: Color(0.3, 0.52, 0.24),
+	TerrainGenerator.GLOWCAP: Color(0.75, 0.9, 0.85),
+	BIRCH_SAPLING: Color(0.45, 0.62, 0.27),
+	PINE_SAPLING: Color(0.18, 0.38, 0.26),
+	ELDER_SAPLING: Color(0.2, 0.42, 0.22),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
 ## Small plants drawn as two crossed pictures. You walk through them; you can still break them.
-const PLANTS := [TerrainGenerator.FLOWER, SAPLING]
+const PLANTS := [TerrainGenerator.FLOWER, SAPLING, TerrainGenerator.FERN, TerrainGenerator.GLOWCAP,
+	BIRCH_SAPLING, PINE_SAPLING, ELDER_SAPLING]
+## Plants that glow softly (drawn with the GLOW material: bright pixels give off light).
+const GLOWING := [TerrainGenerator.GLOWCAP]
 ## Blocks smaller than their cell: id -> the box they fill (also their collision box).
 const SMALL := {
 	LANTERN: AABB(Vector3(0.28, 0.0, 0.28), Vector3(0.44, 0.62, 0.44)),
 	CAT_BED: AABB(Vector3(0.06, 0.0, 0.06), Vector3(0.88, 0.3, 0.88)),
 }
 ## Blocks a plant can be placed on.
-const SOIL := [TerrainGenerator.GRASS, TerrainGenerator.DIRT]
+const SOIL := [TerrainGenerator.GRASS, TerrainGenerator.DIRT, TerrainGenerator.MOSS]
 const SHADER_PATH := "res://scripts/systems/building/block.gdshader"
 
 ## Material kinds for material().
-enum Kind { OPAQUE, GLASS, CUTOUT }
+enum Kind { OPAQUE, GLASS, CUTOUT, GLOW }
 
 
 ## Every block id the library can draw, air included. Use it as WorldEditLog.allowed_block_ids so
@@ -63,6 +84,7 @@ static func build() -> VoxelBlockyLibrary:
 	var opaque := material(Kind.OPAQUE)
 	var see_through := material(Kind.GLASS)
 	var cutout := material(Kind.CUTOUT)
+	var glow := material(Kind.GLOW)
 
 	var library := VoxelBlockyLibrary.new()
 	var air := VoxelBlockyModelEmpty.new()
@@ -71,7 +93,7 @@ static func build() -> VoxelBlockyLibrary:
 	for id: int in COLORS:
 		var model: VoxelBlockyModel
 		if id in PLANTS:
-			model = plant_model(tiles_for(id)[0], cutout)
+			model = plant_model(tiles_for(id)[0], glow if id in GLOWING else cutout)
 		elif SMALL.has(id):
 			model = small_model(SMALL[id], tiles_for(id), opaque)
 		else:
@@ -254,7 +276,41 @@ static func tiles_for(id: int) -> Array[int]:
 			var c: Array[int] = all.call(BlockTextures.Tile.CAT_BED_SIDE)
 			c[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.CAT_BED_TOP
 			return c
+		TerrainGenerator.BIRCH_LOG:
+			return _log_tiles(all.call(BlockTextures.Tile.BIRCH_SIDE), BlockTextures.Tile.BIRCH_TOP)
+		TerrainGenerator.PINE_LOG:
+			return _log_tiles(all.call(BlockTextures.Tile.PINE_SIDE), BlockTextures.Tile.LOG_TOP)
+		TerrainGenerator.ELDER_LOG:
+			return _log_tiles(all.call(BlockTextures.Tile.ELDER_SIDE), BlockTextures.Tile.ELDER_TOP)
+		TerrainGenerator.BIRCH_LEAVES:
+			return all.call(BlockTextures.Tile.BIRCH_LEAVES)
+		TerrainGenerator.PINE_NEEDLES:
+			return all.call(BlockTextures.Tile.PINE_NEEDLES)
+		TerrainGenerator.ELDER_LEAVES:
+			return all.call(BlockTextures.Tile.ELDER_LEAVES)
+		TerrainGenerator.MOSS:
+			var m: Array[int] = all.call(BlockTextures.Tile.MOSS_SIDE)
+			m[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.MOSS_TOP
+			m[VoxelBlockyModel.SIDE_NEGATIVE_Y] = BlockTextures.Tile.DIRT
+			return m
+		TerrainGenerator.FERN:
+			return all.call(BlockTextures.Tile.FERN)
+		TerrainGenerator.GLOWCAP:
+			return all.call(BlockTextures.Tile.GLOWCAP)
+		BIRCH_SAPLING:
+			return all.call(BlockTextures.Tile.BIRCH_SAPLING)
+		PINE_SAPLING:
+			return all.call(BlockTextures.Tile.PINE_SAPLING)
+		ELDER_SAPLING:
+			return all.call(BlockTextures.Tile.ELDER_SAPLING)
 	return all.call(BlockTextures.Tile.STONE)
+
+
+## `sides` with `top` on the top and bottom faces (a log: bark around, rings at the ends).
+static func _log_tiles(sides: Array[int], top: int) -> Array[int]:
+	sides[VoxelBlockyModel.SIDE_POSITIVE_Y] = top
+	sides[VoxelBlockyModel.SIDE_NEGATIVE_Y] = top
+	return sides
 
 
 ## The block material: the shared atlas through block.gdshader, compiled for `kind` (a Kind):
@@ -267,6 +323,8 @@ static func material(kind: int) -> ShaderMaterial:
 			code = code.replace("shader_type spatial;", "shader_type spatial;\n#define SEE_THROUGH")
 		Kind.CUTOUT:
 			code = code.replace("shader_type spatial;", "shader_type spatial;\n#define CUTOUT")
+		Kind.GLOW:
+			code = code.replace("shader_type spatial;", "shader_type spatial;\n#define CUTOUT\n#define GLOW")
 	var shader := Shader.new()
 	shader.code = code
 	var mat := ShaderMaterial.new()

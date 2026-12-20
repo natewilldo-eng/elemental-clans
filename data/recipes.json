@@ -2,6 +2,9 @@
   "format_version": 1,
   "recipes": [
     {"id": "planks_from_log",  "station": "hand",      "inputs": {"log": 1},                  "outputs": {"planks": 4}},
+    {"id": "planks_from_birch", "station": "hand",     "inputs": {"birch_log": 1},            "outputs": {"planks": 4}},
+    {"id": "planks_from_pine", "station": "hand",      "inputs": {"pine_log": 1},             "outputs": {"planks": 4}},
+    {"id": "planks_from_elder", "station": "hand",     "inputs": {"elder_log": 1},            "outputs": {"planks": 4}},
     {"id": "sticks",           "station": "hand",      "inputs": {"planks": 2},               "outputs": {"stick": 4}},
     {"id": "workbench",        "station": "hand",      "inputs": {"planks": 4},               "outputs": {"workbench": 1}},
     {"id": "glass",            "station": "workbench", "inputs": {"sand": 4},                 "outputs": {"glass": 4}},

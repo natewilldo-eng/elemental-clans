@@ -22,11 +22,12 @@ extends Node
 ## 9: elemental tools (req_use_tool, use_failed, air_push, air_gust, light_shone; synced Player.gliding).
 ## 10: player IDs (hello carries the player ID; pets are owned by ID).
 ## 11: `welcome` carries the world's terrain version (old worlds keep their terrain).
-const PROTOCOL_VERSION := 11
+## 12: terrain v4 (the Ancient Grove, tree kinds) and its new blocks (ids 15-26).
+const PROTOCOL_VERSION := 12
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.
-const TERRAIN_VERSION := 3
+const TERRAIN_VERSION := 4
 const DEFAULT_PORT := 7777
 const DEFAULT_WORLD_SEED := 12345
 const MAX_CLIENTS := 8

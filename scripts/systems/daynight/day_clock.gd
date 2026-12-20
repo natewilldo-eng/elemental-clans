@@ -9,6 +9,8 @@ extends RefCounted
 const DATA_PATH := "res://data/day_night.json"
 const NUMBER_FIELDS := ["sun_energy", "moon_energy", "ambient", "fog_density", "stars"]
 const COLOR_FIELDS := ["sky_top", "sky_horizon", "sun_color", "fog_color"]
+const GROVE_DEFAULTS := {"fog_color": "#6f9a66", "light_tint": "#c8f0b0", "fog_density": 0.014, "mix": 0.45,
+	"fade_seconds": 3.0}
 const DEFAULTS := {
 	"day_length_seconds": 1200.0,
 	"start_hour": 8.0,
@@ -27,6 +29,9 @@ var day_length_seconds: float
 var sync_seconds: float
 ## Look keyframes sorted by hour: numbers as floats, colours as Color.
 var keys: Array[Dictionary] = []
+## The Ancient Grove look (version 4 terrain): {fog_color, light_tint: Color, fog_density, mix,
+## fade_seconds: float}. Always complete (GROVE_DEFAULTS fill any gap).
+var grove: Dictionary = {}
 var hour := 8.0
 
 
@@ -39,6 +44,7 @@ static func from_settings(settings: Variant) -> DayClock:
 	c.keys = _parse_keys(s.get("keys"))
 	if c.keys.size() < 2:
 		c.keys = _parse_keys(DEFAULTS.keys)
+	c.grove = _parse_grove(s.get("grove"))
 	var start: Variant = s.get("start_hour")
 	c.hour = wrap_hour(float(start)) if (start is float or start is int) else DEFAULTS.start_hour
 	return c
@@ -52,6 +58,19 @@ static func load_default() -> DayClock:
 ## `h` folded into 0..24.
 static func wrap_hour(h: float) -> float:
 	return fposmod(h, 24.0)
+
+
+## Reads a "grove" settings block; anything missing or invalid comes from GROVE_DEFAULTS.
+static func _parse_grove(raw: Variant) -> Dictionary:
+	var g: Dictionary = raw if raw is Dictionary else {}
+	var out := {}
+	for field: String in ["fog_color", "light_tint"]:
+		var v: Variant = g.get(field)
+		out[field] = Color.from_string(v, Color(GROVE_DEFAULTS[field])) if v is String else Color(GROVE_DEFAULTS[field])
+	for field: String in ["fog_density", "mix", "fade_seconds"]:
+		out[field] = _positive(g.get(field), GROVE_DEFAULTS[field])
+	out.mix = clampf(out.mix, 0.0, 1.0)
+	return out
 
 
 ## Moves the clock on by `seconds` of real time.

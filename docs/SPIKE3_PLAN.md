@@ -181,6 +181,18 @@ The host checks it is really night and that every player is in bed, and the morn
 **Done when:** one player alone can sleep to morning; with two players, the night only skips once
 both are in bed; getting up cancels it; tests cover the rules.
 
+### S3-12: One inventory screen with crafting and a recipe book
+E opens the inventory when you are not looking at something to talk to or read (then E still
+interacts, as now); Tab and I keep working. The inventory screen gains a small hand-crafting area
+and a recipe book: every recipe you know, the ones you can make now first, the rest greyed with
+what they still need. Workbench recipes show there too, marked "at a workbench"; using a
+workbench opens the same screen with them available. Crafting still goes through the host
+(CraftSync) exactly as today. C keeps opening the same screen on the recipe book. Laid out in
+Haven's own style (no copied layouts).
+**Done when:** E, Tab and I open it; E on an NPC or note still interacts; you can craft from the
+recipe book by hand and at a workbench; a guest's crafting is checked by the host; tests cover the
+key rules and the recipe list.
+
 ## Open questions
 - **Translation:** the World English Bible (modern public-domain English, easier for children) or the
   King James Version? Both are public domain.

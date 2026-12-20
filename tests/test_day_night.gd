@@ -184,3 +184,45 @@ func test_periodic_sync_only_goes_to_peers_that_asked() -> void:
 	assert_eq(sent[0][0], 7)
 	server.free()
 	p[1].free()
+
+
+func test_grove_look_is_green_and_misty_but_nights_stay_dark() -> void:
+	var clock := DayClock.load_default()
+	assert_eq(clock.grove.keys().size(), 5, "grove look loaded from data")
+	var noon := clock.sample(12.0)
+	assert_eq(DayNight.with_grove(noon, clock.grove, 0.0), noon, "outside the grove: unchanged")
+	var inside := DayNight.with_grove(noon, clock.grove, 1.0)
+	var fog: Color = inside.fog_color
+	assert_true(fog.g > fog.r and fog.g > fog.b, "green air in the grove")
+	assert_true(float(inside.fog_density) > float(noon.fog_density), "misty")
+	var night := clock.sample(0.0)
+	var dark: Color = DayNight.with_grove(night, clock.grove, 1.0).fog_color
+	assert_true(dark.get_luminance() < 0.15, "grove nights stay dark (%s)" % dark)
+	var half := DayNight.with_grove(noon, clock.grove, 0.5)
+	assert_true(float(half.fog_density) > float(noon.fog_density) and float(half.fog_density) < float(inside.fog_density), "fades in")
+
+
+func test_bad_grove_settings_fall_back_to_defaults() -> void:
+	var clock := DayClock.from_settings({"grove": {"fog_color": 5, "mix": -1, "fade_seconds": "x"}})
+	assert_eq(clock.grove.fog_color, Color(DayClock.GROVE_DEFAULTS.fog_color))
+	assert_eq(clock.grove.mix, DayClock.GROVE_DEFAULTS.mix)
+	assert_eq(clock.grove.fade_seconds, DayClock.GROVE_DEFAULTS.fade_seconds)
+	assert_eq(DayClock.from_settings(null).grove.keys().size(), 5)
+
+
+func test_grove_look_follows_the_player_slowly() -> void:
+	var dn := DayNight.new()
+	dn.setup(DayClock.load_default(), null, null, true)
+	var w := [0.0]  # an Array: lambdas capture plain locals by value
+	dn.grove_weight = func() -> float: return w[0]
+	w[0] = 1.0
+	dn._follow_grove(0.3)  # checks where the player is
+	assert_true(dn.grove_amount > 0.0 and dn.grove_amount < 0.2, "fades in, not at once (%f)" % dn.grove_amount)
+	for i in 40:
+		dn._follow_grove(0.25)
+	assert_eq(dn.grove_amount, 1.0)
+	w[0] = 0.0
+	for i in 40:
+		dn._follow_grove(0.25)
+	assert_eq(dn.grove_amount, 0.0, "and fades out again")
+	dn.free()

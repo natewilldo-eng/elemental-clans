@@ -9,6 +9,9 @@ render_mode cull_back;
 
 uniform sampler2D atlas : source_color, filter_nearest_mipmap_anisotropic, repeat_disable;
 uniform int variants = 3;
+#ifdef GLOW
+uniform float glow = 2.4;
+#endif
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -38,5 +41,11 @@ void fragment() {
 	// (they still cast and receive shadows).
 	ALPHA = tex.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
+#endif
+#ifdef GLOW
+	// Glowing plants (glowcaps): their bright pixels give off a soft light of their own colour, which
+	// shows most at night. Darker pixels (stems) do not glow.
+	float bright = max(tex.r, max(tex.g, tex.b));
+	EMISSION = tex.rgb * smoothstep(0.55, 0.85, bright) * glow;
 #endif
 }

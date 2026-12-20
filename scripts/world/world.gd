@@ -180,6 +180,11 @@ func _start(p_seed: int) -> void:
 	if not save.is_empty() and WorldSaver.hour_from(save.envelope) >= 0.0:
 		clock.hour = WorldSaver.hour_from(save.envelope)  # Continue: the same time of day
 	day_night.setup(clock, $WorldEnvironment.environment, $Sun, edit_sync.is_host)
+	day_night.grove_weight = func() -> float:
+		if local_player == null:
+			return 0.0
+		var p := local_player.global_position
+		return TerrainGenerator.grove_weight(world_seed, floori(p.x), floori(p.z))
 	add_child(day_night)
 	npc_sync.setup(world_seed, day_night, make_dialogue() if edit_sync.is_host else null, 1 if edit_sync.is_host else 0)
 
@@ -187,6 +192,7 @@ func _start(p_seed: int) -> void:
 	console.name = "DebugConsole"
 	console.add_command("time", _debug_time)
 	console.add_command("tower", _debug_tower)
+	console.add_command("grove", _debug_grove)
 	console.add_command("pet", _debug_pet)
 	console.add_command("npc", _debug_npc)
 	console.add_command("stones", _debug_stones)
@@ -425,6 +431,24 @@ func _debug_tower(args: PackedStringArray) -> String:
 	var to := p.center() - local_player.global_position
 	return Strings.t("debug.tower", {"name": name_text, "x": p.origin.x, "z": p.origin.z, "y": p.origin.y,
 		"distance": roundi(Vector2(to.x, to.z).length()), "direction": Strings.t(compass_key(to))})
+
+
+## /grove: where the Ancient Grove nearest the spawn is. /grove go (debug builds) takes you into it.
+func _debug_grove(args: PackedStringArray) -> String:
+	if local_player == null:
+		return Strings.t("debug.no_player")
+	if TerrainGenerator.version < 4:
+		return Strings.t("debug.grove_none")
+	var c := TerrainGenerator.first_grove_center(world_seed)
+	var x := roundi(c.x)
+	var z := roundi(c.y)
+	if args.size() > 0 and args[0] == "go" and OS.is_debug_build():
+		local_player.global_position = Vector3(x + 0.5, TerrainGenerator.height_at(world_seed, x, z) + 20.0, z + 0.5)
+		local_player.velocity = Vector3.ZERO
+		return Strings.t("debug.grove_go")
+	var to := Vector3(x, 0, z) - local_player.global_position
+	return Strings.t("debug.grove", {"x": x, "z": z, "distance": roundi(Vector2(to.x, to.z).length()),
+		"direction": Strings.t(compass_key(to)), "here": roundi(day_night.grove_amount * 100.0)})
 
 
 ## "dir.n" ... "dir.nw" for a direction (north is -Z).

@@ -9,5 +9,5 @@ with its source and license BEFORE it is committed. No unlicensed assets.
 
 ## Generated in code (no asset files)
 These are made by the game's own scripts at startup, so they are original and need no license:
-block textures (`scripts/systems/building/block_textures.gd`), the night-sky stars
+block textures (`scripts/systems/building/block_textures.gd`, including the Spike 3 birch, pine and elderwood bark and leaves, moss, fern, glowcap and the three new saplings), the night-sky stars
 (`scripts/world/day_night.gd`), the pet cat's box model (`scripts/world/pet_cat.gd`), the NPC figures (`scripts/world/npc_body.gd`), the memory stone (`scripts/networking/memory_sync.gd`), the wall carving (`scripts/networking/structure_sync.gd`), the glide kite (`scripts/player/player_controller.gd`), the item pictures in the hotbar and inventory (`scripts/ui/item_icons.gd`, drawn from the block textures plus small drawings) and the block/landing sound effects (`scripts/systems/effects/block_sfx.gd`).

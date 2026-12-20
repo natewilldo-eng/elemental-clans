@@ -116,6 +116,32 @@ func test_sapling_grows_into_a_tree() -> void:
 	c.free()
 
 
+func test_each_sapling_kind_grows_its_own_tree() -> void:
+	var kinds := {"birch_sapling": TerrainGenerator.BIRCH_LOG, "pine_sapling": TerrainGenerator.PINE_LOG,
+		"elder_sapling": TerrainGenerator.ELDER_LOG}
+	var spot := 0
+	for item: String in kinds:
+		var c := _controller({item: 1})
+		var grower := SaplingGrower.new()
+		grower.setup(c)
+		var block: int = c.registry.block_id(item)
+		var pos := _ground(-6 + spot * 6, 6) + Vector3i.UP
+		spot += 1
+		assert_true(c.request_edit(pos, block).ok, "plant %s" % item)
+		assert_eq(grower.advance(SaplingGrower.GROW_SECONDS + SaplingGrower.GROW_JITTER + 1.0), 1, "%s grew" % item)
+		var tree := SaplingGrower.tree_for(pos, block)
+		assert_eq(c.block_at(pos), kinds[item], "%s trunk" % item)
+		var cells := SaplingGrower.tree_cells(tree)
+		var leaves := 0
+		for cell: Vector3i in cells:
+			assert_eq(c.block_at(cell), int(cells[cell]), "%s shape at %s" % [item, cell])
+			if int(cells[cell]) == TerrainGenerator.TREE_BLOCKS[tree.kind][1]:
+				leaves += 1
+		assert_true(leaves > 6, "%s has a crown of its own leaves" % item)
+		grower.free()
+		c.free()
+
+
 func test_blocked_sapling_waits_and_builds_are_never_overwritten() -> void:
 	var p := _planted({"planks": 2})
 	var c: BuildingController = p.c

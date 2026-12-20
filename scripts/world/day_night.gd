@@ -18,12 +18,19 @@ var listeners: Dictionary = {}
 var test_transport: Callable
 var clock: DayClock
 var is_host := true
+## Optional: Callable() -> float, how much the local player stands in the Ancient Grove (0..1, as
+## TerrainGenerator.grove_weight). The look fades towards the grove look (DayClock.grove) by it.
+var grove_weight: Callable
+## How much of the grove look is showing now (follows grove_weight over grove.fade_seconds).
+var grove_amount := 0.0
 
 var _env: Environment
 var _sky: ProceduralSkyMaterial
 var _sun: DirectionalLight3D
 var _moon: DirectionalLight3D
 var _since_sync := 0.0
+var _since_grove_check := 0.0
+var _grove_target := 0.0
 
 static var _stars: ImageTexture
 
@@ -60,6 +67,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	clock.advance(delta)
+	_follow_grove(delta)
 	apply()
 	if is_host and not listeners.is_empty():
 		_since_sync += delta
@@ -69,9 +77,39 @@ func _process(delta: float) -> void:
 				_send(id, &"sync_hour", [clock.hour])
 
 
+## Moves grove_amount towards where the player stands (checked a few times a second).
+func _follow_grove(delta: float) -> void:
+	if not grove_weight.is_valid():
+		return
+	_since_grove_check += delta
+	if _since_grove_check >= 0.25:
+		_since_grove_check = 0.0
+		_grove_target = clampf(grove_weight.call(), 0.0, 1.0)
+	var fade: float = clock.grove.get("fade_seconds", 3.0)
+	grove_amount = move_toward(grove_amount, _grove_target, delta / fade)
+
+
+## The hour's look with the grove look blended in by `amount` (0..1): green, misty light. The
+## grove fog is scaled by the hour's ambient light, so grove nights stay dark.
+static func with_grove(look: Dictionary, grove: Dictionary, amount: float) -> Dictionary:
+	if amount <= 0.0 or grove.is_empty():
+		return look
+	var out := look.duplicate()
+	var a := clampf(amount, 0.0, 1.0)
+	var tint: Color = grove.light_tint
+	var m: float = grove.mix * a
+	var fog: Color = (grove.fog_color as Color) * clampf(float(look.ambient), 0.15, 1.0)
+	fog.a = 1.0
+	out.fog_color = (look.fog_color as Color).lerp(fog, a)
+	out.fog_density = lerpf(float(look.fog_density), maxf(float(look.fog_density), float(grove.fog_density)), a)
+	out.sun_color = (look.sun_color as Color).lerp((look.sun_color as Color) * tint, m)
+	out.sky_horizon = (look.sky_horizon as Color).lerp(out.fog_color, m)
+	return out
+
+
 ## Draws the current hour: sun and moon direction and strength, sky colours, stars, fog, ambient.
 func apply() -> void:
-	var look := clock.sample(clock.hour)
+	var look := with_grove(clock.sample(clock.hour), clock.grove, grove_amount)
 	var to_sun := DayClock.sun_direction(clock.hour)
 	if _sun != null:
 		_sun.light_color = look.sun_color
