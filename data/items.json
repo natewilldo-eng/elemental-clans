@@ -9,10 +9,11 @@
     "log":           {"name": "Log",           "max_stack": 64, "block_id": 6},
     "leaves":        {"name": "Leaves",        "max_stack": 64, "block_id": 7},
     "sand":          {"name": "Sand",          "max_stack": 64, "block_id": 8},
-    "stone_bricks":  {"name": "Stone Bricks",  "max_stack": 64, "block_id": 9},
-    "lantern":       {"name": "Lantern",       "max_stack": 16, "block_id": 10},
-    "cat_bed":       {"name": "Cat Bed",       "max_stack": 4,  "block_id": 11},
-    "workbench":     {"name": "Workbench",     "max_stack": 4,  "block_id": 12},
+    "wildflower":    {"name": "Wildflower",    "max_stack": 64, "block_id": 9},
+    "stone_bricks":  {"name": "Stone Bricks",  "max_stack": 64, "block_id": 10},
+    "lantern":       {"name": "Lantern",       "max_stack": 16, "block_id": 11},
+    "cat_bed":       {"name": "Cat Bed",       "max_stack": 4,  "block_id": 12},
+    "workbench":     {"name": "Workbench",     "max_stack": 4,  "block_id": 13},
     "stick":         {"name": "Stick",         "max_stack": 64}
   }
 }

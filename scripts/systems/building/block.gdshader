@@ -3,7 +3,7 @@
 // the tile's `variants` columns, chosen by an integer hash of the block's cell, so neighbouring
 // blocks differ and every player sees exactly the same blocks.
 // Opaque blocks must never write ALPHA (that would make them transparent: no shadows), so glass
-// uses a copy compiled with SEE_THROUGH defined.
+// uses a copy compiled with SEE_THROUGH defined, and flowers one with CUTOUT (drawn from both sides).
 shader_type spatial;
 render_mode cull_back;
 
@@ -32,5 +32,11 @@ void fragment() {
 	ROUGHNESS = 0.95;
 #ifdef SEE_THROUGH
 	ALPHA = tex.a; // glass only: BlockLibrary compiles a copy with SEE_THROUGH defined
+#endif
+#ifdef CUTOUT
+	// Flowers: pixels are either there or not. Alpha scissor keeps them in the opaque pipeline
+	// (they still cast and receive shadows).
+	ALPHA = tex.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
 #endif
 }

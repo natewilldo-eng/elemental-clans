@@ -14,8 +14,8 @@ const TILE := 32
 const VARIANTS := 3
 
 ## Rows of the atlas.
-enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS }
-const TILE_COUNT := 6
+enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP, LEAVES, SAND, FLOWER }
+const TILE_COUNT := 11
 
 static var _atlas: ImageTexture
 
@@ -63,6 +63,16 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_planks(img, rng)
 		Tile.GLASS:
 			_glass(img, rng)
+		Tile.LOG_SIDE:
+			_bark(img, rng)
+		Tile.LOG_TOP:
+			_rings(img, rng)
+		Tile.LEAVES:
+			_leaves(img, rng)
+		Tile.SAND:
+			_sand(img, rng)
+		Tile.FLOWER:
+			_flower(img, rng)
 	return img
 
 
@@ -171,6 +181,86 @@ static func _glass(img: Image, rng: RandomNumberGenerator) -> void:
 			var y := TILE - 6 - t - i * 2
 			if x > 0 and x < TILE - 1 and y > 0 and y < TILE - 1:
 				img.set_pixel(x, y, Color(1, 1, 1, 0.55))
+
+
+static func _bark(img: Image, rng: RandomNumberGenerator) -> void:
+	var base := Color(0.4, 0.29, 0.18)
+	var cols := _noise_grid(rng, 8)
+	for y in range(TILE):
+		for x in range(TILE):
+			# Vertical ridges: noise along x only, a little wobble along y.
+			var ridge := _sample(cols, 8, x, int(y / 8.0))
+			var n := (ridge - 0.5) * 0.18 + rng.randf_range(-0.03, 0.03)
+			var c := _shade(base, n)
+			if ridge < 0.25:
+				c = c.darkened(0.25)  # deep furrows
+			img.set_pixel(x, y, c)
+
+
+static func _rings(img: Image, rng: RandomNumberGenerator) -> void:
+	var wood := Color(0.7, 0.55, 0.34)
+	var bark := Color(0.4, 0.29, 0.18)
+	var c0 := Vector2(TILE / 2.0 - 0.5, TILE / 2.0 - 0.5) + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1))
+	for y in range(TILE):
+		for x in range(TILE):
+			var d := Vector2(x, y).distance_to(c0)
+			var c := wood
+			if x == 0 or y == 0 or x == TILE - 1 or y == TILE - 1 or d > TILE * 0.48:
+				c = _shade(bark, rng.randf_range(-0.04, 0.04))
+			else:
+				var ring := sin(d * 1.3 + rng.randf_range(-0.2, 0.2))
+				c = _shade(wood, ring * 0.06 + rng.randf_range(-0.02, 0.02))
+				if ring > 0.85:
+					c = c.darkened(0.12)
+			img.set_pixel(x, y, c)
+
+
+static func _leaves(img: Image, rng: RandomNumberGenerator) -> void:
+	var base := Color(0.24, 0.47, 0.2)
+	var big := _noise_grid(rng, 4)
+	for y in range(TILE):
+		for x in range(TILE):
+			var n := (_sample(big, 4, x, y) - 0.5) * 0.16
+			var c := _shade(base, n)
+			var r := rng.randf()
+			if r < 0.22:
+				c = c.darkened(0.32)   # gaps between leaves
+			elif r < 0.34:
+				c = c.lightened(0.16)  # leaves catching light
+			img.set_pixel(x, y, c)
+
+
+static func _sand(img: Image, rng: RandomNumberGenerator) -> void:
+	var base := Color(0.84, 0.77, 0.56)
+	var big := _noise_grid(rng, 4)
+	for y in range(TILE):
+		for x in range(TILE):
+			var n := (_sample(big, 4, x, y) - 0.5) * 0.08 + rng.randf_range(-0.05, 0.05)
+			img.set_pixel(x, y, _shade(base, n))
+
+
+## A small wildflower on a transparent background (drawn on crossed quads, cut out by alpha).
+static func _flower(img: Image, rng: RandomNumberGenerator) -> void:
+	img.fill(Color(0, 0, 0, 0))
+	var stem := Color(0.3, 0.55, 0.22)
+	var petals: Array[Color] = [Color(0.95, 0.85, 0.3), Color(0.92, 0.92, 0.98), Color(0.78, 0.55, 0.9), Color(0.95, 0.55, 0.5)]
+	# Low tufts: stems only reach about a third of a block, heads are a round 5-pixel bloom.
+	for f in range(3):  # a little cluster of three
+		var sx := 8 + f * 7 + rng.randi_range(-1, 1)
+		var head_y := rng.randi_range(19, 24)
+		for y in range(head_y + 2, TILE):
+			img.set_pixel(sx, y, stem)
+		for i in range(2):  # two little leaves near the ground
+			var ly := TILE - 2 - rng.randi_range(0, 4)
+			var side := -1 if (i + f) % 2 == 0 else 1
+			img.set_pixel(sx + side, ly, stem.lightened(0.12))
+			img.set_pixel(sx + side * 2, ly - 1, stem.lightened(0.12))
+		var petal := petals[rng.randi_range(0, petals.size() - 1)]
+		for dy in range(-2, 3):
+			for dx in range(-2, 3):
+				if absi(dx) + absi(dy) <= 2 and not (absi(dx) == 2 and dy != 0) and not (absi(dy) == 2 and dx != 0):
+					img.set_pixel(sx + dx, head_y + dy, petal.darkened(0.12) if absi(dx) + absi(dy) == 2 else petal)
+		img.set_pixel(sx, head_y, Color(0.98, 0.78, 0.22))  # centre
 
 
 # --- Helpers ----------------------------------------------------------------------------------

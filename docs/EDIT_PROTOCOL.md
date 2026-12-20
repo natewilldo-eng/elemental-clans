@@ -16,12 +16,15 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | H -> all | `edit_delta` | delta dict from `request_edit()` | Includes the host's own edits. |
 | H -> C | `edit_rejected` | error string | Client plays a "nope" sound / reverts any predicted block. Phase 1 has no prediction: wait for the echo. |
 | H -> C | `inventory_sync` | Inventory.to_dict() | The host keeps every player's inventory; it sends the owner a copy after each change (and on join, with the starter kit). Clients only display it. |
-| C -> H | `hello` | protocol_version, display_name | Host rejects mismatched protocol versions with a readable message. A peer that sends no `hello` within 10 s is disconnected. |
+| C -> H | `hello` | protocol_version, display_name | Host rejects mismatched protocol versions with a readable message. The protocol version also covers the terrain: `TERRAIN_VERSION` must equal `TerrainGenerator.VERSION` (tested), so players on different terrain are refused. A peer that sends no `hello` within 10 s is disconnected. |
 | H -> C | `welcome` | protocol_version, world_seed | Hello accepted. The client builds terrain from `world_seed`; the host then spawns the client's player. |
 | H -> C | `rejected` | string key, params | Hello refused (e.g. `net.version_mismatch`). The client shows `data/strings.json[key]` and returns to the menu; the host disconnects it 0.5 s later. |
 | H -> C | `snapshot_packet` | one entry of `snapshot_packets()` | Header first, then edit packets, in order. |
 | C -> H | `resync` | have_seq | Host answers with `edits_since(have_seq)` as `edit_delta`s, or a full snapshot if that returns null. At most one answer per player per second; the client asks again if the gap is still there after 2 s. |
 | H -> C | `resync_done` | (none) | Ends a delta answer to `resync`. (A snapshot answer needs no end marker: the header says how many packets follow.) |
+| C -> H | `request_hour` | (none) | DayNight: sent once the client's world is ready. The host answers with `sync_hour` and then re-sends it every `sync_seconds` (data/day_night.json). |
+| H -> C | `sync_hour` | hour (0-24) | DayNight: the host's time of day. The client takes it and keeps running its own clock between syncs. |
+| owner -> all | `landing_effect` | strength (0-1) | Player node RPC (unreliable): dust and a thud where a player made a soft landing. Cosmetic only. |
 
 ## Join sequence (late join)
 0. Client loads the world scene while connecting (before `welcome`), so its PlayerSpawner exists when

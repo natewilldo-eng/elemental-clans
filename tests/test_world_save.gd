@@ -98,7 +98,7 @@ func test_unversioned_old_save_is_migrated() -> void:
 	env.erase("format_version")
 	env["world"].erase("format_version")
 	_write_raw(_path("old"), JSON.stringify(env))
-	var r: Dictionary = Save.load(_path("old"))
+	var r: Dictionary = Save.load(_path("old"), 1)  # a pre-v2 save is always terrain v1
 	assert_true(r["ok"], str(r))
 	assert_eq(r["envelope"]["format_version"], Save.FORMAT_VERSION)
 	assert_eq(r["log"].edit_count(), 5)

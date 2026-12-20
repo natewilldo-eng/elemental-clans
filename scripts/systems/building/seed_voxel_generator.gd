@@ -33,10 +33,10 @@ func _generate_block(out_buffer: VoxelBuffer, origin: Vector3i, lod: int) -> voi
 		var z := origin.z + lz
 		for lx in size.x:
 			var x := origin.x + lx
-			# Everything above the column's surface is air: skip those calls entirely.
-			var top := TerrainGenerator.height_at(world_seed, x, z)
-			for ly in mini(size.y, top - origin.y + 1):
-				var id := TerrainGenerator.block_at(world_seed, x, origin.y + ly, z)
+			# Work out the column once (ground height, tree, flower); everything above its top is air.
+			var col := TerrainGenerator.column_at(world_seed, x, z)
+			for ly in mini(size.y, int(col.top) - origin.y + 1):
+				var id := TerrainGenerator.block_in_column(col, x, origin.y + ly, z)
 				if id != TerrainGenerator.AIR:
 					out_buffer.set_voxel(id, lx, ly, lz, VoxelBuffer.CHANNEL_TYPE)
 	if overlay != null:
