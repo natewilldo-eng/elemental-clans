@@ -1,6 +1,7 @@
 class_name SlotView
 extends PanelContainer
-## One inventory slot on screen: the item's name and count (and, later, a thumbnail in `icon`).
+## One inventory slot on screen: the item's picture (ItemIcons) and count, with its name as a tooltip
+## (an item without a picture shows its name instead).
 ## Click it, or drag it onto another SlotView; the owner (InventoryScreen) decides what that means.
 
 ## Left click on this slot.
@@ -8,7 +9,8 @@ signal clicked(index: int)
 ## A slot was dragged from `from` and dropped on this one (`to`).
 signal dropped(from: int, to: int)
 
-const SIZE := Vector2(96, 56)
+const SIZE := Vector2(80, 76)
+const ICON_SIZE := Vector2(44, 44)
 const NORMAL_COLOR := Color(1, 1, 1, 0.75)
 const SELECTED_COLOR := Color(1, 0.92, 0.6)
 const HELD_COLOR := Color(0.6, 0.9, 1.0)
@@ -17,7 +19,7 @@ const HELD_COLOR := Color(0.6, 0.9, 1.0)
 var index := 0
 ## Whether this slot may be dragged and dropped on (the HUD hotbar may not).
 var interactive := true
-## For a block thumbnail later; hidden while it has no texture.
+## The item's picture; hidden while the slot is empty.
 var icon: TextureRect
 var _label: Label
 var _item := ""
@@ -33,7 +35,7 @@ func _init(p_index: int = 0, p_interactive: bool = true) -> void:
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(stack)
 	icon = TextureRect.new()
-	icon.custom_minimum_size = Vector2(24, 24)
+	icon.custom_minimum_size = ICON_SIZE
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.visible = false
@@ -51,15 +53,21 @@ func _init(p_index: int = 0, p_interactive: bool = true) -> void:
 ## Shows `slot` ({} or {item, count}). `key`: a number key to show in the corner, or "" for none.
 func show_slot(slot: Dictionary, registry: ItemRegistry, key: String = "") -> void:
 	_item = str(slot.get("item", ""))
-	_label.text = text_for(slot, registry, key)
+	var tex := ItemIcons.icon_for(_item, registry)
+	icon.texture = tex
+	icon.visible = tex != null
+	_label.text = text_for(slot, registry, key, tex != null)
 	tooltip_text = registry.display_name(_item) if _item != "" else ""
 
 
-## What a slot's label says: "[key]  name\ncount", or just the key when empty.
-static func text_for(slot: Dictionary, registry: ItemRegistry, key: String = "") -> String:
+## What a slot's label says: "[key]  count" under a picture, "[key]  name\ncount" without one, or
+## just the key when empty.
+static func text_for(slot: Dictionary, registry: ItemRegistry, key: String = "", has_icon: bool = false) -> String:
 	var prefix := key + "  " if key != "" else ""
 	if slot.is_empty():
 		return key
+	if has_icon:
+		return "%s%d" % [prefix, int(slot["count"])]
 	return "%s%s\n%d" % [prefix, registry.display_name(str(slot.item)), int(slot["count"])]
 
 
@@ -83,9 +91,16 @@ func _gui_input(event: InputEvent) -> void:
 func _get_drag_data(_at: Vector2) -> Variant:
 	if not interactive or _item == "":
 		return null
-	var preview := Label.new()
-	preview.text = _label.text
-	set_drag_preview(preview)
+	if icon.texture != null:
+		var pic := TextureRect.new()
+		pic.texture = icon.texture
+		pic.size = ICON_SIZE
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		set_drag_preview(pic)
+	else:
+		var preview := Label.new()
+		preview.text = _label.text
+		set_drag_preview(preview)
 	return {"slot_from": index}
 
 

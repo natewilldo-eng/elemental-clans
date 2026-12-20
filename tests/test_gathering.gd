@@ -292,3 +292,29 @@ func test_crafting_panel_greys_what_you_cannot_make() -> void:
 	s.free()
 	body.free()
 	c.free()
+
+
+func test_sapling_progress_is_saved() -> void:
+	var p := _planted()
+	var c: BuildingController = p.c
+	var grower: SaplingGrower = p.g
+	var pos: Vector3i = p.pos
+	grower.waiting[pos] = 40.0
+	grower.advance(10.0)
+	var saved := grower.to_save()
+	assert_eq(saved, [[pos.x, pos.y, pos.z, 30.0]])
+	# Continue: a new grower over the same world gets the saved time, not a fresh wait.
+	var env := WorldSaver.make_envelope(c.edit_log, null, [], [], {"saplings": saved})
+	var loaded := WorldSaver.saplings_from(JSON.parse_string(JSON.stringify(env)))
+	var again := SaplingGrower.new()
+	again.setup(c)
+	again.load_timers(loaded)
+	assert_near(float(again.waiting[pos]), 30.0, 0.01)
+	again.load_timers([[pos.x, pos.y, pos.z, 99999.0], [0, 0, 0, 5.0]])
+	assert_near(float(again.waiting[pos]), SaplingGrower.GROW_SECONDS + SaplingGrower.GROW_JITTER, 0.01, "kept within the normal wait")
+	assert_false(again.waiting.has(Vector3i.ZERO), "no sapling there: ignored")
+	assert_eq(WorldSaver.saplings_from({"saplings": [[1, 2, 3], "x", [1, 2, 3, "4"], [1, 2, 3, 4]]}), [[1, 2, 3, 4]], "junk skipped")
+	assert_eq(WorldSaver.saplings_from({}), [])
+	grower.free()
+	again.free()
+	c.free()

@@ -8,7 +8,8 @@ extends Node
 ## Leaves only fill empty cells: a tree never overwrites anything a player built. If the trunk's
 ## space is blocked, the sapling waits and tries again later.
 ##
-## Growth timers are not saved: after loading a world, every sapling starts its wait again.
+## Growth timers are saved with the world (to_save / load_timers), so a half-grown sapling keeps its
+## progress after Continue. A sapling the save does not list starts its wait again.
 
 ## Seconds of play before a sapling grows, plus up to GROW_JITTER more so a row of saplings planted
 ## together does not grow in the same instant.
@@ -112,6 +113,23 @@ static func tree_cells(tree: Dictionary) -> Dictionary:
 				if id != TerrainGenerator.AIR:
 					out[Vector3i(x, y, z)] = id
 	return out
+
+
+## How long each watched sapling still has: [[x, y, z, seconds_left], ...] (WorldSaver `saplings`).
+func to_save() -> Array:
+	var out: Array = []
+	for pos: Vector3i in waiting:
+		out.append([pos.x, pos.y, pos.z, snappedf(float(waiting[pos]), 0.1)])
+	return out
+
+
+## Restores saved timers (WorldSaver.saplings_from) for saplings already being watched. Call after
+## setup(). Entries for spots with no sapling are ignored; times are kept within the normal wait.
+func load_timers(timers: Array) -> void:
+	for e: Array in timers:
+		var pos := Vector3i(int(e[0]), int(e[1]), int(e[2]))
+		if waiting.has(pos):
+			waiting[pos] = clampf(float(e[3]), 0.0, GROW_SECONDS + GROW_JITTER)
 
 
 func _on_edit(delta: Dictionary) -> void:

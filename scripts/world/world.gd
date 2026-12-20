@@ -149,6 +149,8 @@ func _start(p_seed: int) -> void:
 	edit_sync.snapshot_failed.connect(func(error: String) -> void:
 		if mm != null:
 			mm.return_to_menu(Strings.t("net.snapshot_failed", {"error": error})))
+	if not save.is_empty():
+		edit_sync.load_guest_inventories(WorldSaver.guest_inventories_from(save.envelope, registry))
 	edit_sync.attach(building)
 	if edit_sync.is_host:
 		_start_terrain()
@@ -168,11 +170,16 @@ func _start(p_seed: int) -> void:
 		grower = SaplingGrower.new()
 		grower.name = "SaplingGrower"
 		grower.setup(building)  # after the save is loaded: saplings in it start growing again
+		if not save.is_empty():
+			grower.load_timers(WorldSaver.saplings_from(save.envelope))  # and keep their progress
 		add_child(grower)
 
 	day_night = DayNight.new()
 	day_night.name = "DayNight"  # same path on every peer: its RPCs depend on it
-	day_night.setup(DayClock.load_default(), $WorldEnvironment.environment, $Sun, edit_sync.is_host)
+	var clock := DayClock.load_default()
+	if not save.is_empty() and WorldSaver.hour_from(save.envelope) >= 0.0:
+		clock.hour = WorldSaver.hour_from(save.envelope)  # Continue: the same time of day
+	day_night.setup(clock, $WorldEnvironment.environment, $Sun, edit_sync.is_host)
 	add_child(day_night)
 	npc_sync.setup(world_seed, day_night, make_dialogue() if edit_sync.is_host else null, 1 if edit_sync.is_host else 0)
 
@@ -201,6 +208,9 @@ func _start(p_seed: int) -> void:
 		saver.setup(WorldSaver.path_for(mm.world_name), building, inventory)
 		saver.opened_chests = structures.opened_keys
 		saver.pets = pet_sync.to_save
+		saver.guest_inventories = edit_sync.guest_inventories_to_save
+		saver.hour = func() -> float: return day_night.clock.hour
+		saver.saplings = grower.to_save
 		add_child(saver)
 		var panel := SavePanel.new()
 		panel.setup(saver)

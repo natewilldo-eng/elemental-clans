@@ -444,7 +444,7 @@ func test_spike2_save_goes_to_the_player_with_that_name() -> void:
 		"world": WorldEditLog.new(SEED).to_dict(), "pets": [d], "structures": {"opened_chests": []}}
 	var r := WorldSave.migrate(JSON.parse_string(JSON.stringify(old)))
 	assert_true(r.ok)
-	assert_eq(r.envelope.format_version, 4)
+	assert_eq(r.envelope.format_version, WorldSave.FORMAT_VERSION)
 	assert_eq(r.envelope.pets[0].owner_id, "", "not known yet")
 	var pet := WorldSaver.pet_from(r.envelope, 0.0)
 	assert_eq(pet.owner, "Guest")

@@ -99,6 +99,7 @@ func test_screen_click_picks_up_then_puts_down() -> void:
 	screen.free()
 	assert_eq(SlotView.text_for({}, inv.registry, "3"), "3")
 	assert_eq(SlotView.text_for({"item": "dirt", "count": 2}, inv.registry, "1"), "1  %s\n2" % inv.registry.display_name("dirt"))
+	assert_eq(SlotView.text_for({"item": "dirt", "count": 2}, inv.registry, "1", true), "1  2", "under a picture: key and count")
 
 
 func test_hotbar_places_what_is_in_the_selected_slot() -> void:

@@ -3,7 +3,7 @@ extends Node
 ## HOST only. Saves the world with WorldSave every AUTOSAVE_SECONDS, when the game closes or leaves
 ## the world, and whenever save_now() is called (the Save button).
 ##
-## What is saved (WorldSave envelope, format_version 4):
+## What is saved (WorldSave envelope, format_version 5):
 ##   terrain_version the TerrainGenerator.VERSION the world was made with (checked on load)
 ##   world          the host's WorldEditLog (seed, seq and every edit)
 ##   pets           [the cat]: PetStateMachine.to_dict() plus "pos" [x, y, z] and "sitting" (both
@@ -13,14 +13,20 @@ extends Node
 ##   structures     {opened_chests: [...]}: chests already emptied (from `opened_chests`)
 ##   host_inventory the host's own Inventory.to_dict() (carries its own format_version). Optional:
 ##                  saves without it load with the starter kit, so older saves stay valid.
-## Guests' inventories are NOT saved: peer ids are random every session, so there is nothing yet to
-## match a returning guest to.
+##   guest_inventories {player ID: Inventory.to_dict()}: every guest who has played here (EditSync).
+##                  A returning guest gets theirs back. Optional.
+##   time           {hour}: the time of day (DayNight). Optional: a world without it starts at the
+##                  usual start hour.
+##   saplings       [[x, y, z, seconds_left], ...]: how long each planted sapling still has to grow
+##                  (SaplingGrower). Optional: saplings not listed start their wait again.
 
 ## Emitted after every save attempt with WorldSave.save()'s result ({ok, error}).
 signal saved(result: Dictionary)
 
 const AUTOSAVE_SECONDS := 120.0
 const WORLDS_DIR := "user://worlds"
+## Most guest inventories read from a save (a family world never gets near this).
+const MAX_GUEST_INVENTORIES := 64
 
 var path: String
 var building: BuildingController
@@ -30,6 +36,12 @@ var inventory: Inventory
 var opened_chests: Callable
 ## Callable() -> Array of pet dictionaries (PetSync.to_save). Optional.
 var pets: Callable
+## Callable() -> Dictionary of guest inventories (EditSync.guest_inventories_to_save). Optional.
+var guest_inventories: Callable
+## Callable() -> float, the hour of day (DayNight). Optional.
+var hour: Callable
+## Callable() -> Array of sapling timers (SaplingGrower.to_save). Optional.
+var saplings: Callable
 
 var _done_on_exit := false
 
@@ -45,9 +57,11 @@ static func has_save(world_name: String) -> bool:
 	return FileAccess.file_exists(p) or FileAccess.file_exists(p + ".bak")
 
 
-## The envelope WorldSave writes for this world.
-static func make_envelope(log: WorldEditLog, host_inventory: Inventory, chests: Array = [], pet_dicts: Array = []) -> Dictionary:
+## The envelope WorldSave writes for this world. `extras`: more top-level fields (guest_inventories,
+## time, saplings), each optional.
+static func make_envelope(log: WorldEditLog, host_inventory: Inventory, chests: Array = [], pet_dicts: Array = [], extras: Dictionary = {}) -> Dictionary:
 	var env := WorldSave.build_envelope(log, pet_dicts, chests)
+	env.merge(extras)
 	if host_inventory != null:
 		env["host_inventory"] = host_inventory.to_dict()
 	return env
@@ -80,6 +94,40 @@ static func opened_chests_from(envelope: Dictionary) -> Array:
 	return (keys as Array).filter(func(k: Variant) -> bool: return k is String) if keys is Array else []
 
 
+## Guests' kept inventories from a loaded envelope: player ID -> Inventory ({} if none). Entries
+## with an unusable ID or data are skipped; at most MAX_GUEST_INVENTORIES are read.
+static func guest_inventories_from(envelope: Dictionary, registry: ItemRegistry) -> Dictionary:
+	var out := {}
+	var d: Variant = envelope.get("guest_inventories")
+	if not d is Dictionary:
+		return out
+	for pid: Variant in d:
+		if out.size() >= MAX_GUEST_INVENTORIES:
+			break
+		if GameSettings.is_valid_id(pid) and d[pid] is Dictionary:
+			out[pid] = Inventory.from_dict(d[pid], registry)
+	return out
+
+
+## The saved hour of day (0..24), or -1.0 if the save has none.
+static func hour_from(envelope: Dictionary) -> float:
+	var t: Variant = envelope.get("time")
+	var h: Variant = t.get("hour") if t is Dictionary else null
+	if (h is float or h is int) and is_finite(float(h)):
+		return DayClock.wrap_hour(float(h))
+	return -1.0
+
+
+## Saved sapling timers: [[x, y, z, seconds_left], ...] with only well-formed entries ([] if none).
+static func saplings_from(envelope: Dictionary) -> Array:
+	var s: Variant = envelope.get("saplings")
+	if not s is Array:
+		return []
+	return (s as Array).filter(func(e: Variant) -> bool:
+		return e is Array and (e as Array).size() == 4 \
+			and (e as Array).all(func(v: Variant) -> bool: return (v is int or v is float) and is_finite(float(v))))
+
+
 ## Restores the host's inventory from a loaded envelope, or null if the save has none.
 static func inventory_from(envelope: Dictionary, registry: ItemRegistry) -> Inventory:
 	var d: Variant = envelope.get("host_inventory")
@@ -103,8 +151,15 @@ func _ready() -> void:
 
 ## Saves now. Returns {ok, error}.
 func save_now() -> Dictionary:
+	var extras := {}
+	if guest_inventories.is_valid():
+		extras["guest_inventories"] = guest_inventories.call()
+	if hour.is_valid():
+		extras["time"] = {"hour": hour.call()}
+	if saplings.is_valid():
+		extras["saplings"] = saplings.call()
 	var r := WorldSave.save(path, make_envelope(building.edit_log, inventory,
-		opened_chests.call() if opened_chests.is_valid() else [], pets.call() if pets.is_valid() else []))
+		opened_chests.call() if opened_chests.is_valid() else [], pets.call() if pets.is_valid() else [], extras))
 	if r.ok:
 		print("WorldSaver: saved %s (seq %d)" % [path, building.edit_log.seq])
 	else:
