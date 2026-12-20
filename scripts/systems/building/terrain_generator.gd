@@ -16,6 +16,9 @@ const DIRT := 2
 const STONE := 3
 
 static var _noise_cache: Dictionary = {}
+## Voxel Tools worker threads call height_at()/block_at() while the main thread may add a new seed
+## to the cache, so every cache access is locked. (Does not affect the generated terrain.)
+static var _cache_mutex := Mutex.new()
 
 
 static func height_at(world_seed: int, x: int, z: int) -> int:
@@ -35,12 +38,20 @@ static func block_at(world_seed: int, x: int, y: int, z: int) -> int:
 
 
 static func _noise_for(world_seed: int) -> FastNoiseLite:
-	if not _noise_cache.has(world_seed):
-		var n := FastNoiseLite.new()
-		n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-		n.seed = world_seed & 0x7fffffff
-		n.frequency = 0.012
-		n.fractal_type = FastNoiseLite.FRACTAL_FBM
-		n.fractal_octaves = 3
-		_noise_cache[world_seed] = n
-	return _noise_cache[world_seed]
+	_cache_mutex.lock()
+	var cached: FastNoiseLite = _noise_cache.get(world_seed)
+	if cached == null:
+		cached = _make_noise(world_seed)
+		_noise_cache[world_seed] = cached
+	_cache_mutex.unlock()
+	return cached
+
+
+static func _make_noise(world_seed: int) -> FastNoiseLite:
+	var n := FastNoiseLite.new()
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n.seed = world_seed & 0x7fffffff
+	n.frequency = 0.012
+	n.fractal_type = FastNoiseLite.FRACTAL_FBM
+	n.fractal_octaves = 3
+	return n

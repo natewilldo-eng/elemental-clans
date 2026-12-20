@@ -50,7 +50,9 @@ func _ready() -> void:
 
 	# Spawn above the centre of block (0, 0); the player waits in the air until ground exists.
 	var ground := TerrainGenerator.height_at(world_seed, 0, 0)
-	player.global_position = Vector3(0.5, ground + 2.0, 0.5)
+	player.spawn_point = Vector3(0.5, ground + 2.0, 0.5)
+	player.void_y = limits.min_y - 16.0  # well below the lowest block anyone can edit
+	player.respawn()
 
 
 func _give_starter_kit() -> void:
