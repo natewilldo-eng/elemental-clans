@@ -19,6 +19,14 @@ func set_block(pos: Vector3i, block_id: int) -> void:
 	_mutex.unlock()
 
 
+## Block id recorded at `pos`, or WorldEditLog.NO_EDIT if that block was never edited.
+func get_block(pos: Vector3i) -> int:
+	_mutex.lock()
+	var id := int(_chunks.get(WorldEditLog.chunk_of(pos), {}).get(pos, WorldEditLog.NO_EDIT))
+	_mutex.unlock()
+	return id
+
+
 ## Edits in one chunk as {pos -> block id} (a copy, safe to iterate on any thread).
 func chunk_edits(chunk_key: Vector3i) -> Dictionary:
 	_mutex.lock()

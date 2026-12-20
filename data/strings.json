@@ -27,6 +27,8 @@
     "debug.hash": "world hash {hash} (seq {seq})",
     "debug.unknown": "Unknown command /{command}. Try /{commands}.",
     "debug.dropnext": "The next edit will not be sent to peer {peer}. Its /hash should match again after it resyncs.",
+    "debug.drop": "Up {blocks} blocks. Close the console and enjoy the fall.",
+    "debug.no_player": "You have no player yet.",
     "debug.host_only": "Only the host can do that.",
     "debug.no_clients": "No client is connected.",
     "debug.no_such_client": "No client {peer}. Connected: {clients}.",

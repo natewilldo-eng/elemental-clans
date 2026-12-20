@@ -1,0 +1,159 @@
+extends "res://tests/base_test.gd"
+
+## S2-1: sprint, soft landings (never damage), and break/place effects that every peer plays for
+## live edits only.
+const SEED := 12345
+const PC := preload("res://scripts/player/player_controller.gd")
+
+
+func _controller(items: Dictionary = {}) -> BuildingController:
+	var registry := ItemRegistry.load_file()
+	var inv := Inventory.new(registry)
+	for item in items:
+		inv.add(item, items[item])
+	var c := BuildingController.new()
+	c.setup(SEED, registry, inv)
+	return c
+
+
+func _surface(x: int, z: int) -> Vector3i:
+	return Vector3i(x, TerrainGenerator.height_at(SEED, x, z), z)
+
+
+func _record(c: BuildingController) -> Array:
+	var seen: Array = []
+	c.block_changed.connect(func(pos: Vector3i, old_id: int, new_id: int) -> void:
+		seen.append([pos, old_id, new_id]))
+	return seen
+
+
+func _count(node: Node, type: String) -> int:
+	var n := 0
+	for child in node.get_children():
+		if child.is_class(type):
+			n += 1
+	return n
+
+
+# --- Movement ----------------------------------------------------------------------------------
+
+func test_sprint_is_faster_and_stagger_slows_down() -> void:
+	assert_true(PC.move_speed(true, false) > PC.move_speed(false, false))
+	assert_true(PC.move_speed(false, true) < PC.move_speed(false, false))
+	assert_true(PC.move_speed(true, true) < PC.move_speed(false, false), "a stagger slows even a sprint")
+
+
+func test_only_big_falls_cause_a_soft_landing() -> void:
+	assert_eq(PC.landing_strength(6.5), 0.0, "landing from a jump is ordinary")
+	assert_eq(PC.landing_strength(PC.SOFT_LANDING_SPEED - 0.1), 0.0)
+	var small: float = PC.landing_strength(PC.SOFT_LANDING_SPEED)
+	var big: float = PC.landing_strength(PC.HARD_LANDING_SPEED)
+	assert_true(small > 0.0 and small < big)
+	assert_eq(big, 1.0)
+	assert_eq(PC.landing_strength(200.0), 1.0, "even an enormous fall is just the strongest soft landing")
+
+
+func test_soft_landing_staggers_with_dust_and_never_damages() -> void:
+	var p: CharacterBody3D = (load("res://scenes/player/player.tscn") as PackedScene).instantiate()
+	host.add_child(p)
+	assert_eq(p.on_landed(5.0), 0.0)
+	assert_eq(p.stagger, 0.0)
+	assert_eq(_count(p, "CPUParticles3D"), 0, "no dust for an ordinary landing")
+
+	var strength: float = p.on_landed(30.0)
+	assert_eq(strength, 1.0)
+	assert_true(p.stagger > 0.0 and p.stagger < 1.0, "a short stagger, not a long stun")
+	assert_eq(_count(p, "CPUParticles3D"), 1, "a puff of dust")
+	assert_eq(_count(p, "AudioStreamPlayer3D"), 1, "and a thud")
+	assert_false("health" in p, "players have no health to lose")
+	p.free()
+
+
+func test_respawn_is_not_a_landing() -> void:
+	var p: CharacterBody3D = (load("res://scenes/player/player.tscn") as PackedScene).instantiate()
+	host.add_child(p)
+	p.stagger = 0.5
+	p.respawn()
+	assert_eq(p.stagger, 0.0)
+	p.free()
+
+
+# --- Block change events ---------------------------------------------------------------------
+
+func test_block_changed_reports_the_old_and_new_block() -> void:
+	var c := _controller({"planks": 1})
+	var seen := _record(c)
+	var top := _surface(2, 2)
+	assert_true(c.request_edit(top, TerrainGenerator.AIR).ok)
+	assert_true(c.request_edit(top, BlockLibrary.PLANKS).ok)
+	assert_eq(seen, [[top, TerrainGenerator.GRASS, TerrainGenerator.AIR], [top, TerrainGenerator.AIR, BlockLibrary.PLANKS]])
+	c.free()
+
+
+func test_clients_get_the_old_block_too() -> void:
+	var host_c := _controller()
+	var top := _surface(5, -3)
+	var d: Dictionary = host_c.request_edit(top, TerrainGenerator.AIR).delta
+	var client := _controller()
+	var seen := _record(client)
+	assert_true(client.receive_delta(d).ok)
+	assert_eq(seen, [[top, TerrainGenerator.GRASS, TerrainGenerator.AIR]])
+	client.receive_delta(d)
+	assert_eq(seen.size(), 1, "a duplicate delta plays nothing")
+	host_c.free()
+	client.free()
+
+
+func test_loading_a_world_plays_no_effects() -> void:
+	var source := _controller()
+	for i in range(20):
+		source.request_edit(_surface(i, 0), TerrainGenerator.AIR)
+	var c := _controller()
+	var seen := _record(c)
+	var copy := WorldEditLog.from_dict(source.edit_log.to_dict()).log as WorldEditLog
+	c.load_log(copy)
+	assert_eq(seen.size(), 0)
+	source.free()
+	c.free()
+
+
+# --- Effects ---------------------------------------------------------------------------------
+
+func test_effects_play_near_and_skip_far() -> void:
+	var fx := BlockEffects.new()
+	var ear := Node3D.new()
+	host.add_child(ear)
+	host.add_child(fx)
+	fx.listener = ear
+	assert_true(fx.play(Vector3i(3, 0, 0), TerrainGenerator.STONE, TerrainGenerator.AIR))
+	assert_eq(_count(fx, "CPUParticles3D"), 1)
+	assert_eq(_count(fx, "AudioStreamPlayer3D"), 1)
+	assert_false(fx.play(Vector3i(500, 0, 0), TerrainGenerator.AIR, BlockLibrary.PLANKS), "too far away to see or hear")
+	fx.free()
+	ear.free()
+
+
+func test_a_burst_of_edits_is_capped_per_frame() -> void:
+	var fx := BlockEffects.new()
+	var ear := Node3D.new()
+	host.add_child(ear)
+	host.add_child(fx)
+	fx.listener = ear
+	var played := 0
+	for i in range(50):
+		if fx.play(Vector3i(i % 5, 0, 0), TerrainGenerator.DIRT, TerrainGenerator.AIR):
+			played += 1
+	assert_eq(played, BlockEffects.MAX_PER_FRAME)
+	fx.free()
+	ear.free()
+
+
+func test_sounds_are_made_in_code_and_differ_by_material() -> void:
+	var stone := BlockSfx.stream("break", TerrainGenerator.STONE)
+	var glass := BlockSfx.stream("break", BlockLibrary.GLASS)
+	assert_true(stone.data.size() > 1000)
+	assert_true(BlockSfx.stream("place", BlockLibrary.PLANKS).data.size() > 1000)
+	assert_true(BlockSfx.stream("land").data.size() > 1000)
+	assert_true(stone.data != glass.data)
+	assert_eq(BlockSfx.stream("break", TerrainGenerator.STONE), stone, "generated once, then cached")
+	assert_eq(BlockSfx.stream("break", TerrainGenerator.GRASS).data, BlockSfx.stream("break", TerrainGenerator.DIRT).data, "grass and dirt share the soft-earth sound")

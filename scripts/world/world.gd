@@ -88,6 +88,10 @@ func _start(p_seed: int) -> void:
 	building.edit_applied.connect(func(d: Dictionary) -> void:
 		print("edit #%d (%d,%d,%d) -> %d, edit_count=%d" % [d.seq, d.x, d.y, d.z, d.id, building.edit_log.edit_count()]))
 	add_child(building)
+	var effects := BlockEffects.new()
+	effects.name = "BlockEffects"
+	effects.attach(building)
+	add_child(effects)
 	if not save.is_empty():
 		building.load_log(save.log)
 		print("World: continuing %s (seq %d, %d edits%s)" % [mm.world_name, save.log.seq, save.log.edit_count(), ", from the backup" if save.used_backup else ""])
@@ -108,6 +112,7 @@ func _start(p_seed: int) -> void:
 		return Strings.t("debug.hash", {"hash": building.edit_log.checksum(), "seq": building.edit_log.seq}))
 	if OS.is_debug_build():
 		console.add_command("dropnext", _debug_drop_next)
+		console.add_command("drop", _debug_drop)
 	add_child(console)
 
 	# Only a hosted game saves. Opening world.tscn straight from the editor never overwrites a world.
@@ -194,6 +199,19 @@ func _debug_drop_next(args: PackedStringArray) -> String:
 		id = args[0].to_int()
 	edit_sync.drop_next(id)
 	return Strings.t("debug.dropnext", {"peer": id})
+
+
+## /drop [blocks]: lifts your player up (default 20 blocks) to try a soft landing. Every player
+## should see the dust where you land.
+func _debug_drop(args: PackedStringArray) -> String:
+	if local_player == null:
+		return Strings.t("debug.no_player")
+	var blocks := 20
+	if args.size() > 0 and args[0].is_valid_int():
+		blocks = clampi(args[0].to_int(), 1, 100)
+	local_player.global_position += Vector3.UP * blocks
+	local_player.velocity = Vector3.ZERO
+	return Strings.t("debug.drop", {"blocks": blocks})
 
 
 ## A new inventory holding data/starter_kit.json. Every player (host and guests) starts with one.

@@ -14,6 +14,9 @@ extends Node
 
 ## Emitted after an edit is accepted and applied (delta as produced by WorldEditLog).
 signal edit_applied(delta: Dictionary)
+## Emitted when a delta changes what is drawn at `pos` (live edits only; not loading a save or a
+## snapshot). For effects: `old_id` is the block that was there, `new_id` the one now there.
+signal block_changed(pos: Vector3i, old_id: int, new_id: int)
 ## Emitted when an edit is refused. `error` is a WorldEditLog code or "no_item".
 signal edit_rejected(error: String)
 
@@ -100,10 +103,16 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 ## still picks it up.
 func apply_delta(delta: Dictionary) -> void:
 	var pos := Vector3i(int(delta.x), int(delta.y), int(delta.z))
+	# The overlay still holds what was drawn before (the edit log may already have the new block).
+	var old_id := overlay.get_block(pos)
+	if old_id == WorldEditLog.NO_EDIT:
+		old_id = int(edit_log.terrain_getter.call(pos))
 	overlay.set_block(pos, int(delta.id))
 	if _voxel_tool != null and _voxel_tool.is_area_editable(AABB(Vector3(pos), Vector3.ONE)):
 		_voxel_tool.set_voxel(pos, int(delta.id))
 	edit_applied.emit(delta)
+	if old_id != int(delta.id):
+		block_changed.emit(pos, old_id, int(delta.id))
 
 
 ## CLIENT. Replaces the whole edit log with one downloaded from the host (join or full resync), keeping
