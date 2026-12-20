@@ -24,6 +24,7 @@ var _visual: Node3D
 var _body: MeshInstance3D
 var _head: Node3D
 var _legs: Array[MeshInstance3D] = []
+var _leg_rest: Array[Vector3] = []  # each hip's standing position
 var _tail: Node3D
 var _glow: StandardMaterial3D
 var _glow_left := 0.0
@@ -158,16 +159,34 @@ func _ground_ready() -> bool:
 func _animate(delta: float) -> void:
 	_anim += delta * (4.0 + _speed * 2.0)
 	var walking := pose == "walk" and _speed > 0.3
+	var sitting := pose == "sit"
 	for i in _legs.size():
 		var phase := 0.0 if i % 3 == 0 else PI  # diagonal pairs move together
-		_legs[i].rotation.x = sin(_anim + phase) * 0.6 if walking else 0.0
-		_legs[i].visible = pose != "lie"
-	_tail.rotation.z = sin(_anim * 0.5) * (0.15 if walking else 0.35)
+		var leg := _legs[i]
+		leg.visible = pose != "lie"
+		leg.position = _leg_rest[i]
+		leg.scale = Vector3.ONE
+		leg.rotation.x = sin(_anim + phase) * 0.6 if walking else 0.0
+		if sitting and i < 2:
+			# Front legs: straight and planted, reaching up to the raised chest.
+			leg.position = _leg_rest[i] + Vector3(0, 0.13, -0.03)
+			leg.scale = Vector3(1, 1.75, 1)
+		elif sitting:
+			# Back legs: folded forward under the haunches, flat on the ground.
+			leg.position = Vector3(_leg_rest[i].x * 1.4, 0.05, 0.12)
+			leg.rotation.x = 1.45
+	if sitting:
+		# Tail: flat on the ground, curled round beside the cat towards its front paws.
+		_tail.position = Vector3(0.12, 0.02, 0.2)
+		_tail.rotation = Vector3(0.7, 2.75, sin(_anim * 0.3) * 0.05)
+	else:
+		_tail.position = Vector3(0, 0.32, 0.25)
+		_tail.rotation = Vector3(0, 0, sin(_anim * 0.5) * (0.15 if walking else 0.35))
 	match pose:
 		"sit":
 			_visual.position.y = 0.0
 			_body.rotation.x = 0.55  # sitting up on its haunches
-			_head.position = Vector3(0, 0.46, -0.2)
+			_head.position = Vector3(0, 0.5, -0.2)
 		"lie":
 			_visual.position.y = -0.14
 			_body.rotation.x = 0.0
@@ -215,6 +234,7 @@ func _build_visual() -> void:
 		var leg := _box(Vector3(0.07, 0.17, 0.07), fur, Vector3(0, -0.085, 0))
 		var hip := MeshInstance3D.new()  # the leg swings about its top
 		hip.position = p
+		_leg_rest.append(p)
 		hip.add_child(leg)
 		_visual.add_child(hip)
 		_legs.append(hip)
