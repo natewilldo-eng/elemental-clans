@@ -244,6 +244,14 @@ getting up in that time still cancels it.
 waits about 10 seconds and is cancelled by getting up; tests cover the wait and the cancel.
 (Requested 2026-12-20.)
 
+### S3-18: Comfort view (for players who feel motion sick)
+A "Comfort view" setting in the main menu (per player, GameSettings, off by default): no sprint zoom,
+no landing dip or stagger, no head bob, a steady camera when the view moves on its own (lying down,
+flying), and a field-of-view slider. Gentle on everyone: none of it changes the game, only the view.
+**Done when:** with it on, sprinting, landing, lying down and flying move the view no more than you
+turn it yourself; the field of view can be chosen; tests cover the setting reaching the camera.
+(Requested 2026-12-20.)
+
 ## Open questions
 - **Translation:** decided 2026-12-20: the **World English Bible, British Edition** (WEBBE, public
   domain), chosen for "the LORD" over the WEB's "Yahweh". NIV and NLT were
