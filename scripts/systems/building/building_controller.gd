@@ -4,8 +4,10 @@ extends Node
 ## against the host's WorldEditLog and Inventory, then applies the resulting delta to the voxels.
 ## Nothing else may call VoxelTool.set_voxel.
 ##
-## Today the log and inventory are local (single player = host). In T4 the host's copy of this
-## node receives `req_edit` RPCs and broadcasts the deltas; clients will only call apply_delta().
+## HOST (or single player): request_edit() and host_edit() validate against the WorldEditLog and the
+## player's Inventory, record the edit and draw it. EditSync broadcasts every edit_applied delta.
+## CLIENT: set `send_request`; request_edit() then only asks the host (via EditSync), and the
+## world changes only through receive_delta() with deltas the host sent.
 ##
 ## Inventory rules: placing a block consumes one of its item; replacing or breaking a block gives
 ## the old block's item back (if it fits). A rejected edit changes nothing.
@@ -19,7 +21,13 @@ signal edit_rejected(error: String)
 const LOCAL_PLAYER_ID := 1
 
 var registry: ItemRegistry
+## The local player's inventory (host: peer 1). Null on clients: the host keeps theirs.
 var inventory: Inventory
+## Host: every player's inventory, by peer id.
+var inventories: Dictionary = {}
+## Client: Callable(pos: Vector3i, block_id: int) that sends the request to the host. When set,
+## request_edit() never changes the world locally.
+var send_request: Callable
 var edit_log: WorldEditLog
 var overlay := EditOverlay.new()
 var _voxel_tool: VoxelTool = null
@@ -30,6 +38,8 @@ var _voxel_tool: VoxelTool = null
 func setup(world_seed: int, p_registry: ItemRegistry, p_inventory: Inventory, terrain: VoxelTerrain = null) -> void:
 	registry = p_registry
 	inventory = p_inventory
+	if inventory != null:
+		inventories[LOCAL_PLAYER_ID] = inventory
 	edit_log = WorldEditLog.new(world_seed)
 	edit_log.allowed_block_ids = {}
 	for id in BlockLibrary.block_ids():
@@ -49,23 +59,39 @@ func block_at(pos: Vector3i) -> int:
 	return id
 
 
-## Asks to set `pos` to `block_id` (AIR breaks). `player_pos` is the player's eye position, used
-## for the reach check; null skips it. Returns {ok, delta} or {ok: false, error}.
+## The local player asks to set `pos` to `block_id` (AIR breaks). `player_pos` is the player's eye
+## position, used for the reach check; null skips it. Returns {ok, delta} or {ok: false, error}.
+## On a client it only sends the request and returns {ok: false, error: "sent", pending: true};
+## the answer arrives later as a delta (edit_applied) or edit_rejected.
 func request_edit(pos: Vector3i, block_id: int, player_pos: Variant = null) -> Dictionary:
+	if send_request.is_valid():
+		send_request.call(pos, block_id)
+		return {"ok": false, "error": "sent", "pending": true}
+	var result := host_edit(LOCAL_PLAYER_ID, pos, block_id, player_pos, inventory)
+	if not result.ok:
+		edit_rejected.emit(result.error)
+	return result
+
+
+## HOST. Validates and applies an edit by `player_id`, paying from and refunding to `inv`.
+## Emits edit_applied on success. Does not emit edit_rejected (the caller tells the right player).
+func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant, inv: Inventory) -> Dictionary:
+	if inv == null:
+		return {"ok": false, "error": "no_inventory"}
 	var place_item := ""
 	if block_id != TerrainGenerator.AIR:
 		place_item = registry.item_for_block(block_id)
-		if place_item == "" or inventory.count(place_item) < 1:
-			return _reject("no_item")
+		if place_item == "" or inv.count(place_item) < 1:
+			return {"ok": false, "error": "no_item"}
 	var old_id := block_at(pos)
-	var result := edit_log.request_edit(LOCAL_PLAYER_ID, pos, block_id, player_pos)
+	var result := edit_log.request_edit(player_id, pos, block_id, player_pos)
 	if not result.ok:
-		return _reject(result.error)
+		return result
 	if place_item != "":
-		inventory.remove(place_item, 1)
+		inv.remove(place_item, 1)
 	var drop := registry.item_for_block(old_id) if old_id != TerrainGenerator.AIR else ""
 	if drop != "":
-		inventory.add(drop, 1)  # a full inventory simply loses the drop for now
+		inv.add(drop, 1)  # a full inventory simply loses the drop for now
 	apply_delta(result.delta)
 	return result
 
@@ -80,6 +106,10 @@ func apply_delta(delta: Dictionary) -> void:
 	edit_applied.emit(delta)
 
 
-func _reject(error: String) -> Dictionary:
-	edit_rejected.emit(error)
-	return {"ok": false, "error": error}
+## CLIENT. Applies a delta the host broadcast: records it, then draws it if it was new.
+## Returns WorldEditLog.apply_delta()'s result (need_resync: true means an earlier delta is missing).
+func receive_delta(delta: Dictionary) -> Dictionary:
+	var r := edit_log.apply_delta(delta)
+	if r.ok and not r.get("duplicate", false):
+		apply_delta(delta)
+	return r

@@ -110,12 +110,14 @@ func _physics_process(delta: float) -> void:
 		waiting_for_ground = not _ground_below()
 		return
 
+	# Typing in a text field (e.g. the debug console) must not walk or jump.
+	var typing := get_viewport().gui_get_focus_owner() != null
 	if not is_on_floor():
 		velocity.y -= gravity * delta
-	elif Input.is_action_just_pressed("jump"):
+	elif Input.is_action_just_pressed("jump") and not typing:
 		velocity.y = JUMP_VELOCITY
 
-	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var input := Vector2.ZERO if typing else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var dir := (transform.basis * Vector3(input.x, 0.0, input.y)).normalized()
 	velocity.x = dir.x * WALK_SPEED
 	velocity.z = dir.z * WALK_SPEED

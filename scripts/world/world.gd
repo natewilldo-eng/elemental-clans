@@ -13,10 +13,11 @@ extends Node3D
 const STARTER_KIT_PATH := "res://data/starter_kit.json"
 
 var registry: ItemRegistry
-## The host's inventory. Null on clients (the host owns inventories).
+## The host's own inventory. Null on clients (the host owns inventories; see EditSync).
 var inventory: Inventory
 var building: BuildingController
 var spawner: PlayerSpawner
+var edit_sync: EditSync
 ## True once the terrain is set up from a known seed.
 var started := false
 var local_player: CharacterBody3D = null
@@ -41,6 +42,13 @@ func _ready() -> void:
 	spawner.spawn_path = NodePath("../Players")
 	add_child(spawner)
 
+	# Same for edits: deltas and our inventory may arrive right after `welcome`.
+	edit_sync = EditSync.new()
+	edit_sync.name = "EditSync"
+	edit_sync.player_for = func(id: int) -> Node3D: return players.get_node_or_null(str(id))
+	edit_sync.new_inventory = _starter_inventory
+	add_child(edit_sync)
+
 	if multiplayer.is_server():
 		_start(world_seed)
 	elif mm.welcomed:
@@ -60,8 +68,7 @@ func _start(p_seed: int) -> void:
 		$Connecting.queue_free()
 	registry = ItemRegistry.load_file()
 	if multiplayer.is_server():
-		inventory = Inventory.new(registry)
-		_give_starter_kit()
+		inventory = _starter_inventory()
 
 	building = BuildingController.new()
 	building.name = "BuildingController"
@@ -69,6 +76,15 @@ func _start(p_seed: int) -> void:
 	building.edit_applied.connect(func(d: Dictionary) -> void:
 		print("edit #%d (%d,%d,%d) -> %d, edit_count=%d" % [d.seq, d.x, d.y, d.z, d.id, building.edit_log.edit_count()]))
 	add_child(building)
+	edit_sync.attach(building)
+
+	var console := DebugConsole.new()
+	console.name = "DebugConsole"
+	console.add_command("seq", func() -> String:
+		return Strings.t("debug.seq", {"seq": building.edit_log.seq, "count": building.edit_log.edit_count()}))
+	console.add_command("hash", func() -> String:
+		return Strings.t("debug.hash", {"hash": building.edit_log.checksum(), "seq": building.edit_log.seq}))
+	add_child(console)
 
 	var mesher := VoxelMesherBlocky.new()
 	mesher.library = BlockLibrary.build()
@@ -92,23 +108,20 @@ func _on_player_ready(p: Node) -> void:
 			_setup_local_player()
 
 
-## Spawn point, void limit and (on the host) building tools for the player this peer controls.
+## Spawn point, void limit and building tools for the player this peer controls.
 func _setup_local_player() -> void:
 	var p := local_player
 	p.spawn_point = PlayerSpawner.spawn_point_for(world_seed, multiplayer.get_unique_id())
 	p.void_y = building.edit_log.min_y - 16.0  # well below the lowest block anyone can edit
 	p.respawn()  # hovers until the ground under it has loaded
 
-	# Clients get building in T4, when edits travel through the host. Until then only the host
-	# builds, so no client ever changes its world on its own.
-	if not multiplayer.is_server():
-		return
 	var interactor := BlockInteractor.new()
 	interactor.name = "BlockInteractor"
 	interactor.setup(building, terrain, p.get_node("Head/Camera3D"), p)
 	p.add_child(interactor)
 	var hotbar := Hotbar.new()
-	hotbar.setup(interactor, inventory, registry)
+	# Clients show the copy of their inventory the host keeps sending.
+	hotbar.setup(interactor, inventory if multiplayer.is_server() else edit_sync.local_inventory, registry)
 	add_child(hotbar)
 
 
@@ -126,8 +139,11 @@ func _show_connecting(address: String, port: int) -> void:
 	add_child(layer)
 
 
-func _give_starter_kit() -> void:
+## A new inventory holding data/starter_kit.json. Every player (host and guests) starts with one.
+func _starter_inventory() -> Inventory:
+	var inv := Inventory.new(registry)
 	var data: Variant = JsonUtil.read_file(STARTER_KIT_PATH)
 	if data is Dictionary and data.get("items") is Dictionary:
 		for item in data["items"]:
-			inventory.add(str(item), JsonUtil.int_or(data["items"][item], 0))
+			inv.add(str(item), JsonUtil.int_or(data["items"][item], 0))
+	return inv

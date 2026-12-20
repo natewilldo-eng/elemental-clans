@@ -15,6 +15,7 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | C -> H | `req_edit` | x, y, z, block_id | Host takes the player id from `multiplayer.get_remote_sender_id()`. Never trust an id in the payload. Pass the player's server-side position as `player_pos` to enforce reach. |
 | H -> all | `edit_delta` | delta dict from `request_edit()` | Includes the host's own edits. |
 | H -> C | `edit_rejected` | error string | Client plays a "nope" sound / reverts any predicted block. Phase 1 has no prediction: wait for the echo. |
+| H -> C | `inventory_sync` | Inventory.to_dict() | The host keeps every player's inventory; it sends the owner a copy after each change (and on join, with the starter kit). Clients only display it. |
 | C -> H | `hello` | protocol_version, display_name | Host rejects mismatched protocol versions with a readable message. A peer that sends no `hello` within 10 s is disconnected. |
 | H -> C | `welcome` | protocol_version, world_seed | Hello accepted. The client builds terrain from `world_seed`; the host then spawns the client's player. |
 | H -> C | `rejected` | string key, params | Hello refused (e.g. `net.version_mismatch`). The client shows `data/strings.json[key]` and returns to the menu; the host disconnects it 0.5 s later. |
@@ -37,7 +38,9 @@ All messages below are RPCs on the **reliable, ordered** channel.
 
 ## Errors and edge cases
 - `apply_delta()` returns `need_resync: true` on gaps or malformed deltas -> send `resync(seq)`.
-- Host drops edit requests above a sane rate (suggest 30/s per player) and logs it.
+- Host drops edit requests above a sane rate (suggest 30/s per player) and logs it. Implemented in
+  `scripts/networking/edit_sync.gd` (EditSync), which also checks reach from the sender's player
+  position on the host, never from the client.
 - Host disconnect: clients show "host left" and return to the menu (the host's save is the source of truth).
 - Protocol or save-format changes bump their version numbers; never change meaning silently.
 

@@ -235,6 +235,12 @@ static func from_packets(packets: Array) -> Dictionary:
 	return {"ok": true, "log": log, "dropped": dropped, "error": ""}
 
 
+## Short fingerprint of the whole world state (seed, seq and every edit). Two peers with the same
+## checksum have the same world. Used by the `/hash` debug command.
+func checksum() -> String:
+	return var_to_str([str(world_seed), seq, _flat()]).sha256_text().substr(0, 12)
+
+
 ## True if both logs describe exactly the same world (seed, seq and every edit).
 func equals(other: WorldEditLog) -> bool:
 	return world_seed == other.world_seed and seq == other.seq and _flat() == other._flat()
