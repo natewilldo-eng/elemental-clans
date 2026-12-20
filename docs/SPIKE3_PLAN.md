@@ -153,6 +153,32 @@ A two-window LAN session tames, saves, rejoins and checks that everything matche
 **Done when:** the commands work on the host, and a guest who rejoins finds their pets, inventory and
 the time of day just as they left them.
 
+### S3-10: Memory stones with real verses
+Memory stones now hold real Bible verses (decided 2026-12-20), replacing the original line at the
+watchtower.
+- **Verse library** in `data/verses/*.json`: reference, exact text, translation and level. The
+  translation is public domain (the World English Bible by default; see the open question below), and
+  its source and license go in `ASSETS.md` first.
+- **Levels:** level 1 is a short verse with two or three blanks; level 2 a full verse with more
+  blanks; level 3 a longer passage. The stone shows the reference and its level before you start.
+- **Stones around the world:** besides the watchtower stone, small memory stones are placed from the
+  seed in the meadow and the grove. Each draws a verse from the library, and every verse appears at
+  several stones, so players meet it again and practice it.
+- **Prize:** the first time a player completes a verse they receive a **charm**, a keepsake item
+  that can't be crafted, with one charm for each level. Completing it again still makes the flowers
+  bloom. Which verses each player has completed is saved by player ID (S3-0).
+- Still optional: no penalty for skipping or failing, and the "Show memory stones" setting still
+  hides them all.
+
+**Done when:** a level 1, 2 and 3 stone each work in multiplayer; the same verse is found at more than
+one stone; a player gets a charm the first time only, and keeps it after a save; tests check every
+verse file (fields present, text not empty, level valid) and the stone placement.
+
+## Open questions
+- **Translation:** the World English Bible (modern public-domain English, easier for children) or the
+  King James Version? Both are public domain.
+- **Which verses:** a starter list will be proposed for review before S3-10 is built.
+
 ## Deliberately not in this spike
 Biomes beyond the Grove (Highlands, Coastal Reaches, Ruinwood), a ruin or NPC in the Grove, pet
 breeding, pet tricks or levels, riding, Earth and Water tools, weather, vehicles, online play.
@@ -163,6 +189,9 @@ breeding, pet tricks or levels, riding, Earth and Water tools, weather, vehicles
 - **Pet limit:** three per player. A player can give a pet to another player who has room.
 - **Names:** typed in, with a family-friendly word filter on the host.
 - **Trees:** several species and heights per biome (added to S3-3).
+- **Memory stones:** real Bible verses of different lengths and difficulty, repeated at several stones
+  around the world, with a charm as the prize (S3-10). This replaces the design doc's "no direct
+  quotes" rule for memory stones.
 
 ## IP note
 Creature species and names must be original. Avoid names and terms from Warrior Cats, Avatar, Narnia,
