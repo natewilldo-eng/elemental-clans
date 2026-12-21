@@ -292,6 +292,7 @@ func _start(p_seed: int) -> void:
 	console.add_command("shadow", _debug_shadow)
 	console.add_command("shadows", _debug_shadows)
 	console.add_command("flow", _debug_flow)
+	console.add_command("look", _debug_look)
 	console.add_command("graphics", func(args: PackedStringArray) -> String:
 		if args.is_empty():
 			return Strings.t("debug.graphics", {"level": Strings.t(GraphicsQuality.LABELS[GraphicsQuality.current()])})
@@ -940,6 +941,14 @@ func _debug_shadow(_args: PackedStringArray) -> String:
 	var at := local_player.global_position + ahead.normalized() * 8.0 + Vector3(0, 1.3, 0)
 	shadows.spawn(at)
 	return Strings.t("debug.shadow")
+
+
+## `/look today|clean|painterly` (S5-0): draws the blocks in another style, on this PC only, to
+## compare the looks for Spike 5. Nothing is saved or sent.
+func _debug_look(args: PackedStringArray) -> String:
+	if args.size() != 1 or not LookStyles.apply(args[0]):
+		return Strings.t("debug.look.usage")
+	return Strings.t("debug.look", {"style": args[0]})
 
 
 ## `/flow` (host): what the flowing water is doing.

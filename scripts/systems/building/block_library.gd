@@ -347,11 +347,14 @@ static func _stiles(axis: int, across: float) -> Array[AABB]:
 
 ## The water material of the library built last (S4-13: GraphicsQuality turns its waves on or off).
 static var last_water: ShaderMaterial
+## Every block material of the library built last (S5-0: LookStyles.apply swaps their atlas).
+static var last_materials: Array[ShaderMaterial] = []
 
 
 ## Returns a baked library: air at 0, then one model per entry in COLORS (cubes, or crossed quads for
 ## PLANTS).
 static func build() -> VoxelBlockyLibrary:
+	last_materials.clear()
 	var opaque := material(Kind.OPAQUE)
 	var see_through := material(Kind.GLASS)
 	var cutout := material(Kind.CUTOUT)
@@ -775,4 +778,5 @@ static func material(kind: int) -> ShaderMaterial:
 	mat.shader = shader
 	mat.set_shader_parameter("atlas", BlockTextures.atlas())
 	mat.set_shader_parameter("variants", BlockTextures.VARIANTS)
+	last_materials.append(mat)
 	return mat

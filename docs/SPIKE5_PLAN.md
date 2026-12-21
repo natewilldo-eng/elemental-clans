@@ -87,6 +87,7 @@ creatures (the cat and a new one) drawn as today and with the S5-7 shapes. Shown
 as screenshots in this folder. This answers the design doc's open question "painterly vs. cleaner
 voxel".
 **Done when:** the family has picked a direction; the choice is written into this plan.
+**Built (2026-12-21):** `LookStyles` draws grass, grass side, dirt, stone, bark, log end, leaves and planks in all three styles; the pictures are in `docs/look_sheet/` (swatches, a meadow and a grove in each style). In game, `/look today|clean|painterly` switches the blocks on one PC (nothing saved or sent). **Choice: waiting for the family.**
 
 ### S5-1: Refined textures and biome colours
 Every terrain tile redrawn in the chosen style: more variety inside each tile, softer joins between
