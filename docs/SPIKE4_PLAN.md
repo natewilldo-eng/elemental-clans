@@ -178,7 +178,40 @@ A small compass at the top of the screen with the names of landmarks you have di
 **Done when:** a landmark's name shows on the compass once found, for each player; it is saved per
 player ID; tests cover discovery and saving.
 
+### S4-15: Rare dangers (falls that cost something, and shadow creatures)
+Some real stakes, kept rare and family-friendly. Comes after S4-1 (physics) and S4-7 (Highlands),
+since the mountains are where high falls happen.
+- **High falls.** Today falls never hurt. From now on, a small or medium fall still lands softly (the
+  S3 stagger), but a truly high fall (well above the soft-landing height, the kind only cliffs and
+  peaks allow) has a cost. The cost is an open question below; the player is never killed or sent
+  far away for it.
+- **Shadow creatures.** Uncommon unfriendly creatures (original designs, defined in `data/` like the
+  wild pets) that appear only at night, far from lit places, and never near spawn, beds or lanterns.
+  They are wisps of the encroaching shadow rather than animals: they drift toward players and nudge
+  them back. Players **drive them off** with a light swing of a held tool or a raised lantern or the
+  Dawn Lens; a creature that is driven off fades back into the dark (no blood, no bodies). Lanterns
+  and torches keep them away, which gives light a real purpose without saying why.
+- **Health, kept simple.** A small number of hearts that refill slowly when out of danger. Losing
+  them all means a short daze and waking at your bed (or spawn), with nothing lost but the walk back.
+- **Pets are never harmed.** Shadow creatures ignore pets; a pet near one hides behind its person.
+  The pet state machine and its fuzz test are unchanged (AGENTS.md: pets never die or get lost).
+- **The host decides** every hit, every heart and every respawn; a debug command spawns one.
+- **An off switch.** A world setting, "Peaceful", chosen when the world is made (on for the youngest
+  players), turns off both shadow creatures and fall costs. Comfort view (S3-18) means no screen
+  shake or red flash when hit, just a soft vignette.
+**Done when:** shadow creatures appear only at night, away from light, rarely; they can be driven off
+by any player; a very high fall has its cost and a normal fall does not; running out of hearts wakes
+you at your bed; Peaceful turns it all off; pets are never touched; tests cover spawn rules, the
+fall threshold, hearts, respawn and Peaceful.
+
 ## Open questions
+- **What does a high fall cost?** Some choices: losing a few hearts (with S4-15's hearts); a longer
+  daze where you can't move; dropping a few items from your pack where you land, to walk back and pick
+  up. Never death and never losing items for good?
+- **How rare is rare?** For example, at most one or two shadow creatures near each player on a night,
+  and none on most nights in the meadow.
+- **Peaceful by default?** Should new worlds start Peaceful (dangers chosen on purpose) or with
+  dangers on (Peaceful chosen on purpose)?
 - **Which "tools"?** S4-3 adds everyday tools (pickaxe, axe, shovel). The design also plans **Earth and
   Water element tools**, like the Breeze Fan and Dawn Lens. Should one of them join this spike (a
   Water tool would suit the new rivers and lakes), or wait?
