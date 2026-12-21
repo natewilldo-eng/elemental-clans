@@ -95,6 +95,14 @@ func _build() -> void:
 	stones.button_pressed = GameSettings.get_bool(GameSettings.SHOW_MEMORY_STONES)
 	stones.toggled.connect(func(on: bool) -> void: GameSettings.set_value(GameSettings.SHOW_MEMORY_STONES, on))
 	box.add_child(stones)
+	# S4-15: Peaceful, for new worlds (a world keeps the setting it was made with).
+	var peaceful := CheckBox.new()
+	peaceful.name = "Peaceful"
+	peaceful.text = Strings.t("ui.menu.peaceful")
+	peaceful.tooltip_text = Strings.t("ui.menu.peaceful_tip")
+	peaceful.button_pressed = GameSettings.get_bool(GameSettings.PEACEFUL_NEW_WORLDS)
+	peaceful.toggled.connect(func(on: bool) -> void: GameSettings.set_value(GameSettings.PEACEFUL_NEW_WORLDS, on))
+	box.add_child(peaceful)
 
 	# Comfort view (S3-18): less camera motion, and the field of view (saved per player).
 	var comfort := CheckBox.new()

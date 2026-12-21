@@ -140,9 +140,13 @@ var sleeping := false:
 		_lay_body(v)
 ## True while the break screen is up (S3-15): no walking, jumping or looking about.
 var held_still := false
+## S4-15: true while dazed after running out of hearts: no walking or jumping.
+var dazed := false
 
 ## The player pressed a movement key or jump while in bed: they want to get up.
 signal wants_to_get_up
+## Every landing, with how fast the player was falling (m/s, down). S4-15: high falls cost hearts.
+signal landed(fall_speed: float)
 
 var _fall_speed := 0.0  # downward speed in the last airborne frame
 var _was_on_floor := true
@@ -354,10 +358,11 @@ func push(impulse: Vector3) -> void:
 	waiting_for_ground = false
 
 
-## Puts the player back at spawn_point, standing still, waiting for ground as at startup.
-func respawn() -> void:
+## Puts the player back at spawn_point (or `at`, e.g. their bed: S4-15), standing still, waiting for
+## ground as at startup.
+func respawn(at: Variant = null) -> void:
 	sleeping = false
-	global_position = spawn_point
+	global_position = at if at is Vector3 else spawn_point
 	rotation.y = spawn_yaw
 	if head != null:
 		head.rotation.x = 0.0
@@ -386,7 +391,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	# Typing in a text field (e.g. the debug console) must not walk or jump.
-	var typing := held_still or get_viewport().gui_get_focus_owner() != null
+	var typing := held_still or dazed or get_viewport().gui_get_focus_owner() != null
 	if sleeping:
 		velocity = Vector3.ZERO
 		# Ease the view down onto the pillow (gently: no sudden jump).
@@ -487,6 +492,7 @@ func _physics_process(delta: float) -> void:
 ## Returns the landing strength (0 = an ordinary landing, nothing happens).
 func on_landed(fall_speed: float) -> float:
 	_fall_speed = 0.0
+	landed.emit(fall_speed)
 	var strength := landing_strength(fall_speed)
 	if strength <= 0.0:
 		if not comfort:  # a drop of a few blocks: a small give in the knees

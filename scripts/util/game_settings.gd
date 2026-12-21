@@ -15,7 +15,10 @@ const FOV_MIN := 60.0
 const FOV_MAX := 100.0
 ## Graphics quality (S4-13): GraphicsQuality.LOW, MEDIUM or HIGH.
 const GRAPHICS_QUALITY := "graphics_quality"
-const DEFAULTS := {SHOW_MEMORY_STONES: true, COMFORT_VIEW: false, FIELD_OF_VIEW: 80.0, GRAPHICS_QUALITY: "medium"}
+## S4-15: new worlds this player hosts are Peaceful (nothing hurts). Saved with each world when made.
+const PEACEFUL_NEW_WORLDS := "peaceful_new_worlds"
+const DEFAULTS := {SHOW_MEMORY_STONES: true, COMFORT_VIEW: false, FIELD_OF_VIEW: 80.0, GRAPHICS_QUALITY: "medium",
+	PEACEFUL_NEW_WORLDS: false}
 const SECTION := "settings"
 
 ## Where the settings live; tests point it somewhere else.

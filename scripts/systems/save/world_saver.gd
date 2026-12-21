@@ -54,6 +54,8 @@ var memory: Callable
 var saplings: Callable
 ## Returns CompassSync.to_save() (S4-14), saved as "discoveries".
 var discoveries: Callable
+## Returns HealthSync.to_save() (S4-15), saved as "health".
+var health: Callable
 
 var _done_on_exit := false
 
@@ -202,6 +204,8 @@ func save_now() -> Dictionary:
 		extras["saplings"] = saplings.call()
 	if discoveries.is_valid():
 		extras["discoveries"] = discoveries.call()
+	if health.is_valid():
+		extras["health"] = health.call()
 	var r := WorldSave.save(path, make_envelope(building.edit_log, inventory,
 		opened_chests.call() if opened_chests.is_valid() else [], pets.call() if pets.is_valid() else [], extras))
 	if r.ok:

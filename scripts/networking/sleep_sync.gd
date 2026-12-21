@@ -22,6 +22,8 @@ signal sleepers_changed(peers: Array, total: int, rest: float)
 signal woke_up
 ## On the asking peer: the host would not let this player lie down (an error code below).
 signal refused(error: String)
+## HOST: `peer` lay down in the bed whose foot is `foot` (S4-15: they wake there after a daze).
+signal went_to_bed(peer: int, foot: Vector3i)
 
 ## How far from a bed (its top) a player may stand to lie down. Further than STAY_DISTANCE away
 ## (walked off, or pushed) they are no longer in bed. Each peer moves its own player onto the bed.
@@ -130,6 +132,7 @@ func handle_sleep(sender: int, cell: Variant) -> Dictionary:
 			out.error = "taken"
 			return out
 	in_bed[sender] = foot
+	went_to_bed.emit(sender, foot)
 	out.morning = _check()
 	return out
 

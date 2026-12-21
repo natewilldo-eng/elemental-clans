@@ -51,6 +51,11 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | H -> C | `compass_known` | ids | The landmarks this player (by player ID) has found before in this world. |
 | H -> C | `compass_found` | id | This player has just come within reach of landmark `id` (the host checks every player's position twice a second). Saved with the world as `discoveries`. |
 | H -> all | `compass_roster` | {peer: [name, colour]} | Who is in the game, for the dots on the compass bar; sent again when someone joins or leaves. Colours come from player IDs. |
+| C -> H | `req_health` | - | HealthSync (S4-15): sent once the peer's world is ready. The host answers with `health_now` (full hearts for someone new). |
+| C -> H | `req_fall` | speed | This player landed at `speed` m/s; sent only for a fall that costs hearts (Hearts.fall_points). The host believes speeds up to 80 and ignores it in a Peaceful world. |
+| H -> C | `health_now` | points, cause, peaceful | This player's points (half hearts, 0-10) and why: join, fall, refill, wake, debug. `peaceful`: the world never takes hearts (hide them). |
+| H -> C | `fainted_now` | - | Out of hearts: the daze begins (no walking for 3 s). |
+| H -> C | `wake_at` | at | The daze is over: stand at `at` (on the bed this player last slept in, if it is still there) or, when null, at your spawn. Hearts are full again; nothing is lost. |
 | C -> H | `req_use_tool` | item, forward | ElementSync: a right click holding an elemental tool (`tool` in data/items.json), looking along `forward`. The host checks the player has the tool and its cooldown (Air 0.7 s, Light 2 s). |
 | H -> C | `use_failed` | error | The use was refused (malformed, not_a_tool, no_tool, no_player, too_fast). |
 | H -> C | `air_push` | impulse, player | To the player a gust caught (the nearest player or the cat within 6 blocks, in a cone ahead). Their own peer moves them, as with walking; the host moves the cat. |

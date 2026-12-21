@@ -42,6 +42,9 @@ var memory: MemorySync
 ## S4-14: landmarks found and the roster, for the compass bar.
 var compass: CompassSync
 var compass_bar: CompassBar
+## S4-15: hearts (host decides), and the hearts on screen.
+var health: HealthSync
+var hearts_bar: HeartsBar
 var elements: ElementSync
 var sleep: SleepSync
 ## Host of an online game only: saves the world (WorldSaver).
@@ -196,6 +199,16 @@ func _start(p_seed: int) -> void:
 	if not save.is_empty():
 		compass.load_saved(save.envelope.get("discoveries"))
 	add_child(compass)
+	# S4-15: hearts. A new world is Peaceful if this player chose that in the menu; a saved one keeps its own.
+	health = HealthSync.new()
+	health.name = "HealthSync"  # same path on every peer: its RPCs depend on it
+	var peaceful := GameSettings.get_bool(GameSettings.PEACEFUL_NEW_WORLDS)
+	if not save.is_empty():
+		peaceful = health.load_saved(save.envelope.get("health"))
+	health.setup(1 if edit_sync.is_host else 0, peaceful)
+	health.bed_check = func(c: Vector3i) -> bool: return sleep.bed_foot(c) != null
+	sleep.went_to_bed.connect(health.remember_bed)
+	add_child(health)
 	pet_sync.setup(building, meadow, terrain, 1 if edit_sync.is_host else 0, saved_pets)
 	elements.setup(building, structures, pet_sync, 1 if edit_sync.is_host else 0)
 	if edit_sync.is_host:
@@ -259,6 +272,8 @@ func _start(p_seed: int) -> void:
 	console.add_command("grove", _debug_grove)
 	console.add_command("landmarks", _debug_landmarks)
 	console.add_command("found", _debug_found)
+	console.add_command("hearts", _debug_hearts)
+	console.add_command("hurt", _debug_hurt)
 	console.add_command("graphics", func(args: PackedStringArray) -> String:
 		if args.is_empty():
 			return Strings.t("debug.graphics", {"level": Strings.t(GraphicsQuality.LABELS[GraphicsQuality.current()])})
@@ -304,6 +319,7 @@ func _start(p_seed: int) -> void:
 		saver.pet_trust = func() -> Dictionary: return pet_sync.trust.to_dict()
 		saver.memory = memory.to_save
 		saver.discoveries = compass.to_save
+		saver.health = health.to_save
 		saver.saplings = grower.to_save
 		add_child(saver)
 		var panel := SavePanel.new()
@@ -404,6 +420,21 @@ func _setup_local_player() -> void:
 		var cam: Camera3D = p.get_node("Head/Camera3D")
 		compass_bar.setup(compass, players, func() -> Camera3D: return cam if is_instance_valid(cam) else null)
 		add_child(compass_bar)
+	if hearts_bar == null:
+		hearts_bar = HeartsBar.new()
+		hearts_bar.name = "HeartsBar"
+		hearts_bar.setup(health)
+		add_child(hearts_bar)
+		health.fainted.connect(func() -> void:
+			var me := local_player as PlayerController
+			if me != null:
+				me.dazed = true)
+		health.woke.connect(func(at: Variant) -> void:
+			var me := local_player as PlayerController
+			if me != null:
+				me.dazed = false
+				me.respawn(at))
+	p.landed.connect(health.report_fall)
 	prompt.held_item = interactor.selected_item
 	prompt.nothing_in_view.connect(func() -> void: screen.set_open(true))  # E opens the inventory (S3-12)
 	add_child(prompt)
@@ -820,6 +851,22 @@ static func compass_key(v: Vector3) -> String:
 	var keys := ["dir.n", "dir.ne", "dir.e", "dir.se", "dir.s", "dir.sw", "dir.w", "dir.nw"]
 	var angle := atan2(v.x, -v.z)  # 0 = north, clockwise
 	return keys[posmod(roundi(angle / (PI / 4.0)), 8)]
+
+## `/hearts`: your hearts now.
+func _debug_hearts(_args: PackedStringArray) -> String:
+	if health.peaceful:
+		return Strings.t("debug.hearts.peaceful")
+	return Strings.t("debug.hearts", {"points": health.points, "max": Hearts.MAX})
+
+
+## `/hurt N` (host, debug builds): take N half hearts, to try the daze.
+func _debug_hurt(args: PackedStringArray) -> String:
+	if not (OS.is_debug_build() and edit_sync.is_host) or args.size() != 1 or not args[0].is_valid_int():
+		return Strings.t("debug.hurt.usage")
+	if health.peaceful:
+		return Strings.t("debug.hearts.peaceful")
+	return Strings.t("debug.hurt", {"points": health.hurt(health.local_peer, args[0].to_int(), "debug")})
+
 
 ## `/found`: the landmarks you have found. `/found all` (host, debug builds): find every one now.
 func _debug_found(args: PackedStringArray) -> String:

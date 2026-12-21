@@ -219,13 +219,12 @@ you at your bed; Peaceful turns it all off; pets are never touched; tests cover 
 fall threshold, hearts, respawn and Peaceful.
 
 ## Open questions
-- **What does a high fall cost?** Some choices: losing a few hearts (with S4-15's hearts); a longer
-  daze where you can't move; dropping a few items from your pack where you land, to walk back and pick
-  up. Never death and never losing items for good?
-- **How rare is rare?** For example, at most one or two shadow creatures near each player on a night,
-  and none on most nights in the meadow.
-- **Peaceful by default?** Should new worlds start Peaceful (dangers chosen on purpose) or with
-  dangers on (Peaceful chosen on purpose)?
+- **What does a high fall cost?** Decided 2026-12-21: a few hearts (S4-15). Running out means a short
+  daze and waking at your bed or the spawn, with nothing lost.
+- **How rare is rare?** Decided 2026-12-21: a bit more often than rare. Most nights away from light
+  bring one or two shadow creatures near each player, so lanterns really matter; none near spawn,
+  beds or lanterns.
+- **Peaceful by default?** Decided 2026-12-21: dangers on; Peaceful is chosen when making a world.
 - **Which "tools"?** S4-3 adds everyday tools (pickaxe, axe, shovel). The design also plans **Earth and
   Water element tools**, like the Breeze Fan and Dawn Lens. Should one of them join this spike (a
   Water tool would suit the new rivers and lakes), or wait?
