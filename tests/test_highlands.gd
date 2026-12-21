@@ -121,10 +121,14 @@ func test_wind_bent_pines_below_the_treeline() -> void:
 				found += 1
 				assert_true(int(t.base) - 1 < TerrainGenerator.TREELINE, "below the treeline")
 				assert_eq(Vector2i(int(t.lean_x), int(t.lean_z)), lean, "all lean with the wind")
-				# The trunk steps downwind halfway up; the crown stays in its square.
+				# A straight trunk with its crown centred on it (S4-9: a stepped trunk looked like a mistake);
+				# only the top tuft leans downwind. The crown stays in its square.
 				var top := int(t.base) + int(t.height) - 1
 				assert_eq(TerrainGenerator.tree_block(t, int(t.x), int(t.base), int(t.z)), TerrainGenerator.PINE_LOG)
-				assert_eq(TerrainGenerator.tree_block(t, int(t.x) + lean.x, top, int(t.z) + lean.y), TerrainGenerator.PINE_LOG)
+				for y in range(int(t.base), top + 1):
+					assert_eq(TerrainGenerator.tree_block(t, int(t.x), y, int(t.z)), TerrainGenerator.PINE_LOG, "a straight trunk")
+					assert_eq(TerrainGenerator.tree_block(t, int(t.x) + lean.x, y, int(t.z) + lean.y) == TerrainGenerator.PINE_LOG, false)
+				assert_eq(TerrainGenerator.tree_block(t, int(t.x), top + 1, int(t.z)), TerrainGenerator.PINE_NEEDLES, "needles over the trunk")
 				for x in range(int(t.x) - 4, int(t.x) + 5):
 					for z in range(int(t.z) - 4, int(t.z) + 5):
 						for y in range(int(t.base), top + 3):

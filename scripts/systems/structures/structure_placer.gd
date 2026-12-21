@@ -131,7 +131,7 @@ static func _find_site(world_seed: int, size: Vector3i) -> Vector3i:
 			var hi := -(1 << 30)
 			for z in range(oz, oz + size.z):
 				for x in range(ox, ox + size.x):
-					var h := TerrainGenerator.height_at(world_seed, x, z)
+					var h := TerrainGenerator.height_before_paths(world_seed, x, z)  # (paths are worked out from the sites)
 					lo = mini(lo, h)
 					hi = maxi(hi, h)
 			var site := Vector3i(ox, hi + 1, oz)

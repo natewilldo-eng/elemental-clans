@@ -31,8 +31,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# Spike 4: the Highlands
 	SNOW_TOP, SNOW_SIDE, SKYSTONE,
 	# Spike 4: waterfalls
-	WATERFALL }
-const TILE_COUNT := 49
+	WATERFALL,
+	# Spike 4: paths and the old road
+	PATH_TOP, ROAD }
+const TILE_COUNT := 51
 
 static var _atlas: ImageTexture
 
@@ -125,6 +127,10 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_skystone(img, rng)
 		Tile.WATERFALL:
 			_waterfall(img, rng)
+		Tile.PATH_TOP:
+			_packed_dirt(img, rng)
+		Tile.ROAD:
+			_worn_stone(img, rng)
 		Tile.DOOR_BOTTOM_MIRRORED:  # the handle on the other side, for doors hinged the other way
 			_door(img, rng, false)
 			img.flip_x()
@@ -901,4 +907,51 @@ static func _waterfall(img: Image, rng: RandomNumberGenerator) -> void:
 			if s > 0.72 and rng.randf() < 0.35:
 				c = Color(0.9, 0.95, 1.0)  # foam
 			c.a = base.a
+			img.set_pixel(x, y, c)
+
+
+## Packed dirt: a path's top, paler and smoother than dirt, with a few small pebbles.
+static func _packed_dirt(img: Image, rng: RandomNumberGenerator) -> void:
+	var base := Color(0.6, 0.47, 0.32)
+	var big := _noise_grid(rng, 4)
+	for y in range(TILE):
+		for x in range(TILE):
+			var n := (_sample(big, 4, x, y) - 0.5) * 0.08 + rng.randf_range(-0.03, 0.03)
+			var c := _shade(base, n)
+			if rng.randf() < 0.025:
+				c = Color(0.62, 0.6, 0.56)  # a pebble
+			img.set_pixel(x, y, c)
+
+
+## Worn stone: the old road's cobbles, rounded by long use, with dark joints and a little moss.
+static func _worn_stone(img: Image, rng: RandomNumberGenerator) -> void:
+	var base := Color(0.6, 0.58, 0.54)
+	var cells: Array[Vector2] = []
+	for i in range(7):
+		cells.append(Vector2(rng.randf_range(0, TILE), rng.randf_range(0, TILE)))
+	var tone: Array[float] = []
+	for i in range(cells.size()):
+		tone.append(rng.randf_range(-0.07, 0.07))
+	for y in range(TILE):
+		for x in range(TILE):
+			# The nearest and second-nearest cobble centre (wrapping, so tiles join up).
+			var d1 := INF
+			var d2 := INF
+			var k := 0
+			for i in range(cells.size()):
+				var dv := Vector2(x, y) - cells[i]
+				dv.x = fposmod(dv.x + TILE / 2.0, TILE) - TILE / 2.0
+				dv.y = fposmod(dv.y + TILE / 2.0, TILE) - TILE / 2.0
+				var d := dv.length()
+				if d < d1:
+					d2 = d1
+					d1 = d
+					k = i
+				elif d < d2:
+					d2 = d
+			var c := _shade(base, tone[k] + rng.randf_range(-0.02, 0.02))
+			if d2 - d1 < 1.2:
+				c = c.darkened(0.3)  # the joint between two cobbles
+				if rng.randf() < 0.3:
+					c = Color(0.32, 0.45, 0.24)  # moss in the cracks
 			img.set_pixel(x, y, c)

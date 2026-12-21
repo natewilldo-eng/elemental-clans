@@ -21,6 +21,11 @@ func test_v5_ground_near_spawn_is_v4_ground() -> void:
 		var got := []
 		for x in range(-40, 41, 8):
 			for z in range(-40, 41, 8):
+				TerrainGenerator.use_version(5)
+				var on_path := not PathPlanner.at(SEED, x, z).is_empty()
+				TerrainGenerator.use_version(v)
+				if on_path:
+					continue  # (S4-9: the path from spawn starts in the meadow: test_paths.gd)
 				var h := TerrainGenerator.height_at(SEED, x, z)
 				for y in range(h - 2, h + 8):
 					got.append(TerrainGenerator.block_at(SEED, x, y, z))

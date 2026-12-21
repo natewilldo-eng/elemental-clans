@@ -22,14 +22,14 @@ const GOLDEN := {
 			777: "6cbc9a8a92ce56fc5c0b72a0f122e4c9af1d72e325186f2c60e4773a0d3f3e6c"},
 	},
 	# Version 5 is being built over Spike 4 (S4-4 to S4-11) and is not released yet: until then these
-	# values may change with each ticket (S4-5: lakes, rivers and shores; S4-7: the Highlands; S4-8: waterfalls). They become
+	# values may change with each ticket (S4-5: lakes, rivers and shores; S4-7: the Highlands; S4-8: waterfalls; S4-9: paths). They become
 	# fixed, like the others, when v5 is released.
 	5: {
 		"heights": {12345: [28, 24, 27, 31, 28], 777: [28, 26, 31, 27, 16]},
-		"blocks": {12345: "6e3763c151366f7e1dc7df42d6b31d577dd4c48ae509c115433a10ef80b18ce2",
-			777: "5afb5a010c3937d594830bf8deddee943f5bdc85476afc65348f5b5886687e0a"},
-		"grove_blocks": {12345: "a87a5b26d06748289872d514c90fe477c8126ff29115a8daa8c0eab2f358ea30",
-			777: "75249e436ebe9f6792ee3c577a1f8d58bd197e9002cdf899fda437462115f962"},
+		"blocks": {12345: "00b9b6ade57adb59e92f7d73e98a9a83adf4fecb12823b007de0ea21674898e8",
+			777: "58dfbb16b64d4644b6ed17b6940ae130c38f4daf7147a0e870eeb03b0a1bfcc8"},
+		"grove_blocks": {12345: "250692d3287299951e900c05d9e0d8c267c3a493c5f14e3de20980ee19b493c0",
+			777: "066e4d1a02c23d56ac6b8e47cf32967b867d22858f8c937373134cc8a8a6ca27"},
 	},
 }
 
@@ -136,6 +136,9 @@ func test_terrain_getter_integration_with_edit_log() -> void:
 ## creating and reading seeds at once must not crash and must still give the same heights.
 ## (Threads share no arrays: Godot Arrays are not safe to read from several threads at once.)
 func test_concurrent_seeds_are_safe_and_unchanged() -> void:
+	# Version 4: every new seed in version 5 also plans its paths (S4-9), far too slow for 1,900 seeds,
+	# and the noise cache this checks is the same. test_paths.gd checks the path cache under threads.
+	TerrainGenerator.use_version(4)
 	var expected := PackedInt32Array()
 	for i in 200:
 		expected.append(TerrainGenerator.height_at(12345, i * 7, -i * 3))
@@ -149,6 +152,7 @@ func test_concurrent_seeds_are_safe_and_unchanged() -> void:
 	for t in 8:
 		var got: PackedInt32Array = threads[t].wait_to_finish()
 		assert_eq(got, expected, "thread %d" % t)
+	TerrainGenerator.use_version(TerrainGenerator.VERSION)
 
 
 func _heights_while_adding_seeds(t: int) -> PackedInt32Array:

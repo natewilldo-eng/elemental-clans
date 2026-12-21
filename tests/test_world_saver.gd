@@ -54,7 +54,7 @@ func test_save_and_continue_round_trip() -> void:
 	assert_eq(r.envelope.pets, [], "no pets yet")
 	var inv := WorldSaver.inventory_from(r.envelope, c.registry)
 	assert_eq(inv.count("planks"), 8, "host inventory restored")
-	assert_eq(inv.count("grass_block"), 5)
+	assert_eq(inv.count("grass_block") + inv.count("packed_dirt"), 5, "what was dug (the spawn path may cross it)")
 
 	# Continue: a fresh host controller adopts the save and keeps counting from its seq.
 	var resumed := BuildingController.new()

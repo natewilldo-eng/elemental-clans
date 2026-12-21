@@ -15,6 +15,8 @@
     "kiln":          {"name": "Kiln",          "max_stack": 4,  "block_id": 84},
     "snow":          {"name": "Snow",          "max_stack": 64, "block_id": 85},
     "skystone":      {"name": "Skystone",      "max_stack": 64, "block_id": 86},
+    "packed_dirt":   {"name": "Packed Dirt",   "max_stack": 64, "block_id": 88},
+    "worn_stone":    {"name": "Worn Stone",    "max_stack": 64, "block_id": 89},
     "sapling":       {"name": "Sapling",       "max_stack": 64, "block_id": 11},
     "stone_bricks":  {"name": "Stone Bricks",  "max_stack": 64, "block_id": 12},
     "lantern":       {"name": "Lantern",       "max_stack": 16, "block_id": 13},

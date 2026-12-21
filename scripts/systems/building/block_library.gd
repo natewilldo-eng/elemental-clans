@@ -114,6 +114,8 @@ const COLORS := {
 	TerrainGenerator.SNOW: Color(0.93, 0.95, 0.98),
 	TerrainGenerator.SKYSTONE: Color(0.6, 0.74, 0.88),
 	TerrainGenerator.WATERFALL: Color(0.55, 0.72, 0.85),
+	TerrainGenerator.PATH: Color(0.6, 0.47, 0.32),
+	TerrainGenerator.ROAD: Color(0.58, 0.56, 0.52),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -625,6 +627,12 @@ static func tiles_for(id: int) -> Array[int]:
 			return s
 		TerrainGenerator.SKYSTONE:
 			return all.call(BlockTextures.Tile.SKYSTONE)
+		TerrainGenerator.PATH:
+			var p: Array[int] = all.call(BlockTextures.Tile.DIRT)
+			p[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.PATH_TOP
+			return p
+		TerrainGenerator.ROAD:
+			return all.call(BlockTextures.Tile.ROAD)
 		KILN:
 			var k: Array[int] = all.call(BlockTextures.Tile.STONE_BRICKS)
 			for side in [VoxelBlockyModel.SIDE_NEGATIVE_X, VoxelBlockyModel.SIDE_POSITIVE_X, VoxelBlockyModel.SIDE_NEGATIVE_Z, VoxelBlockyModel.SIDE_POSITIVE_Z]:

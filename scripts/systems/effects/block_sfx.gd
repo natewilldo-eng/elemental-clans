@@ -22,7 +22,7 @@ static func stream(kind: String, block_id: int = 0) -> AudioStreamWAV:
 ## 0 soft earth (grass, dirt), 1 stone, 2 wood, 3 glass.
 static func material_of(block_id: int) -> int:
 	match block_id:
-		TerrainGenerator.STONE:
+		TerrainGenerator.STONE, TerrainGenerator.ROAD:
 			return 1
 		BlockLibrary.PLANKS:
 			return 2

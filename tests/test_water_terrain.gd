@@ -52,7 +52,7 @@ func test_v5_only_ever_lowers_the_ground_and_only_away_from_spawn() -> void:
 				var old := TerrainGenerator.height_at(s, x, z)
 				TerrainGenerator.use_version(5)
 				var now := TerrainGenerator.height_at(s, x, z)
-				if TerrainGenerator.highland_weight(s, x, z) == 0.0:  # (the Highlands lift it: test_highlands.gd)
+				if TerrainGenerator.highland_weight(s, x, z) == 0.0 and PathPlanner.at(s, x, z).is_empty():  # (the Highlands lift it: test_highlands.gd; paths are evened out: test_paths.gd)
 					assert_true(now <= old, "water never raises the ground")
 				if Vector2(x, z).length() <= TerrainGenerator.DRY_RADIUS:
 					assert_eq(now, old, "the spawn meadow is exactly as before")

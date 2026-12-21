@@ -23,6 +23,8 @@
     "kiln":          [2.4, "pick"],
     "snow":          [0.4, "shovel"],
     "skystone":      [3.0, "pick"],
+    "packed_dirt":   [0.6, "shovel"],
+    "worn_stone":    [2.0, "pick"],
     "fence":         [0.8, "axe"],
     "gate":          [0.8, "axe"],
     "door":          [0.8, "axe"],

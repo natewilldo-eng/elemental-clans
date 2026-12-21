@@ -60,6 +60,9 @@ const GLOWCAP := 23
 const WATER := 83
 ## Falling water (S4-8): looks like a waterfall; like WATER otherwise.
 const WATERFALL := 87
+## Paths (S4-9): packed dirt, and the worn stone of the old road.
+const PATH := 88
+const ROAD := 89
 ## Highlands (S4-7): snow on the peaks and the rare skystone in cliff faces.
 const SNOW := 85
 const SKYSTONE := 86
@@ -192,6 +195,16 @@ static func use_version(v: int) -> bool:
 
 ## Height of the ground (the grass block) at column x, z.
 static func height_at(world_seed: int, x: int, z: int) -> int:
+	if version >= 5:
+		var route := PathPlanner.at(world_seed, x, z)
+		if not route.is_empty():
+			return route.h  # v5: a path or the old road, its ground evened out
+	return height_before_paths(world_seed, x, z)
+
+
+## The ground at x, z before paths are laid (the same as height_at() before version 5). Structures
+## and the paths themselves are worked out from this.
+static func height_before_paths(world_seed: int, x: int, z: int) -> int:
 	if version >= 5:
 		return _falls_carve(world_seed, x, z, _ground_before_falls(world_seed, x, z))
 	return _ground_before_falls(world_seed, x, z)
@@ -418,6 +431,11 @@ static func block_in_column(col: Dictionary, x: int, y: int, z: int) -> int:
 		return col.get("plant", FLOWER)
 	if col.get("water", false) and y <= SEA_LEVEL:
 		return WATER
+	if col.has("deck"):  # v5: a plank bridge where a path crosses water, rails along its sides
+		if y == int(col.deck):
+			return BlockLibrary.PLANKS
+		if y == int(col.deck) + 1 and int(col.get("rail", AIR)) != AIR:
+			return int(col.rail)
 	var falls: Dictionary = col.get("falls", {})
 	if not falls.is_empty():  # v5: a waterfall's stream, pool and falling water
 		var still: Vector2i = falls.water
@@ -507,11 +525,17 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 	var w := grove_weight(world_seed, x, z)
 	var r := _unit(_hash(world_seed ^ 0x2545f491, x, z))
 	var ground := MOSS if w > 0.35 + r * 0.3 else GRASS  # a ragged edge where meadow meets grove
+	var route := PathPlanner.at(world_seed, x, z) if version >= 5 else {}
 	var wet := is_wet(world_seed, x, z)
 	if wet:  # v5: sandy shores and lake and river beds, under water below the sea level
 		var under := h < SEA_LEVEL
-		return {"h": h, "top": SEA_LEVEL if under else h, "tree": {}, "trees": [], "flower": false, "plant": AIR,
+		var shore := {"h": h, "top": SEA_LEVEL if under else h, "tree": {}, "trees": [], "flower": false, "plant": AIR,
 			"ground": SAND, "water": under, "site": null}
+		if not route.is_empty():  # a path along the shore, or a bridge over the water
+			if not under:
+				shore.ground = _route_ground(world_seed, x, z, route, SAND)
+			_add_bridge(shore, route)
+		return shore
 	var rock := false
 	var sky := Vector2i(1, 0)  # skystone from y = sky.x to sky.y (none if x > y)
 	var hw := highland_weight(world_seed, x, z)
@@ -520,6 +544,8 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 		ground = s.ground
 		rock = hw > 0.5 or ground != GRASS
 		sky = s.sky
+	if not route.is_empty():  # v5: a path or the old road
+		ground = _route_ground(world_seed, x, z, route, ground)
 	var falls := falls_water(world_seed, x, z) if hw > 0.25 else {}
 	if not falls.is_empty():  # v5: a waterfall's stream bed or pool: rock
 		ground = STONE
@@ -539,8 +565,10 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 		top = maxi(top, maxi((falls.water as Vector2i).y, (falls.fall as Vector2i).y))
 	if site != null:  # an embedded structure (the nook behind a waterfall)
 		top = maxi(top, site.origin.y + site.structure.size.y - 1)
-	return {"h": h, "top": top, "tree": {}, "trees": trees, "flower": plant != AIR, "plant": plant,
+	var col := {"h": h, "top": top, "tree": {}, "trees": trees, "flower": plant != AIR, "plant": plant,
 		"ground": ground, "site": site, "rock": rock, "sky": sky, "falls": falls}
+	_add_bridge(col, route)
+	return col
 
 
 ## The plant on top of column x, z (version 4): wildflowers in the meadow, ferns and the odd glowcap
@@ -584,7 +612,7 @@ static func _tree_in_cell_v4(world_seed: int, cx: int, cz: int) -> Dictionary:
 		if _unit(r) >= 0.25:
 			return {}
 		var th := height_at(world_seed, tx, tz)
-		if th >= TREELINE or highland_surface(world_seed, tx, tz, th, hw).ground != GRASS or not falls_at(world_seed, tx, tz).is_empty():
+		if th >= TREELINE or highland_surface(world_seed, tx, tz, th, hw).ground != GRASS or not falls_at(world_seed, tx, tz).is_empty() or _near_route(world_seed, tx, tz, 2):
 			return {}
 		if StructurePlacer.near(world_seed, tx, tz, StructurePlacer.TREE_MARGIN + 1):
 			return {}
@@ -619,6 +647,8 @@ static func _tree_in_cell_v4(world_seed: int, cx: int, cz: int) -> Dictionary:
 		return {}  # v5: no trees on sand or in water
 	if version >= 5 and not falls_at(world_seed, tx, tz).is_empty():
 		return {}  # v5: none in a waterfall's channel, cliff or basin
+	if _near_route(world_seed, tx, tz, 2):
+		return {}  # v5: none on a path or the old road
 	if StructurePlacer.near(world_seed, tx, tz, StructurePlacer.TREE_MARGIN + radius - 2):
 		return {}
 	return {"x": tx, "z": tz, "base": height_at(world_seed, tx, tz) + 1, "height": height, "kind": kind, "radius": radius}
@@ -642,6 +672,8 @@ static func giant_in_cell(world_seed: int, gx: int, gz: int) -> Dictionary:
 	for c in [Vector2i(tx, tz), Vector2i(tx + 1, tz), Vector2i(tx, tz + 1), Vector2i(tx + 1, tz + 1)]:
 		if is_wet(world_seed, c.x, c.y):
 			return {}
+	if _near_route(world_seed, tx, tz, 3):
+		return {}  # v5: not on a path
 	var height := 9 + int(_unit(_hash(world_seed ^ 0x7f4a7c15, gx, gz)) * 5.0)
 	return {"x": tx, "z": tz, "base": base, "height": height, "kind": "elder", "radius": radius, "giant": true}
 
@@ -827,8 +859,9 @@ static func _make_noises(world_seed: int) -> Noises:
 	return out
 
 
-## Version 5: a wind-bent Highland pine ({x, z, base, height, lean_x, lean_z}) at x, y, z. Its trunk
-## steps one block downwind halfway up; a flat crown of needles streams downwind from the top.
+## Version 5: a wind-bent Highland pine ({x, z, base, height, lean_x, lean_z}) at x, y, z: a straight
+## trunk under a flat crown centred on it, the crown thinned on the side the wind comes from and its
+## small top tuft leaning downwind.
 static func _bent_pine_block(t: Dictionary, x: int, y: int, z: int) -> int:
 	var dx := x - int(t.x)
 	var dz := z - int(t.z)
@@ -836,21 +869,17 @@ static func _bent_pine_block(t: Dictionary, x: int, y: int, z: int) -> int:
 	var lz := int(t.lean_z)
 	var base := int(t.base)
 	var top := base + int(t.height) - 1
-	var bend := base + int(t.height) / 2
-	if y >= base and y <= top:
-		if (y < bend and dx == 0 and dz == 0) or (y >= bend and dx == lx and dz == lz):
-			return PINE_LOG
-	var ux := dx - lx  # from the top of the trunk
-	var uz := dz - lz
-	var along := ux * lx + uz * lz  # downwind of the trunk when > 0
-	var d2 := ux * ux + uz * uz
+	if dx == 0 and dz == 0 and y >= base and y <= top:
+		return PINE_LOG
+	var along := dx * lx + dz * lz  # downwind of the trunk when > 0
+	var d2 := dx * dx + dz * dz
 	match y - top:
 		0:
-			return PINE_NEEDLES if d2 <= 5 and along >= -1 else AIR
+			return PINE_NEEDLES if d2 <= 5 and not (along == -2) and d2 > 0 else AIR  # (the trunk is at the middle)
 		-1:
-			return PINE_NEEDLES if d2 <= 2 and along >= 0 and d2 > 0 else AIR
+			return PINE_NEEDLES if d2 <= 2 and d2 > 0 else AIR
 		1:
-			return PINE_NEEDLES if d2 <= 2 and along >= 0 else AIR
+			return PINE_NEEDLES if d2 == 0 or (d2 == 1 and along == 1) else AIR
 	return AIR
 
 
@@ -955,3 +984,42 @@ static func nook_origin(f: Dictionary) -> Vector3i:
 	var a: Vector2i = lip + (f.dir as Vector2i) * (1 - NOOK_DEPTH) + (f.across as Vector2i) * -FALL_HALF_WIDTH
 	var b: Vector2i = lip + (f.across as Vector2i) * FALL_HALF_WIDTH
 	return Vector3i(mini(a.x, b.x), int(f.bottom) + 1, mini(a.y, b.y))
+
+
+# --- Version 5: paths and the old road (S4-9, PathPlanner) ------------------------------------------
+
+## The ground block of route column x, z (`route` from PathPlanner.at): packed dirt for paths, worn
+## stone for the old road, their edges partly stone edging and partly `natural` (worn, ragged).
+static func _route_ground(world_seed: int, x: int, z: int, route: Dictionary, natural: int) -> int:
+	var r := _unit(_hash(world_seed ^ 0x7f4a7c15, x, z))
+	if route.kind == "road":
+		if not route.edge:
+			return PATH if r < 0.1 else ROAD  # a few worn patches
+		return STONE if r < 0.5 else PATH
+	if not route.edge:
+		return PATH
+	if r < 0.3:
+		return STONE
+	return PATH if r < 0.65 else natural
+
+
+## Adds a bridge to column `col` if `route` crosses water there: {deck: y, rail: fence id or AIR}.
+static func _add_bridge(col: Dictionary, route: Dictionary) -> void:
+	if route.is_empty() or not route.get("bridge", false):
+		return
+	col["deck"] = int(route.deck)
+	col["rail"] = int(route.get("rail", AIR))
+	col["flower"] = false
+	col["plant"] = AIR
+	col["top"] = maxi(int(col.top), int(route.deck) + 1)
+
+
+## True if a path or the old road runs within `r` blocks of column x, z (no trees there).
+static func _near_route(world_seed: int, x: int, z: int, r: int) -> bool:
+	if version < 5:
+		return false
+	for dz in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			if not PathPlanner.at(world_seed, x + dx, z + dz).is_empty():
+				return true
+	return false
