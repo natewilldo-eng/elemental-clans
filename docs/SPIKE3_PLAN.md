@@ -226,7 +226,7 @@ works exactly as before when it is off.
 with the PIN; a set task needs the parent's approval and grants its reward once per approval; off by default; tests cover the timer and the
 PIN check. (Requested 2026-12-20.)
 
-### S3-16: Water and sand (placement to be decided)
+### S3-16: Water and sand (moved to Spike 4: S4-1 and S4-2, docs/SPIKE4_PLAN.md)
 Lakes and a river with sandy shores, as a new terrain feature: water you can see and wade through,
 sand to dig, and glass smelted from sand (glass today comes only from the starter kit). This changes
 TerrainGenerator, so it bumps TerrainGenerator.VERSION and regenerates the golden values in
