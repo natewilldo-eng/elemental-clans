@@ -28,6 +28,8 @@ signal pushed(player: String)
 signal use_refused(error: String, seconds: float)
 ## On every peer: player `peer`'s updraft began with `seconds` left, or ended (0).
 signal updraft_changed(peer: int, seconds: float)
+## HOST (S4-15): the Dawn Lens shone from `eye` (gloomwisps near it fade).
+signal light_used(eye: Vector3)
 
 const PUSH_RANGE := 6.0
 ## How far off the look direction a target may be (cosine of the angle).
@@ -143,6 +145,7 @@ func handle_use(sender: int, item: Variant, forward: Variant, now_msec: int = -1
 		_flights[sender] = {"ends": now + int(UPDRAFT_SECONDS * 1000.0), "rest_until": 0}
 		_tell_updraft(sender, UPDRAFT_SECONDS)
 	else:
+		light_used.emit(eye)
 		light_shone(eye)
 		for id in _clients():
 			_send(id, &"light_shone", [eye])

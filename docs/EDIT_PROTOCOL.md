@@ -56,6 +56,9 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | H -> C | `health_now` | points, cause, peaceful | This player's points (half hearts, 0-10) and why: join, fall, refill, wake, debug. `peaceful`: the world never takes hearts (hide them). |
 | H -> C | `fainted_now` | - | Out of hearts: the daze begins (no walking for 3 s). |
 | H -> C | `wake_at` | at | The daze is over: stand at `at` (on the bed this player last slept in, if it is still there) or, when null, at your spawn. Hearts are full again; nothing is lost. |
+| C -> H | `req_drive_off` | id, forward | ShadowSync (S4-15): a left click with gloomwisp `id` in reach ahead (instead of breaking). The host checks the player is within 4.5 blocks and facing it (40 degrees), at most 4 swings a second. The Dawn Lens (`req_use_tool`, light) also drives off every gloomwisp within 9 blocks. |
+| H -> all | `shadows_now` | [[id, position, alpha, fading], ...] | About 10 a second (unreliable): the gloomwisps to draw. Late joiners get the next one. |
+| H -> C | `shadow_nudge` | impulse | A gloomwisp reached this player: their own peer pushes them back (as with `air_push`). The half heart it takes arrives as `health_now` (cause "shadow"). |
 | C -> H | `req_use_tool` | item, forward | ElementSync: a right click holding an elemental tool (`tool` in data/items.json), looking along `forward`. The host checks the player has the tool and its cooldown (Air 0.7 s, Light 2 s). |
 | H -> C | `use_failed` | error | The use was refused (malformed, not_a_tool, no_tool, no_player, too_fast). |
 | H -> C | `air_push` | impulse, player | To the player a gust caught (the nearest player or the cat within 6 blocks, in a cone ahead). Their own peer moves them, as with walking; the host moves the cat. |

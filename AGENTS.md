@@ -73,6 +73,9 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/dangers/dark_mist.gd | S4-15: where and when the dark mist gathers (seed, hour, light blocks), how it slows you; never sent |
 | scripts/networking/mist_watch.gd | S4-15: host wears hearts down for players standing in the mist (not in Peaceful) |
 | scripts/world/mist_banks.gd | S4-15: the mist banks you see, the closer fog inside it, slowing the local player |
+| scripts/systems/dangers/shadow_rules.gd, data/shadows.json | S4-15: gloomwisps: the numbers, where one may appear, what a swing reaches, the nudge |
+| scripts/networking/shadow_sync.gd | S4-15: host spawns gloomwisps near players in the dark, drifts them, nudges and hurts, drives them off; never pets |
+| scripts/world/shadow_view.gd | S4-15: gloomwisps as you see them (dark puffs, violet haze, pale eyes) and the swing at one |
 | scripts/systems/inventory/{item_registry,inventory,crafter}.gd | Items, host-authoritative inventory, atomic data-driven crafting |
 | scripts/util/json_util.gd | Shared JSON helpers (lenient ints, silent parse) |
 | scripts/util/step_up.gd | Walking up onto low things (beds now, slabs and stairs later) for players and pets |

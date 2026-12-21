@@ -49,6 +49,8 @@ var hearts_bar: HeartsBar
 var dark_mist: DarkMist
 var mist_banks: MistBanks
 var mist_watch: MistWatch
+var shadows: ShadowSync
+var shadow_view: ShadowView
 var elements: ElementSync
 var sleep: SleepSync
 ## Host of an online game only: saves the world (WorldSaver).
@@ -280,6 +282,8 @@ func _start(p_seed: int) -> void:
 	console.add_command("hearts", _debug_hearts)
 	console.add_command("hurt", _debug_hurt)
 	console.add_command("mist", _debug_mist)
+	console.add_command("shadow", _debug_shadow)
+	console.add_command("shadows", _debug_shadows)
 	console.add_command("graphics", func(args: PackedStringArray) -> String:
 		if args.is_empty():
 			return Strings.t("debug.graphics", {"level": Strings.t(GraphicsQuality.LABELS[GraphicsQuality.current()])})
@@ -361,13 +365,37 @@ func _setup_mist() -> void:
 		mist_watch.lights = chooser
 		mist_watch.ranges = ranges
 		mist_watch.hour = func() -> float: return day_night.clock.hour
-		mist_watch.bodies = func() -> Dictionary:
-			var out := {}
-			for b: Node in players.get_children():
-				if b is Node3D and str(b.name).is_valid_int():
-					out[str(b.name).to_int()] = b
-			return out
+		mist_watch.bodies = _player_bodies
 		add_child(mist_watch)
+	# Shadow creatures: the host decides; every peer draws them.
+	shadows = ShadowSync.new()
+	shadows.name = "ShadowSync"  # same path on every peer: its RPCs depend on it
+	shadows.setup(world_seed, ShadowRules.load_file(), dark_mist, health, 1 if edit_sync.is_host else 0)
+	shadows.lights = chooser
+	shadows.ranges = ranges
+	shadows.hour = func() -> float: return day_night.clock.hour
+	shadows.bodies = _player_bodies
+	shadows.player_for = edit_sync.player_for
+	shadows.push_local = func(impulse: Vector3) -> void:
+		var me := local_player as PlayerController
+		if me != null:
+			me.push(impulse)
+	if edit_sync.is_host:
+		elements.light_used.connect(func(eye: Vector3) -> void: shadows.lens_shone(eye))
+	add_child(shadows)
+	shadow_view = ShadowView.new()
+	shadow_view.name = "ShadowView"
+	shadow_view.setup(shadows, func() -> Camera3D: return get_viewport().get_camera_3d())
+	add_child(shadow_view)
+
+
+## Player bodies by peer id (never pets).
+func _player_bodies() -> Dictionary:
+	var out := {}
+	for b: Node in players.get_children():
+		if b is Node3D and str(b.name).is_valid_int():
+			out[str(b.name).to_int()] = b
+	return out
 
 
 func apply_graphics(level: String) -> void:
@@ -407,6 +435,8 @@ func _start_terrain() -> void:
 	if mist_banks != null:  # a guest's terrain starts after the mist (once the world has arrived)
 		mist_banks.lights = block_lights.chooser
 		mist_banks.ranges = block_lights.ranges()
+		shadows.lights = block_lights.chooser
+		shadows.ranges = block_lights.ranges()
 	terrain.generator = generator
 	apply_graphics(GraphicsQuality.current())
 	# Same world limits the host's WorldEditLog enforces for edits.
@@ -890,6 +920,24 @@ static func compass_key(v: Vector3) -> String:
 	var keys := ["dir.n", "dir.ne", "dir.e", "dir.se", "dir.s", "dir.sw", "dir.w", "dir.nw"]
 	var angle := atan2(v.x, -v.z)  # 0 = north, clockwise
 	return keys[posmod(roundi(angle / (PI / 4.0)), 8)]
+
+## `/shadow` (host, debug builds): a gloomwisp comes out of the dark 8 blocks ahead of you.
+func _debug_shadow(_args: PackedStringArray) -> String:
+	if not (OS.is_debug_build() and edit_sync.is_host) or local_player == null:
+		return Strings.t("debug.shadow.usage")
+	if health.peaceful:
+		return Strings.t("debug.hearts.peaceful")
+	var ahead := -local_player.global_transform.basis.z
+	ahead.y = 0
+	var at := local_player.global_position + ahead.normalized() * 8.0 + Vector3(0, 1.3, 0)
+	shadows.spawn(at)
+	return Strings.t("debug.shadow")
+
+
+## `/shadows`: how many gloomwisps are about.
+func _debug_shadows(_args: PackedStringArray) -> String:
+	return Strings.t("debug.shadows", {"count": shadows.shown.size()})
+
 
 ## `/mist`: how thick the dark mist is where you stand, and how far out you are.
 func _debug_mist(_args: PackedStringArray) -> String:
