@@ -64,6 +64,9 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/world/block_lights.gd | The pool of real lights at night; light blocks from the generator (glowcaps, landmarks) and from edits |
 | scripts/systems/graphics/graphics_quality.gd | S4-13: Low / Medium / High (saved per player): shadows, SSAO, view distance, clouds, water waves, lantern lights |
 | scripts/world/sky.gdshader | S4-13: the sky (gradient, sun glow, stars, drifting clouds); DayNight sets it from data/day_night.json |
+| scripts/systems/compass/{landmarks,compass_math}.gd | S4-14: the places the compass can show (from the seed) and where things sit on the bar |
+| scripts/networking/compass_sync.gd | S4-14: host finds landmarks per player ID (saved as `discoveries`), the roster for player dots |
+| scripts/ui/compass_bar.gd | S4-14: the compass bar: directions, found places, other players as dots, "Discovered" |
 | scripts/systems/inventory/{item_registry,inventory,crafter}.gd | Items, host-authoritative inventory, atomic data-driven crafting |
 | scripts/util/json_util.gd | Shared JSON helpers (lenient ints, silent parse) |
 | scripts/util/step_up.gd | Walking up onto low things (beds now, slabs and stairs later) for players and pets |

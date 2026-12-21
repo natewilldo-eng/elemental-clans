@@ -52,6 +52,8 @@ var pet_trust: Callable
 var memory: Callable
 ## Callable() -> Array of sapling timers (SaplingGrower.to_save). Optional.
 var saplings: Callable
+## Returns CompassSync.to_save() (S4-14), saved as "discoveries".
+var discoveries: Callable
 
 var _done_on_exit := false
 
@@ -198,6 +200,8 @@ func save_now() -> Dictionary:
 		extras["memory"] = memory.call()
 	if saplings.is_valid():
 		extras["saplings"] = saplings.call()
+	if discoveries.is_valid():
+		extras["discoveries"] = discoveries.call()
 	var r := WorldSave.save(path, make_envelope(building.edit_log, inventory,
 		opened_chests.call() if opened_chests.is_valid() else [], pets.call() if pets.is_valid() else [], extras))
 	if r.ok:

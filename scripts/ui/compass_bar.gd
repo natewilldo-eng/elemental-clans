@@ -1,0 +1,173 @@
+class_name CompassBar
+extends CanvasLayer
+## The compass bar across the top of the screen (S4-14): the directions, the landmarks this player has
+## found (CompassSync), a dot for each other player in their colour (with their name and distance when
+## the dot is near the middle), and a "discovered" line when a landmark is found for the first time.
+## It only reads; nothing here changes the game. Where things sit is CompassMath.offset_of.
+##
+##   var bar := CompassBar.new()
+##   bar.setup(compass_sync, players_node, camera_fn)
+
+const WIDTH := 560.0
+const HEIGHT := 30.0
+const TOP := 8.0
+## A dot this near the middle (as a part of the half-width) shows its player's name and distance.
+const NAME_NEAR := 0.12
+## How long the "discovered" line stays (seconds).
+const DISCOVERED_SECONDS := 4.0
+const DIRECTIONS := [["dir.short.n", 0.0], ["dir.short.ne", 45.0], ["dir.short.e", 90.0], ["dir.short.se", 135.0],
+	["dir.short.s", 180.0], ["dir.short.sw", 225.0], ["dir.short.w", 270.0], ["dir.short.nw", 315.0]]
+
+var sync: CompassSync
+## The players' bodies, named by peer id (World.players).
+var players: Node
+## Callable() -> Camera3D (or null).
+var camera: Callable
+var _draw_node: Control
+var _line: Label
+var _line_left := 0.0
+
+
+func setup(p_sync: CompassSync, p_players: Node, p_camera: Callable) -> void:
+	sync = p_sync
+	players = p_players
+	camera = p_camera
+	layer = 5
+	_draw_node = Control.new()
+	_draw_node.name = "Bar"
+	_draw_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_draw_node.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_draw_node.draw.connect(_draw_bar)
+	add_child(_draw_node)
+	_line = Label.new()
+	_line.name = "Discovered"
+	_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_line.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_line.position = Vector2(-300, TOP + HEIGHT + 22)
+	_line.size = Vector2(600, 30)
+	_line.add_theme_font_size_override("font_size", 20)
+	_line.add_theme_color_override("font_color", Color(1.0, 0.93, 0.7))
+	_line.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_line.add_theme_constant_override("outline_size", 6)
+	_line.visible = false
+	add_child(_line)
+	if sync != null:
+		sync.discovered.connect(show_discovered)
+
+
+## `s` with its first letter made a capital ("old stone bridge" -> "Old stone bridge").
+static func title(s: String) -> String:
+	return s.left(1).to_upper() + s.substr(1) if s != "" else s
+
+
+## Shows "Discovered: <name>" under the bar for a few seconds.
+func show_discovered(id: String) -> void:
+	var l := Landmarks.by_id(sync.landmarks, id)
+	if l.is_empty():
+		return
+	_line.text = Strings.t("compass.discovered", {"name": title(Strings.t(l.name_key))})
+	_line.visible = true
+	_line.modulate.a = 1.0
+	_line_left = DISCOVERED_SECONDS
+
+
+func _process(delta: float) -> void:
+	if _line_left > 0.0:
+		_line_left -= delta
+		_line.modulate.a = clampf(_line_left / 0.6, 0.0, 1.0)
+		if _line_left <= 0.0:
+			_line.visible = false
+	if _draw_node != null:
+		_draw_node.queue_redraw()
+
+
+## What the bar shows from `from` facing along `forward`: [{kind: "dir" | "landmark" | "player",
+## at: -1..1, text: String, color: Color, near: bool (a player's dot near the middle)}].
+func marks(from: Vector3, forward: Vector3) -> Array:
+	var out: Array = []
+	var facing := CompassMath.bearing(forward)
+	for d: Array in DIRECTIONS:
+		var at := CompassMath.offset(facing, deg_to_rad(float(d[1])))
+		if at != INF:
+			out.append({"kind": "dir", "at": at, "text": Strings.t(str(d[0])), "color": Color.WHITE, "near": false})
+	if sync == null:
+		return out
+	for l: Dictionary in sync.found_landmarks():
+		var c: Vector2 = l.center
+		var at := CompassMath.offset_of(from, forward, Vector3(c.x, from.y, c.y))
+		if at != INF:
+			out.append({"kind": "landmark", "at": at, "text": title(Strings.t(l.name_key)), "color": Color(1.0, 0.9, 0.6), "near": false})
+	if players != null:
+		for body: Node in players.get_children():
+			var peer := int(str(body.name)) if str(body.name).is_valid_int() else 0
+			if peer == sync.local_peer or not sync.roster.has(peer) or not body is Node3D:
+				continue
+			var pos := (body as Node3D).global_position
+			var at := CompassMath.offset_of(from, forward, pos)
+			if at == INF:
+				continue
+			var r: Dictionary = sync.roster[peer]
+			var dist := roundi(Vector2(pos.x - from.x, pos.z - from.z).length())
+			var near := absf(at) <= NAME_NEAR
+			out.append({"kind": "player", "at": at, "color": r.color, "near": near,
+				"text": Strings.t("compass.player", {"name": r.name, "distance": dist}) if near else ""})
+	return out
+
+
+func _draw_bar() -> void:
+	var cam: Variant = camera.call() if camera.is_valid() else null
+	if not cam is Camera3D:
+		return
+	var c := cam as Camera3D
+	var forward := -c.global_basis.z
+	var view := _draw_node.get_viewport_rect().size
+	var left := (view.x - WIDTH) * 0.5
+	var mid := view.x * 0.5
+	var font := ThemeDB.fallback_font
+	_draw_node.draw_rect(Rect2(left, TOP, WIDTH, HEIGHT), Color(0.05, 0.06, 0.1, 0.45))
+	_draw_node.draw_line(Vector2(mid, TOP), Vector2(mid, TOP + 5), Color(1, 1, 1, 0.8), 2.0)
+	# Small ticks every 15 degrees.
+	var facing := CompassMath.bearing(forward)
+	for i in 24:
+		var at := CompassMath.offset(facing, deg_to_rad(i * 15.0))
+		if at != INF and i % 3 != 0:
+			var x := mid + at * WIDTH * 0.5
+			_draw_node.draw_line(Vector2(x, TOP + HEIGHT - 7), Vector2(x, TOP + HEIGHT - 2), Color(1, 1, 1, 0.35), 1.0)
+	var all := marks(c.global_position, forward)
+	# Names nearest the middle first; a name that would overlap one already drawn is left out (its
+	# diamond still shows).
+	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return absf(float(a.at)) < absf(float(b.at)))
+	var taken: Array[Rect2] = []
+	for m: Dictionary in all:
+		var x := mid + float(m.at) * WIDTH * 0.5
+		var fade := 1.0 - smoothstep(0.75, 1.0, absf(float(m.at)))  # soft at the ends
+		match m.kind:
+			"dir":
+				var size := 16 if (m.text as String).length() == 1 else 12
+				var w := font.get_string_size(m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+				_draw_node.draw_string(font, Vector2(x - w * 0.5, TOP + 20), m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size,
+					Color(1, 1, 1, 0.9 * fade))
+			"landmark":
+				var col: Color = m.color
+				col.a = fade
+				var pts := PackedVector2Array([Vector2(x, TOP + 3), Vector2(x + 4, TOP + 7), Vector2(x, TOP + 11), Vector2(x - 4, TOP + 7)])
+				_draw_node.draw_colored_polygon(pts, col)
+				var w := font.get_string_size(m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+				var box := Rect2(x - w * 0.5 - 4, TOP + HEIGHT, w + 8, 14)
+				if not taken.any(func(r: Rect2) -> bool: return r.intersects(box)):
+					taken.append(box)
+					_label(font, Vector2(x - w * 0.5, TOP + HEIGHT + 12), m.text, 11, Color(col.r, col.g, col.b, 0.95 * fade))
+			"player":
+				var col: Color = m.color
+				col.a = fade
+				_draw_node.draw_circle(Vector2(x, TOP + HEIGHT * 0.5), 5.5, Color(0, 0, 0, 0.6 * fade))
+				_draw_node.draw_circle(Vector2(x, TOP + HEIGHT * 0.5), 4.5, col)
+				if m.near:
+					var w := font.get_string_size(m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+					_label(font, Vector2(x - w * 0.5, TOP + HEIGHT + 26), m.text, 13, col)
+
+
+## Text under the bar, with a dark outline so it reads against a bright sky.
+func _label(font: Font, at: Vector2, text: String, size: int, color: Color) -> void:
+	_draw_node.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color(0, 0, 0, 0.7 * color.a))
+	_draw_node.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)

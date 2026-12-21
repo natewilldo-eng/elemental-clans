@@ -39,6 +39,9 @@ var pet_sync: PetSync
 ## NPCs who live at structures, and talking to them.
 var npc_sync: NpcSync
 var memory: MemorySync
+## S4-14: landmarks found and the roster, for the compass bar.
+var compass: CompassSync
+var compass_bar: CompassBar
 var elements: ElementSync
 var sleep: SleepSync
 ## Host of an online game only: saves the world (WorldSaver).
@@ -185,6 +188,14 @@ func _start(p_seed: int) -> void:
 	if not save.is_empty():
 		pet_sync.trust = PetTrust.from_dict(save.envelope.get("pet_trust"))  # taming progress (S3-7)
 		memory.load_saved(save.envelope.get("memory"))  # verses remembered (S3-10)
+	# S4-14: the landmarks each player has found, and who is in the game, for the compass bar.
+	compass = CompassSync.new()
+	compass.name = "CompassSync"  # same path on every peer: its RPCs depend on it
+	compass.setup(world_seed, 1 if edit_sync.is_host else 0)
+	compass.player_for = edit_sync.player_for
+	if not save.is_empty():
+		compass.load_saved(save.envelope.get("discoveries"))
+	add_child(compass)
 	pet_sync.setup(building, meadow, terrain, 1 if edit_sync.is_host else 0, saved_pets)
 	elements.setup(building, structures, pet_sync, 1 if edit_sync.is_host else 0)
 	if edit_sync.is_host:
@@ -247,6 +258,7 @@ func _start(p_seed: int) -> void:
 	console.add_command("tower", _debug_tower)
 	console.add_command("grove", _debug_grove)
 	console.add_command("landmarks", _debug_landmarks)
+	console.add_command("found", _debug_found)
 	console.add_command("graphics", func(args: PackedStringArray) -> String:
 		if args.is_empty():
 			return Strings.t("debug.graphics", {"level": Strings.t(GraphicsQuality.LABELS[GraphicsQuality.current()])})
@@ -291,6 +303,7 @@ func _start(p_seed: int) -> void:
 		saver.day = func() -> int: return day_night.clock.day
 		saver.pet_trust = func() -> Dictionary: return pet_sync.trust.to_dict()
 		saver.memory = memory.to_save
+		saver.discoveries = compass.to_save
 		saver.saplings = grower.to_save
 		add_child(saver)
 		var panel := SavePanel.new()
@@ -385,6 +398,12 @@ func _setup_local_player() -> void:
 	var prompt := InteractPrompt.new()
 	prompt.name = "InteractPrompt"
 	prompt.setup(structures, p.get_node("Head/Camera3D"), terrain, pet_sync, npc_sync, memory)
+	if compass_bar == null:
+		compass_bar = CompassBar.new()
+		compass_bar.name = "CompassBar"
+		var cam: Camera3D = p.get_node("Head/Camera3D")
+		compass_bar.setup(compass, players, func() -> Camera3D: return cam if is_instance_valid(cam) else null)
+		add_child(compass_bar)
 	prompt.held_item = interactor.selected_item
 	prompt.nothing_in_view.connect(func() -> void: screen.set_open(true))  # E opens the inventory (S3-12)
 	add_child(prompt)
@@ -801,6 +820,22 @@ static func compass_key(v: Vector3) -> String:
 	var keys := ["dir.n", "dir.ne", "dir.e", "dir.se", "dir.s", "dir.sw", "dir.w", "dir.nw"]
 	var angle := atan2(v.x, -v.z)  # 0 = north, clockwise
 	return keys[posmod(roundi(angle / (PI / 4.0)), 8)]
+
+## `/found`: the landmarks you have found. `/found all` (host, debug builds): find every one now.
+func _debug_found(args: PackedStringArray) -> String:
+	if compass == null:
+		return Strings.t("debug.no_player")
+	var total := compass.landmarks.size()
+	if args.size() > 0 and args[0] == "all" and OS.is_debug_build() and edit_sync.is_host:
+		for l: Dictionary in compass.landmarks:
+			var c: Vector2 = l.center
+			compass.check_player(compass.local_peer, Vector3(c.x, 0, c.y))
+		return Strings.t("debug.found.all", {"total": total})
+	var names: Array = compass.found_landmarks().map(func(l: Dictionary) -> String: return Strings.t(l.name_key))
+	if names.is_empty():
+		return Strings.t("debug.found.none", {"total": total})
+	return Strings.t("debug.found", {"count": names.size(), "total": total, "names": ", ".join(names)})
+
 
 ## /grow (host, debug builds): every planted sapling grows into a tree now.
 func _debug_grow() -> String:

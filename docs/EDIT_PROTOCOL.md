@@ -47,6 +47,10 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | C -> H | `req_memory_answer` | key, words | MemorySync: the words a player picked for a memory stone (key "<structure>/<marker>", e.g. "watchtower/stone"). The host checks the player is within 5.5 blocks and tries at most every 1.5 s, then checks the words. |
 | H -> C | `memory_result` | key, error, correct | The answer, to that player only. Wrong words cost nothing. |
 | H -> all | `memory_bloom` | key, player | Right words: sparkles at the stone. The flowers themselves arrive as ordinary edits (player id 0), so they are saved and reach late joiners. |
+| C -> H | `req_compass` | - | CompassSync (S4-14): sent once the peer's world is ready. The host answers with `compass_known` and the roster, and sends it roster updates from then on. |
+| H -> C | `compass_known` | ids | The landmarks this player (by player ID) has found before in this world. |
+| H -> C | `compass_found` | id | This player has just come within reach of landmark `id` (the host checks every player's position twice a second). Saved with the world as `discoveries`. |
+| H -> all | `compass_roster` | {peer: [name, colour]} | Who is in the game, for the dots on the compass bar; sent again when someone joins or leaves. Colours come from player IDs. |
 | C -> H | `req_use_tool` | item, forward | ElementSync: a right click holding an elemental tool (`tool` in data/items.json), looking along `forward`. The host checks the player has the tool and its cooldown (Air 0.7 s, Light 2 s). |
 | H -> C | `use_failed` | error | The use was refused (malformed, not_a_tool, no_tool, no_player, too_fast). |
 | H -> C | `air_push` | impulse, player | To the player a gust caught (the nearest player or the cat within 6 blocks, in a cone ahead). Their own peer moves them, as with walking; the host moves the cat. |
