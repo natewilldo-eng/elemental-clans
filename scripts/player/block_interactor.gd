@@ -12,6 +12,8 @@ extends Node3D
 signal selection_changed(index: int)
 ## Emitted when the player right-clicks a workbench (the world opens the crafting panel).
 signal workbench_used
+## Emitted when the player right-clicks either half of a bed (the world lies them down, S3-17).
+signal bed_used(cell: Vector3i)
 ## Emitted when the player right-clicks holding an elemental tool (the world asks ElementSync).
 signal tool_used(item: String)
 
@@ -88,7 +90,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and holding_tool() \
-			and not (has_target and _voxel_tool.get_voxel(target) == BlockLibrary.WORKBENCH):
+			and not (has_target and _voxel_tool.get_voxel(target) in [BlockLibrary.WORKBENCH, BlockLibrary.BED, BlockLibrary.BED_HEAD]):
 		tool_used.emit(selected_item())  # tools work anywhere, even pointing at the sky
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed \
@@ -97,8 +99,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			controller.request_edit(target, TerrainGenerator.AIR, camera.global_position)
 			get_viewport().set_input_as_handled()
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
-			if _voxel_tool.get_voxel(target) == BlockLibrary.WORKBENCH:
+			var id: int = _voxel_tool.get_voxel(target)
+			if id == BlockLibrary.WORKBENCH:
 				workbench_used.emit()
+			elif id == BlockLibrary.BED or id == BlockLibrary.BED_HEAD:
+				bed_used.emit(target)
 			else:
 				place_selected()
 			get_viewport().set_input_as_handled()

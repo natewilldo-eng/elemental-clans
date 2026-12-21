@@ -150,6 +150,7 @@
     "ui.interact.bed_day": "A bed. You can sleep in it once evening comes.",
     "ui.sleep.alone": "You lie down. Sleeping... (move to get up)",
     "ui.sleep.waiting": "Sleeping... {asleep} of {total} in bed. The night passes once everyone is. (move to get up)",
+    "ui.sleep.resting": "Everyone is in bed. Resting... (move to get up)",
     "ui.sleep.morning": "Good morning. The sun is up.",
     "ui.sleep.error.not_night": "You can sleep once evening comes.",
     "ui.sleep.error.taken": "Someone is already sleeping there.",

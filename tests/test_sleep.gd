@@ -29,8 +29,9 @@ func _world(peers: Array) -> Dictionary:
 	host.add_child(s)
 	s.setup(c, dn, 1)
 	s.set_physics_process(false)
+	s.rest_seconds = 0.0  # S3-11 tests: morning at once (the rest is tested on its own)
 	var heard := {"sleepers": [], "mornings": 0}
-	s.sleepers_changed.connect(func(p: Array, total: int) -> void: heard.sleepers.append([p.duplicate(), total]))
+	s.sleepers_changed.connect(func(p: Array, total: int, _rest: float) -> void: heard.sleepers.append([p.duplicate(), total]))
 	s.woke_up.connect(func() -> void: heard.mornings += 1)
 	return {"c": c, "dn": dn, "s": s, "bodies": bodies, "sent": sent, "heard": heard, "list": list}
 
@@ -92,7 +93,7 @@ func test_two_players_the_night_passes_only_when_both_are_in_bed() -> void:
 	clock.hour = 2.0
 	assert_false(s.handle_sleep(1, a).morning)
 	assert_eq(w.heard.sleepers[-1], [[1], 2], "one of two in bed")
-	assert_eq(w.sent[-1], [2, &"sleepers", [[1], 2]], "and the other player hears it")
+	assert_eq(w.sent[-1], [2, &"sleepers", [[1], 2, 0.0]], "and the other player hears it")
 	assert_eq(s.handle_sleep(2, a).error, "taken", "one player per bed")
 	# The host gets up again: that cancels it.
 	s.handle_wake(1)
@@ -241,3 +242,68 @@ func test_you_can_lie_down_from_either_half_and_lie_along_the_bed() -> void:
 	assert_false(s.in_bed.has(1), "half a bed is no bed")
 	assert_eq(s.handle_sleep(1, foot).error, "not_a_bed")
 	_free(w)
+
+
+func test_everyone_in_bed_rests_a_while_and_getting_up_cancels_it() -> void:
+	var w := _world([1, 2])
+	var s: SleepSync = w.s
+	s.rest_seconds = SleepSync.REST_SECONDS
+	var clock: DayClock = w.dn.clock
+	var a := Vector3i(3, 40, 3)
+	var b := Vector3i(6, 40, 3)
+	_bed(w, a, 1)
+	_bed(w, b, 2)
+	clock.hour = 23.0
+	assert_false(s.handle_sleep(1, a).morning)
+	assert_false(s.handle_sleep(2, b).morning, "both in bed: not at once")
+	assert_eq(w.sent[-1], [2, &"sleepers", [[1, 2], 2, SleepSync.REST_SECONDS]], "everyone hears the rest has begun")
+	s.tick(4.0)
+	assert_near(clock.hour, 23.0, 0.001, "still resting")
+	s.handle_wake(2)
+	assert_eq(s.resting_left, -1.0, "someone got up: the rest is off")
+	assert_eq(w.sent[-1], [2, &"sleepers", [[1], 2, 0.0]])
+	assert_false(s.handle_sleep(2, b).morning)
+	assert_near(s.resting_left, SleepSync.REST_SECONDS, 0.001, "back in bed: a fresh rest")
+	for i in 9:
+		s.tick(1.0)
+	assert_near(clock.hour, 23.0, 0.001, "9 seconds: still night")
+	s.tick(1.5)
+	assert_near(clock.hour, clock.wake_hour, 0.001, "then the morning")
+	assert_eq(w.heard.mornings, 1)
+	assert_true(s.in_bed.is_empty())
+	_free(w)
+
+
+func test_lying_down_faces_the_foot_with_the_view_on_the_pillow() -> void:
+	var w := _world([1])
+	var s: SleepSync = w.s
+	var foot := Vector3i(3, 40, 3)
+	_bed(w, foot, 1)  # head one step along +x
+	assert_eq(s.toward_feet(foot), Vector3(-1, 0, 0), "from the pillow to the foot")
+	assert_eq(s.toward_feet(foot + Vector3i(1, 0, 0)), Vector3(-1, 0, 0), "either half")
+	assert_eq(s.toward_feet(Vector3i(50, 40, 50)), Vector3.ZERO, "no bed")
+	var p: PlayerController = load("res://scenes/player/player.tscn").instantiate()
+	p.set_physics_process(false)
+	host.add_child(p)
+	p.lie_down(s.lie_point(foot), s.toward_feet(foot))
+	assert_true(p.sleeping)
+	assert_near(p.rotation.y, PI / 2, 0.001, "facing -x, the foot of the bed")
+	assert_true(Vector3(-1, 0, 0).distance_to(-p.global_basis.z) < 0.001, "looking along the bed to its foot")
+	assert_near((p.get_node("Body") as Node3D).rotation.x, PI / 2, 0.001, "the body lies down (others see it)")
+	assert_true(PlayerController.PILLOW_VIEW.z > 0.0, "the view sits behind, over the pillow")
+	p.stand_up()
+	assert_false(p.sleeping)
+	assert_eq((p.get_node("Body") as Node3D).rotation, Vector3.ZERO, "standing again")
+	assert_eq(p.head.position.z, 0.0)
+	p.free()
+	var cfg: SceneReplicationConfig = load("res://scenes/player/player.tscn").instantiate().get_node("Sync").replication_config
+	assert_true(cfg.has_property(NodePath(".:sleeping")), "lying down is shown to everyone")
+	_free(w)
+
+
+func test_right_click_on_a_bed_lies_down_like_e() -> void:
+	var b := BlockInteractor.new()
+	assert_true(b.has_signal("bed_used"))
+	b.free()
+	var prompt_script := load("res://scripts/ui/interact_prompt.gd")
+	assert_true(prompt_script.new().has_method("use_bed"), "the same action as E")

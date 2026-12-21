@@ -109,6 +109,18 @@ func _process(delta: float) -> void:
 			else prompt_text(_target, _sync.opened.has(_target.key) or _sync.revealed.has(_target.key))
 
 
+## Lie down in the bed at `cell` (E or a right click on it), or say it is not night yet.
+func use_bed(cell: Vector3i) -> void:
+	if sleep == null:
+		return
+	var clock: DayClock = sleep.day_night.clock if sleep.day_night != null else null
+	if clock != null and clock.is_sleep_time(clock.hour):
+		bed_chosen.emit(cell)
+		sleep.request_sleep(cell)
+	else:
+		show_message(Strings.t("ui.sleep.error.not_night"))
+
+
 ## The bed block the camera points at within SleepSync.REACH, as a spot {type "bed", key, cell,
 ## night (true when it is time to sleep)}, or {}.
 func bed_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
@@ -190,11 +202,7 @@ func interact(spot: Dictionary) -> void:
 	elif spot.type == "memory_stone":
 		_memory.open_stone(spot.key)
 	elif spot.type == "bed":
-		if spot.get("night", false):
-			bed_chosen.emit(spot.cell)
-			sleep.request_sleep(spot.cell)
-		else:
-			show_message(Strings.t("ui.sleep.error.not_night"))
+		use_bed(spot.cell)
 	elif spot.type == "note" or spot.type == "inscription":
 		_note_title.text = Strings.t(str(spot.marker.get("title", "")))
 		_note_text.text = Strings.t(str(spot.marker.get("text", "")))

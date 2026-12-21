@@ -355,30 +355,38 @@ func _setup_local_player() -> void:
 	structures.inscription_revealed.connect(func(key: String) -> void:
 		if (structures.spots[key].center as Vector3).distance_to(p.global_position) < ElementSync.LIGHT_RANGE + 4.0:
 			prompt.show_message(Strings.t("ui.tool.revealed")))
-	# Beds (S3-11): E on a bed at night lies down; when everyone is in bed it is morning.
+	# Beds (S3-11, S3-17): E or a right click on a bed at night lies down; when everyone is in bed they
+	# rest a few seconds (the veil darkens), then it is morning.
 	prompt.sleep = sleep
 	var sleep_view := _make_sleep_view()
 	var my_bed := {"cell": Vector3i.ZERO}
 	var me := multiplayer.get_unique_id()
-	sleep.sleepers_changed.connect(func(peers: Array, total: int) -> void:
+	sleep.sleepers_changed.connect(func(peers: Array, total: int, rest: float) -> void:
 		if peers.has(me):
 			if not p.sleeping:
-				p.lie_down(sleep.lie_point(my_bed.cell))
-			sleep_view.text.text = Strings.t("ui.sleep.alone") if total <= 1 \
-				else Strings.t("ui.sleep.waiting", {"asleep": peers.size(), "total": total})
+				p.lie_down(sleep.lie_point(my_bed.cell), sleep.toward_feet(my_bed.cell))
+			if rest > 0.0:
+				sleep_view.text.text = Strings.t("ui.sleep.resting")
+			else:
+				sleep_view.text.text = Strings.t("ui.sleep.alone") if total <= 1 \
+					else Strings.t("ui.sleep.waiting", {"asleep": peers.size(), "total": total})
 		elif p.sleeping:
 			p.stand_up()
+		_fade_veil(sleep_view.veil, rest)
 		sleep_view.layer.visible = p.sleeping)
 	sleep.woke_up.connect(func() -> void:
 		p.stand_up()
+		_fade_veil(sleep_view.veil, 0.0)
 		sleep_view.layer.visible = false
 		prompt.show_message(Strings.t("ui.sleep.morning")))
 	sleep.refused.connect(func(error: String) -> void:
 		prompt.show_message(Strings.t(SLEEP_ERRORS.get(error, "ui.sleep.error.unknown"))))
 	p.wants_to_get_up.connect(func() -> void:
+		_fade_veil(sleep_view.veil, 0.0)
 		sleep_view.layer.visible = false
 		sleep.request_wake())
 	prompt.bed_chosen.connect(func(cell: Vector3i) -> void: my_bed.cell = cell)
+	interactor.bed_used.connect(prompt.use_bed)  # right click on a bed (S3-17)
 	var stone_panel := MemoryPanel.new()
 	stone_panel.name = "MemoryPanel"
 	stone_panel.setup(memory)
@@ -412,7 +420,7 @@ func _make_sleep_view() -> Dictionary:
 	layer.layer = 4
 	layer.visible = false
 	var veil := ColorRect.new()
-	veil.color = Color(0.02, 0.03, 0.08, 0.6)
+	veil.color = Color(0.02, 0.03, 0.08, SLEEP_VEIL)
 	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(veil)
@@ -424,7 +432,21 @@ func _make_sleep_view() -> Dictionary:
 	label.add_theme_color_override("font_color", Color(0.9, 0.9, 1.0))
 	layer.add_child(label)
 	add_child(layer)
-	return {"layer": layer, "text": label}
+	return {"layer": layer, "text": label, "veil": veil}
+
+
+## How dark the sleep veil is while lying awake, and at the end of the rest before morning.
+const SLEEP_VEIL := 0.3
+const SLEEP_VEIL_DARK := 0.94
+
+
+## Darkens the veil over `rest` seconds (everyone is in bed), or back to SLEEP_VEIL (0).
+func _fade_veil(veil: ColorRect, rest: float) -> void:
+	var t := create_tween()
+	if rest > 0.0:
+		t.tween_property(veil, "color:a", SLEEP_VEIL_DARK, rest)
+	else:
+		t.tween_property(veil, "color:a", SLEEP_VEIL, 0.4)
 
 
 ## The updraft timer at the top of the screen (hidden until a flight starts).

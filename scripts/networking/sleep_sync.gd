@@ -1,21 +1,23 @@
 class_name SleepSync
 extends Node
 ## Sleeping through the night (S3-11). Once evening comes (DayClock.is_sleep_time) a player can lie
-## down in a bed (BlockLibrary.BED and BED_HEAD, two blocks long) with E. When every player in the world is in bed, the HOST
-## moves the time on to the morning (DayClock.wake_hour) for everyone, and the morning is saved like
+## down in a bed (BlockLibrary.BED and BED_HEAD, two blocks long) with E or a right click. When every
+## player in the world is in bed, they rest for REST_SECONDS (S3-17), then the HOST moves the time on to the morning (DayClock.wake_hour) for everyone, and the morning is saved like
 ## any other time. Anyone can get up again before then (moving, jumping or E), which cancels it.
 ##
 ##   C -> H     req_sleep(cell)                 lie down in the bed at `cell`
 ##   C -> H     req_wake()                      get up
 ##   H -> C     sleep_refused(error)            to the player who asked
-##   H -> all   sleepers(peers, total)          who is in bed now, out of how many players
+##   H -> all   sleepers(peers, total, rest)    who is in bed now, out of how many players; rest: seconds
+##                                              until morning once all are in bed (0: not yet)
 ##   H -> all   morning()                       everyone slept: it is morning, all get up
 ##
 ## The host checks: it is sleep time, the cell holds a bed, the player stands close to it, and
 ## nobody else is lying in it. A player who walks away or leaves the game is no longer in bed.
 
-## On every peer: who is in bed now (peer IDs) out of `total` players.
-signal sleepers_changed(peers: Array, total: int)
+## On every peer: who is in bed now (peer IDs) out of `total` players. `rest`: everyone is in bed and
+## morning comes in this many seconds (0: someone is still up).
+signal sleepers_changed(peers: Array, total: int, rest: float)
 ## On every peer: everyone slept and it is morning.
 signal woke_up
 ## On the asking peer: the host would not let this player lie down (an error code below).
@@ -25,6 +27,8 @@ signal refused(error: String)
 ## (walked off, or pushed) they are no longer in bed. Each peer moves its own player onto the bed.
 const REACH := 4.0
 const STAY_DISTANCE := 4.5
+## Once everyone is in bed they rest this long before the morning (getting up cancels it).
+const REST_SECONDS := 10.0
 
 var building: BuildingController
 var day_night: DayNight
@@ -39,6 +43,10 @@ var transport: Callable
 var in_bed: Dictionary = {}
 ## Every peer: who the host last said is in bed.
 var asleep: Array = []
+## HOST: how long everyone rests before the morning (tests set 0 for at once).
+var rest_seconds := REST_SECONDS
+## HOST: seconds of rest left once everyone is in bed, or -1 while someone is still up.
+var resting_left := -1.0
 
 
 ## `host_mode`: 1 host, 0 client, -1 decide from the multiplayer peer.
@@ -60,6 +68,15 @@ func bed_foot(cell: Vector3i) -> Variant:
 	if other == null:
 		return null
 	return cell if id == BlockLibrary.BED else other
+
+
+## From the pillow to the foot of the bed that `cell` belongs to (zero if it is no whole bed).
+func toward_feet(cell: Vector3i) -> Vector3:
+	var foot: Variant = bed_foot(cell)
+	if foot == null:
+		return Vector3.ZERO
+	var head: Variant = building.bed_partner(foot)
+	return Vector3(foot - head) if head is Vector3i else Vector3.ZERO
 
 
 ## Where a player lies in the bed that `cell` belongs to: on top, between its two halves.
@@ -123,14 +140,16 @@ func handle_wake(sender: int) -> void:
 		_check()
 
 
-## HOST. Called every physics frame: players who walked away from their bed, whose bed is gone, or
+## HOST. Called every physics frame (`delta` seconds): players who walked away from their bed, whose bed is gone, or
 ## who left the game are no longer in bed, and the morning comes if everyone left is asleep. At
 ## dawn anyone still in bed gets up.
-func tick() -> void:
+func tick(delta: float = 0.0) -> void:
 	if in_bed.is_empty():
+		resting_left = -1.0
 		return
 	if not day_night.clock.is_sleep_time(day_night.clock.hour):
-		in_bed.clear()  # dawn came while some were still up: the sleepers wake with the sun
+		in_bed.clear()
+		resting_left = -1.0  # dawn came while some were still up: the sleepers wake with the sun
 		_tell_all(&"morning", [])
 		return
 	var players := _peers()
@@ -145,6 +164,11 @@ func tick() -> void:
 	var everyone := not players.is_empty()
 	for peer: int in players:
 		everyone = everyone and in_bed.has(peer)
+	if resting_left >= 0.0 and not changed and everyone:
+		resting_left -= delta
+		if resting_left <= 0.0:
+			_morning()
+		return
 	if changed or everyone:  # (everyone: a player who was still up has left the game)
 		_check()
 
@@ -157,12 +181,24 @@ func _check() -> bool:
 	for peer: int in players:
 		everyone = everyone and in_bed.has(peer)
 	if everyone and day_night.clock.is_sleep_time(day_night.clock.hour):
-		in_bed.clear()
-		day_night.set_hour(day_night.clock.wake_hour)  # saved and sent like any other time
-		_tell_all(&"morning", [])
-		return true
-	_tell_all(&"sleepers", [in_bed.keys(), players.size()])
+		if rest_seconds <= 0.0:
+			_morning()
+			return true
+		if resting_left < 0.0:
+			resting_left = rest_seconds  # everyone is in bed: a short rest, then the morning
+		_tell_all(&"sleepers", [in_bed.keys(), players.size(), resting_left])
+		return false
+	resting_left = -1.0
+	_tell_all(&"sleepers", [in_bed.keys(), players.size(), 0.0])
 	return false
+
+
+## HOST. Everyone slept: the morning, for everyone.
+func _morning() -> void:
+	in_bed.clear()
+	resting_left = -1.0
+	day_night.set_hour(day_night.clock.wake_hour)  # saved and sent like any other time
+	_tell_all(&"morning", [])
 
 
 func _peers() -> Array:
@@ -209,9 +245,9 @@ func sleep_refused(error: String) -> void:
 
 ## H -> all.
 @rpc("authority", "call_remote", "reliable")
-func sleepers(peers: Array, total: int) -> void:
+func sleepers(peers: Array, total: int, rest: float = 0.0) -> void:
 	asleep = peers.filter(func(p: Variant) -> bool: return p is int)
-	sleepers_changed.emit(asleep, total)
+	sleepers_changed.emit(asleep, total, clampf(rest, 0.0, REST_SECONDS * 2.0))
 
 
 ## H -> all.
@@ -221,9 +257,9 @@ func morning() -> void:
 	woke_up.emit()
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if is_host:
-		tick()
+		tick(delta)
 
 
 func _send(peer: int, method: StringName, args: Array) -> void:

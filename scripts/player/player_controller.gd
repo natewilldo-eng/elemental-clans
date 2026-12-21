@@ -93,7 +93,12 @@ var floating_down := false
 var tap_sprint := false
 var _last_forward_press := -100000
 ## True while lying in a bed (lie_down() / stand_up()).
-var sleeping := false
+## True while lying in a bed (S3-11, S3-17). Synced to every peer (player.tscn), which lays the body
+## down along the bed.
+var sleeping := false:
+	set(v):
+		sleeping = v
+		_lay_body(v)
 ## True while the break screen is up (S3-15): no walking, jumping or looking about.
 var held_still := false
 
@@ -135,17 +140,41 @@ static func flight_velocity_y(velocity_y: float, holding_jump: bool, has_fan: bo
 	return velocity_y
 
 
-## Lies down on a bed: still, at `at` (SleepSync.bed_top), the view low.
-func lie_down(at: Vector3) -> void:
+## Lies down on a bed: still, at `at` (SleepSync.lie_point), along `toward_feet` (from the pillow
+## to the foot of the bed). The view eases down onto the pillow, looking along the bed and up a little.
+func lie_down(at: Vector3, toward_feet: Vector3 = Vector3.ZERO) -> void:
 	sleeping = true
 	global_position = at
 	velocity = Vector3.ZERO
 	push_velocity = Vector3.ZERO
+	toward_feet.y = 0.0
+	if toward_feet.length() > 0.01:
+		rotation.y = atan2(-toward_feet.x, -toward_feet.z)  # facing the foot of the bed
+
+
+## Where the view rests while lying down (Head's local position): over the pillow.
+const PILLOW_VIEW := Vector3(0, 0.35, 0.75)
+## Looking up a little from the pillow.
+const PILLOW_PITCH := 0.45
+
+
+## Lays the body down along local Z (head end at +Z, the pillow) or stands it up.
+func _lay_body(lying: bool) -> void:
+	var body := get_node_or_null("Body") as Node3D
+	var shape := get_node_or_null("CollisionShape3D") as Node3D
+	for n: Node3D in [body, shape]:
+		if n == null:
+			continue
+		n.rotation = Vector3(PI / 2, 0, 0) if lying else Vector3.ZERO
+		n.position = Vector3(0, 0.3, 0.05) if lying else Vector3(0, 0.875, 0)
 
 
 ## Gets out of bed (nothing happens if not in bed).
 func stand_up() -> void:
 	sleeping = false
+	if head != null:
+		head.position = Vector3(0, _head_height, 0)
+		head.rotation.x = 0.0
 
 
 ## The host started (`seconds` > 0) or ended (0) this player's updraft. Ending it in the air lets
@@ -226,7 +255,7 @@ func _become_remote() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("move_forward") and not event.is_echo() and get_viewport().gui_get_focus_owner() == null:
 		forward_pressed(Time.get_ticks_msec())
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not sleeping:
 		rotate_y(-event.relative.x * MOUSE_SENSITIVITY)
 		head.rotation.x = clampf(head.rotation.x - event.relative.y * MOUSE_SENSITIVITY, -PI / 2 + 0.01, PI / 2 - 0.01)
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
@@ -277,7 +306,9 @@ func _physics_process(delta: float) -> void:
 	var typing := held_still or get_viewport().gui_get_focus_owner() != null
 	if sleeping:
 		velocity = Vector3.ZERO
-		head.position.y = move_toward(head.position.y, _head_height - 1.1, delta * 3.0)
+		# Ease the view down onto the pillow (gently: no sudden jump).
+		head.position = head.position.move_toward(PILLOW_VIEW, delta * 1.5)
+		head.rotation.x = move_toward(head.rotation.x, PILLOW_PITCH, delta * 0.8)
 		if not typing and (Input.is_action_just_pressed("jump") or Input.get_vector("move_left", "move_right", "move_forward", "move_back") != Vector2.ZERO):
 			stand_up()
 			wants_to_get_up.emit()
