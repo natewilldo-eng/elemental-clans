@@ -39,6 +39,23 @@ const SOFT_LANDING_SPEED := 11.0
 const HARD_LANDING_SPEED := 22.0
 ## Movement speed is multiplied by this while staggering.
 const STAGGER_SPEED_SCALE := 0.35
+## S4-1: landing faster than this (about a 2.5-block drop) dips the view a little, no stagger. Below
+## it nothing happens; from SOFT_LANDING_SPEED the full soft landing takes over.
+const SMALL_LANDING_SPEED := 7.0
+## The deepest small-landing dip, in metres.
+const SMALL_DIP := 0.08
+## S4-1: walking up onto anything this high or lower (a bed, a cat bed, later slabs and stairs)
+## needs no jump. Full blocks (1.0) still do.
+const STEP_HEIGHT := 0.55
+## How far onto a step the check reaches, so the round bottom of the body stands on it.
+const STEP_FORWARD := 0.25
+## How fast the view catches up after a step up, in metres per second (the body moves at once).
+const STEP_EASE_SPEED := 3.0
+## S4-1: a jump still counts this many seconds after walking off an edge.
+const COYOTE_SECONDS := 0.12
+## S4-1: just walked off something low with ground at most STEP_HEIGHT below: drop onto it at once
+## at this speed instead of rolling slowly over the edge (the body is round at the bottom).
+const STEP_DOWN_SPEED := 6.0
 const CAMERA_FOV := 80.0
 ## How much wider the view gets while sprinting (not in comfort view).
 const SPRINT_FOV_EXTRA := 6.0
@@ -113,6 +130,9 @@ signal wants_to_get_up
 var _fall_speed := 0.0  # downward speed in the last airborne frame
 var _was_on_floor := true
 var _dip := 0.0         # how far the camera is pushed down by a landing
+var _step_ease := 0.0   # how far the view still trails below the head after a step up
+var _since_floor := 0.0 # seconds since the player last stood on the floor
+var _jumped := false    # jumped since last on the floor (no second jump in the grace time)
 ## Comfort view: no camera motion the player did not make (S3-18). Read from GameSettings.
 var comfort := false
 ## The field of view in degrees. Read from GameSettings.
@@ -124,6 +144,19 @@ var _kite: Node3D
 
 
 ## 0 for an ordinary landing, otherwise 0..1: how big a fall landing at `fall_speed` (m/s, down) was.
+## True if a jump pressed now leaves the ground: standing on it, or within COYOTE_SECONDS of walking
+## off an edge without having jumped since.
+static func can_jump(on_floor: bool, since_floor: float, jumped: bool) -> bool:
+	return on_floor or (not jumped and since_floor <= COYOTE_SECONDS)
+
+
+## How far a landing at `fall_speed` dips the view when it is not a soft landing (0 for most).
+static func small_dip(fall_speed: float) -> float:
+	if fall_speed < SMALL_LANDING_SPEED or fall_speed >= SOFT_LANDING_SPEED:
+		return 0.0
+	return SMALL_DIP * (0.4 + 0.6 * (fall_speed - SMALL_LANDING_SPEED) / (SOFT_LANDING_SPEED - SMALL_LANDING_SPEED))
+
+
 static func landing_strength(fall_speed: float) -> float:
 	if fall_speed < SOFT_LANDING_SPEED:
 		return 0.0
@@ -255,6 +288,8 @@ func _ready() -> void:
 		return
 	ensure_input_actions()
 	apply_view_settings()
+	# Walking down onto something half a block lower keeps the feet on it instead of a tiny fall.
+	floor_snap_length = STEP_HEIGHT
 	$Body.visible = false  # the camera sits inside it
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -340,10 +375,15 @@ func _physics_process(delta: float) -> void:
 			stand_up()
 			wants_to_get_up.emit()
 		return
-	if not is_on_floor():
+	if is_on_floor():
+		_since_floor = 0.0
+		_jumped = false
+	else:
+		_since_floor += delta
 		velocity.y -= gravity * delta
-	elif Input.is_action_just_pressed("jump") and not typing:
+	if Input.is_action_just_pressed("jump") and not typing and can_jump(is_on_floor(), _since_floor, _jumped):
 		velocity.y = JUMP_VELOCITY
+		_jumped = true
 
 	var input := Vector2.ZERO if typing else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var dir := (transform.basis * Vector3(input.x, 0.0, input.y)).normalized()
@@ -377,14 +417,22 @@ func _physics_process(delta: float) -> void:
 	push_velocity = push_velocity.move_toward(Vector3.ZERO, ElementSync.PUSH_DECAY * delta)
 	if not is_on_floor():
 		_fall_speed = maxf(-velocity.y, 0.0)
+	var walk := Vector3(velocity.x, 0.0, velocity.z) * delta
 	move_and_slide()
+	# Walking into something low: step up onto it (S4-1). Not while flying, gliding or rising.
+	if dir != Vector3.ZERO and is_on_floor() and is_on_wall() and velocity.y <= 0.0 and not flying and not gliding:
+		_step_ease = minf(_step_ease + StepUp.try(self, walk, STEP_HEIGHT, STEP_FORWARD), STEP_HEIGHT)
+	elif not is_on_floor() and _since_floor < 0.25 and not _jumped and velocity.y <= 0.0 and not flying and not gliding \
+			and _ground_within(STEP_HEIGHT + 0.1):
+		velocity.y = minf(velocity.y, -STEP_DOWN_SPEED)
 	if is_on_floor() and not _was_on_floor:
 		on_landed(_fall_speed)
 	_was_on_floor = is_on_floor()
 
 	_camera.fov = move_toward(_camera.fov, target_fov(base_fov, sprinting, stagger > 0.0, comfort), delta * 40.0)
 	_dip = move_toward(_dip, 0.0, delta * 1.5)
-	head.position.y = _head_height - _dip
+	_step_ease = move_toward(_step_ease, 0.0, delta * STEP_EASE_SPEED)
+	head.position.y = _head_height - _dip - _step_ease
 
 
 ## Called when the player touches ground after being airborne, `fall_speed` m/s downwards.
@@ -393,6 +441,8 @@ func on_landed(fall_speed: float) -> float:
 	_fall_speed = 0.0
 	var strength := landing_strength(fall_speed)
 	if strength <= 0.0:
+		if not comfort:  # a drop of a few blocks: a small give in the knees
+			_dip = maxf(_dip, small_dip(fall_speed))
 		return 0.0
 	if not comfort:  # comfort view: the dust and the thud, but no dip and no stagger
 		stagger = 0.25 + 0.45 * strength
@@ -441,6 +491,14 @@ func _make_kite() -> Node3D:
 	spar.position = Vector3(0, -0.3, 0)
 	kite.add_child(spar)
 	return kite
+
+
+## True if there is something to stand on straight below the feet within `distance`.
+func _ground_within(distance: float) -> bool:
+	var from := global_position + Vector3(0, 0.05, 0)
+	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * (distance + 0.05))
+	query.exclude = [get_rid()]
+	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
 func _ground_below() -> bool:

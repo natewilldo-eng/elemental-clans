@@ -56,6 +56,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/building/terrain_generator.gd | Deterministic seed terrain (pure functions). Golden-value tested: changing it changes every world |
 | scripts/systems/inventory/{item_registry,inventory,crafter}.gd | Items, host-authoritative inventory, atomic data-driven crafting |
 | scripts/util/json_util.gd | Shared JSON helpers (lenient ints, silent parse) |
+| scripts/util/step_up.gd | Walking up onto low things (beds now, slabs and stairs later) for players and pets |
 | data/items.json, data/recipes.json | Item and recipe definitions (block_id links an item to a WorldEditLog block id) |
 | data/npcs/*.json | NPC personas, knowledge, and 24 fallback lines each |
 | data/verses/*.json | Memory stone verses (WEBBE, public domain): reference, exact text, level, blanks |

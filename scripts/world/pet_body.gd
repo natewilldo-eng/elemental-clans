@@ -12,6 +12,10 @@ signal landed(height: float)
 
 const GRAVITY := 20.0
 const TURN_SPEED := 8.0
+## S4-1: a pet walks up onto anything this high or lower (a bed, a cat bed) and hops only onto
+## higher things (full blocks).
+const STEP_HEIGHT := 0.55
+const STEP_FORWARD := 0.15
 const PET_LAYER := 1 << 3
 
 var host_mode := true
@@ -110,9 +114,12 @@ func move_step(order: Dictionary, delta: float) -> void:
 	else:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
+	var stepped := false
+	if want != Vector3.ZERO and is_on_floor() and is_on_wall() and velocity.y <= 0.0:
+		stepped = StepUp.try(self, want * delta, STEP_HEIGHT, STEP_FORWARD) > 0.0
 	_speed = Vector2(velocity.x, velocity.z).length()
 	# Trying to walk but hardly moving (a step, a wall): hop on the next frame.
-	_blocked = want != Vector3.ZERO and is_on_floor() and (is_on_wall() or _speed < want.length() * 0.5)
+	_blocked = not stepped and want != Vector3.ZERO and is_on_floor() and (is_on_wall() or _speed < want.length() * 0.5)
 	# Fall height for PetBrain.on_landed(): from the highest point since leaving the ground.
 	if is_on_floor():
 		if not _was_on_floor:
