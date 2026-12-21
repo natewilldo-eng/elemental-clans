@@ -212,6 +212,9 @@ func _start(p_seed: int) -> void:
 	wind.player_position = func() -> Vector3:
 		return local_player.global_position if local_player != null else Vector3.ZERO
 	add_child(wind)
+	# S4-8: mist and sound at each waterfall (worked out from the seed on every peer).
+	for f: Dictionary in TerrainGenerator.waterfalls(world_seed):
+		add_child(WaterfallEffects.make(f))
 	add_child(day_night)
 	sleep.setup(building, day_night, 1 if edit_sync.is_host else 0)
 	npc_sync.setup(world_seed, day_night, make_dialogue() if edit_sync.is_host else null, 1 if edit_sync.is_host else 0)

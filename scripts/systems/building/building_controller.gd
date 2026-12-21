@@ -121,7 +121,7 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 	if door_top >= 0 and block_at(pos + Vector3i.UP) != TerrainGenerator.AIR:
 		return {"ok": false, "error": "no_room"}
 	var old_id := block_at(pos)
-	if old_id == TerrainGenerator.WATER and block_id == TerrainGenerator.AIR:
+	if BlockLibrary.is_water(old_id) and block_id == TerrainGenerator.AIR:
 		return {"ok": false, "error": "not_breakable"}  # S4-4: water cannot be dug out (yet)
 	if block_id == TerrainGenerator.AIR and digging != null and player_id != WORLD_ID and old_id != TerrainGenerator.AIR:
 		var need := int(digging.best_seconds(old_id, inv) * DIG_SLACK * 1000.0)

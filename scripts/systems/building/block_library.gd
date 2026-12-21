@@ -113,6 +113,7 @@ const COLORS := {
 	KILN: Color(0.55, 0.5, 0.48),
 	TerrainGenerator.SNOW: Color(0.93, 0.95, 0.98),
 	TerrainGenerator.SKYSTONE: Color(0.6, 0.74, 0.88),
+	TerrainGenerator.WATERFALL: Color(0.55, 0.72, 0.85),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -353,7 +354,7 @@ static func build() -> VoxelBlockyLibrary:
 			model = plant_model(tiles_for(id)[0], glow if id in GLOWING else cutout)
 		elif SMALL.has(id):
 			model = small_model(SMALL[id], tiles_for(id), opaque)
-		elif id == TerrainGenerator.WATER:
+		elif is_water(id):
 			model = water_model(water)
 		elif not boxes(id).is_empty():
 			model = shaped_model(id, opaque, cutout, glow)
@@ -394,7 +395,12 @@ static func water_model(mat: Material) -> VoxelBlockyModelCube:
 
 ## True for blocks you walk (or swim) straight through: air, plants, torches and water.
 static func walk_through(id: int) -> bool:
-	return id == TerrainGenerator.AIR or id in PLANTS or id == TORCH or id == TerrainGenerator.WATER
+	return id == TerrainGenerator.AIR or id in PLANTS or id == TORCH or is_water(id)
+
+
+## True for water you can swim in: still water and falling water (a waterfall, S4-8).
+static func is_water(id: int) -> bool:
+	return id == TerrainGenerator.WATER or id == TerrainGenerator.WATERFALL
 
 
 ## A plant: two crossed quads showing atlas row `tile`. No physical collision (players walk through),
@@ -687,6 +693,8 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.ELDER_SAPLING)
 	if id == TerrainGenerator.WATER:
 		return all.call(BlockTextures.Tile.WATER)
+	if id == TerrainGenerator.WATERFALL:
+		return all.call(BlockTextures.Tile.WATERFALL)
 	# S4-2 building blocks (every way they face looks the same, so go by the run's first id).
 	match run_start(id):
 		PLANK_SLAB, PLANK_STAIRS, FENCE, GATE, GATE_OPEN:

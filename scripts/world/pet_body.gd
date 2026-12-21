@@ -154,7 +154,7 @@ func in_water() -> bool:
 
 
 func _water_at(height: float) -> bool:
-	return _voxel_tool != null and _voxel_tool.get_voxel(Vector3i((global_position + Vector3(0, height, 0)).floor())) == TerrainGenerator.WATER
+	return _voxel_tool != null and BlockLibrary.is_water(_voxel_tool.get_voxel(Vector3i((global_position + Vector3(0, height, 0)).floor())))
 
 
 ## S4-6: true if the column at `pos` has water at the height of `pos` (or just under it): somewhere a
@@ -163,7 +163,7 @@ func water_at(pos: Vector3) -> bool:
 	if _voxel_tool == null:
 		return false
 	var cell := Vector3i(pos.floor())
-	return _voxel_tool.get_voxel(cell) == TerrainGenerator.WATER or _voxel_tool.get_voxel(cell + Vector3i.DOWN) == TerrainGenerator.WATER
+	return BlockLibrary.is_water(_voxel_tool.get_voxel(cell)) or BlockLibrary.is_water(_voxel_tool.get_voxel(cell + Vector3i.DOWN))
 
 
 ## S4-6: a dry spot to swim to, within SHORE_SEARCH blocks: where dry ground meets the water near the

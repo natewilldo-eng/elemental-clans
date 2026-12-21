@@ -20,6 +20,9 @@ var size := Vector3i.ZERO
 ## Local position -> block id, for every non-air block.
 var blocks: Dictionary = {}
 var markers: Array[Dictionary] = []
+## Built into the ground rather than standing on a flattened site: only its own cells change the
+## terrain (air carves out), and the columns above and below it stay as they were (S4-8, the nook).
+var embedded := false
 
 
 ## Loads data/structures/<id>.json. Returns null (with an error) if the file is unusable.
@@ -71,6 +74,7 @@ static func from_dict(d: Dictionary, registry: ItemRegistry) -> Structure:
 					return null
 				if int(ids[ch]) != 0:
 					s.blocks[Vector3i(x, y, z)] = int(ids[ch])
+	s.embedded = d.get("embedded", false) == true
 	var marks: Variant = d.get("markers", [])
 	if marks is Array:
 		for m: Variant in marks:

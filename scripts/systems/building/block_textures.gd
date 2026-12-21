@@ -29,8 +29,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# Spike 4: the kiln
 	KILN_SIDE, KILN_TOP,
 	# Spike 4: the Highlands
-	SNOW_TOP, SNOW_SIDE, SKYSTONE }
-const TILE_COUNT := 48
+	SNOW_TOP, SNOW_SIDE, SKYSTONE,
+	# Spike 4: waterfalls
+	WATERFALL }
+const TILE_COUNT := 49
 
 static var _atlas: ImageTexture
 
@@ -121,6 +123,8 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_snow_fringe(img, rng)
 		Tile.SKYSTONE:
 			_skystone(img, rng)
+		Tile.WATERFALL:
+			_waterfall(img, rng)
 		Tile.DOOR_BOTTOM_MIRRORED:  # the handle on the other side, for doors hinged the other way
 			_door(img, rng, false)
 			img.flip_x()
@@ -879,4 +883,22 @@ static func _skystone(img: Image, rng: RandomNumberGenerator) -> void:
 				c = Color(0.45, 0.72, 0.95).lerp(Color(0.75, 0.9, 1.0), rng.randf())
 			elif rng.randf() < 0.015:
 				c = Color(0.85, 0.95, 1.0)
+			img.set_pixel(x, y, c)
+
+
+## Falling water: paler than still water, in long vertical streaks with flecks of white foam. Streaks
+## run the full height so stacked blocks join into one curtain.
+static func _waterfall(img: Image, rng: RandomNumberGenerator) -> void:
+	var base := Color(0.3, 0.55, 0.72, 0.7)
+	var streak := PackedFloat32Array()
+	streak.resize(TILE)
+	for x in range(TILE):
+		streak[x] = rng.randf()
+	for y in range(TILE):
+		for x in range(TILE):
+			var s := streak[x] * 0.6 + streak[(x + 1) % TILE] * 0.2 + streak[(x + TILE - 1) % TILE] * 0.2
+			var c := base.lightened(s * 0.35)
+			if s > 0.72 and rng.randf() < 0.35:
+				c = Color(0.9, 0.95, 1.0)  # foam
+			c.a = base.a
 			img.set_pixel(x, y, c)

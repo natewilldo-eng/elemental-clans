@@ -4,7 +4,7 @@ extends RefCounted
 ## every PC (integer maths only), so every player sees the ruin in the same spot and none of it is
 ## stored as edits. TerrainGenerator asks this class about every column.
 ##
-## For now a world has one structure: the watchtower, on the first fairly flat site found on rings
+## A world has the watchtower, on the first fairly flat site found on rings
 ## around the spawn meadow, close enough to see from spawn. Its site is flattened to one ground level
 ## (TerrainGenerator does that), and no generated tree grows within TREE_MARGIN blocks of it.
 ##
@@ -13,6 +13,8 @@ extends RefCounted
 ## as before. Placements are cached per seed and terrain version.
 
 const WATCHTOWER := "watchtower"
+## The nook behind a waterfall (terrain version 5, TerrainGenerator.waterfalls).
+const FALLS_NOOK := "falls_nook"
 ## Distances from the world origin tried, nearest first.
 const RINGS: Array[int] = [34, 40, 46, 52]
 ## The ground across a site may vary by at most this much before it is flattened.
@@ -98,6 +100,14 @@ static func _place_all(world_seed: int) -> Array:
 	p.structure = tower
 	p.origin = _find_site(world_seed, tower.size)
 	out.append(p)
+	var nook := structure(FALLS_NOOK)
+	if nook != null:
+		for f: Dictionary in TerrainGenerator.waterfalls(world_seed):  # (none before version 5)
+			var n := Placement.new()
+			n.id = FALLS_NOOK
+			n.structure = nook
+			n.origin = TerrainGenerator.nook_origin(f)
+			out.append(n)
 	return out
 
 

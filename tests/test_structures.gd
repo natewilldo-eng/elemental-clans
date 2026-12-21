@@ -200,7 +200,8 @@ func test_chest_gives_its_loot_once() -> void:
 	var chest := Vector3(p.to_world(Vector3i(4, 13, 4)))
 	var h := _host(chest + Vector3(30, 0, 0))
 	var s: StructureSync = h.s
-	assert_eq(s.spots.keys().size(), 3, "the note, the chest and the carving")
+	assert_eq(s.spots.keys().size(), 5, "the tower's note, chest and carving; the nook's chest and note (S4-8)")
+	assert_true(s.spots.has("falls_nook/chest") and s.spots.has("falls_nook/note"))
 	var sent: Array = []
 	s.transport = func(peer: int, method: StringName, args: Array) -> void: sent.append([peer, method, args])
 	assert_eq(s.handle_open(2, "watchtower/chest").error, "too_far")

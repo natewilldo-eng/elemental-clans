@@ -58,6 +58,8 @@ const FERN := 22
 const GLOWCAP := 23
 ## Version 5: still water. See-through, no collision; cannot be broken or placed by hand (yet).
 const WATER := 83
+## Falling water (S4-8): looks like a waterfall; like WATER otherwise.
+const WATERFALL := 87
 ## Highlands (S4-7): snow on the peaks and the rare skystone in cliff faces.
 const SNOW := 85
 const SKYSTONE := 86
@@ -104,6 +106,21 @@ const CLIFF_STEP := 6.0
 ## Above TREELINE the ground is bare rock and no trees grow; above SNOW_LINE it is snow.
 const TREELINE := 70
 const SNOW_LINE := 82
+
+# --- Version 5: waterfalls (S4-8) ---
+## The first Highlands have a waterfall this far from their peak, on the side facing spawn: a stream
+## runs down a channel to a cliff FALL_DROP high and falls into a pool. Behind the falling water is a
+## nook (the falls_nook structure).
+const FALL_DISTANCE := 40
+const FALL_DROP := 14
+## The falling water, the stream and the nook are 2 * FALL_HALF_WIDTH + 1 blocks wide.
+const FALL_HALF_WIDTH := 2
+const FALL_STREAM := 14  # how far the stream runs back from the edge
+const FALL_POOL := 7  # how far the pool reaches out from the cliff
+const FALL_BASIN := 11  # the open ground around the pool
+const FALL_SIDES := 9  # half the width of the basin
+const FALL_GULLY := 60  # a ravine runs this far out from the cliff, gently down: the way in on foot
+const NOOK_DEPTH := 5
 
 ## Tree kinds -> [trunk block, leaf block].
 const TREE_BLOCKS := {
@@ -175,6 +192,13 @@ static func use_version(v: int) -> bool:
 
 ## Height of the ground (the grass block) at column x, z.
 static func height_at(world_seed: int, x: int, z: int) -> int:
+	if version >= 5:
+		return _falls_carve(world_seed, x, z, _ground_before_falls(world_seed, x, z))
+	return _ground_before_falls(world_seed, x, z)
+
+
+## The ground at x, z before waterfalls are cut into it (all of it before version 5).
+static func _ground_before_falls(world_seed: int, x: int, z: int) -> int:
 	var n := _noises_for(world_seed)
 	var hills: float = n.hills.get_noise_2d(float(x), float(z)) * HILL_AMPLITUDE
 	var bumps: float = n.bumps.get_noise_2d(float(x), float(z)) * BUMP_AMPLITUDE
@@ -355,7 +379,11 @@ static func column_at(world_seed: int, x: int, z: int) -> Dictionary:
 static func block_in_column(col: Dictionary, x: int, y: int, z: int) -> int:
 	var h: int = col.h
 	var site: StructurePlacer.Placement = col.site
-	if site != null:
+	if site != null and site.structure.embedded:
+		# Built into the ground (the nook behind a waterfall): its cells, the column around them.
+		if y >= site.origin.y and y < site.origin.y + site.structure.size.y:
+			return site.structure.block_at(Vector3i(x, y, z) - site.origin)
+	elif site != null:
 		# A structure's site: flattened ground (grass on dirt) up to its floor, then the structure.
 		var base := site.origin.y
 		if y >= base:
@@ -390,6 +418,14 @@ static func block_in_column(col: Dictionary, x: int, y: int, z: int) -> int:
 		return col.get("plant", FLOWER)
 	if col.get("water", false) and y <= SEA_LEVEL:
 		return WATER
+	var falls: Dictionary = col.get("falls", {})
+	if not falls.is_empty():  # v5: a waterfall's stream, pool and falling water
+		var still: Vector2i = falls.water
+		var falling: Vector2i = falls.fall
+		if y >= still.x and y <= still.y:
+			return WATER
+		if y >= falling.x and y <= falling.y:
+			return WATERFALL
 	return AIR
 
 
@@ -466,7 +502,7 @@ static func first_grove_center(world_seed: int) -> Vector2:
 static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 	var h := height_at(world_seed, x, z)
 	var site := StructurePlacer.at_column(world_seed, x, z)
-	if site != null:
+	if site != null and not site.structure.embedded:
 		return {"h": h, "top": site.origin.y + site.structure.size.y - 1, "tree": {}, "flower": false, "site": site}
 	var w := grove_weight(world_seed, x, z)
 	var r := _unit(_hash(world_seed ^ 0x2545f491, x, z))
@@ -484,6 +520,10 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 		ground = s.ground
 		rock = hw > 0.5 or ground != GRASS
 		sky = s.sky
+	var falls := falls_water(world_seed, x, z) if hw > 0.25 else {}
+	if not falls.is_empty():  # v5: a waterfall's stream bed or pool: rock
+		ground = STONE
+		rock = true
 	var trees: Array = []
 	var top := h
 	var giant := giant_in_cell(world_seed, floori(float(x) / GIANT_CELL), floori(float(z) / GIANT_CELL))
@@ -495,8 +535,12 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 	var plant := _plant_v4(world_seed, x, z, w, ground)
 	if plant != AIR:
 		top = maxi(top, h + 1)
+	if not falls.is_empty():
+		top = maxi(top, maxi((falls.water as Vector2i).y, (falls.fall as Vector2i).y))
+	if site != null:  # an embedded structure (the nook behind a waterfall)
+		top = maxi(top, site.origin.y + site.structure.size.y - 1)
 	return {"h": h, "top": top, "tree": {}, "trees": trees, "flower": plant != AIR, "plant": plant,
-		"ground": ground, "site": null, "rock": rock, "sky": sky}
+		"ground": ground, "site": site, "rock": rock, "sky": sky, "falls": falls}
 
 
 ## The plant on top of column x, z (version 4): wildflowers in the meadow, ferns and the odd glowcap
@@ -540,7 +584,7 @@ static func _tree_in_cell_v4(world_seed: int, cx: int, cz: int) -> Dictionary:
 		if _unit(r) >= 0.25:
 			return {}
 		var th := height_at(world_seed, tx, tz)
-		if th >= TREELINE or highland_surface(world_seed, tx, tz, th, hw).ground != GRASS:
+		if th >= TREELINE or highland_surface(world_seed, tx, tz, th, hw).ground != GRASS or not falls_at(world_seed, tx, tz).is_empty():
 			return {}
 		if StructurePlacer.near(world_seed, tx, tz, StructurePlacer.TREE_MARGIN + 1):
 			return {}
@@ -573,6 +617,8 @@ static func _tree_in_cell_v4(world_seed: int, cx: int, cz: int) -> Dictionary:
 			radius = 3 if height >= 7 else 2
 	if is_wet(world_seed, tx, tz):
 		return {}  # v5: no trees on sand or in water
+	if version >= 5 and not falls_at(world_seed, tx, tz).is_empty():
+		return {}  # v5: none in a waterfall's channel, cliff or basin
 	if StructurePlacer.near(world_seed, tx, tz, StructurePlacer.TREE_MARGIN + radius - 2):
 		return {}
 	return {"x": tx, "z": tz, "base": height_at(world_seed, tx, tz) + 1, "height": height, "kind": kind, "radius": radius}
@@ -806,3 +852,106 @@ static func _bent_pine_block(t: Dictionary, x: int, y: int, z: int) -> int:
 		1:
 			return PINE_NEEDLES if d2 <= 2 and along >= 0 else AIR
 	return AIR
+
+
+# --- Version 5: waterfalls (S4-8) -----------------------------------------------------------------
+
+static var _falls_cache: Dictionary = {}  # Vector2i(version, seed) -> Array of waterfalls
+
+
+## Version 5: the waterfalls of the world (none before version 5): [{lip: Vector2i (the column at the
+## edge the water goes over), dir: Vector2i (the way it falls, out from the cliff), across: Vector2i,
+## top: int (the stream's banks and the cliff top), bottom: int (the ground around the pool)}].
+static func waterfalls(world_seed: int) -> Array:
+	if version < 5:
+		return []
+	var key := Vector2i(version, world_seed)
+	_cache_mutex.lock()
+	var cached: Variant = _falls_cache.get(key)
+	_cache_mutex.unlock()
+	if cached != null:
+		return cached
+	var c := first_highlands_center(world_seed)
+	var out_dir := -c  # towards spawn
+	var dir := Vector2i(signi(roundi(out_dir.x)), 0) if absf(out_dir.x) >= absf(out_dir.y) else Vector2i(0, signi(roundi(out_dir.y)))
+	var lip := Vector2i(roundi(c.x), roundi(c.y)) + dir * FALL_DISTANCE
+	var top := _ground_before_falls(world_seed, lip.x, lip.y)
+	var made: Array = [{"lip": lip, "dir": dir, "across": Vector2i(-dir.y, dir.x), "top": top, "bottom": top - FALL_DROP}]
+	_cache_mutex.lock()
+	_falls_cache[key] = made
+	_cache_mutex.unlock()
+	return made
+
+
+## Where x, z is relative to waterfall `f`: Vector2i(u: out from the edge, v: across), u 0 the cliff
+## top's last column.
+static func falls_local(f: Dictionary, x: int, z: int) -> Vector2i:
+	var p := Vector2i(x, z) - (f.lip as Vector2i)
+	return Vector2i(p.x * f.dir.x + p.y * f.dir.y, p.x * f.across.x + p.y * f.across.y)
+
+
+## The waterfall whose ground x, z is part of, or {}.
+static func falls_at(world_seed: int, x: int, z: int) -> Dictionary:
+	for f: Dictionary in waterfalls(world_seed):
+		var l := falls_local(f, x, z)
+		if l.x >= -FALL_STREAM and ((l.x <= FALL_BASIN + 7 and absi(l.y) <= FALL_SIDES) or (l.x <= FALL_GULLY and absi(l.y) <= 4)):
+			return f
+	return {}
+
+
+## Version 5: ground `h` at x, z with any waterfall cut in: the stream's channel and banks, a sheer
+## cliff, the pool, the open basin around it and a ravine leading out (the way in on foot).
+static func _falls_carve(world_seed: int, x: int, z: int, h: int) -> int:
+	var f := falls_at(world_seed, x, z)
+	if f.is_empty():
+		return h
+	var l := falls_local(f, x, z)
+	var top: int = f.top
+	var bottom: int = f.bottom
+	var v := absi(l.y)
+	if l.x <= 0:
+		if v <= FALL_HALF_WIDTH:
+			return top - 1  # the stream's bed
+		if v <= FALL_HALF_WIDTH + 2:
+			return top  # its banks
+		if l.x >= -NOOK_DEPTH:
+			return maxi(h, top)  # the cliff, solid around the nook
+		return h
+	if v <= FALL_HALF_WIDTH + 1 and l.x <= FALL_POOL:
+		return bottom - 2  # the pool's bed
+	if l.x <= FALL_BASIN:
+		return mini(h, bottom)
+	var gully := bottom - (l.x - FALL_BASIN) / 3  # one block down every three
+	if v <= 2:
+		return mini(h, gully)
+	if v <= 4:
+		return mini(h, gully + (v - 2) * 2)  # its sloping sides
+	return mini(h, roundi(lerpf(bottom, h, smoothstep(FALL_BASIN, FALL_BASIN + 7, l.x))))
+
+
+## Version 5: the water in column x, z from a waterfall: {water: Vector2i(first, last) y of still water,
+## fall: Vector2i(first, last) y of falling water (first > last for none)}, or {} if none.
+static func falls_water(world_seed: int, x: int, z: int) -> Dictionary:
+	var f := falls_at(world_seed, x, z)
+	if f.is_empty():
+		return {}
+	var l := falls_local(f, x, z)
+	var top: int = f.top
+	var bottom: int = f.bottom
+	var v := absi(l.y)
+	if l.x <= 0 and v <= FALL_HALF_WIDTH:
+		return {"water": Vector2i(top, top), "fall": Vector2i(1, 0)}
+	if l.x >= 1 and l.x <= FALL_POOL and v <= FALL_HALF_WIDTH + 1:
+		var falling := Vector2i(bottom + 1, top) if l.x == 1 and v <= FALL_HALF_WIDTH else Vector2i(1, 0)
+		return {"water": Vector2i(bottom - 1, bottom), "fall": falling}
+	return {}
+
+
+## Version 5: the nook behind waterfall `f`: the world position of the falls_nook structure's origin
+## (its floor's lowest corner). It is NOOK_DEPTH deep into the cliff, as wide as the falling water,
+## its floor level with the pool's surface.
+static func nook_origin(f: Dictionary) -> Vector3i:
+	var lip: Vector2i = f.lip
+	var a: Vector2i = lip + (f.dir as Vector2i) * (1 - NOOK_DEPTH) + (f.across as Vector2i) * -FALL_HALF_WIDTH
+	var b: Vector2i = lip + (f.across as Vector2i) * FALL_HALF_WIDTH
+	return Vector3i(mini(a.x, b.x), int(f.bottom) + 1, mini(a.y, b.y))

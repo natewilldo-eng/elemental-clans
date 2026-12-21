@@ -1,0 +1,18 @@
+{
+  "format_version": 1,
+  "id": "falls_nook",
+  "name": "structure.falls_nook",
+  "comment": "The nook behind the first waterfall (S4-8): carved into the cliff (embedded: only these cells change the terrain), its floor level with the pool's surface, entered through the falling water. layers[y][z][x], y = 0 is the floor. \".\" is air. Changing anything here changes generated worlds.",
+  "embedded": true,
+  "size": [5, 3, 5],
+  "palette": {"g": "glowcap", "K": "skystone"},
+  "layers": [
+    ["g...g", ".....", ".....", ".....", "g...g"],
+    [".....", ".....", ".....", ".....", "....."],
+    ["K...K", ".....", ".....", ".....", "K...K"]
+  ],
+  "markers": [
+    {"type": "chest", "id": "chest", "pos": [2, 0, 2], "loot": {"skystone": 4, "lantern": 2, "glowcap": 3}},
+    {"type": "note", "id": "note", "pos": [1, 0, 2], "title": "note.falls_nook.title", "text": "note.falls_nook.text"}
+  ]
+}

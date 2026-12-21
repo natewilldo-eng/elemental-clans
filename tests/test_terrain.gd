@@ -22,7 +22,7 @@ const GOLDEN := {
 			777: "6cbc9a8a92ce56fc5c0b72a0f122e4c9af1d72e325186f2c60e4773a0d3f3e6c"},
 	},
 	# Version 5 is being built over Spike 4 (S4-4 to S4-11) and is not released yet: until then these
-	# values may change with each ticket (S4-5: lakes, rivers and shores; S4-7: the Highlands). They become
+	# values may change with each ticket (S4-5: lakes, rivers and shores; S4-7: the Highlands; S4-8: waterfalls). They become
 	# fixed, like the others, when v5 is released.
 	5: {
 		"heights": {12345: [28, 24, 27, 31, 28], 777: [28, 26, 31, 27, 16]},

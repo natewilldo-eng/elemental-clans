@@ -551,12 +551,12 @@ func water_level() -> int:
 
 
 func _water_at(height: float) -> bool:
-	return int(block_at.call(Vector3i((global_position + Vector3(0, height, 0)).floor()))) == TerrainGenerator.WATER
+	return BlockLibrary.is_water(int(block_at.call(Vector3i((global_position + Vector3(0, height, 0)).floor()))))
 
 
 func _camera_in_water() -> bool:
 	return block_at.is_valid() and _camera != null \
-		and int(block_at.call(Vector3i(_camera.global_position.floor()))) == TerrainGenerator.WATER
+		and BlockLibrary.is_water(int(block_at.call(Vector3i(_camera.global_position.floor()))))
 
 
 ## Tints the whole view blue-green while the eyes are under water (made on first use).

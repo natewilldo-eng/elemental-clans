@@ -55,6 +55,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | docs/TICKETS_SPIKE1.md | Ready-to-paste tickets T1-T8 |
 | scripts/systems/building/terrain_generator.gd | Deterministic seed terrain (pure functions). Golden-value tested: changing it changes every world |
 | scripts/world/wind_sound.gd | Wind high up (S4-7), made in code, louder the higher the local player stands |
+| scripts/world/waterfall_effects.gd | Mist and rushing sound at each waterfall (S4-8); where waterfalls go is TerrainGenerator.waterfalls |
 | scripts/systems/inventory/{item_registry,inventory,crafter}.gd | Items, host-authoritative inventory, atomic data-driven crafting |
 | scripts/util/json_util.gd | Shared JSON helpers (lenient ints, silent parse) |
 | scripts/util/step_up.gd | Walking up onto low things (beds now, slabs and stairs later) for players and pets |
