@@ -41,7 +41,7 @@ func test_every_new_block_has_an_id_a_shape_and_a_model() -> void:
 			assert_true(box.position.x >= 0.0 and box.position.y >= 0.0 and box.position.z >= 0.0
 				and box.end.x <= 1.0 and box.end.y <= 1.0 and box.end.z <= 1.0, "block %d stays in its cell" % id)
 	var library := BlockLibrary.build()
-	assert_eq(library.get_models().size(), TerrainGenerator.WATER + 1, "one model per id, in order")
+	assert_eq(library.get_models().size(), BlockLibrary.KILN + 1, "one model per id, in order")
 
 
 func test_runs_break_back_into_one_item_and_open_and_shut() -> void:
@@ -93,8 +93,8 @@ func test_every_item_has_a_recipe_and_a_picture() -> void:
 	var inv := Inventory.new(reg)
 	inv.add("log", 1)
 	inv.add("stick", 1)
-	assert_eq(crafter.can_craft(inv, "charcoal", []), "missing_station", "charcoal needs the workbench")
-	assert_true(crafter.craft(inv, "charcoal", ["workbench"]).ok)
+	assert_eq(crafter.can_craft(inv, "charcoal", ["workbench"]), "missing_station", "charcoal needs a kiln (S4-5)")
+	assert_true(crafter.craft(inv, "charcoal", ["kiln"]).ok)
 	assert_true(crafter.craft(inv, "torch", []).ok, "torches by hand")
 	assert_eq(inv.count("torch"), 4)
 

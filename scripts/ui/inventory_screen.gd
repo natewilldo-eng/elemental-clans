@@ -291,7 +291,7 @@ func refresh() -> void:
 
 func _refresh_crafting() -> void:
 	var near := stations()
-	_station_label.text = Strings.t("ui.craft.at_workbench" if near.has("workbench") else "ui.craft.no_workbench")
+	_station_label.text = station_line(near)
 	var entries := book_entries(_craft.crafter, _inventory, near)
 	for i in entries.size():
 		var e: Dictionary = entries[i]
@@ -312,7 +312,7 @@ func _refresh_crafting() -> void:
 		return
 	var r: Dictionary = _craft.crafter.recipes[chosen]
 	_area_title.text = _recipe_name(_craft.crafter, chosen) + \
-		("  " + Strings.t("ui.craft.workbench_tag") if r.station == "workbench" else "")
+		station_tag(r.station)
 	for item: String in r.inputs:
 		var s := SlotView.new(-1, false, SLOT_SIZE)
 		s.show_slot({"item": item, "count": int(r.inputs[item])}, _registry)
@@ -322,7 +322,26 @@ func _refresh_crafting() -> void:
 	_area_output.show_slot({"item": out, "count": int(r.outputs[out])}, _registry)
 	var why := _craft.crafter.can_craft(_inventory, chosen, near)
 	_craft_button.disabled = why != ""
-	_craft_button.tooltip_text = "" if why == "" else _error_text(why)
+	_craft_button.tooltip_text = "" if why == "" else (Strings.t(NEEDS_STATION.get(r.station, "ui.craft.needs_workbench")) if why == "missing_station" else _error_text(why))
+
+
+## Strings for each crafting station (S4-5: the kiln).
+const STATION_TAGS := {"workbench": "ui.craft.workbench_tag", "kiln": "ui.craft.kiln_tag"}
+const NEEDS_STATION := {"workbench": "ui.craft.needs_workbench", "kiln": "ui.craft.needs_kiln"}
+
+
+## The line saying which stations are near ("workbench", "kiln"; S4-5).
+static func station_line(near: Array) -> String:
+	if near.has("workbench") and near.has("kiln"):
+		return Strings.t("ui.craft.at_both")
+	if near.has("kiln"):
+		return Strings.t("ui.craft.at_kiln")
+	return Strings.t("ui.craft.at_workbench" if near.has("workbench") else "ui.craft.no_workbench")
+
+
+## "  (at a workbench)" or "  (at a kiln)" after a recipe's name; "" for one made by hand.
+static func station_tag(station: String) -> String:
+	return "" if station == "hand" else "  " + Strings.t(STATION_TAGS.get(station, "ui.craft.workbench_tag"))
 
 
 ## A recipe book line: its name (and "at a workbench"), then what it takes, or what is still missing.
@@ -330,15 +349,14 @@ static func row_text(crafter: Crafter, e: Dictionary) -> String:
 	var r: Dictionary = crafter.recipes[e.id]
 	var reg := crafter.registry
 	var head := _recipe_name(crafter, e.id)
-	if r.station == "workbench":
-		head += "  " + Strings.t("ui.craft.workbench_tag")
+	head += station_tag(r.station)
 	var list := func(items: Dictionary) -> String:
 		return ", ".join(items.keys().map(func(item: String) -> String:
 			return "%d %s" % [int(items[item]), reg.display_name(item)]))
 	if e.ready or (e.missing as Dictionary).is_empty():
 		var line := Strings.t("ui.craft.needs", {"items": list.call(r.inputs)})
 		if e.error == "missing_station":
-			line = Strings.t("ui.craft.needs_workbench")
+			line = Strings.t(NEEDS_STATION.get(r.station, "ui.craft.needs_workbench"))
 		elif e.error == "no_space":
 			line = Strings.t("craft.error.no_space")
 		return head + "\n" + line

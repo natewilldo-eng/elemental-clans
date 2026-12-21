@@ -65,7 +65,7 @@ func test_a_real_play_through_crafts_a_lantern() -> void:
 	assert_true(_crafter.craft(inv, "planks_from_log", [], 3)["ok"]) # 12 planks
 	assert_true(_crafter.craft(inv, "workbench")["ok"])               # 4 planks -> workbench
 	assert_true(_crafter.craft(inv, "sticks")["ok"])                  # 2 planks -> 4 sticks
-	assert_true(_crafter.craft(inv, "glass", ["workbench"])["ok"])    # 4 sand -> 4 glass
+	assert_true(_crafter.craft(inv, "glass", ["kiln"])["ok"])         # 4 sand -> 4 glass (at a kiln, S4-5)
 	assert_true(_crafter.craft(inv, "lantern", ["workbench"])["ok"])  # 4 glass + 1 stick
 	assert_eq(inv.count("lantern"), 1)
 	assert_eq(inv.count("stick"), 3)
@@ -180,7 +180,8 @@ func test_station_requirement() -> void:
 	inv.add("sand", 4)
 	assert_eq(_crafter.craft(inv, "glass")["error"], "missing_station")
 	assert_eq(inv.count("sand"), 4, "failed craft consumes nothing")
-	assert_true(_crafter.craft(inv, "glass", ["workbench"])["ok"])
+	assert_eq(_crafter.craft(inv, "glass", ["workbench"])["error"], "missing_station", "glass needs a kiln (S4-5)")
+	assert_true(_crafter.craft(inv, "glass", ["kiln"])["ok"])
 	assert_eq(inv.count("glass"), 4)
 
 

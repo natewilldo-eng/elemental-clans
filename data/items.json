@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "comment": "block_id links an item to a WorldEditLog block id (BlockLibrary draws ids 0-82; items of blocks that face a way name the first id of their run, and the host turns it to face the way the player looks). bonus_drop: breaking that block may also give another item. tool: an elemental tool (air or light), used with right click (ElementSync). dig: a pickaxe, axe or shovel: breaks its kind of block (data/digging.json) speed times faster; never wears out.",
+  "comment": "block_id links an item to a WorldEditLog block id (BlockLibrary draws ids 0-84; items of blocks that face a way name the first id of their run, and the host turns it to face the way the player looks). bonus_drop: breaking that block may also give another item. tool: an elemental tool (air or light), used with right click (ElementSync). dig: a pickaxe, axe or shovel: breaks its kind of block (data/digging.json) speed times faster; never wears out.",
   "items": {
     "grass_block":   {"name": "Grass Block",   "max_stack": 64, "block_id": 1, "bonus_drop": {"item": "clover", "chance": 0.15}},
     "dirt":          {"name": "Dirt",          "max_stack": 64, "block_id": 2},
@@ -12,6 +12,7 @@
     "sand":          {"name": "Sand",          "max_stack": 64, "block_id": 8},
     "wildflower":    {"name": "Wildflower",    "max_stack": 64, "block_id": 9, "bonus_drop": {"item": "catnip", "chance": 0.3}},
     "workbench":     {"name": "Workbench",     "max_stack": 4,  "block_id": 10},
+    "kiln":          {"name": "Kiln",          "max_stack": 4,  "block_id": 84},
     "sapling":       {"name": "Sapling",       "max_stack": 64, "block_id": 11},
     "stone_bricks":  {"name": "Stone Bricks",  "max_stack": 64, "block_id": 12},
     "lantern":       {"name": "Lantern",       "max_stack": 16, "block_id": 13},

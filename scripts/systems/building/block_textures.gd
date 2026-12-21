@@ -25,8 +25,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# Spike 4
 	LADDER, TORCH, DOOR_BOTTOM, DOOR_TOP, DOOR_BOTTOM_MIRRORED,
 	# Terrain version 5
-	WATER }
-const TILE_COUNT := 43
+	WATER,
+	# Spike 4: the kiln
+	KILN_SIDE, KILN_TOP }
+const TILE_COUNT := 45
 
 static var _atlas: ImageTexture
 
@@ -106,6 +108,10 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_door(img, rng, true)
 		Tile.WATER:
 			_water(img, rng)
+		Tile.KILN_SIDE:
+			_kiln(img, rng, false)
+		Tile.KILN_TOP:
+			_kiln(img, rng, true)
 		Tile.DOOR_BOTTOM_MIRRORED:  # the handle on the other side, for doors hinged the other way
 			_door(img, rng, false)
 			img.flip_x()
@@ -508,6 +514,25 @@ static func _door(img: Image, rng: RandomNumberGenerator, upper: bool) -> void:
 			if not upper and x >= TILE - 9 and x < TILE - 6 and y >= 4 and y < 8:
 				c = Color(0.25, 0.24, 0.26)  # the handle
 			img.set_pixel(x, y, c.lightened(rng.randf_range(0.0, 0.06)))
+
+
+## S4-5: the kiln: stone bricks with a glowing arched mouth on its sides, and a chimney hole on top.
+static func _kiln(img: Image, rng: RandomNumberGenerator, top: bool) -> void:
+	_stone_bricks(img, rng)
+	var soot := Color(0.12, 0.1, 0.1)
+	for y in range(TILE):
+		for x in range(TILE):
+			var d := Vector2(x - TILE / 2.0 + 0.5, y - TILE / 2.0 + 0.5)
+			if top:
+				if d.length() < 7.0:
+					img.set_pixel(x, y, soot.lightened(rng.randf_range(0.0, 0.08)))
+			else:
+				# An arch: a half circle on top of a box, in the lower half of the face.
+				var inside := (y >= 18 and y < TILE - 3 and absf(d.x) < 8.0) or (y < 18 and Vector2(d.x, y - 18).length() < 8.0 and y >= 10)
+				if inside:
+					var heat := clampf(float(y - 12) / 16.0, 0.0, 1.0)
+					var c := soot.lerp(Color(1.0, 0.55, 0.15), heat * 0.85)
+					img.set_pixel(x, y, c.lightened(rng.randf_range(0.0, 0.1)))
 
 
 ## S4-4: still water: see-through blue-green with soft lighter ripples.

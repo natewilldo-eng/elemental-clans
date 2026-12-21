@@ -37,7 +37,9 @@ extends Node
 ## 21: doors hinged the other way (blocks 67-82, pairs open outward) and timed breaking (S4-3: the
 ## host refuses breaks that come too soon, "too_soon"; pickaxes, axes and shovels).
 ## 22: terrain version 5 (the water block, 83).
-const PROTOCOL_VERSION := 22
+## 23: v5 lakes, rivers and shores (S4-5; v5 is still being built, so its ground changes) and the kiln
+## (block 84).
+const PROTOCOL_VERSION := 23
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.

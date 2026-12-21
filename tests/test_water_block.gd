@@ -13,7 +13,7 @@ func test_new_worlds_are_v5_and_v3_v4_are_still_supported() -> void:
 	assert_true(TerrainGenerator.SEA_LEVEL < TerrainGenerator.BASE_HEIGHT, "the sea sits below the meadow")
 
 
-func test_v5_ground_is_v4_ground_so_far() -> void:
+func test_v5_ground_near_spawn_is_v4_ground() -> void:
 	var before := TerrainGenerator.version
 	var cells := []
 	for v in [4, 5]:
@@ -26,8 +26,8 @@ func test_v5_ground_is_v4_ground_so_far() -> void:
 					got.append(TerrainGenerator.block_at(SEED, x, y, z))
 		cells.append(got)
 	TerrainGenerator.version = before
-	assert_eq(cells[0], cells[1], "S4-4 changes no ground")
-	assert_false(cells[1].has(TerrainGenerator.WATER), "no water yet (S4-5 fills the low ground)")
+	assert_eq(cells[0], cells[1], "the spawn meadow is unchanged (water stays outside DRY_RADIUS)")
+	assert_false(cells[1].has(TerrainGenerator.WATER), "no water at spawn")
 
 
 func test_water_draws_see_through_with_no_collision() -> void:

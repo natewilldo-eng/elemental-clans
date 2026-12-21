@@ -23,8 +23,9 @@ extends RefCounted
 ## many heights: broad oaks, birches in small clusters, pines on the higher hills. Heights are
 ## unchanged. Version 3 worlds keep exactly their v3 ground (every v4 change checks `version >= 4`).
 ## Version 5 (Spike 4, built up over S4-4 to S4-11 and released once): still water (WATER) up to
-## SEA_LEVEL, rivers, the Highlands, waterfalls, paths, enchanted groves and landmarks. S4-4 only adds
-## the version, the sea level and the water block: so far v5 ground is exactly v4 ground.
+## SEA_LEVEL, rivers, the Highlands, waterfalls, paths, enchanted groves and landmarks. S4-4 added the
+## sea level and the water block; S4-5 lakes, rivers and sandy shores (only ever lowering the ground,
+## and never within DRY_RADIUS of the origin, so spawn and the watchtower stay as in v4).
 
 ## The newest terrain version: new worlds are made with it.
 const VERSION := 5
@@ -43,6 +44,8 @@ const STONE := 3
 const LOG := 6
 const LEAVES := 7
 const FLOWER := 9
+## Version 5: sand on shores and lake and river beds (also an ordinary block: BlockLibrary.SAND).
+const SAND := 8
 # Version 4 blocks (BlockLibrary draws them; items in data/items.json).
 const BIRCH_LOG := 15
 const BIRCH_LEAVES := 16
@@ -57,6 +60,26 @@ const GLOWCAP := 23
 const WATER := 83
 ## Version 5: open low ground fills with still water up to this height (S4-5 on).
 const SEA_LEVEL := 22
+
+# --- Version 5: water (S4-5) ---
+## No water or sand within DRY_RADIUS of the origin (the spawn meadow and the watchtower); lakes and
+## rivers fade in between it and DRY_EDGE.
+const DRY_RADIUS := 70.0
+const DRY_EDGE := 100.0
+## Lakes: hollows where the lake noise is high. Every world also has a first lake this far from the
+## origin, on the far side from the first grove, so one is always a short walk away.
+const LAKE_FREQUENCY := 0.004
+const FIRST_LAKE_DISTANCE := 120.0
+const FIRST_LAKE_RADIUS := 26.0
+## How deep a lake gets below the sea level, at most.
+const LAKE_DEPTH := 5.0
+## Rivers run along one value of a winding noise, chosen so the first river flows through the first
+## lake. Their channel is RIVER_DEPTH below the sea level and about RIVER_BED wide (in noise units:
+## some 5 blocks), in a valley RIVER_VALLEY wide whose banks slope up from just above the water.
+const RIVER_FREQUENCY := 0.0022
+const RIVER_DEPTH := 2.0
+const RIVER_BED := 0.012
+const RIVER_VALLEY := 0.06
 
 ## Tree kinds -> [trunk block, leaf block].
 const TREE_BLOCKS := {
@@ -96,6 +119,8 @@ class Noises:
 	var groves: FastNoiseLite
 	var flowers: FastNoiseLite
 	var biomes: FastNoiseLite  # version 4: where the Ancient Grove is
+	var lakes: FastNoiseLite  # version 5: hollows that fill with water
+	var rivers: FastNoiseLite  # version 5: rivers run where this crosses one value
 
 ## The terrain version of the world being played (see VERSIONS above). Set with use_version() before
 ## the world's terrain is built; worker threads only read it.
@@ -126,7 +151,65 @@ static func height_at(world_seed: int, x: int, z: int) -> int:
 	var n := _noises_for(world_seed)
 	var hills: float = n.hills.get_noise_2d(float(x), float(z)) * HILL_AMPLITUDE
 	var bumps: float = n.bumps.get_noise_2d(float(x), float(z)) * BUMP_AMPLITUDE
-	return BASE_HEIGHT + roundi(hills + bumps)
+	var h := BASE_HEIGHT + roundi(hills + bumps)
+	if version >= 5:
+		var carve := _water_carve(world_seed, n, x, z, float(BASE_HEIGHT) + hills + bumps)
+		if carve < h:
+			return roundi(carve)  # only ever lower: everywhere else v5 ground is v4 ground
+	return h
+
+
+## Version 5: the ground at x, z after lakes and river valleys are carved into land whose natural
+## height is `natural` (a float). Never above `natural`; equal to it within DRY_RADIUS of the origin.
+static func _water_carve(world_seed: int, n: Noises, x: int, z: int, natural: float) -> float:
+	var p := Vector2(x, z)
+	var dry := smoothstep(DRY_RADIUS, DRY_EDGE, p.length())
+	if dry <= 0.0:
+		return natural
+	var lake := smoothstep(0.45, 0.7, n.lakes.get_noise_2d(p.x, p.y))
+	var d := p.distance_to(first_lake_center(world_seed))
+	lake = maxf(lake, 1.0 - smoothstep(FIRST_LAKE_RADIUS * 0.45, FIRST_LAKE_RADIUS, d))
+	var g := lerpf(natural, SEA_LEVEL - 1.0 - LAKE_DEPTH * lake, lake)
+	var r := absf(n.rivers.get_noise_2d(p.x, p.y) - _river_value(world_seed, n))
+	var valley := 1.0 - smoothstep(RIVER_BED, RIVER_VALLEY, r)  # banks slope down to just above the water
+	var bed := 1.0 - smoothstep(RIVER_BED * 0.4, RIVER_BED, r)  # the channel itself
+	var banks := minf(natural, lerpf(natural, SEA_LEVEL + 1.0, valley))
+	g = minf(g, lerpf(banks, SEA_LEVEL - RIVER_DEPTH, bed))
+	return lerpf(natural, minf(g, natural), dry)
+
+
+## The value of the river noise the rivers follow: the one at the first lake's middle.
+static func _river_value(world_seed: int, n: Noises) -> float:
+	var c := first_lake_center(world_seed)
+	return n.rivers.get_noise_2d(c.x, c.y)
+
+
+## Version 5: the middle of the lake every world has near its spawn (opposite the first grove).
+static func first_lake_center(world_seed: int) -> Vector2:
+	var angle := roll(world_seed, 9101, 77) * TAU + PI
+	return Vector2(cos(angle), sin(angle)) * FIRST_LAKE_DISTANCE
+
+
+## Version 5: true if column x, z is under water (its ground below SEA_LEVEL, outside the dry spawn
+## area). Older versions have no water.
+static func has_water(world_seed: int, x: int, z: int) -> bool:
+	return version >= 5 and Vector2(x, z).length() > DRY_RADIUS and height_at(world_seed, x, z) < SEA_LEVEL
+
+
+## Version 5: true if column x, z is water or sandy shore (ground at most one above SEA_LEVEL within two
+## blocks of water, outside the dry spawn area): no trees, plants, creatures or memory stones there.
+static func is_wet(world_seed: int, x: int, z: int) -> bool:
+	if version < 5 or Vector2(x, z).length() <= DRY_RADIUS:
+		return false
+	var h := height_at(world_seed, x, z)
+	if h < SEA_LEVEL:
+		return true
+	if h > SEA_LEVEL + 1:
+		return false
+	for d: Vector2i in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]:
+		if has_water(world_seed, x + d.x, z + d.y):
+			return true
+	return false
 
 
 ## Block id at x, y, z.
@@ -171,6 +254,8 @@ static func block_in_column(col: Dictionary, x: int, y: int, z: int) -> int:
 	if y <= h:
 		if y == h:
 			return col.get("ground", GRASS)  # v4: moss in the grove
+		if col.get("ground") == SAND and y >= h - 2:
+			return SAND  # v5: shores and beds are sand a few deep
 		return DIRT if y >= h - 3 else STONE
 	var tree: Dictionary = col.tree
 	if not tree.is_empty():
@@ -184,6 +269,8 @@ static func block_in_column(col: Dictionary, x: int, y: int, z: int) -> int:
 				return part
 	if col.flower and y == h + 1:
 		return col.get("plant", FLOWER)
+	if col.get("water", false) and y <= SEA_LEVEL:
+		return WATER
 	return AIR
 
 
@@ -263,6 +350,11 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 	var w := grove_weight(world_seed, x, z)
 	var r := _unit(_hash(world_seed ^ 0x2545f491, x, z))
 	var ground := MOSS if w > 0.35 + r * 0.3 else GRASS  # a ragged edge where meadow meets grove
+	var wet := is_wet(world_seed, x, z)
+	if wet:  # v5: sandy shores and lake and river beds, under water below the sea level
+		var under := h < SEA_LEVEL
+		return {"h": h, "top": SEA_LEVEL if under else h, "tree": {}, "trees": [], "flower": false, "plant": AIR,
+			"ground": SAND, "water": under, "site": null}
 	var trees: Array = []
 	var top := h
 	var giant := giant_in_cell(world_seed, floori(float(x) / GIANT_CELL), floori(float(z) / GIANT_CELL))
@@ -336,6 +428,8 @@ static func _tree_in_cell_v4(world_seed: int, cx: int, cz: int) -> Dictionary:
 		else:
 			height = 4 + int(size * 5.0)
 			radius = 3 if height >= 7 else 2
+	if is_wet(world_seed, tx, tz):
+		return {}  # v5: no trees on sand or in water
 	if StructurePlacer.near(world_seed, tx, tz, StructurePlacer.TREE_MARGIN + radius - 2):
 		return {}
 	return {"x": tx, "z": tz, "base": height_at(world_seed, tx, tz) + 1, "height": height, "kind": kind, "radius": radius}
@@ -356,6 +450,9 @@ static func giant_in_cell(world_seed: int, gx: int, gz: int) -> Dictionary:
 		return {}
 	var base := mini(mini(height_at(world_seed, tx, tz), height_at(world_seed, tx + 1, tz)),
 		mini(height_at(world_seed, tx, tz + 1), height_at(world_seed, tx + 1, tz + 1))) + 1
+	for c in [Vector2i(tx, tz), Vector2i(tx + 1, tz), Vector2i(tx, tz + 1), Vector2i(tx + 1, tz + 1)]:
+		if is_wet(world_seed, c.x, c.y):
+			return {}
 	var height := 9 + int(_unit(_hash(world_seed ^ 0x7f4a7c15, gx, gz)) * 5.0)
 	return {"x": tx, "z": tz, "base": base, "height": height, "kind": "elder", "radius": radius, "giant": true}
 
@@ -503,4 +600,17 @@ static func _make_noises(world_seed: int) -> Noises:
 	out.groves = groves
 	out.flowers = flowers
 	out.biomes = biomes
+	var lakes := FastNoiseLite.new()
+	lakes.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	lakes.seed = s ^ 0x5678
+	lakes.frequency = LAKE_FREQUENCY
+	lakes.fractal_type = FastNoiseLite.FRACTAL_NONE
+	out.lakes = lakes
+	var rivers := FastNoiseLite.new()
+	rivers.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	rivers.seed = s ^ 0x6789
+	rivers.frequency = RIVER_FREQUENCY
+	rivers.fractal_type = FastNoiseLite.FRACTAL_FBM
+	rivers.fractal_octaves = 2
+	out.rivers = rivers
 	return out

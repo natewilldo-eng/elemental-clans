@@ -20,6 +20,7 @@
     "plank_slab":    [0.8, "axe"],
     "plank_stairs":  [1.2, "axe"],
     "workbench":     [1.2, "axe"],
+    "kiln":          [2.4, "pick"],
     "fence":         [0.8, "axe"],
     "gate":          [0.8, "axe"],
     "door":          [0.8, "axe"],

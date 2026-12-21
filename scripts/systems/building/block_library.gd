@@ -46,6 +46,8 @@ const DOOR_MIRRORED := 67          # 67-70
 const DOOR_MIRRORED_TOP := 71      # 71-74
 const DOOR_MIRRORED_OPEN := 75     # 75-78
 const DOOR_MIRRORED_OPEN_TOP := 79 # 79-82
+## S4-5: a kiln (a crafting station, like the workbench): glass from sand, charcoal from logs.
+const KILN := 84
 ## The four ways a block can face, in the order of each run of ids above.
 const DIRS: Array[Vector3i] = [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
 ## The first id of every run -> how many ids it has.
@@ -108,6 +110,7 @@ const COLORS := {
 	75: Color(0.62, 0.45, 0.27), 76: Color(0.62, 0.45, 0.27), 77: Color(0.62, 0.45, 0.27), 78: Color(0.62, 0.45, 0.27),
 	79: Color(0.62, 0.45, 0.27), 80: Color(0.62, 0.45, 0.27), 81: Color(0.62, 0.45, 0.27), 82: Color(0.62, 0.45, 0.27),
 	TerrainGenerator.WATER: Color(0.22, 0.45, 0.62),
+	KILN: Color(0.55, 0.5, 0.48),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -350,7 +353,7 @@ static func build() -> VoxelBlockyLibrary:
 			model = small_model(SMALL[id], tiles_for(id), opaque)
 		elif id == TerrainGenerator.WATER:
 			model = water_model(water)
-		elif id >= PLANK_SLAB:
+		elif not boxes(id).is_empty():
 			model = shaped_model(id, opaque, cutout, glow)
 		else:
 			var cube := VoxelBlockyModelCube.new()
@@ -607,6 +610,12 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.SAND)
 		TerrainGenerator.FLOWER:
 			return all.call(BlockTextures.Tile.FLOWER)
+		KILN:
+			var k: Array[int] = all.call(BlockTextures.Tile.STONE_BRICKS)
+			for side in [VoxelBlockyModel.SIDE_NEGATIVE_X, VoxelBlockyModel.SIDE_POSITIVE_X, VoxelBlockyModel.SIDE_NEGATIVE_Z, VoxelBlockyModel.SIDE_POSITIVE_Z]:
+				k[side] = BlockTextures.Tile.KILN_SIDE
+			k[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.KILN_TOP
+			return k
 		WORKBENCH:
 			var w: Array[int] = all.call(BlockTextures.Tile.WORKBENCH_SIDE)
 			w[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.WORKBENCH_TOP

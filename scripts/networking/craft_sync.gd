@@ -7,9 +7,12 @@ extends Node
 ##   C -> H   req_craft(recipe_id)            host checks the recipe, the items and the station
 ##   H -> C   craft_result(recipe_id, error)  "" when it worked, else a Crafter error code
 ##
-## Stations: a recipe with station "workbench" needs a workbench block within STATION_RADIUS blocks
+## Stations: a recipe with station "workbench" (or "kiln") needs that block within STATION_RADIUS blocks
 ## of the player (the host measures from where it sees that player).
 ## The world adds this node (named "CraftSync") from its first frame and calls attach() later.
+
+## Station blocks -> the station name recipes use (S4-5: the kiln).
+const STATION_BLOCKS := {BlockLibrary.WORKBENCH: "workbench", BlockLibrary.KILN: "kiln"}
 
 ## Emitted on the asking peer when a craft finished (host: at once; client: when the host answers).
 ## `error` is "" on success, else a Crafter.can_craft() code, or "too_fast" / "no_player".
@@ -61,18 +64,20 @@ func handle_craft(sender: int, recipe_id: Variant) -> Dictionary:
 	return crafter.craft(inv, recipe_id, stations_near(building, body.global_position))
 
 
-## Stations within STATION_RADIUS blocks of `where` (e.g. ["workbench"]). Workbenches only exist as
-## player edits, so only the edit log is searched. Clients use this too, to grey out the panel.
+## Stations within STATION_RADIUS blocks of `where` (e.g. ["workbench", "kiln"]). Stations only exist
+## as player edits, so only the edit log is searched. Clients use this too, to grey out the panel.
 static func stations_near(p_building: BuildingController, where: Vector3) -> Array:
 	var center := Vector3i(where.floor())
 	var r := STATION_RADIUS
 	var log := p_building.edit_log
+	var found: Array = []
 	for y in range(center.y - r, center.y + r + 1):
 		for z in range(center.z - r, center.z + r + 1):
 			for x in range(center.x - r, center.x + r + 1):
-				if log.get_block(Vector3i(x, y, z)) == BlockLibrary.WORKBENCH:
-					return ["workbench"]
-	return []
+				var station: String = STATION_BLOCKS.get(log.get_block(Vector3i(x, y, z)), "")
+				if station != "" and not found.has(station):
+					found.append(station)
+	return found
 
 
 ## HOST. True if `id` may craft again now (at most MAX_CRAFTS_PER_SEC per second).
