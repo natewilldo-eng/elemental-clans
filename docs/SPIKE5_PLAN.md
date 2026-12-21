@@ -28,6 +28,8 @@ Where Haven stands against `docs/GAME_DESIGN.md` after Spikes 1-4. **Built** = t
 | Deep forests with god rays | Partly | Groves have mist and glow; no light shafts. **This spike** (S5-10). |
 | Valleys with rivers players can redirect or bridge | Built | Rivers, bridges, flowing water (end of Spike 4). Water never drains yet. |
 | Ruined cities half-reclaimed by nature | Not yet | Single ruins only (tower, library, bridge, shrine). Ruinwood is the city (S5-4). |
+| Villages with NPCs | Not yet | Three NPCs near spawn only. **This spike** (S5-12). |
+| A world that keeps surprising far from home | Partly | Biomes repeat across the world, but the eight landmarks all sit near spawn. **This spike** (the goal below, S5-2, S5-11, S5-12). |
 | Hidden rooms, readable notes, murals, chests | Partly | The falls nook, library notes, a wall carving, chests. |
 | Light and mirror puzzles | Not yet | A small one in the Ruinwood heart (S5-11). |
 | Restorable ruins, blueprints | Not yet | Later. |
@@ -64,6 +66,14 @@ exactly where this spike goes.
 | Meaningful interaction | Ruinwood's old streets tell a quiet story; a grotto and a lighthouse to find. |
 | Gentle growth | A small light puzzle; stewardship in the Ruinwood (overgrown, not destroyed). |
 | Family multiplayer | More places to say "meet me at the lighthouse". |
+| Meaningful interaction | Villages with their own people, far from spawn, so a long trip ends somewhere friendly. |
+
+## Goal: a world that keeps surprising you
+However far you travel, new things keep turning up. Every biome, the coast, Ruinwood patches, landmarks
+(ruins, groves, waterfalls, lighthouses, grottoes) and villages are spread across the **whole** world
+from the seed, in regions, not only around spawn: each region of the world (about 512 by 512 blocks)
+has its own share of places, the same on every peer, found by the compass as you go. Spawn keeps its
+familiar first landmarks; the rest of the world is never empty of discoveries.
 
 ## What has to change first
 - **Spike 3 and Spike 4 merged.** natewilldo-eng/elemental-clans#3, then the Spike 4 PR, merged into
@@ -101,12 +111,15 @@ icons match; the speed budget holds; tests cover the atlas size, tile wrap, and 
 same for the same seed and position.
 
 ### S5-2: Terrain v6 groundwork
-The biome map grows from three biomes to five: a **coast** along one side of every world (the sea
-begins a few hundred blocks from spawn, never too close) and **Ruinwood** patches between the meadow
-and the Highlands. Smooth blends between biomes; no hard straight edges. Version 6 is selected for
+The biome map grows from three biomes to five: **coastlines** and seas that recur across the world (the
+first sea a few hundred blocks from spawn, never too close) and **Ruinwood** patches between the meadow
+and the Highlands, again and again as you travel. **Places by region:** a `regions` helper gives each
+512-block region its landmarks, groves, waterfalls and village sites from the seed, so landmarks no
+longer stop a few hundred blocks out; the compass learns them region by region. Smooth blends between biomes; no hard straight edges. Version 6 is selected for
 new worlds only at the end of S5-6.
 **Done when:** `biome_at` returns the five biomes from the seed; the nearest coast and Ruinwood are
-within a sensible walk of spawn in every test seed; old worlds are unchanged; tests cover the biome
+within a sensible walk of spawn in every test seed; a trip of 3,000 blocks in any direction passes
+new coast, Ruinwood and landmarks in every test seed; old worlds are unchanged; tests cover the biome
 map.
 
 ### S5-3: The Coastal Reaches
@@ -197,24 +210,41 @@ biomes have their own fog and sky; sounds play by place and time; tests cover th
 (if chosen) and the palettes.
 
 ### S5-11: New landmarks
-- **The lighthouse ruin** on a coastal headland: climbable, with a lamp room that can be lit again
+- **The lighthouse ruin** on coastal headlands: climbable, with a lamp room that can be lit again
   with a lantern (it then shines at night for everyone and keeps the dark mist off the headland).
 - **The grotto:** one sea cave that opens into a hidden pool lit by glowing growth.
 - **The Ruinwood light puzzle:** in a city heart, three mirrors to turn (right click) so a beam of
   light from a gap in the wall reaches a carved stone; it brightens and a chest opens. The design's
   first light puzzle. Optional, never blocks anything.
-Each landmark shows on the compass once found (S4-14).
+Lighthouses and grottoes recur along coasts across the world, and every Ruinwood city heart has a
+puzzle (S5-2's regions). Each landmark shows on the compass once found (S4-14).
 **Done when:** each landmark stands in every test seed; the lighthouse can be relit and stays lit
 (saved); the puzzle can be solved by any player and is saved; tests cover placement, relighting and
 the puzzle.
 
-### S5-12: Refinements carried over from Spike 4
+### S5-12: Villages and their people
+Small villages spread across the world (one in about every few regions, never closer than a good walk
+from spawn), each fitting its biome: timber houses in the meadow, stone cottages in the Highlands,
+stilt houses on the coast, homes mended into old walls in Ruinwood. Each has a well or fountain, a
+lantern-lit square, gardens, and **its own people**: three to five NPCs with names, daily routes,
+work (a fisher, a baker, a stonemason, a beekeeper...) and fallback lines, made from **data
+templates** in `data/npcs/village/` plus the seed, so every village is different and every peer sees
+the same people. AI dialogue stays optional (scripted lines with zero AI) and never changes game
+state. Villagers are friendly and know about the places nearby ("there's an old lighthouse past the
+dunes"). Villages show on the compass once found and the dark mist never gathers in them. Trading
+and quests stay later.
+**Done when:** every test seed has villages beyond spawn in each biome type; each village has its
+houses, square and people on host and guest alike; villagers walk their routes, talk (scripted and
+AI) and mention nearby places; tests cover placement, the people made from templates (same seed,
+same people), the forbidden-word scan on templates, and no mist in villages.
+
+### S5-13: Refinements carried over from Spike 4
 Small things left from Spike 4: a pet near a gloomwisp hides behind its person; flowing water that
 **drains** when its source is cut off; gloomwisp numbers tuned after family play (data/shadows.json);
 the dark mist made a little darker if the family wants it.
 **Done when:** each is done or deliberately dropped, with tests where it changes behaviour.
 
-### S5-13: The jeep (if chosen for this spike)
+### S5-14: The jeep (if chosen for this spike)
 Found broken in a remote ruin (a Ruinwood plaza or a sea cave mouth): repaired with gathered parts,
 then driven on the old road and open ground, with room for a second player and a pet. Shared in
 multiplayer: the host owns its position. Never harms anyone (it stops for players and pets).
@@ -226,10 +256,10 @@ spike.)*
 - **Look:** cleaner or more painterly? (S5-0 shows both.)
 - **Texture size:** stay at 32 pixels a tile, or try 64 on High only? 64 looks finer but costs memory
   on the target laptop.
-- **The jeep:** at the end of this spike (S5-13), or the start of Spike 6 with the plane?
+- **The jeep:** at the end of this spike (S5-14), or the start of Spike 6 with the plane?
 - **Weather:** in this spike (S5-10, optional), or later?
 - **Caves:** only sea caves this spike, or the first underground caves everywhere?
-- **The sea:** along one side of every world (a "coast" direction), or anywhere far enough out?
+- **Villages:** how many (one every few regions?), and should villagers trade later?
 - **New creature names:** the family's choice (original only).
 - **Earth and Water tools:** a Water tool would suit the coast and flowing water. This spike, or
   later?
@@ -240,4 +270,4 @@ tools wearing out, boats, underground caves everywhere (unless chosen above), on
 
 ## Later (unchanged from Spike 4's list)
 Health and hunger beyond hearts, tools wearing out, character design, hands and tools, camera views,
-a compass tied to a waystone, villages, setting your spawn with a bed, restorable ruins, quests.
+a compass tied to a waystone, setting your spawn with a bed, restorable ruins, quests.
