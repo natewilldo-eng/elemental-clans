@@ -48,6 +48,33 @@ func test_player_id_is_made_once_and_kept() -> void:
 	GameSettings.override_id = old_override
 
 
+
+func test_the_player_name_is_kept_between_launches() -> void:
+	var old_path := GameSettings.path
+	GameSettings.path = "user://test_settings_player_name.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameSettings.path))
+	assert_eq(GameSettings.saved_name(), "", "nothing saved yet")
+	var first: Menu = Menu.new()
+	first._build()
+	assert_eq(first._name_edit.text, Strings.t("ui.default_player_name"), "the default the first time")
+	first._name_edit.text = "  Ada  "
+	first._remember_name()
+	first.free()
+	assert_eq(GameSettings.saved_name(), "Ada")
+	var next: Menu = Menu.new()
+	next._build()
+	assert_eq(next._name_edit.text, "Ada", "the menu offers the saved name next launch")
+	next._name_edit.text = "   "
+	next._remember_name()
+	assert_eq(GameSettings.saved_name(), "Ada", "a blank name does not replace it")
+	next._name_edit.text = "Testing2"
+	next._name_from_cmdline = true
+	next._remember_name()
+	assert_eq(GameSettings.saved_name(), "Ada", "a --name= from the command line is not saved")
+	next.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameSettings.path))
+	GameSettings.path = old_path
+
 func test_refusal_message_is_readable() -> void:
 	var r := MM.check_hello(99, ID_A, [])
 	var text := Strings.t(r.key, r.params)

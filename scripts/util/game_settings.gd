@@ -93,3 +93,25 @@ static func is_valid_id(v: Variant) -> bool:
 		if not ok:
 			return false
 	return true
+
+
+# --- Player name -------------------------------------------------------------------------------
+# The name last used to host or join, so the main menu offers it again next time.
+
+const PLAYER_NAME := "player_name"
+
+
+## The saved player name, or "" if none was saved (or it is unreadable).
+static func saved_name() -> String:
+	var cfg := ConfigFile.new()
+	if cfg.load(path) != OK:
+		return ""
+	var v: Variant = cfg.get_value(SECTION, PLAYER_NAME, "")
+	return (v as String).strip_edges() if v is String else ""
+
+
+## Saves `player_name` as the player name (blank names are not saved).
+static func save_name(player_name: String) -> void:
+	var n := player_name.strip_edges()
+	if not n.is_empty():
+		set_value(PLAYER_NAME, n)

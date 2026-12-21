@@ -21,6 +21,8 @@ var _continue_button: Button
 var _host_button: Button
 ## True after a first click on Host Game while a save exists.
 var _confirm_new := false
+## True when the name came from `--name=` (testing two copies on one PC): it is not saved then.
+var _name_from_cmdline := false
 
 
 func _ready() -> void:
@@ -64,7 +66,8 @@ func _build() -> void:
 	_message.add_theme_color_override("font_color", Color(1.0, 0.8, 0.5))
 	box.add_child(_message)
 
-	_name_edit = _field(box, "ui.player_name", Strings.t("ui.default_player_name"))
+	var remembered := GameSettings.saved_name()
+	_name_edit = _field(box, "ui.player_name", remembered if not remembered.is_empty() else Strings.t("ui.default_player_name"))
 	_name_edit.max_length = MultiplayerManager.MAX_NAME_LENGTH
 
 	_continue_button = Button.new()
@@ -181,6 +184,7 @@ func _on_continue_pressed() -> void:
 	if not save.ok:
 		_message.text = load_error_message(str(save.error))
 		return
+	_remember_name()
 	if MultiplayerManager.host(port, _name_edit.text, 0, save) != OK:
 		_message.text = Strings.t("net.host_failed", {"port": port})
 
@@ -196,6 +200,7 @@ func _on_host_pressed(confirmed: bool = false) -> void:
 		_host_button.text = Strings.t("ui.confirm_new_world")
 		_message.text = Strings.t("save.new_world_warning")
 		return
+	_remember_name()
 	if MultiplayerManager.host(port, _name_edit.text) != OK:
 		_message.text = Strings.t("net.host_failed", {"port": port})
 
@@ -209,10 +214,17 @@ func _on_join_pressed() -> void:
 	if address.is_empty():
 		_message.text = Strings.t("net.bad_address")
 		return
+	_remember_name()
 	if MultiplayerManager.join(address, port, _name_edit.text) != OK:
 		_message.text = Strings.t("net.join_failed", {"address": address, "port": port})
 		return
 	_message.text = Strings.t("ui.connecting", {"address": address, "port": port})
+
+
+## Keeps the typed name for next time (not one given on the command line).
+func _remember_name() -> void:
+	if not _name_from_cmdline:
+		GameSettings.save_name(_name_edit.text.strip_escapes())
 
 
 func _run_command_line(args: PackedStringArray) -> void:
@@ -229,6 +241,7 @@ func _run_command_line(args: PackedStringArray) -> void:
 			_port_edit.text = a.trim_prefix("--port=")
 		elif a.begins_with("--name="):
 			_name_edit.text = a.trim_prefix("--name=")
+			_name_from_cmdline = true
 	# Only the first menu of a run follows the command line, not a return after leaving a game.
 	if action == "" or MultiplayerManager.get_meta("cmdline_used", false):
 		return
