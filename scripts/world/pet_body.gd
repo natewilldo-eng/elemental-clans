@@ -194,10 +194,10 @@ static func small_top(id: int, local: Vector3) -> float:
 	return top
 
 
-## Whether the cat cannot stand inside block `id` (plants, beds, lanterns, slabs, stairs, doors and
+## Whether the cat cannot stand inside block `id` (water, torches, plants, beds, lanterns, slabs, stairs, doors and
 ## the like it can: they fill only part of their cell).
 static func _is_solid(id: int) -> bool:
-	return id != TerrainGenerator.AIR and not id in BlockLibrary.PLANTS and BlockLibrary.boxes(id).is_empty()
+	return not BlockLibrary.walk_through(id) and BlockLibrary.boxes(id).is_empty()
 
 func _ground_ready() -> bool:
 	if _voxel_tool == null:

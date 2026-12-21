@@ -21,6 +21,16 @@ const GOLDEN := {
 		"grove_blocks": {12345: "cc5a09563aa44644e07f5b7c22f7c2ed0ecdcb3e1930e8edd097a267c21dc515",
 			777: "6cbc9a8a92ce56fc5c0b72a0f122e4c9af1d72e325186f2c60e4773a0d3f3e6c"},
 	},
+	# Version 5 is being built over Spike 4 (S4-4 to S4-11) and is not released yet: until then these
+	# values may change with each ticket (and so far equal v4's: S4-4 changes no ground). They become
+	# fixed, like the others, when v5 is released.
+	5: {
+		"heights": {12345: [28, 24, 27, 31, 28], 777: [28, 26, 31, 27, 30]},
+		"blocks": {12345: "1d32dbc801511ff714ec308200ead5bc1e8570576fbfab30252b9d7d5eb370b3",
+			777: "80572d62acd0a350a3bfa570d8ed08f80ea1f2c9cb5d6c534585cca7476b2fc1"},
+		"grove_blocks": {12345: "cc5a09563aa44644e07f5b7c22f7c2ed0ecdcb3e1930e8edd097a267c21dc515",
+			777: "6cbc9a8a92ce56fc5c0b72a0f122e4c9af1d72e325186f2c60e4773a0d3f3e6c"},
+	},
 }
 
 

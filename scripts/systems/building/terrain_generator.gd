@@ -22,9 +22,12 @@ extends RefCounted
 ## glowcaps and giant elderwood trees with young ones between them. Meadow trees come in kinds and
 ## many heights: broad oaks, birches in small clusters, pines on the higher hills. Heights are
 ## unchanged. Version 3 worlds keep exactly their v3 ground (every v4 change checks `version >= 4`).
+## Version 5 (Spike 4, built up over S4-4 to S4-11 and released once): still water (WATER) up to
+## SEA_LEVEL, rivers, the Highlands, waterfalls, paths, enchanted groves and landmarks. S4-4 only adds
+## the version, the sea level and the water block: so far v5 ground is exactly v4 ground.
 
 ## The newest terrain version: new worlds are made with it.
-const VERSION := 4
+const VERSION := 5
 ## The oldest version this game can still build. Worlds from before it (v1, v2: Spike 1 and the first
 ## Spike 2 builds) are refused with a clear message.
 const OLDEST_SUPPORTED := 3
@@ -50,6 +53,10 @@ const ELDER_LEAVES := 20
 const MOSS := 21
 const FERN := 22
 const GLOWCAP := 23
+## Version 5: still water. See-through, no collision; cannot be broken or placed by hand (yet).
+const WATER := 83
+## Version 5: open low ground fills with still water up to this height (S4-5 on).
+const SEA_LEVEL := 22
 
 ## Tree kinds -> [trunk block, leaf block].
 const TREE_BLOCKS := {

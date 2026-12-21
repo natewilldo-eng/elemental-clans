@@ -36,11 +36,12 @@ extends Node
 ## req_toggle (open or shut a door or gate).
 ## 21: doors hinged the other way (blocks 67-82, pairs open outward) and timed breaking (S4-3: the
 ## host refuses breaks that come too soon, "too_soon"; pickaxes, axes and shovels).
-const PROTOCOL_VERSION := 21
+## 22: terrain version 5 (the water block, 83).
+const PROTOCOL_VERSION := 22
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.
-const TERRAIN_VERSION := 4
+const TERRAIN_VERSION := 5
 const DEFAULT_PORT := 7777
 const DEFAULT_WORLD_SEED := 12345
 const MAX_CLIENTS := 8

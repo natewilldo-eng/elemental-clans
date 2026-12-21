@@ -107,6 +107,7 @@ const COLORS := {
 	71: Color(0.62, 0.45, 0.27), 72: Color(0.62, 0.45, 0.27), 73: Color(0.62, 0.45, 0.27), 74: Color(0.62, 0.45, 0.27),
 	75: Color(0.62, 0.45, 0.27), 76: Color(0.62, 0.45, 0.27), 77: Color(0.62, 0.45, 0.27), 78: Color(0.62, 0.45, 0.27),
 	79: Color(0.62, 0.45, 0.27), 80: Color(0.62, 0.45, 0.27), 81: Color(0.62, 0.45, 0.27), 82: Color(0.62, 0.45, 0.27),
+	TerrainGenerator.WATER: Color(0.22, 0.45, 0.62),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -128,7 +129,7 @@ const SOIL := [TerrainGenerator.GRASS, TerrainGenerator.DIRT, TerrainGenerator.M
 const SHADER_PATH := "res://scripts/systems/building/block.gdshader"
 
 ## Material kinds for material().
-enum Kind { OPAQUE, GLASS, CUTOUT, GLOW }
+enum Kind { OPAQUE, GLASS, CUTOUT, GLOW, WATER }
 
 
 ## Every block id the library can draw, air included. Use it as WorldEditLog.allowed_block_ids so
@@ -335,6 +336,7 @@ static func build() -> VoxelBlockyLibrary:
 	var see_through := material(Kind.GLASS)
 	var cutout := material(Kind.CUTOUT)
 	var glow := material(Kind.GLOW)
+	var water := material(Kind.WATER)
 
 	var library := VoxelBlockyLibrary.new()
 	var air := VoxelBlockyModelEmpty.new()
@@ -346,6 +348,8 @@ static func build() -> VoxelBlockyLibrary:
 			model = plant_model(tiles_for(id)[0], glow if id in GLOWING else cutout)
 		elif SMALL.has(id):
 			model = small_model(SMALL[id], tiles_for(id), opaque)
+		elif id == TerrainGenerator.WATER:
+			model = water_model(water)
 		elif id >= PLANK_SLAB:
 			model = shaped_model(id, opaque, cutout, glow)
 		else:
@@ -365,6 +369,27 @@ static func build() -> VoxelBlockyLibrary:
 		assert(index == id, "BlockLibrary model order must match block ids")
 	library.bake()
 	return library
+
+
+## S4-4: still water: a see-through cube with its own material, drawn from both sides (so the surface
+## shows from below). Nothing to bump into or aim at: players and pets pass through, and the block
+## outline and breaking look past it. Faces between two water cells are not drawn.
+static func water_model(mat: Material) -> VoxelBlockyModelCube:
+	var cube := VoxelBlockyModelCube.new()
+	cube.color = Color.WHITE
+	cube.atlas_size_in_tiles = BlockTextures.atlas_size()
+	for side in range(VoxelBlockyModel.SIDE_COUNT):
+		cube.set_tile(side, Vector2i(0, BlockTextures.Tile.WATER))
+	cube.set_material_override(0, mat)
+	cube.set_mesh_collision_enabled(0, false)
+	cube.collision_aabbs = []
+	cube.transparency_index = 3
+	return cube
+
+
+## True for blocks you walk (or swim) straight through: air, plants, torches and water.
+static func walk_through(id: int) -> bool:
+	return id == TerrainGenerator.AIR or id in PLANTS or id == TORCH or id == TerrainGenerator.WATER
 
 
 ## A plant: two crossed quads showing atlas row `tile`. No physical collision (players walk through),
@@ -642,6 +667,8 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.PINE_SAPLING)
 		ELDER_SAPLING:
 			return all.call(BlockTextures.Tile.ELDER_SAPLING)
+	if id == TerrainGenerator.WATER:
+		return all.call(BlockTextures.Tile.WATER)
 	# S4-2 building blocks (every way they face looks the same, so go by the run's first id).
 	match run_start(id):
 		PLANK_SLAB, PLANK_STAIRS, FENCE, GATE, GATE_OPEN:
@@ -689,6 +716,9 @@ static func material(kind: int) -> ShaderMaterial:
 			code = code.replace("shader_type spatial;", "shader_type spatial;\n#define CUTOUT")
 		Kind.GLOW:
 			code = code.replace("shader_type spatial;", "shader_type spatial;\n#define CUTOUT\n#define GLOW")
+		Kind.WATER:
+			code = code.replace("shader_type spatial;", "shader_type spatial;\n#define SEE_THROUGH\n#define WATER")
+			code = code.replace("render_mode cull_back;", "render_mode cull_disabled, depth_draw_always;")
 	var shader := Shader.new()
 	shader.code = code
 	var mat := ShaderMaterial.new()

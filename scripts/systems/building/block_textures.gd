@@ -23,8 +23,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# Spike 3
 	BED_TOP, BED_SIDE, BED_HEAD_TOP, SUNRISE_LANTERN,
 	# Spike 4
-	LADDER, TORCH, DOOR_BOTTOM, DOOR_TOP, DOOR_BOTTOM_MIRRORED }
-const TILE_COUNT := 42
+	LADDER, TORCH, DOOR_BOTTOM, DOOR_TOP, DOOR_BOTTOM_MIRRORED,
+	# Terrain version 5
+	WATER }
+const TILE_COUNT := 43
 
 static var _atlas: ImageTexture
 
@@ -102,6 +104,8 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_door(img, rng, false)
 		Tile.DOOR_TOP:
 			_door(img, rng, true)
+		Tile.WATER:
+			_water(img, rng)
 		Tile.DOOR_BOTTOM_MIRRORED:  # the handle on the other side, for doors hinged the other way
 			_door(img, rng, false)
 			img.flip_x()
@@ -504,6 +508,18 @@ static func _door(img: Image, rng: RandomNumberGenerator, upper: bool) -> void:
 			if not upper and x >= TILE - 9 and x < TILE - 6 and y >= 4 and y < 8:
 				c = Color(0.25, 0.24, 0.26)  # the handle
 			img.set_pixel(x, y, c.lightened(rng.randf_range(0.0, 0.06)))
+
+
+## S4-4: still water: see-through blue-green with soft lighter ripples.
+static func _water(img: Image, rng: RandomNumberGenerator) -> void:
+	var deep := Color(0.16, 0.4, 0.58, 0.62)
+	for y in range(TILE):
+		for x in range(TILE):
+			var ripple := sin((x + y * 0.5) * 0.45) * sin((y - x * 0.3) * 0.38)
+			var c := deep.lightened(0.18) if ripple > 0.55 else deep
+			c = c.lightened(rng.randf_range(0.0, 0.04))
+			c.a = deep.a
+			img.set_pixel(x, y, c)
 
 
 ## Woven wicker: alternating over-under strands.

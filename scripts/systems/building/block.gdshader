@@ -36,6 +36,11 @@ void fragment() {
 #ifdef SEE_THROUGH
 	ALPHA = tex.a; // glass only: BlockLibrary compiles a copy with SEE_THROUGH defined
 #endif
+#ifdef WATER
+	// Still water (S4-4): a smooth, slightly shiny surface. Compiled with SEE_THROUGH as well.
+	ROUGHNESS = 0.12;
+	SPECULAR = 0.6;
+#endif
 #ifdef CUTOUT
 	// Flowers: pixels are either there or not. Alpha scissor keeps them in the opaque pipeline
 	// (they still cast and receive shadows).
