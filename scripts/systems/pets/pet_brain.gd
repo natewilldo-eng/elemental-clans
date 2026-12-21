@@ -48,6 +48,10 @@ const FETCH_GIVE_UP := 15.0
 ## Beds: within this many blocks it hops the last bit in; walking longer than BED_WALK_FOR it hops anyway.
 const BED_HOP := 1.3
 const BED_WALK_FOR := 8.0
+## S4-6: in water a pet swims for the shore (`shore`, nearest its person). In water this long in all
+## (time out of it counts back down slowly, so it cannot paddle back and forth for ever), it hops out:
+## to its person like any stuck pet, or home if nobody is about.
+const WATER_HOP_AFTER := 8.0
 
 ## Emitted when something a player should hear about happens: "injured", "lost", "spirit_return",
 ## "recovering" (healed enough to get up), "recovered" (following again).
@@ -71,6 +75,13 @@ var wild_home: Variant = null
 ## Walking and running speeds (its species'; a cat's by default).
 var walk_speed := WALK_SPEED
 var run_speed := RUN_SPEED
+## S4-6, set by PetSync before each decide(): whether the body is in water, a dry spot to swim to
+## (Vector3) or null, and a Callable(pos: Vector3) -> bool telling where water is (wild creatures do
+## not wander into it).
+var in_water := false
+var shore: Variant = null
+var water_at: Callable
+var _water_for := 0.0
 
 var _far_for := 0.0
 var _stuck_for := 0.0
@@ -115,6 +126,23 @@ func decide(pos: Vector3, players: Array, dt: float, leader: Variant = null) -> 
 	if _returning:
 		_returning = false
 		out.teleport = home
+	if in_water and machine.state != PetStateMachine.State.LOST:
+		_water_for += dt
+		if _water_for >= WATER_HOP_AFTER:
+			_water_for = 0.0
+			_reset_follow()
+			out.teleport = _dry_spot(pos, players, leader)
+			out.pose = "lie" if machine.state != PetStateMachine.State.FOLLOWING else "idle"
+			return out
+		if machine.state == PetStateMachine.State.FOLLOWING and _fetch_to == null:
+			var goal: Variant = shore if shore is Vector3 else (leader if leader is Vector3 else _nearest(pos, players))
+			if goal is Vector3:
+				out.pose = "walk"
+				out.target = goal
+				out.speed = walk_speed
+				return out
+	else:
+		_water_for = maxf(_water_for - dt * 0.25, 0.0)
 	match machine.state:
 		PetStateMachine.State.LOST:
 			out.pose = "away"
@@ -219,6 +247,10 @@ func _decide_wild(pos: Vector3, players: Array, dt: float, out: Dictionary, lead
 		_wander_for = 0.0
 		var a := _rng.randf() * TAU
 		_wander_to = home_at + Vector3(cos(a), 0, sin(a)) * _rng.randf_range(1.0, WILD_ROAM)
+		if water_at.is_valid() and water_at.call(_wander_to):
+			_wander_to = null  # not into the water: rest and pick again
+			_wander_wait = _rng.randf_range(1.0, 3.0)
+			return out
 	_wander_for += dt
 	if _flat_distance(pos, _wander_to) < 0.6 or _wander_for > 10.0:
 		_wander_to = null
@@ -228,6 +260,23 @@ func _decide_wild(pos: Vector3, players: Array, dt: float, out: Dictionary, lead
 	out.target = _wander_to
 	out.speed = walk_speed * 0.5
 	return out
+
+
+## Where a pet that has been in water too long hops to: just behind its person (decide's `leader`, or
+## the nearest player), or a wild creature's home, or its own home if nobody is about. All dry.
+func _dry_spot(pos: Vector3, players: Array, leader: Variant) -> Vector3:
+	if wild_home is Vector3:
+		return (wild_home as Vector3) + Vector3(0, 0.5, 0)
+	var target: Variant = leader if leader is Vector3 else _nearest(pos, players)
+	if target == null:
+		return home + Vector3(0, 0.5, 0)
+	var back := pos - (target as Vector3)
+	back.y = 0.0
+	back = back.normalized() * 1.5 if back.length() > 0.01 else Vector3(0, 0, 1.5)
+	var spot := (target as Vector3) + back + Vector3(0, 0.5, 0)
+	if water_at.is_valid() and water_at.call(spot):
+		return home + Vector3(0, 0.5, 0)  # its person is in the water too: home is always dry
+	return spot
 
 
 ## Where an "ahead" pet heads when following a player at `leader`: a little in front of them while

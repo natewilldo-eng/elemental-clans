@@ -119,6 +119,8 @@ class Pet:
 	## HOST. Who it follows when its owner is not in the world (or it has none): the host at first,
 	## then whoever last pressed E on it. If that player has gone too, it follows the nearest one.
 	var leader_id := BuildingController.LOCAL_PLAYER_ID
+	## HOST. Seconds until it next looks for a shore while in water (S4-6).
+	var shore_left := 0.0
 	## Wild: not anyone's, lives at brain.wild_home, not saved.
 	var wild := false
 	## The WildSpawner spot it came from ("" for pets that never were wild).
@@ -300,6 +302,7 @@ func _physics_process(delta: float) -> void:
 			# Its owner is not in the world: it waits where it is (never lost) until they come back.
 			p.waiting = true
 			p.back_for = 0.0
+			_water_step(p, null, delta)
 			p.body.move_step(p.brain.decide(p.body.global_position, [], delta, null), delta)
 			_sync_state(p)
 			continue
@@ -310,6 +313,7 @@ func _physics_process(delta: float) -> void:
 			if p.back_for >= WELCOME_AFTER:  # their world has had time to load
 				_welcome_back(p, leader_peer, leader_body)
 		_bed_step(p, leader_body, delta)
+		_water_step(p, leader_body.global_position if leader_body != null else null, delta)
 		var order := p.brain.decide(p.body.global_position, players, delta,
 			leader_body.global_position if leader_body != null else null)
 		p.body.move_step(order, delta)
@@ -1356,3 +1360,19 @@ func _send(peer: int, method: StringName, args: Array) -> void:
 		transport.call(peer, method, args)
 	elif multiplayer.has_multiplayer_peer() and multiplayer.get_peers().has(peer):
 		callv(&"rpc_id", [peer, method] + args)
+
+
+## HOST, S4-6: tells pet `p`'s brain whether it is in water and, about once a second while it is, a
+## dry spot to swim to (the shore nearest `toward`, its person, if given).
+func _water_step(p: Pet, toward: Variant, delta: float) -> void:
+	if not p.brain.water_at.is_valid():
+		p.brain.water_at = p.body.water_at
+	p.brain.in_water = p.body.in_water()
+	if not p.brain.in_water:
+		p.brain.shore = null
+		p.shore_left = 0.0
+		return
+	p.shore_left -= delta
+	if p.shore_left <= 0.0:
+		p.shore_left = 1.0
+		p.brain.shore = p.body.shore_toward(toward)

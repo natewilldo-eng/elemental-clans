@@ -59,6 +59,20 @@ const STEP_DOWN_SPEED := 6.0
 ## S4-2: climbing a ladder: up while walking into it or holding Space, else a slow slide down.
 const CLIMB_SPEED := 3.0
 const LADDER_SLIDE_SPEED := 1.5
+## S4-6: water. Wading (feet in water) slows you; deeper (chest in water) you swim: Space rises, else
+## a gentle sink. Pushing against a bank while holding Space climbs out. No drowning, no breath.
+const WADE_SPEED_SCALE := 0.6
+const SWIM_SPEED := 3.0
+const SWIM_RISE_SPEED := 2.5
+const SWIM_SINK_SPEED := 0.8
+## How quickly the vertical speed eases to swimming speed (m/s per second): falling in is soft.
+const WATER_DRAG := 12.0
+const WATER_EXIT_SPEED := 6.0
+## Heights above the feet: water here means wading (feet) or swimming (chest).
+const WADE_HEIGHT := 0.2
+const SWIM_HEIGHT := 1.2
+## The view tint under water (blue-green; steady, no wobble).
+const UNDERWATER_TINT := Color(0.08, 0.32, 0.38, 0.45)
 const CAMERA_FOV := 80.0
 ## How much wider the view gets while sprinting (not in comfort view).
 const SPRINT_FOV_EXTRA := 6.0
@@ -141,6 +155,9 @@ var _jumped := false    # jumped since last on the floor (no second jump in the 
 var block_at: Callable
 ## True while on a ladder (S4-2).
 var climbing := false
+## S4-6: 0 out of water, 1 wading, 2 swimming; set each physics frame.
+var water := 0
+var _tint: ColorRect
 ## Comfort view: no camera motion the player did not make (S3-18). Read from GameSettings.
 var comfort := false
 ## The field of view in degrees. Read from GameSettings.
@@ -383,12 +400,14 @@ func _physics_process(delta: float) -> void:
 			stand_up()
 			wants_to_get_up.emit()
 		return
+	water = water_level()
 	if is_on_floor():
 		_since_floor = 0.0
 		_jumped = false
 	else:
 		_since_floor += delta
-		velocity.y -= gravity * delta
+		if water == 0:  # in water, swimming speeds take over from gravity (below)
+			velocity.y -= gravity * delta
 	if Input.is_action_just_pressed("jump") and not typing and can_jump(is_on_floor(), _since_floor, _jumped):
 		velocity.y = JUMP_VELOCITY
 		_jumped = true
@@ -420,6 +439,22 @@ func _physics_process(delta: float) -> void:
 	elif gliding:
 		velocity.y = maxf(velocity.y, -GLIDE_FALL_SPEED)
 		speed = GLIDE_SPEED
+	if water == 2 and not flying:
+		var rise := not typing and Input.is_action_pressed("jump")
+		velocity.y = move_toward(velocity.y, SWIM_RISE_SPEED if rise else -SWIM_SINK_SPEED, WATER_DRAG * delta)
+		speed = SWIM_SPEED
+		gliding = false
+		if rise and is_on_wall() and dir != Vector3.ZERO:
+			velocity.y = WATER_EXIT_SPEED  # up onto the bank
+	elif water == 1 and not flying:
+		speed *= WADE_SPEED_SCALE
+		if not is_on_floor():  # at the surface: Space treads water (head above it), else a gentle sink
+			var tread := not typing and Input.is_action_pressed("jump")
+			velocity.y = move_toward(velocity.y, 0.0 if tread else -SWIM_SINK_SPEED, WATER_DRAG * delta)
+			if tread and is_on_wall() and dir != Vector3.ZERO:
+				velocity.y = WATER_EXIT_SPEED  # up onto the bank
+	if water > 0:
+		_fall_speed = 0.0  # landing in water never hurts
 	climbing = not flying and on_ladder()
 	if climbing:
 		var up := not typing and (Input.is_action_pressed("jump") or input.y < -0.1)
@@ -427,14 +462,14 @@ func _physics_process(delta: float) -> void:
 	velocity.x = dir.x * speed + push_velocity.x
 	velocity.z = dir.z * speed + push_velocity.z
 	push_velocity = push_velocity.move_toward(Vector3.ZERO, ElementSync.PUSH_DECAY * delta)
-	if not is_on_floor():
+	if not is_on_floor() and water == 0:
 		_fall_speed = maxf(-velocity.y, 0.0)
 	var walk := Vector3(velocity.x, 0.0, velocity.z) * delta
 	move_and_slide()
 	# Walking into something low: step up onto it (S4-1). Not while flying, gliding or rising.
 	if dir != Vector3.ZERO and is_on_floor() and is_on_wall() and velocity.y <= 0.0 and not flying and not gliding:
 		_step_ease = minf(_step_ease + StepUp.try(self, walk, STEP_HEIGHT, STEP_FORWARD), STEP_HEIGHT)
-	elif not is_on_floor() and _since_floor < 0.25 and not _jumped and velocity.y <= 0.0 and not flying and not gliding and not climbing \
+	elif not is_on_floor() and _since_floor < 0.25 and not _jumped and velocity.y <= 0.0 and not flying and not gliding and not climbing and water == 0 \
 			and _ground_within(STEP_HEIGHT + 0.1):
 		velocity.y = minf(velocity.y, -STEP_DOWN_SPEED)
 	if is_on_floor() and not _was_on_floor:
@@ -445,6 +480,7 @@ func _physics_process(delta: float) -> void:
 	_dip = move_toward(_dip, 0.0, delta * 1.5)
 	_step_ease = move_toward(_step_ease, 0.0, delta * STEP_EASE_SPEED)
 	head.position.y = _head_height - _dip - _step_ease
+	_show_underwater(_camera_in_water())
 
 
 ## Called when the player touches ground after being airborne, `fall_speed` m/s downwards.
@@ -503,6 +539,40 @@ func _make_kite() -> Node3D:
 	spar.position = Vector3(0, -0.3, 0)
 	kite.add_child(spar)
 	return kite
+
+
+## S4-6: how deep the player is in water: 0 not at all, 1 wading (feet), 2 swimming (chest).
+func water_level() -> int:
+	if not block_at.is_valid():
+		return 0
+	if _water_at(SWIM_HEIGHT):
+		return 2
+	return 1 if _water_at(WADE_HEIGHT) else 0
+
+
+func _water_at(height: float) -> bool:
+	return int(block_at.call(Vector3i((global_position + Vector3(0, height, 0)).floor()))) == TerrainGenerator.WATER
+
+
+func _camera_in_water() -> bool:
+	return block_at.is_valid() and _camera != null \
+		and int(block_at.call(Vector3i(_camera.global_position.floor()))) == TerrainGenerator.WATER
+
+
+## Tints the whole view blue-green while the eyes are under water (made on first use).
+func _show_underwater(under: bool) -> void:
+	if _tint == null:
+		if not under:
+			return
+		var layer := CanvasLayer.new()
+		layer.layer = -1  # under the HUD
+		_tint = ColorRect.new()
+		_tint.color = UNDERWATER_TINT
+		_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_tint.set_anchors_preset(Control.PRESET_FULL_RECT)
+		layer.add_child(_tint)
+		add_child(layer)
+	_tint.visible = under
 
 
 ## True if a ladder is where the player's feet or chest are.

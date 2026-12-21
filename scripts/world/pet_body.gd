@@ -17,6 +17,12 @@ const TURN_SPEED := 8.0
 const STEP_HEIGHT := 0.55
 const STEP_FORWARD := 0.15
 const PET_LAYER := 1 << 3
+## S4-6: swimming. In water a pet paddles at this share of its speed, floats up to the surface, and
+## pushed against a bank it climbs out. How far around it looks for a shore.
+const SWIM_SCALE := 0.6
+const FLOAT_SPEED := 1.5
+const EXIT_SPEED := 6.5
+const SHORE_SEARCH := 16
 
 var host_mode := true
 ## What kind of animal it is (set in setup; a cat if never set).
@@ -108,7 +114,16 @@ func move_step(order: Dictionary, delta: float) -> void:
 	velocity.x = want.x + _push.x
 	velocity.z = want.z + _push.z
 	_push = _push.move_toward(Vector3.ZERO, ElementSync.PUSH_DECAY * delta)
-	if is_on_floor():
+	var swimming := in_water()
+	if swimming:
+		velocity.x *= SWIM_SCALE
+		velocity.z *= SWIM_SCALE
+		# Float up to the surface (its back just under it); climb out where it meets a bank.
+		velocity.y = move_toward(velocity.y, FLOAT_SPEED if _water_at(0.45) else -0.5, 10.0 * delta)
+		if _blocked or (is_on_wall() and want != Vector3.ZERO):
+			velocity.y = EXIT_SPEED
+		_air_top = global_position.y  # falling into water never hurts
+	elif is_on_floor():
 		if _blocked:
 			velocity.y = species.jump_velocity  # hop up a block (a cat's 7 clears 1.2 blocks)
 	else:
@@ -119,7 +134,7 @@ func move_step(order: Dictionary, delta: float) -> void:
 		stepped = StepUp.try(self, want * delta, STEP_HEIGHT, STEP_FORWARD) > 0.0
 	_speed = Vector2(velocity.x, velocity.z).length()
 	# Trying to walk but hardly moving (a step, a wall): hop on the next frame.
-	_blocked = not stepped and want != Vector3.ZERO and is_on_floor() and (is_on_wall() or _speed < want.length() * 0.5)
+	_blocked = not stepped and want != Vector3.ZERO and (is_on_floor() or swimming) and (is_on_wall() or _speed < want.length() * SWIM_SCALE * 0.5)
 	# Fall height for PetBrain.on_landed(): from the highest point since leaving the ground.
 	if is_on_floor():
 		if not _was_on_floor:
@@ -128,6 +143,51 @@ func move_step(order: Dictionary, delta: float) -> void:
 	else:
 		_air_top = maxf(_air_top, global_position.y)
 	_was_on_floor = is_on_floor()
+
+
+## S4-6: true if the pet's body (a little above its feet) is in water.
+func in_water() -> bool:
+	return _water_at(0.15)
+
+
+func _water_at(height: float) -> bool:
+	return _voxel_tool != null and _voxel_tool.get_voxel(Vector3i((global_position + Vector3(0, height, 0)).floor())) == TerrainGenerator.WATER
+
+
+## S4-6: true if the column at `pos` has water at the height of `pos` (or just under it): somewhere a
+## creature should not wander to.
+func water_at(pos: Vector3) -> bool:
+	if _voxel_tool == null:
+		return false
+	var cell := Vector3i(pos.floor())
+	return _voxel_tool.get_voxel(cell) == TerrainGenerator.WATER or _voxel_tool.get_voxel(cell + Vector3i.DOWN) == TerrainGenerator.WATER
+
+
+## S4-6: a dry spot to swim to, within SHORE_SEARCH blocks: where dry ground meets the water near the
+## surface, the one nearest `toward` (its person) if given, else the nearest. Null if none is found.
+func shore_toward(toward: Variant = null) -> Variant:
+	if _voxel_tool == null:
+		return null
+	var here := Vector3i(global_position.floor())
+	var best: Variant = null
+	var best_d := INF
+	for dz in range(-SHORE_SEARCH, SHORE_SEARCH + 1, 2):
+		for dx in range(-SHORE_SEARCH, SHORE_SEARCH + 1, 2):
+			for dy in range(-1, 4):
+				var c := here + Vector3i(dx, dy, dz)
+				var under := _voxel_tool.get_voxel(c + Vector3i.DOWN)
+				if not _is_solid(under) or _voxel_tool.get_voxel(c) != TerrainGenerator.AIR \
+						or _voxel_tool.get_voxel(c + Vector3i.UP) != TerrainGenerator.AIR:
+					continue
+				var spot := Vector3(c) + Vector3(0.5, 0.0, 0.5)
+				var d := spot.distance_to(global_position)
+				if toward is Vector3:
+					d = d * 0.5 + spot.distance_to(toward)
+				if d < best_d:
+					best_d = d
+					best = spot
+				break
+	return best
 
 
 ## CLIENT. The host's latest pose; drawn smoothly in _process.
