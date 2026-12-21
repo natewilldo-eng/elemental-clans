@@ -49,6 +49,8 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _stick()
 		"charcoal":
 			return _charcoal()
+		"wood_pickaxe", "wood_axe", "wood_shovel", "stone_pickaxe", "stone_axe", "stone_shovel":
+			return _dig_tool(registry.dig_kind(item), item.begins_with("stone"))
 		"catnip":
 			return _catnip()
 		"clover":
@@ -152,6 +154,27 @@ static func _fence(gate: bool) -> Image:
 		_line(img, Vector2(6, y), Vector2(42, y), 1.5, wood)
 	if gate:
 		_line(img, Vector2(9, 36), Vector2(39, 16), 1.6, wood)  # the brace
+	return img
+
+
+## S4-3: a pickaxe, axe or shovel on a wooden handle, with a wooden or stone head.
+static func _dig_tool(kind: String, stone: bool) -> Image:
+	var img := _blank()
+	var head := Color(0.55, 0.55, 0.57) if stone else Color(0.74, 0.57, 0.34)
+	var edge := head.darkened(0.35)
+	_line(img, Vector2(12, 40), Vector2(34, 14), 2.6, Color(0.3, 0.19, 0.1))  # the handle
+	_line(img, Vector2(12, 40), Vector2(34, 14), 1.6, Color(0.55, 0.38, 0.2))
+	match kind:
+		"pick":
+			_line(img, Vector2(18, 8), Vector2(42, 22), 3.6, edge)
+			_line(img, Vector2(18, 8), Vector2(42, 22), 2.4, head)
+		"axe":
+			_disc(img, Vector2(36, 14), 7.5, edge)
+			_disc(img, Vector2(36, 14), 6.0, head)
+			_line(img, Vector2(30, 18), Vector2(36, 12), 2.0, Color(0.55, 0.38, 0.2))
+		_:
+			_line(img, Vector2(32, 16), Vector2(40, 8), 5.0, edge)  # the spade
+			_line(img, Vector2(32, 16), Vector2(40, 8), 3.6, head)
 	return img
 
 

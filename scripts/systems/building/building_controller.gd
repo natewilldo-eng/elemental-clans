@@ -39,6 +39,14 @@ var inventories: Dictionary = {}
 var send_request: Callable
 ## Client: Callable(cell: Vector3i) that asks the host to open or shut the door or gate at `cell`.
 var send_toggle: Callable
+## S4-3, HOST: when set, a player cannot break blocks faster than Digging allows with the best tool
+## they carry (allowing DIG_SLACK for lag). Null (tests, tools): breaking is not timed.
+var digging: Digging
+## Milliseconds now; tests replace it.
+var clock: Callable = func() -> int: return Time.get_ticks_msec()
+## The host accepts a break after this share of the time it should take (network lag, frame timing).
+const DIG_SLACK := 0.7
+var _last_break: Dictionary = {}  # player_id -> msec of their last accepted break
 var edit_log: WorldEditLog
 var overlay := EditOverlay.new()
 var _voxel_tool: VoxelTool = null
@@ -100,6 +108,11 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 	var facing := bed_direction(player_pos, pos)
 	if block_id != TerrainGenerator.AIR:
 		block_id = BlockLibrary.placed(block_id, facing)
+	var pair: Variant = null  # S4-2: the door beside this one, if it must swap its hinge to make a pair
+	if BlockLibrary.run_start(block_id) == BlockLibrary.DOOR:
+		var hinge := door_hinge_choice(pos, block_id)
+		block_id = hinge.id
+		pair = hinge.flip
 	if block_id == BlockLibrary.TORCH and not is_solid(block_at(pos + Vector3i.DOWN)):
 		return {"ok": false, "error": "needs_ground"}
 	if BlockLibrary.is_ladder(block_id) and not is_solid(block_at(pos + facing)):
@@ -108,6 +121,11 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 	if door_top >= 0 and block_at(pos + Vector3i.UP) != TerrainGenerator.AIR:
 		return {"ok": false, "error": "no_room"}
 	var old_id := block_at(pos)
+	if block_id == TerrainGenerator.AIR and digging != null and player_id != WORLD_ID and old_id != TerrainGenerator.AIR:
+		var need := int(digging.best_seconds(old_id, inv) * DIG_SLACK * 1000.0)
+		var now: int = clock.call()
+		if _last_break.has(player_id) and now - int(_last_break[player_id]) < need:
+			return {"ok": false, "error": "too_soon"}
 	var head := Vector3i.ZERO
 	if block_id == BlockLibrary.BED:  # a bed is two blocks: its head goes the way the player faces
 		head = pos + bed_direction(player_pos, pos)
@@ -117,6 +135,8 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 	var result := edit_log.request_edit(player_id, pos, block_id, player_pos)
 	if not result.ok:
 		return result
+	if block_id == TerrainGenerator.AIR and player_id != WORLD_ID:
+		_last_break[player_id] = clock.call()
 	if place_item != "":
 		inv.remove(place_item, 1)
 	_give_drops(inv, old_id, pos, int(result.delta.seq))
@@ -139,6 +159,12 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 			inv.add(place_item, 1)
 			return top
 		apply_delta(top.delta)
+		if pair != null:  # the other door of a pair swings the other way, both halves
+			for cell: Vector3i in [pair, pair + Vector3i.UP]:
+				if BlockLibrary.is_door(block_at(cell)):
+					var swap := edit_log.request_edit(player_id, cell, BlockLibrary.mirrored(block_at(cell)), null)
+					if swap.ok:
+						apply_delta(swap.delta)
 	if partner != null:  # the other half of a bed or door goes with it (one of them gives the item back)
 		var other_id := block_at(partner)
 		var gone := edit_log.request_edit(player_id, partner, TerrainGenerator.AIR, null)
@@ -176,6 +202,30 @@ func partner_of(cell: Vector3i) -> Variant:
 		var other := cell + (Vector3i.DOWN if BlockLibrary.is_door_top(id) else Vector3i.UP)
 		return other if BlockLibrary.is_door(block_at(other)) else null
 	return bed_partner(cell)
+
+
+## Which way a new door (`block_id`, closed lower half facing its way) at `pos` hinges: {id: the
+## door or its mirrored twin, flip: the cell of a door beside it that must swap its hinge, or null}.
+## Two doors side by side make a pair that opens outward from the middle; a lone door hinges on the
+## side that touches a solid block (a wall), or the usual side if neither or both do.
+func door_hinge_choice(pos: Vector3i, block_id: int) -> Dictionary:
+	var h := BlockLibrary.hinge_side(BlockLibrary.DIRS[BlockLibrary.way_of(block_id)])
+	var mirrored := BlockLibrary.mirrored(block_id)
+	if _pair_door(pos + h, block_id):  # its door on our usual hinge side: we hinge on the far side
+		var other := block_at(pos + h)
+		return {"id": mirrored, "flip": pos + h if BlockLibrary.door_hinge(other) != h else null}
+	if _pair_door(pos - h, block_id):  # we keep the usual side; it should hinge on its far side
+		var other := block_at(pos - h)
+		return {"id": block_id, "flip": pos - h if BlockLibrary.door_hinge(other) != -h else null}
+	if not is_solid(block_at(pos + h)) and is_solid(block_at(pos - h)):
+		return {"id": mirrored, "flip": null}
+	return {"id": block_id, "flip": null}
+
+
+## True if `cell` holds the lower half of a door facing the same way as door `block_id`.
+func _pair_door(cell: Vector3i, block_id: int) -> bool:
+	var id := block_at(cell)
+	return BlockLibrary.is_door(id) and not BlockLibrary.is_door_top(id) and BlockLibrary.way_of(id) == BlockLibrary.way_of(block_id)
 
 
 ## The local player opens or shuts the door or gate at `cell` (E). `eye`: their eye position, for

@@ -23,8 +23,8 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# Spike 3
 	BED_TOP, BED_SIDE, BED_HEAD_TOP, SUNRISE_LANTERN,
 	# Spike 4
-	LADDER, TORCH, DOOR_BOTTOM, DOOR_TOP }
-const TILE_COUNT := 41
+	LADDER, TORCH, DOOR_BOTTOM, DOOR_TOP, DOOR_BOTTOM_MIRRORED }
+const TILE_COUNT := 42
 
 static var _atlas: ImageTexture
 
@@ -102,6 +102,9 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_door(img, rng, false)
 		Tile.DOOR_TOP:
 			_door(img, rng, true)
+		Tile.DOOR_BOTTOM_MIRRORED:  # the handle on the other side, for doors hinged the other way
+			_door(img, rng, false)
+			img.flip_x()
 		Tile.CAT_BED_SIDE:
 			_wicker(img, rng)
 		Tile.CAT_BED_TOP:

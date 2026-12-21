@@ -146,6 +146,7 @@ func _start(p_seed: int) -> void:
 	building = BuildingController.new()
 	building.name = "BuildingController"
 	building.setup(world_seed, registry, inventory, terrain)
+	building.digging = Digging.load_file(registry)  # S4-3: breaking takes a moment; the host checks it
 	building.edit_applied.connect(func(d: Dictionary) -> void:
 		print("edit #%d (%d,%d,%d) -> %d, edit_count=%d" % [d.seq, d.x, d.y, d.z, d.id, building.edit_log.edit_count()]))
 	add_child(building)
@@ -299,6 +300,7 @@ func _setup_local_player() -> void:
 	var interactor := BlockInteractor.new()
 	interactor.name = "BlockInteractor"
 	interactor.setup(building, terrain, p.get_node("Head/Camera3D"), p, my_inventory)
+	interactor.digging = building.digging
 	p.add_child(interactor)
 	var hotbar := Hotbar.new()
 	hotbar.setup(interactor, my_inventory, registry)

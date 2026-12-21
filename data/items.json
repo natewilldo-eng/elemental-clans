@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "comment": "block_id links an item to a WorldEditLog block id (BlockLibrary draws ids 0-66; items of blocks that face a way name the first id of their run, and the host turns it to face the way the player looks). bonus_drop: breaking that block may also give another item. tool: an elemental tool (air or light), used with right click (ElementSync).",
+  "comment": "block_id links an item to a WorldEditLog block id (BlockLibrary draws ids 0-82; items of blocks that face a way name the first id of their run, and the host turns it to face the way the player looks). bonus_drop: breaking that block may also give another item. tool: an elemental tool (air or light), used with right click (ElementSync). dig: a pickaxe, axe or shovel: breaks its kind of block (data/digging.json) speed times faster; never wears out.",
   "items": {
     "grass_block":   {"name": "Grass Block",   "max_stack": 64, "block_id": 1, "bonus_drop": {"item": "clover", "chance": 0.15}},
     "dirt":          {"name": "Dirt",          "max_stack": 64, "block_id": 2},
@@ -45,6 +45,12 @@
     "clover":        {"name": "Clover",        "max_stack": 64},
     "breeze_fan":    {"name": "Breeze Fan",    "max_stack": 1, "tool": "air"},
     "dawn_lens":     {"name": "Dawn Lens",     "max_stack": 1, "tool": "light"},
+    "wood_pickaxe":  {"name": "Wooden Pickaxe", "max_stack": 1, "dig": {"kind": "pick", "speed": 2.5}},
+    "wood_axe":      {"name": "Wooden Axe",     "max_stack": 1, "dig": {"kind": "axe", "speed": 2.5}},
+    "wood_shovel":   {"name": "Wooden Shovel",  "max_stack": 1, "dig": {"kind": "shovel", "speed": 2.5}},
+    "stone_pickaxe": {"name": "Stone Pickaxe",  "max_stack": 1, "dig": {"kind": "pick", "speed": 4.0}},
+    "stone_axe":     {"name": "Stone Axe",      "max_stack": 1, "dig": {"kind": "axe", "speed": 4.0}},
+    "stone_shovel":  {"name": "Stone Shovel",   "max_stack": 1, "dig": {"kind": "shovel", "speed": 4.0}},
     "sprout_charm":  {"name": "Sprout Charm",  "max_stack": 64},
     "lamp_charm":    {"name": "Lamp Charm",    "max_stack": 64},
     "star_charm":    {"name": "Star Charm",    "max_stack": 64},

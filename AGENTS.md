@@ -58,6 +58,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/util/json_util.gd | Shared JSON helpers (lenient ints, silent parse) |
 | scripts/util/step_up.gd | Walking up onto low things (beds now, slabs and stairs later) for players and pets |
 | scripts/systems/building/block_library.gd | Every block's look and shape; runs of ids for blocks that face a way (stairs, ladders, doors, fences, gates) |
+| scripts/systems/building/digging.gd | How long breaking takes (data/digging.json) and how pickaxes, axes and shovels speed it up |
 | data/items.json, data/recipes.json | Item and recipe definitions (block_id links an item to a WorldEditLog block id) |
 | data/npcs/*.json | NPC personas, knowledge, and 24 fallback lines each |
 | data/verses/*.json | Memory stone verses (WEBBE, public domain): reference, exact text, level, blanks |

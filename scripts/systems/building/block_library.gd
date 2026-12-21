@@ -40,11 +40,18 @@ const DOOR := 51          # 51-54 the lower half, closed on the side towards DIR
 const DOOR_TOP := 55      # 55-58 its upper half
 const DOOR_OPEN := 59     # 59-62 lower half, open (swung onto the hinge side)
 const DOOR_OPEN_TOP := 63 # 63-66
+## S4-2: the same door hinged on the other side (the second of a pair of double doors, or one whose
+## wall is on that side). Same order: lower, upper, open lower, open upper.
+const DOOR_MIRRORED := 67          # 67-70
+const DOOR_MIRRORED_TOP := 71      # 71-74
+const DOOR_MIRRORED_OPEN := 75     # 75-78
+const DOOR_MIRRORED_OPEN_TOP := 79 # 79-82
 ## The four ways a block can face, in the order of each run of ids above.
 const DIRS: Array[Vector3i] = [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
 ## The first id of every run -> how many ids it has.
 const RUNS := {PLANK_STAIRS: 4, STONE_STAIRS: 4, LADDER: 4, FENCE: 2, GATE: 2, GATE_OPEN: 2, DOOR: 4,
-	DOOR_TOP: 4, DOOR_OPEN: 4, DOOR_OPEN_TOP: 4}
+	DOOR_TOP: 4, DOOR_OPEN: 4, DOOR_OPEN_TOP: 4, DOOR_MIRRORED: 4, DOOR_MIRRORED_TOP: 4,
+	DOOR_MIRRORED_OPEN: 4, DOOR_MIRRORED_OPEN_TOP: 4}
 ## How thick a door is.
 const DOOR_THICKNESS := 0.125
 ## How thick a ladder is.
@@ -96,6 +103,10 @@ const COLORS := {
 	55: Color(0.62, 0.45, 0.27), 56: Color(0.62, 0.45, 0.27), 57: Color(0.62, 0.45, 0.27), 58: Color(0.62, 0.45, 0.27),
 	59: Color(0.62, 0.45, 0.27), 60: Color(0.62, 0.45, 0.27), 61: Color(0.62, 0.45, 0.27), 62: Color(0.62, 0.45, 0.27),
 	63: Color(0.62, 0.45, 0.27), 64: Color(0.62, 0.45, 0.27), 65: Color(0.62, 0.45, 0.27), 66: Color(0.62, 0.45, 0.27),
+	67: Color(0.62, 0.45, 0.27), 68: Color(0.62, 0.45, 0.27), 69: Color(0.62, 0.45, 0.27), 70: Color(0.62, 0.45, 0.27),
+	71: Color(0.62, 0.45, 0.27), 72: Color(0.62, 0.45, 0.27), 73: Color(0.62, 0.45, 0.27), 74: Color(0.62, 0.45, 0.27),
+	75: Color(0.62, 0.45, 0.27), 76: Color(0.62, 0.45, 0.27), 77: Color(0.62, 0.45, 0.27), 78: Color(0.62, 0.45, 0.27),
+	79: Color(0.62, 0.45, 0.27), 80: Color(0.62, 0.45, 0.27), 81: Color(0.62, 0.45, 0.27), 82: Color(0.62, 0.45, 0.27),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -146,9 +157,9 @@ static func way_of(id: int) -> int:
 ## faces, open or shut, is the same item. -1: nothing (a door's upper half; the lower half gives it).
 static func item_block(id: int) -> int:
 	var start := run_start(id)
-	if start == DOOR_TOP or start == DOOR_OPEN_TOP:
+	if start in [DOOR_TOP, DOOR_OPEN_TOP, DOOR_MIRRORED_TOP, DOOR_MIRRORED_OPEN_TOP]:
 		return -1
-	if start == DOOR_OPEN:
+	if start in [DOOR_OPEN, DOOR_MIRRORED, DOOR_MIRRORED_OPEN]:
 		return DOOR
 	if start == GATE_OPEN:
 		return GATE
@@ -171,19 +182,19 @@ static func placed(block: int, dir: Vector3i) -> int:
 ## The upper half that goes with door half `id` (open or shut), or -1 if `id` is no door's lower half.
 static func door_top_for(id: int) -> int:
 	var start := run_start(id)
-	if start == DOOR or start == DOOR_OPEN:
+	if start in [DOOR, DOOR_OPEN, DOOR_MIRRORED, DOOR_MIRRORED_OPEN]:
 		return id + 4
 	return -1
 
 
 ## True for any half of any door, open or shut.
 static func is_door(id: int) -> bool:
-	return run_start(id) in [DOOR, DOOR_TOP, DOOR_OPEN, DOOR_OPEN_TOP]
+	return id >= DOOR and id <= DOOR_MIRRORED_OPEN_TOP + 3
 
 
 ## True for the upper half of a door.
 static func is_door_top(id: int) -> bool:
-	return run_start(id) in [DOOR_TOP, DOOR_OPEN_TOP]
+	return run_start(id) in [DOOR_TOP, DOOR_OPEN_TOP, DOOR_MIRRORED_TOP, DOOR_MIRRORED_OPEN_TOP]
 
 
 ## True for a gate, open or shut.
@@ -198,7 +209,7 @@ static func is_ladder(id: int) -> bool:
 
 ## True if `id` is an open door half or an open gate.
 static func is_open(id: int) -> bool:
-	return run_start(id) in [DOOR_OPEN, DOOR_OPEN_TOP, GATE_OPEN]
+	return run_start(id) in [DOOR_OPEN, DOOR_OPEN_TOP, DOOR_MIRRORED_OPEN, DOOR_MIRRORED_OPEN_TOP, GATE_OPEN]
 
 
 ## The same door half or gate, opened if shut and shut if open (facing the same way); -1 if `id`
@@ -211,6 +222,10 @@ static func toggled(id: int) -> int:
 		DOOR_TOP: return DOOR_OPEN_TOP + way
 		DOOR_OPEN: return DOOR + way
 		DOOR_OPEN_TOP: return DOOR_TOP + way
+		DOOR_MIRRORED: return DOOR_MIRRORED_OPEN + way
+		DOOR_MIRRORED_TOP: return DOOR_MIRRORED_OPEN_TOP + way
+		DOOR_MIRRORED_OPEN: return DOOR_MIRRORED + way
+		DOOR_MIRRORED_OPEN_TOP: return DOOR_MIRRORED_TOP + way
 		GATE: return GATE_OPEN + way
 		GATE_OPEN: return GATE + way
 	return -1
@@ -219,6 +234,28 @@ static func toggled(id: int) -> int:
 ## The side a door swings onto when it opens from the side towards `dir`: a quarter turn.
 static func hinge_side(dir: Vector3i) -> Vector3i:
 	return Vector3i(dir.z, 0, -dir.x)
+
+
+## True for any half of a door hinged the other way (DOOR_MIRRORED and its run).
+static func is_mirrored_door(id: int) -> bool:
+	return run_start(id) in [DOOR_MIRRORED, DOOR_MIRRORED_TOP, DOOR_MIRRORED_OPEN, DOOR_MIRRORED_OPEN_TOP]
+
+
+## The same door half hinged the other way (open or shut, facing the same way); `id` itself if it
+## is no door.
+static func mirrored(id: int) -> int:
+	if not is_door(id):
+		return id
+	return id + (-16 if is_mirrored_door(id) else 16)
+
+
+## The side door half `id` swings onto (where its hinge is): hinge_side, or the opposite for a
+## mirrored door. ZERO for anything else.
+static func door_hinge(id: int) -> Vector3i:
+	if not is_door(id):
+		return Vector3i.ZERO
+	var h := hinge_side(DIRS[way_of(id)])
+	return -h if is_mirrored_door(id) else h
 
 
 ## A slab of thickness `t` on the side of the cell towards `dir`, full height.
@@ -265,10 +302,10 @@ static func boxes(id: int) -> Array[AABB]:
 			for y in [0.15, 0.45, 0.75]:
 				out.append(_rail(1 - way, y, 0.0, 0.15))
 			out.append_array(_stiles(1 - way, 0.0))
-		DOOR, DOOR_TOP:
+		DOOR, DOOR_TOP, DOOR_MIRRORED, DOOR_MIRRORED_TOP:
 			out.append(edge_box(DIRS[way], DOOR_THICKNESS))
-		DOOR_OPEN, DOOR_OPEN_TOP:
-			out.append(edge_box(hinge_side(DIRS[way]), DOOR_THICKNESS))
+		DOOR_OPEN, DOOR_OPEN_TOP, DOOR_MIRRORED_OPEN, DOOR_MIRRORED_OPEN_TOP:
+			out.append(edge_box(door_hinge(id), DOOR_THICKNESS))
 	return out
 
 
@@ -620,7 +657,12 @@ static func tiles_for(id: int) -> Array[int]:
 			d[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.PLANKS
 			d[VoxelBlockyModel.SIDE_NEGATIVE_Y] = BlockTextures.Tile.PLANKS
 			return d
-		DOOR_TOP, DOOR_OPEN_TOP:
+		DOOR_MIRRORED, DOOR_MIRRORED_OPEN:
+			var d: Array[int] = all.call(BlockTextures.Tile.DOOR_BOTTOM_MIRRORED)
+			d[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.PLANKS
+			d[VoxelBlockyModel.SIDE_NEGATIVE_Y] = BlockTextures.Tile.PLANKS
+			return d
+		DOOR_TOP, DOOR_OPEN_TOP, DOOR_MIRRORED_TOP, DOOR_MIRRORED_OPEN_TOP:
 			var t: Array[int] = all.call(BlockTextures.Tile.DOOR_TOP)
 			t[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.PLANKS
 			t[VoxelBlockyModel.SIDE_NEGATIVE_Y] = BlockTextures.Tile.PLANKS

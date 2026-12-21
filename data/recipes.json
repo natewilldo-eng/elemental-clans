@@ -25,6 +25,12 @@
     {"id": "charcoal_pine",    "station": "workbench", "inputs": {"pine_log": 1},             "outputs": {"charcoal": 1}},
     {"id": "charcoal_elder",   "station": "workbench", "inputs": {"elder_log": 1},            "outputs": {"charcoal": 1}},
     {"id": "torch",            "station": "hand",      "inputs": {"stick": 1, "charcoal": 1}, "outputs": {"torch": 4}},
+    {"id": "wood_pickaxe",     "station": "workbench", "inputs": {"planks": 3, "stick": 2},   "outputs": {"wood_pickaxe": 1}},
+    {"id": "wood_axe",         "station": "workbench", "inputs": {"planks": 3, "stick": 2},   "outputs": {"wood_axe": 1}},
+    {"id": "wood_shovel",      "station": "workbench", "inputs": {"planks": 1, "stick": 2},   "outputs": {"wood_shovel": 1}},
+    {"id": "stone_pickaxe",    "station": "workbench", "inputs": {"stone": 3, "stick": 2},    "outputs": {"stone_pickaxe": 1}},
+    {"id": "stone_axe",        "station": "workbench", "inputs": {"stone": 3, "stick": 2},    "outputs": {"stone_axe": 1}},
+    {"id": "stone_shovel",     "station": "workbench", "inputs": {"stone": 1, "stick": 2},    "outputs": {"stone_shovel": 1}},
     {"id": "catnip",           "station": "hand",      "inputs": {"wildflower": 2},           "outputs": {"catnip": 1}},
     {"id": "breeze_fan",       "station": "workbench", "inputs": {"stick": 2, "leaves": 4},  "outputs": {"breeze_fan": 1}},
     {"id": "dawn_lens",        "station": "workbench", "inputs": {"glass": 2, "stick": 1, "wildflower": 1}, "outputs": {"dawn_lens": 1}}

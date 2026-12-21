@@ -33,7 +33,7 @@ func _eye(cell: Vector3i, dir: Vector3i) -> Vector3:
 
 func test_every_new_block_has_an_id_a_shape_and_a_model() -> void:
 	var ids := BlockLibrary.block_ids()
-	for id in range(BlockLibrary.PLANK_SLAB, BlockLibrary.DOOR_OPEN_TOP + 4):
+	for id in range(BlockLibrary.PLANK_SLAB, BlockLibrary.DOOR_MIRRORED_OPEN_TOP + 4):
 		assert_true(ids.has(id), "block %d can be placed" % id)
 		var parts := BlockLibrary.boxes(id)
 		assert_false(parts.is_empty(), "block %d has a shape" % id)
@@ -41,7 +41,7 @@ func test_every_new_block_has_an_id_a_shape_and_a_model() -> void:
 			assert_true(box.position.x >= 0.0 and box.position.y >= 0.0 and box.position.z >= 0.0
 				and box.end.x <= 1.0 and box.end.y <= 1.0 and box.end.z <= 1.0, "block %d stays in its cell" % id)
 	var library := BlockLibrary.build()
-	assert_eq(library.get_models().size(), BlockLibrary.DOOR_OPEN_TOP + 4, "one model per id, in order")
+	assert_eq(library.get_models().size(), BlockLibrary.DOOR_MIRRORED_OPEN_TOP + 4, "one model per id, in order")
 
 
 func test_runs_break_back_into_one_item_and_open_and_shut() -> void:
@@ -164,6 +164,51 @@ func test_doors_and_gates_open_and_shut_both_halves() -> void:
 	assert_true(c.request_toggle(gate).get("pending", false))
 	assert_eq(sent, [gate])
 	assert_eq(c.block_at(gate), BlockLibrary.GATE_OPEN, "unchanged until the host answers")
+	c.free()
+
+
+func test_double_doors_open_outward_and_a_lone_door_hinges_by_its_wall() -> void:
+	var c := _controller({"door": 6})
+	var north := Vector3i(0, 0, -1)
+	var h := BlockLibrary.hinge_side(north)  # the usual hinge side for a door placed looking north
+	var a := Vector3i(40, 120, 40)  # up in the open air: no ground or walls about
+	assert_true(c.host_edit(1, a, BlockLibrary.DOOR, _eye(a, north), c.inventory).ok)
+	assert_eq(BlockLibrary.door_hinge(c.block_at(a)), h, "a lone door with nothing beside it: the usual side")
+	# A second door on its hinge side: the pair must hinge on their outer sides.
+	var b := a + h
+	assert_true(c.host_edit(1, b, BlockLibrary.DOOR, _eye(b, north), c.inventory).ok)
+	assert_eq(BlockLibrary.door_hinge(c.block_at(b)), h, "the new door hinges away from the first")
+	assert_eq(BlockLibrary.door_hinge(c.block_at(a)), -h, "and the first now hinges away from it")
+	assert_eq(BlockLibrary.door_hinge(c.block_at(a + Vector3i.UP)), -h, "both halves of it")
+	assert_true(BlockLibrary.is_mirrored_door(c.block_at(a)))
+	# Opened, each swings onto its outer side, so the middle is clear.
+	assert_true(c.host_toggle(1, a, null).ok)
+	assert_true(c.host_toggle(1, b, null).ok)
+	assert_eq(c.block_at(a), BlockLibrary.mirrored(BlockLibrary.DOOR_OPEN + 3))
+	assert_eq(c.block_at(b + Vector3i.UP), BlockLibrary.DOOR_OPEN_TOP + 3)
+	var box_a: AABB = BlockLibrary.boxes(c.block_at(a))[0]
+	var box_b: AABB = BlockLibrary.boxes(c.block_at(b))[0]
+	assert_true(box_a.size.z == 1.0 and box_b.size.z == 1.0, "open: along the way through")
+	assert_true((box_a.position.x == 0.0) != (box_b.position.x == 0.0), "on opposite outer edges")
+	# The other way round: the second door goes on the far side of the first.
+	var d := Vector3i(60, 120, 40)
+	assert_true(c.host_edit(1, d, BlockLibrary.DOOR, _eye(d, north), c.inventory).ok)
+	assert_true(c.host_edit(1, d - h, BlockLibrary.DOOR, _eye(d - h, north), c.inventory).ok)
+	assert_eq(BlockLibrary.door_hinge(c.block_at(d)), h, "the first keeps its outer side")
+	assert_eq(BlockLibrary.door_hinge(c.block_at(d - h)), -h, "the second takes its own outer side")
+	# A lone door beside a wall on the far side hinges on the wall.
+	var w := Vector3i(80, 120, 40)
+	c.world_edit(w - h, BlockLibrary.PLANKS)
+	assert_true(c.host_edit(1, w, BlockLibrary.DOOR, _eye(w, north), c.inventory).ok)
+	assert_eq(BlockLibrary.door_hinge(c.block_at(w)), -h, "hinged on the wall side")
+	# Mirrored doors still break back into one door.
+	var before := c.inventory.count("door")
+	assert_true(c.host_edit(1, w + Vector3i.UP, TerrainGenerator.AIR, null, c.inventory).ok)
+	assert_eq(c.block_at(w), TerrainGenerator.AIR)
+	assert_eq(c.inventory.count("door"), before + 1)
+	for i in 16:
+		assert_eq(BlockLibrary.mirrored(BlockLibrary.mirrored(BlockLibrary.DOOR + i)), BlockLibrary.DOOR + i)
+	assert_eq(BlockLibrary.mirrored(BlockLibrary.PLANKS), BlockLibrary.PLANKS)
 	c.free()
 
 

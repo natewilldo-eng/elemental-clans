@@ -1,7 +1,8 @@
 class_name BlockInteractor
 extends Node3D
 ## Player-side block input: aims at the block under the crosshair (reach REACH blocks), outlines it,
-## breaks it with left click and places the block in the selected hotbar slot (the inventory's first
+## breaks it by holding left click (S4-3: for as long as Digging says, cracks spreading over it; with no
+## Digging set, one click) and places the block in the selected hotbar slot (the inventory's first
 ## Inventory.HOTBAR_SIZE slots) with right click. Right click on a workbench opens crafting instead, and right click holding an
 ## elemental tool uses it (tool_used).
 ## Keys 1-9 pick the hotbar slot, and the mouse wheel steps through the slots (wrapping round).
@@ -21,6 +22,8 @@ const REACH := 6.0
 ## The player's collision capsule, from player.tscn (feet at the body origin).
 const BODY_RADIUS := 0.35
 const BODY_HEIGHT := 1.75
+## S4-3: after a break, the next one waits at least this long (plants break at once, not one a frame).
+const MIN_BREAK_GAP := 0.2
 
 var controller: BuildingController
 var camera: Camera3D
@@ -33,6 +36,15 @@ var has_target := false
 var target := Vector3i.ZERO
 var place_cell := Vector3i.ZERO
 
+## S4-3: how long blocks take to break (null: one click breaks, as before).
+var digging: Digging
+## True while the left button is held to break.
+var breaking := false
+## The cell being broken and how far along it is (seconds held).
+var dig_cell := Vector3i(0, -10000, 0)
+var dig_held := 0.0
+var _since_break := 1.0
+var _cracks: DigCracks
 var _voxel_tool: VoxelTool
 var _outline: MeshInstance3D
 
@@ -66,6 +78,8 @@ func _ready() -> void:
 	_outline.top_level = true
 	_outline.visible = false
 	add_child(_outline)
+	_cracks = DigCracks.new()
+	add_child(_cracks)
 
 
 func _process(_delta: float) -> void:
@@ -76,6 +90,7 @@ func _process(_delta: float) -> void:
 		place_cell = hit.previous_position
 		_outline.global_position = Vector3(target) + Vector3(0.5, 0.5, 0.5)
 	_outline.visible = has_target
+	dig_step(_delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -97,7 +112,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and has_target:
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			controller.request_edit(target, TerrainGenerator.AIR, camera.global_position)
+			if digging == null:
+				controller.request_edit(target, TerrainGenerator.AIR, camera.global_position)
+			else:
+				breaking = true  # dig_step does the rest while the button stays down
 			get_viewport().set_input_as_handled()
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			var id: int = _voxel_tool.get_voxel(target)
@@ -110,6 +128,37 @@ func _unhandled_input(event: InputEvent) -> void:
 			else:
 				place_selected()
 			get_viewport().set_input_as_handled()
+
+
+## S4-3: one frame of holding to break. While `breaking` and the button is down, the time on the
+## block under the crosshair adds up (starting again on a new block); once it reaches
+## Digging.seconds_for, the break is asked for. Letting go or looking away stops it.
+func dig_step(delta: float) -> void:
+	_since_break += delta
+	if breaking and not (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED):
+		breaking = false
+	if not breaking or not has_target or digging == null:
+		_stop_digging()
+		return
+	if target != dig_cell:
+		dig_cell = target
+		dig_held = 0.0
+	var need := digging.seconds_for(_voxel_tool.get_voxel(target), selected_item())
+	dig_held += delta
+	if dig_held >= need and _since_break >= MIN_BREAK_GAP:
+		controller.request_edit(target, TerrainGenerator.AIR, camera.global_position)
+		_since_break = 0.0
+		dig_held = 0.0
+		_cracks.show_progress(target, 0.0)
+		return
+	_cracks.show_progress(target, dig_held / need if need > 0.0 else 0.0)
+
+
+func _stop_digging() -> void:
+	dig_held = 0.0
+	dig_cell = Vector3i(0, -10000, 0)
+	if _cracks != null:
+		_cracks.show_progress(Vector3i.ZERO, 0.0)
 
 
 ## Selects hotbar slot `index` (0-based).

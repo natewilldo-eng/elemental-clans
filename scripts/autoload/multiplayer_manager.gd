@@ -34,7 +34,9 @@ extends Node
 ## 19: sleepers carries the rest before morning (S3-17); players sync `sleeping` (lying down).
 ## 20: building blocks (S4-2: blocks 30-66: slabs, stairs, ladders, torches, fences, gates, doors) and
 ## req_toggle (open or shut a door or gate).
-const PROTOCOL_VERSION := 20
+## 21: doors hinged the other way (blocks 67-82, pairs open outward) and timed breaking (S4-3: the
+## host refuses breaks that come too soon, "too_soon"; pickaxes, axes and shovels).
+const PROTOCOL_VERSION := 21
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.
