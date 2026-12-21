@@ -238,8 +238,8 @@ fall threshold, hearts, respawn and Peaceful.
 - **Graphics target:** is this laptop the slowest PC the family will play on?
 
 ## Deliberately not in this spike
-The Coastal Reaches, Ruinwood and Lightspire biomes, the jeep and the plane (Spike 5), flowing or
-spreading water, buckets, boats, weather, Earth and Water tools (unless chosen above), caves, more NPCs or quests, online
+The Coastal Reaches, Ruinwood and Lightspire biomes, the jeep and the plane (Spike 5), draining water,
+buckets, boats, weather, Earth and Water tools (unless chosen above), caves, more NPCs or quests, online
 play.
 
 ## Proposed for Spike 5 (not planned yet)
@@ -270,5 +270,6 @@ Ideas to come back to after the world, vehicles and biomes are in. Some grow out
   to what it hits (wood chips from a tree, dust from dirt, sparks from stone).
 - **Camera views.** First person as today, plus one or two views from behind or beside your
   character (comfort view still applies).
-- **Flowing water.** Water that runs and spreads when the world is changed; the host runs the flow
-  and sends it as edits; terrain water stays still until disturbed.
+- **Flowing water.** Done at the end of Spike 4 (WaterFlow): water that runs and spreads when the
+  world is changed; the host runs the flow and sends it as edits; terrain water stays still until
+  disturbed. Still to come: draining (water never runs back out) and buckets.

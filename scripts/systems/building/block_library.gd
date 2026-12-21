@@ -48,6 +48,9 @@ const DOOR_MIRRORED_OPEN := 75     # 75-78
 const DOOR_MIRRORED_OPEN_TOP := 79 # 79-82
 ## S4-5: a kiln (a crafting station, like the workbench): glass from sand, charcoal from logs.
 const KILN := 84
+## Flowing water: water that has run into a place in the world (WaterFlow), placed by the host only.
+## Looks and swims like still water; unlike it, it is saved as an edit.
+const FLOWING_WATER := 91
 ## The four ways a block can face, in the order of each run of ids above.
 const DIRS: Array[Vector3i] = [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
 ## The first id of every run -> how many ids it has.
@@ -117,6 +120,7 @@ const COLORS := {
 	TerrainGenerator.PATH: Color(0.6, 0.47, 0.32),
 	TerrainGenerator.ROAD: Color(0.58, 0.56, 0.52),
 	TerrainGenerator.SILVER_LEAVES: Color(0.7, 0.78, 0.74),
+	FLOWING_WATER: Color(0.24, 0.48, 0.66),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -409,9 +413,10 @@ static func walk_through(id: int) -> bool:
 	return id == TerrainGenerator.AIR or id in PLANTS or id == TORCH or is_water(id)
 
 
-## True for water you can swim in: still water and falling water (a waterfall, S4-8).
+## True for water you can swim in: still water, falling water (a waterfall, S4-8) and water that has
+## run somewhere (FLOWING_WATER).
 static func is_water(id: int) -> bool:
-	return id == TerrainGenerator.WATER or id == TerrainGenerator.WATERFALL
+	return id == TerrainGenerator.WATER or id == TerrainGenerator.WATERFALL or id == FLOWING_WATER
 
 
 ## A plant: two crossed quads showing atlas row `tile`. No physical collision (players walk through),
@@ -710,7 +715,7 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.PINE_SAPLING)
 		ELDER_SAPLING:
 			return all.call(BlockTextures.Tile.ELDER_SAPLING)
-	if id == TerrainGenerator.WATER:
+	if id == TerrainGenerator.WATER or id == FLOWING_WATER:
 		return all.call(BlockTextures.Tile.WATER)
 	if id == TerrainGenerator.WATERFALL:
 		return all.call(BlockTextures.Tile.WATERFALL)

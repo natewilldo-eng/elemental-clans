@@ -51,6 +51,8 @@ var mist_banks: MistBanks
 var mist_watch: MistWatch
 var shadows: ShadowSync
 var shadow_view: ShadowView
+## HOST: flowing water.
+var water_flow: WaterFlow
 var elements: ElementSync
 var sleep: SleepSync
 ## Host of an online game only: saves the world (WorldSaver).
@@ -224,6 +226,11 @@ func _start(p_seed: int) -> void:
 		if not save.is_empty():
 			grower.load_timers(WorldSaver.saplings_from(save.envelope))  # and keep their progress
 		add_child(grower)
+		# Flowing water: water runs into places dug or opened next to it (as ordinary world edits).
+		water_flow = WaterFlow.new()
+		water_flow.name = "WaterFlow"
+		water_flow.setup(building)
+		add_child(water_flow)
 
 	day_night = DayNight.new()
 	day_night.name = "DayNight"  # same path on every peer: its RPCs depend on it
@@ -284,6 +291,7 @@ func _start(p_seed: int) -> void:
 	console.add_command("mist", _debug_mist)
 	console.add_command("shadow", _debug_shadow)
 	console.add_command("shadows", _debug_shadows)
+	console.add_command("flow", _debug_flow)
 	console.add_command("graphics", func(args: PackedStringArray) -> String:
 		if args.is_empty():
 			return Strings.t("debug.graphics", {"level": Strings.t(GraphicsQuality.LABELS[GraphicsQuality.current()])})
@@ -932,6 +940,13 @@ func _debug_shadow(_args: PackedStringArray) -> String:
 	var at := local_player.global_position + ahead.normalized() * 8.0 + Vector3(0, 1.3, 0)
 	shadows.spawn(at)
 	return Strings.t("debug.shadow")
+
+
+## `/flow` (host): what the flowing water is doing.
+func _debug_flow(_args: PackedStringArray) -> String:
+	if water_flow == null:
+		return Strings.t("debug.flow.host_only")
+	return Strings.t("debug.flow", {"made": water_flow.made, "waiting": water_flow.queue.size(), "budget": water_flow.budget})
 
 
 ## `/shadows`: how many gloomwisps are about.

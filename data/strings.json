@@ -271,6 +271,8 @@
     "debug.shadow": "A gloomwisp drifts out of the dark ahead of you. Swing at it to drive it off.",
     "debug.shadow.usage": "Usage: /shadow (host, debug builds)",
     "debug.shadows": "Gloomwisps about: {count}.",
+    "debug.flow": "Flowing water: {made} blocks so far; {waiting} places to look at; {budget} more this run.",
+    "debug.flow.host_only": "Only the host runs the water.",
     "shadow.gloomwisp": "gloomwisp",
     "debug.graphics.usage": "Use: /graphics low, medium or high",
     "debug.lights.none": "Lights start with the terrain.",
