@@ -35,6 +35,7 @@
     "birch_leaves":  [0.25, ""],
     "pine_needles":  [0.25, ""],
     "elder_leaves":  [0.25, ""],
+    "silver_leaves": [0.25, ""],
     "lantern":       [0.3, ""],
     "sunrise_lantern": [0.3, ""],
     "torch":         [0.0, ""],

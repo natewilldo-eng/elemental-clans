@@ -116,6 +116,7 @@ const COLORS := {
 	TerrainGenerator.WATERFALL: Color(0.55, 0.72, 0.85),
 	TerrainGenerator.PATH: Color(0.6, 0.47, 0.32),
 	TerrainGenerator.ROAD: Color(0.58, 0.56, 0.52),
+	TerrainGenerator.SILVER_LEAVES: Color(0.7, 0.78, 0.74),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -684,6 +685,8 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.PINE_NEEDLES)
 		TerrainGenerator.ELDER_LEAVES:
 			return all.call(BlockTextures.Tile.ELDER_LEAVES)
+		TerrainGenerator.SILVER_LEAVES:
+			return all.call(BlockTextures.Tile.SILVER_LEAVES)
 		TerrainGenerator.MOSS:
 			var m: Array[int] = all.call(BlockTextures.Tile.MOSS_SIDE)
 			m[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.MOSS_TOP

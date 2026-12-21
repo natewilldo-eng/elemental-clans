@@ -17,6 +17,7 @@
     "skystone":      {"name": "Skystone",      "max_stack": 64, "block_id": 86},
     "packed_dirt":   {"name": "Packed Dirt",   "max_stack": 64, "block_id": 88},
     "worn_stone":    {"name": "Worn Stone",    "max_stack": 64, "block_id": 89},
+    "silver_leaves": {"name": "Silver Leaves", "max_stack": 64, "block_id": 90},
     "sapling":       {"name": "Sapling",       "max_stack": 64, "block_id": 11},
     "stone_bricks":  {"name": "Stone Bricks",  "max_stack": 64, "block_id": 12},
     "lantern":       {"name": "Lantern",       "max_stack": 16, "block_id": 13},

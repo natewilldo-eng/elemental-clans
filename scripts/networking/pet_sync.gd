@@ -583,11 +583,12 @@ func _win_over(p: Pet, sender: int, item: String) -> String:
 	if item != "" and not (item in p.species.treats or item == "stick"):
 		return "no_item"
 	if method == "return" and item == "":
-		var before := trust.amount(p.wild_key, _trust_id(sender), method, p.species.taming_needs)
+		var needed := taming_needs(p)
+		var before := trust.amount(p.wild_key, _trust_id(sender), method, needed)
 		var days := trust.add_visit(p.wild_key, _trust_id(sender), day_now.call() if day_now.is_valid() else 0)
-		if days >= p.species.taming_needs:
+		if days >= needed:
 			return _tame(p, sender)
-		var again := is_equal_approx(before, trust.amount(p.wild_key, _trust_id(sender), method, p.species.taming_needs))
+		var again := is_equal_approx(before, trust.amount(p.wild_key, _trust_id(sender), method, needed))
 		_event_to(sender, p, "visit_again" if again else "visit")
 		return "visit"
 	_event_to(sender, p, "shy" if method == "food" else "hint_" + method)
@@ -677,7 +678,7 @@ func handle_calm(sender: int, now: float = -1.0) -> int:
 			continue
 		if body.global_position.distance_to(p.body.global_position) > PATIENCE_RANGE:
 			continue
-		var needed := p.species.taming_needs
+		var needed := taming_needs(p)
 		var before := trust.amount(p.wild_key, _trust_id(sender), "patience", needed)
 		trust.add_calm(p.wild_key, _trust_id(sender), dt)
 		var after := trust.amount(p.wild_key, _trust_id(sender), "patience", needed)
@@ -807,6 +808,14 @@ func _owns(peer: int, p: Pet) -> bool:
 	return p.owner_name != "" and p.owner_name == _player_name(peer)
 
 
+## HOST. How much winning wild creature `p` over takes (PetSpecies.taming_needs): a little less in an
+## enchanted grove (S4-10, Glades.eased_needs).
+func taming_needs(p: Pet) -> float:
+	if p.body != null and Glades.inside(world_seed, p.body.global_position):
+		return Glades.eased_needs(p.species.taming_method, p.species.taming_needs)
+	return p.species.taming_needs
+
+
 ## HOST. A game of fetch ended: a good one (`good`) counts towards taming it.
 func _on_fetch_done(p: Pet, good: bool) -> void:
 	var peer := p.fetch_peer
@@ -814,7 +823,7 @@ func _on_fetch_done(p: Pet, good: bool) -> void:
 	if not good or not p.wild or peer == 0 or player_for.is_valid() and player_for.call(peer) == null:
 		return
 	var games := trust.add_game(p.wild_key, _trust_id(peer))
-	if games >= p.species.taming_needs:
+	if games >= taming_needs(p):
 		_tame(p, peer)
 	else:
 		_event_to(peer, p, "fetch_good")

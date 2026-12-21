@@ -5,6 +5,8 @@ extends RefCounted
 ## squares; each has a stone with chance CHANCE, on open ground, away from the spawn and from
 ## structures, within FIELD_RADIUS of the origin.
 ##
+## From terrain version 5 each enchanted grove (Glades) has a stone at its middle too.
+##
 ## Verses are dealt out in turn along the stones (row by row, from a place chosen by the seed), so
 ## each verse turns up at several stones, spread across the field, and players meet it again.
 
@@ -50,6 +52,11 @@ static func stones(world_seed: int, verse_count: int) -> Array:
 				continue  # a tree, a flower or a rock is in the way
 			out.append({"key": "s%d_%d" % [rx, rz], "cell": Vector3i(x, y, z),
 				"verse_index": (out.size() + shift) % verse_count})
+	# v5: a stone at the middle of each enchanted grove (S4-10), after the others (so theirs stay the same).
+	for g: Dictionary in Glades.glades(world_seed):
+		var c: Vector2i = g.center
+		out.append({"key": "glade_" + String(g.key), "cell": Vector3i(c.x, TerrainGenerator.height_at(world_seed, c.x, c.y) + 1, c.y),
+			"verse_index": (out.size() + shift) % verse_count})
 	_mutex.lock()
 	_cache[cache_key] = out
 	_mutex.unlock()

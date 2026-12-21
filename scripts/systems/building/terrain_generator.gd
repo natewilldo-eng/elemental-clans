@@ -63,6 +63,8 @@ const WATERFALL := 87
 ## Paths (S4-9): packed dirt, and the worn stone of the old road.
 const PATH := 88
 const ROAD := 89
+## Enchanted groves (S4-10): the silver-leaved trees ringing each glade.
+const SILVER_LEAVES := 90
 ## Highlands (S4-7): snow on the peaks and the rare skystone in cliff faces.
 const SNOW := 85
 const SKYSTONE := 86
@@ -131,6 +133,7 @@ const TREE_BLOCKS := {
 	"birch": [BIRCH_LOG, BIRCH_LEAVES],
 	"pine": [PINE_LOG, PINE_NEEDLES],
 	"elder": [ELDER_LOG, ELDER_LEAVES],
+	"silver": [BIRCH_LOG, SILVER_LEAVES],  # v5: the ring around an enchanted grove (Glades)
 }
 
 # --- Version 4: biomes and trees ---
@@ -559,6 +562,17 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 			trees.append(t)
 			top = maxi(top, tree_top(t))
 	var plant := _plant_v4(world_seed, x, z, w, ground)
+	var glade := Glades.at(world_seed, x, z, 3.0) if version >= 5 and route.is_empty() and falls.is_empty() else {}
+	if not glade.is_empty():  # v5: an enchanted grove: its silver trees, and a clearing of flowers
+		for t: Dictionary in glade.trees:
+			if tree_covers(t, x, z):
+				trees.append(t)
+				top = maxi(top, tree_top(t))
+		var from_middle := Vector2(x, z).distance_to(Vector2(glade.center))
+		if from_middle <= Glades.CLEARING:
+			if ground == MOSS:
+				ground = GRASS
+			plant = AIR if from_middle < 1.5 or _unit(_hash(world_seed ^ 0x7a1e5eed, x, z)) >= 0.55 else FLOWER
 	if plant != AIR:
 		top = maxi(top, h + 1)
 	if not falls.is_empty():
@@ -649,6 +663,8 @@ static func _tree_in_cell_v4(world_seed: int, cx: int, cz: int) -> Dictionary:
 		return {}  # v5: none in a waterfall's channel, cliff or basin
 	if _near_route(world_seed, tx, tz, 2):
 		return {}  # v5: none on a path or the old road
+	if version >= 5 and not Glades.at(world_seed, tx, tz, Glades.CLEAR_OF_TREES - Glades.RING + radius).is_empty():
+		return {}  # v5: an enchanted grove's ring stands alone
 	if StructurePlacer.near(world_seed, tx, tz, StructurePlacer.TREE_MARGIN + radius - 2):
 		return {}
 	return {"x": tx, "z": tz, "base": height_at(world_seed, tx, tz) + 1, "height": height, "kind": kind, "radius": radius}
@@ -674,6 +690,8 @@ static func giant_in_cell(world_seed: int, gx: int, gz: int) -> Dictionary:
 			return {}
 	if _near_route(world_seed, tx, tz, 3):
 		return {}  # v5: not on a path
+	if version >= 5 and not Glades.at(world_seed, tx, tz, Glades.CLEAR_OF_TREES - Glades.RING + radius).is_empty():
+		return {}  # v5: an enchanted grove's ring stands alone
 	var height := 9 + int(_unit(_hash(world_seed ^ 0x7f4a7c15, gx, gz)) * 5.0)
 	return {"x": tx, "z": tz, "base": base, "height": height, "kind": "elder", "radius": radius, "giant": true}
 

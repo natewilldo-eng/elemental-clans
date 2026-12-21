@@ -226,7 +226,7 @@ func test_stones_stand_in_the_open_and_each_verse_is_met_again() -> void:
 		for s: Dictionary in stones:
 			var c: Vector3i = s.cell
 			var d := Vector2(c.x, c.z).length()
-			assert_true(d >= StonePlacer.SPAWN_CLEAR and d <= StonePlacer.FIELD_RADIUS)
+			assert_true(d >= StonePlacer.SPAWN_CLEAR and (d <= StonePlacer.FIELD_RADIUS or String(s.key).begins_with("glade_")), "(every enchanted grove has one, however far)")
 			assert_false(StructurePlacer.near(world_seed, c.x, c.z, StonePlacer.STRUCTURE_MARGIN))
 			assert_eq(TerrainGenerator.block_at(world_seed, c.x, c.y, c.z), TerrainGenerator.AIR, "on open ground")
 			assert_true(TerrainGenerator.block_at(world_seed, c.x, c.y - 1, c.z) in BlockLibrary.SOIL)

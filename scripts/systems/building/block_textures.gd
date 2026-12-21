@@ -33,8 +33,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# Spike 4: waterfalls
 	WATERFALL,
 	# Spike 4: paths and the old road
-	PATH_TOP, ROAD }
-const TILE_COUNT := 51
+	PATH_TOP, ROAD,
+	# Spike 4: enchanted groves
+	SILVER_LEAVES }
+const TILE_COUNT := 52
 
 static var _atlas: ImageTexture
 
@@ -131,6 +133,9 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_packed_dirt(img, rng)
 		Tile.ROAD:
 			_worn_stone(img, rng)
+		Tile.SILVER_LEAVES:
+			_leaves_of(img, rng, Color(0.7, 0.78, 0.74))
+			_glints(img, rng)
 		Tile.DOOR_BOTTOM_MIRRORED:  # the handle on the other side, for doors hinged the other way
 			_door(img, rng, false)
 			img.flip_x()
@@ -955,3 +960,12 @@ static func _worn_stone(img: Image, rng: RandomNumberGenerator) -> void:
 				if rng.randf() < 0.3:
 					c = Color(0.32, 0.45, 0.24)  # moss in the cracks
 			img.set_pixel(x, y, c)
+
+
+## A few pale glints on silver leaves (where the light catches them).
+static func _glints(img: Image, rng: RandomNumberGenerator) -> void:
+	for i in range(10):
+		var x := rng.randi_range(0, TILE - 1)
+		var y := rng.randi_range(0, TILE - 1)
+		if img.get_pixel(x, y).a > 0.5:
+			img.set_pixel(x, y, Color(0.93, 0.96, 0.92))
