@@ -27,6 +27,8 @@ var grove_amount := 0.0
 ## TerrainGenerator.highland_weight). The look fades towards the crisp Highlands look by it.
 var highland_weight: Callable
 var highland_amount := 0.0
+## S4-15: how much the camera is inside the dark mist (0..1), set by MistBanks: darker, thicker fog.
+var dark_mist_amount := 0.0
 var _highland_target := 0.0
 
 var _env: Environment
@@ -125,6 +127,18 @@ static func with_grove(look: Dictionary, grove: Dictionary, amount: float) -> Di
 	return out
 
 
+## The look with the dark mist (S4-15) blended in by `amount`: close, dark fog and dimmer light.
+static func with_dark_mist(look: Dictionary, amount: float) -> Dictionary:
+	if amount <= 0.0:
+		return look
+	var a := clampf(amount, 0.0, 1.0)
+	var out := look.duplicate()
+	out.fog_color = (look.fog_color as Color).lerp(Color(0.035, 0.03, 0.055), a * 0.9)
+	out.fog_density = lerpf(float(look.fog_density), maxf(float(look.fog_density), 0.07), a)
+	out.ambient = float(look.ambient) * (1.0 - 0.35 * a)
+	return out
+
+
 ## The look at hour `h`, with the morning mist (open ground only), the Highlands and the grove
 ## blended in by how much the player stands in each.
 static func look_at(c: DayClock, h: float, grove: float, highland: float) -> Dictionary:
@@ -177,6 +191,7 @@ static func with_highlands(look: Dictionary, hl: Dictionary, amount: float) -> D
 func apply() -> void:
 	PetBody.night = PetBody.night_from_hour(clock.hour)  # night-glowing creatures shine with it
 	var look := look_at(clock, clock.hour, grove_amount, highland_amount)
+	look = with_dark_mist(look, dark_mist_amount)
 	var to_sun := DayClock.sun_direction(clock.hour)
 	if _sun != null:
 		_sun.light_color = look.sun_color

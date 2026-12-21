@@ -267,6 +267,7 @@
     "debug.hearts.peaceful": "This world is Peaceful: nothing takes hearts.",
     "debug.hurt": "Took {points} half hearts.",
     "debug.hurt.usage": "Usage: /hurt N (host, debug builds)",
+    "debug.mist": "Dark mist here: {here}% (bank {bank}%, night {night}%, far out {far}%).",
     "debug.graphics.usage": "Use: /graphics low, medium or high",
     "debug.lights.none": "Lights start with the terrain.",
     "debug.landmarks.line": "{name} ({id}) is around {x}, {z}: {distance} blocks {direction} of you.",

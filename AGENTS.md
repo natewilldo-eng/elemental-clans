@@ -70,6 +70,9 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/health/hearts.gd | S4-15: hearts rules: which falls cost what, refilling, the daze |
 | scripts/networking/health_sync.gd | S4-15: host keeps every player's hearts, the daze and waking at their bed (saved as `health`, with Peaceful) |
 | scripts/ui/hearts_bar.gd | S4-15: hearts over the hotbar, the hit flash (comfort: soft vignette), the daze fade |
+| scripts/systems/dangers/dark_mist.gd | S4-15: where and when the dark mist gathers (seed, hour, light blocks), how it slows you; never sent |
+| scripts/networking/mist_watch.gd | S4-15: host wears hearts down for players standing in the mist (not in Peaceful) |
+| scripts/world/mist_banks.gd | S4-15: the mist banks you see, the closer fog inside it, slowing the local player |
 | scripts/systems/inventory/{item_registry,inventory,crafter}.gd | Items, host-authoritative inventory, atomic data-driven crafting |
 | scripts/util/json_util.gd | Shared JSON helpers (lenient ints, silent parse) |
 | scripts/util/step_up.gd | Walking up onto low things (beds now, slabs and stairs later) for players and pets |

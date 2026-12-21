@@ -45,6 +45,10 @@ var compass_bar: CompassBar
 ## S4-15: hearts (host decides), and the hearts on screen.
 var health: HealthSync
 var hearts_bar: HeartsBar
+## S4-15: the dark mist: its rules, the banks you see, and (host) what standing in it costs.
+var dark_mist: DarkMist
+var mist_banks: MistBanks
+var mist_watch: MistWatch
 var elements: ElementSync
 var sleep: SleepSync
 ## Host of an online game only: saves the world (WorldSaver).
@@ -257,6 +261,7 @@ func _start(p_seed: int) -> void:
 		fx.hour = func() -> float: return day_night.clock.hour
 		add_child(fx)
 	add_child(day_night)
+	_setup_mist()
 	sleep.setup(building, day_night, 1 if edit_sync.is_host else 0)
 	npc_sync.setup(world_seed, day_night, make_dialogue() if edit_sync.is_host else null, 1 if edit_sync.is_host else 0)
 
@@ -274,6 +279,7 @@ func _start(p_seed: int) -> void:
 	console.add_command("found", _debug_found)
 	console.add_command("hearts", _debug_hearts)
 	console.add_command("hurt", _debug_hurt)
+	console.add_command("mist", _debug_mist)
 	console.add_command("graphics", func(args: PackedStringArray) -> String:
 		if args.is_empty():
 			return Strings.t("debug.graphics", {"level": Strings.t(GraphicsQuality.LABELS[GraphicsQuality.current()])})
@@ -334,6 +340,36 @@ func _start(p_seed: int) -> void:
 
 ## S4-13: sets the graphics quality (GraphicsQuality.LOW, MEDIUM or HIGH) on everything it reaches:
 ## shadows, the sky, water, lantern lights and (once the local player is in) the view distance.
+## S4-15: the dark mist. Every peer draws it and slows its own player in it; the host wears hearts down.
+func _setup_mist() -> void:
+	dark_mist = DarkMist.new(world_seed)
+	var chooser: LightChooser = block_lights.chooser if block_lights != null else null
+	var ranges: Dictionary = block_lights.ranges() if block_lights != null else {}
+	mist_banks = MistBanks.new()
+	mist_banks.name = "MistBanks"
+	mist_banks.setup(world_seed, dark_mist, day_night, health)
+	mist_banks.lights = chooser
+	mist_banks.ranges = ranges
+	mist_banks.camera = func() -> Camera3D: return get_viewport().get_camera_3d()
+	mist_banks.player = func() -> PlayerController: return local_player as PlayerController
+	add_child(mist_banks)
+	if edit_sync.is_host:
+		mist_watch = MistWatch.new()
+		mist_watch.name = "MistWatch"
+		mist_watch.mist = dark_mist
+		mist_watch.health = health
+		mist_watch.lights = chooser
+		mist_watch.ranges = ranges
+		mist_watch.hour = func() -> float: return day_night.clock.hour
+		mist_watch.bodies = func() -> Dictionary:
+			var out := {}
+			for b: Node in players.get_children():
+				if b is Node3D and str(b.name).is_valid_int():
+					out[str(b.name).to_int()] = b
+			return out
+		add_child(mist_watch)
+
+
 func apply_graphics(level: String) -> void:
 	var env: Environment = $WorldEnvironment.environment
 	var to := {"env": env, "sun": $Sun, "sky": env.sky, "water": BlockLibrary.last_water, "shadow_atlas": true}
@@ -368,6 +404,9 @@ func _start_terrain() -> void:
 			var cam := get_viewport().get_camera_3d()
 			return cam.global_position if cam != null else null)
 	add_child(block_lights)
+	if mist_banks != null:  # a guest's terrain starts after the mist (once the world has arrived)
+		mist_banks.lights = block_lights.chooser
+		mist_banks.ranges = block_lights.ranges()
 	terrain.generator = generator
 	apply_graphics(GraphicsQuality.current())
 	# Same world limits the host's WorldEditLog enforces for edits.
@@ -851,6 +890,16 @@ static func compass_key(v: Vector3) -> String:
 	var keys := ["dir.n", "dir.ne", "dir.e", "dir.se", "dir.s", "dir.sw", "dir.w", "dir.nw"]
 	var angle := atan2(v.x, -v.z)  # 0 = north, clockwise
 	return keys[posmod(roundi(angle / (PI / 4.0)), 8)]
+
+## `/mist`: how thick the dark mist is where you stand, and how far out you are.
+func _debug_mist(_args: PackedStringArray) -> String:
+	if dark_mist == null or local_player == null:
+		return Strings.t("debug.no_player")
+	var pos := local_player.global_position + Vector3(0, 0.5, 0)
+	return Strings.t("debug.mist", {"here": roundi(dark_mist.density(pos, day_night.clock.hour, mist_banks.lights, mist_banks.ranges) * 100.0),
+		"bank": roundi(dark_mist.bank_at(pos.x, pos.z) * 100.0), "night": roundi(DarkMist.night_amount(day_night.clock.hour) * 100.0),
+		"far": roundi(DarkMist.far_amount(pos.x, pos.z) * 100.0)})
+
 
 ## `/hearts`: your hearts now.
 func _debug_hearts(_args: PackedStringArray) -> String:

@@ -117,6 +117,11 @@ func lit_cells() -> Array:
 	return _cells.filter(func(c: Variant) -> bool: return c != null)
 
 
+## How far each light block's light reaches: block id -> blocks (S4-15: the dark mist keeps out of it).
+func ranges() -> Dictionary:
+	return _ranges
+
+
 func _process(delta: float) -> void:
 	if data == null:
 		return

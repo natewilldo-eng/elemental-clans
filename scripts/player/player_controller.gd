@@ -142,6 +142,8 @@ var sleeping := false:
 var held_still := false
 ## S4-15: true while dazed after running out of hearts: no walking or jumping.
 var dazed := false
+## S4-15: walking speed scale in the dark mist (DarkMist.speed_scale); 1 outside it.
+var mist_slow := 1.0
 
 ## The player pressed a movement key or jump while in bed: they want to get up.
 signal wants_to_get_up
@@ -424,7 +426,7 @@ func _physics_process(delta: float) -> void:
 	# Sprint only forwards-ish, like most first-person games.
 	var sprinting := not typing and (Input.is_action_pressed("sprint") or tap_sprint) and input.y < -0.1
 	stagger = maxf(stagger - delta, 0.0)
-	var speed := move_speed(sprinting, stagger > 0.0)
+	var speed := move_speed(sprinting, stagger > 0.0) * mist_slow
 	var glide := should_glide(is_on_floor(), velocity.y, not typing and Input.is_action_pressed("jump"),
 		can_glide.is_valid() and can_glide.call(), gliding)
 	updraft_left = maxf(updraft_left - delta, 0.0)
