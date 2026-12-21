@@ -186,6 +186,7 @@ func _make_crafting() -> Control:
 	_craft_button = Button.new()
 	_craft_button.text = Strings.t("ui.craft.button")
 	_craft_button.pressed.connect(craft_chosen)
+	_craft_button.focus_mode = Control.FOCUS_NONE  # clicks only: see _input
 	inner.add_child(_craft_button)
 	_station_label = Label.new()
 	_station_label.modulate = Color(1, 1, 1, 0.8)
@@ -197,6 +198,7 @@ func _make_crafting() -> Control:
 	_book_scroll = ScrollContainer.new()
 	_book_scroll.custom_minimum_size = Vector2(380, 230)
 	_book_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_book_scroll.focus_mode = Control.FOCUS_NONE
 	column.add_child(_book_scroll)
 	_book = VBoxContainer.new()
 	_book.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -209,6 +211,7 @@ func _make_crafting() -> Control:
 		row.add_theme_constant_override("icon_max_width", 28)
 		row.icon = ItemIcons.icon_for(_main_output(id), _registry)
 		row.pressed.connect(choose.bind(id))
+		row.focus_mode = Control.FOCUS_NONE
 		book_rows[id] = row
 		_book.add_child(row)
 	return column
@@ -231,6 +234,10 @@ func set_open(open: bool) -> void:
 		_open_hint.visible = not open  # the key hint is for the game view, not over this screen
 	if _message != null:
 		_message.text = ""
+	# Nothing keeps keyboard focus: a focused control would take the keys (and the player counts it as
+	# typing, so they could not move) until the screen was closed and opened again.
+	if is_inside_tree():
+		get_viewport().gui_release_focus()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
 	refresh()
 
@@ -372,8 +379,12 @@ func _process(delta: float) -> void:
 		_refresh_crafting()  # the player may have walked to or away from a workbench
 
 
-func _unhandled_input(event: InputEvent) -> void:
+## Keys are heard here before any control can take them (Tab would otherwise move focus around
+## instead of closing the screen), except while someone is typing in a text box.
+func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if _typing_in_text():
 		return
 	var key: int = event.physical_keycode
 	var toggle := key == KEY_TAB or key == KEY_I or (key == KEY_E and is_open())
@@ -422,3 +433,9 @@ func _title(key: String) -> Label:
 	l.add_theme_font_size_override("font_size", 22)
 	l.add_theme_color_override("font_color", Color(0.95, 0.86, 0.66))
 	return l
+
+
+## True while a text box (chat, a name) has the keyboard.
+func _typing_in_text() -> bool:
+	var focused := get_viewport().gui_get_focus_owner()
+	return focused is LineEdit or focused is TextEdit
