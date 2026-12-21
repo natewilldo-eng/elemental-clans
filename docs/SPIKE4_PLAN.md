@@ -176,10 +176,13 @@ within budget; tests cover choosing which lanterns get a light.
 on the target laptop; tests cover the quality setting reaching the renderer.
 
 ### S4-14: Finding your way (optional)
-A small compass at the top of the screen with the names of landmarks you have discovered, and a
-"discovered" line when you first reach one. No map yet.
+A compass bar across the top of the screen: the directions, the names of landmarks you have
+discovered, and a "discovered" line when you first reach one. Each other player in the game shows on
+the bar as a dot in their colour, sliding along as you turn, with their name and distance when the dot
+is near the middle. No map yet.
 **Done when:** a landmark's name shows on the compass once found, for each player; it is saved per
-player ID; tests cover discovery and saving.
+player ID; every other player shows as a dot at the right bearing, and leaves the bar when they leave
+the game; tests cover discovery, saving and where a dot sits on the bar.
 
 ### S4-15: Rare dangers (falls that cost something, and shadow creatures)
 Some real stakes, kept rare and family-friendly. Comes after S4-1 (physics) and S4-7 (Highlands),
@@ -236,3 +239,20 @@ play.
 The Coastal Reaches (beaches, sea cliffs, tidal pools, sea caves) and Ruinwood (forests grown through
 old stone cities); the **jeep**, found in a ruin and repaired with gathered parts, driving the old
 roads and open ground; then the small plane as the rarest find of all.
+
+## Later, once the big features are done (not planned yet)
+Ideas to come back to after the world, vehicles and biomes are in. Some grow out of tickets above.
+- **Health and fall damage, fuller.** S4-15 brings simple hearts and a cost for very high falls; later,
+  falls could cost something by height, still never for good and still off in Peaceful.
+- **Hunger.** Something gentle to look after (food from gardens, fishing, cooking), off in Peaceful.
+- **More creatures.** Beyond S4-15's rare shadow creatures: more kinds, by biome and time of day.
+- **Finding your places.** A placeable waystone you can tie a compass to, so it points home (or to
+  any spot you choose), beside the landmarks S4-14 already shows.
+- **Villages.** Small settlements spread across the world from the seed, with NPCs (data/npcs),
+  houses, paths between them and perhaps trades or quests (still optional).
+- **Set your spawn point with a bed.** Sleeping in (or using) your bed makes it where you come back:
+  when you fall out of the world, when S4-15's hearts run out, and when you join again. Saved per
+  player ID on the host; if the bed is broken you return to the world spawn. Today beds only skip the
+  night and every return goes to the world spawn, so S4-15 needs at least the respawn part.
+- **Flowing water.** Water that runs and spreads when the world is changed; the host runs the flow
+  and sends it as edits; terrain water stays still until disturbed.
