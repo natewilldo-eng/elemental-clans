@@ -242,6 +242,8 @@
     "debug.stones.usage": "Use /stones on or /stones off",
     "debug.bloom": "{count} flowers bloomed.",
     "debug.rebuild": "{count} missing blocks put back.",
+    "debug.lights": "{known} light blocks known nearby or placed; {lit} of {pool} lights in use; night light {strength}%.",
+    "debug.lights.none": "Lights start with the terrain.",
     "debug.landmarks.line": "{name} ({id}) is around {x}, {z}: {distance} blocks {direction} of you.",
     "debug.landmarks.go": "You arrive at the {name}.",
     "debug.landmarks.usage": "Use /landmarks, or /landmarks go library|bridge_ruin|shrine.",

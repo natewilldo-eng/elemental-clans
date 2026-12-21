@@ -45,6 +45,8 @@ var sleep: SleepSync
 var saver: WorldSaver
 ## Day/night cycle; the host's clock is the one every peer follows.
 var day_night: DayNight
+## S4-12: real light at night from lanterns, torches and glowcaps (made when the terrain starts).
+var block_lights: BlockLights
 ## True once the terrain is set up from a known seed.
 var started := false
 var local_player: CharacterBody3D = null
@@ -235,6 +237,11 @@ func _start(p_seed: int) -> void:
 	console.add_command("tower", _debug_tower)
 	console.add_command("grove", _debug_grove)
 	console.add_command("landmarks", _debug_landmarks)
+	console.add_command("lights", func() -> String:
+		if block_lights == null:
+			return Strings.t("debug.lights.none")
+		return Strings.t("debug.lights", {"known": block_lights.chooser.count, "lit": block_lights.lit_cells().size(),
+			"pool": block_lights.data.pool, "strength": roundi(block_lights.data.strength_at(day_night.clock.hour) * 100.0)}))
 	console.add_command("pet", _debug_pet)
 	console.add_command("pets", _debug_pets)
 	console.add_command("wild", _debug_wild)
@@ -287,7 +294,19 @@ func _start_terrain() -> void:
 	mesher.occlusion_darkness = 0.7
 	terrain.mesher = mesher
 	terrain.mesh_block_size = 32  # S4-7: fewer, bigger chunks to draw (mountains have a lot of surface)
-	terrain.generator = SeedVoxelGenerator.new(world_seed, building.overlay)
+	var generator := SeedVoxelGenerator.new(world_seed, building.overlay)
+	# S4-12: lanterns, torches and glowcaps light up the night (the nearest few get a real light).
+	block_lights = BlockLights.new()
+	block_lights.name = "BlockLights"
+	var light_data := BlockLightData.load_file(building.registry)
+	generator.report_ids = light_data.kinds
+	block_lights.setup(light_data, building, generator.take_found,
+		func() -> float: return day_night.clock.hour if day_night != null else 12.0,
+		func() -> Variant:
+			var cam := get_viewport().get_camera_3d()
+			return cam.global_position if cam != null else null)
+	add_child(block_lights)
+	terrain.generator = generator
 	# Same world limits the host's WorldEditLog enforces for edits.
 	var limits := building.edit_log
 	var r := limits.max_horizontal

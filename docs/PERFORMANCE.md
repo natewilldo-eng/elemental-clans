@@ -64,3 +64,18 @@ for it:
 
 On the peak the average is just under the 100 fps budget and single slow frames (about 0.1 s) show
 up while creatures stream in. Look at both in S4-13 (graphics settings, "Low").
+
+## After S4-12, lights (2026-12-21)
+Same laptop and window, vsync off, seed 12345, at night (`/time 22`). Only a pool of 12 real lights
+(data/lights.json `pool`) is ever used, given to the light blocks nearest the camera a few times a
+second; the others glow by their texture. The lights cast no shadows.
+
+| Spot | Lights off | Lights on | Draw calls |
+|------|------------|-----------|------------|
+| Spawn, 4 lanterns and torches | 150-180 fps | 148-180 fps | about 150 |
+| Spawn, 44 lanterns and torches (12 lit) | | 152-173 fps | 155 |
+| Ancient Grove, hundreds of glowcaps (12 lit) | | 130-148 fps | |
+| Overlook shrine (its lantern lit) | 91 fps | 80-86 fps | 285 |
+
+The first frames after a long jump (a `/landmarks go`) are slow (30-40 fps) while terrain loads;
+measure once "0 still building" shows.

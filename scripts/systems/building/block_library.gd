@@ -125,6 +125,9 @@ const PLANTS := [TerrainGenerator.FLOWER, SAPLING, TerrainGenerator.FERN, Terrai
 	BIRCH_SAPLING, PINE_SAPLING, ELDER_SAPLING]
 ## Plants that glow softly (drawn with the GLOW material: bright pixels give off light).
 const GLOWING := [TerrainGenerator.GLOWCAP]
+## Lanterns glow by their texture too (S4-12): their bright panes give off light, so a lantern too far
+## away for one of BlockLights' real lights still shows at night.
+const GLOWING_SMALL := [LANTERN, SUNRISE_LANTERN]
 ## Blocks smaller than their cell: id -> the box they fill (also their collision box).
 const SMALL := {
 	LANTERN: AABB(Vector3(0.28, 0.0, 0.28), Vector3(0.44, 0.62, 0.44)),
@@ -356,7 +359,7 @@ static func build() -> VoxelBlockyLibrary:
 		if id in PLANTS:
 			model = plant_model(tiles_for(id)[0], glow if id in GLOWING else cutout)
 		elif SMALL.has(id):
-			model = small_model(SMALL[id], tiles_for(id), opaque)
+			model = small_model(SMALL[id], tiles_for(id), glow if id in GLOWING_SMALL else opaque)
 		elif is_water(id):
 			model = water_model(water)
 		elif not boxes(id).is_empty():
