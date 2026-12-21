@@ -197,6 +197,12 @@ since the mountains are where high falls happen.
   them back. Players **drive them off** with a light swing of a held tool or a raised lantern or the
   Dawn Lens; a creature that is driven off fades back into the dark (no blood, no bodies). Lanterns
   and torches keep them away, which gives light a real purpose without saying why.
+- **Dark mist.** The shadow the watchtower note speaks of becomes something you can see: low banks of
+  dark mist that gather at night, away from light, more often the further you are from spawn. Standing
+  in it slowly wears you down (you walk a little slower and lose hearts slowly) and shadow creatures
+  drift out of it. Light pushes it back: the mist will not come within the reach of a lantern or torch
+  (the S4-12 numbers), so lighting a path or a camp makes it safe. It thins at dawn and is gone by day.
+  With Peaceful on it is only something to look at.
 - **Health, kept simple.** A small number of hearts that refill slowly when out of danger. Losing
   them all means a short daze and waking at your bed (or spawn), with nothing lost but the walk back.
 - **Pets are never harmed.** Shadow creatures ignore pets; a pet near one hides behind its person.
@@ -205,9 +211,11 @@ since the mountains are where high falls happen.
 - **An off switch.** A world setting, "Peaceful", chosen when the world is made (on for the youngest
   players), turns off both shadow creatures and fall costs. Comfort view (S3-18) means no screen
   shake or red flash when hit, just a soft vignette.
-**Done when:** shadow creatures appear only at night, away from light, rarely; they can be driven off
-by any player; a very high fall has its cost and a normal fall does not; running out of hearts wakes
-you at your bed; Peaceful turns it all off; pets are never touched; tests cover spawn rules, the
+**Done when:** shadow creatures appear only at night, away from light, rarely; dark mist gathers only
+at night and away from light, slows you and wears you down while you stand in it, and clears around
+lanterns and torches; shadow creatures can be
+driven off by any player; a very high fall has its cost and a normal fall does not; running out of hearts wakes
+you at your bed; Peaceful turns it all off; pets are never touched; tests cover spawn rules, where the mist may gather, the
 fall threshold, hearts, respawn and Peaceful.
 
 ## Open questions
