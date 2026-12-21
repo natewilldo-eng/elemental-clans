@@ -157,6 +157,9 @@ rebuilt; notes are readable; tests cover placement spacing and the rebuild check
 Lanterns, torches (S4-2), the Sunrise Lantern and glowcaps give real light at night. Only the nearest few are
 real lights (a pool of OmniLight3D nodes moved to the lanterns closest to the camera); the rest glow
 by their texture. Lights fade in at dusk. Within the S4-0 budget.
+- **How far:** lanterns, torches and the Sunrise Lantern light about **6 blocks** around them, bright
+  near and fading to nothing at the edge; glowcaps give a softer glow of about 3 blocks. The numbers
+  live in data, so they are easy to tune after playing.
 **Done when:** a lantern lights the ground and walls around it at night; dozens of lanterns stay
 within budget; tests cover choosing which lanterns get a light.
 

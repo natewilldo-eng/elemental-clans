@@ -209,8 +209,13 @@ func _start(p_seed: int) -> void:
 	sleep.setup(building, day_night, 1 if edit_sync.is_host else 0)
 	npc_sync.setup(world_seed, day_night, make_dialogue() if edit_sync.is_host else null, 1 if edit_sync.is_host else 0)
 
+	# S4-0: F3 frame counter and /fps (host and guest).
+	var frames := FrameCounter.new()
+	frames.name = "FrameCounter"
+	add_child(frames)
 	var console := DebugConsole.new()
 	console.name = "DebugConsole"
+	console.add_command("fps", frames.report)
 	console.add_command("time", _debug_time)
 	console.add_command("tower", _debug_tower)
 	console.add_command("grove", _debug_grove)

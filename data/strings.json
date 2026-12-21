@@ -24,6 +24,7 @@
     "ui.port": "Port",
     "ui.connecting": "Connecting to {address}:{port}...",
     "debug.seq": "seq {seq}, {count} edits",
+    "debug.fps": "{fps} fps now, {avg} average, {low} slowest ({worst} ms) over {seconds} s, {draws} draw calls, {objects} objects drawn, {waiting} still building",
     "debug.hash": "world hash {hash} (seq {seq})",
     "debug.unknown": "Unknown command /{command}. Try /{commands}.",
     "debug.dropnext": "The next edit will not be sent to peer {peer}. Its /hash should match again after it resyncs.",
