@@ -36,6 +36,9 @@ var _note_title: Label
 var _note_text: Label
 var _target: Dictionary = {}
 var _message_left := 0.0
+## The chest whose contents the message is showing: its prompt ("The chest is empty.") waits until the
+## message is gone, so the two never show at once.
+var _found_key := ""
 
 
 ## Call once before adding to the tree. `terrain` hides notes and chests behind walls (null: never).
@@ -110,6 +113,8 @@ func _process(delta: float) -> void:
 	if _target.is_empty() and building != null and _voxel_tool != null:
 		_target = door_in_view(eye, forward)
 	_prompt.visible = not _target.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if waits_for_message(_target, _found_key, _message.visible):
+		_prompt.visible = false
 	if _prompt.visible:
 		var p: PetSync.Pet = _pet.pet(_target.key) if _target.type == "cat" else null
 		_prompt.text = cat_prompt_text(p.state, p.sitting, p.pet_name, p.owner_name, _holding(), p.species.treats, p.wild, p.species.taming_method) if p != null \
@@ -150,6 +155,12 @@ func door_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 		return {}
 	return {"type": "door", "key": "door", "cell": hit.position, "gate": BlockLibrary.is_gate(id),
 		"open": BlockLibrary.is_open(id)}
+
+
+## True if the prompt for `spot` should wait: the message is still showing what was just found in
+## that same chest (`found_key`), so "The chest is empty." does not show beside it.
+static func waits_for_message(spot: Dictionary, found_key: String, message_showing: bool) -> bool:
+	return message_showing and found_key != "" and spot.get("key", "") == found_key
 
 
 ## What the prompt says for `spot`. `is_open`: the chest is empty, or the carving is glowing.
@@ -241,13 +252,14 @@ func is_reading() -> bool:
 	return _note.visible
 
 
-func _on_chest_finished(_key: String, error: String, items: Dictionary) -> void:
+func _on_chest_finished(key: String, error: String, items: Dictionary) -> void:
 	if error == "":
 		var reg := _sync.building.registry
 		var parts := PackedStringArray()
 		for item: String in items:
 			parts.append("%d %s" % [int(items[item]), reg.display_name(item)])
 		show_message(Strings.t("ui.chest.found", {"items": ", ".join(parts)}))
+		_found_key = key
 	else:
 		show_message(Strings.t(CHEST_ERROR_KEYS.get(error, "chest.error.unknown")))
 
@@ -265,6 +277,7 @@ const CHEST_ERROR_KEYS := {
 
 ## Shows `text` under the crosshair for a few seconds.
 func show_message(text: String) -> void:
+	_found_key = ""
 	_message.text = text
 	_message_left = MESSAGE_SECONDS
 	_message.visible = true

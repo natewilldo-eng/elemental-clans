@@ -218,3 +218,11 @@ func test_the_carving_can_be_read_without_the_lens() -> void:
 	assert_true(Strings.t(str(m.text)).to_lower().contains("roof"), "it points to the way in")
 	s.free()
 	c.free()
+
+
+func test_an_opened_chest_does_not_say_empty_while_its_contents_show() -> void:
+	var chest := {"type": "chest", "key": "tower_chest"}
+	assert_true(InteractPrompt.waits_for_message(chest, "tower_chest", true), "the found message first")
+	assert_false(InteractPrompt.waits_for_message(chest, "tower_chest", false), "then the prompt")
+	assert_false(InteractPrompt.waits_for_message(chest, "", true), "another message: the prompt shows")
+	assert_false(InteractPrompt.waits_for_message({"type": "chest", "key": "other"}, "tower_chest", true))
