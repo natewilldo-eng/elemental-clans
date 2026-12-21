@@ -4,6 +4,9 @@ extends RefCounted
 
 var failures: Array[String] = []
 var skipped_reason: String = ""
+## How many GDScript runtime errors ("SCRIPT ERROR") this test causes on purpose. The runner
+## fails a test that logs more than this (a crash part-way through a test is a failure).
+var expected_script_errors: int = 0
 ## The scene tree root, set by the runner. Use it as a parent for nodes a test needs.
 var host: Node = null
 

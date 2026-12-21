@@ -2,10 +2,16 @@ extends SceneTree
 ## Headless test runner.
 ##   godot --headless --path . --script res://tests/run_tests.gd
 ## Discovers tests/test_*.gd, runs every `test_*` method on a fresh instance, exits non-zero on failure.
+## A test that hits a GDScript runtime error ("SCRIPT ERROR") fails, even though Godot lets the
+## run carry on. That needs the log file: run_tests.sh passes `--log-file <p> ... -- --error-log=<p>`
+## (see tests/script_error_watch.gd). Without it, crashes go undetected and a warning says so.
 
 func _initialize() -> void:
 	# Let the tree finish starting so tests can add Nodes (e.g. HTTPRequest) to `root`.
 	await process_frame
+	var watch = load("res://tests/script_error_watch.gd").from_cmdline()
+	if not watch.is_active():
+		print("WARNING: no --error-log given; tests that crash with a SCRIPT ERROR will not be caught. Use ./run_tests.sh.")
 	var total := 0
 	var failed := 0
 	var skipped := 0
@@ -37,8 +43,15 @@ func _initialize() -> void:
 			total += 1
 			var inst = script.new()
 			inst.host = root
+			watch.mark()
 			await inst.call(n)
-			if inst.skipped_reason != "":
+			# A runtime error aborts the test method but not this loop: look for it in the log.
+			var errors: Array[String] = watch.errors_since_mark()
+			if errors.size() > inst.expected_script_errors:
+				inst.failures.append("hit %d GDScript runtime error(s), expected %d; the test did not finish:" % [errors.size(), inst.expected_script_errors])
+				for e in errors:
+					inst.failures.append("  " + e)
+			if inst.skipped_reason != "" and inst.failures.is_empty():
 				skipped += 1
 				print("SKIP  %s::%s (%s)" % [f, n, inst.skipped_reason])
 			elif inst.failures.is_empty():
