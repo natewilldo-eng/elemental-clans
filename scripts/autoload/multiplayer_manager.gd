@@ -32,7 +32,9 @@ extends Node
 ## 17: the two-block bed (blocks 27 and 28) and sleeping (req_sleep, req_wake, sleep_refused, sleepers, morning).
 ## 18: chore rewards (req_reward, reward_result) and the Sunrise Lantern (block 29).
 ## 19: sleepers carries the rest before morning (S3-17); players sync `sleeping` (lying down).
-const PROTOCOL_VERSION := 19
+## 20: building blocks (S4-2: blocks 30-66: slabs, stairs, ladders, torches, fences, gates, doors) and
+## req_toggle (open or shut a door or gate).
+const PROTOCOL_VERSION := 20
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.

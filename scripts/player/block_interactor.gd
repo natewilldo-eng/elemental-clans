@@ -90,7 +90,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and holding_tool() \
-			and not (has_target and _voxel_tool.get_voxel(target) in [BlockLibrary.WORKBENCH, BlockLibrary.BED, BlockLibrary.BED_HEAD]):
+			and not (has_target and (_voxel_tool.get_voxel(target) in [BlockLibrary.WORKBENCH, BlockLibrary.BED, BlockLibrary.BED_HEAD] \
+				or BlockLibrary.toggled(_voxel_tool.get_voxel(target)) >= 0)):
 		tool_used.emit(selected_item())  # tools work anywhere, even pointing at the sky
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed \
@@ -104,6 +105,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				workbench_used.emit()
 			elif id == BlockLibrary.BED or id == BlockLibrary.BED_HEAD:
 				bed_used.emit(target)
+			elif BlockLibrary.toggled(id) >= 0:  # a door or gate opens and shuts (S4-2), like E
+				controller.request_toggle(target, camera.global_position)
 			else:
 				place_selected()
 			get_viewport().set_input_as_handled()

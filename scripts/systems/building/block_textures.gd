@@ -21,8 +21,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	BIRCH_SIDE, BIRCH_TOP, BIRCH_LEAVES, PINE_SIDE, PINE_NEEDLES, ELDER_SIDE, ELDER_TOP, ELDER_LEAVES,
 	MOSS_TOP, MOSS_SIDE, FERN, GLOWCAP, BIRCH_SAPLING, PINE_SAPLING, ELDER_SAPLING,
 	# Spike 3
-	BED_TOP, BED_SIDE, BED_HEAD_TOP, SUNRISE_LANTERN }
-const TILE_COUNT := 37
+	BED_TOP, BED_SIDE, BED_HEAD_TOP, SUNRISE_LANTERN,
+	# Spike 4
+	LADDER, TORCH, DOOR_BOTTOM, DOOR_TOP }
+const TILE_COUNT := 41
 
 static var _atlas: ImageTexture
 
@@ -92,6 +94,14 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_lantern(img, rng)
 		Tile.SUNRISE_LANTERN:
 			_sunrise_lantern(img, rng)
+		Tile.LADDER:
+			_ladder(img, rng)
+		Tile.TORCH:
+			_torch(img, rng)
+		Tile.DOOR_BOTTOM:
+			_door(img, rng, false)
+		Tile.DOOR_TOP:
+			_door(img, rng, true)
 		Tile.CAT_BED_SIDE:
 			_wicker(img, rng)
 		Tile.CAT_BED_TOP:
@@ -446,6 +456,51 @@ static func _sunrise_lantern(img: Image, rng: RandomNumberGenerator) -> void:
 			elif d < 9.0 and (x + y) % 4 == 0:
 				glass = Color(1.0, 0.9, 0.6)  # its rays
 			img.set_pixel(x, y, glass)
+
+
+## A ladder (S4-2): two side rails and four rungs, see-through between them.
+static func _ladder(img: Image, rng: RandomNumberGenerator) -> void:
+	var wood := Color(0.58, 0.42, 0.25)
+	for y in range(TILE):
+		for x in range(TILE):
+			var rail := (x >= 3 and x < 7) or (x >= TILE - 7 and x < TILE - 3)
+			var rung := x >= 3 and x < TILE - 3 and (y % 8) >= 2 and (y % 8) < 5
+			if rail or rung:
+				var c := wood.darkened(0.25) if (rail and (x == 3 or x == TILE - 4)) or (rung and y % 8 == 4) else wood
+				img.set_pixel(x, y, c.lightened(rng.randf_range(0.0, 0.08)))
+			else:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+
+
+## A torch (S4-2): a wooden stick with a bright flame at the top. Only the lower 0.625 of the tile
+## shows (the torch is that tall), so the flame starts at row 12.
+static func _torch(img: Image, rng: RandomNumberGenerator) -> void:
+	for y in range(TILE):
+		for x in range(TILE):
+			var c: Color
+			if y < 19:
+				c = Color(1.0, 0.95, 0.7).lerp(Color(1.0, 0.62, 0.2), clampf((y - 12) / 7.0, 0.0, 1.0))  # the flame
+			elif y < 21:
+				c = Color(0.18, 0.14, 0.12)  # charcoal
+			else:
+				c = Color(0.5, 0.36, 0.2).darkened(0.15 if x % 8 < 2 else 0.0)  # the stick
+			img.set_pixel(x, y, c.lightened(rng.randf_range(0.0, 0.05)))
+
+
+## A wooden door (S4-2): upright boards in a frame. The upper half has a small window and the lower
+## half a handle.
+static func _door(img: Image, rng: RandomNumberGenerator, upper: bool) -> void:
+	var wood := Color(0.6, 0.43, 0.26)
+	var frame := Color(0.45, 0.31, 0.18)
+	for y in range(TILE):
+		for x in range(TILE):
+			var edge := x < 3 or x >= TILE - 3 or (upper and y < 3) or (not upper and y >= TILE - 3)
+			var c := frame if edge else wood.darkened(0.12 if x % 7 == 0 else 0.0)
+			if upper and x >= 9 and x < TILE - 9 and y >= 7 and y < 19:
+				c = Color(0.72, 0.86, 0.92) if x != 15 and x != 16 and y != 12 else frame  # a little window
+			if not upper and x >= TILE - 9 and x < TILE - 6 and y >= 4 and y < 8:
+				c = Color(0.25, 0.24, 0.26)  # the handle
+			img.set_pixel(x, y, c.lightened(rng.randf_range(0.0, 0.06)))
 
 
 ## Woven wicker: alternating over-under strands.

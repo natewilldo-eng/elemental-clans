@@ -56,6 +56,9 @@ const COYOTE_SECONDS := 0.12
 ## S4-1: just walked off something low with ground at most STEP_HEIGHT below: drop onto it at once
 ## at this speed instead of rolling slowly over the edge (the body is round at the bottom).
 const STEP_DOWN_SPEED := 6.0
+## S4-2: climbing a ladder: up while walking into it or holding Space, else a slow slide down.
+const CLIMB_SPEED := 3.0
+const LADDER_SLIDE_SPEED := 1.5
 const CAMERA_FOV := 80.0
 ## How much wider the view gets while sprinting (not in comfort view).
 const SPRINT_FOV_EXTRA := 6.0
@@ -133,6 +136,11 @@ var _dip := 0.0         # how far the camera is pushed down by a landing
 var _step_ease := 0.0   # how far the view still trails below the head after a step up
 var _since_floor := 0.0 # seconds since the player last stood on the floor
 var _jumped := false    # jumped since last on the floor (no second jump in the grace time)
+## Callable(cell: Vector3i) -> int: the block at a cell (the world gives BuildingController.block_at).
+## Optional: without it there are no ladders to climb.
+var block_at: Callable
+## True while on a ladder (S4-2).
+var climbing := false
 ## Comfort view: no camera motion the player did not make (S3-18). Read from GameSettings.
 var comfort := false
 ## The field of view in degrees. Read from GameSettings.
@@ -412,6 +420,10 @@ func _physics_process(delta: float) -> void:
 	elif gliding:
 		velocity.y = maxf(velocity.y, -GLIDE_FALL_SPEED)
 		speed = GLIDE_SPEED
+	climbing = not flying and on_ladder()
+	if climbing:
+		var up := not typing and (Input.is_action_pressed("jump") or input.y < -0.1)
+		velocity.y = CLIMB_SPEED if up else maxf(velocity.y - gravity * delta, -LADDER_SLIDE_SPEED)
 	velocity.x = dir.x * speed + push_velocity.x
 	velocity.z = dir.z * speed + push_velocity.z
 	push_velocity = push_velocity.move_toward(Vector3.ZERO, ElementSync.PUSH_DECAY * delta)
@@ -422,7 +434,7 @@ func _physics_process(delta: float) -> void:
 	# Walking into something low: step up onto it (S4-1). Not while flying, gliding or rising.
 	if dir != Vector3.ZERO and is_on_floor() and is_on_wall() and velocity.y <= 0.0 and not flying and not gliding:
 		_step_ease = minf(_step_ease + StepUp.try(self, walk, STEP_HEIGHT, STEP_FORWARD), STEP_HEIGHT)
-	elif not is_on_floor() and _since_floor < 0.25 and not _jumped and velocity.y <= 0.0 and not flying and not gliding \
+	elif not is_on_floor() and _since_floor < 0.25 and not _jumped and velocity.y <= 0.0 and not flying and not gliding and not climbing \
 			and _ground_within(STEP_HEIGHT + 0.1):
 		velocity.y = minf(velocity.y, -STEP_DOWN_SPEED)
 	if is_on_floor() and not _was_on_floor:
@@ -491,6 +503,16 @@ func _make_kite() -> Node3D:
 	spar.position = Vector3(0, -0.3, 0)
 	kite.add_child(spar)
 	return kite
+
+
+## True if a ladder is where the player's feet or chest are.
+func on_ladder() -> bool:
+	if not block_at.is_valid():
+		return false
+	for h in [0.2, 1.2]:
+		if BlockLibrary.is_ladder(int(block_at.call(Vector3i((global_position + Vector3(0, h, 0)).floor())))):
+			return true
+	return false
 
 
 ## True if there is something to stand on straight below the feet within `distance`.

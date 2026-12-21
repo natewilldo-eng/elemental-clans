@@ -6,6 +6,7 @@ extends CanvasLayer
 ## is comforted, NPCs talk (their lines show in the DialogueBox), and memory stones open the
 ## MemoryPanel. Messages about the cat (lost, home again...) show here too.
 ## A bed (BlockLibrary.BED) you look at offers sleep once evening comes (SleepSync).
+## A door or gate you look at opens or shuts (S4-2, BuildingController.request_toggle).
 
 ## The player chose to lie down in the bed at `cell` (just before asking the host).
 signal bed_chosen(cell: Vector3i)
@@ -13,6 +14,8 @@ signal bed_chosen(cell: Vector3i)
 signal nothing_in_view
 
 const MESSAGE_SECONDS := 5.0
+## How far away a door or gate can be opened.
+const DOOR_REACH := 5.0
 
 var _sync: StructureSync
 var _pet: PetSync
@@ -22,6 +25,8 @@ var _memory: MemorySync
 var held_item: Callable
 ## Optional: beds you look at can be slept in (S3-11).
 var sleep: SleepSync
+## Optional: doors and gates you look at open and shut (S4-2).
+var building: BuildingController
 var _camera: Camera3D
 var _voxel_tool: VoxelTool
 var _prompt: Label
@@ -102,6 +107,8 @@ func _process(delta: float) -> void:
 		_target = _sync.spot_in_view(eye, forward, _blocked)
 	if _target.is_empty() and sleep != null and _voxel_tool != null:
 		_target = bed_in_view(eye, forward)
+	if _target.is_empty() and building != null and _voxel_tool != null:
+		_target = door_in_view(eye, forward)
 	_prompt.visible = not _target.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if _prompt.visible:
 		var p: PetSync.Pet = _pet.pet(_target.key) if _target.type == "cat" else null
@@ -132,10 +139,26 @@ func bed_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 		"night": clock != null and clock.is_sleep_time(clock.hour)}
 
 
+## The door or gate the camera points at within DOOR_REACH, as a spot {type "door", key, cell, gate,
+## open}, or {}.
+func door_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
+	var hit := _voxel_tool.raycast(eye, forward, DOOR_REACH)
+	if hit == null:
+		return {}
+	var id := building.block_at(hit.position)
+	if BlockLibrary.toggled(id) < 0:
+		return {}
+	return {"type": "door", "key": "door", "cell": hit.position, "gate": BlockLibrary.is_gate(id),
+		"open": BlockLibrary.is_open(id)}
+
+
 ## What the prompt says for `spot`. `is_open`: the chest is empty, or the carving is glowing.
 static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 	if spot.type == "bed":
 		return Strings.t("ui.interact.bed" if spot.get("night", false) else "ui.interact.bed_day")
+	if spot.type == "door":
+		var what := "gate" if spot.get("gate", false) else "door"
+		return Strings.t("ui.interact.%s_%s" % ["close" if spot.get("open", false) else "open", what])
 	if spot.type == "npc":
 		return Strings.t("ui.interact.talk", {"name": str(spot.get("name", ""))})
 	if spot.type == "memory_stone":
@@ -203,6 +226,8 @@ func interact(spot: Dictionary) -> void:
 		_memory.open_stone(spot.key)
 	elif spot.type == "bed":
 		use_bed(spot.cell)
+	elif spot.type == "door":
+		building.request_toggle(spot.cell, _camera.global_position)
 	elif spot.type == "note" or spot.type == "inscription":
 		_note_title.text = Strings.t(str(spot.marker.get("title", "")))
 		_note_text.text = Strings.t(str(spot.marker.get("text", "")))

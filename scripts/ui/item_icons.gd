@@ -38,6 +38,8 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 		var tiles := BlockLibrary.tiles_for(block)
 		if block in BlockLibrary.PLANTS:
 			return flat_tile(tiles[VoxelBlockyModel.SIDE_NEGATIVE_Z])
+		if block >= BlockLibrary.PLANK_SLAB:  # S4-2 building blocks
+			return _building_block(block, tiles)
 		var size := Vector3.ONE
 		if BlockLibrary.SMALL.has(block):
 			size = (BlockLibrary.SMALL[block] as AABB).size
@@ -45,6 +47,8 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 	match item:
 		"stick":
 			return _stick()
+		"charcoal":
+			return _charcoal()
 		"catnip":
 			return _catnip()
 		"clover":
@@ -106,6 +110,59 @@ static func _face(img: Image, tile: Image, origin: Vector2, a: Vector2, b: Vecto
 
 
 # --- Drawn items ------------------------------------------------------------------------------
+
+## S4-2: pictures for slabs, stairs, ladders, torches, fences, gates and doors.
+static func _building_block(block: int, tiles: Array[int]) -> Image:
+	match BlockLibrary.run_start(block):
+		BlockLibrary.PLANK_SLAB, BlockLibrary.STONE_SLAB:
+			return box_picture(tiles, Vector3(1, 0.5, 1))
+		BlockLibrary.PLANK_STAIRS, BlockLibrary.STONE_STAIRS:
+			var img := box_picture(tiles, Vector3(1, 0.5, 1))
+			var step := box_picture(tiles, Vector3(0.5, 1, 0.5))  # the higher half, at the back
+			for y in SIZE:
+				for x in SIZE:
+					var c := step.get_pixel(x, y)
+					var to := Vector2i(x + 5, y - 13)
+					if c.a > 0.0 and to.x < SIZE and to.y >= 0:
+						img.set_pixelv(to, c)
+			return img
+		BlockLibrary.LADDER, BlockLibrary.TORCH:
+			return flat_tile(tiles[VoxelBlockyModel.SIDE_NEGATIVE_Z])
+		BlockLibrary.DOOR:
+			var door := _blank()
+			for half in 2:
+				var t := BlockTextures.make_tile(BlockTextures.Tile.DOOR_TOP if half == 0 else BlockTextures.Tile.DOOR_BOTTOM, 0)
+				t.resize(22, 22, Image.INTERPOLATE_NEAREST)
+				door.blit_rect(t, Rect2i(0, 0, 22, 22), Vector2i(13, 2 + half * 22))
+			return door
+		BlockLibrary.FENCE, BlockLibrary.GATE:
+			return _fence(BlockLibrary.run_start(block) == BlockLibrary.GATE)
+	return box_picture(tiles, Vector3.ONE)
+
+
+static func _fence(gate: bool) -> Image:
+	var img := _blank()
+	var wood := Color(0.62, 0.46, 0.27)
+	var dark := Color(0.4, 0.28, 0.15)
+	for x in ([8.0, 40.0] if gate else [8.0, 24.0, 40.0]):
+		_line(img, Vector2(x, 8), Vector2(x, 42), 3.2, dark)
+		_line(img, Vector2(x, 8), Vector2(x, 42), 2.2, wood)
+	for y in ([16.0, 26.0, 36.0] if gate else [16.0, 30.0]):
+		_line(img, Vector2(6, y), Vector2(42, y), 2.4, dark)
+		_line(img, Vector2(6, y), Vector2(42, y), 1.5, wood)
+	if gate:
+		_line(img, Vector2(9, 36), Vector2(39, 16), 1.6, wood)  # the brace
+	return img
+
+
+static func _charcoal() -> Image:
+	var img := _blank()
+	_disc(img, Vector2(20, 28), 11.0, Color(0.12, 0.11, 0.11))
+	_disc(img, Vector2(30, 22), 9.0, Color(0.17, 0.16, 0.15))
+	_disc(img, Vector2(27, 31), 6.0, Color(0.22, 0.2, 0.19))
+	_disc(img, Vector2(17, 24), 2.0, Color(0.36, 0.32, 0.3))  # a glint
+	return img
+
 
 static func _stick() -> Image:
 	var img := _blank()

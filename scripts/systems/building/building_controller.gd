@@ -37,6 +37,8 @@ var inventories: Dictionary = {}
 ## Client: Callable(pos: Vector3i, block_id: int) that sends the request to the host. When set,
 ## request_edit() never changes the world locally.
 var send_request: Callable
+## Client: Callable(cell: Vector3i) that asks the host to open or shut the door or gate at `cell`.
+var send_toggle: Callable
 var edit_log: WorldEditLog
 var overlay := EditOverlay.new()
 var _voxel_tool: VoxelTool = null
@@ -94,13 +96,24 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 			return {"ok": false, "error": "no_item"}
 	if block_id in BlockLibrary.PLANTS and not block_at(pos + Vector3i.DOWN) in BlockLibrary.SOIL:
 		return {"ok": false, "error": "needs_soil"}
+	# S4-2: stairs, ladders, doors, fences and gates face the way the player looks.
+	var facing := bed_direction(player_pos, pos)
+	if block_id != TerrainGenerator.AIR:
+		block_id = BlockLibrary.placed(block_id, facing)
+	if block_id == BlockLibrary.TORCH and not is_solid(block_at(pos + Vector3i.DOWN)):
+		return {"ok": false, "error": "needs_ground"}
+	if BlockLibrary.is_ladder(block_id) and not is_solid(block_at(pos + facing)):
+		return {"ok": false, "error": "needs_wall"}
+	var door_top := BlockLibrary.door_top_for(block_id)
+	if door_top >= 0 and block_at(pos + Vector3i.UP) != TerrainGenerator.AIR:
+		return {"ok": false, "error": "no_room"}
 	var old_id := block_at(pos)
 	var head := Vector3i.ZERO
 	if block_id == BlockLibrary.BED:  # a bed is two blocks: its head goes the way the player faces
 		head = pos + bed_direction(player_pos, pos)
 		if block_at(head) != TerrainGenerator.AIR:
 			return {"ok": false, "error": "no_room"}
-	var partner: Variant = bed_partner(pos) if block_id == TerrainGenerator.AIR else null
+	var partner: Variant = partner_of(pos) if block_id == TerrainGenerator.AIR else null
 	var result := edit_log.request_edit(player_id, pos, block_id, player_pos)
 	if not result.ok:
 		return result
@@ -117,7 +130,16 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 			inv.add(place_item, 1)
 			return h
 		apply_delta(h.delta)
-	if partner != null:  # the other half of a bed goes with it (and the foot gives the bed back)
+	if door_top >= 0:  # a door is two blocks high: its upper half goes on top
+		var top := edit_log.request_edit(player_id, pos + Vector3i.UP, door_top, null)
+		if not top.ok:
+			var undo := edit_log.request_edit(player_id, pos, TerrainGenerator.AIR, null)
+			if undo.ok:
+				apply_delta(undo.delta)
+			inv.add(place_item, 1)
+			return top
+		apply_delta(top.delta)
+	if partner != null:  # the other half of a bed or door goes with it (one of them gives the item back)
 		var other_id := block_at(partner)
 		var gone := edit_log.request_edit(player_id, partner, TerrainGenerator.AIR, null)
 		if gone.ok:
@@ -126,11 +148,60 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 	# A plant standing on this block loses its footing.
 	var above := pos + Vector3i.UP
 	var above_id := block_at(above)
-	if above_id in BlockLibrary.PLANTS and not block_id in BlockLibrary.SOIL:
+	if (above_id in BlockLibrary.PLANTS and not block_id in BlockLibrary.SOIL) \
+			or (above_id == BlockLibrary.TORCH and not is_solid(block_id)):
 		var popped := edit_log.request_edit(player_id, above, TerrainGenerator.AIR, null)
 		if popped.ok:
 			_give_drops(inv, above_id, above, int(popped.delta.seq))
 			apply_delta(popped.delta)
+	return result
+
+
+## True for a block something can stand on or hang from: not air, a plant, a torch or another
+## small or shaped block (slabs and stairs count: you can put a torch on them).
+static func is_solid(id: int) -> bool:
+	if id == TerrainGenerator.AIR or id in BlockLibrary.PLANTS or id == BlockLibrary.TORCH:
+		return false
+	var start := BlockLibrary.run_start(id)
+	if start in [BlockLibrary.PLANK_STAIRS, BlockLibrary.STONE_STAIRS] or id in [BlockLibrary.PLANK_SLAB, BlockLibrary.STONE_SLAB]:
+		return true
+	return BlockLibrary.boxes(id).is_empty()
+
+
+## The other half of a two-block thing at `cell` (a bed's head or foot, a door's upper or lower
+## half), or null.
+func partner_of(cell: Vector3i) -> Variant:
+	var id := block_at(cell)
+	if BlockLibrary.is_door(id):
+		var other := cell + (Vector3i.DOWN if BlockLibrary.is_door_top(id) else Vector3i.UP)
+		return other if BlockLibrary.is_door(block_at(other)) else null
+	return bed_partner(cell)
+
+
+## The local player opens or shuts the door or gate at `cell` (E). `eye`: their eye position, for
+## the reach check. A client asks the host (send_toggle) and the change arrives as deltas.
+func request_toggle(cell: Vector3i, eye: Variant = null) -> Dictionary:
+	if send_toggle.is_valid():
+		send_toggle.call(cell)
+		return {"ok": false, "error": "sent", "pending": true}
+	return host_toggle(LOCAL_PLAYER_ID, cell, eye)
+
+
+## HOST. Opens or shuts the door (both halves) or gate at `cell` for `player_id` (eye at `eye`; null
+## skips the reach check). Nothing is paid or given. Emits edit_applied for each half.
+func host_toggle(player_id: int, cell: Vector3i, eye: Variant) -> Dictionary:
+	var flip := BlockLibrary.toggled(block_at(cell))
+	if flip < 0:
+		return {"ok": false, "error": "not_a_door"}
+	var partner: Variant = partner_of(cell)
+	var result := edit_log.request_edit(player_id, cell, flip, eye)
+	if not result.ok:
+		return result
+	apply_delta(result.delta)
+	if partner != null:
+		var other := edit_log.request_edit(player_id, partner, BlockLibrary.toggled(block_at(partner)), null)
+		if other.ok:
+			apply_delta(other.delta)
 	return result
 
 
@@ -188,7 +259,10 @@ func world_edit(pos: Vector3i, block_id: int) -> Dictionary:
 func _give_drops(inv: Inventory, old_id: int, pos: Vector3i, seq: int) -> void:
 	if old_id == TerrainGenerator.AIR:
 		return
-	var drop := registry.item_for_block(old_id)
+	var block := BlockLibrary.item_block(old_id)  # every way a stair or door faces gives the same item
+	if block < 0:
+		return  # a door's upper half: the lower half gives the door back
+	var drop := registry.item_for_block(block)
 	if drop == "":
 		return
 	inv.add(drop, 1)

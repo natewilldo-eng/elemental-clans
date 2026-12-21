@@ -182,21 +182,22 @@ func _unstick() -> void:
 		_air_top = global_position.y
 
 
-## If `local` (a position inside a cell, 0..1) is down inside small block `id`'s box (a bed, a
-## lantern), the height of that box's top in the cell; else 0.
+## If `local` (a position inside a cell, 0..1) is down inside one of block `id`'s boxes (a bed, a
+## lantern, a slab or stair: BlockLibrary.boxes), the height of that box's top in the cell; else 0.
 static func small_top(id: int, local: Vector3) -> float:
-	if not BlockLibrary.SMALL.has(id):
-		return 0.0
-	var box: AABB = BlockLibrary.SMALL[id]
-	if local.y >= box.end.y - 0.02 or local.x < box.position.x or local.x > box.end.x \
-			or local.z < box.position.z or local.z > box.end.z:
-		return 0.0
-	return box.end.y
+	var top := 0.0
+	for box in BlockLibrary.boxes(id):
+		if local.y >= box.end.y - 0.02 or local.x < box.position.x or local.x > box.end.x \
+				or local.z < box.position.z or local.z > box.end.z:
+			continue
+		top = maxf(top, box.end.y)
+	return top
 
 
-## Whether the cat cannot stand inside block `id` (plants, beds and lanterns it can).
+## Whether the cat cannot stand inside block `id` (plants, beds, lanterns, slabs, stairs, doors and
+## the like it can: they fill only part of their cell).
 static func _is_solid(id: int) -> bool:
-	return id != TerrainGenerator.AIR and not id in BlockLibrary.PLANTS and not BlockLibrary.SMALL.has(id)
+	return id != TerrainGenerator.AIR and not id in BlockLibrary.PLANTS and BlockLibrary.boxes(id).is_empty()
 
 func _ground_ready() -> bool:
 	if _voxel_tool == null:

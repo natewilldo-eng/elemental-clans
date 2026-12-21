@@ -84,6 +84,8 @@ func attach(p_building: BuildingController, host_mode: int = -1) -> void:
 		return
 	building.send_request = func(pos: Vector3i, block_id: int) -> void:
 		_send(1, &"req_edit", [pos.x, pos.y, pos.z, block_id])
+	building.send_toggle = func(cell: Vector3i) -> void:
+		_send(1, &"req_toggle", [cell.x, cell.y, cell.z])
 	local_inventory = Inventory.new(building.registry)
 	if _pending_inventory != null:
 		inventory_sync(_pending_inventory)
@@ -170,6 +172,21 @@ func handle_request(sender: int, x: Variant, y: Variant, z: Variant, block_id: V
 	return building.host_edit(sender, Vector3i(x, y, z), block_id, eye, building.inventories.get(sender))
 
 
+## HOST. A client asks to open or shut the door or gate at (x, y, z) (S4-2). Checked like an edit:
+## joined, well-formed, not too fast, within reach. Returns the BuildingController result.
+func handle_toggle(sender: int, x: Variant, y: Variant, z: Variant) -> Dictionary:
+	if building == null or not _is_joined(sender):
+		return {"ok": false, "error": "not_joined"}
+	if not (x is int and y is int and z is int):
+		return {"ok": false, "error": "malformed"}
+	if not allow_rate(sender, Time.get_ticks_msec()):
+		return {"ok": false, "error": "too_fast"}
+	var body: Node3D = player_for.call(sender) if player_for.is_valid() else null
+	if body == null:
+		return {"ok": false, "error": "no_player"}
+	return building.host_toggle(sender, Vector3i(x, y, z), body.global_position + Vector3(0, EYE_HEIGHT, 0))
+
+
 ## Moves inventory slot `from` onto `to` for the local player (the inventory screen). The host does
 ## it at once; a client asks the host, and the result arrives as inventory_sync.
 func request_move(from: int, to: int) -> void:
@@ -236,6 +253,17 @@ func req_edit(x: Variant, y: Variant, z: Variant, block_id: Variant) -> void:
 		return
 	var sender := _sender()
 	var r := handle_request(sender, x, y, z, block_id)
+	if not r.ok and r.error != "not_joined":
+		_send(sender, &"edit_rejected", [str(r.error)])
+
+
+## C -> H. Open or shut a door or gate (S4-2).
+@rpc("any_peer", "call_remote", "reliable")
+func req_toggle(x: Variant, y: Variant, z: Variant) -> void:
+	if not is_host:
+		return
+	var sender := _sender()
+	var r := handle_toggle(sender, x, y, z)
 	if not r.ok and r.error != "not_joined":
 		_send(sender, &"edit_rejected", [str(r.error)])
 

@@ -291,6 +291,7 @@ func _setup_local_player() -> void:
 	p.spawn_point = PlayerSpawner.spawn_point_for(world_seed, multiplayer.get_unique_id())
 	p.spawn_yaw = PlayerSpawner.spawn_yaw_for(world_seed, p.spawn_point)  # facing the watchtower
 	p.void_y = building.edit_log.min_y - 16.0  # well below the lowest block anyone can edit
+	p.block_at = building.block_at  # ladders (S4-2)
 	p.respawn()  # hovers until the ground under it has loaded
 
 	# Clients show and use the copy of their inventory the host keeps sending.
@@ -363,6 +364,7 @@ func _setup_local_player() -> void:
 	# Beds (S3-11, S3-17): E or a right click on a bed at night lies down; when everyone is in bed they
 	# rest a few seconds (the veil darkens), then it is morning.
 	prompt.sleep = sleep
+	prompt.building = building
 	var sleep_view := _make_sleep_view()
 	var my_bed := {"cell": Vector3i.ZERO}
 	var me := multiplayer.get_unique_id()
