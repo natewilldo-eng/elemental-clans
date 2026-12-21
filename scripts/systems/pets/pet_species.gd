@@ -8,12 +8,12 @@ extends RefCounted
 ## (tests check every species file has none).
 
 const DIR := "res://data/pets"
-const EARS := ["pointed", "floppy", "round", "long"]
+const EARS := ["pointed", "floppy", "round", "long", "horns"]
 const TAILS := ["long", "short", "bushy", "puff"]
 const BUILDS := ["slim", "round", "compact", "sturdy"]
 const GAITS := ["trot", "hop", "waddle"]
 const FOLLOW_STYLES := ["beside", "ahead"]
-const BIOMES := ["meadow", "grove"]
+const BIOMES := ["meadow", "grove", "highlands"]
 const TAMING := ["food", "patience", "return", "fetch"]
 const NEEDS := {"food": 1.0, "patience": 20.0, "return": 3.0, "fetch": 3.0}
 const TEMPERAMENTS := ["curious", "shy", "playful", "calm"]
@@ -43,6 +43,9 @@ var gait := "trot"
 ## Glows softly at night, in glow_color.
 var glows := false
 var glow_color := Color("#a6e07a")
+## Horns (when ears is "horns") are this colour; a mane is a fluffy ruff of the chest colour (S4-7).
+var horn_color := Color("#d9ccb0")
+var mane := false
 ## Wild: how often it is picked for a home (relative to the other species in its biome), how many
 ## live together (a pack of dogs), and whether it wanders towards lanterns at night.
 var wild_weight := 1.0
@@ -127,6 +130,9 @@ static func from_dict(raw: Variant, expected_id: String = "") -> PetSpecies:
 		s.gait = s._choice(d, "gait", GAITS, s.gait)
 	if d.has("follow_style"):
 		s.follow_style = s._choice(d, "follow_style", FOLLOW_STYLES, s.follow_style)
+	if look.has("horn"):
+		s.horn_color = s._color(look, "horn", s.horn_color)
+	s.mane = look.get("mane", false) == true
 	if look.has("glow"):
 		s.glows = true
 		s.glow_color = s._color(look, "glow", s.glow_color)

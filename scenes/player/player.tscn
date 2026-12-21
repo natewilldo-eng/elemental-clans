@@ -51,7 +51,7 @@ fov = 80.0
 
 [node name="VoxelViewer" type="VoxelViewer" parent="."]
 view_distance = 96
-view_distance_vertical_ratio = 0.5
+view_distance_vertical_ratio = 0.8
 
 [node name="Sync" type="MultiplayerSynchronizer" parent="."]
 replication_config = SubResource("SceneReplicationConfig_player")

@@ -27,8 +27,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# Terrain version 5
 	WATER,
 	# Spike 4: the kiln
-	KILN_SIDE, KILN_TOP }
-const TILE_COUNT := 45
+	KILN_SIDE, KILN_TOP,
+	# Spike 4: the Highlands
+	SNOW_TOP, SNOW_SIDE, SKYSTONE }
+const TILE_COUNT := 48
 
 static var _atlas: ImageTexture
 
@@ -112,6 +114,13 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_kiln(img, rng, false)
 		Tile.KILN_TOP:
 			_kiln(img, rng, true)
+		Tile.SNOW_TOP:
+			_snow(img, rng)
+		Tile.SNOW_SIDE:
+			_stone(img, rng)
+			_snow_fringe(img, rng)
+		Tile.SKYSTONE:
+			_skystone(img, rng)
 		Tile.DOOR_BOTTOM_MIRRORED:  # the handle on the other side, for doors hinged the other way
 			_door(img, rng, false)
 			img.flip_x()
@@ -831,3 +840,43 @@ static func _sample(grid: PackedFloat32Array, cells: int, x: int, y: int) -> flo
 	var top := lerpf(grid[y0 * cells + x0], grid[y0 * cells + x1], tx)
 	var bottom := lerpf(grid[y1 * cells + x0], grid[y1 * cells + x1], tx)
 	return lerpf(top, bottom, ty)
+
+
+## Snow: nearly white with a cool blue tint and soft drifts.
+static func _snow(img: Image, rng: RandomNumberGenerator) -> void:
+	var base := Color(0.93, 0.95, 0.98)
+	var big := _noise_grid(rng, 4)
+	for y in range(TILE):
+		for x in range(TILE):
+			var n := (_sample(big, 4, x, y) - 0.5) * 0.06 + rng.randf_range(-0.02, 0.02)
+			var c := _shade(base, n)
+			if rng.randf() < 0.02:
+				c = Color(1, 1, 1)  # a sparkle
+			img.set_pixel(x, y, c)
+
+
+## Snow hanging over the top of a stone side, like the grass fringe.
+static func _snow_fringe(img: Image, rng: RandomNumberGenerator) -> void:
+	var depth := _noise_grid(rng, 8)
+	for x in range(TILE):
+		var d := 3 + int(_sample(depth, 8, x, 0) * 5.0) + (1 if rng.randf() < 0.3 else 0)
+		for y in range(d):
+			var c := _shade(Color(0.93, 0.95, 0.98), rng.randf_range(-0.03, 0.03))
+			if y == d - 1:
+				c = c.darkened(0.12)
+			img.set_pixel(x, y, c)
+
+
+## Skystone: pale stone threaded with sky-blue veins and a few bright specks.
+static func _skystone(img: Image, rng: RandomNumberGenerator) -> void:
+	_stone(img, rng)
+	var vein := _noise_grid(rng, 4)
+	for y in range(TILE):
+		for x in range(TILE):
+			var v := absf(_sample(vein, 4, x, y) - 0.5)
+			var c := img.get_pixel(x, y).lightened(0.12)
+			if v < 0.07:
+				c = Color(0.45, 0.72, 0.95).lerp(Color(0.75, 0.9, 1.0), rng.randf())
+			elif rng.randf() < 0.015:
+				c = Color(0.85, 0.95, 1.0)
+			img.set_pixel(x, y, c)

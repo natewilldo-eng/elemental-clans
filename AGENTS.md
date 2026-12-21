@@ -54,6 +54,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | docs/EDIT_PROTOCOL.md | Network messages and the join sequence |
 | docs/TICKETS_SPIKE1.md | Ready-to-paste tickets T1-T8 |
 | scripts/systems/building/terrain_generator.gd | Deterministic seed terrain (pure functions). Golden-value tested: changing it changes every world |
+| scripts/world/wind_sound.gd | Wind high up (S4-7), made in code, louder the higher the local player stands |
 | scripts/systems/inventory/{item_registry,inventory,crafter}.gd | Items, host-authoritative inventory, atomic data-driven crafting |
 | scripts/util/json_util.gd | Shared JSON helpers (lenient ints, silent parse) |
 | scripts/util/step_up.gd | Walking up onto low things (beds now, slabs and stairs later) for players and pets |

@@ -45,3 +45,22 @@ Video memory in use: about 130 MB. Triangles per frame: 220,000-275,000.
 - The slowest frame stays under **50 ms**.
 - Measure again after each of S4-7 (Highlands and the taller view), S4-12 (lights) and S4-13
   (graphics), and add a row here.
+
+## After S4-7, the Highlands (2026-12-20)
+Same laptop and window; the Godot editor and another copy of the game were open again. The view now
+reaches 77 blocks up and down (it was 48), so peaks stand whole from the meadow. Three changes paid
+for it:
+- **Bigger terrain chunks to draw** (32 blocks, was 16): about half the terrain draw calls.
+- **Each column worked out once per chunk stack** (SeedVoxelGenerator caches columns): terrain
+  settles as fast as before (it took 44 s at spawn without this).
+- **Creatures**: their boxes are not drawn beyond 56 blocks, and only the body casts a shadow. A few
+  dozen wild creatures made of small boxes were most of what the game drew.
+
+| Spot | Uncapped average | Slowest frame in 5 s | Draw calls | Settle time |
+|------|------------------|----------------------|------------|-------------|
+| Spawn meadow | 171-201 fps | 31-66 ms | 475-564 | 8-10 s |
+| Highlands, 110 blocks from the peak | 93-123 fps | 15-87 ms | 423-632 | 14-17 s |
+| First peak (y 100) | 83-98 fps | 105-112 ms | 420 | 8 s |
+
+On the peak the average is just under the 100 fps budget and single slow frames (about 0.1 s) show
+up while creatures stream in. Look at both in S4-13 (graphics settings, "Low").

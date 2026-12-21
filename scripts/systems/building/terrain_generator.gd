@@ -58,6 +58,9 @@ const FERN := 22
 const GLOWCAP := 23
 ## Version 5: still water. See-through, no collision; cannot be broken or placed by hand (yet).
 const WATER := 83
+## Highlands (S4-7): snow on the peaks and the rare skystone in cliff faces.
+const SNOW := 85
+const SKYSTONE := 86
 ## Version 5: open low ground fills with still water up to this height (S4-5 on).
 const SEA_LEVEL := 22
 
@@ -80,6 +83,27 @@ const RIVER_FREQUENCY := 0.0022
 const RIVER_DEPTH := 2.0
 const RIVER_BED := 0.012
 const RIVER_VALLEY := 0.06
+
+# --- Version 5: the Highlands (S4-7) ---
+## The biome map of the Highlands: mountain country a few hundred blocks across.
+const HIGHLAND_FREQUENCY := 0.0028
+## No Highlands nearer the origin than this (they fade in over the next HIGHLANDS_FADE blocks).
+const HIGHLANDS_CLEAR := 120.0
+const HIGHLANDS_FADE := 50.0
+## Every world has Highlands centred this far from the origin (a quarter turn from the first grove),
+## with a peak at their middle FIRST_PEAK_HEIGHT above the meadow, sloping away over FIRST_PEAK_RADIUS.
+const FIRST_HIGHLANDS_DISTANCE := 230.0
+const FIRST_HIGHLANDS_RADIUS := 100.0
+const FIRST_PEAK_HEIGHT := 74.0
+const FIRST_PEAK_RADIUS := 95.0
+## Mountains: lifted MOUNTAIN_LIFT, plus ridges up to MOUNTAIN_RIDGES more, where fully Highlands.
+const MOUNTAIN_LIFT := 14.0
+const MOUNTAIN_RIDGES := 40.0
+## Cliffs: where the cliff noise says so, mountainsides rise in shelves CLIFF_STEP high.
+const CLIFF_STEP := 6.0
+## Above TREELINE the ground is bare rock and no trees grow; above SNOW_LINE it is snow.
+const TREELINE := 70
+const SNOW_LINE := 82
 
 ## Tree kinds -> [trunk block, leaf block].
 const TREE_BLOCKS := {
@@ -121,6 +145,9 @@ class Noises:
 	var biomes: FastNoiseLite  # version 4: where the Ancient Grove is
 	var lakes: FastNoiseLite  # version 5: hollows that fill with water
 	var rivers: FastNoiseLite  # version 5: rivers run where this crosses one value
+	var highlands: FastNoiseLite  # version 5: where the Highlands are
+	var ridges: FastNoiseLite  # version 5: mountain ridges (ridged noise)
+	var cliffs: FastNoiseLite  # version 5: where mountainsides rise in sheer shelves
 
 ## The terrain version of the world being played (see VERSIONS above). Set with use_version() before
 ## the world's terrain is built; worker threads only read it.
@@ -153,26 +180,31 @@ static func height_at(world_seed: int, x: int, z: int) -> int:
 	var bumps: float = n.bumps.get_noise_2d(float(x), float(z)) * BUMP_AMPLITUDE
 	var h := BASE_HEIGHT + roundi(hills + bumps)
 	if version >= 5:
-		var carve := _water_carve(world_seed, n, x, z, float(BASE_HEIGHT) + hills + bumps)
+		var hw := highland_weight(world_seed, x, z)
+		var lift := _mountain(world_seed, n, x, z, hw, float(BASE_HEIGHT) + hills + bumps)
+		h += roundi(lift)
+		var carve := _water_carve(world_seed, n, x, z, float(BASE_HEIGHT) + hills + bumps + lift, hw)
 		if carve < h:
-			return roundi(carve)  # only ever lower: everywhere else v5 ground is v4 ground
+			return roundi(carve)  # lakes and rivers only ever lower the ground
 	return h
 
 
 ## Version 5: the ground at x, z after lakes and river valleys are carved into land whose natural
 ## height is `natural` (a float). Never above `natural`; equal to it within DRY_RADIUS of the origin.
-static func _water_carve(world_seed: int, n: Noises, x: int, z: int, natural: float) -> float:
+static func _water_carve(world_seed: int, n: Noises, x: int, z: int, natural: float, hw: float) -> float:
 	var p := Vector2(x, z)
 	var dry := smoothstep(DRY_RADIUS, DRY_EDGE, p.length())
 	if dry <= 0.0:
 		return natural
 	var lake := smoothstep(0.45, 0.7, n.lakes.get_noise_2d(p.x, p.y))
+	var high := 1.0 - smoothstep(0.2, 0.6, hw)  # no lakes or rivers up there (yet)
+	lake *= high
 	var d := p.distance_to(first_lake_center(world_seed))
 	lake = maxf(lake, 1.0 - smoothstep(FIRST_LAKE_RADIUS * 0.45, FIRST_LAKE_RADIUS, d))
 	var g := lerpf(natural, SEA_LEVEL - 1.0 - LAKE_DEPTH * lake, lake)
 	var r := absf(n.rivers.get_noise_2d(p.x, p.y) - _river_value(world_seed, n))
-	var valley := 1.0 - smoothstep(RIVER_BED, RIVER_VALLEY, r)  # banks slope down to just above the water
-	var bed := 1.0 - smoothstep(RIVER_BED * 0.4, RIVER_BED, r)  # the channel itself
+	var valley := (1.0 - smoothstep(RIVER_BED, RIVER_VALLEY, r)) * high  # banks slope down to just above the water
+	var bed := (1.0 - smoothstep(RIVER_BED * 0.4, RIVER_BED, r)) * high  # the channel itself
 	var banks := minf(natural, lerpf(natural, SEA_LEVEL + 1.0, valley))
 	g = minf(g, lerpf(banks, SEA_LEVEL - RIVER_DEPTH, bed))
 	return lerpf(natural, minf(g, natural), dry)
@@ -188,6 +220,88 @@ static func _river_value(world_seed: int, n: Noises) -> float:
 static func first_lake_center(world_seed: int) -> Vector2:
 	var angle := roll(world_seed, 9101, 77) * TAU + PI
 	return Vector2(cos(angle), sin(angle)) * FIRST_LAKE_DISTANCE
+
+
+## Version 5: how much column x, z belongs to the Highlands, 0 (none) to 1 (deep in the mountains). They
+## are where this is above 0.5. Always 0 before version 5 and within HIGHLANDS_CLEAR of the origin.
+static func highland_weight(world_seed: int, x: int, z: int) -> float:
+	if version < 5:
+		return 0.0
+	var p := Vector2(x, z)
+	var edge := smoothstep(HIGHLANDS_CLEAR, HIGHLANDS_CLEAR + HIGHLANDS_FADE, p.length())
+	if edge <= 0.0:
+		return 0.0
+	var n := _noises_for(world_seed)
+	var w := smoothstep(0.2, 0.45, n.highlands.get_noise_2d(p.x, p.y))
+	var d := p.distance_to(first_highlands_center(world_seed))
+	w = maxf(w, 1.0 - smoothstep(FIRST_HIGHLANDS_RADIUS * 0.5, FIRST_HIGHLANDS_RADIUS, d))
+	return w * edge
+
+
+## Version 5: true if column x, z is in the Highlands.
+static func is_highlands(world_seed: int, x: int, z: int) -> bool:
+	return highland_weight(world_seed, x, z) > 0.5
+
+
+## Version 5: the middle of the Highlands every world has (a quarter turn from the first grove). Its
+## highest peak stands here.
+static func first_highlands_center(world_seed: int) -> Vector2:
+	var angle := roll(world_seed, 9101, 77) * TAU + PI / 2.0
+	return Vector2(cos(angle), sin(angle)) * FIRST_HIGHLANDS_DISTANCE
+
+
+## Version 5: the top of Highlands column x, z (ground height `h`, Highlands weight `hw`):
+## {ground: GRASS, STONE or SNOW, steep: how far the ground drops to its lowest neighbour,
+## sky: Vector2i(first, last) y of skystone in its cliff face (none if first > last)}.
+static func highland_surface(world_seed: int, x: int, z: int, h: int, hw: float) -> Dictionary:
+	var low := mini(mini(height_at(world_seed, x + 1, z), height_at(world_seed, x - 1, z)),
+		mini(height_at(world_seed, x, z + 1), height_at(world_seed, x, z - 1)))
+	var steep := h - low
+	var r := _unit(_hash(world_seed ^ 0x3c6ef372, x, z))
+	var n := _noises_for(world_seed)
+	var outcrop := hw > 0.5 and n.groves.get_noise_2d(x * 1.7, z * 1.7) > 0.4
+	var ground := GRASS
+	if h >= SNOW_LINE - 2 + int(r * 4.0) and steep < 4:
+		ground = SNOW
+	elif steep >= 3 or outcrop or h >= TREELINE + int(r * 5.0):
+		ground = STONE
+	var sky := Vector2i(1, 0)
+	if steep >= 4 and _unit(_hash(world_seed ^ 0x5c7a11, floori(x / 4.0), floori(z / 4.0))) < 0.05:
+		sky = Vector2i(maxi(low + 1, h - 4), h - 1)
+	return {"ground": ground, "steep": steep, "sky": sky}
+
+
+## The way the wind leans the Highland pines (one of the four flat directions, from the seed).
+static func wind_lean(world_seed: int) -> Vector2i:
+	var ways: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	return ways[int(roll(world_seed, 4242, 7) * 4.0) % 4]
+
+
+## The biome of column x, z: "highlands", "grove" or "meadow".
+static func biome_at(world_seed: int, x: int, z: int) -> String:
+	if is_highlands(world_seed, x, z):
+		return "highlands"
+	return "grove" if is_grove(world_seed, x, z) else "meadow"
+
+
+## Version 5: how far the mountains lift column x, z (Highlands weight `hw`), over ground that would
+## otherwise be at `natural`: ridges, the first peak, and in places sheer shelves (cliffs).
+static func _mountain(world_seed: int, n: Noises, x: int, z: int, hw: float, natural: float) -> float:
+	if hw <= 0.0:
+		return 0.0
+	var ridge := (n.ridges.get_noise_2d(float(x), float(z)) + 1.0) * 0.5
+	var lift := hw * hw * (MOUNTAIN_LIFT + MOUNTAIN_RIDGES * ridge * ridge)
+	var d := Vector2(x, z).distance_to(first_highlands_center(world_seed))
+	var peak := FIRST_PEAK_HEIGHT * maxf(0.0, 1.0 - d / FIRST_PEAK_RADIUS) + float(BASE_HEIGHT) - natural
+	lift = maxf(lift, peak * hw)
+	# Cliffs: shelves that rise sharply at the end of each step, where the cliff noise is high.
+	var cliff := smoothstep(0.05, 0.3, n.cliffs.get_noise_2d(float(x), float(z))) * smoothstep(0.4, 0.8, hw)
+	if cliff > 0.0:
+		var steps := lift / CLIFF_STEP
+		var k := floorf(steps)
+		var shelved := (k + smoothstep(0.7, 1.0, steps - k)) * CLIFF_STEP
+		lift = lerpf(lift, shelved, cliff)
+	return lift
 
 
 ## Version 5: true if column x, z is under water (its ground below SEA_LEVEL, outside the dry spawn
@@ -256,6 +370,11 @@ static func block_in_column(col: Dictionary, x: int, y: int, z: int) -> int:
 			return col.get("ground", GRASS)  # v4: moss in the grove
 		if col.get("ground") == SAND and y >= h - 2:
 			return SAND  # v5: shores and beds are sand a few deep
+		if col.get("rock", false):  # v5 Highlands: stone right under the ground, the odd vein of skystone
+			var sky: Vector2i = col.sky
+			if y >= sky.x and y <= sky.y and posmod(x * 3 + y * 5 + z * 7, 3) != 0:
+				return SKYSTONE
+			return STONE
 		return DIRT if y >= h - 3 else STONE
 	var tree: Dictionary = col.tree
 	if not tree.is_empty():
@@ -328,6 +447,8 @@ static func grove_weight(world_seed: int, x: int, z: int) -> float:
 	var w := smoothstep(0.08, 0.32, n.biomes.get_noise_2d(p.x, p.y))
 	var d := p.distance_to(first_grove_center(world_seed))
 	w = maxf(w, 1.0 - smoothstep(FIRST_GROVE_RADIUS * 0.55, FIRST_GROVE_RADIUS, d))
+	if version >= 5:
+		w *= 1.0 - smoothstep(0.2, 0.5, highland_weight(world_seed, x, z))  # the mountains win
 	return w * smoothstep(SPAWN_MEADOW_RADIUS, SPAWN_MEADOW_RADIUS + 30.0, p.length())
 
 
@@ -355,6 +476,14 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 		var under := h < SEA_LEVEL
 		return {"h": h, "top": SEA_LEVEL if under else h, "tree": {}, "trees": [], "flower": false, "plant": AIR,
 			"ground": SAND, "water": under, "site": null}
+	var rock := false
+	var sky := Vector2i(1, 0)  # skystone from y = sky.x to sky.y (none if x > y)
+	var hw := highland_weight(world_seed, x, z)
+	if hw > 0.25:  # v5 Highlands: bare rock on steep ground and outcrops, snow on the peaks
+		var s := highland_surface(world_seed, x, z, h, hw)
+		ground = s.ground
+		rock = hw > 0.5 or ground != GRASS
+		sky = s.sky
 	var trees: Array = []
 	var top := h
 	var giant := giant_in_cell(world_seed, floori(float(x) / GIANT_CELL), floori(float(z) / GIANT_CELL))
@@ -367,7 +496,7 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 	if plant != AIR:
 		top = maxi(top, h + 1)
 	return {"h": h, "top": top, "tree": {}, "trees": trees, "flower": plant != AIR, "plant": plant,
-		"ground": ground, "site": null}
+		"ground": ground, "site": null, "rock": rock, "sky": sky}
 
 
 ## The plant on top of column x, z (version 4): wildflowers in the meadow, ferns and the odd glowcap
@@ -382,6 +511,8 @@ static func _plant_v4(world_seed: int, x: int, z: int, w: float, ground: int) ->
 		if r < 0.08 or (patch > 0.15 and r < 0.32):
 			return FERN
 		return AIR
+	if ground != GRASS:
+		return AIR  # v5: nothing grows on bare rock or snow
 	return FLOWER if w < 0.3 and _has_flower(world_seed, x, z) else AIR
 
 
@@ -404,6 +535,18 @@ static func _tree_in_cell_v4(world_seed: int, cx: int, cz: int) -> Dictionary:
 	var g := giant_in_cell(world_seed, floori(float(tx) / GIANT_CELL), floori(float(tz) / GIANT_CELL))
 	if not g.is_empty() and Vector2(tx - int(g.x) - 0.5, tz - int(g.z) - 0.5).length() < int(g.radius) + 3.5:
 		return {}  # no tree inside a giant's crown
+	var hw := highland_weight(world_seed, int(center.x), int(center.y))
+	if hw > 0.4:  # v5 Highlands: short, wind-bent pines, below the treeline and off the rock
+		if _unit(r) >= 0.25:
+			return {}
+		var th := height_at(world_seed, tx, tz)
+		if th >= TREELINE or highland_surface(world_seed, tx, tz, th, hw).ground != GRASS:
+			return {}
+		if StructurePlacer.near(world_seed, tx, tz, StructurePlacer.TREE_MARGIN + 1):
+			return {}
+		var wind := wind_lean(world_seed)
+		return {"x": tx, "z": tz, "base": th + 1, "height": 3 + int(size * 3.0), "kind": "bent", "radius": 3,
+			"lean_x": wind.x, "lean_z": wind.y}
 	if w > 0.5:
 		if _unit(r) >= 0.3:
 			return {}
@@ -474,6 +617,8 @@ static func tree_top(tree: Dictionary) -> int:
 
 ## Block of a version 4 tree (`kind` set) at x, y, z: its trunk, its leaves or AIR.
 static func _tree_block_v4(t: Dictionary, x: int, y: int, z: int) -> int:
+	if t.kind == "bent":
+		return _bent_pine_block(t, x, y, z)
 	var blocks: Array = TREE_BLOCKS.get(t.kind, TREE_BLOCKS.oak)
 	var trunk: int = blocks[0]
 	var leaf: int = blocks[1]
@@ -613,4 +758,51 @@ static func _make_noises(world_seed: int) -> Noises:
 	rivers.fractal_type = FastNoiseLite.FRACTAL_FBM
 	rivers.fractal_octaves = 2
 	out.rivers = rivers
+	var highlands := FastNoiseLite.new()
+	highlands.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	highlands.seed = s ^ 0x789a
+	highlands.frequency = HIGHLAND_FREQUENCY
+	highlands.fractal_type = FastNoiseLite.FRACTAL_FBM
+	highlands.fractal_octaves = 2
+	out.highlands = highlands
+	var ridges := FastNoiseLite.new()
+	ridges.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	ridges.seed = s ^ 0x89ab
+	ridges.frequency = 0.011
+	ridges.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	ridges.fractal_octaves = 3
+	out.ridges = ridges
+	var cliffs := FastNoiseLite.new()
+	cliffs.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	cliffs.seed = s ^ 0x9abc
+	cliffs.frequency = 0.008
+	cliffs.fractal_type = FastNoiseLite.FRACTAL_NONE
+	out.cliffs = cliffs
 	return out
+
+
+## Version 5: a wind-bent Highland pine ({x, z, base, height, lean_x, lean_z}) at x, y, z. Its trunk
+## steps one block downwind halfway up; a flat crown of needles streams downwind from the top.
+static func _bent_pine_block(t: Dictionary, x: int, y: int, z: int) -> int:
+	var dx := x - int(t.x)
+	var dz := z - int(t.z)
+	var lx := int(t.lean_x)
+	var lz := int(t.lean_z)
+	var base := int(t.base)
+	var top := base + int(t.height) - 1
+	var bend := base + int(t.height) / 2
+	if y >= base and y <= top:
+		if (y < bend and dx == 0 and dz == 0) or (y >= bend and dx == lx and dz == lz):
+			return PINE_LOG
+	var ux := dx - lx  # from the top of the trunk
+	var uz := dz - lz
+	var along := ux * lx + uz * lz  # downwind of the trunk when > 0
+	var d2 := ux * ux + uz * uz
+	match y - top:
+		0:
+			return PINE_NEEDLES if d2 <= 5 and along >= -1 else AIR
+		-1:
+			return PINE_NEEDLES if d2 <= 2 and along >= 0 and d2 > 0 else AIR
+		1:
+			return PINE_NEEDLES if d2 <= 2 and along >= 0 else AIR
+	return AIR

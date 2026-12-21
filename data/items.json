@@ -13,6 +13,8 @@
     "wildflower":    {"name": "Wildflower",    "max_stack": 64, "block_id": 9, "bonus_drop": {"item": "catnip", "chance": 0.3}},
     "workbench":     {"name": "Workbench",     "max_stack": 4,  "block_id": 10},
     "kiln":          {"name": "Kiln",          "max_stack": 4,  "block_id": 84},
+    "snow":          {"name": "Snow",          "max_stack": 64, "block_id": 85},
+    "skystone":      {"name": "Skystone",      "max_stack": 64, "block_id": 86},
     "sapling":       {"name": "Sapling",       "max_stack": 64, "block_id": 11},
     "stone_bricks":  {"name": "Stone Bricks",  "max_stack": 64, "block_id": 12},
     "lantern":       {"name": "Lantern",       "max_stack": 16, "block_id": 13},

@@ -22,14 +22,14 @@ const GOLDEN := {
 			777: "6cbc9a8a92ce56fc5c0b72a0f122e4c9af1d72e325186f2c60e4773a0d3f3e6c"},
 	},
 	# Version 5 is being built over Spike 4 (S4-4 to S4-11) and is not released yet: until then these
-	# values may change with each ticket (S4-5: lakes, rivers and shores). They become
+	# values may change with each ticket (S4-5: lakes, rivers and shores; S4-7: the Highlands). They become
 	# fixed, like the others, when v5 is released.
 	5: {
 		"heights": {12345: [28, 24, 27, 31, 28], 777: [28, 26, 31, 27, 16]},
 		"blocks": {12345: "6e3763c151366f7e1dc7df42d6b31d577dd4c48ae509c115433a10ef80b18ce2",
 			777: "5afb5a010c3937d594830bf8deddee943f5bdc85476afc65348f5b5886687e0a"},
 		"grove_blocks": {12345: "a87a5b26d06748289872d514c90fe477c8126ff29115a8daa8c0eab2f358ea30",
-			777: "bb3d80d9a53fc57c1b8e2c8c142c7e4b39109b5f0a086c5fcd6716eaec386095"},
+			777: "75249e436ebe9f6792ee3c577a1f8d58bd197e9002cdf899fda437462115f962"},
 	},
 }
 
@@ -276,7 +276,7 @@ func test_v4_trees_come_in_kinds_and_heights_and_stay_in_their_square() -> void:
 	for cx in range(-40, 40):
 		for cz in range(-40, 40):
 			var t := TerrainGenerator.tree_in_cell(12345, cx, cz)
-			if t.is_empty():
+			if t.is_empty() or t.kind == "bent":  # Highland pines: test_highlands.gd
 				continue
 			kinds[t.kind] = kinds.get(t.kind, 0) + 1
 			heights[t.height] = true

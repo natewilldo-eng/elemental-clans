@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## The world is cut into REGION x REGION squares. Each square has SLOTS spots; a spot holds a creature
 ## when its roll passes SLOT_CHANCE and some species lives in the biome there (PetSpecies.home_biome:
-## "meadow" or "grove", from TerrainGenerator.is_grove). Never in the spawn clearing, never on a
+## "meadow", "grove" or "highlands", from TerrainGenerator.biome_at). Never in the spawn clearing, never on a
 ## structure's site. At most SLOTS per square keeps numbers sensible.
 ##
 ## Each spot has a key ("w<rx>_<rz>_<slot>"), which is also the creature's pet ID while it is wild.
@@ -36,7 +36,7 @@ static func spots_in_region(world_seed: int, rx: int, rz: int, species_by_biome:
 		if Vector2(x, z).length() < SPAWN_CLEAR or StructurePlacer.near(world_seed, x, z, 4) \
 				or TerrainGenerator.is_wet(world_seed, x, z):
 			continue
-		var biome := "grove" if TerrainGenerator.is_grove(world_seed, x, z) else "meadow"
+		var biome := TerrainGenerator.biome_at(world_seed, x, z)
 		var kinds: Array = species_by_biome.get(biome, [])
 		if kinds.is_empty():
 			continue
@@ -47,7 +47,7 @@ static func spots_in_region(world_seed: int, rx: int, rz: int, species_by_biome:
 			var mr := TerrainGenerator._hash(world_seed ^ 0x61c88647, (rx * SLOTS + slot) * PACK_MAX + m, rz)
 			var mx := x + (mr % 5) - 2 + (2 if m % 2 == 1 else -2)
 			var mz := z + ((mr >> 8) % 5) - 2
-			if TerrainGenerator.is_grove(world_seed, mx, mz) != (biome == "grove") or TerrainGenerator.is_wet(world_seed, mx, mz):
+			if TerrainGenerator.biome_at(world_seed, mx, mz) != biome or TerrainGenerator.is_wet(world_seed, mx, mz):
 				continue
 			out.append({"key": key_for(rx, rz, pack_slot(slot, m)), "pos": Vector3(mx + 0.5, TerrainGenerator.height_at(world_seed, mx, mz) + 1.05, mz + 0.5),
 				"species": kind.id, "biome": biome, "coat_roll": (mr >> 4) & 0xffff})

@@ -23,6 +23,9 @@ const SWIM_SCALE := 0.6
 const FLOAT_SPEED := 1.5
 const EXIT_SPEED := 6.5
 const SHORE_SEARCH := 16
+## Its boxes are not drawn beyond this many blocks (S4-7: dozens of creatures made of many small
+## boxes were most of what the game drew; far away they are a few pixels anyway).
+const DRAW_DISTANCE := 56.0
 
 var host_mode := true
 ## What kind of animal it is (set in setup; a cat if never set).
@@ -406,9 +409,14 @@ func _build_visual() -> void:
 
 	var body_size: Vector3 = b.body
 	_body = _box(body_size, fur, Vector3(0, b.body_y, 0.02))
+	_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_visual.add_child(_body)
 	var chest := _box(Vector3(body_size.x * 0.77, body_size.y * 0.6, 0.05), cream, Vector3(0, -body_size.y * 0.1, -body_size.z / 2.0 + 0.01))
 	_body.add_child(chest)
+	if species.mane:
+		# A fluffy ruff over the shoulders and up the neck.
+		_body.add_child(_box(Vector3(body_size.x * 1.18, body_size.y * 1.12, body_size.z * 0.34), cream, Vector3(0, 0.03, -body_size.z * 0.3)))
+		_body.add_child(_box(Vector3(body_size.x * 0.5, 0.06, body_size.z * 0.5), cream, Vector3(0, body_size.y / 2.0 + 0.04, -body_size.z * 0.1)))
 	if species.build == "round":
 		# A soft mossy tuft on its back.
 		_body.add_child(_box(Vector3(body_size.x * 0.6, 0.06, body_size.z * 0.5), cream, Vector3(0, body_size.y / 2.0 + 0.02, 0.02)))
@@ -460,6 +468,18 @@ func _ear(x: float, head: Vector3, fur: Material) -> MeshInstance3D:
 		"long":
 			# Tall, upright and leaning back a little: they twitch now and then.
 			return _box(Vector3(0.045, 0.2, 0.025), fur, Vector3(x * 1.1, top + 0.09, 0.02))
+		"horns":
+			# A short horn curving back, with a small ear poking out sideways beneath it.
+			var horn_mat := StandardMaterial3D.new()
+			horn_mat.albedo_color = species.horn_color
+			var h := _box(Vector3(0.035, 0.11, 0.035), horn_mat, Vector3(x * 1.2, top + 0.045, 0.02))
+			h.rotation.x = 0.55
+			h.add_child(_box(Vector3(0.03, 0.06, 0.03), horn_mat, Vector3(0, 0.06, 0.025)))  # the tip, curving further back
+			h.get_child(0).rotation.x = 0.5
+			var ear := _box(Vector3(0.07, 0.03, 0.04), fur, Vector3(signf(x) * 0.05, -0.06, 0.0))
+			ear.rotation.z = signf(x) * -0.3
+			h.add_child(ear)
+			return h
 	return _box(Vector3(0.06, 0.07, 0.03), fur, Vector3(x * 1.4, top + 0.03, 0.0))  # pointed
 
 
@@ -484,6 +504,8 @@ func _tail_mesh(fur: Material) -> MeshInstance3D:
 
 static func _box(size: Vector3, mat: Material, pos: Vector3) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
+	m.visibility_range_end = DRAW_DISTANCE
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # only the body casts one (see _build_visual)
 	var mesh := BoxMesh.new()
 	mesh.size = size
 	mesh.material = mat

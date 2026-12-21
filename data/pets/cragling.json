@@ -1,0 +1,32 @@
+{
+  "format_version": 1,
+  "_comment": "The cragling: a small, sure-footed, goat-like creature of the Highlands with short curling horns and a fluffy mane. It bounds up cliffs and ledges with ease. Wary of strangers: it trusts someone who comes back to say hello on different days. See cat.json for the fields.",
+  "id": "cragling",
+  "name_key": "pet.species.cragling",
+  "default_name_key": "pet.default_name.cragling",
+  "home_biome": "highlands",
+  "size": 0.9,
+  "speeds": {"walk": 5.0, "run": 10.0},
+  "jump_velocity": 10.5,
+  "look": {
+    "build": "sturdy",
+    "fur": "#e8e2d4",
+    "chest": "#fbf8f1",
+    "eyes": "#2b2117",
+    "nose": "#7a5f55",
+    "ears": "horns",
+    "horn": "#cbb98f",
+    "mane": true,
+    "tail": "short",
+    "coats": [
+      {"fur": "#a7958a", "chest": "#ede4da"},
+      {"fur": "#6d5848", "chest": "#d9c7b4"},
+      {"fur": "#c9b8a0", "chest": "#f6efe2"},
+      {"fur": "#55534f", "chest": "#d8d6d2", "eyes": "#9a7b2e"}
+    ]
+  },
+  "gait": "hop",
+  "temperament": "shy",
+  "taming": {"method": "return", "needs": 2, "treats": ["clover"]},
+  "wild": {"weight": 1.0, "pack": 2}
+}

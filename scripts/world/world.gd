@@ -206,6 +206,12 @@ func _start(p_seed: int) -> void:
 		var p := local_player.global_position
 		return TerrainGenerator.grove_weight(world_seed, floori(p.x), floori(p.z))
 	pet_sync.day_now = func() -> int: return day_night.clock.day
+	# S4-7: wind high up, for the local player.
+	var wind := WindSound.new()
+	wind.name = "WindSound"
+	wind.player_position = func() -> Vector3:
+		return local_player.global_position if local_player != null else Vector3.ZERO
+	add_child(wind)
 	add_child(day_night)
 	sleep.setup(building, day_night, 1 if edit_sync.is_host else 0)
 	npc_sync.setup(world_seed, day_night, make_dialogue() if edit_sync.is_host else null, 1 if edit_sync.is_host else 0)
@@ -270,6 +276,7 @@ func _start_terrain() -> void:
 	mesher.occlusion_enabled = true  # soft dark corners where blocks meet (vertex colour)
 	mesher.occlusion_darkness = 0.7
 	terrain.mesher = mesher
+	terrain.mesh_block_size = 32  # S4-7: fewer, bigger chunks to draw (mountains have a lot of surface)
 	terrain.generator = SeedVoxelGenerator.new(world_seed, building.overlay)
 	# Same world limits the host's WorldEditLog enforces for edits.
 	var limits := building.edit_log
