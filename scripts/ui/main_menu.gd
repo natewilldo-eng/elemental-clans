@@ -93,6 +93,32 @@ func _build() -> void:
 	stones.toggled.connect(func(on: bool) -> void: GameSettings.set_value(GameSettings.SHOW_MEMORY_STONES, on))
 	box.add_child(stones)
 
+	# Comfort view (S3-18): less camera motion, and the field of view (saved per player).
+	var comfort := CheckBox.new()
+	comfort.name = "ComfortView"
+	comfort.text = Strings.t("ui.menu.comfort_view")
+	comfort.tooltip_text = Strings.t("ui.menu.comfort_view_tip")
+	comfort.button_pressed = GameSettings.get_bool(GameSettings.COMFORT_VIEW)
+	comfort.toggled.connect(func(on: bool) -> void: GameSettings.set_value(GameSettings.COMFORT_VIEW, on))
+	box.add_child(comfort)
+	var fov_row := HBoxContainer.new()
+	var fov_label := Label.new()
+	fov_label.custom_minimum_size = Vector2(170, 0)
+	fov_row.add_child(fov_label)
+	var fov := HSlider.new()
+	fov.name = "FieldOfView"
+	fov.min_value = GameSettings.FOV_MIN
+	fov.max_value = GameSettings.FOV_MAX
+	fov.step = 5.0
+	fov.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fov.value = GameSettings.get_float(GameSettings.FIELD_OF_VIEW, GameSettings.FOV_MIN, GameSettings.FOV_MAX)
+	fov_label.text = Strings.t("ui.menu.field_of_view", {"degrees": int(fov.value)})
+	fov.value_changed.connect(func(v: float) -> void:
+		fov_label.text = Strings.t("ui.menu.field_of_view", {"degrees": int(v)})
+		GameSettings.set_value(GameSettings.FIELD_OF_VIEW, v))
+	fov_row.add_child(fov)
+	box.add_child(fov_row)
+
 	# Break time (S3-15): optional, set by a parent with a PIN.
 	var parent_button := Button.new()
 	parent_button.text = Strings.t("ui.parent.button")

@@ -7,7 +7,13 @@ extends RefCounted
 ##   GameSettings.set_value(GameSettings.SHOW_MEMORY_STONES, false)
 
 const SHOW_MEMORY_STONES := "show_memory_stones"
-const DEFAULTS := {SHOW_MEMORY_STONES: true}
+## Comfort view (S3-18): no camera motion you did not make yourself (for players who feel motion sick).
+const COMFORT_VIEW := "comfort_view"
+## Field of view in degrees (FOV_MIN..FOV_MAX).
+const FIELD_OF_VIEW := "field_of_view"
+const FOV_MIN := 60.0
+const FOV_MAX := 100.0
+const DEFAULTS := {SHOW_MEMORY_STONES: true, COMFORT_VIEW: false, FIELD_OF_VIEW: 80.0}
 const SECTION := "settings"
 
 ## Where the settings live; tests point it somewhere else.
@@ -22,6 +28,16 @@ static func get_bool(key: String) -> bool:
 		return fallback
 	var v: Variant = cfg.get_value(SECTION, key, fallback)
 	return v if v is bool else fallback
+
+
+## The number setting `key` (its default if never set or unreadable), kept within `lo`..`hi`.
+static func get_float(key: String, lo: float = -INF, hi: float = INF) -> float:
+	var cfg := ConfigFile.new()
+	var fallback := float(DEFAULTS.get(key, 0.0))
+	if cfg.load(path) != OK:
+		return clampf(fallback, lo, hi)
+	var v: Variant = cfg.get_value(SECTION, key, fallback)
+	return clampf(float(v), lo, hi) if (v is float or v is int) else clampf(fallback, lo, hi)
 
 
 ## Saves `value` for `key`.

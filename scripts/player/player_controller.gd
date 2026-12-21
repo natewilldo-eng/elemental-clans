@@ -18,6 +18,10 @@ extends CharacterBody3D
 ## Falls never hurt. A big fall ends in a soft landing: a short stagger (slower for a moment), the
 ## camera dips and recovers, and a puff of dust and a thud that every player sees and hears.
 ##
+## Comfort view (S3-18, GameSettings.COMFORT_VIEW): the camera only moves when you move it. No sprint
+## zoom, no landing dip or stagger, and lying down cuts straight to the pillow view instead of easing
+## there. The field of view (GameSettings.FIELD_OF_VIEW) is the player's choice either way.
+##
 ## In multiplayer each peer has one Player node named after its peer id; that peer is its
 ## authority and moves it, and the MultiplayerSynchronizer copies position and look to the others.
 ## Copies of other players (remote) only show a body: no camera, input, physics or terrain loading.
@@ -36,7 +40,8 @@ const HARD_LANDING_SPEED := 22.0
 ## Movement speed is multiplied by this while staggering.
 const STAGGER_SPEED_SCALE := 0.35
 const CAMERA_FOV := 80.0
-const SPRINT_FOV := 86.0
+## How much wider the view gets while sprinting (not in comfort view).
+const SPRINT_FOV_EXTRA := 6.0
 ## A second W press within this many milliseconds of the first starts a sprint until W is let go.
 const DOUBLE_TAP_MSEC := 300
 const MOUSE_SENSITIVITY := 0.0025
@@ -108,6 +113,10 @@ signal wants_to_get_up
 var _fall_speed := 0.0  # downward speed in the last airborne frame
 var _was_on_floor := true
 var _dip := 0.0         # how far the camera is pushed down by a landing
+## Comfort view: no camera motion the player did not make (S3-18). Read from GameSettings.
+var comfort := false
+## The field of view in degrees. Read from GameSettings.
+var base_fov := CAMERA_FOV
 var _kite: Node3D
 @onready var head: Node3D = $Head
 @onready var _head_height: float = $Head.position.y
@@ -201,6 +210,19 @@ func forward_released() -> void:
 	tap_sprint = false
 
 
+## The field of view to ease towards: `base` (wider while sprinting, unless in comfort view).
+static func target_fov(base: float, sprinting: bool, staggering: bool, p_comfort: bool) -> float:
+	return base + SPRINT_FOV_EXTRA if sprinting and not staggering and not p_comfort else base
+
+
+## Reads the comfort view and field of view settings and applies them at once.
+func apply_view_settings() -> void:
+	comfort = GameSettings.get_bool(GameSettings.COMFORT_VIEW)
+	base_fov = GameSettings.get_float(GameSettings.FIELD_OF_VIEW, GameSettings.FOV_MIN, GameSettings.FOV_MAX)
+	if _camera != null:
+		_camera.fov = base_fov
+
+
 ## Ground speed for the given state.
 static func move_speed(sprinting: bool, staggering: bool) -> float:
 	var speed := SPRINT_SPEED if sprinting else WALK_SPEED
@@ -232,6 +254,7 @@ func _ready() -> void:
 		_become_remote()
 		return
 	ensure_input_actions()
+	apply_view_settings()
 	$Body.visible = false  # the camera sits inside it
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -307,8 +330,12 @@ func _physics_process(delta: float) -> void:
 	if sleeping:
 		velocity = Vector3.ZERO
 		# Ease the view down onto the pillow (gently: no sudden jump).
-		head.position = head.position.move_toward(PILLOW_VIEW, delta * 1.5)
-		head.rotation.x = move_toward(head.rotation.x, PILLOW_PITCH, delta * 0.8)
+		if comfort:
+			head.position = PILLOW_VIEW  # a clean cut, no drifting camera
+			head.rotation.x = PILLOW_PITCH
+		else:
+			head.position = head.position.move_toward(PILLOW_VIEW, delta * 1.5)
+			head.rotation.x = move_toward(head.rotation.x, PILLOW_PITCH, delta * 0.8)
 		if not typing and (Input.is_action_just_pressed("jump") or Input.get_vector("move_left", "move_right", "move_forward", "move_back") != Vector2.ZERO):
 			stand_up()
 			wants_to_get_up.emit()
@@ -355,7 +382,7 @@ func _physics_process(delta: float) -> void:
 		on_landed(_fall_speed)
 	_was_on_floor = is_on_floor()
 
-	_camera.fov = move_toward(_camera.fov, SPRINT_FOV if sprinting and stagger <= 0.0 else CAMERA_FOV, delta * 40.0)
+	_camera.fov = move_toward(_camera.fov, target_fov(base_fov, sprinting, stagger > 0.0, comfort), delta * 40.0)
 	_dip = move_toward(_dip, 0.0, delta * 1.5)
 	head.position.y = _head_height - _dip
 
@@ -367,8 +394,9 @@ func on_landed(fall_speed: float) -> float:
 	var strength := landing_strength(fall_speed)
 	if strength <= 0.0:
 		return 0.0
-	stagger = 0.25 + 0.45 * strength
-	_dip = 0.15 + 0.35 * strength
+	if not comfort:  # comfort view: the dust and the thud, but no dip and no stagger
+		stagger = 0.25 + 0.45 * strength
+		_dip = 0.15 + 0.35 * strength
 	var mp := multiplayer.multiplayer_peer
 	if mp == null or mp is OfflineMultiplayerPeer:
 		landing_effect(strength)

@@ -181,3 +181,47 @@ func test_a_jump_clears_one_block_but_not_two() -> void:
 	var top := PC.JUMP_VELOCITY * PC.JUMP_VELOCITY / (2.0 * g)
 	assert_true(top > 1.3, "over one block with room to spare (%.2f m)" % top)
 	assert_true(top < 1.9, "never over a wall of two (%.2f m)" % top)
+
+
+func test_comfort_view_keeps_the_camera_still_and_the_field_of_view_is_yours() -> void:
+	var saved_path := GameSettings.path
+	GameSettings.path = "user://test_comfort_settings.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameSettings.path))
+	assert_false(GameSettings.get_bool(GameSettings.COMFORT_VIEW), "off by default")
+	assert_eq(GameSettings.get_float(GameSettings.FIELD_OF_VIEW, GameSettings.FOV_MIN, GameSettings.FOV_MAX), PC.CAMERA_FOV)
+	# The sprint zoom.
+	assert_eq(PC.target_fov(80.0, true, false, false), 80.0 + PC.SPRINT_FOV_EXTRA, "normally sprinting widens the view")
+	assert_eq(PC.target_fov(80.0, true, false, true), 80.0, "comfort view: no zoom")
+	assert_eq(PC.target_fov(95.0, false, false, false), 95.0, "the chosen field of view")
+	# The settings reach the camera.
+	GameSettings.set_value(GameSettings.COMFORT_VIEW, true)
+	GameSettings.set_value(GameSettings.FIELD_OF_VIEW, 300.0)
+	var p: PlayerController = load("res://scenes/player/player.tscn").instantiate()
+	p.set_physics_process(false)
+	host.add_child(p)
+	p.apply_view_settings()
+	assert_true(p.comfort)
+	assert_eq(p.base_fov, GameSettings.FOV_MAX, "kept within limits")
+	assert_eq((p.get_node("Head/Camera3D") as Camera3D).fov, GameSettings.FOV_MAX)
+	# A big landing: the dust and thud, but no dip and no stagger.
+	p.on_landed(PC.HARD_LANDING_SPEED)
+	assert_eq(p.stagger, 0.0, "no stagger")
+	assert_eq(p._dip, 0.0, "no dip")
+	# Lying down: straight to the pillow view, no drifting.
+	p.lie_down(Vector3(0, 30, 0), Vector3(0, 0, -1))
+	p.set_physics_process(true)
+	p.waiting_for_ground = false
+	p._physics_process(0.016)
+	assert_eq(p.head.position, PC.PILLOW_VIEW, "comfort view: a clean cut")
+	p.free()
+	# Off again: the landing dips as before.
+	GameSettings.set_value(GameSettings.COMFORT_VIEW, false)
+	var q: PlayerController = load("res://scenes/player/player.tscn").instantiate()
+	q.set_physics_process(false)
+	host.add_child(q)
+	q.apply_view_settings()
+	q.on_landed(PC.HARD_LANDING_SPEED)
+	assert_true(q._dip > 0.0 and q.stagger > 0.0)
+	q.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameSettings.path))
+	GameSettings.path = saved_path
