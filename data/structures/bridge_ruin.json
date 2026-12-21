@@ -1,0 +1,27 @@
+{
+  "format_version": 1,
+  "id": "bridge_ruin",
+  "name": "structure.bridge_ruin",
+  "comment": "S4-11: an old stone bridge over a river, its middle arch fallen into the water. Players can finish it: filling the nine missing deck blocks (the rebuild marker's cells) is noticed by every peer, with a small celebration and a note. Overlay: \".\" keeps the river and its banks as generated, \"_\" clears headroom over the deck. Runs along x; StructurePlacer turns it a quarter turn for a river that runs along x. layers[y][z][x]; y = 0 is SEA_LEVEL - 4, so the deck (y = 6) is two above the water. Changing anything here changes generated worlds.",
+  "overlay": true,
+  "size": [21, 10, 5],
+  "palette": {"B": "stone_bricks", "V": "leaves"},
+  "markers": [
+    {"type": "rebuild", "id": "deck", "pos": [10, 7, 1], "done": "rebuild.bridge_ruin.done",
+      "title": "note.bridge_ruin.title", "text": "note.bridge_ruin.text",
+      "comment": "cells: where the missing deck was. All of them holding something solid = rebuilt. The note appears at pos once it is.",
+      "cells": [[9, 6, 1], [10, 6, 1], [11, 6, 1], [9, 6, 2], [10, 6, 2], [11, 6, 2], [9, 6, 3], [10, 6, 3], [11, 6, 3]]}
+  ],
+  "layers": [
+    ["BBB...............BBB", "BBB....B.....B....BBB", "BBB....B.....B....BBB", "BBB....B.....B....BBB", "BBB...............BBB"],
+    ["BBB...............BBB", "BBB....B.....B....BBB", "BBB....B..B..B....BBB", "BBB....B...B.B....BBB", "BBB...............BBB"],
+    ["BBB...............BBB", "BBB....B.B...B....BBB", "BBB....B.....B....BBB", "BBB....B.....B....BBB", "BBB...............BBB"],
+    ["BBB...............BBB", "BBB....B.....B....BBB", "BBB....B.....B....BBB", "BBB....B.....B....BBB", "BBB...............BBB"],
+    ["BBB...............BBB", "BBB....B.....B....BBB", "BBB....B.....B....BBB", "BBB....B.....B....BBB", "BBB...............BBB"],
+    ["BBB...............BBB", "BBBB..BBB...BBB..BBBB", "BBBB..BBB...BBB..BBBB", "BBBB..BBB...BBB..BBBB", "BBB...............BBB"],
+    ["BBBBBBBB.....BBBBBBBB", "BBBBBBBBB...BBBBBBBBB", "BBBBBBBBB...BBBBBBBBB", "BBBBBBBBB...BBBBBBBBB", "BBBBBBBB.....BBBBBBBB"],
+    ["BBVB.BBB.....BBB.BVBB", "_____________________", "_____________________", "_____________________", "BBB.BBB......BBBB.BBB"],
+    ["B...................B", "_____________________", "_____________________", "_____________________", "B...................B"],
+    [".....................", "_____________________", "_____________________", "_____________________", "....................."]
+  ]
+}

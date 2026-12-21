@@ -395,7 +395,17 @@ static func column_at(world_seed: int, x: int, z: int) -> Dictionary:
 static func block_in_column(col: Dictionary, x: int, y: int, z: int) -> int:
 	var h: int = col.h
 	var site: StructurePlacer.Placement = col.site
-	if site != null and site.structure.embedded:
+	if site != null and site.structure.overlay:
+		# Standing over the ground (S4-11, the bridge ruin): its blocks and carved cells; the rest of its
+		# box is the column as generated.
+		if y >= site.origin.y and y < site.origin.y + site.structure.size.y:
+			var local := Vector3i(x, y, z) - site.origin
+			var b := site.structure.block_at(local)
+			if b != AIR:
+				return b
+			if site.structure.carve.has(local):
+				return AIR
+	elif site != null and site.structure.embedded:
 		# Built into the ground (the nook behind a waterfall): its cells, the column around them.
 		if y >= site.origin.y and y < site.origin.y + site.structure.size.y:
 			return site.structure.block_at(Vector3i(x, y, z) - site.origin)
@@ -523,7 +533,7 @@ static func first_grove_center(world_seed: int) -> Vector2:
 static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 	var h := height_at(world_seed, x, z)
 	var site := StructurePlacer.at_column(world_seed, x, z)
-	if site != null and not site.structure.embedded:
+	if site != null and not site.structure.embedded and not site.structure.overlay:
 		return {"h": h, "top": site.origin.y + site.structure.size.y - 1, "tree": {}, "flower": false, "site": site}
 	var w := grove_weight(world_seed, x, z)
 	var r := _unit(_hash(world_seed ^ 0x2545f491, x, z))
@@ -533,7 +543,9 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 	if wet:  # v5: sandy shores and lake and river beds, under water below the sea level
 		var under := h < SEA_LEVEL
 		var shore := {"h": h, "top": SEA_LEVEL if under else h, "tree": {}, "trees": [], "flower": false, "plant": AIR,
-			"ground": SAND, "water": under, "site": null}
+			"ground": SAND, "water": under, "site": site if site != null and site.structure.overlay else null}
+		if shore.site != null:  # S4-11: a structure standing over the water (the bridge ruin)
+			shore.top = maxi(int(shore.top), site.origin.y + site.structure.size.y - 1)
 		if not route.is_empty():  # a path along the shore, or a bridge over the water
 			if not under:
 				shore.ground = _route_ground(world_seed, x, z, route, SAND)
@@ -562,6 +574,8 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 			trees.append(t)
 			top = maxi(top, tree_top(t))
 	var plant := _plant_v4(world_seed, x, z, w, ground)
+	if site != null and site.structure.overlay:
+		plant = AIR  # nothing grows in the way of a structure that stands over the ground
 	var glade := Glades.at(world_seed, x, z, 3.0) if version >= 5 and route.is_empty() and falls.is_empty() else {}
 	if not glade.is_empty():  # v5: an enchanted grove: its silver trees, and a clearing of flowers
 		for t: Dictionary in glade.trees:

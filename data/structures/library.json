@@ -1,0 +1,23 @@
+{
+  "format_version": 1,
+  "id": "library",
+  "name": "structure.library",
+  "comment": "S4-11: a ruined library where the meadow meets the grove. Fallen shelves, a page on the floor, and a reading nook up a ladder in the north-west corner with a letter on it. layers[y][z][x], y = 0 is the floor (one block above the flattened ground). \".\" is air. Changing anything here changes generated worlds.",
+  "size": [13, 9, 11],
+  "palette": {"B": "stone_bricks", "P": "planks", "L": "log", "V": "leaves", "H": "plank_slab", "l": "ladder@1", "f": "fence"},
+  "markers": [
+    {"type": "note", "id": "page", "pos": [8, 1, 8], "title": "note.library.page.title", "text": "note.library.page.text"},
+    {"type": "note", "id": "letter", "pos": [2, 5, 2], "title": "note.library.letter.title", "text": "note.library.letter.text"}
+  ],
+  "layers": [
+    ["BBBBBBBBBBBBB", "BBBBBB.BBBBBB", "BBBB..BBBBBBB", "BBBBBBBB.BBBB", "BBBBBBBBBBBBB", "BBBBBB..BBBBB", "BBBBBBBBBBBBB", "BBB.BBBBBBBBB", "BBBBBBBBBB.BB", "BBBBBBBBBBBBB", "BBBBBBBBBBBBB"],
+    ["BBBBBBBBBBBBB", "B...........B", "B...........B", "B.....LPPPL.B", "Bl..........B", "B...........B", "B.....LPPPL.B", "B.....LPPPL.B", "B...........B", "B...........B", "BBBBB...BBBBB"],
+    ["BBBBBBBBBBBBB", "B...........B", "B...........B", "B.....L...L.B", "Bl...........", "B............", "B............", "B............", "B...........B", "B...........V", "BBBBB...BBBBB"],
+    ["BBBBBBBBBBBBB", "B...........B", "B...........B", "B.....LPPPL.B", "Bl...........", "B............", "B............", "B............", "B...........B", "B............", "BBBB....BBBB."],
+    ["BBBBBBBBBBB..", "BPPPP.......B", "BPPPP.......B", "BPPPP.......B", "Bl...........", "B............", "B............", "B............", "B...........B", "V............", "BBB.......BB."],
+    ["BBBBBBBB.....", "B...H........", "B............", "B.fff........", "B............", "B............", "V............", ".............", "B............", ".............", "BB..........."],
+    ["BBBBBB.......", "B............", "B............", "B............", "V............", ".............", ".............", ".............", ".............", ".............", "............."],
+    ["BBBBBV.......", "BBBBB........", "BBBB.........", "VBB..........", ".............", ".............", ".............", ".............", ".............", ".............", "............."],
+    ["BB.V.........", "V............", ".............", ".............", ".............", ".............", ".............", ".............", ".............", ".............", "............."]
+  ]
+}

@@ -234,6 +234,7 @@ func _start(p_seed: int) -> void:
 	console.add_command("time", _debug_time)
 	console.add_command("tower", _debug_tower)
 	console.add_command("grove", _debug_grove)
+	console.add_command("landmarks", _debug_landmarks)
 	console.add_command("pet", _debug_pet)
 	console.add_command("pets", _debug_pets)
 	console.add_command("wild", _debug_wild)
@@ -248,6 +249,7 @@ func _start(p_seed: int) -> void:
 		console.add_command("drop", _debug_drop)
 		console.add_command("grow", _debug_grow)
 		console.add_command("bloom", _debug_bloom)
+		console.add_command("rebuild", _debug_rebuild)
 		console.add_command("spawnpet", _debug_spawnpet)
 		console.add_command("tamepet", _debug_tamepet)
 	add_child(console)
@@ -418,6 +420,10 @@ func _setup_local_player() -> void:
 	memory.bloomed.connect(func(_key: String, player: String) -> void:
 		if not stone_panel.is_open():
 			prompt.show_message(Strings.t("ui.memory.bloomed", {"player": player})))
+	structures.rebuilt.connect(func(key: String) -> void:  # S4-11: a ruin finished, seen by everyone
+		var done := str(structures.rebuilds[key].marker.get("done", ""))
+		if Strings.has(done):
+			prompt.show_message(Strings.t(done)))
 	# Break time (S3-15): optional, set by a parent in the main menu. Off: this does nothing.
 	var break_screen := BreakScreen.new()
 	break_screen.name = "BreakScreen"
@@ -656,6 +662,41 @@ func _debug_bloom() -> String:
 		count += memory.bloom(key)
 	return Strings.t("debug.bloom", {"count": count})
 
+
+## `/landmarks`: where each S4-11 landmark is from you. `/landmarks go <id>` (debug builds) takes you there
+## (ids: library, bridge_ruin, shrine).
+func _debug_landmarks(args: PackedStringArray) -> String:
+	if local_player == null:
+		return Strings.t("debug.no_player")
+	var out: PackedStringArray = []
+	for p: StructurePlacer.Placement in StructurePlacer.placements(world_seed):
+		if not p.id in [StructurePlacer.LIBRARY, StructurePlacer.BRIDGE_RUIN, StructurePlacer.SHRINE]:
+			continue
+		var name_text := Strings.t(p.structure.name_key)
+		if args.size() == 2 and args[0] == "go" and args[1] == p.id and OS.is_debug_build():
+			var top := p.origin.y + p.structure.size.y
+			local_player.global_position = p.center() + Vector3(0, top - p.origin.y + 1, 0)
+			local_player.velocity = Vector3.ZERO
+			return Strings.t("debug.landmarks.go", {"name": name_text})
+		var to := p.center() - local_player.global_position
+		out.append(Strings.t("debug.landmarks.line", {"id": p.id, "name": name_text, "x": roundi(p.center().x), "z": roundi(p.center().z),
+			"distance": roundi(Vector2(to.x, to.z).length()), "direction": Strings.t(compass_key(to))}))
+	if not args.is_empty() and args[0] == "go":
+		return Strings.t("debug.landmarks.usage")
+	return "\n".join(out) if not out.is_empty() else Strings.t("debug.landmarks.none")
+
+
+## `/rebuild` (host, debug builds): places the missing blocks of every ruin (the old stone bridge), as
+## players would, so the celebration and the note can be seen.
+func _debug_rebuild() -> String:
+	if not edit_sync.is_host:
+		return Strings.t("debug.host_only")
+	var count := 0
+	for key: String in structures.rebuilds:
+		for cell: Vector3i in structures.rebuilds[key].cells:
+			if not BuildingController.is_solid(building.block_at(cell)) and building.world_edit(cell, BlockLibrary.STONE_BRICKS).ok:
+				count += 1
+	return Strings.t("debug.rebuild", {"count": count})
 
 ## `/stones on|off`: shows or hides memory stones for this player (saved in GameSettings).
 func _debug_stones(args: PackedStringArray) -> String:

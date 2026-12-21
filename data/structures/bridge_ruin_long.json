@@ -1,0 +1,26 @@
+{
+  "format_version": 1,
+  "id": "bridge_ruin_long",
+  "name": "structure.bridge_ruin",
+  "comment": "S4-11: the old stone bridge, longer, for a world whose nearby rivers are all too wide for bridge_ruin.json (StructurePlacer tries that one first). Same rules: overlay, four arches, the middle fallen, nine deck blocks to put back (the rebuild marker). layers[y][z][x]; y = 0 is SEA_LEVEL - 4, the deck is y = 6. Changing anything here changes generated worlds.",
+  "overlay": true,
+  "size": [29, 10, 5],
+  "palette": {"B": "stone_bricks", "V": "leaves"},
+  "markers": [
+    {"type": "rebuild", "id": "deck", "pos": [14, 7, 1], "done": "rebuild.bridge_ruin.done",
+      "title": "note.bridge_ruin.title", "text": "note.bridge_ruin.text",
+      "cells": [[13, 6, 1], [14, 6, 1], [15, 6, 1], [13, 6, 2], [14, 6, 2], [15, 6, 2], [13, 6, 3], [14, 6, 3], [15, 6, 3]]}
+  ],
+  "layers": [
+    ["BBB.......................BBB", "BBB...B....B.....B....B...BBB", "BBB...B....B.....B....B...BBB", "BBB...B....B.....B....B...BBB", "BBB.......................BBB"],
+    ["BBB.......................BBB", "BBB...B....B.....B....B...BBB", "BBB...B....B..B..B....B...BBB", "BBB...B....B...B.B....B...BBB", "BBB.......................BBB"],
+    ["BBB.......................BBB", "BBB...B....B.B...B....B...BBB", "BBB...B....B.....B....B...BBB", "BBB...B....B.....B....B...BBB", "BBB.......................BBB"],
+    ["BBB.......................BBB", "BBB...B....B.....B....B...BBB", "BBB...B....B.....B....B...BBB", "BBB...B....B.....B....B...BBB", "BBB.......................BBB"],
+    ["BBB.......................BBB", "BBB...B....B.....B....B...BBB", "BBB...B....B.....B....B...BBB", "BBB...B....B.....B....B...BBB", "BBB.......................BBB"],
+    ["BBB.......................BBB", "BBBB.BBB..BBB...BBB..BBB.BBBB", "BBBB.BBB..BBB...BBB..BBB.BBBB", "BBBB.BBB..BBB...BBB..BBB.BBBB", "BBB.......................BBB"],
+    ["BBBBBBBBBBBB.....BBBBBBBBBBBB", "BBBBBBBBBBBBB...BBBBBBBBBBBBB", "BBBBBBBBBBBBB...BBBBBBBBBBBBB", "BBBBBBBBBBBBB...BBBBBBBBBBBBB", "BBBBBBBBBBBB.....BBBBBBBBBBBB"],
+    ["BBVB.BBBBBB.....BBBBB.BBBVBBB", "_____________________________", "_____________________________", "_____________________________", "BBB.BBBBBBB.......BBBBBB.BBBB"],
+    ["B...........................B", "_____________________________", "_____________________________", "_____________________________", "B...........................B"],
+    [".............................", "_____________________________", "_____________________________", "_____________________________", "............................."]
+  ]
+}
