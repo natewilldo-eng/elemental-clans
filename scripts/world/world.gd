@@ -201,7 +201,17 @@ func _start(p_seed: int) -> void:
 	if not save.is_empty() and WorldSaver.hour_from(save.envelope) >= 0.0:
 		clock.hour = WorldSaver.hour_from(save.envelope)  # Continue: the same time of day
 		clock.day = WorldSaver.day_from(save.envelope)
+	# S4-13: Haven's own sky (clouds, the sun's glow), redrawn a little each frame as it changes.
+	var env: Environment = $WorldEnvironment.environment
+	if env.sky != null:
+		env.sky.sky_material = DayNight.make_sky_material()
+		env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	day_night.setup(clock, $WorldEnvironment.environment, $Sun, edit_sync.is_host)
+	day_night.highland_weight = func() -> float:
+		if local_player == null:
+			return 0.0
+		var hp := local_player.global_position
+		return TerrainGenerator.highland_weight(world_seed, floori(hp.x), floori(hp.z))
 	day_night.grove_weight = func() -> float:
 		if local_player == null:
 			return 0.0
@@ -237,6 +247,14 @@ func _start(p_seed: int) -> void:
 	console.add_command("tower", _debug_tower)
 	console.add_command("grove", _debug_grove)
 	console.add_command("landmarks", _debug_landmarks)
+	console.add_command("graphics", func(args: PackedStringArray) -> String:
+		if args.is_empty():
+			return Strings.t("debug.graphics", {"level": Strings.t(GraphicsQuality.LABELS[GraphicsQuality.current()])})
+		if not GraphicsQuality.LEVELS.has(args[0]):
+			return Strings.t("debug.graphics.usage")
+		GraphicsQuality.save(args[0])
+		apply_graphics(args[0])
+		return Strings.t("debug.graphics", {"level": Strings.t(GraphicsQuality.LABELS[args[0]])}))
 	console.add_command("lights", func() -> String:
 		if block_lights == null:
 			return Strings.t("debug.lights.none")
@@ -285,6 +303,21 @@ func _start(p_seed: int) -> void:
 		_setup_local_player()
 
 
+## S4-13: sets the graphics quality (GraphicsQuality.LOW, MEDIUM or HIGH) on everything it reaches:
+## shadows, the sky, water, lantern lights and (once the local player is in) the view distance.
+func apply_graphics(level: String) -> void:
+	var env: Environment = $WorldEnvironment.environment
+	var to := {"env": env, "sun": $Sun, "sky": env.sky, "water": BlockLibrary.last_water, "shadow_atlas": true}
+	if env.sky != null:
+		to.sky_material = env.sky.sky_material
+	if day_night != null:
+		to.moon = day_night.get_node_or_null("Moon")
+	if block_lights != null:
+		to.lights = block_lights
+	if local_player != null:
+		to.viewer = local_player.get_node_or_null("VoxelViewer")
+	GraphicsQuality.apply(level, to)
+
 ## Gives the terrain its mesher, generator (seed + edits) and bounds. Host: at once. Client: when
 ## EditSync has downloaded the world.
 func _start_terrain() -> void:
@@ -307,6 +340,7 @@ func _start_terrain() -> void:
 			return cam.global_position if cam != null else null)
 	add_child(block_lights)
 	terrain.generator = generator
+	apply_graphics(GraphicsQuality.current())
 	# Same world limits the host's WorldEditLog enforces for edits.
 	var limits := building.edit_log
 	var r := limits.max_horizontal
@@ -328,6 +362,7 @@ func _setup_local_player() -> void:
 	p.spawn_point = PlayerSpawner.spawn_point_for(world_seed, multiplayer.get_unique_id())
 	p.spawn_yaw = PlayerSpawner.spawn_yaw_for(world_seed, p.spawn_point)  # facing the watchtower
 	p.void_y = building.edit_log.min_y - 16.0  # well below the lowest block anyone can edit
+	apply_graphics(GraphicsQuality.current())  # S4-13: the view distance is the local player's
 	p.block_at = building.block_at  # ladders (S4-2)
 	p.respawn()  # hovers until the ground under it has loaded
 

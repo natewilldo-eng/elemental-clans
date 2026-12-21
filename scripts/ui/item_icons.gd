@@ -169,9 +169,17 @@ static func _dig_tool(kind: String, stone: bool) -> Image:
 			_line(img, Vector2(18, 8), Vector2(42, 22), 3.6, edge)
 			_line(img, Vector2(18, 8), Vector2(42, 22), 2.4, head)
 		"axe":
-			_disc(img, Vector2(36, 14), 7.5, edge)
-			_disc(img, Vector2(36, 14), 6.0, head)
-			_line(img, Vector2(30, 18), Vector2(36, 12), 2.0, Color(0.55, 0.38, 0.2))
+			# A blade flaring out to one side of the handle's top, and a short back on the other.
+			var t := Vector2(34, 14)
+			var d := (t - Vector2(12, 40)).normalized()  # up the handle
+			var n := Vector2(-d.y, d.x) * -1.0  # out to the blade side
+			var blade := PackedVector2Array([t - d * 9.0, t - d * 1.0, t + d * 4.0 + n * 12.0, t - d * 5.5 + n * 14.0, t - d * 15.0 + n * 12.0])
+			_poly(img, blade, edge)
+			_poly(img, PackedVector2Array([t - d * 8.0 + n * 1.2, t - d * 2.0 + n * 1.2, t + d * 2.6 + n * 10.8, t - d * 5.5 + n * 12.6, t - d * 13.6 + n * 10.8]), head)
+			_line(img, t + d * 3.4 + n * 11.8, t - d * 5.5 + n * 13.6, 0.7, head.lightened(0.4))  # the sharp edge
+			_line(img, t - d * 5.5 + n * 13.6, t - d * 14.4 + n * 11.8, 0.7, head.lightened(0.4))
+			_poly(img, PackedVector2Array([t - d * 7.0, t - d * 2.0, t - d * 3.0 - n * 4.0, t - d * 6.0 - n * 4.0]), edge)  # the back
+			_line(img, t + d * 1.5, t - d * 9.0, 1.6, Color(0.3, 0.19, 0.1))  # the handle through the head
 		_:
 			_line(img, Vector2(32, 16), Vector2(40, 8), 5.0, edge)  # the spade
 			_line(img, Vector2(32, 16), Vector2(40, 8), 3.6, head)
@@ -301,6 +309,19 @@ static func _disc(img: Image, center: Vector2, radius: float, color: Color) -> v
 
 
 ## A thick line with round ends.
+## Fills the polygon `points` (anti-aliased only by its outline being on whole pixels).
+static func _poly(img: Image, points: PackedVector2Array, color: Color) -> void:
+	var lo := points[0]
+	var hi := points[0]
+	for p in points:
+		lo = lo.min(p)
+		hi = hi.max(p)
+	for y in range(maxi(0, floori(lo.y)), mini(img.get_height(), ceili(hi.y) + 1)):
+		for x in range(maxi(0, floori(lo.x)), mini(img.get_width(), ceili(hi.x) + 1)):
+			if Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), points):
+				_blend(img, x, y, color, 1.0)
+
+
 static func _line(img: Image, a: Vector2, b: Vector2, half_width: float, color: Color) -> void:
 	var ab := b - a
 	var len2 := maxf(ab.length_squared(), 0.0001)

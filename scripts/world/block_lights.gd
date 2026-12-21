@@ -25,6 +25,8 @@ var hour: Callable
 ## Callable() -> Variant: where the camera is (a Vector3), or null if there is none yet.
 var eye: Callable
 var chooser := LightChooser.new()
+## How many of the pool may be used (GraphicsQuality: fewer on Low). -1: all of them.
+var limit := -1
 
 var _lights: Array[OmniLight3D] = []
 var _cells: Array = []  # the cell each light is on, or null
@@ -82,7 +84,7 @@ func refresh() -> void:
 	var pick: Array[Vector3i] = []
 	if strength > 0.0 and at is Vector3:
 		var lit: Array = _cells.filter(func(c: Variant) -> bool: return c != null)
-		pick = chooser.choose(at, _lights.size(), data.reach, _ranges, lit)
+		pick = chooser.choose(at, _lights.size() if limit < 0 else mini(limit, _lights.size()), data.reach, _ranges, lit)
 	var wanted := {}
 	for c in pick:
 		wanted[c] = true

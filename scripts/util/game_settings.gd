@@ -13,7 +13,9 @@ const COMFORT_VIEW := "comfort_view"
 const FIELD_OF_VIEW := "field_of_view"
 const FOV_MIN := 60.0
 const FOV_MAX := 100.0
-const DEFAULTS := {SHOW_MEMORY_STONES: true, COMFORT_VIEW: false, FIELD_OF_VIEW: 80.0}
+## Graphics quality (S4-13): GraphicsQuality.LOW, MEDIUM or HIGH.
+const GRAPHICS_QUALITY := "graphics_quality"
+const DEFAULTS := {SHOW_MEMORY_STONES: true, COMFORT_VIEW: false, FIELD_OF_VIEW: 80.0, GRAPHICS_QUALITY: "medium"}
 const SECTION := "settings"
 
 ## Where the settings live; tests point it somewhere else.
@@ -38,6 +40,16 @@ static func get_float(key: String, lo: float = -INF, hi: float = INF) -> float:
 		return clampf(fallback, lo, hi)
 	var v: Variant = cfg.get_value(SECTION, key, fallback)
 	return clampf(float(v), lo, hi) if (v is float or v is int) else clampf(fallback, lo, hi)
+
+
+## The text setting `key` (its default if never set or unreadable).
+static func get_string(key: String) -> String:
+	var cfg := ConfigFile.new()
+	var fallback := str(DEFAULTS.get(key, ""))
+	if cfg.load(path) != OK:
+		return fallback
+	var v: Variant = cfg.get_value(SECTION, key, fallback)
+	return v if v is String else fallback
 
 
 ## Saves `value` for `key`.

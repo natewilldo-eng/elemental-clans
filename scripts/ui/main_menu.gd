@@ -121,6 +121,22 @@ func _build() -> void:
 		GameSettings.set_value(GameSettings.FIELD_OF_VIEW, v))
 	fov_row.add_child(fov)
 	box.add_child(fov_row)
+	# Graphics quality (S4-13): Low, Medium or High (saved per player).
+	var gfx_row := HBoxContainer.new()
+	var gfx_label := Label.new()
+	gfx_label.custom_minimum_size = Vector2(170, 0)
+	gfx_label.text = Strings.t("ui.menu.graphics")
+	gfx_row.add_child(gfx_label)
+	var gfx := OptionButton.new()
+	gfx.name = "GraphicsQuality"
+	gfx.tooltip_text = Strings.t("ui.menu.graphics_tip")
+	gfx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for level: String in GraphicsQuality.LEVELS:
+		gfx.add_item(Strings.t(GraphicsQuality.LABELS[level]))
+	gfx.selected = GraphicsQuality.LEVELS.find(GraphicsQuality.current())
+	gfx.item_selected.connect(func(i: int) -> void: GraphicsQuality.save(GraphicsQuality.LEVELS[i]))
+	gfx_row.add_child(gfx)
+	box.add_child(gfx_row)
 
 	# Break time (S3-15): optional, set by a parent with a PIN.
 	var parent_button := Button.new()

@@ -341,6 +341,10 @@ static func _stiles(axis: int, across: float) -> Array[AABB]:
 	return out
 
 
+## The water material of the library built last (S4-13: GraphicsQuality turns its waves on or off).
+static var last_water: ShaderMaterial
+
+
 ## Returns a baked library: air at 0, then one model per entry in COLORS (cubes, or crossed quads for
 ## PLANTS).
 static func build() -> VoxelBlockyLibrary:
@@ -349,6 +353,7 @@ static func build() -> VoxelBlockyLibrary:
 	var cutout := material(Kind.CUTOUT)
 	var glow := material(Kind.GLOW)
 	var water := material(Kind.WATER)
+	last_water = water
 
 	var library := VoxelBlockyLibrary.new()
 	var air := VoxelBlockyModelEmpty.new()

@@ -201,6 +201,12 @@ static func _grass(img: Image, rng: RandomNumberGenerator) -> void:
 			elif r < 0.195:
 				c = Color(0.86, 0.82, 0.45)  # a rare tiny flower speck
 			img.set_pixel(x, y, c)
+	for _blade in range(46):  # S4-13: short blades, a lit tip over a shadow
+		var bx := rng.randi_range(0, TILE - 1)
+		var by := rng.randi_range(0, TILE - 1)
+		img.set_pixel(bx, by, img.get_pixel(bx, by).lightened(0.16))
+		img.set_pixel(bx, (by + 1) % TILE, img.get_pixel(bx, (by + 1) % TILE).lightened(0.06))
+		img.set_pixel(bx, (by + 2) % TILE, img.get_pixel(bx, (by + 2) % TILE).darkened(0.16))
 
 
 static func _dirt(img: Image, rng: RandomNumberGenerator) -> void:
@@ -226,7 +232,9 @@ static func _grass_fringe(img: Image, rng: RandomNumberGenerator) -> void:
 		for y in range(d):
 			var c := Color(0.36, 0.62, 0.28)
 			c = _shade(c, rng.randf_range(-0.06, 0.06))
-			if y == d - 1:
+			if y == 0:
+				c = c.lightened(0.12)  # S4-13: the lit top edge
+			elif y == d - 1:
 				c = c.darkened(0.25)  # shadow line at the edge
 			img.set_pixel(x, y, c)
 
@@ -250,6 +258,25 @@ static func _stone(img: Image, rng: RandomNumberGenerator) -> void:
 				cracked[p] = true
 				img.set_pixelv(p, img.get_pixelv(p).darkened(0.2))
 			p = Vector2i(posmod(p.x + rng.randi_range(-1, 1), TILE), posmod(p.y + 1, TILE))  # always moves on
+	for _chunk in range(3):  # S4-13: a few raised chunks, lit on top and shadowed below
+		var cx := rng.randi_range(0, TILE - 1)
+		var cy := rng.randi_range(0, TILE - 1)
+		var rx := rng.randi_range(3, 5)
+		var ry := rng.randi_range(2, 3)
+		for dy in range(-ry, ry + 1):
+			for dx in range(-rx, rx + 1):
+				var e := pow(dx / float(rx), 2) + pow(dy / float(ry), 2)
+				if e > 1.0:
+					continue
+				var q := Vector2i(posmod(cx + dx, TILE), posmod(cy + dy, TILE))
+				var k := img.get_pixelv(q)
+				if e > 0.45 and dy < 0:
+					k = k.lightened(0.18)
+				elif e > 0.45 and dy > 0:
+					k = k.darkened(0.22)
+				else:
+					k = k.lightened(0.06)
+				img.set_pixelv(q, k)
 
 
 static func _planks(img: Image, rng: RandomNumberGenerator) -> void:
@@ -265,9 +292,17 @@ static func _planks(img: Image, rng: RandomNumberGenerator) -> void:
 				var c := _shade(base, tone + grain + rng.randf_range(-0.025, 0.025))
 				if y == (board + 1) * board_h - 1:
 					c = c.darkened(0.38)  # gap between boards
+				elif y == board * board_h:
+					c = c.lightened(0.08)  # S4-13: the board's top edge catches the light
 				elif x == seam_x:
 					c = c.darkened(0.3)   # end of a board
 				img.set_pixel(x, y, c)
+		if rng.randf() < 0.3:  # S4-13: a knot now and then
+			var kx := posmod(seam_x + rng.randi_range(5, TILE - 5), TILE)
+			var ky := board * board_h + 3
+			for dx in range(-1, 2):
+				img.set_pixel(posmod(kx + dx, TILE), ky, img.get_pixel(posmod(kx + dx, TILE), ky).darkened(0.22 if dx == 0 else 0.12))
+			img.set_pixel(kx, ky + 1, img.get_pixel(kx, ky + 1).darkened(0.1))
 		if rng.randf() < 0.7:  # nail heads near the seam
 			var ny := board * board_h + 4
 			img.set_pixel(posmod(seam_x - 2, TILE), ny, Color(0.25, 0.22, 0.2))
@@ -335,6 +370,7 @@ static func _leaves(img: Image, rng: RandomNumberGenerator) -> void:
 			elif r < 0.34:
 				c = c.lightened(0.16)  # leaves catching light
 			img.set_pixel(x, y, c)
+	_leaf_clusters(img, rng)
 
 
 static func _sand(img: Image, rng: RandomNumberGenerator) -> void:
@@ -561,12 +597,12 @@ static func _kiln(img: Image, rng: RandomNumberGenerator, top: bool) -> void:
 
 ## S4-4: still water: see-through blue-green with soft lighter ripples.
 static func _water(img: Image, rng: RandomNumberGenerator) -> void:
-	var deep := Color(0.16, 0.4, 0.58, 0.62)
+	var deep := Color(0.16, 0.4, 0.58, 0.7)
 	for y in range(TILE):
 		for x in range(TILE):
-			var ripple := sin((x + y * 0.5) * 0.45) * sin((y - x * 0.3) * 0.38)
-			var c := deep.lightened(0.18) if ripple > 0.55 else deep
-			c = c.lightened(rng.randf_range(0.0, 0.04))
+			# S4-13: calm, with only a faint grain: the moving ripples are drawn by the shader (a tile
+			# with its own ripple bands repeats block after block and shows as stripes).
+			var c := deep.lightened(rng.randf_range(0.0, 0.035))
 			c.a = deep.a
 			img.set_pixel(x, y, c)
 
@@ -703,6 +739,18 @@ static func _rings_of(img: Image, rng: RandomNumberGenerator, wood: Color, bark:
 			img.set_pixel(x, y, c)
 
 
+## S4-13: small clumps of leaves, lit on the upper left and shadowed on the lower right, so the
+## canopy reads as leaves rather than noise.
+static func _leaf_clusters(img: Image, rng: RandomNumberGenerator) -> void:
+	for _leaf in range(26):
+		var cx := rng.randi_range(0, TILE - 1)
+		var cy := rng.randi_range(0, TILE - 1)
+		for d: Vector2i in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)]:
+			var q := Vector2i(posmod(cx + d.x, TILE), posmod(cy + d.y, TILE))
+			var k := img.get_pixelv(q)
+			k = k.lightened(0.2) if d.x + d.y < 0 else (k.darkened(0.18) if d.x + d.y > 0 else k.lightened(0.1))
+			img.set_pixelv(q, k)
+
 ## Leaves of colour `base` (as _leaves).
 static func _leaves_of(img: Image, rng: RandomNumberGenerator, base: Color) -> void:
 	var big := _noise_grid(rng, 4)
@@ -715,6 +763,7 @@ static func _leaves_of(img: Image, rng: RandomNumberGenerator, base: Color) -> v
 			elif r < 0.34:
 				c = c.lightened(0.16)
 			img.set_pixel(x, y, c)
+	_leaf_clusters(img, rng)
 
 
 ## Pine needles: dark blue-green with fine slanting streaks.

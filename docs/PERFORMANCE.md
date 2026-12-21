@@ -79,3 +79,22 @@ second; the others glow by their texture. The lights cast no shadows.
 
 The first frames after a long jump (a `/landmarks go`) are slow (30-40 fps) while terrain loads;
 measure once "0 still building" shows.
+
+## After S4-13, the graphics pass (2026-12-21)
+Same laptop and window, vsync off, seed 12345. The new sky (clouds, the sun's glow) is redrawn a
+little each frame (Sky.PROCESS_MODE_INCREMENTAL) and its reflection map is small, so it costs less
+than the old sky did. Graphics quality is now a menu setting (`/graphics low|medium|high` in game).
+
+| Spot | Before (S4-12) | Low | Medium (default) | High |
+|------|----------------|-----|------------------|------|
+| Spawn meadow, noon | 145 fps | 177 fps | 179 fps | 122-160 fps |
+| Lake | 166 fps | 166 fps | 171 fps | 117 fps |
+| Ancient Grove | 192 fps | 175 fps | 173 fps | 126 fps |
+| Watchtower top | 197 fps | 148 fps | 162 fps | 110 fps |
+| Highlands | 95 fps | 115 fps (settled) | 119 fps | 83 fps |
+| Draw calls (meadow, morning) | 543 | 188 | 380 | 729 |
+
+Low turns off shadows, clouds and water waves, shortens the view to 64 blocks and uses 6 lantern
+lights; it more than halves the draw calls. On this laptop the window is small enough that Medium is
+as fast as Low; Low is for slower PCs and bigger screens. High (SSAO, longer shadows, a 128-block
+view) stays above 80 fps here but is not the default.
