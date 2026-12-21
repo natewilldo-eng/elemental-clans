@@ -253,6 +253,9 @@ Ideas to come back to after the world, vehicles and biomes are in. Some grow out
 - **Health and fall damage, fuller.** S4-15 brings simple hearts and a cost for very high falls; later,
   falls could cost something by height, still never for good and still off in Peaceful.
 - **Hunger.** Something gentle to look after (food from gardens, fishing, cooking), off in Peaceful.
+- **Tools wear out.** Pickaxes, axes and shovels get a little more worn with each use, show it, and
+  break in the end, so new ones are crafted or old ones mended. Gentle numbers, kept by the host with
+  the inventory; perhaps off in Peaceful.
 - **More creatures.** Beyond S4-15's rare shadow creatures: more kinds, by biome and time of day.
 - **Finding your places.** A placeable waystone you can tie a compass to, so it points home (or to
   any spot you choose), beside the landmarks S4-14 already shows.
@@ -262,5 +265,11 @@ Ideas to come back to after the world, vehicles and biomes are in. Some grow out
   when you fall out of the world, when S4-15's hearts run out, and when you join again. Saved per
   player ID on the host; if the bed is broken you return to the world spawn. Today beds only skip the
   night and every return goes to the world spawn, so S4-15 needs at least the respawn part.
+- **Character design.** A few simple choices for how you look: clothes, hair, an accessory or two.
+  Chosen in the menu, kept per player ID, seen by everyone.
+- **Hands and tools.** Your hands show, holding the tool or block you have picked; the swing reacts
+  to what it hits (wood chips from a tree, dust from dirt, sparks from stone).
+- **Camera views.** First person as today, plus one or two views from behind or beside your
+  character (comfort view still applies).
 - **Flowing water.** Water that runs and spreads when the world is changed; the host runs the flow
   and sends it as edits; terrain water stays still until disturbed.
