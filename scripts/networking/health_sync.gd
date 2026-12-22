@@ -53,6 +53,8 @@ var transport: Callable
 var players_info: Callable
 ## HOST. Callable(cell: Vector3i) -> bool: is there still a bed there?
 var bed_check: Callable
+## HOST. Callable(peer) -> bool: is that player on a break (they cannot move, so nothing hurts them)?
+var resting: Callable
 ## This peer's own id (1 on the host).
 var local_peer := 1
 
@@ -104,10 +106,14 @@ func forget(peer: int) -> void:
 	daze_left.erase(peer)
 
 
+func is_resting(peer: int) -> bool:
+	return resting.is_valid() and bool(resting.call(peer))
+
+
 ## HOST. Takes `amount` points from `peer` (cause: "fall", "mist", ...). Nothing in a Peaceful world,
-## while dazed, or for a peer not in the game. Returns the points actually taken.
+## while dazed or on a break, or for a peer not in the game. Returns the points actually taken.
 func hurt(peer: int, amount: int, cause: String) -> int:
-	if peaceful or amount <= 0 or not hearts.has(peer) or daze_left.has(peer):
+	if peaceful or amount <= 0 or not hearts.has(peer) or daze_left.has(peer) or is_resting(peer):
 		return 0
 	var before: int = hearts[peer]
 	hearts[peer] = maxi(before - amount, 0)

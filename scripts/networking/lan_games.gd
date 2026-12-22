@@ -97,7 +97,7 @@ func take_answer(data: PackedByteArray, ip: String) -> bool:
 	var port := JsonUtil.int_or(d.get("port"), 0)
 	if port < 1 or port > 65535:
 		return false
-	var g := {"address": ip, "port": port, "name": (d.name as String).strip_escapes().left(24), "players": clampi(JsonUtil.int_or(d.get("players"), 1), 1, 99),
+	var g := {"address": ip, "port": port, "name": (d.name as String).strip_escapes().left(24), "players": clampi(JsonUtil.int_or(d.get("players"), 1), 0, 99),
 		"max": clampi(JsonUtil.int_or(d.get("max"), 1), 1, 99), "protocol": JsonUtil.int_or(d.get("protocol"), 0), "id": str(d.get("id", "")).left(32), "age": 0.0}
 	# A PC with two networks (or this very PC) answers from several addresses: one line is enough.
 	for key: String in games:

@@ -9,6 +9,7 @@ extends Node
 ##   C -> H   req_jeep_drive(throttle, steer, brake)  the driver's keys, DRIVE_HZ times a second (unreliable)
 ##   H -> C   jeep_state(parts, found, driver, passenger, pet)  when any of it changes
 ##   H -> C   jeep_pose(pos, yaw, pitch, roll, speed)  POSE_HZ times a second while it moves
+##   H -> C   jeep_stands(...)              the same, but sure to arrive: once it has stopped, and on joining
 ##   H -> C   jeep_out(at)                  you are out of it, standing at `at`
 ##   H -> C   jeep_event(kind, params)      something to tell the player (EVENTS)
 ##
@@ -183,8 +184,8 @@ func tick(delta: float) -> void:
 	_since_pose += delta
 	if _since_pose >= 1.0 / POSE_HZ and (moving or not _still_sent):
 		_since_pose = 0.0
-		_still_sent = not moving  # one more once it has stopped
-		_send_all(&"jeep_pose", _pose())
+		_still_sent = not moving  # one more once it has stopped, and that one must arrive
+		_send_all(&"jeep_pose" if moving else &"jeep_stands", _pose())
 	_take_pose(motion.pos, motion.yaw, motion.pitch, motion.roll, motion.speed)
 
 
@@ -413,7 +414,7 @@ func _state_changed() -> void:
 ## HOST. A peer's world is ready.
 func handle_request(sender: int) -> void:
 	_send(sender, &"jeep_state", _state())
-	_send(sender, &"jeep_pose", _pose())
+	_send(sender, &"jeep_stands", _pose())
 
 
 ## HOST. Saved as "jeep".
@@ -634,6 +635,11 @@ func jeep_state(p_parts: Variant, p_found: Variant, driver: Variant, passenger: 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func jeep_pose(at: Variant, p_yaw: Variant, p_pitch: Variant, p_roll: Variant, p_speed: Variant) -> void:
+	receive_pose(at, p_yaw, p_pitch, p_roll, p_speed)
+
+
+@rpc("authority", "call_remote", "reliable")
+func jeep_stands(at: Variant, p_yaw: Variant, p_pitch: Variant, p_roll: Variant, p_speed: Variant) -> void:
 	receive_pose(at, p_yaw, p_pitch, p_roll, p_speed)
 
 

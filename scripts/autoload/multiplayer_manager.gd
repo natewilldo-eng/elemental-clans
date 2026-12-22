@@ -48,7 +48,8 @@ extends Node
 ## 40: how players look (hello carries `look`; players_shown), terrain version 8 (S5-12: villages), more memory
 ## stones and each player's progress (S5-23: memory_progress), several jeeps (S5-24: JeepFleet/Jeep0..3).
 ## 41: accessories (S5-19: players_shown carries what is worn; req_accessories, req_wear, accessories_owned).
-const PROTOCOL_VERSION := 41
+## 42: players sync `held_still` (on a break); jeep_stands.
+const PROTOCOL_VERSION := 42
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.
@@ -64,6 +65,11 @@ const REJECT_GRACE_SEC := 0.5
 ## A client that has not been welcomed by the host within this time gives up (ENet alone takes
 ## about 30 s to notice an address where nobody is hosting).
 const CONNECT_TIMEOUT_SEC := 10.0
+## Opening a world can keep a slow PC from answering for a while: nobody is dropped for being silent for less than this
+## (ENet alone may give up after 5 s), and a long frame counts as no more than LONGEST_FRAME towards giving up.
+const SILENT_MSEC := 25000
+const SILENT_MOST_MSEC := 40000
+const LONGEST_FRAME := 0.25
 
 const MENU_SCENE := "res://scenes/ui/main_menu.tscn"
 const WORLD_SCENE := "res://scenes/world/world.tscn"
@@ -116,7 +122,7 @@ var join_address: String = ""
 var join_port: int = 0
 
 var _hello_timers: Dictionary = {}
-var _connect_timer: Timer = null
+var _connect_left := 0.0  # client: seconds until giving up; 0 while not connecting
 
 
 func _ready() -> void:
@@ -125,6 +131,21 @@ func _ready() -> void:
 	multiplayer.connected_to_server.connect(_on_connected_to_server)
 	multiplayer.connection_failed.connect(_on_connection_failed)
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
+
+
+func _process(delta: float) -> void:
+	if _connect_left > 0.0:
+		_connect_left -= minf(delta, LONGEST_FRAME)
+		if _connect_left <= 0.0:
+			_on_connection_failed()
+
+
+## Gives `peer` time to answer (SILENT_MSEC).
+func _be_patient_with(peer: int) -> void:
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var p: ENetPacketPeer = enet.get_peer(peer) if enet != null else null
+	if p != null:
+		p.set_timeout(32, SILENT_MSEC, SILENT_MOST_MSEC)
 
 
 ## Closing the game says goodbye, so the others remove our player at once instead of after the
@@ -185,12 +206,7 @@ func join(address: String, port: int = DEFAULT_PORT, p_name: String = "") -> Err
 	join_port = port
 	display_name = clean_name(p_name)
 	player_id = GameSettings.local_player_id()
-	_connect_timer = Timer.new()
-	_connect_timer.one_shot = true
-	_connect_timer.wait_time = CONNECT_TIMEOUT_SEC
-	_connect_timer.timeout.connect(_on_connection_failed)
-	add_child(_connect_timer)
-	_connect_timer.start()
+	_connect_left = CONNECT_TIMEOUT_SEC
 	get_tree().change_scene_to_file.call_deferred(WORLD_SCENE)
 	return OK
 
@@ -200,9 +216,7 @@ func leave() -> void:
 	for t in _hello_timers.values():
 		(t as Timer).queue_free()
 	_hello_timers.clear()
-	if _connect_timer != null:
-		_connect_timer.queue_free()
-		_connect_timer = null
+	_connect_left = 0.0
 	if is_online():
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
@@ -274,6 +288,7 @@ func hello(protocol_version: Variant, who: Variant) -> void:
 	# the protocol check refuses it with a readable message before the shape matters.)
 	var info: Dictionary = who if who is Dictionary else {}
 	var p_id: Variant = info.get("id")
+	_let_go_of_lost(p_id, id)
 	var in_use: Array = players.values().map(func(p: Dictionary) -> String: return str(p.get("id", "")))
 	if keeping:
 		in_use.append(player_id)  # (what this PC's own player has in the world is kept for them)
@@ -289,6 +304,23 @@ func hello(protocol_version: Variant, who: Variant) -> void:
 	print("MultiplayerManager: %s joined as peer %d" % [n, id])
 	peer_joined.emit(id, n)
 	tell_people()
+
+
+## HOST. `p_id` says hello from peer `id`. If they are still in the game from the same PC, that game has crashed or
+## lost its connection (which takes up to half a minute to notice): it is let go of, so they can come straight back.
+func _let_go_of_lost(p_id: Variant, id: int) -> void:
+	var old: int = peer_with_id(p_id) if p_id is String else 0
+	if old > 1 and address_of(old) != "" and address_of(old) == address_of(id):
+		print("MultiplayerManager: peer %d is back as peer %d" % [old, id])
+		_kick(old)
+		_on_peer_disconnected(old)  # (nothing happens if that already did)
+
+
+## HOST. The network address of `peer`, or "".
+func address_of(peer: int) -> String:
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var p: ENetPacketPeer = enet.get_peer(peer) if enet != null else null
+	return p.get_remote_address() if p != null else ""
 
 
 ## HOST. Tells everyone in the game who is in it and how they look.
@@ -341,9 +373,7 @@ func welcome(host_protocol: int, p_seed: int, p_terrain: int) -> void:
 	TerrainGenerator.use_version(p_terrain)
 	world_seed = p_seed
 	welcomed = true
-	if _connect_timer != null:
-		_connect_timer.queue_free()
-		_connect_timer = null
+	_connect_left = 0.0
 	world_seed_received.emit(p_seed)
 
 
@@ -360,7 +390,10 @@ func rejected(key: String, params: Dictionary) -> void:
 
 func _on_peer_connected(id: int) -> void:
 	if not multiplayer.is_server():
+		if id == 1:  # (guests hear of each other too, but are only connected to the host)
+			_be_patient_with(1)
 		return
+	_be_patient_with(id)
 	var timer := Timer.new()
 	timer.one_shot = true
 	timer.wait_time = HELLO_TIMEOUT_SEC

@@ -57,6 +57,26 @@ palette everywhere, box-shaped creatures with little movement), the **variety** 
 sea, no city), and the **life** (no birds, no fish, nothing moving that is not a pet). That is
 exactly where this spike goes.
 
+## Second audit (2026-12-22, before the first LAN tests)
+What `docs/GAME_DESIGN.md` asks for against the code after S5-20. Everything the first review marked **This spike** is built.
+
+**Missing, and felt most when several play:**
+- **Chests of your own, and handing things to each other.** Nothing in the game stores or passes on items (the design has
+  "hauling materials" and shared building). Not in the design by name; found by this audit.
+
+**Partly there:**
+- NPCs "remember recent player actions": they know the hour and your pet, not what you built or did.
+- Pets: no relationship that grows after taming, no fetch with your own pet, no sensing of discoveries.
+- Skystone (the highlands' rare stone) has no use; no clay, no crystals.
+- Picked flowers do not grow back (grass, vines, berries and saplings do). Berries cannot be eaten.
+- Water never drains (S5-13); sand does not fall.
+- Decorating: beds, lanterns, fences; no tables, chairs, shelves or signs.
+
+**Nothing yet:** quests, ruins you restore for a reward (beyond the bridges), blueprints or sketches, math puzzles, Earth and
+Water tools, simple machines, the small plane, boats, Lightspire Regions, "you're cold / need rest".
+
+**Beyond the design:** parent controls and tasks, accessories, music, the compass, hearts and dangers, a hundred verses.
+
 ## How it maps to the design pillars
 | Pillar | In this spike |
 |--------|---------------|
@@ -415,6 +435,11 @@ time left, and the task list to approve. Easy on the PC (nothing drawn behind it
 **Built (2026-12-22):** "Host without playing" in the main menu (the saved world, or a new one if there is none). Nothing is
 drawn; the land is loaded around each guest instead (HostViewer) so pets have ground. The list is open to see; its buttons
 need the PIN and lock again after 5 minutes. The window asks for attention when a task waits.
+
+### S5-26: Ready for several players (review, 2026-12-22)
+**Built (2026-12-22), protocol 42:** the land is loaded around every guest, so pets keep up far from the host; a player whose
+game crashed can come straight back; slow PCs get more time to open a world; nothing hurts a player on a break and the night
+does not wait for them; a parked jeep's place always arrives; an empty world shows "0 playing".
 
 ## Open questions
 - **Look:** decided 2026-12-21: **cleaner** (S5-0).

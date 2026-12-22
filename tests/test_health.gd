@@ -192,3 +192,17 @@ func test_the_hearts_on_screen() -> void:
 	var b := HeartsBar.heart_center(4, Vector2(1152, 648))
 	assert_true(a.x > 576.0 + 60.0 and b.x <= 960.0, "over the right of the hotbar, clear of the item name and the key hints")
 	assert_true(a.y < 648.0 - 92.0, "above the hotbar")
+
+
+func test_nothing_hurts_a_player_on_a_break() -> void:
+	var h := _health([])
+	var on := {"break": true}
+	h.resting = func(peer: int) -> bool: return peer == 7 and on.break
+	assert_eq(h.hurt(7, 3, "mist"), 0, "they cannot walk away")
+	assert_eq(h.hearts[7], Hearts.MAX)
+	on.break = false
+	assert_eq(h.hurt(7, 3, "mist"), 3)
+	h.free()
+	var p: Node = load("res://scenes/player/player.tscn").instantiate()
+	assert_true((p.get_node("Sync") as MultiplayerSynchronizer).replication_config.has_property(NodePath(".:held_still")), "the host hears of it")
+	p.free()

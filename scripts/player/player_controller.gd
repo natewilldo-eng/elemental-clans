@@ -145,6 +145,7 @@ var riding := false
 ## True on every peer while this player has a seat in the jeep (JeepSync): the body sits (PlayerBody).
 var seated := false
 ## True while the break screen is up (S3-15): no walking, jumping or looking about.
+## Synced to every peer: the host lets nothing hurt them meanwhile, and nobody waits for them to go to bed.
 var held_still := false
 ## S4-15: true while dazed after running out of hearts: no walking or jumping.
 var dazed := false

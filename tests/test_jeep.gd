@@ -357,7 +357,7 @@ func test_guests_draw_what_the_host_sends() -> void:
 	for m: Array in sent.duplicate():
 		if m[1] == &"jeep_state":
 			g.receive_state(m[2][0], m[2][1], m[2][2], m[2][3], m[2][4])
-		elif m[1] == &"jeep_pose":
+		elif m[1] == &"jeep_pose" or m[1] == &"jeep_stands":
 			g.receive_pose(m[2][0], m[2][1], m[2][2], m[2][3], m[2][4])
 	assert_true(g.known)
 	assert_eq(g.shown.pos, w.j.motion.pos)

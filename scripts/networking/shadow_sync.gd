@@ -116,7 +116,7 @@ func _peaceful() -> bool:
 
 
 func _dazed(peer: int) -> bool:
-	return health != null and health.daze_left.has(peer)
+	return health != null and (health.daze_left.has(peer) or health.is_resting(peer))
 
 
 ## HOST. Brings a gloomwisp out of the dark at `pos`. Returns its id.

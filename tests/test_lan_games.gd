@@ -32,6 +32,9 @@ func test_the_list_takes_only_real_answers_and_forgets_games_that_end() -> void:
 	assert_false(l.take_answer(_answer(far), "8.8.8.8"), "only from home")
 	far.name = "x".repeat(900)
 	assert_false(l.take_answer(_answer(far), "192.168.1.9"), "too long")
+	good.players = 0
+	assert_true(l.take_answer(_answer(good), "192.168.1.7"))
+	assert_eq(l.games["192.168.1.7:7777"].players, 0, "a world a parent keeps open, with nobody in it yet")
 	assert_false(l.age(3.0))
 	assert_true(l.age(3.0), "gone")
 	assert_true(l.games.is_empty())

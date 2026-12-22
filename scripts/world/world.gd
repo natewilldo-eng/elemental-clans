@@ -155,6 +155,7 @@ func _ready() -> void:
 	sleep = SleepSync.new()
 	sleep.name = "SleepSync"  # same path on every peer: its RPCs depend on it
 	sleep.player_for = edit_sync.player_for
+	sleep.resting = _is_resting
 	add_child(sleep)
 
 	if multiplayer.is_server():
@@ -255,6 +256,7 @@ func _start(p_seed: int) -> void:
 	if not save.is_empty():
 		peaceful = health.load_saved(save.envelope.get("health"))
 	health.setup(1 if edit_sync.is_host else 0, peaceful)
+	health.resting = _is_resting
 	health.bed_check = func(c: Vector3i) -> bool: return sleep.bed_foot(c) != null
 	sleep.went_to_bed.connect(health.remember_bed)
 	compass.home_for = health.wake_point
@@ -485,12 +487,12 @@ func _setup_keeping() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
-## HOST, S5-20: with no player here, the land around guest `p` is loaded for them, so that pets and wild creatures
-## have ground to walk on (only its shape: nothing is drawn).
+## HOST. The land around guest `p` is loaded for them, so that pets and wild creatures have ground to walk on
+## however far they are from the host's own player, if there is one (only its shape: nothing is drawn).
 func _load_land_around(p: Node3D) -> void:
 	var viewer := VoxelViewer.new()
 	viewer.name = "HostViewer"
-	viewer.view_distance = KEEPING_VIEW
+	viewer.view_distance = GUEST_VIEW
 	viewer.requires_visuals = false
 	viewer.requires_collisions = true
 	p.add_child(viewer)
@@ -591,6 +593,12 @@ func _setup_mist() -> void:
 
 
 ## Player bodies by peer id (never pets).
+## True while player `peer` is on a break (their screen says so: PlayerController.held_still).
+func _is_resting(peer: int) -> bool:
+	var p := players.get_node_or_null(str(peer)) as PlayerController
+	return p != null and p.held_still
+
+
 func _player_bodies() -> Dictionary:
 	var out := {}
 	for b: Node in players.get_children():
@@ -692,7 +700,7 @@ func _on_player_ready(p: Node) -> void:
 		local_player = p
 		if started:
 			_setup_local_player()
-	elif keeping and p is CharacterBody3D:
+	elif multiplayer.is_server() and p is CharacterBody3D:
 		_load_land_around(p)
 
 
@@ -949,9 +957,10 @@ func _make_sleep_view() -> Dictionary:
 	return {"layer": layer, "text": label, "veil": veil}
 
 
-## S5-20: frames a second, and blocks loaded around each guest, while nobody plays on this PC.
+## S5-20: frames a second while nobody plays on this PC.
 const KEEPING_FPS := 30
-const KEEPING_VIEW := 64
+## HOST. Blocks loaded around each guest.
+const GUEST_VIEW := 64
 
 
 ## How dark the sleep veil is while lying awake, and at the end of the rest before morning.
