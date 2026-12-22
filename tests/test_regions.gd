@@ -150,7 +150,7 @@ func test_the_compass_finds_far_places_and_keeps_them() -> void:
 		assert_eq(s.check_player(1, at), [] as Array[String], "once")
 		assert_true(s.found_landmarks().any(func(l: Dictionary) -> bool: return l.id == f.id), "it is on the bar")
 		var village := _place(12345, Regions.VILLAGE)
-		assert_eq(s.check_player(1, Vector3(village.center.x, 40, village.center.y)), [] as Array[String], "nothing stands there yet")
+		assert_eq(s.check_player(1, Vector3(village.center.x, 40, village.center.y)), [village.id] as Array[String], "villages too")
 		var again := CompassSync.new()
 		again.setup(12345, 1)
 		again.players_info = s.players_info

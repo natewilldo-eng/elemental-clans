@@ -103,6 +103,8 @@ static func from_dict(d: Dictionary, registry: ItemRegistry) -> Structure:
 ## The block a palette entry places: an item's block, or with "@k" the k-th of its run. -1 if none.
 static func _palette_block(entry: String, registry: ItemRegistry) -> int:
 	var parts := entry.split("@")
+	if entry == "bed_head":
+		return BlockLibrary.BED_HEAD  # (no item: the other half of a bed)
 	if entry == "water":
 		return TerrainGenerator.WATER  # (no item: a fountain's basin)
 	var block := registry.block_id(parts[0])

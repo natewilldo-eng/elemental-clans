@@ -23,9 +23,10 @@ var _arms: Array[Node3D] = []
 var _anim := 0.0
 
 
-## Builds the figure for NPC `npc_id`, labelled `display_name`. Call before adding to the tree.
-func setup(npc_id: String, display_name: String) -> void:
-	var look: Dictionary = LOOKS.get(npc_id, DEFAULT_LOOK)
+## Builds the figure for NPC `npc_id`, labelled `display_name` (and `role` under it). `own_look`: its colours, if
+## they are not in LOOKS (villagers). Call before adding to the tree.
+func setup(npc_id: String, display_name: String, own_look: Dictionary = {}, role: String = "") -> void:
+	var look: Dictionary = own_look if not own_look.is_empty() else LOOKS.get(npc_id, DEFAULT_LOOK)
 	var mats := {}
 	for part: String in look:
 		var m := StandardMaterial3D.new()
@@ -59,7 +60,8 @@ func setup(npc_id: String, display_name: String) -> void:
 	for x in [-0.08, 0.08]:
 		head.add_child(_box(Vector3(0.05, 0.05, 0.02), dark, Vector3(x, 0.02, -0.175)))  # eyes
 	var tag := Label3D.new()
-	tag.text = display_name
+	tag.text = display_name if role == "" else "%s\n%s" % [display_name, role]
+	tag.visibility_range_end = 24.0 if role != "" else 0.0
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.position = Vector3(0, 2.15, 0)
 	tag.pixel_size = 0.004

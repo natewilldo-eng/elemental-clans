@@ -93,9 +93,16 @@ static func far(world_seed: int, id: String) -> Dictionary:
 
 static func _of_place(p: Dictionary) -> Dictionary:
 	var l := {"id": p.id, "name_key": p.name_key, "center": Vector2(p.center) + Vector2(0.5, 0.5), "radius": p.radius}
+	if p.get("kind", "") == Regions.VILLAGE:
+		l["village"] = [p.center, p.biome]
 	if p.has("below"):
 		l["below"] = p.below  # (a grotto: found from inside, not from the cliff over it)
 	return l
+
+
+## What to call landmark `l`: a village by its own name (S5-12).
+static func name_of(world_seed: int, l: Dictionary) -> String:
+	return VillagePeople.village_name(world_seed, l.village[0], l.village[1]) if l.has("village") else Strings.t(l.name_key)
 
 
 ## The ids of the landmarks in `list` that `pos` is within reach of and that are not in `found`

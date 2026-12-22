@@ -1,0 +1,17 @@
+{
+  "format_version": 1,
+  "id": "village/racks",
+  "name": "landmark.village",
+  "comment": "S5-12 (terrain version 8): Racks where fish and nets are hung to dry. y = 0 is level with the ground. Villages (villages.gd) turns and mirrors it into place: its open side is +z. Changing anything here changes generated worlds.",
+  "overlay": true,
+  "size": [9, 3, 9],
+  "palette": {"P": "planks", "T": "lantern", "f": "fence"},
+  "markers": [
+    {"type": "work", "id": "work", "pos": [4, 1, 4]}
+  ],
+  "layers": [
+    [".........", ".........", "....P....", "....P....", "....P....", "....P....", "....P....", "....P....", "....P...."],
+    [".........", "fff...fff", ".........", ".........", "fff...fff", ".........", ".........", "P......PP", "........."],
+    [".........", "fff...fff", ".........", ".........", "fff...fff", ".........", ".........", "T........", "........."]
+  ]
+}

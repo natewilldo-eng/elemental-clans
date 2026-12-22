@@ -53,6 +53,19 @@ const GOLDEN := {
 			"lighthouse": "e1b9708bf0534444f7b14234058f05a0332f0954314d245d1e8d43f66ca4f09b",
 			"grotto": "4ac3aa841de20e4ac8a792a681307be002ef1e63ff556d5e0087aa7675af21b8"},
 	},
+	8: {  # (version 7 with villages)
+		"heights": {12345: [28, 24, 17, 31, 28], 777: [28, 26, 10, 27, 16]},
+		"blocks": {12345: "2b86223f885c224c4b204b047ae8a7b6506cea504bbb296cd9e5b355ec4b4018",
+			777: "6bbcd0f84e5df3254a18b5a76999622ed454980594d68097f0dd4ef01c0e14b1"},
+		"grove_blocks": {12345: "a68da226ae258404544946da46338ba5f41ab05468efd56d20b85fee7140d610",
+			777: "4494330432ce5f054a01f8445063701b34fe7cfe97cb3a5a6b647240b40b41e8"},
+		"places": {"ruinwood": "d8739e2b1d357d90809a87b5dcd52711187e2de9c4933c3a1f28fb07335de694",
+			"highlands": "9662c487d4ad8d0b85b062ff44f8163d4a03118e3bdfd4105407a34fff2ea0e9",
+			"shore": "ae85d186c9f69284d173aaebdfb28cacd68af1bf841f6a83622dc2a12597e50f",
+			"island": "860cbd000a66f71d3c6cece7ab4cb7352811827615c1957a7d3355125478b66c",
+			"lighthouse": "e1b9708bf0534444f7b14234058f05a0332f0954314d245d1e8d43f66ca4f09b",
+			"grotto": "4ac3aa841de20e4ac8a792a681307be002ef1e63ff556d5e0087aa7675af21b8", "village": "ae56dd41aced49d055e3fe2fb2d43df8c336cf25fc26902beb167ff9977c7597"},
+	},
 }
 
 
@@ -92,6 +105,8 @@ func _place(id: String) -> Vector2i:
 			return Vector2i(l.x, l.z)
 		"grotto":
 			return Grottoes.first(12345).center
+		"village":
+			return Villages.near(12345, Vector2.ZERO, 900.0)[0].center
 	var island := SkyIslands.first(12345)
 	return Vector2i(island.center)
 

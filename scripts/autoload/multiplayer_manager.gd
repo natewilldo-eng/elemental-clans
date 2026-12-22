@@ -49,7 +49,7 @@ const PROTOCOL_VERSION := 39
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.
-const TERRAIN_VERSION := 7
+const TERRAIN_VERSION := 8
 const DEFAULT_PORT := 7777
 const DEFAULT_WORLD_SEED := 12345
 const MAX_CLIENTS := 8

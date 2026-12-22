@@ -32,13 +32,15 @@ extends RefCounted
 ## places spread over the whole world (Regions).
 ## Version 7 (S5-11): lighthouse ruins on the headlands and hidden grottoes in the cliffs (Grottoes). It only
 ## adds these: everywhere else the land is version 6's.
+## Version 8 (S5-12): villages (Villages), on ground levelled for them, and no other change but that an old
+## landmark in the same square of the Highlands or the coast may have given way to one.
 ## The next version can be built up the same way: raise DRAFT_VERSION alone (only use_draft() turns it on,
 ## and no save or guest can use it), and to release it raise VERSION and add its golden values.
 
 ## The newest terrain version: new worlds are made with it.
-const VERSION := 7
+const VERSION := 8
 ## The version being built, or VERSION when none is. Not a supported version until VERSION reaches it.
-const DRAFT_VERSION := 7
+const DRAFT_VERSION := 8
 ## The oldest version this game can still build. Worlds from before it (v1, v2: Spike 1 and the first
 ## Spike 2 builds) are refused with a clear message.
 const OLDEST_SUPPORTED := 3
@@ -320,7 +322,7 @@ static func _height_with_paths(world_seed: int, x: int, z: int) -> int:
 ## and the paths themselves are worked out from this.
 static func height_before_paths(world_seed: int, x: int, z: int) -> int:
 	if version >= 5:
-		return _falls_carve(world_seed, x, z, _ground_before_falls(world_seed, x, z))
+		return Villages.levelled(world_seed, x, z, _falls_carve(world_seed, x, z, _ground_before_falls(world_seed, x, z)))
 	return _ground_before_falls(world_seed, x, z)
 
 

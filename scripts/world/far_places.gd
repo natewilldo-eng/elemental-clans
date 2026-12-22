@@ -12,12 +12,17 @@ const CHECK_SECONDS := 1.0
 var world_seed := 0
 var structures: StructureSync
 var puzzles: PuzzleSync
+var npcs: NpcSync
+## The light blocks (BlockLights.chooser): the dark mist and gloomwisps keep out of every village (S5-12).
+var lights: LightChooser
 ## Callable() -> float: the hour of day now.
 var hour: Callable
 ## Callable() -> Dictionary: peer -> Node3D, the players' bodies.
 var bodies: Callable
 ## The ids of the places already brought to life.
 var awake: Dictionary = {}
+## The middles of the villages awake -> how far the mist keeps from each.
+var keep_out: Dictionary = {}
 
 var _since := CHECK_SECONDS
 
@@ -39,6 +44,12 @@ func wake_near(pos: Vector3) -> void:
 		awake[p.id] = true
 		for s: StructurePlacer.Placement in p.structures:
 			structures.add_placement(s)
+		if p.kind == Regions.VILLAGE and not (p.structures as Array).is_empty():
+			if npcs != null:
+				npcs.add_village(p.structures[0], VillagePeople.people(world_seed, p))
+			keep_out[Vector3i(p.center.x, p.floor, p.center.y)] = Villages.PEACE
+			if lights != null:
+				lights.beacons.merge(keep_out)
 		if p.has("falls"):
 			add_child(WaterfallEffects.make(p.falls))
 		if p.has("glade"):

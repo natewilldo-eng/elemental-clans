@@ -341,9 +341,12 @@ func _start(p_seed: int) -> void:
 		far.world_seed = world_seed
 		far.structures = structures
 		far.puzzles = puzzles
+		far.npcs = npc_sync
 		far.hour = func() -> float: return day_night.clock.hour
 		far.bodies = _player_bodies
 		add_child(far)
+	if block_lights != null and get_node_or_null("FarPlaces") != null:
+		(get_node("FarPlaces") as FarPlaces).lights = block_lights.chooser
 	add_child(day_night)
 	_setup_mist()
 	sleep.setup(building, day_night, 1 if edit_sync.is_host else 0)
@@ -389,6 +392,7 @@ func _start(p_seed: int) -> void:
 	console.add_command("pets", _debug_pets)
 	console.add_command("wild", _debug_wild)
 	console.add_command("npc", _debug_npc)
+	console.add_command("village", _debug_village)
 	console.add_command("jeep", _debug_jeep)
 	console.add_command("stones", _debug_stones)
 	console.add_command("seq", func() -> String:
@@ -582,6 +586,10 @@ func _start_terrain() -> void:
 	add_child(block_lights)
 	for key: String in structures.lamps:
 		_beacon(key)
+	var far := get_node_or_null("FarPlaces") as FarPlaces
+	if far != null:  # S5-12: no mist in the villages
+		far.lights = block_lights.chooser
+		block_lights.chooser.beacons.merge(far.keep_out)
 	if mist_banks != null:  # a guest's terrain starts after the mist (once the world has arrived)
 		mist_banks.lights = block_lights.chooser
 		mist_banks.ranges = block_lights.ranges()
@@ -1035,6 +1043,26 @@ func _debug_npc() -> String:
 			"reason": npc_sync.last_fallback_reason}))
 	return "\n".join(out)
 
+## /village [meadow|highlands|coast|ruinwood] [go]: the nearest village (of that kind); go (debug builds) puts
+## you on its square.
+func _debug_village(args: PackedStringArray) -> String:
+	if local_player == null:
+		return Strings.t("debug.no_player")
+	var me := local_player.global_position
+	var here := Vector2(me.x, me.z)
+	var best := {}
+	for v: Dictionary in Villages.near(world_seed, here, 3000.0):
+		if (args.is_empty() or args[0] == "go" or args[0] == v.biome) and (best.is_empty() or here.distance_to(v.center) < here.distance_to(best.center)):
+			best = v
+	if best.is_empty():
+		return Strings.t("debug.village.none")
+	if args.has("go") and OS.is_debug_build():
+		local_player.global_position = Vector3(best.center.x + 0.5, float(best.floor) + 2.0, best.center.y + 5.5)
+		local_player.velocity = Vector3.ZERO
+	return Strings.t("debug.village", {"name": VillagePeople.village_name(world_seed, best.center, best.biome), "x": best.center.x, "z": best.center.y,
+		"distance": roundi(here.distance_to(best.center)), "direction": Strings.t(compass_key(Vector3(best.center.x - me.x, 0, best.center.y - me.z)))})
+
+
 ## /tower says where the watchtower is from you. /tower go (debug builds) puts you on its turret roof.
 ## `/bloom` (host, debug builds): every memory stone blooms as if its words were remembered.
 func _debug_bloom() -> String:
@@ -1191,7 +1219,7 @@ func _debug_found(args: PackedStringArray) -> String:
 			var c: Vector2 = l.center
 			compass.check_player(compass.local_peer, Vector3(c.x, 0, c.y))
 		return Strings.t("debug.found.all", {"total": total})
-	var names: Array = compass.found_landmarks().map(func(l: Dictionary) -> String: return Strings.t(l.name_key))
+	var names: Array = compass.found_landmarks().map(func(l: Dictionary) -> String: return Landmarks.name_of(world_seed, l))
 	if names.is_empty():
 		return Strings.t("debug.found.none", {"total": total})
 	return Strings.t("debug.found", {"count": names.size(), "total": total, "names": ", ".join(names)})

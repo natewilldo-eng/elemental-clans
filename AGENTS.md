@@ -68,6 +68,8 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/building/grottoes.gd, scripts/world/grotto_effects.gd | S5-11 (terrain v7): hidden grottoes in the sea cliffs, from the seed; their glow-worms and glow |
 | scripts/world/lighthouse_light.gd | S5-11: a relit lighthouse's sweeping beams (lit by a light block on its stand: StructureSync.lamps) |
 | scripts/systems/puzzles/light_beam.gd, scripts/networking/puzzle_sync.gd | S5-11: the mirror puzzles in the old city squares: how light goes, turning mirrors (host), saved as `puzzles` |
+| scripts/systems/building/villages.gd, data/structures/village | S5-12 (terrain v8): villages: levelled ground, pieces turned to face a square, everyone's daily route |
+| scripts/systems/npcs/village_people.gd, data/npcs/village/people.json | S5-12: who lives in a village, from templates and the seed (names, trades, looks, lines, places they know); never sent |
 | scripts/world/far_places.gd | S5-2: notes, chests, mist and glow of far places, made as a player comes near |
 | scripts/systems/structures/{structure,structure_placer}.gd | Hand-built structures from data/structures (overlay, turning) and where each stands: tower, nook, landmarks (S4-11) |
 | scripts/world/glade_effects.gd | Each glade's dusk glow and night fireflies |

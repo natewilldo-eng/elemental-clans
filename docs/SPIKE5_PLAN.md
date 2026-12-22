@@ -320,6 +320,9 @@ and quests stay later.
 houses, square and people on host and guest alike; villagers walk their routes, talk (scripted and
 AI) and mention nearby places; tests cover placement, the people made from templates (same seed,
 same people), the forbidden-word scan on templates, and no mist in villages.
+**Built (2026-12-22), terrain version 8:** new worlds only. Each village is put together from the pieces in
+`data/structures/village` on ground levelled for it; its people come from `data/npcs/village/people.json`. No trading yet.
+`/village [meadow|highlands|coast|ruinwood] [go]` finds the nearest.
 
 ### S5-13: Refinements carried over from Spike 4
 Small things left from Spike 4: a pet near a gloomwisp hides behind its person; flowing water that

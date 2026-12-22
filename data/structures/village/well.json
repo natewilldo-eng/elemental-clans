@@ -1,0 +1,19 @@
+{
+  "format_version": 1,
+  "id": "village/well",
+  "name": "landmark.village",
+  "comment": "S5-12 (terrain version 8): The village well, with a lantern under its roof. y = 0 is level with the ground. Villages (villages.gd) turns and mirrors it into place: its open side is +z. Changing anything here changes generated worlds.",
+  "overlay": true,
+  "size": [5, 5, 5],
+  "palette": {"B": "stone_bricks", "P": "planks", "T": "lantern", "f": "fence", "s": "plank_slab", "w": "water"},
+  "markers": [
+
+  ],
+  "layers": [
+    ["BBBBB", "BBBBB", "BBwBB", "BBBBB", "BBBBB"],
+    [".....", ".BBB.", ".BwB.", ".BBB.", "....."],
+    [".....", ".f.f.", ".....", ".f.f.", "....."],
+    [".....", ".f.f.", "..T..", ".f.f.", "....."],
+    [".....", ".sss.", ".sPs.", ".sss.", "....."]
+  ]
+}

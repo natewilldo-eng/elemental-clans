@@ -1,0 +1,17 @@
+{
+  "format_version": 1,
+  "id": "village/garden",
+  "name": "landmark.village",
+  "comment": "S5-12 (terrain version 8): A garden: berry bushes, flowers and a lantern on a crate. y = 0 is level with the ground. Villages (villages.gd) turns and mirrors it into place: its open side is +z. Changing anything here changes generated worlds.",
+  "overlay": true,
+  "size": [9, 3, 9],
+  "palette": {"D": "dirt", "F": "wildflower", "P": "planks", "T": "lantern", "d": "packed_dirt", "f": "fence", "g": "fence@1", "r": "berry_bush", "u": "bush"},
+  "markers": [
+    {"type": "work", "id": "work", "pos": [4, 1, 4]}
+  ],
+  "layers": [
+    [".........", ".DD.d.DD.", ".DD.d.DD.", ".DD.d.DD.", ".DD.d.DD.", ".DD.d.DD.", ".DD.d.DD.", ".DD.d.DD.", "....d...."],
+    ["gffffffff", "grF.P.urg", "grF...urg", "grF...urg", "grF...urg", "grF...urg", "grF...urg", "grF...urg", "gfff.fffg"],
+    [".........", "....T....", ".........", ".........", ".........", ".........", ".........", ".........", "........."]
+  ]
+}

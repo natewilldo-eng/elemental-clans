@@ -1,0 +1,17 @@
+{
+  "format_version": 1,
+  "id": "village/yard",
+  "name": "landmark.village",
+  "comment": "S5-12 (terrain version 8): A wood yard: stacked logs, a bench and planks laid out. y = 0 is level with the ground. Villages (villages.gd) turns and mirrors it into place: its open side is +z. Changing anything here changes generated worlds.",
+  "overlay": true,
+  "size": [9, 3, 9],
+  "palette": {"L": "log", "P": "planks", "T": "lantern", "W": "workbench", "d": "packed_dirt", "o": "fallen_log", "s": "plank_slab"},
+  "markers": [
+    {"type": "work", "id": "work", "pos": [4, 1, 4]}
+  ],
+  "layers": [
+    [".........", ".........", ".........", "....d....", "...ddd...", "..d.d.d..", "....d....", "....d....", "....d...."],
+    ["LLL......", "LLL...PW.", "LLL......", "oo.......", ".......s.", ".......s.", ".......s.", ".........", "........."],
+    ["LL.......", "LL....T..", ".........", ".........", ".........", ".........", ".........", ".........", "........."]
+  ]
+}

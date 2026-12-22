@@ -67,7 +67,7 @@ func show_discovered(id: String) -> void:
 	var l := Landmarks.find(sync.world_seed, sync.landmarks, id)
 	if l.is_empty():
 		return
-	_line.text = Strings.t("compass.discovered", {"name": title(Strings.t(l.name_key))})
+	_line.text = Strings.t("compass.discovered", {"name": title(Landmarks.name_of(sync.world_seed, l))})
 	_line.visible = true
 	_line.modulate.a = 1.0
 	_line_left = DISCOVERED_SECONDS
@@ -98,7 +98,7 @@ func marks(from: Vector3, forward: Vector3) -> Array:
 		var c: Vector2 = l.center
 		var at := CompassMath.offset_of(from, forward, Vector3(c.x, from.y, c.y))
 		if at != INF:
-			out.append({"kind": "landmark", "at": at, "text": title(Strings.t(l.name_key)), "color": Color(1.0, 0.9, 0.6), "near": false})
+			out.append({"kind": "landmark", "at": at, "text": title(Landmarks.name_of(sync.world_seed, l)), "color": Color(1.0, 0.9, 0.6), "near": false})
 	if sync.home is Vector3:
 		var bed: Vector3 = sync.home
 		var at := CompassMath.offset_of(from, forward, bed)

@@ -29,6 +29,10 @@ const TRIES := 24
 const VILLAGE_CHANCE := 0.3
 ## How often a square on the coast has a lighthouse.
 const LIGHTHOUSE_CHANCE := 0.4
+## Version 8: how much the ground under a village may vary, by biome (it is levelled: Villages).
+const VILLAGE_ROUGH := 7
+const VILLAGE_ROUGH_HIGHLANDS := 26
+const VILLAGE_ROUGH_COAST := 10
 ## How far across a village's fairly level ground is.
 const VILLAGE_RADIUS := 22
 
@@ -131,9 +135,13 @@ static func _find(world_seed: int, q: Vector2i) -> Dictionary:
 		if not Ruins.hearts_near(world_seed, Vector2(c), 48.0).is_empty():
 			continue
 		var found := {}
-		if village_first and i < 8 and _level(world_seed, c, VILLAGE_RADIUS, 6):
+		if village_first and TerrainGenerator.version >= 8:
+			found = _village(world_seed, c, biome)
+			if found.is_empty() and (i < 10 or biome == "highlands" and i < 18):
+				continue  # (a village first, if anywhere here holds one)
+		elif village_first and i < 8 and _level(world_seed, c, VILLAGE_RADIUS, 6):
 			found = {"kind": VILLAGE}
-		else:
+		if found.is_empty():
 			match biome:
 				"coast":
 					if roll > 1.0 - LIGHTHOUSE_CHANCE:
@@ -147,14 +155,39 @@ static func _find(world_seed: int, q: Vector2i) -> Dictionary:
 				_:
 					found = _woods(world_seed, c)
 					if found.is_empty() and i == TRIES - 1 and _level(world_seed, c, VILLAGE_RADIUS, 6):
-						found = {"kind": VILLAGE}
+						found = {"kind": VILLAGE} if TerrainGenerator.version < 8 else _village(world_seed, c, biome)
 		if found.is_empty():
 			continue
-		found.merge({"id": "q%d_%d" % [q.x, q.y], "biome": biome, "center": c, "built": found.kind != VILLAGE and (found.kind != LIGHTHOUSE or found.has("floor")),
+		found.merge({"id": "q%d_%d" % [q.x, q.y], "biome": biome, "center": c, "built": not found.kind in [VILLAGE, LIGHTHOUSE] or found.has("floor"),
 			"name_key": "", "radius": 18.0, "structures": []})
 		_finish(world_seed, found)
 		return found
 	return {}
+
+
+## Version 8: a village's spot: dry ground away from cliffs, caves and the old squares, that can be levelled.
+static func _village(world_seed: int, c: Vector2i, biome: String) -> Dictionary:
+	var most := VILLAGE_ROUGH
+	if biome == "highlands":
+		most = VILLAGE_ROUGH_HIGHLANDS
+	elif biome == "coast":
+		most = VILLAGE_ROUGH_COAST
+	if not _level(world_seed, c, VILLAGE_RADIUS, most):
+		return {}
+	var heights: Array[int] = []
+	for dz in range(-2, 3):
+		for dx in range(-2, 3):
+			var h := _ground(world_seed, c.x + dx * 11, c.y + dz * 11)
+			if h <= TerrainGenerator.SEA_LEVEL + 1:
+				return {}  # a river runs through
+			heights.append(h)
+	heights.sort()
+	if heights[-1] - heights[0] > most + 2 or heights[12] >= TerrainGenerator.TREELINE:
+		return {}
+	if not Ruins.hearts_near(world_seed, Vector2(c), 62.0).is_empty() or not Grottoes.near(world_seed, Vector2(c), 50.0).is_empty() \
+			or not Coast.caves_near(world_seed, Vector2(c), 60.0).is_empty():
+		return {}
+	return {"kind": VILLAGE, "floor": heights[12]}
 
 
 static func _ground(world_seed: int, x: int, z: int) -> int:
@@ -246,6 +279,12 @@ static func _woods(world_seed: int, c: Vector2i) -> Dictionary:
 static func _finish(world_seed: int, p: Dictionary) -> void:
 	var c: Vector2i = p.center
 	match p.kind:
+		VILLAGE:
+			var v := Villages.build(world_seed, p) if p.has("floor") else null
+			if v != null:
+				p.name_key = v.name_key
+				p.radius = 14.0 + Landmarks.REACH
+				p.structures = [_placement(p.id, "village", v, Vector3i(c.x - Villages.MID, p.floor, c.y - Villages.MID))]
 		LIGHTHOUSE:
 			var l := StructurePlacer.structure(StructurePlacer.LIGHTHOUSE) if p.has("floor") else null
 			if l != null:

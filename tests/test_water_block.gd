@@ -7,7 +7,7 @@ const SEED := 12345
 
 
 func test_new_worlds_are_the_newest_and_older_ones_are_still_supported() -> void:
-	assert_eq(TerrainGenerator.VERSION, 7)
+	assert_eq(TerrainGenerator.VERSION, 8)
 	for v in [3, 4, 5, 6]:
 		assert_true(TerrainGenerator.supports(v), "version %d" % v)
 	assert_true(TerrainGenerator.SEA_LEVEL < TerrainGenerator.BASE_HEIGHT, "the sea sits below the meadow")

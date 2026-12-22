@@ -1,0 +1,61 @@
+{
+  "format_version": 1,
+  "comment": "S5-12: what village people are made of (VillagePeople): a name, a role that suits where they work, and lines: their role's own, everyone's, and a few about places near by ({place}, {direction}, {village}, {name} are filled in). Same seed, same people on every PC.",
+  "given": ["Adda", "Bram", "Cora", "Dunstan", "Edda", "Fenn", "Greta", "Hollis", "Isolde", "Jory", "Kester", "Linnet", "Merrin", "Nessa", "Oswin", "Petra", "Quill", "Rowan", "Sorrel", "Tamsin", "Ursa", "Verity", "Wystan", "Yarrow", "Alder", "Briony", "Corin", "Della", "Emmet", "Flora", "Garrick", "Hester", "Ivo", "Juniper", "Lark", "Mabel", "Nolan", "Olive", "Perrin", "Rosalind"],
+  "family": ["Applegarth", "Barley", "Copperfield", "Dale", "Eastbrook", "Fairweather", "Goodacre", "Hearthstone", "Inglenook", "Kettle", "Larkspur", "Millward", "Netherby", "Oakes", "Penhallow", "Quickthorn", "Rushmore", "Stillwater", "Thatcher", "Underhay", "Wainwright", "Yewdale", "Birdsong", "Candlewick"],
+  "village_first": {
+    "meadow": ["Clover", "Barley", "Lark", "Butter", "Honey", "Willow", "Daisy", "Linden"],
+    "highlands": ["High", "Cloud", "Heather", "Cairn", "Wind", "Slate", "Eagle", "Frost"],
+    "coast": ["Gull", "Tide", "Shell", "Salt", "Pebble", "Driftwood", "Net", "Harbor"],
+    "ruinwood": ["Moss", "Ivy", "Old", "Fern", "Lantern", "Arch", "Vine", "Stone"]
+  },
+  "village_last": {
+    "meadow": ["field", "brook", "ford", "mead", "ham", "well"],
+    "highlands": ["stead", "top", "gate", "rest", "fold", "crag"],
+    "coast": ["haven", "wick", "landing", "strand", "reach", "cove"],
+    "ruinwood": ["wall", "court", "hollow", "garth", "stead", "bower"]
+  },
+  "persona": "You are {name}, the {role} of {village}, a small and friendly village in a gentle voxel world. You are kind, plain-spoken and a little humorous, and proud of your work. {trait} You believe that looking after things and one another keeps the creeping shadow back, but you never preach. You have nothing to sell and no errands to give.",
+  "traits": ["You laugh easily.", "You think before you speak.", "You are curious about travelers.", "You hum while you work.", "You notice small things others miss.", "You are fond of a good long walk.", "You are always a little hungry.", "You remember everyone's name."],
+  "everyone": {
+    "greet": [
+      "Welcome to {village}! Come in, come in. Nobody is a stranger here for long.",
+      "Hello there! You have come a good way, by the look of your boots.",
+      "Good to see a new face. Sit by the water a while, if you like.",
+      "Well now, a traveler! {village} does not get many, and we are glad of every one.",
+      "Hello, friend. Mind the flowers, and make yourself at home."
+    ],
+    "chat": [
+      "We keep the lanterns in the square lit all night. The mist has never once come past them.",
+      "Folks here built these homes together, one after another. Nobody moved in until everybody could.",
+      "In the evening we all gather in the square. No reason. That is the best reason.",
+      "If you are caught out after dark, come here. There is always a light and a chair.",
+      "My neighbor mended my roof last winter, so I am minding the garden this summer. It comes out even, if anyone were counting."
+    ],
+    "farewell": [
+      "Safe roads! Come back to {village} whenever you like.",
+      "Off so soon? Then go well, and keep a light with you.",
+      "Goodbye for now. We will leave a lantern lit.",
+      "Take care out there. And tell us what you find!",
+      "Farewell, friend. The door here has no lock."
+    ]
+  },
+  "nearby": [
+    "If you like a good walk, go {direction}. {place} is out that way, about {distance} steps from here.",
+    "Have you been {direction} of here? I still think about the day I first saw {place}."
+  ],
+  "roles": {
+    "gardener": {"name": "gardener", "at": "garden", "emotion": "warm", "greet": ["Oh, hello! Careful, those are seedlings by your feet."], "chat": ["You cannot hurry a berry. I have tried. It only makes you both cross.", "I leave one row for the birds. They have never thanked me, but they do sing.", "Everything in this garden grew from a handful somebody shared.", "Pull the weeds while they are small. That goes for quarrels, too."], "farewell": ["Off you go, then. Something will have ripened by the time you are back."]},
+    "herbalist": {"name": "herb grower", "at": "garden", "emotion": "calm", "greet": ["Good day. Breathe in. That is the mint, saying hello first."], "chat": ["A little of this one for a cough, and a little of that one for a long day.", "The best plants grow where nobody thought to look. The best people, too, sometimes.", "My grandmother knew every leaf by name. I am still learning to be introduced.", "Sit still long enough in a garden and it will tell you what it needs."], "farewell": ["Go gently. Rest when you are tired. That is the oldest cure I know."]},
+    "beekeeper": {"name": "beekeeper", "at": "hives", "emotion": "cheerful", "greet": ["Hello! Move slowly and they will not mind you a bit."], "chat": ["Not one bee makes a whole jar. Not one. And yet, look, honey.", "They found flowers I never knew we had. I just follow them about.", "I tell the bees the news every morning. They are excellent listeners.", "In a cold night they huddle close and take turns in the middle. I think of that often."], "farewell": ["Buzz along, then! Sorry. I say it to everyone."]},
+    "carpenter": {"name": "carpenter", "at": "yard", "emotion": "cheerful", "greet": ["Hello! Watch the shavings, they get everywhere."], "chat": ["Measure twice, cut once, and then find you measured the wrong board.", "For every tree we take, we plant two. My children will need roofs as well.", "A door should close softly and open easily. That is most of what I know.", "The crooked pieces make the best beams, if you are patient with them."], "farewell": ["Good roads to you. If your roof ever leaks, you know who to ask."]},
+    "toymaker": {"name": "toymaker", "at": "yard", "emotion": "playful", "greet": ["Ah, a visitor! Tell me, does this look like a fox or a potato?"], "chat": ["I am making a cat with wheels. The real cat does not approve.", "Leftover wood is only wood nobody has imagined yet.", "I made a small boat once for a child who was sad. I have been a toymaker ever since.", "Grown-ups say they are only looking. Then they wind it up. Every time."], "farewell": ["Goodbye! It was a fox, by the way."]},
+    "fisher": {"name": "fisher", "at": "racks", "emotion": "calm", "greet": ["Morning. Or is it? You lose track, out on the water."], "chat": ["You mend the net on the days you would rather be fishing. That is why there is fish.", "We take what we need and put the small ones back. The sea remembers.", "When the fog comes down, somebody always stands on the shore with a lantern. Always.", "The best fishing spot is wherever you finally stop talking."], "farewell": ["Fair winds to you."]},
+    "netmaker": {"name": "net mender", "at": "racks", "emotion": "warm", "greet": ["Hello, hello. Hold this end for me, would you? No? Next time."], "chat": ["A net is mostly holes, tied together with care. So is a village.", "One broken knot is nothing. One broken knot nobody mends is a boat with no supper.", "I can tie forty knots. I use three.", "My stilts sway a little in a storm. You get used to being rocked."], "farewell": ["Mind the steps. Everyone forgets the last one."]},
+    "stonemason": {"name": "stonemason", "at": "stones", "emotion": "calm", "greet": ["Good day. Lean on that one, it is not going anywhere."], "chat": ["Every stone fits somewhere. The trick is to keep hold of it until you find the place.", "I start at the bottom. People laugh, but you should see some of the walls about.", "The old builders carved the backs of their stones, where nobody would ever see. I do too, now.", "Slow work, stone. It gives you time to be kind."], "farewell": ["Steady feet, friend."]},
+    "roadmender": {"name": "road mender", "at": "stones", "emotion": "cheerful", "greet": ["Hello! How was the road? Be honest."], "chat": ["I fill the holes so that other folks never know there were any.", "A path is just a lot of people agreeing where to walk.", "I found a coin under a paving stone once. I put it back. Somebody meant it to be there.", "Clear a road and you never know who will come home by it."], "farewell": ["Take the good road. And if it is not good, tell me where."]},
+    "baker": {"name": "baker", "at": "square", "emotion": "warm", "greet": ["You are just in time! You are always just in time, with bread."], "chat": ["I am up before the sun. Somebody has to tell it that breakfast is ready.", "I always bake one loaf more than we need. It has never once been left over.", "Dough wants warmth, time and a bit of leaving alone. Who does not?", "The secret is butter. The other secret is also butter."], "farewell": ["Do not go hungry! That is an order, and a kind one."]},
+    "lamplighter": {"name": "lamplighter", "at": "square", "emotion": "calm", "greet": ["Good evening. Or it will be, once the lamps are lit."], "chat": ["Four lanterns in the square. I light them for whoever is still on the road.", "The dark is only big until the first lamp. Then it is just the space between lamps.", "I was afraid of the night as a child. So I took the job where I could do something about it.", "People think I look after the lanterns. Really I look after the coming home."], "farewell": ["Keep a light with you, and share it if you can."]},
+    "weaver": {"name": "weaver", "at": "square", "emotion": "playful", "greet": ["Hello! Stand still a moment. Yes. Green would suit you."], "chat": ["The back of the cloth is all knots and loose ends. You only see the picture from the front.", "I named my loom. I will not tell you what. It is shy.", "One thread snaps, but try pulling a whole blanket apart.", "I put a small mistake in every blanket, so that nobody has to be afraid of making one."], "farewell": ["Stay warm! I mean it. I have blankets."]}
+  }
+}

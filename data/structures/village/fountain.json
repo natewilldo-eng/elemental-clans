@@ -1,0 +1,19 @@
+{
+  "format_version": 1,
+  "id": "village/fountain",
+  "name": "landmark.village",
+  "comment": "S5-12 (terrain version 8): A low round fountain, a lantern on its middle stone. y = 0 is level with the ground. Villages (villages.gd) turns and mirrors it into place: its open side is +z. Changing anything here changes generated worlds.",
+  "overlay": true,
+  "size": [5, 5, 5],
+  "palette": {"C": "city_stone", "K": "carved_stone", "T": "lantern", "n": "city_slab", "w": "water"},
+  "markers": [
+
+  ],
+  "layers": [
+    ["CCCCC", "CCCCC", "CCCCC", "CCCCC", "CCCCC"],
+    [".nnn.", "nwwwn", "nwKwn", "nwwwn", ".nnn."],
+    [".....", ".....", "..K..", ".....", "....."],
+    [".....", ".....", "..T..", ".....", "....."],
+    [".....", ".....", ".....", ".....", "....."]
+  ]
+}
