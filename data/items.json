@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "comment": "block_id links an item to a WorldEditLog block id (BlockLibrary draws ids 0-105; items of blocks that face a way name the first id of their run, and the host turns it to face the way the player looks). bonus_drop: breaking that block may also give another item. tool: an elemental tool (air or light), used with right click (ElementSync). dig: a pickaxe, axe or shovel: breaks its kind of block (data/digging.json) speed times faster; never wears out.",
+  "comment": "block_id links an item to a WorldEditLog block id (BlockLibrary draws ids 0-114; items of blocks that face a way name the first id of their run, and the host turns it to face the way the player looks). bonus_drop: breaking that block may also give another item. tool: an elemental tool (air or light), used with right click (ElementSync). dig: a pickaxe, axe or shovel: breaks its kind of block (data/digging.json) speed times faster; never wears out.",
   "items": {
     "grass_block":   {"name": "Grass Block",   "max_stack": 64, "block_id": 1, "bonus_drop": {"item": "clover", "chance": 0.15}},
     "dirt":          {"name": "Dirt",          "max_stack": 64, "block_id": 2},
@@ -27,6 +27,11 @@
     "mossy_city_stone": {"name": "Mossy City Stone", "max_stack": 64, "block_id": 100},
     "carved_stone":  {"name": "Carved Stone",  "max_stack": 64, "block_id": 101},
     "vines":         {"name": "Vines",         "max_stack": 64, "block_id": 102},
+    "tall_grass":    {"name": "Tall Grass",    "max_stack": 64, "block_id": 106},
+    "reeds":         {"name": "Reeds",         "max_stack": 64, "block_id": 107},
+    "bush":          {"name": "Leafy Bush",    "max_stack": 64, "block_id": 108},
+    "fallen_log":    {"name": "Mossy Log",     "max_stack": 64, "block_id": 109},
+    "flowering_vines": {"name": "Flowering Vines", "max_stack": 64, "block_id": 111},
     "sapling":       {"name": "Sapling",       "max_stack": 64, "block_id": 11},
     "stone_bricks":  {"name": "Stone Bricks",  "max_stack": 64, "block_id": 12},
     "lantern":       {"name": "Lantern",       "max_stack": 16, "block_id": 13},

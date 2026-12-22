@@ -61,6 +61,8 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/building/regions.gd | S5-2 (terrain v6 draft): places across the whole world, one to a 256-block square, from the seed; villages and lighthouses are only spots so far |
 | scripts/systems/building/coast.gd | S5-3 (terrain v6 draft): the sea bed, beaches, rocky shores, cliffs, stacks and sea caves, from the seed; what each is made of |
 | scripts/systems/building/ruins.gd, data/structures/ruinwood | S5-4 (terrain v6 draft): Ruinwood's old cities, from the seed: street grid, ruin pieces (turned, mirrored, mossy, vines) and the city hearts |
+| scripts/systems/building/wilds.gd | S5-5 (terrain v6 draft): ponds, logs, boulders, tall grass, bushes, reeds and the vines on cliffs, from the seed |
+| scripts/systems/building/sky_islands.gd | S5-5 (terrain v6 draft): floating rock near the Highlands, with its trees and springs |
 | scripts/world/far_places.gd | S5-2: notes, chests, mist and glow of far places, made as a player comes near |
 | scripts/systems/structures/{structure,structure_placer}.gd | Hand-built structures from data/structures (overlay, turning) and where each stands: tower, nook, landmarks (S4-11) |
 | scripts/world/glade_effects.gd | Each glade's dusk glow and night fireflies |

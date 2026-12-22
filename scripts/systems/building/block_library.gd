@@ -58,7 +58,8 @@ const DIRS: Array[Vector3i] = [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0
 ## The first id of every run -> how many ids it has.
 const RUNS := {PLANK_STAIRS: 4, STONE_STAIRS: 4, LADDER: 4, FENCE: 2, GATE: 2, GATE_OPEN: 2, DOOR: 4,
 	DOOR_TOP: 4, DOOR_OPEN: 4, DOOR_OPEN_TOP: 4, DOOR_MIRRORED: 4, DOOR_MIRRORED_TOP: 4,
-	DOOR_MIRRORED_OPEN: 4, DOOR_MIRRORED_OPEN_TOP: 4, TerrainGenerator.DRIFTWOOD: 2, TerrainGenerator.VINES: 4}
+	DOOR_MIRRORED_OPEN: 4, DOOR_MIRRORED_OPEN_TOP: 4, TerrainGenerator.DRIFTWOOD: 2, TerrainGenerator.VINES: 4, TerrainGenerator.FALLEN_LOG: 2,
+	TerrainGenerator.FLOWERING_VINES: 4}
 ## How thick a door is.
 const DOOR_THICKNESS := 0.125
 ## How thick a ladder is.
@@ -133,12 +134,18 @@ const COLORS := {
 	TerrainGenerator.MOSSY_CITY_STONE: Color(0.5, 0.55, 0.39),
 	TerrainGenerator.CARVED_STONE: Color(0.68, 0.65, 0.57),
 	102: Color(0.27, 0.45, 0.2), 103: Color(0.27, 0.45, 0.2), 104: Color(0.27, 0.45, 0.2), 105: Color(0.27, 0.45, 0.2),
+	TerrainGenerator.TALL_GRASS: Color(0.4, 0.64, 0.3),
+	TerrainGenerator.REEDS: Color(0.5, 0.6, 0.32),
+	TerrainGenerator.BUSH: Color(0.26, 0.48, 0.22),
+	109: Color(0.38, 0.34, 0.22), 110: Color(0.38, 0.34, 0.22),
+	111: Color(0.5, 0.45, 0.4), 112: Color(0.5, 0.45, 0.4), 113: Color(0.5, 0.45, 0.4), 114: Color(0.5, 0.45, 0.4),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
 ## Small plants drawn as two crossed pictures. You walk through them; you can still break them.
 const PLANTS := [TerrainGenerator.FLOWER, SAPLING, TerrainGenerator.FERN, TerrainGenerator.GLOWCAP,
-	BIRCH_SAPLING, PINE_SAPLING, ELDER_SAPLING, TerrainGenerator.BEACH_GRASS]
+	BIRCH_SAPLING, PINE_SAPLING, ELDER_SAPLING, TerrainGenerator.BEACH_GRASS, TerrainGenerator.TALL_GRASS, TerrainGenerator.REEDS,
+	TerrainGenerator.BUSH]
 ## Plants that glow softly (drawn with the GLOW material: bright pixels give off light).
 const GLOWING := [TerrainGenerator.GLOWCAP]
 ## Lanterns glow by their texture too (S4-12): their bright panes give off light, so a lantern too far
@@ -155,7 +162,7 @@ const SMALL := {
 }
 ## Blocks a plant can be placed on.
 const SOIL := [TerrainGenerator.GRASS, TerrainGenerator.DIRT, TerrainGenerator.MOSS]
-## Beach grass grows on these too (S5-3).
+## Beach grass and reeds grow on these too (S5-3, S5-5).
 const BEACH := [SAND, TerrainGenerator.SHELL_SAND]
 const SHADER_PATH := "res://scripts/systems/building/block.gdshader"
 
@@ -173,7 +180,7 @@ static func block_ids() -> Array:
 
 ## True if plant `plant` can stand on block `ground`.
 static func can_grow(plant: int, ground: int) -> bool:
-	return ground in SOIL or (plant == TerrainGenerator.BEACH_GRASS and ground in BEACH)
+	return ground in SOIL or (plant in [TerrainGenerator.BEACH_GRASS, TerrainGenerator.REEDS] and ground in BEACH)
 
 
 ## The first id of the run `id` belongs to (RUNS), or `id` itself if it is in none.
@@ -209,9 +216,9 @@ static func item_block(id: int) -> int:
 static func placed(block: int, dir: Vector3i) -> int:
 	var i := maxi(DIRS.find(dir), 0)
 	match block:
-		PLANK_STAIRS, STONE_STAIRS, LADDER, DOOR, TerrainGenerator.VINES:
+		PLANK_STAIRS, STONE_STAIRS, LADDER, DOOR, TerrainGenerator.VINES, TerrainGenerator.FLOWERING_VINES:
 			return block + i
-		TerrainGenerator.DRIFTWOOD:
+		TerrainGenerator.DRIFTWOOD, TerrainGenerator.FALLEN_LOG:
 			return block + (0 if dir.x != 0 else 1)  # lies the way the player looks
 		FENCE, GATE:
 			return block + (0 if dir.z != 0 else 1)  # looking along z: rails along x
@@ -248,7 +255,7 @@ static func is_ladder(id: int) -> bool:
 
 ## True for vines on a wall on any side (S5-4).
 static func is_vine(id: int) -> bool:
-	return run_start(id) == TerrainGenerator.VINES
+	return run_start(id) in [TerrainGenerator.VINES, TerrainGenerator.FLOWERING_VINES]
 
 
 ## True if `id` is an open door half or an open gate.
@@ -332,9 +339,9 @@ static func boxes(id: int) -> Array[AABB]:
 			out.append(AABB(high.position + Vector3(0, 0.5, 0), Vector3(high.size.x, 0.5, high.size.z)))
 		LADDER:
 			out.append(edge_box(DIRS[way], LADDER_THICKNESS))
-		TerrainGenerator.VINES:
+		TerrainGenerator.VINES, TerrainGenerator.FLOWERING_VINES:
 			out.append(edge_box(DIRS[way], 0.05))
-		TerrainGenerator.DRIFTWOOD:
+		TerrainGenerator.DRIFTWOOD, TerrainGenerator.FALLEN_LOG:
 			var b := DRIFTWOOD_BOX
 			out.append(b if way == 0 else AABB(Vector3(b.position.z, b.position.y, b.position.x), Vector3(b.size.z, b.size.y, b.size.x)))
 		TORCH:
@@ -769,10 +776,24 @@ static func tiles_for(id: int) -> Array[int]:
 			return s
 		TerrainGenerator.BEACH_GRASS:
 			return all.call(BlockTextures.Tile.BEACH_GRASS)
+		TerrainGenerator.TALL_GRASS:
+			return all.call(BlockTextures.Tile.TALL_GRASS)
+		TerrainGenerator.REEDS:
+			return all.call(BlockTextures.Tile.REEDS)
+		TerrainGenerator.BUSH:
+			return all.call(BlockTextures.Tile.BUSH)
 		TerrainGenerator.SEA_GLASS:
 			return all.call(BlockTextures.Tile.SEA_GLASS)
 	if is_vine(id):
-		return all.call(BlockTextures.Tile.VINES)
+		return all.call(BlockTextures.Tile.VINES if run_start(id) == TerrainGenerator.VINES else BlockTextures.Tile.FLOWERING_VINES)
+	if run_start(id) == TerrainGenerator.FALLEN_LOG:  # as driftwood, with mossy bark
+		var lying: Array[int] = all.call(BlockTextures.Tile.FALLEN_LOG)
+		var x_way := way_of(id) == 0
+		for side: int in [VoxelBlockyModel.SIDE_POSITIVE_Y, VoxelBlockyModel.SIDE_NEGATIVE_Y]:
+			lying[side] = BlockTextures.Tile.FALLEN_LOG if x_way else BlockTextures.Tile.FALLEN_LOG_ACROSS
+		for side: int in ([VoxelBlockyModel.SIDE_NEGATIVE_X, VoxelBlockyModel.SIDE_POSITIVE_X] if x_way else [VoxelBlockyModel.SIDE_NEGATIVE_Z, VoxelBlockyModel.SIDE_POSITIVE_Z]):
+			lying[side] = BlockTextures.Tile.LOG_TOP
+		return lying
 	if run_start(id) == TerrainGenerator.DRIFTWOOD:  # its grain runs along it, rings at its ends
 		var along_x := way_of(id) == 0
 		var d: Array[int] = all.call(BlockTextures.Tile.DRIFTWOOD)
@@ -834,7 +855,7 @@ static func material(kind: int) -> ShaderMaterial:
 		Kind.GLASS:
 			code = code.replace("shader_type spatial;", "shader_type spatial;\n#define SEE_THROUGH")
 		Kind.CUTOUT:
-			code = code.replace("shader_type spatial;", "shader_type spatial;\n#define CUTOUT")
+			code = code.replace("shader_type spatial;", "shader_type spatial;\n#define CUTOUT\n#define TINT")
 		Kind.GLOW:
 			code = code.replace("shader_type spatial;", "shader_type spatial;\n#define CUTOUT\n#define GLOW")
 		Kind.WATER, Kind.SURF:
@@ -846,7 +867,7 @@ static func material(kind: int) -> ShaderMaterial:
 	mat.shader = shader
 	mat.set_shader_parameter("atlas", BlockTextures.atlas())
 	mat.set_shader_parameter("variants", BlockTextures.VARIANTS)
-	if kind == Kind.OPAQUE:
+	if kind == Kind.OPAQUE or kind == Kind.CUTOUT:  # (S5-5: tall grass and bushes match the ground)
 		mat.set_shader_parameter("tint_mask", BlockTextures.tint_mask())
 	last_materials.append(mat)
 	return mat

@@ -176,6 +176,14 @@ found. New blocks: old city stone, mossy city stone, carved stone, vines (climbi
 **Done when:** each new feature appears in every test seed at the expected rarity; floating rock never
 touches spawn or covers a landmark; tests cover where each one goes.
 
+**Built (in the draft of terrain v6):** `scripts/systems/building/wilds.gd` (meadow ponds with reeds at
+their edge, mossy fallen logs, boulders, tall grass, bushes, and vines in patches on Highlands and sea
+cliffs, some in flower) and `sky_islands.gd` (floating rock: one by every world's first Highlands, always
+with a tree, and about a dozen in 3 by 3 km; higher ground is always near enough to glide from, and some
+have a spring that falls to the ground). New blocks: tall grass, reeds, leafy bush, mossy log, flowering
+vines. Building over tall grass replaces it. Berries, climbing vines and lilies are S5-6. Still to check
+in a game window: how it all looks, and the frame rate in the meadow and in Ruinwood (target 100).
+
 ### S5-6: New plants and blocks
 **Vines** (climbable, like ladders, and they grow down slowly), **reeds**, **beach grass**, **bushes
 with berries** (berries regrow: the design's "plants regrow"), **water lilies**, and the new stones

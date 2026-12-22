@@ -106,6 +106,12 @@ static func paint(img: Image, kind: int, variant: int) -> bool:
 			_bark(img, shared, own, Color(0.7, 0.63, 0.54), 0.045, false)
 			if kind == BlockTextures.Tile.DRIFTWOOD:
 				img.rotate_90(CLOCKWISE)
+		BlockTextures.Tile.FALLEN_LOG, BlockTextures.Tile.FALLEN_LOG_ACROSS:
+			shared.seed = 7322  # the same grain either way
+			_bark(img, shared, own, Color(0.4, 0.31, 0.21), 0.05, false)
+			_moss_patches(img, shared, own)
+			if kind == BlockTextures.Tile.FALLEN_LOG:
+				img.rotate_90(CLOCKWISE)
 		BlockTextures.Tile.DRIFTWOOD_END:
 			_rings(img, own, Color(0.74, 0.68, 0.59), Color(0.6, 0.55, 0.48))
 		BlockTextures.Tile.SEA_GLASS:

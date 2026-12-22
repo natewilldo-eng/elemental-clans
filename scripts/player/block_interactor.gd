@@ -88,6 +88,8 @@ func _process(_delta: float) -> void:
 	if has_target:
 		target = hit.position
 		place_cell = hit.previous_position
+		if _voxel_tool.get_voxel(target) == TerrainGenerator.TALL_GRASS:
+			place_cell = target  # S5-5: building over tall grass replaces it
 		_outline.global_position = Vector3(target) + Vector3(0.5, 0.5, 0.5)
 	_outline.visible = has_target
 	dig_step(_delta)

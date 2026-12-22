@@ -39,12 +39,14 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# Spike 5: the coast
 	SEA_STONE, SHELL_SAND, BEACH_GRASS, DRIFTWOOD, DRIFTWOOD_ACROSS, DRIFTWOOD_END, SEA_GLASS, SEA_STONE_TOP,
 	# Spike 5: Ruinwood
-	CITY_STONE, MOSSY_CITY_STONE, CARVED_STONE, VINES }
-const TILE_COUNT := 64
+	CITY_STONE, MOSSY_CITY_STONE, CARVED_STONE, VINES,
+	# Spike 5: the wilds
+	TALL_GRASS, REEDS, BUSH, FALLEN_LOG, FALLEN_LOG_ACROSS, FLOWERING_VINES }
+const TILE_COUNT := 70
 
 ## S5-1: tiles whose green parts take the colour of the biome they grow in (BiomeTint).
 const TINTED: Array[int] = [Tile.GRASS_TOP, Tile.GRASS_SIDE, Tile.LEAVES, Tile.BIRCH_LEAVES, Tile.PINE_NEEDLES,
-	Tile.ELDER_LEAVES, Tile.MOSS_TOP, Tile.MOSS_SIDE]
+	Tile.ELDER_LEAVES, Tile.MOSS_TOP, Tile.MOSS_SIDE, Tile.TALL_GRASS, Tile.BUSH]
 
 static var _atlas: ImageTexture
 static var _mask: ImageTexture
@@ -148,6 +150,15 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_beach_grass(img, rng)
 		Tile.VINES:
 			_vines(img, rng)
+		Tile.FLOWERING_VINES:
+			_vines(img, rng)
+			_blossoms(img, rng)
+		Tile.TALL_GRASS:
+			_tall_grass(img, rng)
+		Tile.REEDS:
+			_reeds(img, rng)
+		Tile.BUSH:
+			_bush(img, rng)
 		Tile.GLOWCAP:
 			_glowcap(img, rng)
 		Tile.BIRCH_SAPLING:
@@ -492,6 +503,65 @@ static func _vines(img: Image, rng: RandomNumberGenerator) -> void:
 							var p := Vector2i(x + d * (k + 1) + (1 if d > 0 else 0), posmod(y + k + w - 1, TILE))
 							if p.x >= 0 and p.x < TILE:
 								img.set_pixelv(p, c.lightened(0.12) if w == 0 else c)
+
+
+## S5-5: small pale blossoms among the vines.
+static func _blossoms(img: Image, rng: RandomNumberGenerator) -> void:
+	var c: Color = [Color(0.96, 0.78, 0.86), Color(0.98, 0.95, 0.86), Color(0.78, 0.74, 0.96), Color(0.98, 0.84, 0.6)][rng.randi_range(0, 3)]
+	for i in 7:
+		var p := Vector2i(rng.randi_range(3, TILE - 4), rng.randi_range(3, TILE - 4))
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
+			img.set_pixelv(p + d, c if d.x == 0 or d.y == 0 else c.darkened(0.12))
+		img.set_pixelv(p, Color(0.95, 0.78, 0.3))
+
+
+## S5-5: a tuft of tall meadow grass, blades bending outward.
+static func _tall_grass(img: Image, rng: RandomNumberGenerator) -> void:
+	img.fill(Color(0, 0, 0, 0))
+	for b in 11:
+		var root := 5.0 + b * 2.1 + rng.randf_range(-0.8, 0.8)
+		var tall := rng.randf_range(11.0, 24.0)
+		var lean := (root - 16.0) * 0.45 + rng.randf_range(-2.0, 2.0)
+		var c := Color(0.33, 0.58, 0.25).lerp(Color(0.46, 0.7, 0.32), rng.randf())
+		for i in int(tall):
+			var t := i / tall
+			var x := int(root + lean * t * t)
+			for w in (2 if t < 0.8 else 1):
+				if x + w >= 0 and x + w < TILE:
+					img.set_pixel(x + w, TILE - 1 - i, c.darkened(0.28 * (1.0 - t) + 0.08 * w))
+
+
+## S5-5: reeds: straight stems, some with a brown seed head, and a few long leaves.
+static func _reeds(img: Image, rng: RandomNumberGenerator) -> void:
+	img.fill(Color(0, 0, 0, 0))
+	for b in 7:
+		var root := 4 + b * 4 + rng.randi_range(-1, 1)
+		var tall := rng.randi_range(18, 30)
+		var c := Color(0.42, 0.56, 0.28).lerp(Color(0.6, 0.66, 0.38), rng.randf())
+		for i in tall:
+			for w in 2:
+				var x := clampi(root + w + (b - 3) * i / 45, 0, TILE - 1)
+				img.set_pixel(x, TILE - 1 - i, c.darkened(0.25 * (1.0 - float(i) / tall) + 0.12 * w))
+		if b % 2 == 0:
+			for i in 7:
+				for w in range(-1, 3):
+					var hx := clampi(root + w + (b - 3) * tall / 45, 0, TILE - 1)
+					img.set_pixel(hx, clampi(TILE - tall + i, 0, TILE - 1), Color(0.42, 0.27, 0.16).lightened(0.12 if w == 0 else 0.0))
+
+
+## S5-5: a round leafy bush: overlapping clumps, lit from above.
+static func _bush(img: Image, rng: RandomNumberGenerator) -> void:
+	img.fill(Color(0, 0, 0, 0))
+	for i in 34:
+		var a := rng.randf_range(PI, TAU)
+		var r := sqrt(rng.randf())
+		var p := Vector2(16 + cos(a) * r * 11.0, 27 + sin(a) * r * 18.0)
+		var c := Color(0.22, 0.44, 0.18).lerp(Color(0.38, 0.62, 0.27), clampf((30.0 - p.y) / 24.0 + rng.randf_range(-0.15, 0.15), 0.0, 1.0))
+		for y in range(-3, 4):
+			for x in range(-3, 4):
+				var q := Vector2i(p) + Vector2i(x, y)
+				if x * x + y * y <= 10 and q.x >= 0 and q.x < TILE and q.y >= 0 and q.y < TILE:
+					img.set_pixelv(q, c.lightened(0.14) if y < -1 else (c.darkened(0.16) if y > 1 else c))
 
 
 ## Small glowing mushrooms on a transparent background: dull stems, pale caps that glow (GLOW).

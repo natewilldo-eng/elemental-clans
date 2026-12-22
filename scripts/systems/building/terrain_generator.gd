@@ -28,7 +28,8 @@ extends RefCounted
 ## and never within DRY_RADIUS of the origin, so spawn and the watchtower stay as in v4).
 ## Version 6 (Spike 5, built up over S5-2 to S5-6 and released once): a DRAFT until then. New worlds are
 ## still made with VERSION, no save or guest can use it, and it may change freely: only use_draft()
-## (tests, map scripts) turns it on. S5-4 built the old cities of Ruinwood (Ruins). S5-3 carved the seas and shaped their shores (Coast). S5-2 added the Coastal Reaches and Ruinwood to the biome map and
+## (tests, map scripts) turns it on. S5-4 built the old cities of Ruinwood (Ruins); S5-5
+## floating rock (SkyIslands), and ponds, logs, boulders, ground cover and hanging gardens (Wilds). S5-3 carved the seas and shaped their shores (Coast). S5-2 added the Coastal Reaches and Ruinwood to the biome map and
 ## places spread over the whole world (Regions). To release it: raise VERSION, add its golden values.
 
 ## The newest terrain version: new worlds are made with it.
@@ -85,6 +86,13 @@ const CITY_STONE := 99
 const MOSSY_CITY_STONE := 100
 const CARVED_STONE := 101
 const VINES := 102  # 102-105
+## The wilds (S5-5): tall grass, reeds, leafy bushes, mossy fallen logs lying along x (109) or z (110), and
+## vines in flower (facing as VINES).
+const TALL_GRASS := 106
+const REEDS := 107
+const BUSH := 108
+const FALLEN_LOG := 109
+const FLOWERING_VINES := 111  # 111-114
 ## Highlands (S4-7): snow on the peaks and the rare skystone in cliff faces.
 const SNOW := 85
 const SKYSTONE := 86
@@ -280,6 +288,9 @@ static func height_at(world_seed: int, x: int, z: int) -> int:
 		var route := PathPlanner.at(world_seed, x, z)
 		if not route.is_empty():
 			return route.h  # v5: a path or the old road, its ground evened out
+		var pond := Wilds.pond_at(world_seed, x, z)
+		if not pond.is_empty():
+			return pond.bed  # v6: a meadow pond
 	return height_before_paths(world_seed, x, z)
 
 
@@ -538,12 +549,18 @@ static func _mountain(world_seed: int, n: Noises, x: int, z: int, hw: float, nat
 ## Version 5: true if column x, z is under water (its ground below SEA_LEVEL, outside the dry spawn
 ## area). Older versions have no water.
 static func has_water(world_seed: int, x: int, z: int) -> bool:
-	return version >= 5 and Vector2(x, z).length() > DRY_RADIUS and height_at(world_seed, x, z) < SEA_LEVEL
+	return version >= 5 and Vector2(x, z).length() > DRY_RADIUS and height_at(world_seed, x, z) < SEA_LEVEL \
+		or not Wilds.pond_at(world_seed, x, z).is_empty()
 
 
 ## Version 5: true if column x, z is water or sandy shore (ground at most one above SEA_LEVEL within two
 ## blocks of water, outside the dry spawn area): no trees, plants, creatures or memory stones there.
 static func is_wet(world_seed: int, x: int, z: int) -> bool:
+	return Wilds.pond_near(world_seed, x, z, 2) or _is_shore(world_seed, x, z)
+
+
+## The same, without ponds (v6), which have grass to their edge.
+static func _is_shore(world_seed: int, x: int, z: int) -> bool:
 	if version < 5 or Vector2(x, z).length() <= DRY_RADIUS:
 		return false
 	var h := height_at(world_seed, x, z)
@@ -585,7 +602,7 @@ static func column_at(world_seed: int, x: int, z: int) -> Dictionary:
 ## Block id at x, y, z given that column's column_at() result.
 static func block_in_column(col: Dictionary, x: int, y: int, z: int) -> int:
 	var h: int = col.h
-	if col.has("ruin"):  # v6: a ruin of the old cities
+	if col.has("ruin"):  # v6: a ruin of the old cities, a log, a boulder, vines or floating rock
 		var part: Variant = (col.ruin as Dictionary).get(y)
 		if part != null:
 			return part
@@ -641,7 +658,7 @@ static func block_in_column(col: Dictionary, x: int, y: int, z: int) -> int:
 				return part
 	if col.flower and y == h + 1:
 		return col.get("plant", FLOWER)
-	if col.get("water", false) and y <= SEA_LEVEL:
+	if col.get("water", false) and y <= int(col.get("level", SEA_LEVEL)):
 		return SURF if y == SEA_LEVEL and col.get("surf", false) else WATER
 	if col.has("deck"):  # v5: a plank bridge where a path crosses water, rails along its sides
 		if y == int(col.deck):
@@ -747,7 +764,11 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 		return {"h": h, "top": SEA_LEVEL, "tree": {}, "trees": [], "flower": false, "plant": AIR, "ground": coast.ground,
 			"under": coast.get("under", coast.ground), "rock": coast.get("rock", false), "rock_block": coast.get("rock_block", STONE),
 			"sky": Vector2i(1, 0), "water": true, "site": null, "falls": {}}
-	var wet := is_wet(world_seed, x, z) and not coast.has("ground")
+	var pond := Wilds.pond_at(world_seed, x, z) if route.is_empty() else {}
+	if not pond.is_empty():  # v6: a meadow pond, above the sea
+		return {"h": h, "top": int(pond.water), "tree": {}, "trees": [], "flower": false, "plant": AIR, "ground": SAND,
+			"water": true, "level": int(pond.water), "site": null}
+	var wet := _is_shore(world_seed, x, z) and not coast.has("ground")
 	if wet:  # v5: sandy shores and lake and river beds, under water below the sea level
 		var under := h < SEA_LEVEL
 		var shore := {"h": h, "top": SEA_LEVEL if under else h, "tree": {}, "trees": [], "flower": false, "plant": AIR,
@@ -758,6 +779,9 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 			if not under:
 				shore.ground = _route_ground(world_seed, x, z, route, SAND)
 			_add_bridge(shore, route)
+		elif version >= 6 and not under and site == null and Wilds.reeds_on(world_seed, x, z) != AIR:
+			shore.merge({"flower": true, "plant": REEDS, "top": h + 1}, true)
+		_add_island(world_seed, shore, x, z)
 		return shore
 	var rock := false
 	var sky := Vector2i(1, 0)  # skystone from y = sky.x to sky.y (none if x > y)
@@ -795,6 +819,8 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 			trees.append(t)
 			top = maxi(top, tree_top(t))
 	var plant := _plant_v4(world_seed, x, z, w, ground)
+	if version >= 6 and plant == AIR and route.is_empty() and falls.is_empty():
+		plant = Wilds.plant_on(world_seed, x, z, ground)
 	if coast.has("ground"):
 		plant = coast.get("plant", AIR)
 	if site != null and site.structure.overlay:
@@ -810,6 +836,8 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 			if ground == MOSS:
 				ground = GRASS
 			plant = AIR if from_middle < 1.5 or _unit(_hash(world_seed ^ 0x7a1e5eed, x, z)) >= 0.55 else FLOWER
+	if version >= 6 and site == null and route.is_empty():
+		ruin.merge(Wilds.over(world_seed, x, z, h))
 	if not ruin.is_empty():
 		if ruin.has(h):
 			plant = AIR
@@ -831,7 +859,24 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 		col["water"] = true
 		col.top = maxi(top, SEA_LEVEL)
 	_add_bridge(col, route)
+	_add_island(world_seed, col, x, z)
 	return col
+
+
+## Version 6: adds the part of a floating island over column x, z to `col`.
+static func _add_island(world_seed: int, col: Dictionary, x: int, z: int) -> void:
+	var one := SkyIslands.at(world_seed, x, z)
+	if one.is_empty():
+		return
+	var part := SkyIslands.column(world_seed, one, x, z)
+	if not part.is_empty():
+		var over: Dictionary = col.get("ruin", {})
+		over.merge(part)
+		col["ruin"] = over
+		col.top = maxi(int(col.top), part.keys().max() as int)
+	if not (one.tree as Dictionary).is_empty() and tree_covers(one.tree, x, z):
+		(col.trees as Array).append(one.tree)
+		col.top = maxi(int(col.top), tree_top(one.tree))
 
 
 ## The plant on top of column x, z (version 4): wildflowers in the meadow, ferns and the odd glowcap
