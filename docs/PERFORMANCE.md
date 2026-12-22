@@ -98,3 +98,13 @@ Low turns off shadows, clouds and water waves, shortens the view to 64 blocks an
 lights; it more than halves the draw calls. On this laptop the window is small enough that Medium is
 as fast as Low; Low is for slower PCs and bigger screens. High (SSAO, longer shadows, a 128-block
 view) stays above 80 fps here but is not the default.
+
+## After S5-1, clean textures and biome colours (2026-12-21)
+Same laptop and window, uncapped, noon, world 12345, measured over 2 seconds once nothing was still
+building; the Godot editor and another copy of the game were open. The block shader reads two more
+textures (the tint mask and the biome map).
+
+| Spot | Uncapped average |
+|------|------------------|
+| Spawn meadow | 169 fps (171-178 with the biome map switched off) |
+| Ancient Grove | 141 fps (132-139 with it off, some of those still loading) |

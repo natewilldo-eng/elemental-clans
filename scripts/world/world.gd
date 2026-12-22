@@ -48,6 +48,7 @@ var hearts_bar: HeartsBar
 ## S4-15: the dark mist: its rules, the banks you see, and (host) what standing in it costs.
 var dark_mist: DarkMist
 var mist_banks: MistBanks
+var biome_tints: BiomeTintMap
 var mist_watch: MistWatch
 var shadows: ShadowSync
 var shadow_view: ShadowView
@@ -292,7 +293,6 @@ func _start(p_seed: int) -> void:
 	console.add_command("shadow", _debug_shadow)
 	console.add_command("shadows", _debug_shadows)
 	console.add_command("flow", _debug_flow)
-	console.add_command("look", _debug_look)
 	console.add_command("graphics", func(args: PackedStringArray) -> String:
 		if args.is_empty():
 			return Strings.t("debug.graphics", {"level": Strings.t(GraphicsQuality.LABELS[GraphicsQuality.current()])})
@@ -425,6 +425,11 @@ func apply_graphics(level: String) -> void:
 func _start_terrain() -> void:
 	var mesher := VoxelMesherBlocky.new()
 	mesher.library = BlockLibrary.build()
+	# S5-1: grass and leaves take their biome's colour.
+	biome_tints = BiomeTintMap.new()
+	biome_tints.name = "BiomeTintMap"
+	biome_tints.setup(world_seed, BlockLibrary.last_materials, func() -> Camera3D: return get_viewport().get_camera_3d())
+	add_child(biome_tints)
 	mesher.occlusion_enabled = true  # soft dark corners where blocks meet (vertex colour)
 	mesher.occlusion_darkness = 0.7
 	terrain.mesher = mesher
@@ -941,14 +946,6 @@ func _debug_shadow(_args: PackedStringArray) -> String:
 	var at := local_player.global_position + ahead.normalized() * 8.0 + Vector3(0, 1.3, 0)
 	shadows.spawn(at)
 	return Strings.t("debug.shadow")
-
-
-## `/look today|clean|painterly` (S5-0): draws the blocks in another style, on this PC only, to
-## compare the looks for Spike 5. Nothing is saved or sent.
-func _debug_look(args: PackedStringArray) -> String:
-	if args.size() != 1 or not LookStyles.apply(args[0]):
-		return Strings.t("debug.look.usage")
-	return Strings.t("debug.look", {"style": args[0]})
 
 
 ## `/flow` (host): what the flowing water is doing.

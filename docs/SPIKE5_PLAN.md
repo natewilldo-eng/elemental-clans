@@ -97,7 +97,7 @@ creatures (the cat and a new one) drawn as today and with the S5-7 shapes. Shown
 as screenshots in this folder. This answers the design doc's open question "painterly vs. cleaner
 voxel".
 **Done when:** the family has picked a direction; the choice is written into this plan.
-**Built (2026-12-21):** `LookStyles` draws grass, grass side, dirt, stone, bark, log end, leaves and planks in all three styles; the pictures are in `docs/look_sheet/` (swatches, a meadow and a grove in each style). In game, `/look today|clean|painterly` switches the blocks on one PC (nothing saved or sent). **Choice: waiting for the family.**
+**Built (2026-12-21):** `LookStyles` draws grass, grass side, dirt, stone, bark, log end, leaves and planks in all three styles; the pictures are in `docs/look_sheet/` (swatches, a meadow and a grove in each style). **Choice (2026-12-21): cleaner.**
 
 ### S5-1: Refined textures and biome colours
 Every terrain tile redrawn in the chosen style: more variety inside each tile, softer joins between
@@ -109,6 +109,10 @@ every peer draws the same. Item icons follow the new tiles.
 **Done when:** each terrain block has its new picture; biome tints blend without seams; the hotbar
 icons match; the speed budget holds; tests cover the atlas size, tile wrap, and the tint being the
 same for the same seed and position.
+**Built (2026-12-21):** `CleanTiles` draws 26 terrain and building tiles in four variants whose edges match;
+`BiomeTint` and `BiomeTintMap` colour the green (data/biome_tints.json). The coast and Ruinwood colours come
+with those biomes (S5-3, S5-4). The look sheet's `LookStyles` and `/look` are retired; its pictures stay.
+Stray tan lines along block edges are gone.
 
 ### S5-2: Terrain v6 groundwork
 The biome map grows from three biomes to five: **coastlines** and seas that recur across the world (the
@@ -253,7 +257,7 @@ tests cover repair, seats and saving. *(Moves to Spike 6 if the family prefers a
 spike.)*
 
 ## Open questions
-- **Look:** cleaner or more painterly? (S5-0 shows both.)
+- **Look:** decided 2026-12-21: **cleaner** (S5-0).
 - **Texture size:** stay at 32 pixels a tile, or try 64 on High only? 64 looks finer but costs memory
   on the target laptop.
 - **The jeep:** at the end of this spike (S5-14), or the start of Spike 6 with the plane?

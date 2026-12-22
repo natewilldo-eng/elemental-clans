@@ -347,7 +347,7 @@ static func _stiles(axis: int, across: float) -> Array[AABB]:
 
 ## The water material of the library built last (S4-13: GraphicsQuality turns its waves on or off).
 static var last_water: ShaderMaterial
-## Every block material of the library built last (S5-0: LookStyles.apply swaps their atlas).
+## Every block material of the library built last (BiomeTintMap colours the solid ones).
 static var last_materials: Array[ShaderMaterial] = []
 
 
@@ -763,6 +763,8 @@ static func _log_tiles(sides: Array[int], top: int) -> Array[int]:
 static func material(kind: int) -> ShaderMaterial:
 	var code := (load(SHADER_PATH) as Shader).code
 	match kind:
+		Kind.OPAQUE:
+			code = code.replace("shader_type spatial;", "shader_type spatial;\n#define TINT")
 		Kind.GLASS:
 			code = code.replace("shader_type spatial;", "shader_type spatial;\n#define SEE_THROUGH")
 		Kind.CUTOUT:
@@ -778,5 +780,7 @@ static func material(kind: int) -> ShaderMaterial:
 	mat.shader = shader
 	mat.set_shader_parameter("atlas", BlockTextures.atlas())
 	mat.set_shader_parameter("variants", BlockTextures.VARIANTS)
+	if kind == Kind.OPAQUE:
+		mat.set_shader_parameter("tint_mask", BlockTextures.tint_mask())
 	last_materials.append(mat)
 	return mat

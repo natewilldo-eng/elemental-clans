@@ -6,6 +6,23 @@ extends SceneTree
 ## run carry on. That needs the log file: run_tests.sh passes `--log-file <p> ... -- --error-log=<p>`
 ## (see tests/script_error_watch.gd). Without it, crashes go undetected and a warning says so.
 
+## With `-- --shard=i/n` (run_tests.sh does this when JOBS is set): only part i (from 0) of n of the
+## test files. Each part needs its own user:// folder (saves, settings), which run_tests.sh gives it.
+func _shard(files: Array) -> Array:
+	for arg in OS.get_cmdline_user_args():
+		if not arg.begins_with("--shard="):
+			continue
+		var part := arg.trim_prefix("--shard=").split("/")
+		var i := part[0].to_int()
+		var n := part[1].to_int()
+		var out: Array = []
+		for k in files.size():
+			if k % n == i:
+				out.append(files[k])
+		return out
+	return files
+
+
 func _initialize() -> void:
 	# Let the tree finish starting so tests can add Nodes (e.g. HTTPRequest) to `root`.
 	await process_frame
@@ -21,6 +38,7 @@ func _initialize() -> void:
 		if f.begins_with("test_") and f.ends_with(".gd"):
 			files.append(f)
 	files.sort()
+	files = _shard(files)
 
 	for f in files:
 		var script: GDScript = load("res://tests/" + f)

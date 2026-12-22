@@ -273,8 +273,6 @@
     "debug.shadows": "Gloomwisps about: {count}.",
     "debug.flow": "Flowing water: {made} blocks so far; {waiting} places to look at; {budget} more this run.",
     "debug.flow.host_only": "Only the host runs the water.",
-    "debug.look": "Blocks drawn in the '{style}' style (this PC only).",
-    "debug.look.usage": "Usage: /look today|clean|painterly",
     "shadow.gloomwisp": "gloomwisp",
     "debug.graphics.usage": "Use: /graphics low, medium or high",
     "debug.lights.none": "Lights start with the terrain.",

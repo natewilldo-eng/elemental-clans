@@ -8,7 +8,16 @@ shader_type spatial;
 render_mode cull_back;
 
 uniform sampler2D atlas : source_color, filter_nearest_mipmap_anisotropic, repeat_disable;
-uniform int variants = 3;
+uniform int variants = 4;
+#ifdef TINT
+// S5-1: grass, moss and leaves take their biome's colour. `tint_mask` says which pixels of the atlas,
+// `tint_map` (BiomeTintMap) holds the colour by world x, z, halved so that 0.5 is "as painted".
+uniform sampler2D tint_mask : filter_nearest_mipmap, repeat_disable;
+uniform sampler2D tint_map : filter_linear, repeat_disable;
+uniform vec2 tint_origin;
+uniform vec2 tint_scale = vec2(8.0, 96.0); // blocks per pixel, pixels across
+uniform float tint_amount = 0.0;
+#endif
 #ifdef GLOW
 uniform float glow = 2.4;
 #endif
@@ -36,9 +45,23 @@ void fragment() {
 #ifdef WATER
 	column = 0.0; // one calm tile: neighbouring water cells that differ look like a checkerboard
 #endif
-	vec2 uv = UV + vec2(column / float(variants), 0.0);
-	vec4 tex = texture(atlas, uv);
+	// S5-1: keep the whole sampled footprint inside this face's tile, or a thin line of the next tile in
+	// the atlas shows along block edges.
+	vec2 tiles = vec2(textureSize(atlas, 0)) / 32.0;
+	vec2 in_tile = UV * tiles;
+	vec2 spread = min(fwidth(in_tile) * 0.5 + 0.002, vec2(0.5));
+	vec2 tile = floor(in_tile);
+	vec2 uv = (tile + clamp(in_tile - tile, spread, 1.0 - spread)) / tiles + vec2(column / float(variants), 0.0);
+	// The variant jumps from one block to the next, so `uv` has no true slope at block edges: taken from
+	// it, the mip level there is far too blurred (a tan line, the average of the whole atlas).
+	vec2 dx = dFdx(UV);
+	vec2 dy = dFdy(UV);
+	vec4 tex = textureGrad(atlas, uv, dx, dy);
 	ALBEDO = tex.rgb * COLOR.rgb;
+#ifdef TINT
+	vec2 at = ((world_pos.xz - tint_origin) / tint_scale.x + 0.5) / tint_scale.y;
+	ALBEDO *= mix(vec3(1.0), texture(tint_map, at).rgb * 2.0, textureGrad(tint_mask, uv, dx, dy).r * tint_amount);
+#endif
 	ROUGHNESS = 0.95;
 #ifdef SEE_THROUGH
 	ALPHA = tex.a; // glass only: BlockLibrary compiles a copy with SEE_THROUGH defined
