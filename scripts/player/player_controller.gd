@@ -138,6 +138,8 @@ var sleeping := false:
 	set(v):
 		sleeping = v
 		_lay_body(v)
+## S5-14: true while sitting in the jeep: JeepSync moves this player, who only looks about (and steers).
+var riding := false
 ## True while the break screen is up (S3-15): no walking, jumping or looking about.
 var held_still := false
 ## S4-15: true while dazed after running out of hearts: no walking or jumping.
@@ -250,6 +252,36 @@ func stand_up() -> void:
 		head.rotation.x = 0.0
 
 
+## S5-14: sits in the jeep, which faces `yaw`. Looking about stays free.
+func start_riding(yaw: float) -> void:
+	riding = true
+	rotation.y = yaw
+	velocity = Vector3.ZERO
+	push_velocity = Vector3.ZERO
+	gliding = false
+	floating_down = false
+	stagger = 0.0
+
+
+## Gets out of the jeep, standing at `at`.
+func stop_riding(at: Vector3) -> void:
+	riding = false
+	global_position = at
+	velocity = Vector3.ZERO
+	_fall_speed = 0.0
+	_was_on_floor = true
+	waiting_for_ground = true  # (never through land that has not loaded yet)
+
+
+## What the driver presses: [throttle (-1..1, 1 forwards), steer (-1..1, 1 right), brake (Space)]. Nothing
+## while typing, on the break screen or with a screen open.
+func drive_keys() -> Array:
+	if held_still or dazed or get_viewport().gui_get_focus_owner() != null or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return [0.0, 0.0, false]
+	var v := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	return [-signf(v.y) if absf(v.y) > 0.1 else 0.0, signf(v.x) if absf(v.x) > 0.1 else 0.0, Input.is_action_pressed("jump")]
+
+
 ## The host started (`seconds` > 0) or ended (0) this player's updraft. Ending it in the air lets
 ## them drift down gently.
 func set_updraft(seconds: float) -> void:
@@ -319,6 +351,7 @@ func _ready() -> void:
 		return
 	ensure_input_actions()
 	apply_view_settings()
+	collision_mask |= JeepBody.LAYER  # bumps into the jeep
 	# Walking down onto something half a block lower keeps the feet on it instead of a tiny fall.
 	floor_snap_length = STEP_HEIGHT
 	$Body.visible = false  # the camera sits inside it
@@ -370,6 +403,7 @@ func push(impulse: Vector3) -> void:
 ## ground as at startup.
 func respawn(at: Variant = null) -> void:
 	sleeping = false
+	riding = false
 	global_position = at if at is Vector3 else spawn_point
 	rotation.y = spawn_yaw
 	if head != null:
@@ -392,6 +426,13 @@ func check_out_of_world() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	if riding:  # (JeepSync moves them)
+		velocity = Vector3.ZERO
+		_fall_speed = 0.0
+		_camera.fov = move_toward(_camera.fov, base_fov, delta * 40.0)
+		head.position.y = _head_height
+		_show_underwater(false)
+		return
 	if check_out_of_world():
 		return
 	if waiting_for_ground:
@@ -621,5 +662,6 @@ func _ground_within(distance: float) -> bool:
 func _ground_below() -> bool:
 	var from := global_position + Vector3.UP * 0.2
 	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * (GROUND_PROBE + 0.2))
+	query.collision_mask &= ~JeepBody.LAYER  # the jeep is not land: it is there before the ground has loaded
 	query.exclude = [get_rid()]
 	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()

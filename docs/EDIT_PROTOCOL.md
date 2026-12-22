@@ -62,6 +62,14 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | H -> C | `wake_at` | at | The daze is over: stand at `at` (on the bed this player last slept in, if it is still there) or, when null, at your spawn. Hearts are full again; nothing is lost. |
 | C -> H | `req_drive_off` | id, forward | ShadowSync (S4-15): a left click with gloomwisp `id` in reach ahead (instead of breaking). The host checks the player is within 4.5 blocks and facing it (40 degrees), at most 4 swings a second. The Dawn Lens (`req_use_tool`, light) also drives off every gloomwisp within 9 blocks. |
 | H -> all | `shadows_now` | [[id, position, alpha, fading], ...] | About 10 a second (unreliable): the gloomwisps to draw. Late joiners get the next one. |
+| C -> H | `req_jeep` | - | JeepSync (S5-14): sent once the peer's world is ready. Answered with `jeep_state` and `jeep_pose`. |
+| C -> H | `req_jeep_use` | - | E at the jeep or in it: put in missing parts from the inventory, get in, or get out. The host checks reach, the inventory and the seats. |
+| C -> H | `req_jeep_drive` | throttle, steer, brake | The driver's keys, 20 a second (unreliable). Ignored from anyone else; let go after half a second of silence. |
+| C -> H | `req_jeep_leave` | - | This player was taken elsewhere (woke in their bed): their seat is free. |
+| H -> all | `jeep_state` | parts, found, driver, passenger, pet | Whenever any of it changes, and to late joiners. |
+| H -> all | `jeep_pose` | position, yaw, pitch, roll, speed | 20 a second while it moves (unreliable), and once when it stops. |
+| H -> C | `jeep_out` | position | They are out of the jeep, standing there. |
+| H -> C | `jeep_event` | kind, params | A message for the player (JeepSync.EVENTS). |
 | H -> C | `shadow_nudge` | impulse | A gloomwisp reached this player: their own peer pushes them back (as with `air_push`). The half heart it takes arrives as `health_now` (cause "shadow"). |
 | C -> H | `req_use_tool` | item, forward | ElementSync: a right click holding an elemental tool (`tool` in data/items.json), looking along `forward`. The host checks the player has the tool and its cooldown (Air 0.7 s, Light 2 s). |
 | H -> C | `use_failed` | error | The use was refused (malformed, not_a_tool, no_tool, no_player, too_fast). |

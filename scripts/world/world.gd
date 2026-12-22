@@ -38,6 +38,7 @@ var plants: PlantGrower
 var structures: StructureSync
 ## The world's cat (host-owned).
 var pet_sync: PetSync
+var jeep: JeepSync
 ## NPCs who live at structures, and talking to them.
 var npc_sync: NpcSync
 var memory: MemorySync
@@ -241,6 +242,19 @@ func _start(p_seed: int) -> void:
 			me.rotation.y = yaw)
 	add_child(places)
 	pet_sync.setup(building, meadow, terrain, 1 if edit_sync.is_host else 0, saved_pets)
+	# S5-14: the jeep, waiting in an old city.
+	jeep = JeepSync.new()
+	jeep.name = "JeepSync"  # same path on every peer: its RPCs depend on it
+	jeep.setup(building, world_seed, 1 if edit_sync.is_host else 0, save.envelope.get("jeep") if not save.is_empty() else null)
+	jeep.bodies = _player_bodies
+	jeep.player_for = edit_sync.player_for
+	jeep.pets = pet_sync
+	jeep.local_player = func() -> PlayerController: return local_player as PlayerController
+	jeep.bystanders = npc_sync.positions
+	jeep.hour = func() -> float: return day_night.clock.hour if day_night != null else 12.0
+	pet_sync.rides = jeep.pet_seat
+	pet_sync.is_riding = jeep.is_riding
+	add_child(jeep)
 	elements.setup(building, structures, pet_sync, 1 if edit_sync.is_host else 0)
 	if edit_sync.is_host:
 		grower = SaplingGrower.new()
@@ -348,6 +362,7 @@ func _start(p_seed: int) -> void:
 	console.add_command("pets", _debug_pets)
 	console.add_command("wild", _debug_wild)
 	console.add_command("npc", _debug_npc)
+	console.add_command("jeep", _debug_jeep)
 	console.add_command("stones", _debug_stones)
 	console.add_command("seq", func() -> String:
 		return Strings.t("debug.seq", {"seq": building.edit_log.seq, "count": building.edit_log.edit_count()}))
@@ -378,6 +393,7 @@ func _start(p_seed: int) -> void:
 		saver.discoveries = compass.to_save
 		saver.health = health.to_save
 		saver.places = places.to_save
+		saver.jeep = jeep.to_save
 		saver.saplings = grower.to_save
 		add_child(saver)
 		var panel := SavePanel.new()
@@ -547,6 +563,7 @@ func _setup_local_player() -> void:
 		compass_bar.name = "CompassBar"
 		var cam: Camera3D = p.get_node("Head/Camera3D")
 		compass_bar.setup(compass, players, func() -> Camera3D: return cam if is_instance_valid(cam) else null)
+		compass_bar.jeep_at = func() -> Variant: return jeep.shown.pos if jeep.found and jeep.known and not jeep.riding() else null
 		add_child(compass_bar)
 	if hearts_bar == null:
 		hearts_bar = HeartsBar.new()
@@ -614,6 +631,8 @@ func _setup_local_player() -> void:
 			prompt.show_message(Strings.t("ui.tool.revealed")))
 	# Beds (S3-11, S3-17): E or a right click on a bed at night lies down; when everyone is in bed they
 	# rest a few seconds (the veil darkens), then it is morning.
+	prompt.jeep = jeep
+	jeep.message.connect(prompt.show_message)
 	prompt.sleep = sleep
 	prompt.building = building
 	var sleep_view := _make_sleep_view()
@@ -667,6 +686,19 @@ func _setup_local_player() -> void:
 	break_screen.reward_problem.connect(prompt.show_message)
 	add_child(break_screen)
 	p.held_still = break_screen.is_showing()
+
+
+## /jeep says where it is; on the host in debug builds, `/jeep here` brings it and `/jeep mend` mends it.
+func _debug_jeep(args: PackedStringArray) -> String:
+	if args.size() > 0 and jeep.is_host and OS.is_debug_build() and local_player != null:
+		if args[0] == "here":
+			jeep.motion.place(local_player.global_position - local_player.global_basis.z * 4.0 + Vector3(0, 1, 0), local_player.rotation.y)
+		elif args[0] == "mend":
+			jeep.parts = jeep.rules.parts.duplicate()
+			jeep.found = true
+			jeep._state_changed()
+	var at: Vector3 = jeep.shown.pos
+	return Strings.t("debug.jeep", {"x": floori(at.x), "y": floori(at.y), "z": floori(at.z), "missing": jeep.list_items(jeep.rules.missing(jeep.parts))})
 
 
 ## "m:ss" for `seconds` (rounded up).

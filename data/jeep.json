@@ -1,0 +1,13 @@
+{
+  "format_version": 1,
+  "_comment": "S5-14: the old explorer's jeep. parts: what mending it takes (item ids). Speeds are blocks per second (a sprinting player does 8), accelerations blocks per second squared, turn radians per second. road_blocks give road_speed; wade is the share of its speed in shallow water.",
+  "parts": {"log": 4, "planks": 8, "glass": 2, "lantern": 2, "stick": 8, "charcoal": 4},
+  "speed": 11.0,
+  "road_speed": 14.0,
+  "reverse_speed": 4.5,
+  "accelerate": 6.0,
+  "coast": 5.0,
+  "brake": 18.0,
+  "turn": 1.9,
+  "wade": 0.35
+}

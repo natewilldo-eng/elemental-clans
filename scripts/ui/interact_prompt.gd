@@ -23,6 +23,8 @@ var _npc: NpcSync
 var _memory: MemorySync
 ## Callable() -> String: the item in the selected hotbar slot (a treat is given to the cat). Optional.
 var held_item: Callable
+## Optional: the jeep (S5-14): put parts in, get in, get out.
+var jeep: JeepSync
 ## Optional: beds you look at can be slept in (S3-11).
 var sleep: SleepSync
 ## Optional: doors and gates you look at open and shut (S4-2).
@@ -102,6 +104,11 @@ func _process(delta: float) -> void:
 	var eye := _camera.global_position
 	var forward := -_camera.global_basis.z
 	_target = _pet.spot_in_view(eye, forward, _blocked) if _pet != null else {}
+	if jeep != null:
+		if jeep.riding():
+			_target = {"type": "jeep_out", "key": "jeep", "driving": jeep.driving()}
+		elif _target.is_empty():
+			_target = jeep.spot_in_view(eye, forward, _blocked)
 	if _target.is_empty() and _npc != null:
 		_target = _npc.spot_in_view(eye, forward, _blocked)
 	if _target.is_empty() and _memory != null:
@@ -172,6 +179,12 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 	if spot.type == "door":
 		var what := "gate" if spot.get("gate", false) else "door"
 		return Strings.t("ui.interact.%s_%s" % ["close" if spot.get("open", false) else "open", what])
+	if spot.type == "jeep_out":
+		return Strings.t("ui.interact.jeep_out_driver" if spot.get("driving", false) else "ui.interact.jeep_out")
+	if spot.type == "jeep":
+		if not spot.get("mended", false):
+			return Strings.t("ui.interact.jeep_mend", {"missing": str(spot.get("missing_text", ""))})
+		return Strings.t("ui.interact.jeep_full" if spot.get("full", false) else "ui.interact.jeep_in")
 	if spot.type == "berries":
 		return Strings.t("ui.interact.berries")
 	if spot.type == "npc":
@@ -235,6 +248,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func interact(spot: Dictionary) -> void:
 	if spot.type == "cat":
 		_pet.request_interact(_holding(), str(spot.key))
+	elif spot.type == "jeep" or spot.type == "jeep_out":
+		jeep.request_use()
 	elif spot.type == "npc":
 		_npc.request_talk(spot.key, _camera.global_position)
 	elif spot.type == "memory_stone":

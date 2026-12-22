@@ -56,6 +56,11 @@ var _face_key := ""
 var _face_at := Vector3.ZERO
 
 
+## Where every resident stands now.
+func positions() -> Array:
+	return residents.values().map(func(r: Dictionary) -> Vector3: return (r.body as Node3D).global_position)
+
+
 ## Places the residents of every structure in the world made from `world_seed`. `host_mode`: 1 host,
 ## 0 client, -1 from the peer. `npcs`: NPC definitions by id (default: data/npcs).
 func setup(world_seed: int, p_day_night: DayNight, p_dialogue: DialogueService, host_mode: int = -1, npcs: Dictionary = {}) -> void:

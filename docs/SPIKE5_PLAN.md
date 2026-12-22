@@ -231,6 +231,11 @@ then driven on the old road and open ground, with room for a second player and a
 multiplayer: the host owns its position. Never harms anyone (it stops for players and pets).
 **Done when:** the jeep can be found, repaired, driven and shared; it is saved where it was left;
 tests cover repair, seats and saving.
+**Built (2026-12-22):** it stands in the old city nearest spawn (in worlds from before Ruinwood, by the library), found by
+coming near; then it is on the compass. Parts are in `data/jeep.json` and may be put in a few at a time, by anyone. E gets in
+(the first is the driver) and out; a following pet hops in the back, and other pets wait for their person. It climbs one block,
+wades one deep, is faster on paths and the old road, and halts for players, creatures and villagers. From deep water or
+under the world it is put back on dry ground. `/jeep` says where it is.
 
 ### S5-8: New creatures for the new biomes
 Original designs, defined in `data/pets/` like the others, each with its own way of being tamed:

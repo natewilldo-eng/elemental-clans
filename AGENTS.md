@@ -18,6 +18,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
   from gameplay code. Never send temperature/top_p/top_k (deprecated for current models).
 - Never commit secrets. The API key lives in config/secrets.cfg (git-ignored) or GEMINI_API_KEY.
 - Never change TerrainGenerator output casually: edits are stored on top of it. If you must, bump TerrainGenerator.VERSION and regenerate the golden values in tests/test_terrain.gd.
+- Terrain code runs on many threads: never read a `const` Array there (by index or in a `for`), it can give the wrong entry in Godot 4.4. Use a typed `static var`.
 - Every save file carries format_version. Add a migration step whenever a format changes.
 - Content (recipes, NPCs, quests) lives in data/ as JSON. Player-facing text goes in data/strings.json.
 - Log the source and license of every asset in ASSETS.md BEFORE committing it.
@@ -84,6 +85,9 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/dangers/shadow_rules.gd, data/shadows.json | S4-15: gloomwisps: the numbers, where one may appear, what a swing reaches, the nudge |
 | scripts/networking/shadow_sync.gd | S4-15: host spawns gloomwisps near players in the dark, drifts them, nudges and hurts, drives them off; never pets |
 | scripts/world/shadow_view.gd | S4-15: gloomwisps as you see them (dark puffs, violet haze, pale eyes) and the swing at one |
+| scripts/systems/vehicles/{jeep_rules,jeep_motion}.gd, data/jeep.json | S5-14: the jeep's numbers, parts and where it was abandoned; how it drives over blocks and halts for anyone (host) |
+| scripts/networking/jeep_sync.gd | S5-14: host owns the jeep: parts, seats, the pet riding along, rescue; every peer draws it and seats the riders (saved as `jeep`) |
+| scripts/world/jeep_body.gd | S5-14: how the jeep looks and sounds, all made in code |
 | scripts/systems/building/plant_grower.gd | S5-6 (host): grass spreads onto bare dirt, hung vines grow down, picked berry bushes ripen; all as world edits |
 | scripts/systems/building/water_flow.gd | Flowing water (host): water runs into places opened next to it, as world edits of FLOWING_WATER; still water stays still |
 | scripts/systems/inventory/{item_registry,inventory,crafter}.gd | Items, host-authoritative inventory, atomic data-driven crafting |

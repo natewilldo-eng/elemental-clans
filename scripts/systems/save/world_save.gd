@@ -16,7 +16,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 12
+const FORMAT_VERSION := 13
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -115,7 +115,12 @@ static func migrate(env: Dictionary) -> Dictionary:
 		if not data.get("places") is Dictionary:
 			data["places"] = {}
 		data["format_version"] = 12
-	# if v < 13: ...future migration steps go here, in order...
+	if v < 13:
+		# v12 -> v13: the jeep (S5-14). Older worlds: it still stands where it was abandoned (JeepRules.home).
+		if not data.get("jeep") is Dictionary:
+			data["jeep"] = {}
+		data["format_version"] = 13
+	# if v < 14: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 

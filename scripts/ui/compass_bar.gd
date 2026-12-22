@@ -21,6 +21,8 @@ const DIRECTIONS := [["dir.short.n", 0.0], ["dir.short.ne", 45.0], ["dir.short.e
 var sync: CompassSync
 ## The players' bodies, named by peer id (World.players).
 var players: Node
+## Optional: Callable() -> Vector3: the jeep (S5-14), once found, or null.
+var jeep_at: Callable
 ## Callable() -> Camera3D (or null).
 var camera: Callable
 var _draw_node: Control
@@ -104,6 +106,13 @@ func marks(from: Vector3, forward: Vector3) -> Array:
 			var near := absf(at) <= NAME_NEAR
 			out.append({"kind": "home", "at": at, "color": Color(0.65, 0.95, 0.7), "near": near,
 				"text": Strings.t("compass.home_far", {"distance": roundi(Vector2(bed.x - from.x, bed.z - from.z).length())}) if near else Strings.t("compass.home")})
+	var car: Variant = jeep_at.call() if jeep_at.is_valid() else null
+	if car is Vector3:
+		var at := CompassMath.offset_of(from, forward, car)
+		if at != INF:
+			var near := absf(at) <= NAME_NEAR
+			out.append({"kind": "landmark", "at": at, "color": Color(0.75, 0.9, 1.0), "near": near,
+				"text": Strings.t("compass.jeep_far", {"distance": roundi(Vector2(car.x - from.x, car.z - from.z).length())}) if near else Strings.t("compass.jeep")})
 	if players != null:
 		for body: Node in players.get_children():
 			var peer := int(str(body.name)) if str(body.name).is_valid_int() else 0

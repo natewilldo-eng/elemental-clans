@@ -39,7 +39,8 @@ extends Node
 ## 22: terrain version 5 (the water block, 83).
 ## 23: v5 lakes, rivers and shores (S4-5; v5 is still being built, so its ground changes) and the kiln
 ## (block 84).
-const PROTOCOL_VERSION := 34
+## 35: the jeep (S5-14: req_jeep, req_jeep_use, req_jeep_drive, req_jeep_leave, jeep_state, jeep_pose, jeep_out, jeep_event).
+const PROTOCOL_VERSION := 35
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.

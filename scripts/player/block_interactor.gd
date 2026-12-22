@@ -82,7 +82,18 @@ func _ready() -> void:
 	add_child(_cracks)
 
 
+## S5-14: no digging or building from the jeep.
+func _in_jeep() -> bool:
+	return body is PlayerController and (body as PlayerController).riding
+
+
 func _process(_delta: float) -> void:
+	if _in_jeep():
+		has_target = false
+		breaking = false
+		_outline.visible = false
+		dig_step(_delta)
+		return
 	var hit := _voxel_tool.raycast(camera.global_position, -camera.global_basis.z, REACH)
 	has_target = hit != null
 	if has_target:
@@ -105,6 +116,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 		select(scrolled(selected, -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1, Inventory.HOTBAR_SIZE))
 		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and _in_jeep():
+		pass
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and holding_tool() \
 			and not (has_target and (_voxel_tool.get_voxel(target) in [BlockLibrary.WORKBENCH, BlockLibrary.KILN, BlockLibrary.BED, BlockLibrary.BED_HEAD] \
