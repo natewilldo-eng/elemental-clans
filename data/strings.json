@@ -104,6 +104,7 @@
     "ui.interact.jeep_full": "Both seats are taken",
     "ui.interact.jeep_out": "E: get out",
     "ui.interact.jeep_out_driver": "E: get out",
+    "debug.wildlife": "Wildlife in view: {butterfly} butterflies, {crab} crabs, {fish} fish, {bird} birds.",
     "debug.jeep": "The jeep is at {x}, {y}, {z}. Still needed: {missing}",
     "compass.home_far": "Home, {distance} blocks",
     "compass.player": "{name}, {distance} blocks",

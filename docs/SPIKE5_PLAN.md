@@ -262,6 +262,11 @@ trees and roofs, **fish** that dart in lakes and the sea, **butterflies** over m
 mist: never sent), they scatter when you come close, and they never interact with pets or players.
 **Done when:** each kind appears where and when it should on every peer alike; they scatter on
 approach; the speed budget holds; tests cover where and when each appears.
+**Built (2026-12-22):** butterflies by day over flowers in the meadow; crabs on sand near the sea, which scuttle off and
+dig in; shoals of 3 to 5 fish in water at least 2 deep; flocks of 3 to 6 birds that sit on a treetop or a roof, fly over to
+another and back, and circle up when someone comes near. What each peer sees is the same but for the scattering, which
+each works out from the players it sees. Pick the flower, drain the pond or fell the tree and they go too (birds stay on
+the wing). Half as many at Low. `/wildlife` says how many are in view.
 
 ### S5-10: Atmosphere
 - **Light shafts** through forest canopies and in the grove at golden hour (cheap: angled glowing

@@ -108,3 +108,11 @@ textures (the tint mask and the biome map).
 |------|------------------|
 | Spawn meadow | 169 fps (171-178 with the biome map switched off) |
 | Ancient Grove | 141 fps (132-139 with it off, some of those still loading) |
+
+## After S5-9, wildlife (2026-12-22)
+Same laptop and window, uncapped, 11:00, world 12345, 300 frames each, switched off and on in turn.
+
+| Spot | Wildlife off | Wildlife on | Slowest frame (on) | In view |
+|------|--------------|-------------|--------------------|---------|
+| Meadow by the watchtower | 145-147 fps | 131-133 fps | 26 ms | 12 butterflies, 14 birds |
+| Beach | 160-161 fps | 134-136 fps | 28 ms | 23 crabs, 22 fish, 2 butterflies |

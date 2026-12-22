@@ -53,6 +53,7 @@ var hearts_bar: HeartsBar
 ## S4-15: the dark mist: its rules, the banks you see, and (host) what standing in it costs.
 var dark_mist: DarkMist
 var mist_banks: MistBanks
+var wildlife: WildlifeView
 var biome_tints: BiomeTintMap
 var mist_watch: MistWatch
 var shadows: ShadowSync
@@ -342,6 +343,7 @@ func _start(p_seed: int) -> void:
 	console.add_command("hearts", _debug_hearts)
 	console.add_command("hurt", _debug_hurt)
 	console.add_command("mist", _debug_mist)
+	console.add_command("wildlife", func() -> String: return Strings.t("debug.wildlife", wildlife.showing()))
 	console.add_command("shadow", _debug_shadow)
 	console.add_command("shadows", _debug_shadows)
 	console.add_command("flow", _debug_flow)
@@ -421,6 +423,15 @@ func _setup_mist() -> void:
 	mist_banks.camera = func() -> Camera3D: return get_viewport().get_camera_3d()
 	mist_banks.player = func() -> PlayerController: return local_player as PlayerController
 	add_child(mist_banks)
+	# S5-9: birds, fish, butterflies and crabs, worked out by each peer.
+	wildlife = WildlifeView.new()
+	wildlife.name = "Wildlife"
+	wildlife.setup(world_seed)
+	wildlife.clock = func() -> DayClock: return day_night.clock if day_night != null else null
+	wildlife.camera = func() -> Camera3D: return get_viewport().get_camera_3d()
+	wildlife.bodies = _player_bodies
+	wildlife.block_at = building.block_at
+	add_child(wildlife)
 	if edit_sync.is_host:
 		mist_watch = MistWatch.new()
 		mist_watch.name = "MistWatch"
@@ -471,6 +482,8 @@ func apply_graphics(level: String) -> void:
 		to.moon = day_night.get_node_or_null("Moon")
 	if block_lights != null:
 		to.lights = block_lights
+	if wildlife != null:
+		to.wildlife = wildlife
 	if local_player != null:
 		to.viewer = local_player.get_node_or_null("VoxelViewer")
 	GraphicsQuality.apply(level, to)

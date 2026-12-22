@@ -27,14 +27,15 @@ const LABELS := {LOW: "ui.graphics.low", MEDIUM: "ui.graphics.medium", HIGH: "ui
 ##   clouds           clouds drift across the sky
 ##   water_waves      the water surface moves
 ##   lights           how many real lights lanterns may use (at most data/lights.json's pool)
+##   wildlife         how much of the birds, fish, butterflies and crabs is drawn (S5-9, 0 to 1)
 ##   radiance         the size of the sky reflection map
 const PRESETS := {
 	LOW: {"shadows": false, "shadow_distance": 0.0, "shadow_size": 1024, "ssao": false, "view_distance": 64,
-		"clouds": false, "water_waves": false, "lights": 6, "radiance": Sky.RADIANCE_SIZE_32},
+		"clouds": false, "water_waves": false, "lights": 6, "wildlife": 0.5, "radiance": Sky.RADIANCE_SIZE_32},
 	MEDIUM: {"shadows": true, "shadow_distance": 80.0, "shadow_size": 2048, "ssao": false, "view_distance": 96,
-		"clouds": true, "water_waves": true, "lights": 12, "radiance": Sky.RADIANCE_SIZE_64},
+		"clouds": true, "water_waves": true, "lights": 12, "wildlife": 1.0, "radiance": Sky.RADIANCE_SIZE_64},
 	HIGH: {"shadows": true, "shadow_distance": 140.0, "shadow_size": 4096, "ssao": true, "view_distance": 128,
-		"clouds": true, "water_waves": true, "lights": 16, "radiance": Sky.RADIANCE_SIZE_128},
+		"clouds": true, "water_waves": true, "lights": 16, "wildlife": 1.0, "radiance": Sky.RADIANCE_SIZE_128},
 }
 
 
@@ -93,6 +94,9 @@ static func apply(level: Variant, to: Dictionary) -> Dictionary:
 	var lights: Variant = to.get("lights")
 	if lights is BlockLights:
 		(lights as BlockLights).limit = int(p.lights)
+	var wildlife: Variant = to.get("wildlife")
+	if wildlife is WildlifeView:
+		(wildlife as WildlifeView).amount = float(p.wildlife)
 	if to.get("shadow_atlas", false):
 		RenderingServer.directional_shadow_atlas_set_size(int(p.shadow_size), true)
 	return p

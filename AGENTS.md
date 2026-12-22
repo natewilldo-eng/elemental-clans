@@ -87,6 +87,8 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/world/shadow_view.gd | S4-15: gloomwisps as you see them (dark puffs, violet haze, pale eyes) and the swing at one |
 | scripts/systems/vehicles/{jeep_rules,jeep_motion}.gd, data/jeep.json | S5-14: the jeep's numbers, parts and where it was abandoned; how it drives over blocks and halts for anyone (host) |
 | scripts/networking/jeep_sync.gd | S5-14: host owns the jeep: parts, seats, the pet riding along, rescue; every peer draws it and seats the riders (saved as `jeep`) |
+| scripts/systems/wildlife/wildlife.gd | S5-9: birds, fish, butterflies and crabs: where, when and how they move, from the seed and the shared hour (pure functions; never sent) |
+| scripts/world/wildlife_view.gd | S5-9: draws the wildlife near the camera (a MultiMesh each; cells worked out on a worker thread) and scatters it from players |
 | scripts/world/jeep_body.gd | S5-14: how the jeep looks and sounds, all made in code |
 | scripts/systems/building/plant_grower.gd | S5-6 (host): grass spreads onto bare dirt, hung vines grow down, picked berry bushes ripen; all as world edits |
 | scripts/systems/building/water_flow.gd | Flowing water (host): water runs into places opened next to it, as world edits of FLOWING_WATER; still water stays still |
