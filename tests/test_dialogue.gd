@@ -149,6 +149,8 @@ func test_gemini_request_shape() -> void:
 	assert_false(body["generationConfig"].has("topP"))
 	assert_false(body["generationConfig"].has("topK"))
 	assert_eq(body["generationConfig"]["responseMimeType"], "application/json")
+	assert_eq(body["generationConfig"]["thinkingConfig"], {"thinkingLevel": "low"}, "little thinking: quick, and room for the line")
+	assert_true(body["generationConfig"]["maxOutputTokens"] >= 1024, "thinking counts too")
 	assert_eq(body["safetySettings"].size(), 4)
 	for s in body["safetySettings"]:
 		assert_eq(s["threshold"], "BLOCK_MEDIUM_AND_ABOVE")
@@ -157,6 +159,13 @@ func test_gemini_request_shape() -> void:
 	var system_text: String = body["systemInstruction"]["parts"][0]["text"]
 	assert_true(system_text.contains("You are a test NPC."))
 	assert_true(system_text.contains("Fact one."))
+
+
+func test_the_world_keeps_the_way_to_the_ai() -> void:
+	var w: Node = load("res://scripts/world/world.gd").new()
+	w.make_dialogue()
+	assert_true(Callable(w._ai_transport, "send").is_valid(), "a Callable alone lets it go, and no line ever comes")
+	w.free()
 
 
 func test_gemini_player_text_is_untrusted_and_truncated() -> void:

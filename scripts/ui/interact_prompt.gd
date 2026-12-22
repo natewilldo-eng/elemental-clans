@@ -10,6 +10,8 @@ extends CanvasLayer
 
 ## The player chose to lie down in the bed at `cell` (just before asking the host).
 signal bed_chosen(cell: Vector3i)
+## The player opens the chest (BlockLibrary.CHEST) at `cell`.
+signal chest_chosen(cell: Vector3i)
 ## E was pressed with nothing to interact with in view (the world opens the inventory).
 signal nothing_in_view
 
@@ -160,7 +162,7 @@ func bed_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 
 
 ## The door or gate the camera points at within DOOR_REACH, as a spot {type "door", key, cell, gate,
-## open}; or a bush with ripe berries (S5-6), {type "berries", key, cell}; or {}.
+## open}; or a bush with ripe berries (S5-6), {type "berries", key, cell}; or a chest of the players' own (S5-27), {type "storage", key, cell}; or {}.
 func door_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 	var hit := _voxel_tool.raycast(eye, forward, DOOR_REACH)
 	if hit == null:
@@ -168,6 +170,8 @@ func door_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 	var id := building.block_at(hit.position)
 	if id == TerrainGenerator.RIPE_BERRY_BUSH:
 		return {"type": "berries", "key": "berries", "cell": hit.position}
+	if BlockLibrary.is_chest(id):
+		return {"type": "storage", "key": "storage", "cell": hit.position}
 	if BlockLibrary.toggled(id) < 0:
 		return {}
 	return {"type": "door", "key": "door", "cell": hit.position, "gate": BlockLibrary.is_gate(id),
@@ -193,6 +197,8 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 		if not spot.get("mended", false):
 			return Strings.t("ui.interact.jeep_mend", {"missing": str(spot.get("missing_text", ""))})
 		return Strings.t("ui.interact.jeep_full" if spot.get("full", false) else "ui.interact.jeep_in")
+	if spot.type == "storage":
+		return Strings.t("ui.interact.open_chest")
 	if spot.type == "berries":
 		return Strings.t("ui.interact.berries")
 	if spot.type == "mirror":
@@ -286,6 +292,8 @@ func interact(spot: Dictionary) -> void:
 			_sync.building.request_edit(spot.cell, _held_light(), _camera.global_position)
 		else:
 			show_message(Strings.t("ui.interact.lamp_dark"))
+	elif spot.type == "storage":
+		chest_chosen.emit(spot.cell)
 	elif spot.type == "bed":
 		use_bed(spot.cell)
 	elif spot.type == "door" or spot.type == "berries":

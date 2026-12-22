@@ -33,6 +33,8 @@ var reward_sync: RewardSync
 var accessory_sync: AccessorySync
 var parent_sync: ParentSync
 var puzzles: PuzzleSync
+var _ai_transport: GeminiHttpTransport
+var storage: StorageSync
 ## Host only: grows planted saplings into trees.
 var grower: SaplingGrower
 ## Host only: spreads grass, grows vines down and ripens berries (S5-6).
@@ -131,6 +133,11 @@ func _ready() -> void:
 	puzzles.name = "PuzzleSync"
 	puzzles.player_for = edit_sync.player_for
 	add_child(puzzles)
+	storage = StorageSync.new()
+	storage.name = "StorageSync"  # same path on every peer: its RPCs depend on it
+	storage.player_for = edit_sync.player_for
+	storage.allow = func(peer: int) -> bool: return edit_sync.allow_rate(peer, Time.get_ticks_msec())
+	add_child(storage)
 	pet_sync = PetSync.new()
 	pet_sync.name = "PetSync"
 	pet_sync.player_for = edit_sync.player_for
@@ -227,6 +234,7 @@ func _start(p_seed: int) -> void:
 	structures.hour = func() -> float: return day_night.clock.hour if day_night != null else 12.0
 	structures.unlocked = puzzles.is_solved
 	structures.setup(world_seed, building, 1 if edit_sync.is_host else 0)
+	storage.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("storage") if not save.is_empty() else null)
 	puzzles.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("puzzles") if not save.is_empty() else null)
 	memory.setup(world_seed, building, 1 if edit_sync.is_host else 0, GameSettings.get_bool(GameSettings.SHOW_MEMORY_STONES), true)
 	if not save.is_empty():
@@ -444,6 +452,7 @@ func _start(p_seed: int) -> void:
 		saver.places = places.to_save
 		saver.jeeps = jeeps.to_save
 		saver.puzzles = puzzles.to_save
+		saver.storage = storage.to_save
 		saver.saplings = grower.to_save
 		add_child(saver)
 		var panel := SavePanel.new()
@@ -732,6 +741,11 @@ func _setup_local_player() -> void:
 	screen.move_requested.connect(edit_sync.request_move)
 	add_child(screen)
 	interactor.workbench_used.connect(screen.open_crafting)
+	var chest_screen := StorageScreen.new()  # (after the inventory screen: it hears the keys first)
+	chest_screen.name = "StorageScreen"
+	chest_screen.setup(storage, my_inventory, registry)
+	add_child(chest_screen)
+	interactor.chest_used.connect(storage.request_open)
 	var prompt := InteractPrompt.new()
 	prompt.name = "InteractPrompt"
 	prompt.setup(structures, p.get_node("Head/Camera3D"), terrain, pet_sync, npc_sync, memory)
@@ -869,6 +883,13 @@ func _setup_local_player() -> void:
 		if Strings.has(done):
 			prompt.show_message(Strings.t(done)))
 	prompt.puzzles = puzzles
+	prompt.chest_chosen.connect(storage.request_open)
+	storage.shut.connect(func(why: String) -> void:
+		if StorageSync.ERRORS.has(why):
+			prompt.show_message(Strings.t(StorageSync.ERRORS[why])))
+	building.edit_rejected.connect(func(why: String) -> void:
+		if why == "chest_full":
+			prompt.show_message(Strings.t("storage.full")))
 	puzzles.solved.connect(func(_key: String) -> void: prompt.show_message(Strings.t("puzzle.solved")))
 	puzzles.refused.connect(func(why: String) -> void:
 		if why == "solved":
@@ -1145,7 +1166,8 @@ func _debug_wild() -> String:
 ## HOST. Where NPC lines come from: the AI when config/secrets.cfg (or GEMINI_API_KEY) has a key,
 ## always falling back to each NPC's scripted lines. Every call goes through DialogueService.
 func make_dialogue() -> DialogueService:
-	var ai := GeminiProvider.from_config_file(SECRETS_PATH, Callable(GeminiHttpTransport.new(self), "send"))
+	_ai_transport = GeminiHttpTransport.new(self)  # (kept: a Callable alone does not keep it alive)
+	var ai := GeminiProvider.from_config_file(SECRETS_PATH, Callable(_ai_transport, "send"))
 	var service := DialogueService.new(ai if not ai.api_key.is_empty() else null)
 	service.session_attempt_limit = AI_LINES_PER_SESSION
 	print("World: NPC lines from %s" % ("the AI (scripted lines as fallback)" if service.primary != null else "scripted lines (no AI key)"))

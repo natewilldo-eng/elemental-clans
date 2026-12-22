@@ -64,6 +64,9 @@ var jeeps: Callable
 ## Returns PuzzleSync.to_save() (S5-11), saved as "puzzles".
 var puzzles: Callable
 
+## Returns StorageSync.to_save() (S5-27), saved as "storage".
+var storage: Callable
+
 var _done_on_exit := false
 
 
@@ -219,6 +222,8 @@ func save_now() -> Dictionary:
 		extras["jeeps"] = jeeps.call()
 	if puzzles.is_valid():
 		extras["puzzles"] = puzzles.call()
+	if storage.is_valid():
+		extras["storage"] = storage.call()
 	var r := WorldSave.save(path, make_envelope(building.edit_log, inventory,
 		opened_chests.call() if opened_chests.is_valid() else [], pets.call() if pets.is_valid() else [], extras))
 	if r.ok:

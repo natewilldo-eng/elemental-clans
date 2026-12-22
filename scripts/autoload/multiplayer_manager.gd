@@ -49,7 +49,9 @@ extends Node
 ## stones and each player's progress (S5-23: memory_progress), several jeeps (S5-24: JeepFleet/Jeep0..3).
 ## 41: accessories (S5-19: players_shown carries what is worn; req_accessories, req_wear, accessories_owned).
 ## 42: players sync `held_still` (on a break); jeep_stands.
-const PROTOCOL_VERSION := 42
+## 43: chests (S5-27: blocks 133-136; req_storage_open, req_storage_move, req_storage_send, req_storage_close,
+## storage_now, storage_shut).
+const PROTOCOL_VERSION := 43
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.

@@ -46,6 +46,8 @@ var send_toggle: Callable
 ## S4-3, HOST: when set, a player cannot break blocks faster than Digging allows with the best tool
 ## they carry (allowing DIG_SLACK for lag). Null (tests, tools): breaking is not timed.
 var digging: Digging
+## HOST: Callable(cell: Vector3i) -> String: why the block there must stay ("chest_full"), or "". Optional.
+var keep_block: Callable
 ## Milliseconds now; tests replace it.
 var clock: Callable = func() -> int: return Time.get_ticks_msec()
 ## The host accepts a break after this share of the time it should take (network lag, frame timing).
@@ -124,6 +126,9 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 	var door_top := BlockLibrary.door_top_for(block_id)
 	if door_top >= 0 and block_at(pos + Vector3i.UP) != TerrainGenerator.AIR:
 		return {"ok": false, "error": "no_room"}
+	var kept := _must_stay(pos)
+	if kept != "":
+		return {"ok": false, "error": kept}
 	var old_id := block_at(pos)
 	if BlockLibrary.is_water(old_id) and block_id == TerrainGenerator.AIR:
 		return {"ok": false, "error": "not_breakable"}  # S4-4: water cannot be dug out (yet)
@@ -327,10 +332,17 @@ func world_bed(foot: Vector3i, dir: Vector3i = Vector3i(1, 0, 0)) -> bool:
 ## HOST. An edit made by the world itself (a sapling growing), not by a player: no inventory, no
 ## reach check. Recorded with player id 0 and broadcast like any other edit.
 func world_edit(pos: Vector3i, block_id: int) -> Dictionary:
+	var kept := _must_stay(pos)
+	if kept != "":
+		return {"ok": false, "error": kept}
 	var result := edit_log.request_edit(WORLD_ID, pos, block_id, null)
 	if result.ok:
 		apply_delta(result.delta)
 	return result
+
+
+func _must_stay(pos: Vector3i) -> String:
+	return str(keep_block.call(pos)) if keep_block.is_valid() else ""
 
 
 ## The block's item, and its bonus_drop if the roll (repeatable: from the edit's seq and position)

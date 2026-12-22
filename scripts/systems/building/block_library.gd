@@ -60,8 +60,10 @@ const MOSSY_CITY_SLAB := 120
 const SEA_STAIRS := 121         # 121-124, as PLANK_STAIRS
 const CITY_STAIRS := 125        # 125-128
 const MOSSY_CITY_STAIRS := 129  # 129-132
+## S5-27: a chest to keep things in (StorageSync), its front towards whoever placed it: the player looked towards DIRS[i].
+const CHEST := 133              # 133-136
 ## The last block id there is (the next new block takes the one after it).
-const LAST_ID := 132
+const LAST_ID := 136
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE}
@@ -74,7 +76,7 @@ static var DIRS: Array[Vector3i] = [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vecto
 const RUNS := {PLANK_STAIRS: 4, STONE_STAIRS: 4, LADDER: 4, FENCE: 2, GATE: 2, GATE_OPEN: 2, DOOR: 4,
 	DOOR_TOP: 4, DOOR_OPEN: 4, DOOR_OPEN_TOP: 4, DOOR_MIRRORED: 4, DOOR_MIRRORED_TOP: 4,
 	DOOR_MIRRORED_OPEN: 4, DOOR_MIRRORED_OPEN_TOP: 4, TerrainGenerator.DRIFTWOOD: 2, TerrainGenerator.VINES: 4, TerrainGenerator.FALLEN_LOG: 2,
-	TerrainGenerator.FLOWERING_VINES: 4, SEA_STAIRS: 4, CITY_STAIRS: 4, MOSSY_CITY_STAIRS: 4}
+	TerrainGenerator.FLOWERING_VINES: 4, SEA_STAIRS: 4, CITY_STAIRS: 4, MOSSY_CITY_STAIRS: 4, CHEST: 4}
 ## How thick a door is.
 const DOOR_THICKNESS := 0.125
 ## How thick a ladder is.
@@ -161,6 +163,7 @@ const COLORS := {
 	121: Color(0.46, 0.475, 0.48), 122: Color(0.46, 0.475, 0.48), 123: Color(0.46, 0.475, 0.48), 124: Color(0.46, 0.475, 0.48),
 	125: Color(0.63, 0.6, 0.53), 126: Color(0.63, 0.6, 0.53), 127: Color(0.63, 0.6, 0.53), 128: Color(0.63, 0.6, 0.53),
 	129: Color(0.5, 0.55, 0.39), 130: Color(0.5, 0.55, 0.39), 131: Color(0.5, 0.55, 0.39), 132: Color(0.5, 0.55, 0.39),
+	133: Color(0.66, 0.47, 0.27), 134: Color(0.66, 0.47, 0.27), 135: Color(0.66, 0.47, 0.27), 136: Color(0.66, 0.47, 0.27),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -244,7 +247,7 @@ static func placed(block: int, dir: Vector3i) -> int:
 	if STAIRS.has(block):
 		return block + i
 	match block:
-		LADDER, DOOR, TerrainGenerator.VINES, TerrainGenerator.FLOWERING_VINES:
+		LADDER, DOOR, CHEST, TerrainGenerator.VINES, TerrainGenerator.FLOWERING_VINES:
 			return block + i
 		TerrainGenerator.DRIFTWOOD, TerrainGenerator.FALLEN_LOG:
 			return block + (0 if dir.x != 0 else 1)  # lies the way the player looks
@@ -279,6 +282,11 @@ static func is_gate(id: int) -> bool:
 ## True for a ladder facing any way.
 static func is_ladder(id: int) -> bool:
 	return run_start(id) == LADDER
+
+
+## True for a chest facing any way.
+static func is_chest(id: int) -> bool:
+	return run_start(id) == CHEST
 
 
 ## True if a right click or E on block `id` does something to it: a door or gate opens or shuts, ripe
@@ -377,6 +385,9 @@ static func boxes(id: int) -> Array[AABB]:
 		TerrainGenerator.DRIFTWOOD, TerrainGenerator.FALLEN_LOG:
 			var b := DRIFTWOOD_BOX
 			out.append(b if way == 0 else AABB(Vector3(b.position.z, b.position.y, b.position.x), Vector3(b.size.z, b.size.y, b.size.x)))
+		CHEST:  # the box, and its lid a little wider
+			out.append(AABB(Vector3(0.0625, 0, 0.0625), Vector3(0.875, 0.5625, 0.875)))
+			out.append(AABB(Vector3(0.03125, 0.5625, 0.03125), Vector3(0.9375, 0.28125, 0.9375)))
 		TORCH:
 			out.append(AABB(Vector3(0.4375, 0, 0.4375), Vector3(0.125, 0.625, 0.125)))
 		FENCE:
@@ -868,6 +879,13 @@ static func tiles_for(id: int) -> Array[int]:
 		return all.call(BlockTextures.Tile.WATERFALL)
 	# S4-2 building blocks (every way they face looks the same, so go by the run's first id).
 	match run_start(id):
+		CHEST:
+			var c: Array[int] = all.call(BlockTextures.Tile.CHEST_SIDE)
+			c[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.CHEST_TOP
+			c[VoxelBlockyModel.SIDE_NEGATIVE_Y] = BlockTextures.Tile.PLANKS
+			var fronts: Array[int] = [VoxelBlockyModel.SIDE_NEGATIVE_X, VoxelBlockyModel.SIDE_POSITIVE_X, VoxelBlockyModel.SIDE_NEGATIVE_Z, VoxelBlockyModel.SIDE_POSITIVE_Z]
+			c[fronts[way_of(id)]] = BlockTextures.Tile.CHEST_FRONT
+			return c
 		FENCE, GATE, GATE_OPEN:
 			return all.call(BlockTextures.Tile.PLANKS)
 		LADDER:

@@ -42,8 +42,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	CITY_STONE, MOSSY_CITY_STONE, CARVED_STONE, VINES,
 	# Spike 5: the wilds
 	TALL_GRASS, REEDS, BUSH, FALLEN_LOG, FALLEN_LOG_ACROSS, FLOWERING_VINES,
-	BERRY_BUSH, RIPE_BERRY_BUSH, WATER_LILY }
-const TILE_COUNT := 73
+	BERRY_BUSH, RIPE_BERRY_BUSH, WATER_LILY,
+	# Spike 5: the chest
+	CHEST_FRONT, CHEST_SIDE, CHEST_TOP }
+const TILE_COUNT := 76
 
 ## S5-1: tiles whose green parts take the colour of the biome they grow in (BiomeTint).
 const TINTED: Array[int] = [Tile.GRASS_TOP, Tile.GRASS_SIDE, Tile.LEAVES, Tile.BIRCH_LEAVES, Tile.PINE_NEEDLES,
@@ -130,6 +132,8 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_kiln(img, rng, false)
 		Tile.KILN_TOP:
 			_kiln(img, rng, true)
+		Tile.CHEST_FRONT, Tile.CHEST_SIDE, Tile.CHEST_TOP:
+			_chest(img, rng, kind)
 		Tile.WATERFALL:
 			_waterfall(img, rng)
 		Tile.DOOR_BOTTOM_MIRRORED:  # the handle on the other side, for doors hinged the other way
@@ -375,6 +379,30 @@ static func _kiln(img: Image, rng: RandomNumberGenerator, top: bool) -> void:
 					var heat := clampf(float(y - 12) / 16.0, 0.0, 1.0)
 					var c := soot.lerp(Color(1.0, 0.55, 0.15), heat * 0.85)
 					img.set_pixel(x, y, c.lightened(rng.randf_range(0.0, 0.1)))
+
+
+## S5-27: a chest: warm boards in a dark frame, a line where the lid closes, and a brass clasp on its front. (Its box
+## fills the rows below y 14, its lid those from 5 to 14.)
+static func _chest(img: Image, rng: RandomNumberGenerator, kind: int) -> void:
+	var wood := Color(0.67, 0.47, 0.27)
+	var frame := Color(0.42, 0.28, 0.16)
+	var brass := Color(0.86, 0.68, 0.32)
+	for y in range(TILE):
+		for x in range(TILE):
+			var c := wood.darkened(0.16 if (y if kind == Tile.CHEST_TOP else x) % 8 == 0 else 0.0)
+			var edge := x < 4 or x >= TILE - 4 or y >= TILE - 3
+			if kind == Tile.CHEST_TOP:
+				edge = edge or y < 4
+			else:
+				edge = edge or y < 7 or y == 14 or y == 15
+				if y == 13:
+					c = Color(0.16, 0.1, 0.06)  # the gap under the lid
+					edge = false
+			if edge:
+				c = frame
+			if kind == Tile.CHEST_FRONT and x >= 13 and x < 19 and y >= 10 and y < 19:
+				c = brass.darkened(0.35) if x == 13 or x == 18 or y == 18 or (y >= 14 and y < 17 and (x == 15 or x == 16)) else brass
+			img.set_pixel(x, y, c.lightened(rng.randf_range(0.0, 0.05)))
 
 
 ## S4-4: still water: see-through blue-green with soft lighter ripples.

@@ -84,6 +84,8 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | H -> C | `players_shown` | {peer: [name, look, worn]} | MultiplayerManager (protocol 40): who is in the game and how they look, when someone joins or leaves. `look` is five numbers, places in PlayerLook.COLORS; each player sends their own in `hello` and the host checks it. `worn` (protocol 41): ids of the accessories they have on, from the host's own list. |
 | C -> H | `req_accessories`, `req_wear` | (none); id, on | AccessorySync (S5-19, protocol 41): my world is ready; put an accessory on or take it off (the host checks it is theirs). |
 | H -> C | `accessories_owned` | owned, worn | That player's own accessories, when they change. They are won only as task prizes: `reward_result` and `parent_prize` then name `wear:<id>`. |
+| C -> H | `req_storage_open`, `req_storage_move`, `req_storage_send`, `req_storage_close` | cell; from, to; from; (none) | StorageSync (S5-27, protocol 43): look in a chest; move a slot (0-35 the pack, 36-62 the chest); send a stack across; done. The host checks reach and rate each time. |
+| H -> C | `storage_now`, `storage_shut` | cell, contents; why | What is in the chest, to everyone looking in it, at each change; it shut (too far, gone). |
 | C -> H | `req_puzzles`, `req_turn` | (none); key, mirror | PuzzleSync (S5-11, protocol 39): tell me about the light puzzles; turn a mirror one step (the host checks reach). |
 | H -> C | `puzzle_state` | {key: {steps, solved}} | What changed, or every touched puzzle on joining. |
 | C -> H | `req_parent_state` | (none) | ParentSync (S5-18, protocol 38): this guest's world is ready. The host starts (or picks up) its clock, kept by player ID. |

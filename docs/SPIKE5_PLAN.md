@@ -441,6 +441,15 @@ need the PIN and lock again after 5 minutes. The window asks for attention when 
 game crashed can come straight back; slow PCs get more time to open a world; nothing hurts a player on a break and the night
 does not wait for them; a parked jeep's place always arrives; an empty world shows "0 playing".
 
+### S5-27: Chests (2026-12-22)
+A chest from 8 planks at a workbench. It faces whoever places it, holds 27 stacks and opens with E or a right click.
+Anyone may look in any chest, several at once, and all see each change. Click to pick up and put down, drag, or Shift + click to
+send a stack across. The host keeps the contents and saves them with the world (save format 16). A chest with something in it
+cannot be broken, so nothing is ever lost. Not here: handing things straight to another player, and locks.
+
+Also mended: villagers never used the AI even with a key (the sender was let go at once), and the model's thinking cut its
+lines off (now the least thinking, and more room).
+
 ## Open questions
 - **Look:** decided 2026-12-21: **cleaner** (S5-0).
 - **Texture size:** stay at 32 pixels a tile, or try 64 on High only? 64 looks finer but costs memory
