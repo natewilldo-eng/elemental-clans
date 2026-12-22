@@ -1,0 +1,47 @@
+HAVEN - PLAYING TOGETHER ON YOUR HOME NETWORK
+Test version {VERSION}. Everyone needs this same version.
+
+PUT IT ON EACH PC
+1. Copy the zip to the PC (a USB stick or a shared folder is fine).
+2. Right click it and choose "Extract All". Do not play from inside the zip:
+   the files need to stay together in one folder.
+3. Open the folder and double click Haven.exe. (Windows 10 or 11, 64-bit.)
+
+THE FIRST TIME, WINDOWS MAY ASK TWO THINGS
+- "Windows protected your PC": this is a test version that is not signed yet.
+  If you got it from the person who made it, choose "More info", "Run anyway".
+- "Allow Haven on networks?": tick PRIVATE networks and choose Allow. It matters
+  most on the PC that hosts. Leave PUBLIC networks unticked.
+
+ONE PERSON HOSTS
+1. Type your name, then choose Host Game (a new world) or Continue (your saved
+   one). Host Game replaces the world saved on that PC; it asks first.
+2. That is all: the world is open to your home network while the host is in it.
+   It is saved on that PC. F2 opens the settings, with a way back to the menu.
+
+EVERYONE ELSE JOINS
+1. Be on the same Wi-Fi or network as the host.
+2. Type your own name (a different one for each person).
+3. Click the host's world under "Games on your network".
+   If it does not show up: type the address the host's main menu shows (like
+   192.168.1.20) in "Host address", leave the port at 7777, choose Join Game.
+4. "Your character" is where you choose how you look. Do it before you join.
+
+IF JOINING DOES NOT WORK
+- Is the host already in the world, not still at the menu?
+- Is the address exactly the one on the host's menu?
+- Does everyone have the same version? The game says so if not.
+- On the host PC, open Settings > Network & internet and see that the network is
+  set to "Private". Then open "Allow an app through Windows Firewall" and see
+  that Haven is ticked under Private.
+- Guest Wi-Fi networks often keep PCs apart. Use the main one.
+
+GOOD TO KNOW
+- If it runs slowly, set Graphics to Low in the settings (F2).
+- Everyone gets their own break timer and tasks if the host's parent settings
+  (F4 while hosting) turn them on.
+- There are four old jeeps in the world. Each must be found and mended.
+- Your saves and settings are in %APPDATA%\Haven, not in this folder, so you can
+  swap in a newer version without losing them.
+- If the game closes by itself, please send logs\godot.log from that folder,
+  and say what you were doing.
