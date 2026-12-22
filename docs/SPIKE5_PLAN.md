@@ -130,7 +130,7 @@ worlds are still v5 until S5-6. Seas cover about a quarter of the world and the 
 beside them. `Regions` gives each 256-block square (four to a region) one place that suits its biome. Far
 waterfalls, shrines, enchanted groves and Ancient Groves stand already and the compass finds them; villages
 (S5-12), lighthouses (S5-11) and city hearts (S5-4) are chosen spots until their tickets build them. The sea
-is on the map only: S5-3 carves it. A one-off like the library stays near spawn (its notes tell one story).
+was on the map only until S5-3 carved it. A one-off like the library stays near spawn (its notes tell one story).
 Also fixed: leaving a world while chunks were still loading hung until every queued one was made.
 
 ### S5-3: The Coastal Reaches
@@ -145,6 +145,11 @@ Pets swim to shore as in lakes; nothing in the sea harms anyone.
 **Done when:** every test seed has a coast with beach, cliffs and at least one sea cave within a walk
 of spawn; a player can swim in the sea and walk into a sea cave; tests cover where the coast, caves
 and tidal pools go.
+**Built (2026-12-21), in the v6 draft:** `Coast` carves the seas and shapes their shores: beaches with dunes,
+rocky shores with tidal pools, and cliffs with stacks. Every world has all three, and a sea cave with a chest,
+on the side of its first sea that faces spawn; more caves turn up along other cliffs. Foam is a block of its own
+(SURF: water that only looks different). Beach 226 fps, cave 180 (High, uncapped). A v6 column takes about 1.4 to
+1.8 times as long to work out as a v5 one, so far land loads more slowly: look at that again before S5-6.
 
 ### S5-4: Ruinwood
 Forests grown through the streets of an old stone city: low broken walls, arches, paved plazas,

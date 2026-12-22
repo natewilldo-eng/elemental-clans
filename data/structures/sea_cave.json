@@ -1,0 +1,13 @@
+{
+  "format_version": 1,
+  "id": "sea_cave",
+  "name": "structure.sea_cave",
+  "comment": "S5-3: the chest at the back of some sea caves (Coast.chest_of). Only its marker is used: the cave itself is carved by Coast.",
+  "embedded": true,
+  "size": [1, 1, 1],
+  "palette": {},
+  "layers": [["."]],
+  "markers": [
+    {"type": "chest", "id": "chest", "pos": [0, 0, 0], "loot": {"sea_glass": 3, "driftwood": 4, "lantern": 1}}
+  ]
+}

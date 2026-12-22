@@ -60,7 +60,7 @@ const AROUND: Array[Vector3i] = [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i
 ## How far water at a block with id `id` (at `pos`) has run: 0 for still or falling water, -1 for
 ## anything that is not water.
 static func level_of(id: int, pos: Vector3i, p_levels: Dictionary) -> int:
-	if id == TerrainGenerator.WATER or id == TerrainGenerator.WATERFALL:
+	if id == TerrainGenerator.WATER or id == TerrainGenerator.WATERFALL or id == TerrainGenerator.SURF:
 		return 0
 	if id == BlockLibrary.FLOWING_WATER:
 		return int(p_levels.get(pos, MAX_SPREAD))

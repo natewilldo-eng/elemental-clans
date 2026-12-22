@@ -35,8 +35,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# Spike 4: paths and the old road
 	PATH_TOP, ROAD,
 	# Spike 4: enchanted groves
-	SILVER_LEAVES }
-const TILE_COUNT := 52
+	SILVER_LEAVES,
+	# Spike 5: the coast
+	SEA_STONE, SHELL_SAND, BEACH_GRASS, DRIFTWOOD, DRIFTWOOD_ACROSS, DRIFTWOOD_END, SEA_GLASS, SEA_STONE_TOP }
+const TILE_COUNT := 60
 
 ## S5-1: tiles whose green parts take the colour of the biome they grow in (BiomeTint).
 const TINTED: Array[int] = [Tile.GRASS_TOP, Tile.GRASS_SIDE, Tile.LEAVES, Tile.BIRCH_LEAVES, Tile.PINE_NEEDLES,
@@ -140,6 +142,8 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_pillow(img, rng)
 		Tile.FERN:
 			_fern(img, rng)
+		Tile.BEACH_GRASS:
+			_beach_grass(img, rng)
 		Tile.GLOWCAP:
 			_glowcap(img, rng)
 		Tile.BIRCH_SAPLING:
@@ -447,6 +451,22 @@ static func _fern(img: Image, rng: RandomNumberGenerator) -> void:
 				var q := Vector2i(p + Vector2(cos(angle), sin(angle)) * d)
 				if q.x >= 0 and q.x < TILE and q.y >= 0 and q.y < TILE:
 					img.set_pixelv(q, green.darkened(0.25) if d == 0 else green.lightened(rng.randf_range(0.0, 0.15)))
+
+
+## S5-3: a tuft of tall, dry beach grass on a transparent background, bent by the sea wind.
+static func _beach_grass(img: Image, rng: RandomNumberGenerator) -> void:
+	img.fill(Color(0, 0, 0, 0))
+	for b in 8:
+		var root := 7.0 + b * 2.3 + rng.randf_range(-0.8, 0.8)
+		var tall := rng.randf_range(13.0, 25.0)
+		var lean := (root - 16.0) * 0.3 + rng.randf_range(0.0, 4.0)
+		var c := Color(0.66, 0.7, 0.4).lerp(Color(0.86, 0.78, 0.5), rng.randf())
+		for i in int(tall):
+			var t := i / tall
+			var x := int(root + lean * t * t)
+			for w in 2:  # two pixels wide, or the tips break up at a distance
+				if x + w >= 0 and x + w < TILE:
+					img.set_pixel(x + w, TILE - 1 - i, c.darkened(0.22 * (1.0 - t) + 0.1 * w))
 
 
 ## Small glowing mushrooms on a transparent background: dull stems, pale caps that glow (GLOW).

@@ -51,12 +51,14 @@ const KILN := 84
 ## Flowing water: water that has run into a place in the world (WaterFlow), placed by the host only.
 ## Looks and swims like still water; unlike it, it is saved as an edit.
 const FLOWING_WATER := 91
+## S5-3: how driftwood lies, one id per axis like FENCE; its first id is TerrainGenerator.DRIFTWOOD.
+const DRIFTWOOD_BOX := AABB(Vector3(0, 0, 0.15), Vector3(1, 0.7, 0.7))
 ## The four ways a block can face, in the order of each run of ids above.
 const DIRS: Array[Vector3i] = [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
 ## The first id of every run -> how many ids it has.
 const RUNS := {PLANK_STAIRS: 4, STONE_STAIRS: 4, LADDER: 4, FENCE: 2, GATE: 2, GATE_OPEN: 2, DOOR: 4,
 	DOOR_TOP: 4, DOOR_OPEN: 4, DOOR_OPEN_TOP: 4, DOOR_MIRRORED: 4, DOOR_MIRRORED_TOP: 4,
-	DOOR_MIRRORED_OPEN: 4, DOOR_MIRRORED_OPEN_TOP: 4}
+	DOOR_MIRRORED_OPEN: 4, DOOR_MIRRORED_OPEN_TOP: 4, TerrainGenerator.DRIFTWOOD: 2}
 ## How thick a door is.
 const DOOR_THICKNESS := 0.125
 ## How thick a ladder is.
@@ -121,12 +123,18 @@ const COLORS := {
 	TerrainGenerator.ROAD: Color(0.58, 0.56, 0.52),
 	TerrainGenerator.SILVER_LEAVES: Color(0.7, 0.78, 0.74),
 	FLOWING_WATER: Color(0.24, 0.48, 0.66),
+	TerrainGenerator.SEA_STONE: Color(0.46, 0.475, 0.48),
+	TerrainGenerator.SHELL_SAND: Color(0.86, 0.79, 0.62),
+	TerrainGenerator.BEACH_GRASS: Color(0.62, 0.66, 0.38),
+	95: Color(0.68, 0.63, 0.56), 96: Color(0.68, 0.63, 0.56),
+	TerrainGenerator.SEA_GLASS: Color(0.5, 0.82, 0.72),
+	TerrainGenerator.SURF: Color(0.8, 0.9, 0.94),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
 ## Small plants drawn as two crossed pictures. You walk through them; you can still break them.
 const PLANTS := [TerrainGenerator.FLOWER, SAPLING, TerrainGenerator.FERN, TerrainGenerator.GLOWCAP,
-	BIRCH_SAPLING, PINE_SAPLING, ELDER_SAPLING]
+	BIRCH_SAPLING, PINE_SAPLING, ELDER_SAPLING, TerrainGenerator.BEACH_GRASS]
 ## Plants that glow softly (drawn with the GLOW material: bright pixels give off light).
 const GLOWING := [TerrainGenerator.GLOWCAP]
 ## Lanterns glow by their texture too (S4-12): their bright panes give off light, so a lantern too far
@@ -139,13 +147,16 @@ const SMALL := {
 	BED: AABB(Vector3(0.0, 0.0, 0.0), Vector3(1.0, 0.5, 1.0)),
 	BED_HEAD: AABB(Vector3(0.0, 0.0, 0.0), Vector3(1.0, 0.5, 1.0)),
 	SUNRISE_LANTERN: AABB(Vector3(0.28, 0.0, 0.28), Vector3(0.44, 0.62, 0.44)),
+	TerrainGenerator.SEA_GLASS: AABB(Vector3(0.3, 0.0, 0.34), Vector3(0.4, 0.22, 0.32)),
 }
 ## Blocks a plant can be placed on.
 const SOIL := [TerrainGenerator.GRASS, TerrainGenerator.DIRT, TerrainGenerator.MOSS]
+## Beach grass grows on these too (S5-3).
+const BEACH := [SAND, TerrainGenerator.SHELL_SAND]
 const SHADER_PATH := "res://scripts/systems/building/block.gdshader"
 
 ## Material kinds for material().
-enum Kind { OPAQUE, GLASS, CUTOUT, GLOW, WATER }
+enum Kind { OPAQUE, GLASS, CUTOUT, GLOW, WATER, SURF }
 
 
 ## Every block id the library can draw, air included. Use it as WorldEditLog.allowed_block_ids so
@@ -154,6 +165,11 @@ static func block_ids() -> Array:
 	var ids := [TerrainGenerator.AIR]
 	ids.append_array(COLORS.keys())
 	return ids
+
+
+## True if plant `plant` can stand on block `ground`.
+static func can_grow(plant: int, ground: int) -> bool:
+	return ground in SOIL or (plant == TerrainGenerator.BEACH_GRASS and ground in BEACH)
 
 
 ## The first id of the run `id` belongs to (RUNS), or `id` itself if it is in none.
@@ -191,6 +207,8 @@ static func placed(block: int, dir: Vector3i) -> int:
 	match block:
 		PLANK_STAIRS, STONE_STAIRS, LADDER, DOOR:
 			return block + i
+		TerrainGenerator.DRIFTWOOD:
+			return block + (0 if dir.x != 0 else 1)  # lies the way the player looks
 		FENCE, GATE:
 			return block + (0 if dir.z != 0 else 1)  # looking along z: rails along x
 	return block
@@ -305,6 +323,9 @@ static func boxes(id: int) -> Array[AABB]:
 			out.append(AABB(high.position + Vector3(0, 0.5, 0), Vector3(high.size.x, 0.5, high.size.z)))
 		LADDER:
 			out.append(edge_box(DIRS[way], LADDER_THICKNESS))
+		TerrainGenerator.DRIFTWOOD:
+			var b := DRIFTWOOD_BOX
+			out.append(b if way == 0 else AABB(Vector3(b.position.z, b.position.y, b.position.x), Vector3(b.size.z, b.size.y, b.size.x)))
 		TORCH:
 			out.append(AABB(Vector3(0.4375, 0, 0.4375), Vector3(0.125, 0.625, 0.125)))
 		FENCE:
@@ -347,6 +368,8 @@ static func _stiles(axis: int, across: float) -> Array[AABB]:
 
 ## The water material of the library built last (S4-13: GraphicsQuality turns its waves on or off).
 static var last_water: ShaderMaterial
+## The same for the water that breaks on a beach (S5-3: SURF).
+static var last_surf: ShaderMaterial
 ## Every block material of the library built last (BiomeTintMap colours the solid ones).
 static var last_materials: Array[ShaderMaterial] = []
 
@@ -361,6 +384,8 @@ static func build() -> VoxelBlockyLibrary:
 	var glow := material(Kind.GLOW)
 	var water := material(Kind.WATER)
 	last_water = water
+	var surf := material(Kind.SURF)
+	last_surf = surf
 
 	var library := VoxelBlockyLibrary.new()
 	var air := VoxelBlockyModelEmpty.new()
@@ -373,7 +398,7 @@ static func build() -> VoxelBlockyLibrary:
 		elif SMALL.has(id):
 			model = small_model(SMALL[id], tiles_for(id), glow if id in GLOWING_SMALL else opaque)
 		elif is_water(id):
-			model = water_model(water)
+			model = water_model(surf if id == TerrainGenerator.SURF else water)
 		elif not boxes(id).is_empty():
 			model = shaped_model(id, opaque, cutout, glow)
 		else:
@@ -417,9 +442,9 @@ static func walk_through(id: int) -> bool:
 
 
 ## True for water you can swim in: still water, falling water (a waterfall, S4-8) and water that has
-## run somewhere (FLOWING_WATER).
+## run somewhere (FLOWING_WATER) or breaks on a beach (SURF).
 static func is_water(id: int) -> bool:
-	return id == TerrainGenerator.WATER or id == TerrainGenerator.WATERFALL or id == FLOWING_WATER
+	return id == TerrainGenerator.WATER or id == TerrainGenerator.WATERFALL or id == FLOWING_WATER or id == TerrainGenerator.SURF
 
 
 ## A plant: two crossed quads showing atlas row `tile`. No physical collision (players walk through),
@@ -718,7 +743,29 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.PINE_SAPLING)
 		ELDER_SAPLING:
 			return all.call(BlockTextures.Tile.ELDER_SAPLING)
-	if id == TerrainGenerator.WATER or id == FLOWING_WATER:
+	match id:
+		TerrainGenerator.SEA_STONE:
+			return _log_tiles(all.call(BlockTextures.Tile.SEA_STONE), BlockTextures.Tile.SEA_STONE_TOP)
+		TerrainGenerator.SHELL_SAND:
+			var s: Array[int] = all.call(BlockTextures.Tile.SAND)
+			s[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.SHELL_SAND
+			return s
+		TerrainGenerator.BEACH_GRASS:
+			return all.call(BlockTextures.Tile.BEACH_GRASS)
+		TerrainGenerator.SEA_GLASS:
+			return all.call(BlockTextures.Tile.SEA_GLASS)
+	if run_start(id) == TerrainGenerator.DRIFTWOOD:  # its grain runs along it, rings at its ends
+		var along_x := way_of(id) == 0
+		var d: Array[int] = all.call(BlockTextures.Tile.DRIFTWOOD)
+		for side: int in [VoxelBlockyModel.SIDE_POSITIVE_Y, VoxelBlockyModel.SIDE_NEGATIVE_Y]:
+			d[side] = BlockTextures.Tile.DRIFTWOOD if along_x else BlockTextures.Tile.DRIFTWOOD_ACROSS
+		var ends: Array[int] = [VoxelBlockyModel.SIDE_NEGATIVE_X, VoxelBlockyModel.SIDE_POSITIVE_X]
+		if not along_x:
+			ends = [VoxelBlockyModel.SIDE_NEGATIVE_Z, VoxelBlockyModel.SIDE_POSITIVE_Z]
+		for side in ends:
+			d[side] = BlockTextures.Tile.DRIFTWOOD_END
+		return d
+	if id == TerrainGenerator.WATER or id == FLOWING_WATER or id == TerrainGenerator.SURF:
 		return all.call(BlockTextures.Tile.WATER)
 	if id == TerrainGenerator.WATERFALL:
 		return all.call(BlockTextures.Tile.WATERFALL)
@@ -771,8 +818,8 @@ static func material(kind: int) -> ShaderMaterial:
 			code = code.replace("shader_type spatial;", "shader_type spatial;\n#define CUTOUT")
 		Kind.GLOW:
 			code = code.replace("shader_type spatial;", "shader_type spatial;\n#define CUTOUT\n#define GLOW")
-		Kind.WATER:
-			code = code.replace("shader_type spatial;", "shader_type spatial;\n#define SEE_THROUGH\n#define WATER")
+		Kind.WATER, Kind.SURF:
+			code = code.replace("shader_type spatial;", "shader_type spatial;\n#define SEE_THROUGH\n#define WATER" + ("\n#define SURF" if kind == Kind.SURF else ""))
 			code = code.replace("render_mode cull_back;", "render_mode cull_disabled, depth_draw_always;")
 	var shader := Shader.new()
 	shader.code = code

@@ -98,7 +98,9 @@ static func by_id(world_seed: int, id: String) -> Dictionary:
 ## True if `key` (a chest's, "<place>/<structure>/<marker>") could belong to a place out here.
 static func is_place_key(key: String) -> bool:
 	var id := key.get_slice("/", 0)
-	if not id.begins_with("q") or key.length() > 80:
+	if id == Coast.FIRST_CAVE:
+		return true
+	if not (id.begins_with("q") or id.begins_with("s")) or key.length() > 80:  # (s: a sea cave, Coast)
 		return false
 	var parts := id.substr(1).split("_")
 	return parts.size() == 2 and parts[0].is_valid_int() and parts[1].is_valid_int()

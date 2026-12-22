@@ -128,6 +128,10 @@ static func _building_block(block: int, tiles: Array[int]) -> Image:
 					if c.a > 0.0 and to.x < SIZE and to.y >= 0:
 						img.set_pixelv(to, c)
 			return img
+		TerrainGenerator.DRIFTWOOD:
+			return box_picture(tiles, Vector3(1, 0.7, 1))
+		TerrainGenerator.SEA_GLASS:
+			return box_picture(tiles, Vector3(0.6, 0.35, 0.6))
 		BlockLibrary.LADDER, BlockLibrary.TORCH:
 			return flat_tile(tiles[VoxelBlockyModel.SIDE_NEGATIVE_Z])
 		BlockLibrary.DOOR:

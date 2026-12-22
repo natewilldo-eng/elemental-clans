@@ -14,6 +14,7 @@ const DIRT := Color(0.49, 0.35, 0.225)
 const STONE := Color(0.54, 0.53, 0.51)
 const PLANK := Color(0.74, 0.57, 0.35)
 const MOSS := Color(0.28, 0.47, 0.21)
+const SEA_STONE := Color(0.46, 0.475, 0.48)
 const SNOW := Color(0.93, 0.95, 0.98)
 
 
@@ -84,6 +85,24 @@ static func paint(img: Image, kind: int, variant: int) -> bool:
 			_cobbles(img, shared, own)
 		BlockTextures.Tile.SILVER_LEAVES:
 			_leaves(img, shared, own, Color(0.7, 0.78, 0.74))
+		BlockTextures.Tile.SEA_STONE:
+			_sea_stone(img, shared, own)
+		BlockTextures.Tile.SEA_STONE_TOP:
+			_stone(img, shared, own, SEA_STONE)
+			_specks(img, own, 4, SEA_STONE.lightened(0.16))
+		BlockTextures.Tile.SHELL_SAND:
+			_tones(img, shared, own, Color(0.85, 0.78, 0.58), 3, 0.025)
+			_shells(img, own)
+		BlockTextures.Tile.DRIFTWOOD, BlockTextures.Tile.DRIFTWOOD_ACROSS:
+			shared.seed = 7321  # the same grain either way
+			_bark(img, shared, own, Color(0.7, 0.63, 0.54), 0.045, false)
+			if kind == BlockTextures.Tile.DRIFTWOOD:
+				img.rotate_90(CLOCKWISE)
+		BlockTextures.Tile.DRIFTWOOD_END:
+			_rings(img, own, Color(0.74, 0.68, 0.59), Color(0.6, 0.55, 0.48))
+		BlockTextures.Tile.SEA_GLASS:
+			_tones(img, shared, own, Color(0.5, 0.82, 0.72), 3, 0.05)
+			_specks(img, own, 6, Color(0.82, 0.97, 0.9))
 		_:
 			return false
 	return true
@@ -242,6 +261,42 @@ static func _skystone(img: Image, shared: RandomNumberGenerator, own: RandomNumb
 				img.set_pixel(x, y, Color(0.78, 0.92, 1.0))
 			elif v < 0.045:
 				img.set_pixel(x, y, Color(0.47, 0.73, 0.95))
+
+
+## S5-3: sea stone: blue-grey slabs laid flat by the sea, a darker seam between each.
+static func _sea_stone(img: Image, shared: RandomNumberGenerator, own: RandomNumberGenerator) -> void:
+	var base := SEA_STONE
+	var edge: Array[int] = [7, 15, 24, 32]  # the seams meet from tile to tile
+	var wave := _grid(shared, own, 4)
+	var tone: Array[float] = []
+	for i in 4:
+		tone.append(shared.randf_range(-0.035, 0.035))
+	for y in T:
+		for x in T:
+			var yy := y + int((_at(wave, 4, x, y) - 0.5) * 5.0)
+			var k := 0
+			while k < 3 and yy >= edge[k]:
+				k += 1
+			var c := _shade(base, tone[k])
+			if k < 3 and yy == edge[k] - 1:
+				c = c.darkened(0.17)
+			elif k > 0 and yy == edge[k - 1]:
+				c = c.lightened(0.07)
+			img.set_pixel(x, y, c)
+	_specks(img, own, 3, base.lightened(0.16))
+
+
+## S5-3: a few small shells, whole ones and bits.
+static func _shells(img: Image, own: RandomNumberGenerator) -> void:
+	var colors: Array[Color] = [Color(0.98, 0.95, 0.9), Color(0.95, 0.78, 0.7), Color(0.86, 0.72, 0.62)]
+	for i in 4:
+		var c := colors[own.randi_range(0, 2)]
+		var at := Vector2i(own.randi_range(2, T - 7), own.randi_range(2, T - 6))
+		for y in 3:  # a little fan
+			for x in range(y, 5 - y):
+				img.set_pixel(at.x + x, at.y + y, c.darkened(0.14) if x % 2 == 1 else c)
+			img.set_pixel(at.x + 5 - y, at.y + y, Color(0.68, 0.6, 0.43))
+	_specks(img, own, 5, Color(0.96, 0.92, 0.82))
 
 
 static func _planks(img: Image, own: RandomNumberGenerator) -> void:

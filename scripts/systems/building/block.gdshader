@@ -83,6 +83,16 @@ void fragment() {
 		// Light catching the tops of the ripples.
 		float crest = sin(p.x * 1.3 + t * 1.1) * 0.6 + sin((p.x + p.y) * 2.3 - t * 1.7) * 0.4 + sin(p.y * 1.1 - t * 0.9) * 0.6;
 		ALBEDO += vec3(0.06, 0.09, 0.11) * smoothstep(0.9, 1.5, crest) * waves;
+#ifdef SURF
+		// S5-3: the sea breaking on a beach: a lace of foam that swells and draws back.
+		vec2 q = p + vec2(sin(p.y * 0.9 + t * 0.5), sin(p.x * 0.8 - t * 0.45)) * 0.45;
+		float lace = abs(sin(q.x * 3.1 + sin(q.y * 2.3)) + sin(q.y * 3.4 + sin(q.x * 1.9 + 1.0)));
+		float swell = 0.62 + 0.3 * sin(t * 0.8 + (p.x + p.y) * 0.12);
+		float foam = 1.0 - smoothstep(swell * 0.75, swell, lace);
+		ALBEDO = mix(ALBEDO, vec3(0.95, 0.98, 1.0), foam * 0.7);
+		ALPHA = mix(ALPHA, 0.9, foam);
+		ROUGHNESS = mix(ROUGHNESS, 0.8, foam);
+#endif
 	}
 #endif
 #ifdef CUTOUT

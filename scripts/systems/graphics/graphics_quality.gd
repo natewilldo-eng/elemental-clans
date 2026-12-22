@@ -61,7 +61,7 @@ static func save(level: String) -> void:
 
 ## Sets `level` on whichever renderer parts `to` has:
 ##   env: Environment, sun: DirectionalLight3D, moon: DirectionalLight3D, viewer: VoxelViewer,
-##   sky: Sky, sky_material: ShaderMaterial (Haven's sky), water: ShaderMaterial, lights: BlockLights
+##   sky: Sky, sky_material: ShaderMaterial (Haven's sky), water and surf: ShaderMaterial, lights: BlockLights
 static func apply(level: Variant, to: Dictionary) -> Dictionary:
 	var p := preset(level)
 	var sun: Variant = to.get("sun")
@@ -86,9 +86,10 @@ static func apply(level: Variant, to: Dictionary) -> Dictionary:
 	var sky_mat: Variant = to.get("sky_material")
 	if sky_mat is ShaderMaterial:
 		(sky_mat as ShaderMaterial).set_shader_parameter("clouds_on", p.clouds)
-	var water: Variant = to.get("water")
-	if water is ShaderMaterial:
-		(water as ShaderMaterial).set_shader_parameter("waves", 1.0 if p.water_waves else 0.0)
+	for key: String in ["water", "surf"]:
+		var water: Variant = to.get(key)
+		if water is ShaderMaterial:
+			(water as ShaderMaterial).set_shader_parameter("waves", 1.0 if p.water_waves else 0.0)
 	var lights: Variant = to.get("lights")
 	if lights is BlockLights:
 		(lights as BlockLights).limit = int(p.lights)

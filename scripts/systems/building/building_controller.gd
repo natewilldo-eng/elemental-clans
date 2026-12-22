@@ -102,7 +102,7 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 		place_item = registry.item_for_block(block_id)
 		if place_item == "" or inv.count(place_item) < 1:
 			return {"ok": false, "error": "no_item"}
-	if block_id in BlockLibrary.PLANTS and not block_at(pos + Vector3i.DOWN) in BlockLibrary.SOIL:
+	if block_id in BlockLibrary.PLANTS and not BlockLibrary.can_grow(block_id, block_at(pos + Vector3i.DOWN)):
 		return {"ok": false, "error": "needs_soil"}
 	# S4-2: stairs, ladders, doors, fences and gates face the way the player looks.
 	var facing := bed_direction(player_pos, pos)
@@ -176,7 +176,7 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 	# A plant standing on this block loses its footing.
 	var above := pos + Vector3i.UP
 	var above_id := block_at(above)
-	if (above_id in BlockLibrary.PLANTS and not block_id in BlockLibrary.SOIL) \
+	if (above_id in BlockLibrary.PLANTS and not BlockLibrary.can_grow(above_id, block_id)) \
 			or (above_id == BlockLibrary.TORCH and not is_solid(block_id)):
 		var popped := edit_log.request_edit(player_id, above, TerrainGenerator.AIR, null)
 		if popped.ok:
