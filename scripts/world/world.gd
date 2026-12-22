@@ -32,6 +32,8 @@ var craft_sync: CraftSync
 var reward_sync: RewardSync
 ## Host only: grows planted saplings into trees.
 var grower: SaplingGrower
+## Host only: spreads grass, grows vines down and ripens berries (S5-6).
+var plants: PlantGrower
 ## Notes and chests in structures (the watchtower).
 var structures: StructureSync
 ## The world's cat (host-owned).
@@ -247,6 +249,10 @@ func _start(p_seed: int) -> void:
 		if not save.is_empty():
 			grower.load_timers(WorldSaver.saplings_from(save.envelope))  # and keep their progress
 		add_child(grower)
+		plants = PlantGrower.new()
+		plants.name = "PlantGrower"
+		plants.setup(building)
+		add_child(plants)
 		# Flowing water: water runs into places dug or opened next to it (as ordinary world edits).
 		water_flow = WaterFlow.new()
 		water_flow.name = "WaterFlow"
@@ -1044,7 +1050,7 @@ func _debug_found(args: PackedStringArray) -> String:
 func _debug_grow() -> String:
 	if grower == null:
 		return Strings.t("debug.host_only")
-	var count := grower.grow_all()
+	var count := grower.grow_all() + plants.grow_all()
 	return Strings.t("debug.grow", {"count": count, "waiting": grower.waiting.size()})
 
 

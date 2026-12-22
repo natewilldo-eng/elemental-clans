@@ -129,13 +129,22 @@ static func plant_on(world_seed: int, x: int, z: int, ground: int) -> int:
 	var patch: float = TerrainGenerator._noises_for(world_seed).flowers.get_noise_2d(x * 0.8 + 900.0, z * 0.8 - 900.0)
 	var woods := maxf(TerrainGenerator.grove_weight(world_seed, x, z), TerrainGenerator.ruinwood_weight(world_seed, x, z))
 	var bushes := 0.006 + 0.02 * smoothstep(0.1, 0.6, woods)
-	if r < bushes:
-		return TerrainGenerator.BUSH
+	if r < bushes:  # one in three with berries
+		return TerrainGenerator.RIPE_BERRY_BUSH if TerrainGenerator.roll(world_seed ^ 0xbe44, x, z) < 0.35 else TerrainGenerator.BUSH
 	if ground == TerrainGenerator.MOSS:
 		return TerrainGenerator.AIR
 	var tall := 0.05 + 0.38 * smoothstep(0.02, 0.4, patch)
 	tall *= 1.0 - 0.6 * TerrainGenerator.highland_weight(world_seed, x, z)
 	return TerrainGenerator.TALL_GRASS if r < bushes + tall else TerrainGenerator.AIR
+
+
+## True where a water lily floats on still water `depth` deep: in patches on ponds and in the shallows of
+## lakes and rivers, never at sea.
+static func lily_on(world_seed: int, x: int, z: int, depth: int) -> bool:
+	if depth > 3 or TerrainGenerator.roll(world_seed ^ 0x1117, x, z) > 0.4 \
+			or TerrainGenerator._noises_for(world_seed).flowers.get_noise_2d(x * 1.1 - 500.0, z * 1.1) < 0.05:
+		return false
+	return TerrainGenerator.coast_weight(world_seed, x, z) < 0.05
 
 
 ## REEDS or AIR on the sandy shore column x, z of a lake or river (its ground above the water).

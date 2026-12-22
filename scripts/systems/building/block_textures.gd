@@ -41,12 +41,13 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# Spike 5: Ruinwood
 	CITY_STONE, MOSSY_CITY_STONE, CARVED_STONE, VINES,
 	# Spike 5: the wilds
-	TALL_GRASS, REEDS, BUSH, FALLEN_LOG, FALLEN_LOG_ACROSS, FLOWERING_VINES }
-const TILE_COUNT := 70
+	TALL_GRASS, REEDS, BUSH, FALLEN_LOG, FALLEN_LOG_ACROSS, FLOWERING_VINES,
+	BERRY_BUSH, RIPE_BERRY_BUSH, WATER_LILY }
+const TILE_COUNT := 73
 
 ## S5-1: tiles whose green parts take the colour of the biome they grow in (BiomeTint).
 const TINTED: Array[int] = [Tile.GRASS_TOP, Tile.GRASS_SIDE, Tile.LEAVES, Tile.BIRCH_LEAVES, Tile.PINE_NEEDLES,
-	Tile.ELDER_LEAVES, Tile.MOSS_TOP, Tile.MOSS_SIDE, Tile.TALL_GRASS, Tile.BUSH]
+	Tile.ELDER_LEAVES, Tile.MOSS_TOP, Tile.MOSS_SIDE, Tile.TALL_GRASS, Tile.BUSH, Tile.BERRY_BUSH, Tile.RIPE_BERRY_BUSH]
 
 static var _atlas: ImageTexture
 static var _mask: ImageTexture
@@ -159,6 +160,12 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_reeds(img, rng)
 		Tile.BUSH:
 			_bush(img, rng)
+		Tile.BERRY_BUSH, Tile.RIPE_BERRY_BUSH:
+			rng.seed = 61000 + variant * 7919  # the same bush, picked or not
+			_bush(img, rng)
+			_berries(img, rng, kind == Tile.RIPE_BERRY_BUSH)
+		Tile.WATER_LILY:
+			_lily(img, rng, variant)
 		Tile.GLOWCAP:
 			_glowcap(img, rng)
 		Tile.BIRCH_SAPLING:
@@ -562,6 +569,58 @@ static func _bush(img: Image, rng: RandomNumberGenerator) -> void:
 				var q := Vector2i(p) + Vector2i(x, y)
 				if x * x + y * y <= 10 and q.x >= 0 and q.x < TILE and q.y >= 0 and q.y < TILE:
 					img.set_pixelv(q, c.lightened(0.14) if y < -1 else (c.darkened(0.16) if y > 1 else c))
+
+
+## S5-6: berries over a bush already painted: ripe red ones, or a few small green ones still growing.
+static func _berries(img: Image, rng: RandomNumberGenerator, ripe: bool) -> void:
+	for i in 9 if ripe else 5:
+		var a := rng.randf_range(PI * 1.05, TAU - PI * 0.05)
+		var r := sqrt(rng.randf()) * 0.85
+		var p := Vector2i(16 + int(cos(a) * r * 11.0), 26 + int(sin(a) * r * 17.0))
+		if not ripe:
+			_dot(img, p, Color(0.56, 0.72, 0.34))
+			continue
+		var red := Color(0.78, 0.16, 0.2).lerp(Color(0.86, 0.28, 0.26), rng.randf())
+		for d: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(1, 2), Vector2i(2, 0), Vector2i(0, 2)]:
+			_dot(img, p + d, red.darkened(0.22) if d.y == 2 else red)
+		_dot(img, p, red.lightened(0.45))
+
+
+static func _dot(img: Image, p: Vector2i, c: Color) -> void:
+	if p.x >= 0 and p.x < TILE and p.y >= 0 and p.y < TILE:
+		img.set_pixelv(p, c)
+
+
+## S5-6: a water lily from above: one or two round pads with a notch, some with a pale pink flower.
+static func _lily(img: Image, rng: RandomNumberGenerator, variant: int) -> void:
+	img.fill(Color(0, 0, 0, 0))
+	var pads: Array[Vector3] = [Vector3(15, 16, 12)]  # x, y, radius
+	if variant % 2 == 1:
+		pads = [Vector3(11, 12, 9), Vector3(23, 23, 6.5)]
+	for pad in pads:
+		var notch := rng.randf_range(-PI, PI)
+		var green := Color(0.24, 0.5, 0.27).lerp(Color(0.33, 0.58, 0.3), rng.randf())
+		for y in TILE:
+			for x in TILE:
+				var d := Vector2(x + 0.5 - pad.x, y + 0.5 - pad.y)
+				if d.length() > pad.z or (absf(angle_difference(d.angle(), notch)) < 0.24 and d.length() > 1.5):
+					continue
+				var c := green
+				if d.length() > pad.z - 1.3:
+					c = green.darkened(0.2)
+				elif absf(sin(d.angle() * 4.0 - notch * 4.0)) < 0.13:
+					c = green.lightened(0.14)  # veins
+				img.set_pixel(x, y, c)
+	if variant < 2:
+		var at := Vector2(pads[0].x + 2.0, pads[0].y - 1.0)
+		for y in TILE:
+			for x in TILE:
+				var d := Vector2(x + 0.5, y + 0.5) - at
+				var petal := 4.2 + 1.5 * cos(d.angle() * 6.0)
+				if d.length() < 1.6:
+					img.set_pixel(x, y, Color(0.96, 0.82, 0.4))
+				elif d.length() < petal:
+					img.set_pixel(x, y, Color(0.97, 0.86, 0.91) if d.length() > 2.8 else Color(0.93, 0.7, 0.8))
 
 
 ## Small glowing mushrooms on a transparent background: dull stems, pale caps that glow (GLOW).

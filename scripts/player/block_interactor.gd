@@ -108,8 +108,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and holding_tool() \
 			and not (has_target and (_voxel_tool.get_voxel(target) in [BlockLibrary.WORKBENCH, BlockLibrary.KILN, BlockLibrary.BED, BlockLibrary.BED_HEAD] \
-				or BlockLibrary.toggled(_voxel_tool.get_voxel(target)) >= 0)):
+				or BlockLibrary.usable(_voxel_tool.get_voxel(target)))):
 		tool_used.emit(selected_item())  # tools work anywhere, even pointing at the sky
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
+			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and place_lily():
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and has_target:
@@ -125,7 +128,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				workbench_used.emit()
 			elif id == BlockLibrary.BED or id == BlockLibrary.BED_HEAD:
 				bed_used.emit(target)
-			elif BlockLibrary.toggled(id) >= 0:  # a door or gate opens and shuts (S4-2), like E
+			elif BlockLibrary.usable(id):  # a door or gate opens and shuts (S4-2), berries are picked (S5-6), like E
 				controller.request_toggle(target, camera.global_position)
 			else:
 				place_selected()
@@ -193,6 +196,36 @@ func place_selected() -> void:
 	if block_id < 0:
 		return
 	controller.request_edit(place_cell, block_id, camera.global_position)
+
+
+## S5-6: holding water lilies and looking at water, lays one on it (aiming looks past water, so this
+## finds its surface). False if that is not what the player is doing.
+func place_lily() -> bool:
+	if controller.registry.block_id(selected_item()) != TerrainGenerator.WATER_LILY:
+		return false
+	var cell: Variant = water_top_in_view(controller.block_at, camera.global_position, -camera.global_basis.z, REACH)
+	if cell == null:
+		return false
+	controller.request_edit(cell, TerrainGenerator.WATER_LILY, camera.global_position)
+	return true
+
+
+## The open cell on top of the first water met looking from `eye` along `forward` within `reach`, or
+## null (none, something in the way, or no open air over it).
+static func water_top_in_view(block_at: Callable, eye: Vector3, forward: Vector3, reach: float) -> Variant:
+	var last := Vector3i(eye.floor()) + Vector3i(0, 1000, 0)
+	for i in ceili(reach / 0.05) + 1:
+		var cell := Vector3i((eye + forward * (i * 0.05)).floor())
+		if cell == last:
+			continue
+		last = cell
+		var id: int = block_at.call(cell)
+		if BlockLibrary.is_water(id):
+			var above := cell + Vector3i.UP
+			return above if int(block_at.call(above)) == TerrainGenerator.AIR else null
+		if not BlockLibrary.walk_through(id):
+			return null
+	return null
 
 
 ## True if a block at `cell` would intersect the player's body.

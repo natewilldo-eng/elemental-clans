@@ -272,5 +272,7 @@ func test_the_old_citys_blocks_are_items_with_models() -> void:
 
 
 func test_older_worlds_have_no_ruinwood() -> void:
+	T.use_version(5)
 	assert_eq(Ruins.hearts_near(12345, Vector2.ZERO, 900.0), [])
+	T.use_version(T.VERSION)
 	assert_eq(Ruins.piece_on(12345, 20, 5), null)

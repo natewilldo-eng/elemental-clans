@@ -470,7 +470,8 @@ func _physics_process(delta: float) -> void:
 		_fall_speed = 0.0  # landing in water never hurts
 	climbing = not flying and on_ladder()
 	if climbing:
-		var up := not typing and (Input.is_action_pressed("jump") or input.y < -0.1)
+		# (Vines are climbed only by walking into their wall, so walking along under them stays a walk.)
+		var up := not typing and (Input.is_action_pressed("jump") or (input.y < -0.1 and (_on_ladder_block or is_on_wall())))
 		velocity.y = CLIMB_SPEED if up else maxf(velocity.y - gravity * delta, -LADDER_SLIDE_SPEED)
 	velocity.x = dir.x * speed + push_velocity.x
 	velocity.z = dir.z * speed + push_velocity.z
@@ -589,14 +590,22 @@ func _show_underwater(under: bool) -> void:
 	_tint.visible = under
 
 
-## True if a ladder is where the player's feet or chest are.
+var _on_ladder_block := false  # what on_ladder() last found was a ladder, not vines
+
+
+## True if a ladder or vines (S5-6) are where the player's feet or chest are.
 func on_ladder() -> bool:
+	_on_ladder_block = false
 	if not block_at.is_valid():
 		return false
+	var vines := false
 	for h in [0.2, 1.2]:
-		if BlockLibrary.is_ladder(int(block_at.call(Vector3i((global_position + Vector3(0, h, 0)).floor())))):
+		var id := int(block_at.call(Vector3i((global_position + Vector3(0, h, 0)).floor())))
+		if BlockLibrary.is_ladder(id):
+			_on_ladder_block = true
 			return true
-	return false
+		vines = vines or BlockLibrary.is_vine(id)
+	return vines
 
 
 ## True if there is something to stand on straight below the feet within `distance`.

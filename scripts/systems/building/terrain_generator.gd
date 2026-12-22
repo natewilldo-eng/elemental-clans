@@ -26,15 +26,16 @@ extends RefCounted
 ## SEA_LEVEL, rivers, the Highlands, waterfalls, paths, enchanted groves and landmarks. S4-4 added the
 ## sea level and the water block; S4-5 lakes, rivers and sandy shores (only ever lowering the ground,
 ## and never within DRY_RADIUS of the origin, so spawn and the watchtower stay as in v4).
-## Version 6 (Spike 5, built up over S5-2 to S5-6 and released once): a DRAFT until then. New worlds are
-## still made with VERSION, no save or guest can use it, and it may change freely: only use_draft()
-## (tests, map scripts) turns it on. S5-4 built the old cities of Ruinwood (Ruins); S5-5
+## Version 6 (Spike 5, built up over S5-2 to S5-6 and released once, in S5-6, with berry bushes and water
+## lilies): fixed now, like the others. S5-4 built the old cities of Ruinwood (Ruins); S5-5
 ## floating rock (SkyIslands), and ponds, logs, boulders, ground cover and hanging gardens (Wilds). S5-3 carved the seas and shaped their shores (Coast). S5-2 added the Coastal Reaches and Ruinwood to the biome map and
-## places spread over the whole world (Regions). To release it: raise VERSION, add its golden values.
+## places spread over the whole world (Regions).
+## The next version can be built up the same way: raise DRAFT_VERSION alone (only use_draft() turns it on,
+## and no save or guest can use it), and to release it raise VERSION and add its golden values.
 
 ## The newest terrain version: new worlds are made with it.
-const VERSION := 5
-## The version being built (see Version 6 above). Not a supported version until VERSION reaches it.
+const VERSION := 6
+## The version being built, or VERSION when none is. Not a supported version until VERSION reaches it.
 const DRAFT_VERSION := 6
 ## The oldest version this game can still build. Worlds from before it (v1, v2: Spike 1 and the first
 ## Spike 2 builds) are refused with a clear message.
@@ -93,6 +94,11 @@ const REEDS := 107
 const BUSH := 108
 const FALLEN_LOG := 109
 const FLOWERING_VINES := 111  # 111-114
+## S5-6: a berry bush with its berries picked and with ripe ones (PlantGrower ripens them), and water
+## lilies, which lie on the cell above still water.
+const BERRY_BUSH := 115
+const RIPE_BERRY_BUSH := 116
+const WATER_LILY := 117
 ## Highlands (S4-7): snow on the peaks and the rare skystone in cliff faces.
 const SNOW := 85
 const SKYSTONE := 86
@@ -666,6 +672,8 @@ static func block_in_column(col: Dictionary, x: int, y: int, z: int) -> int:
 				return part
 	if col.flower and y == h + 1:
 		return col.get("plant", FLOWER)
+	if col.has("lily") and y == int(col.lily):
+		return WATER_LILY  # v6
 	if col.get("water", false) and y <= int(col.get("level", SEA_LEVEL)):
 		return SURF if y == SEA_LEVEL and col.get("surf", false) else WATER
 	if col.has("deck"):  # v5: a plank bridge where a path crosses water, rails along its sides
@@ -776,8 +784,10 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 			"sky": Vector2i(1, 0), "water": true, "site": null, "falls": {}}
 	var pond := Wilds.pond_at(world_seed, x, z) if route.is_empty() else {}
 	if not pond.is_empty():  # v6: a meadow pond, above the sea
-		return {"h": h, "top": int(pond.water), "tree": {}, "trees": [], "flower": false, "plant": AIR, "ground": SAND,
+		var calm := {"h": h, "top": int(pond.water), "tree": {}, "trees": [], "flower": false, "plant": AIR, "ground": SAND,
 			"water": true, "level": int(pond.water), "site": null}
+		_add_lily(world_seed, calm, x, z)
+		return calm
 	var wet := _is_shore(world_seed, x, z) and not coast.has("ground")
 	if wet:  # v5: sandy shores and lake and river beds, under water below the sea level
 		var under := h < SEA_LEVEL
@@ -791,6 +801,8 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 			_add_bridge(shore, route)
 		elif version >= 6 and not under and site == null and Wilds.reeds_on(world_seed, x, z) != AIR:
 			shore.merge({"flower": true, "plant": REEDS, "top": h + 1}, true)
+		if under and site == null and route.is_empty():
+			_add_lily(world_seed, shore, x, z)
 		_add_island(world_seed, shore, x, z)
 		return shore
 	var rock := false
@@ -848,6 +860,10 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 			plant = AIR if from_middle < 1.5 or _unit(_hash(world_seed ^ 0x7a1e5eed, x, z)) >= 0.55 else FLOWER
 	if version >= 6 and site == null and route.is_empty():
 		ruin.merge(Wilds.over(world_seed, x, z, h))
+	if not ruin.is_empty() and not trees.is_empty():  # vines hang beside a trunk, not through it
+		for y: int in ruin.keys():
+			if BlockLibrary.is_vine(ruin[y]) and trees.any(func(t: Dictionary) -> bool: return tree_block(t, x, y, z) != AIR):
+				ruin.erase(y)
 	if not ruin.is_empty():
 		if ruin.has(h):
 			plant = AIR
@@ -871,6 +887,14 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 	_add_bridge(col, route)
 	_add_island(world_seed, col, x, z)
 	return col
+
+
+## Version 6: a water lily on the water of column `col`, where one floats.
+static func _add_lily(world_seed: int, col: Dictionary, x: int, z: int) -> void:
+	var water := int(col.get("level", SEA_LEVEL))
+	if version >= 6 and Wilds.lily_on(world_seed, x, z, water - int(col.h)):
+		col["lily"] = water + 1
+		col.top = maxi(int(col.top), water + 1)
 
 
 ## Version 6: adds the part of a floating island over column x, z to `col`.

@@ -58,11 +58,11 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/world/waterfall_effects.gd | Mist and rushing sound at each waterfall (S4-8); where waterfalls go is TerrainGenerator.waterfalls |
 | scripts/systems/building/path_planner.gd | Worn paths, bridges and the old road (S4-9), from the seed; TerrainGenerator.height_at uses them |
 | scripts/systems/building/glades.gd | Enchanted groves (S4-10), from the seed: silver ring, flower clearing, stone; the taming bonus |
-| scripts/systems/building/regions.gd | S5-2 (terrain v6 draft): places across the whole world, one to a 256-block square, from the seed; villages and lighthouses are only spots so far |
-| scripts/systems/building/coast.gd | S5-3 (terrain v6 draft): the sea bed, beaches, rocky shores, cliffs, stacks and sea caves, from the seed; what each is made of |
-| scripts/systems/building/ruins.gd, data/structures/ruinwood | S5-4 (terrain v6 draft): Ruinwood's old cities, from the seed: street grid, ruin pieces (turned, mirrored, mossy, vines) and the city hearts |
-| scripts/systems/building/wilds.gd | S5-5 (terrain v6 draft): ponds, logs, boulders, tall grass, bushes, reeds and the vines on cliffs, from the seed |
-| scripts/systems/building/sky_islands.gd | S5-5 (terrain v6 draft): floating rock near the Highlands, with its trees and springs |
+| scripts/systems/building/regions.gd | S5-2 (terrain v6): places across the whole world, one to a 256-block square, from the seed; villages and lighthouses are only spots so far |
+| scripts/systems/building/coast.gd | S5-3 (terrain v6): the sea bed, beaches, rocky shores, cliffs, stacks and sea caves, from the seed; what each is made of |
+| scripts/systems/building/ruins.gd, data/structures/ruinwood | S5-4 (terrain v6): Ruinwood's old cities, from the seed: street grid, ruin pieces (turned, mirrored, mossy, vines) and the city hearts |
+| scripts/systems/building/wilds.gd | S5-5 (terrain v6): ponds, logs, boulders, tall grass, bushes, reeds and the vines on cliffs, from the seed |
+| scripts/systems/building/sky_islands.gd | S5-5 (terrain v6): floating rock near the Highlands, with its trees and springs |
 | scripts/world/far_places.gd | S5-2: notes, chests, mist and glow of far places, made as a player comes near |
 | scripts/systems/structures/{structure,structure_placer}.gd | Hand-built structures from data/structures (overlay, turning) and where each stands: tower, nook, landmarks (S4-11) |
 | scripts/world/glade_effects.gd | Each glade's dusk glow and night fireflies |
@@ -83,6 +83,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/dangers/shadow_rules.gd, data/shadows.json | S4-15: gloomwisps: the numbers, where one may appear, what a swing reaches, the nudge |
 | scripts/networking/shadow_sync.gd | S4-15: host spawns gloomwisps near players in the dark, drifts them, nudges and hurts, drives them off; never pets |
 | scripts/world/shadow_view.gd | S4-15: gloomwisps as you see them (dark puffs, violet haze, pale eyes) and the swing at one |
+| scripts/systems/building/plant_grower.gd | S5-6 (host): grass spreads onto bare dirt, hung vines grow down, picked berry bushes ripen; all as world edits |
 | scripts/systems/building/water_flow.gd | Flowing water (host): water runs into places opened next to it, as world edits of FLOWING_WATER; still water stays still |
 | scripts/systems/inventory/{item_registry,inventory,crafter}.gd | Items, host-authoritative inventory, atomic data-driven crafting |
 | scripts/util/json_util.gd | Shared JSON helpers (lenient ints, silent parse) |

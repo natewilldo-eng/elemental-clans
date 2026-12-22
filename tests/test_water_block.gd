@@ -6,9 +6,9 @@ extends "res://tests/base_test.gd"
 const SEED := 12345
 
 
-func test_new_worlds_are_v5_and_v3_v4_are_still_supported() -> void:
-	assert_eq(TerrainGenerator.VERSION, 5)
-	for v in [3, 4, 5]:
+func test_new_worlds_are_v6_and_older_ones_are_still_supported() -> void:
+	assert_eq(TerrainGenerator.VERSION, 6)
+	for v in [3, 4, 5, 6]:
 		assert_true(TerrainGenerator.supports(v), "version %d" % v)
 	assert_true(TerrainGenerator.SEA_LEVEL < TerrainGenerator.BASE_HEIGHT, "the sea sits below the meadow")
 

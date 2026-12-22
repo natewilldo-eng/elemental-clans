@@ -53,13 +53,27 @@ const KILN := 84
 const FLOWING_WATER := 91
 ## S5-3: how driftwood lies, one id per axis like FENCE; its first id is TerrainGenerator.DRIFTWOOD.
 const DRIFTWOOD_BOX := AABB(Vector3(0, 0, 0.15), Vector3(1, 0.7, 0.7))
+## S5-6: slabs and stairs in the new stones.
+const SEA_SLAB := 118
+const CITY_SLAB := 119
+const MOSSY_CITY_SLAB := 120
+const SEA_STAIRS := 121         # 121-124, as PLANK_STAIRS
+const CITY_STAIRS := 125        # 125-128
+const MOSSY_CITY_STAIRS := 129  # 129-132
+## The last block id there is (the next new block takes the one after it).
+const LAST_ID := 132
+## Every slab and stair -> the block it is cut from (its texture).
+const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
+	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE}
+const STAIRS := {PLANK_STAIRS: PLANKS, STONE_STAIRS: STONE_BRICKS, SEA_STAIRS: TerrainGenerator.SEA_STONE,
+	CITY_STAIRS: TerrainGenerator.CITY_STONE, MOSSY_CITY_STAIRS: TerrainGenerator.MOSSY_CITY_STONE}
 ## The four ways a block can face, in the order of each run of ids above.
 const DIRS: Array[Vector3i] = [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
 ## The first id of every run -> how many ids it has.
 const RUNS := {PLANK_STAIRS: 4, STONE_STAIRS: 4, LADDER: 4, FENCE: 2, GATE: 2, GATE_OPEN: 2, DOOR: 4,
 	DOOR_TOP: 4, DOOR_OPEN: 4, DOOR_OPEN_TOP: 4, DOOR_MIRRORED: 4, DOOR_MIRRORED_TOP: 4,
 	DOOR_MIRRORED_OPEN: 4, DOOR_MIRRORED_OPEN_TOP: 4, TerrainGenerator.DRIFTWOOD: 2, TerrainGenerator.VINES: 4, TerrainGenerator.FALLEN_LOG: 2,
-	TerrainGenerator.FLOWERING_VINES: 4}
+	TerrainGenerator.FLOWERING_VINES: 4, SEA_STAIRS: 4, CITY_STAIRS: 4, MOSSY_CITY_STAIRS: 4}
 ## How thick a door is.
 const DOOR_THICKNESS := 0.125
 ## How thick a ladder is.
@@ -139,13 +153,20 @@ const COLORS := {
 	TerrainGenerator.BUSH: Color(0.26, 0.48, 0.22),
 	109: Color(0.38, 0.34, 0.22), 110: Color(0.38, 0.34, 0.22),
 	111: Color(0.5, 0.45, 0.4), 112: Color(0.5, 0.45, 0.4), 113: Color(0.5, 0.45, 0.4), 114: Color(0.5, 0.45, 0.4),
+	TerrainGenerator.BERRY_BUSH: Color(0.26, 0.48, 0.22),
+	TerrainGenerator.RIPE_BERRY_BUSH: Color(0.45, 0.38, 0.24),
+	TerrainGenerator.WATER_LILY: Color(0.3, 0.56, 0.3),
+	SEA_SLAB: Color(0.46, 0.475, 0.48), CITY_SLAB: Color(0.63, 0.6, 0.53), MOSSY_CITY_SLAB: Color(0.5, 0.55, 0.39),
+	121: Color(0.46, 0.475, 0.48), 122: Color(0.46, 0.475, 0.48), 123: Color(0.46, 0.475, 0.48), 124: Color(0.46, 0.475, 0.48),
+	125: Color(0.63, 0.6, 0.53), 126: Color(0.63, 0.6, 0.53), 127: Color(0.63, 0.6, 0.53), 128: Color(0.63, 0.6, 0.53),
+	129: Color(0.5, 0.55, 0.39), 130: Color(0.5, 0.55, 0.39), 131: Color(0.5, 0.55, 0.39), 132: Color(0.5, 0.55, 0.39),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
 ## Small plants drawn as two crossed pictures. You walk through them; you can still break them.
 const PLANTS := [TerrainGenerator.FLOWER, SAPLING, TerrainGenerator.FERN, TerrainGenerator.GLOWCAP,
 	BIRCH_SAPLING, PINE_SAPLING, ELDER_SAPLING, TerrainGenerator.BEACH_GRASS, TerrainGenerator.TALL_GRASS, TerrainGenerator.REEDS,
-	TerrainGenerator.BUSH]
+	TerrainGenerator.BUSH, TerrainGenerator.BERRY_BUSH, TerrainGenerator.RIPE_BERRY_BUSH, TerrainGenerator.WATER_LILY]
 ## Plants that glow softly (drawn with the GLOW material: bright pixels give off light).
 const GLOWING := [TerrainGenerator.GLOWCAP]
 ## Lanterns glow by their texture too (S4-12): their bright panes give off light, so a lantern too far
@@ -180,6 +201,8 @@ static func block_ids() -> Array:
 
 ## True if plant `plant` can stand on block `ground`.
 static func can_grow(plant: int, ground: int) -> bool:
+	if plant == TerrainGenerator.WATER_LILY:
+		return is_water(ground)
 	return ground in SOIL or (plant in [TerrainGenerator.BEACH_GRASS, TerrainGenerator.REEDS] and ground in BEACH)
 
 
@@ -200,6 +223,8 @@ static func way_of(id: int) -> int:
 ## The block whose item breaking `id` gives back: every way a stair, ladder, fence, gate or door
 ## faces, open or shut, is the same item. -1: nothing (a door's upper half; the lower half gives it).
 static func item_block(id: int) -> int:
+	if id == TerrainGenerator.RIPE_BERRY_BUSH:
+		return TerrainGenerator.BERRY_BUSH  # (its berries come too: BuildingController)
 	var start := run_start(id)
 	if start in [DOOR_TOP, DOOR_OPEN_TOP, DOOR_MIRRORED_TOP, DOOR_MIRRORED_OPEN_TOP]:
 		return -1
@@ -215,8 +240,10 @@ static func item_block(id: int) -> int:
 ## run across their view. Other blocks are placed as they are.
 static func placed(block: int, dir: Vector3i) -> int:
 	var i := maxi(DIRS.find(dir), 0)
+	if STAIRS.has(block):
+		return block + i
 	match block:
-		PLANK_STAIRS, STONE_STAIRS, LADDER, DOOR, TerrainGenerator.VINES, TerrainGenerator.FLOWERING_VINES:
+		LADDER, DOOR, TerrainGenerator.VINES, TerrainGenerator.FLOWERING_VINES:
 			return block + i
 		TerrainGenerator.DRIFTWOOD, TerrainGenerator.FALLEN_LOG:
 			return block + (0 if dir.x != 0 else 1)  # lies the way the player looks
@@ -251,6 +278,12 @@ static func is_gate(id: int) -> bool:
 ## True for a ladder facing any way.
 static func is_ladder(id: int) -> bool:
 	return run_start(id) == LADDER
+
+
+## True if a right click or E on block `id` does something to it: a door or gate opens or shuts, ripe
+## berries are picked (BuildingController.host_toggle).
+static func usable(id: int) -> bool:
+	return toggled(id) >= 0 or id == TerrainGenerator.RIPE_BERRY_BUSH
 
 
 ## True for vines on a wall on any side (S5-4).
@@ -329,14 +362,13 @@ static func boxes(id: int) -> Array[AABB]:
 		return out
 	var start := run_start(id)
 	var way := id - start
-	match start:
-		PLANK_SLAB, STONE_SLAB:
-			out.append(AABB(Vector3.ZERO, Vector3(1, 0.5, 1)))
-		PLANK_STAIRS, STONE_STAIRS:
-			out.append(AABB(Vector3.ZERO, Vector3(1, 0.5, 1)))
-			var d := DIRS[way]
-			var high := edge_box(d, 0.5)
+	if SLABS.has(start) or STAIRS.has(start):
+		out.append(AABB(Vector3.ZERO, Vector3(1, 0.5, 1)))
+		if STAIRS.has(start):
+			var high := edge_box(DIRS[way], 0.5)
 			out.append(AABB(high.position + Vector3(0, 0.5, 0), Vector3(high.size.x, 0.5, high.size.z)))
+		return out
+	match start:
 		LADDER:
 			out.append(edge_box(DIRS[way], LADDER_THICKNESS))
 		TerrainGenerator.VINES, TerrainGenerator.FLOWERING_VINES:
@@ -411,7 +443,9 @@ static func build() -> VoxelBlockyLibrary:
 	library.add_model(air)
 	for id: int in COLORS:
 		var model: VoxelBlockyModel
-		if id in PLANTS:
+		if id == TerrainGenerator.WATER_LILY:
+			model = lily_model(cutout)
+		elif id in PLANTS:
 			model = plant_model(tiles_for(id)[0], glow if id in GLOWING else cutout)
 		elif SMALL.has(id):
 			model = small_model(SMALL[id], tiles_for(id), glow if id in GLOWING_SMALL else opaque)
@@ -478,6 +512,15 @@ static func plant_model(tile: int, mat: Material) -> VoxelBlockyModelMesh:
 	return m
 
 
+## S5-6: a water lily: a flat picture lying on the water below, seen from above and underneath. Swimmers
+## pass through it; the thin box is only for aiming at it.
+static func lily_model(mat: Material) -> VoxelBlockyModelMesh:
+	var m := plant_model(BlockTextures.Tile.WATER_LILY, mat)
+	m.mesh = boxes_mesh([AABB(Vector3(0.0, 0.03, 0.0), Vector3(1.0, 0.0, 1.0))], tiles_for(TerrainGenerator.WATER_LILY), true)
+	m.collision_aabbs = [AABB(Vector3(0.1, 0.0, 0.1), Vector3(0.8, 0.1, 0.8))]
+	return m
+
+
 ## S4-2: a block made of several boxes (boxes(id)), textures cropped to each box (not squashed).
 ## Ladders are see-through between the rungs; a torch glows and can be walked through.
 static func shaped_model(id: int, opaque: Material, cutout: Material, glow: Material) -> VoxelBlockyModelMesh:
@@ -497,7 +540,8 @@ static func shaped_model(id: int, opaque: Material, cutout: Material, glow: Mate
 
 ## The faces of every box in `parts`, each face showing the part of its atlas row (by `tiles`,
 ## SIDE_*) that the box covers, so a half-height slab shows half a texture, not a squashed one.
-static func boxes_mesh(parts: Array[AABB], tiles: Array[int]) -> ArrayMesh:
+## `flat`: only the top faces (a picture lying down).
+static func boxes_mesh(parts: Array[AABB], tiles: Array[int], flat: bool = false) -> ArrayMesh:
 	var size := BlockTextures.atlas_size()
 	var u1 := 1.0 / size.x
 	var verts := PackedVector3Array()
@@ -509,6 +553,8 @@ static func boxes_mesh(parts: Array[AABB], tiles: Array[int]) -> ArrayMesh:
 		for f: Array in _faces(box):
 			var row: int = tiles[int(f[0])]
 			var n: Vector3 = f[1]
+			if flat and n != Vector3.UP:
+				continue
 			var start := verts.size()
 			for corner: Vector3 in f[2]:
 				verts.append(corner)
@@ -782,8 +828,18 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.REEDS)
 		TerrainGenerator.BUSH:
 			return all.call(BlockTextures.Tile.BUSH)
+		TerrainGenerator.BERRY_BUSH:
+			return all.call(BlockTextures.Tile.BERRY_BUSH)
+		TerrainGenerator.RIPE_BERRY_BUSH:
+			return all.call(BlockTextures.Tile.RIPE_BERRY_BUSH)
+		TerrainGenerator.WATER_LILY:
+			return all.call(BlockTextures.Tile.WATER_LILY)
 		TerrainGenerator.SEA_GLASS:
 			return all.call(BlockTextures.Tile.SEA_GLASS)
+	if SLABS.has(id):
+		return tiles_for(int(SLABS[id]))
+	if STAIRS.has(run_start(id)):
+		return tiles_for(int(STAIRS[run_start(id)]))
 	if is_vine(id):
 		return all.call(BlockTextures.Tile.VINES if run_start(id) == TerrainGenerator.VINES else BlockTextures.Tile.FLOWERING_VINES)
 	if run_start(id) == TerrainGenerator.FALLEN_LOG:  # as driftwood, with mossy bark
@@ -811,10 +867,8 @@ static func tiles_for(id: int) -> Array[int]:
 		return all.call(BlockTextures.Tile.WATERFALL)
 	# S4-2 building blocks (every way they face looks the same, so go by the run's first id).
 	match run_start(id):
-		PLANK_SLAB, PLANK_STAIRS, FENCE, GATE, GATE_OPEN:
+		FENCE, GATE, GATE_OPEN:
 			return all.call(BlockTextures.Tile.PLANKS)
-		STONE_SLAB, STONE_STAIRS:
-			return all.call(BlockTextures.Tile.STONE_BRICKS)
 		LADDER:
 			return all.call(BlockTextures.Tile.LADDER)
 		TORCH:

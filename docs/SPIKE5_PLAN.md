@@ -43,7 +43,7 @@ Where Haven stands against `docs/GAME_DESIGN.md` after Spikes 1-4. **Built** = t
 | Clay, crystals, lightstone | Partly | Skystone exists but has no use yet. |
 | Crafting stations, tools, building blocks | Built | Workbench, kiln, everyday tools, stairs to doors. |
 | Furniture, decor, simple machines, math study items | Partly / Not yet | Beds, lanterns, chests; nothing more yet. |
-| Jeep, small plane | Not yet | An open question below: the end of this spike, or Spike 6. |
+| Jeep, small plane | Not yet | The jeep comes right after S5-7 (S5-14); the plane is for Spike 6. |
 | Pets that never die, bonding, dogs, cats, fantasy creatures | Built | Five species, trust, taming, the fuzz test. |
 | Birds, pets that sense discoveries, cat-clan flavour | Not yet | Birds as wildlife this spike (S5-9). |
 | NPC routines, memory, hybrid AI dialogue | Built | Three NPCs with daily routes. |
@@ -195,6 +195,16 @@ values written once.
 **Done when:** each can be gathered, placed and crafted where listed; vines can be climbed; berries
 regrow; terrain v6 is live for new worlds; golden values are updated and old worlds unchanged.
 
+**Built:** `PlantGrower` (host) spreads grass and moss, grows hung vines to 10 long and ripens berries
+(4 to 8 minutes); it only touches places near an edit, so untouched land stays exactly its seed. Its waits
+start again after Continue. Berries are picked with E or a right click (`req_toggle`), 2 to 4 at a time;
+4 berries and a leafy bush make a new berry bush. Lilies lie on ponds and lake shallows and are laid by looking
+at water. Terrain v6 is `TerrainGenerator.VERSION`, protocol 34; v3 to v5 worlds keep their land.
+**Speed (Highlands, seed 12345, Medium, 1152 x 648, before the lilies and berries went in):** most of the cost
+was 31 creatures doing full physics while resting; at rest they now check their footing four times a second.
+v5 land 62-79 fps to 126-137, v6 land 71-78 to 98-113. Remembering trees and heights settles the view in 7.6 s
+(v5) and 12.2 s (v6), from 19.4 s and 22.2 s.
+
 ### S5-7: Creatures that move like creatures
 Every species gets a better body and real movement, still built in code from `data/pets/*.json`:
 - **Shapes:** more parts and rounder proportions (a head that is not a cube, paws, a snout or beak,
@@ -209,6 +219,13 @@ they do.
 **Done when:** all five species have the new shapes and movements on host and guest; the frame
 budget holds with every pet in view; tests cover building each body from its data and the animation
 choices for each state.
+
+### S5-14: The jeep (moved up by the family: comes right after S5-7)
+Found broken in a remote ruin (a Ruinwood plaza or a sea cave mouth): repaired with gathered parts,
+then driven on the old road and open ground, with room for a second player and a pet. Shared in
+multiplayer: the host owns its position. Never harms anyone (it stops for players and pets).
+**Done when:** the jeep can be found, repaired, driven and shared; it is saved where it was left;
+tests cover repair, seats and saving.
 
 ### S5-8: New creatures for the new biomes
 Original designs, defined in `data/pets/` like the others, each with its own way of being tamed:
@@ -276,14 +293,6 @@ Small things left from Spike 4: a pet near a gloomwisp hides behind its person; 
 the dark mist made a little darker if the family wants it.
 **Done when:** each is done or deliberately dropped, with tests where it changes behaviour.
 
-### S5-14: The jeep (if chosen for this spike)
-Found broken in a remote ruin (a Ruinwood plaza or a sea cave mouth): repaired with gathered parts,
-then driven on the old road and open ground, with room for a second player and a pet. Shared in
-multiplayer: the host owns its position. Never harms anyone (it stops for players and pets).
-**Done when:** the jeep can be found, repaired, driven and shared; it is saved where it was left;
-tests cover repair, seats and saving. *(Moves to Spike 6 if the family prefers a look-and-life
-spike.)*
-
 ### S5-15: The progress booklet (proposed, asked for 2026-12-21)
 A booklet each player can open, that fills in as they play: places found, creatures befriended, blocks
 and things made, memory stones answered, and a page of small achievements. Entries not found yet show
@@ -311,7 +320,7 @@ always be solved; progress is saved and shared in co-op; tests cover each.
 - **Look:** decided 2026-12-21: **cleaner** (S5-0).
 - **Texture size:** stay at 32 pixels a tile, or try 64 on High only? 64 looks finer but costs memory
   on the target laptop.
-- **The jeep:** at the end of this spike (S5-14), or the start of Spike 6 with the plane?
+- **The jeep:** decided 2026-12-21: in this spike, right after S5-7 (S5-14).
 - **Weather:** in this spike (S5-10, optional), or later?
 - **Caves:** only sea caves this spike, or the first underground caves everywhere?
 - **Villages:** how many (one every few regions?), and should villagers trade later?

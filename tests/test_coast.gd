@@ -202,6 +202,8 @@ func test_the_coasts_blocks_are_items_with_models() -> void:
 
 
 func test_older_worlds_have_no_coast() -> void:
+	T.use_version(5)
 	for x in range(-600, 600, 37):
 		assert_false(T.block_at(12345, x, SEA, 350) in [T.SURF, T.SEA_STONE])
 	assert_eq(Coast.caves_near(12345, Vector2.ZERO, 900.0), [])
+	T.use_version(T.VERSION)

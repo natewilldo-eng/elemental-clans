@@ -62,6 +62,7 @@ func _initialize() -> void:
 			var inst = script.new()
 			inst.host = root
 			watch.mark()
+			TerrainGenerator.use_version(TerrainGenerator.VERSION)  # whatever the test before left it at
 			await inst.call(n)
 			# A runtime error aborts the test method but not this loop: look for it in the log.
 			var errors: Array[String] = watch.errors_since_mark()

@@ -145,12 +145,14 @@ func bed_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 
 
 ## The door or gate the camera points at within DOOR_REACH, as a spot {type "door", key, cell, gate,
-## open}, or {}.
+## open}; or a bush with ripe berries (S5-6), {type "berries", key, cell}; or {}.
 func door_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 	var hit := _voxel_tool.raycast(eye, forward, DOOR_REACH)
 	if hit == null:
 		return {}
 	var id := building.block_at(hit.position)
+	if id == TerrainGenerator.RIPE_BERRY_BUSH:
+		return {"type": "berries", "key": "berries", "cell": hit.position}
 	if BlockLibrary.toggled(id) < 0:
 		return {}
 	return {"type": "door", "key": "door", "cell": hit.position, "gate": BlockLibrary.is_gate(id),
@@ -170,6 +172,8 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 	if spot.type == "door":
 		var what := "gate" if spot.get("gate", false) else "door"
 		return Strings.t("ui.interact.%s_%s" % ["close" if spot.get("open", false) else "open", what])
+	if spot.type == "berries":
+		return Strings.t("ui.interact.berries")
 	if spot.type == "npc":
 		return Strings.t("ui.interact.talk", {"name": str(spot.get("name", ""))})
 	if spot.type == "memory_stone":
@@ -237,7 +241,7 @@ func interact(spot: Dictionary) -> void:
 		_memory.open_stone(spot.key)
 	elif spot.type == "bed":
 		use_bed(spot.cell)
-	elif spot.type == "door":
+	elif spot.type == "door" or spot.type == "berries":
 		building.request_toggle(spot.cell, _camera.global_position)
 	elif spot.type == "note" or spot.type == "inscription":
 		_note_title.text = Strings.t(str(spot.marker.get("title", "")))

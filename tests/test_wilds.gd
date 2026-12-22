@@ -36,7 +36,7 @@ func test_ponds_lie_level_in_the_meadow() -> void:
 				var c: Vector2i = p.center
 				assert_true(Vector2(c).length() > Wilds.SPAWN_CLEAR, "seed %d: a pond by spawn" % s)
 				assert_eq(T.block_at(s, c.x, p.water, c.y), T.WATER, "seed %d: water in the pond at %s" % [s, c])
-				assert_eq(T.block_at(s, c.x, int(p.water) + 1, c.y), T.AIR, "open above")
+				assert_true(T.block_at(s, c.x, int(p.water) + 1, c.y) in [T.AIR, T.WATER_LILY], "open above, or a lily")
 				for z in range(c.y - 9, c.y + 10):
 					for x in range(c.x - 9, c.x + 10):
 						if Wilds.pond_at(s, x, z).is_empty():
@@ -87,7 +87,7 @@ func test_the_ground_is_never_bare_for_long() -> void:
 						if not BlockLibrary.can_grow(plant, under):
 							assert_true(false, "seed %d: plant %d cannot grow on %d at %d, %d" % [s, plant, under, x, z])
 			assert_true(int(seen.get(T.TALL_GRASS, 0)) > 300 and int(seen.get(T.TALL_GRASS, 0)) < 5000, "seed %d: tall grass %s" % [s, seen])
-			assert_true(int(seen.get(T.BUSH, 0)) >= 10, "seed %d: bushes %s" % [s, seen]))
+			assert_true(int(seen.get(T.BUSH, 0)) >= 6 and int(seen.get(T.RIPE_BERRY_BUSH, 0)) >= 3, "seed %d: bushes %s" % [s, seen]))
 
 
 func test_reeds_stand_beside_water() -> void:
@@ -211,6 +211,8 @@ func test_the_new_blocks_are_items_with_models() -> void:
 
 
 func test_older_worlds_have_none_of_it() -> void:
+	T.use_version(5)
 	assert_eq(Wilds.pond_at(12345, 60, 60), {})
 	assert_false(Wilds.occupied(12345, 60, 60))
 	assert_eq(SkyIslands.near(12345, Vector2.ZERO, 900.0), [])
+	T.use_version(T.VERSION)

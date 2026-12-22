@@ -36,7 +36,8 @@ func test_every_recipe_output_is_reachable() -> void:
 	# Raw materials: what the terrain grows or holds (wildflowers grow in the meadow; birch, pine,
 	# moss and the elderwood of the Ancient Grove come with terrain v4).
 	var obtainable := {"log": true, "stone": true, "sand": true, "leaves": true, "dirt": true, "wildflower": true,
-		"birch_log": true, "pine_log": true, "elder_log": true, "moss": true, "fern": true, "glowcap": true, "driftwood": true, "fallen_log": true}
+		"birch_log": true, "pine_log": true, "elder_log": true, "moss": true, "fern": true, "glowcap": true, "driftwood": true, "fallen_log": true,
+		"sea_stone": true, "city_stone": true, "vines": true, "bush": true, "berries": true}
 	var changed := true
 	while changed:
 		changed = false

@@ -7,7 +7,8 @@ extends "res://tests/base_test.gd"
 ## which is itself something you want to find out immediately.)
 const SAMPLE_POINTS := [[0, 0], [100, -50], [-300, 421], [17, 17], [5000, 5000]]
 ## version -> {"heights": {seed: heights at SAMPLE_POINTS}, "blocks": {seed: _fingerprint(seed)}}, and
-## from version 4 "grove_blocks": {seed: _fingerprint(seed) around the first grove}.
+## from version 4 "grove_blocks": {seed: _fingerprint(seed) around the first grove}, from version 6 "places":
+## {_place() id: _fingerprint(12345) there}.
 const GOLDEN := {
 	3: {
 		"heights": {12345: [28, 24, 27, 31, 28], 777: [28, 26, 31, 27, 30]},
@@ -21,15 +22,23 @@ const GOLDEN := {
 		"grove_blocks": {12345: "cc5a09563aa44644e07f5b7c22f7c2ed0ecdcb3e1930e8edd097a267c21dc515",
 			777: "6cbc9a8a92ce56fc5c0b72a0f122e4c9af1d72e325186f2c60e4773a0d3f3e6c"},
 	},
-	# Version 5 is being built over Spike 4 (S4-4 to S4-11) and is not released yet: until then these
-	# values may change with each ticket (S4-5: lakes, rivers and shores; S4-7: the Highlands; S4-8: waterfalls; S4-9: paths). They become
-	# fixed, like the others, when v5 is released.
 	5: {
 		"heights": {12345: [28, 24, 27, 31, 28], 777: [28, 26, 31, 27, 16]},
 		"blocks": {12345: "38577c658c7f471ce944551482fd8e155473cf5805f27777cf38cce3cb4fde74",
 			777: "c84201716ac5241f26af2452d30e14de266da365768f1b2085f3035586e65bc2"},
 		"grove_blocks": {12345: "664d1a78cda1f09f31f20d48ffad19bad5276e47f20311d2d913f45540cc4cf0",
 			777: "e3e4a2a36b97091a8226ed197d206a9da5209246f8a6daf80fff6ed0d2631859"},
+	},
+	6: {
+		"heights": {12345: [28, 24, 17, 31, 28], 777: [28, 26, 10, 27, 16]},
+		"blocks": {12345: "2b86223f885c224c4b204b047ae8a7b6506cea504bbb296cd9e5b355ec4b4018",
+			777: "6bbcd0f84e5df3254a18b5a76999622ed454980594d68097f0dd4ef01c0e14b1"},
+		"grove_blocks": {12345: "a68da226ae258404544946da46338ba5f41ab05468efd56d20b85fee7140d610",
+			777: "4494330432ce5f054a01f8445063701b34fe7cfe97cb3a5a6b647240b40b41e8"},
+		"places": {"ruinwood": "d8739e2b1d357d90809a87b5dcd52711187e2de9c4933c3a1f28fb07335de694",
+			"highlands": "9662c487d4ad8d0b85b062ff44f8163d4a03118e3bdfd4105407a34fff2ea0e9",
+			"shore": "4914991abdc73e63fad9e49042df38701f46c78f69673e5557396a52355fef8d",
+			"island": "860cbd000a66f71d3c6cece7ab4cb7352811827615c1957a7d3355125478b66c"},
 	},
 }
 
@@ -50,7 +59,23 @@ func test_golden_heights_and_blocks_for_every_version() -> void:
 		for world_seed: int in GOLDEN[v].get("grove_blocks", {}):
 			var c := Vector2i(TerrainGenerator.first_grove_center(world_seed).round())
 			assert_eq(_fingerprint(world_seed, c), GOLDEN[v].grove_blocks[world_seed], "v%d grove blocks, seed %d" % [v, world_seed])
+		for place: String in GOLDEN[v].get("places", {}):
+			assert_eq(_fingerprint(12345, _place(place)), GOLDEN[v].places[place], "v%d blocks, seed 12345 at the first %s" % [v, place])
 	TerrainGenerator.version = before
+
+
+## The middle of a place every version 6 world has, for seed 12345.
+func _place(id: String) -> Vector2i:
+	match id:
+		"ruinwood":
+			return Vector2i(TerrainGenerator.first_ruinwood_center(12345).round())
+		"highlands":
+			return Vector2i(TerrainGenerator.first_highlands_center(12345).round())
+		"shore":
+			var sea := TerrainGenerator.first_sea_center(12345)
+			return Vector2i((sea - sea.normalized() * TerrainGenerator.FIRST_SEA_RADIUS).round())
+	var island := SkyIslands.first(12345)
+	return Vector2i(island.center)
 
 
 ## A hash of the blocks in a wide sample of columns around the spawn (trees, flowers and the tower
@@ -95,6 +120,8 @@ func test_same_seed_same_world_different_seed_different_world() -> void:
 func test_column_structure() -> void:
 	for p in SAMPLE_POINTS:
 		var h := TerrainGenerator.height_at(12345, p[0], p[1])
+		if h <= TerrainGenerator.SEA_LEVEL:
+			continue  # v6: under the sea (test_coast.gd)
 		var above := TerrainGenerator.block_at(12345, p[0], h + 1, p[1])
 		assert_true(above == TerrainGenerator.AIR or above in BlockLibrary.PLANTS or above in TREE_PARTS,
 			"only air, a plant or a tree on the ground")
@@ -213,7 +240,7 @@ func test_players_start_in_a_clearing() -> void:
 			var col := TerrainGenerator.column_at(12345, x, z)
 			for y in range(int(col.h) + 1, int(col.h) + 10):
 				var b := TerrainGenerator.block_in_column(col, x, y, z)
-				assert_true(b == TerrainGenerator.AIR or b == TerrainGenerator.FLOWER, "no tree at %d,%d,%d" % [x, y, z])
+				assert_true(b == TerrainGenerator.AIR or b in BlockLibrary.PLANTS, "no tree at %d,%d,%d" % [x, y, z])
 
 
 func test_flowers_grow_only_on_grass() -> void:
@@ -293,8 +320,8 @@ func test_v4_trees_come_in_kinds_and_heights_and_stay_in_their_square() -> void:
 				assert_eq(TerrainGenerator.block_at(12345, t.x, y, t.z), parts[0], "%s trunk" % t.kind)
 			assert_eq(TerrainGenerator.block_at(12345, t.x, t.base + t.height, t.z), parts[1], "%s crown on top" % t.kind)
 			if t.kind == "elder":
-				assert_true(TerrainGenerator.is_grove(12345, t.x, t.z) or TerrainGenerator.grove_weight(12345, t.x, t.z) > 0.3,
-					"young elderwood grows in the grove")
+				assert_true(TerrainGenerator.is_grove(12345, t.x, t.z) or TerrainGenerator.grove_weight(12345, t.x, t.z) > 0.3 \
+					or TerrainGenerator.ruinwood_weight(12345, t.x, t.z) > 0.3, "young elderwood grows in the grove and Ruinwood")
 			if t.kind == "pine":
 				assert_true(TerrainGenerator.height_at(12345, t.x, t.z) >= TerrainGenerator.BASE_HEIGHT + TerrainGenerator.PINE_HILL,
 					"pines on the hills")
@@ -311,7 +338,8 @@ func test_giant_elderwoods_stand_in_the_grove_on_two_by_two_trunks() -> void:
 			if g.is_empty():
 				continue
 			found += 1
-			assert_true(TerrainGenerator.is_grove(12345, g.x, g.z), "giants grow only in the grove")
+			assert_true(TerrainGenerator.is_grove(12345, g.x, g.z) or TerrainGenerator.ruinwood_weight(12345, g.x, g.z) > 0.5,
+				"giants grow only in the grove and Ruinwood")
 			assert_true(g.height >= 9 and g.height <= 13)
 			for dx in 2:
 				for dz in 2:

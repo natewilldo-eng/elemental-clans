@@ -29,6 +29,10 @@ const LOCAL_PLAYER_ID := 1
 ## Player id recorded on edits the world makes itself (sapling growth).
 const WORLD_ID := 0
 
+## S5-6: how many berries a ripe bush gives.
+const BERRIES_MIN := 2
+const BERRIES_MAX := 4
+
 var registry: ItemRegistry
 ## The local player's inventory (host: peer 1). Null on clients: the host keeps theirs.
 var inventory: Inventory
@@ -103,7 +107,7 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 		if place_item == "" or inv.count(place_item) < 1:
 			return {"ok": false, "error": "no_item"}
 	if block_id in BlockLibrary.PLANTS and not BlockLibrary.can_grow(block_id, block_at(pos + Vector3i.DOWN)):
-		return {"ok": false, "error": "needs_soil"}
+		return {"ok": false, "error": "needs_water" if block_id == TerrainGenerator.WATER_LILY else "needs_soil"}
 	# S4-2: stairs, ladders, doors, fences and gates face the way the player looks.
 	var facing := bed_direction(player_pos, pos)
 	if block_id != TerrainGenerator.AIR:
@@ -191,7 +195,7 @@ static func is_solid(id: int) -> bool:
 	if BlockLibrary.walk_through(id):
 		return false
 	var start := BlockLibrary.run_start(id)
-	if start in [BlockLibrary.PLANK_STAIRS, BlockLibrary.STONE_STAIRS] or id in [BlockLibrary.PLANK_SLAB, BlockLibrary.STONE_SLAB]:
+	if BlockLibrary.STAIRS.has(start) or BlockLibrary.SLABS.has(id):
 		return true
 	return BlockLibrary.boxes(id).is_empty()
 
@@ -241,7 +245,10 @@ func request_toggle(cell: Vector3i, eye: Variant = null) -> Dictionary:
 
 ## HOST. Opens or shuts the door (both halves) or gate at `cell` for `player_id` (eye at `eye`; null
 ## skips the reach check). Nothing is paid or given. Emits edit_applied for each half.
+## S5-6: on a bush with ripe berries, picks them instead (host_pick).
 func host_toggle(player_id: int, cell: Vector3i, eye: Variant) -> Dictionary:
+	if block_at(cell) == TerrainGenerator.RIPE_BERRY_BUSH:
+		return host_pick(player_id, cell, eye)
 	var flip := BlockLibrary.toggled(block_at(cell))
 	if flip < 0:
 		return {"ok": false, "error": "not_a_door"}
@@ -255,6 +262,26 @@ func host_toggle(player_id: int, cell: Vector3i, eye: Variant) -> Dictionary:
 		if other.ok:
 			apply_delta(other.delta)
 	return result
+
+
+## HOST. S5-6: `player_id` picks the berries at `cell`: they go in their pack and the bush stays, to
+## ripen again (PlantGrower). Refused if there is no room for them.
+func host_pick(player_id: int, cell: Vector3i, eye: Variant) -> Dictionary:
+	var inv: Inventory = inventories.get(player_id)
+	if inv == null:
+		return {"ok": false, "error": "no_inventory"}
+	if not inv.can_add("berries", BERRIES_MAX):
+		return {"ok": false, "error": "no_space"}
+	var result := edit_log.request_edit(player_id, cell, TerrainGenerator.BERRY_BUSH, eye)
+	if result.ok:
+		inv.add("berries", _berries_at(cell, int(result.delta.seq)))
+		apply_delta(result.delta)
+	return result
+
+
+## How many berries a ripe bush gives this time.
+static func _berries_at(cell: Vector3i, seq: int) -> int:
+	return BERRIES_MIN + int(TerrainGenerator.roll(seq, cell.x, cell.y * 7919 + cell.z) * (BERRIES_MAX - BERRIES_MIN + 1))
 
 
 ## Which way a bed placed at `pos` by a player whose eye is at `eye` points (towards its head): the
@@ -318,6 +345,8 @@ func _give_drops(inv: Inventory, old_id: int, pos: Vector3i, seq: int) -> void:
 	if drop == "":
 		return
 	inv.add(drop, 1)
+	if old_id == TerrainGenerator.RIPE_BERRY_BUSH:
+		inv.add("berries", _berries_at(pos, seq))
 	var bonus := registry.bonus_drop(drop)
 	if not bonus.is_empty() and TerrainGenerator.roll(seq, pos.x, pos.y * 7919 + pos.z) < float(bonus.chance):
 		inv.add(str(bonus.item), 1)
