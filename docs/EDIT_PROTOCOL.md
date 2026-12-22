@@ -29,10 +29,9 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | owner -> all | `landing_effect` | strength (0-1) | Player node RPC (unreliable): dust and a thud where a player made a soft landing. Cosmetic only. |
 | C -> H | `req_craft` | recipe_id | CraftSync: the host crafts from its copy of that player's inventory (data/recipes.json). Workbench recipes need a workbench block within 4 blocks of where the host sees the player. At most 10 per second. The changed inventory follows as `inventory_sync`. |
 | H -> C | `craft_result` | recipe_id, error | "" when the craft worked, else a Crafter error code (missing_items, missing_station, no_space, ...). Only to the player who asked. |
-| C -> H | `req_open_chest` | key | StructureSync: a structure chest ("watchtower/chest"). The host checks it is still full, the player stands within 5.5 blocks of it and has room for all of it, then adds the loot to that player's inventory. |
-| H -> C | `chest_result` | key, error, items | "" and the loot when it opened, else opened / too_far / no_space / unknown. Only to the player who asked. |
-| H -> all | `chest_opened` | key | The chest is empty now (once per world, saved). |
-| H -> C | `chest_state` | keys | Every emptied chest, sent when a player joins. |
+| C -> H | `req_open_chest` | key | StructureSync: a structure chest ("watchtower/chest"). The host checks this player has not had it yet, the player stands within 5.5 blocks of it and has room for all of it, then adds the loot to that player's inventory. |
+| H -> C | `chest_result` | key, error, items, first | "" and the loot when it opened (`first`: the name of whoever found it before them, or ""), else opened / too_far / no_space / unknown. Only to the player who asked. |
+| H -> C | `chest_state` | keys | The chests this player has emptied, sent when they join. Every player gets every chest once (S5-30, protocol 44; saved by player ID). |
 | H -> C | `pet_poses` | [[id, pos, yaw, pose, speed], ...] | PetSync, 10 times a second (unreliable), only the pets within 64 blocks of that player. pose: walk, idle, sit, lie or away (lost: not drawn). The host moves every pet; clients only draw them (protocol 13). |
 | H -> C | `pet_state` | id, species, name, state, sitting, owner, wild, coat | When a pet appears or changes, and every pet to a player who joins (with a pose). A new id makes the pet appear on the client, drawn as its species (data/pets). owner: the name of the player whose cat it is, or "". The host matches the owner by player ID and sends their current name. |
 | H -> C | `pet_removed` | id | A wild creature faded out: nobody is within 112 blocks of its home. Only wild creatures are ever removed (protocol 14). |

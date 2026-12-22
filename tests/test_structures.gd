@@ -184,18 +184,19 @@ func _host(guest_at: Vector3) -> Dictionary:
 	host.add_child(s)
 	s.setup(SEED, c, 1)
 	var mm := host.get_node("/root/MultiplayerManager")
-	mm.players[2] = {"name": "Guest"}
+	mm.players[2] = {"name": "Guest", "id": "guest-player-0002"}
 	return {"c": c, "s": s, "body": body, "mm": mm}
 
 
 func _free_host(h: Dictionary) -> void:
 	h.mm.players.erase(2)
+	h.mm.players.erase(3)
 	h.s.free()
 	h.body.free()
 	h.c.free()
 
 
-func test_chest_gives_its_loot_once() -> void:
+func test_every_player_gets_the_whole_chest_once() -> void:
 	TerrainGenerator.use_version(5)
 	var p := _tower()
 	var chest := Vector3(p.to_world(Vector3i(4, 13, 4)))
@@ -216,10 +217,38 @@ func test_chest_gives_its_loot_once() -> void:
 	assert_true(r.ok, str(r))
 	assert_eq(r.items, {"sapling": 4, "stone_bricks": 16, "glass": 8})
 	assert_eq(h.c.inventories[2].count("stone_bricks"), 16)
-	assert_eq(sent, [[2, &"chest_opened", ["watchtower/chest"]]], "every client sees it open")
-	assert_eq(s.handle_open(2, "watchtower/chest").error, "opened", "only once per world")
+	assert_eq(r.first, "", "they found it first")
+	assert_eq(sent, [], "for everyone else it is still closed")
+	assert_true(s.opened.is_empty(), "for the host too")
+	assert_eq(s.handle_open(2, "watchtower/chest").error, "opened", "once each")
 	assert_eq(h.c.inventories[2].count("stone_bricks"), 16)
-	assert_eq(s.opened_keys(), ["watchtower/chest"])
+	# Somebody else gets all of it too, and hears who was first.
+	h.mm.players[3] = {"name": "Late", "id": "guest-player-0003"}
+	h.c.inventories[3] = Inventory.new(h.c.registry)
+	s.player_for = func(_id: int) -> Node3D: return h.body
+	var second := s.handle_open(3, "watchtower/chest")
+	assert_true(second.ok)
+	assert_eq(second.items, r.items)
+	assert_eq(second.first, "Guest")
+	assert_eq(h.c.inventories[3].count("stone_bricks"), 16)
+	# Saved by player ID: back as another peer, it is still theirs, and nobody can have it twice.
+	var saved: Variant = JSON.parse_string(JSON.stringify(s.to_save()))
+	s.load_saved(saved)
+	h.mm.players[3].id = "guest-player-0002"
+	assert_eq(s.handle_open(3, "watchtower/chest").error, "opened")
+	assert_eq(s.keys_of("guest-player-0002"), ["watchtower/chest"])
+	assert_eq(s.keys_of("guest-player-0009"), [], "someone new finds it full")
+	# The host's own.
+	var told: Array = []
+	s.chest_finished.connect(func(k: String, e: String, _i: Dictionary, f: String) -> void: told.append([k, e, f]))
+	s.request_open("watchtower/chest")
+	assert_eq(told, [["watchtower/chest", "", "Guest"]])
+	assert_eq(s.opened_keys(), ["watchtower/chest"], "open for the host now")
+	# Nonsense in a save is skipped.
+	s.load_saved({"watchtower/chest": 5, "nonsense": {"by": ["guest-player-0002"]}, 7: {}, "library/chest": {"by": [3, "x"]}})
+	assert_eq(s.to_save(), {})
+	s.load_saved([1])
+	assert_eq(s.to_save(), {})
 	_free_host(h)
 
 
@@ -230,7 +259,7 @@ func test_full_pack_leaves_the_chest_closed() -> void:
 	for i in inv.slot_count():
 		inv.add("dirt", 64)
 	assert_eq(h.s.handle_open(2, "watchtower/chest").error, "no_space")
-	assert_true(h.s.opened.is_empty(), "still full for later")
+	assert_true(h.s.finders.is_empty(), "still full for later")
 	_free_host(h)
 
 
@@ -246,17 +275,18 @@ func test_joining_players_and_saves_see_emptied_chests() -> void:
 	assert_eq(s.opened_keys(), ["watchtower/chest"], "unknown keys ignored")
 	s.free()
 	c.free()
-	# Saves: the envelope carries them; v2 saves migrate to none opened.
-	var env := WorldSaver.make_envelope(WorldEditLog.new(SEED), null, ["watchtower/chest"])
+	# Saves: the envelope carries them; older saves did not say who, so everyone may open them once.
+	var had := {"watchtower/chest": {"first": "Guest", "by": ["guest-player-0002"]}}
+	var env := WorldSaver.make_envelope(WorldEditLog.new(SEED), null, had)
 	assert_eq(env.format_version, WorldSave.FORMAT_VERSION)
-	assert_eq(WorldSaver.opened_chests_from(env), ["watchtower/chest"])
-	var old := {"format_version": 2, "terrain_version": 3, "world": {}, "pets": []}
+	assert_eq(WorldSaver.treasure_from(env), had)
+	var old := {"format_version": 16, "terrain_version": 3, "world": {}, "pets": [], "structures": {"opened_chests": ["watchtower/chest"]}}
 	var m := WorldSave.migrate(old)
 	assert_true(m.ok)
 	assert_eq(m.envelope.format_version, WorldSave.FORMAT_VERSION)
-	assert_eq(WorldSaver.opened_chests_from(m.envelope), [])
-	assert_eq(WorldSaver.opened_chests_from({"structures": {"opened_chests": [1, "a"]}}), ["a"])
-	assert_eq(WorldSaver.opened_chests_from({"structures": 7}), [])
+	assert_eq(WorldSaver.treasure_from(m.envelope), {})
+	assert_eq(WorldSaver.treasure_from({"structures": {"treasure": [1, "a"]}}), {})
+	assert_eq(WorldSaver.treasure_from({"structures": 7}), {})
 
 
 func test_spot_in_view_needs_a_clear_look() -> void:

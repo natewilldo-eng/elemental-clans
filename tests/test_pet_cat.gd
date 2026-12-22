@@ -204,6 +204,18 @@ func _free_host_pet(h: Dictionary) -> void:
 	h.c.free()
 
 
+func test_villagers_are_told_only_of_a_players_own_pet() -> void:
+	var h := _host_pet(HOME)
+	var s: PetSync = h.s
+	h.mm.players[3] = {"name": "Other", "id": "other-player-0003"}
+	assert_eq(s.told_of(2), {}, "nobody's cat yet")
+	var cat: PetSync.Pet = s.pets.values()[0]
+	cat.owner_id = GUEST_ID
+	assert_eq(s.told_of(2).get("name"), cat.pet_name)
+	assert_eq(s.told_of(3), {}, "not theirs")
+	_free_host_pet(h)
+
+
 func test_host_checks_who_may_touch_the_cat() -> void:
 	var h := _host_pet(Vector3(30, 30, 0))
 	var s: PetSync = h.s
@@ -244,7 +256,7 @@ func test_cat_survives_save_and_continue() -> void:
 	s.brain.sitting = true
 	s.brain.machine.apply_damage(3.0)
 	s.cat.global_position = Vector3(7, 31, -2)
-	var env := WorldSaver.make_envelope(h.c.edit_log, null, [], s.to_save())
+	var env := WorldSaver.make_envelope(h.c.edit_log, null, {}, s.to_save())
 	_free_host_pet(h)
 	var loaded := WorldSave.migrate(JSON.parse_string(JSON.stringify(env)))
 	var pet := WorldSaver.pet_from(loaded.envelope, float(env.saved_unix) + 5.0)
@@ -368,7 +380,7 @@ func test_catnip_claims_the_cat() -> void:
 func test_owner_is_saved() -> void:
 	var h := _host_pet(Vector3(0, 30, 0))
 	h.s.owner_name = "Guest"
-	var env := WorldSaver.make_envelope(h.c.edit_log, null, [], h.s.to_save())
+	var env := WorldSaver.make_envelope(h.c.edit_log, null, {}, h.s.to_save())
 	_free_host_pet(h)
 	var pet := WorldSaver.pet_from(WorldSave.migrate(JSON.parse_string(JSON.stringify(env))).envelope, float(env.saved_unix))
 	assert_eq(pet.owner, "Guest")
@@ -465,7 +477,7 @@ func test_spike2_save_goes_to_the_player_with_that_name() -> void:
 func test_owner_id_survives_save_and_continue() -> void:
 	var h := _host_pet(Vector3(0, 30, 0))
 	_claim_as_guest(h)
-	var env := WorldSaver.make_envelope(h.c.edit_log, null, [], h.s.to_save())
+	var env := WorldSaver.make_envelope(h.c.edit_log, null, {}, h.s.to_save())
 	_free_host_pet(h)
 	var pet := WorldSaver.pet_from(WorldSave.migrate(JSON.parse_string(JSON.stringify(env))).envelope, float(env.saved_unix))
 	assert_eq(pet.owner_id, GUEST_ID)
@@ -525,7 +537,7 @@ func test_every_pet_survives_save_and_continue() -> void:
 	s.pet("p7").brain.machine.mark_lost()
 	s.pet("p9").owner_id = GUEST_ID
 	s.pet("p9").owner_name = "Guest"
-	var env := WorldSaver.make_envelope(h.c.edit_log, null, [], s.to_save())
+	var env := WorldSaver.make_envelope(h.c.edit_log, null, {}, s.to_save())
 	_free_host_pet(h)
 	var loaded := WorldSave.migrate(JSON.parse_string(JSON.stringify(env)))
 	var saved := WorldSaver.pets_from(loaded.envelope, float(env.saved_unix) + 1.0)
@@ -615,7 +627,7 @@ func test_fuzz_many_pets_always_recover() -> void:
 	for q: PetSync.Pet in s.pets.values():
 		assert_true(q.brain.state_name() in ["following", "recovering"], "%s recovered (%s)" % [q.id, q.brain.state_name()])
 	assert_eq(WorldSaver.pets_from(WorldSave.migrate(JSON.parse_string(JSON.stringify(
-		WorldSaver.make_envelope(h.c.edit_log, null, [], s.to_save())))).envelope, 0.0).size(), 12)
+		WorldSaver.make_envelope(h.c.edit_log, null, {}, s.to_save())))).envelope, 0.0).size(), 12)
 	_free_host_pet(h)
 
 

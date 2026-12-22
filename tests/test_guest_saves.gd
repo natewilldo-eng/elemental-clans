@@ -73,7 +73,7 @@ func test_guest_inventories_survive_save_and_continue() -> void:
 	_join(s, 2, ID_A).add("lantern", 2)
 	_join(s, 3, ID_B).add("glass", 7)
 	_leave(s, 3)  # left before the save: still kept
-	var env := WorldSaver.make_envelope(s.building.edit_log, null, [], [], {"guest_inventories": s.guest_inventories_to_save()})
+	var env := WorldSaver.make_envelope(s.building.edit_log, null, {}, [], {"guest_inventories": s.guest_inventories_to_save()})
 	_free(s)
 	var r := WorldSave.migrate(JSON.parse_string(JSON.stringify(env)))
 	assert_true(r.ok)
@@ -110,7 +110,7 @@ func test_format_4_saves_migrate() -> void:
 
 
 func test_time_of_day_is_saved() -> void:
-	var env := WorldSaver.make_envelope(WorldEditLog.new(SEED), null, [], [], {"time": {"hour": 19.25}})
+	var env := WorldSaver.make_envelope(WorldEditLog.new(SEED), null, {}, [], {"time": {"hour": 19.25}})
 	var back: Dictionary = JSON.parse_string(JSON.stringify(env))
 	assert_near(WorldSaver.hour_from(back), 19.25, 0.0001)
 	assert_near(WorldSaver.hour_from({"time": {"hour": 25}}), 1.0, 0.0001, "folded into one day")

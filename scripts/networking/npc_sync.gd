@@ -39,7 +39,7 @@ var dialogue: DialogueService
 var is_host := true
 ## HOST: Callable(peer_id) -> Node3D (that player's body, or null).
 var player_for: Callable
-## HOST, optional: Callable() -> Dictionary {name, state} of the cat, for the NPC to mention.
+## HOST, optional: Callable(peer) -> Dictionary {name, state} of that player's own pet ({}: none), for the NPC to mention.
 var pet_info: Callable
 ## Optional Callable(peer_id, method: StringName, args: Array) used instead of RPCs (tests).
 var transport: Callable
@@ -179,7 +179,7 @@ func handle_talk(sender: int, key: Variant) -> Dictionary:
 	var situation := "chat" if now - int(_last_talk.get(talk_key, -GREET_AFTER_MSEC)) < GREET_AFTER_MSEC else "greet"
 	_last_talk[talk_key] = now
 	_busy[sender] = true
-	var r: Dictionary = await dialogue.request_line(residents[key].npc, context_for(situation, str(residents[key].npc.get("location", LOCATION_TEXT))))
+	var r: Dictionary = await dialogue.request_line(residents[key].npc, context_for(sender, situation, str(residents[key].npc.get("location", LOCATION_TEXT))))
 	_busy.erase(sender)
 	last_source = str(r.source)
 	last_fallback_reason = str(r.fallback_reason)
@@ -197,11 +197,12 @@ func handle_talk(sender: int, key: Variant) -> Dictionary:
 	return out
 
 
-## HOST. What an NPC is told (DialogueContext trims it again): where it is, the time, the cat.
-func context_for(situation: String, location: String = LOCATION_TEXT) -> Dictionary:
+## HOST. What an NPC is told (DialogueContext trims it again): where it is, the time, and the pet of
+## the player at `peer`, who it talks to (never somebody else's).
+func context_for(peer: int, situation: String, location: String = LOCATION_TEXT) -> Dictionary:
 	var ctx := {"situation": situation, "location": location, "time_of_day": DayNight.format_hour(hour())}
 	if pet_info.is_valid():
-		var pet: Variant = pet_info.call()
+		var pet: Variant = pet_info.call(peer)
 		if pet is Dictionary and not (pet as Dictionary).is_empty():
 			ctx["pet"] = pet
 	return ctx

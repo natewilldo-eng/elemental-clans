@@ -741,6 +741,19 @@ func pets_of(peer: int) -> Array:
 		return not p.wild and (p.owner_id == pid if pid != "" else (who != "" and p.owner_name == who)))
 
 
+## HOST. What a villager is told of the pets of the player at `peer`: {name, state} of the one nearest them, {} if none.
+func told_of(peer: int) -> Dictionary:
+	var body: Node3D = player_for.call(peer) if player_for.is_valid() else null
+	var best: Pet = null
+	var best_d := INF
+	for p: Pet in pets_of(peer):
+		var d := p.body.global_position.distance_to(body.global_position) if body != null and p.body != null else 0.0
+		if d < best_d:
+			best = p
+			best_d = d
+	return {"name": best.pet_name, "state": best.state} if best != null else {}
+
+
 ## HOST. Whether the player at `peer` may take on another pet (fewer than MAX_OWNED).
 func has_room(peer: int) -> bool:
 	return owned_count(peer) < MAX_OWNED

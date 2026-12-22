@@ -51,7 +51,9 @@ extends Node
 ## 42: players sync `held_still` (on a break); jeep_stands.
 ## 43: chests (S5-27: blocks 133-136; req_storage_open, req_storage_move, req_storage_send, req_storage_close,
 ## storage_now, storage_shut).
-const PROTOCOL_VERSION := 43
+## 44: every player gets every treasure chest once (S5-30: chest_result says who found it first; chest_state is this
+## player's own; chest_opened is gone).
+const PROTOCOL_VERSION := 44
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.

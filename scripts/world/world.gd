@@ -147,8 +147,7 @@ func _ready() -> void:
 	npc_sync = NpcSync.new()
 	npc_sync.name = "NpcSync"
 	npc_sync.player_for = edit_sync.player_for
-	npc_sync.pet_info = func() -> Dictionary:
-		return {"name": pet_sync.pet_name, "state": pet_sync.state} if pet_sync.cat != null else {}
+	npc_sync.pet_info = pet_sync.told_of
 	add_child(npc_sync)
 	memory = MemorySync.new()
 	memory.name = "MemorySync"
@@ -238,7 +237,7 @@ func _start(p_seed: int) -> void:
 	puzzles.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("puzzles") if not save.is_empty() else null)
 	memory.setup(world_seed, building, 1 if edit_sync.is_host else 0, GameSettings.get_bool(GameSettings.SHOW_MEMORY_STONES), true)
 	if not save.is_empty():
-		structures.load_opened(WorldSaver.opened_chests_from(save.envelope))
+		structures.load_saved(WorldSaver.treasure_from(save.envelope))
 	var saved_pets: Array = WorldSaver.pets_from(save.envelope, Time.get_unix_time_from_system()) if not save.is_empty() else []
 	var meadow := Vector3(0.5, TerrainGenerator.height_at(world_seed, 0, 0) + 1, 0.5)
 	# A new cat waits a few steps ahead of the spawn, towards the watchtower: in view from the start.
@@ -440,7 +439,7 @@ func _start(p_seed: int) -> void:
 		saver = WorldSaver.new()
 		saver.name = "WorldSaver"
 		saver.setup(WorldSaver.path_for(mm.world_name), building, inventory)
-		saver.opened_chests = structures.opened_keys
+		saver.treasure = structures.to_save
 		saver.pets = pet_sync.to_save
 		saver.guest_inventories = edit_sync.guest_inventories_to_save
 		saver.hour = func() -> float: return day_night.clock.hour

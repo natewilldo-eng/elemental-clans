@@ -328,7 +328,7 @@ func test_wild_coats_vary_and_are_kept() -> void:
 	assert_eq(w.s.first.coat, 0, "Biscuit stays ginger")
 	var p := _tamed(w)
 	p.coat = 3
-	var env := WorldSaver.make_envelope(w.c.edit_log, null, [], w.s.to_save())
+	var env := WorldSaver.make_envelope(w.c.edit_log, null, {}, w.s.to_save())
 	var back := WorldSaver.pets_from(WorldSave.migrate(JSON.parse_string(JSON.stringify(env))).envelope, 0.0)
 	var mine: Array = back.filter(func(d: Dictionary) -> bool: return d.id == p.id)
 	assert_eq(int(mine[0].coat), 3)

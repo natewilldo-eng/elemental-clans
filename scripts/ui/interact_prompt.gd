@@ -311,13 +311,13 @@ func is_reading() -> bool:
 	return _note.visible
 
 
-func _on_chest_finished(key: String, error: String, items: Dictionary) -> void:
+func _on_chest_finished(key: String, error: String, items: Dictionary, first: String) -> void:
 	if error == "":
 		var reg := _sync.building.registry
 		var parts := PackedStringArray()
 		for item: String in items:
 			parts.append("%d %s" % [int(items[item]), reg.display_name(item)])
-		show_message(Strings.t("ui.chest.found", {"items": ", ".join(parts)}))
+		show_message(Strings.t("ui.chest.found" if first == "" else "ui.chest.found_after", {"items": ", ".join(parts), "name": first}))
 		_found_key = key
 	else:
 		show_message(Strings.t(CHEST_ERROR_KEYS.get(error, "chest.error.unknown")))

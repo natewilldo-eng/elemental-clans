@@ -26,7 +26,7 @@ static func sanitize(ctx: Dictionary) -> Dictionary:
 		out["recent_builds"] = builds
 	if ctx.get("pet") is Dictionary:
 		var p: Dictionary = ctx["pet"]
-		out["pet"] = {"name": _clip(str(p.get("name", "")), 30), "state": _clip(str(p.get("state", "")), 20)}
+		out["pet"] = {"whose": "the visitor you are talking to", "name": _clip(str(p.get("name", "")), 30), "state": _clip(str(p.get("state", "")), 20)}
 	return out
 
 

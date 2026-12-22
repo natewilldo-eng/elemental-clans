@@ -153,7 +153,7 @@ func test_wild_creatures_are_shy_until_tamed_then_a_saved_pet() -> void:
 	# Far away it is not faded out, and its spot never fills again.
 	var r: Array = s.update_wild([Vector3(5000, 30, 5000)])
 	assert_true(s.pets.has(w.id), "a tamed pet is never removed")
-	var env := WorldSaver.make_envelope(h.c.edit_log, null, [], s.to_save())
+	var env := WorldSaver.make_envelope(h.c.edit_log, null, {}, s.to_save())
 	var key := w.id
 	_free(h)
 	var back := WorldSaver.pets_from(WorldSave.migrate(JSON.parse_string(JSON.stringify(env))).envelope, 0.0)

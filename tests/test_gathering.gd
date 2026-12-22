@@ -347,7 +347,7 @@ func test_sapling_progress_is_saved() -> void:
 	var saved := grower.to_save()
 	assert_eq(saved, [[pos.x, pos.y, pos.z, 30.0]])
 	# Continue: a new grower over the same world gets the saved time, not a fresh wait.
-	var env := WorldSaver.make_envelope(c.edit_log, null, [], [], {"saplings": saved})
+	var env := WorldSaver.make_envelope(c.edit_log, null, {}, [], {"saplings": saved})
 	var loaded := WorldSaver.saplings_from(JSON.parse_string(JSON.stringify(env)))
 	var again := SaplingGrower.new()
 	again.setup(c)

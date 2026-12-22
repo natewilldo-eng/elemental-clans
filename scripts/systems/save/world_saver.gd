@@ -12,7 +12,7 @@ extends Node
 ##                  optional: a pet without them starts beside the spawn, not sitting), and "owner"
 ##                  (the name of the player who claimed it; optional, "" = nobody's) and "owner_id"
 ##                  (their player ID; "" = nobody's, or a Spike 2 claim known only by name)
-##   structures     {opened_chests: [...]}: chests already emptied (from `opened_chests`)
+##   structures     {treasure: {...}}: who has emptied which chest (from `treasure`)
 ##   host_inventory the host's own Inventory.to_dict() (carries its own format_version). Optional:
 ##                  saves without it load with the starter kit, so older saves stay valid.
 ##   guest_inventories {player ID: Inventory.to_dict()}: every guest who has played here (EditSync).
@@ -36,8 +36,8 @@ var path: String
 var building: BuildingController
 ## The host's own inventory (saved as host_inventory).
 var inventory: Inventory
-## Callable() -> Array of opened chest keys (StructureSync.opened_keys). Optional.
-var opened_chests: Callable
+## Callable() -> Dictionary: who has emptied which chest (StructureSync.to_save). Optional.
+var treasure: Callable
 ## Callable() -> Array of pet dictionaries (PetSync.to_save). Optional.
 var pets: Callable
 ## Callable() -> Dictionary of guest inventories (EditSync.guest_inventories_to_save). Optional.
@@ -83,8 +83,8 @@ static func has_save(world_name: String) -> bool:
 
 ## The envelope WorldSave writes for this world. `extras`: more top-level fields (guest_inventories,
 ## time, saplings), each optional.
-static func make_envelope(log: WorldEditLog, host_inventory: Inventory, chests: Array = [], pet_dicts: Array = [], extras: Dictionary = {}) -> Dictionary:
-	var env := WorldSave.build_envelope(log, pet_dicts, chests)
+static func make_envelope(log: WorldEditLog, host_inventory: Inventory, treasure_now: Dictionary = {}, pet_dicts: Array = [], extras: Dictionary = {}) -> Dictionary:
+	var env := WorldSave.build_envelope(log, pet_dicts, treasure_now)
 	env.merge(extras)
 	if host_inventory != null:
 		env["host_inventory"] = host_inventory.to_dict()
@@ -130,11 +130,11 @@ static func _pet_entry(d: Dictionary, machine: PetStateMachine) -> Dictionary:
 	return out
 
 
-## Opened chest keys from a loaded envelope ([] if none).
-static func opened_chests_from(envelope: Dictionary) -> Array:
+## Who has emptied which chest, from a loaded envelope ({} if nothing; StructureSync.load_saved checks it).
+static func treasure_from(envelope: Dictionary) -> Dictionary:
 	var s: Variant = envelope.get("structures")
-	var keys: Variant = s.get("opened_chests") if s is Dictionary else null
-	return (keys as Array).filter(func(k: Variant) -> bool: return k is String) if keys is Array else []
+	var t: Variant = s.get("treasure") if s is Dictionary else null
+	return t if t is Dictionary else {}
 
 
 ## Guests' kept inventories from a loaded envelope: player ID -> Inventory ({} if none). Entries
@@ -225,7 +225,7 @@ func save_now() -> Dictionary:
 	if storage.is_valid():
 		extras["storage"] = storage.call()
 	var r := WorldSave.save(path, make_envelope(building.edit_log, inventory,
-		opened_chests.call() if opened_chests.is_valid() else [], pets.call() if pets.is_valid() else [], extras))
+		treasure.call() if treasure.is_valid() else {}, pets.call() if pets.is_valid() else [], extras))
 	if r.ok:
 		print("WorldSaver: saved %s (seq %d)" % [path, building.edit_log.seq])
 	else:

@@ -460,6 +460,12 @@ With three or more players, someone joining could move another player's view int
 camera that was on, and switching it off let the engine pick any other. Now only your own body has a camera. (The earlier
 tests with several copies had no picture, so they could not see it; tests/test_player_camera.gd does.)
 
+### S5-30: Treasure for everyone (after the first LAN test, 2026-12-22)
+Finding something never uses it up for anyone else: every player gets the whole of every treasure chest once, sees it open
+or closed by their own finds, and hears who found it first. Saved by player ID (save format 17, protocol 44). Older saves
+only knew which chests were empty, so those open once more for everyone. Villagers are told only about the pet of the
+player they are talking to (they used to hear about the first cat, whoever it belonged to).
+
 ## Open questions
 - **Look:** decided 2026-12-21: **cleaner** (S5-0).
 - **Texture size:** stay at 32 pixels a tile, or try 64 on High only? 64 looks finer but costs memory

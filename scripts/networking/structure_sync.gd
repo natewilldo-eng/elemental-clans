@@ -4,13 +4,14 @@ extends Node3D
 ## carvings (inscriptions) that are faint until the Dawn Lens makes them glow (markers in
 ## data/structures/*.json). Every peer shows them; the HOST decides about chests.
 ##
-##   C -> H   req_open_chest(key)            host checks the chest is full and the player is next to it
-##   H -> C   chest_result(key, error, items) to the player who asked ("" and the loot on success)
-##   H -> all chest_opened(key)              the chest is empty now: show it open
-##   H -> C   chest_state(keys)              every emptied chest, sent to a player who joins
+##   C -> H   req_open_chest(key)            host checks this player has not had it yet and is next to it
+##   H -> C   chest_result(key, error, items, first) to the player who asked ("" and the loot on success;
+##            `first`: the name of whoever found it before them, or "")
+##   H -> C   chest_state(keys)              the chests this player has emptied, when they join
 ##
-## A chest gives its loot once per world, to whoever opens it first, and stays open (saved through
-## WorldSaver.opened_chests). Notes need no network: everyone reads the same text from data/strings.json.
+## Finding something never uses it up for anyone else (S5-30): every player gets the whole loot of every chest
+## once, and sees it open or closed by their own finds (saved by player ID through WorldSaver.treasure). A
+## chest's puzzle, once solved, is solved for everyone. Notes need no network: everyone reads the same text from data/strings.json.
 ## Chest and note keys are "<structure id>/<marker id>", e.g. "watchtower/chest".
 ##
 ## Ruins players can finish (S4-11, "rebuild" markers: the old stone bridge): every peer watches the
@@ -26,8 +27,9 @@ extends Node3D
 
 ## Emitted on the asking peer when an open request is answered. `error` is "" on success, else one
 ## of opened | too_far | no_space | unknown | no_player | malformed.
-signal chest_finished(key: String, error: String, items: Dictionary)
-## Emitted on every peer when a chest becomes empty (or is loaded empty).
+## `first` names whoever found it before this player ("": nobody did).
+signal chest_finished(key: String, error: String, items: Dictionary, first: String)
+## Emitted when the local player has emptied a chest (or it is loaded so).
 signal chest_changed(key: String)
 ## Emitted on every peer when light makes a carving glow.
 signal inscription_revealed(key: String)
@@ -39,6 +41,10 @@ signal lamp_changed(key: String, lit: bool, live: bool)
 ## How close (blocks from the chest's centre) a player must be; the host allows a little more for lag.
 const REACH := 4.0
 const HOST_REACH_SLACK := 1.5
+## Most players remembered for one chest.
+const MAX_FINDERS := 256
+## In a world opened without a player ID (straight from the editor), who the local player is.
+const NO_ID := "local"
 ## A faint carving can only be made out from this close; a glowing one from REACH.
 const FAINT_REACH := 2.2
 ## How long a carving glows after light reaches it.
@@ -52,8 +58,10 @@ var player_for: Callable
 var transport: Callable
 ## Every note and chest: key -> {key, type, marker (from the data), center: Vector3 (world space)}.
 var spots: Dictionary = {}
-## Emptied chests: key -> true.
+## The chests the local player has emptied: key -> true.
 var opened: Dictionary = {}
+## HOST. Who has had each chest: key -> {first: String (a name), by: Array of player IDs}.
+var finders: Dictionary = {}
 ## Glowing carvings: key -> seconds left.
 var revealed: Dictionary = {}
 ## Ruins to finish: key -> {key, marker, cells: Array[Vector3i] (world), done: bool, note_cell: Vector3i}.
@@ -99,12 +107,12 @@ func setup(world_seed: int, p_building: BuildingController, host_mode: int = -1)
 	if is_host:
 		var mm := get_node_or_null("/root/MultiplayerManager")
 		if mm != null:
-			mm.peer_joined.connect(func(id: int, _n: String) -> void: _send(id, &"chest_state", [opened_keys()]))
+			mm.peer_joined.connect(func(id: int, _n: String) -> void: _send(id, &"chest_state", [keys_of(_player_id(id))]))
 
 
 ## Builds the notes, chests and carvings of structure `p` (once: again does nothing). setup() adds those
 ## near spawn; FarPlaces adds those of the wider world (S5-2) when a player comes near, on every peer.
-## A chest that is already empty (from a save, or the host) is shown open.
+## A chest this player has already emptied (from a save, or the host) is shown open.
 func add_placement(p: StructurePlacer.Placement) -> void:
 	if _placed.has(p.id):
 		return
@@ -164,41 +172,59 @@ func spot_in_view(from: Vector3, forward: Vector3, blocked: Callable = Callable(
 func request_open(key: String) -> void:
 	if is_host:
 		var r := handle_open(BuildingController.LOCAL_PLAYER_ID, key)
-		chest_finished.emit(key, str(r.error), r.items)
+		receive_result(key, str(r.error), r.items, str(r.first))
 	else:
 		_send(1, &"req_open_chest", [key])
 
 
-## HOST. Opens chest `key` for `sender` if it is still full, they stand next to it and their pack
-## has room for everything in it. Returns {ok, error, items}.
+## HOST. Opens chest `key` for `sender` if they have not had it yet, they stand next to it and their pack
+## has room for everything in it. Returns {ok, error, items, first}.
 func handle_open(sender: int, key: Variant) -> Dictionary:
 	if building == null or not key is String:
-		return {"ok": false, "error": "malformed", "items": {}}
+		return _refused("malformed")
 	var spot: Dictionary = spots.get(key, {})
 	if spot.is_empty() or spot.type != "chest":
-		return {"ok": false, "error": "unknown", "items": {}}
-	if opened.has(key):
-		return {"ok": false, "error": "opened", "items": {}}
+		return _refused("unknown")
+	var pid := _player_id(sender)
+	if pid == "":
+		return _refused("no_player")
+	var who: Dictionary = finders.get(key, {"first": "", "by": []})
+	var by: Array = who.by
+	if by.has(pid) or by.size() >= MAX_FINDERS:
+		return _refused("opened")
 	if is_sealed(key):
-		return {"ok": false, "error": "sealed", "items": {}}
+		return _refused("sealed")
 	var body: Node3D = player_for.call(sender) if player_for.is_valid() else null
 	var inv: Inventory = building.inventories.get(sender)
 	if body == null or inv == null:
-		return {"ok": false, "error": "no_player", "items": {}}
+		return _refused("no_player")
 	# Measured from the player's chest height, so standing beside it or on the block above counts.
 	if (body.global_position + Vector3(0, 1, 0)).distance_to(spot.center) > REACH + HOST_REACH_SLACK:
-		return {"ok": false, "error": "too_far", "items": {}}
+		return _refused("too_far")
 	var loot := _loot(spot.marker)
 	var sim := inv.duplicate_inventory()
 	for item: String in loot:
 		if sim.add(item, int(loot[item])) > 0:
-			return {"ok": false, "error": "no_space", "items": {}}
+			return _refused("no_space")
 	for item: String in loot:
 		inv.add(item, int(loot[item]))
-	_mark_opened(key)
-	for id in _clients():
-		_send(id, &"chest_opened", [key])
-	return {"ok": true, "error": "", "items": loot}
+	var first := str(who.first)  # (before this player: "" for the finder themself)
+	if by.is_empty():
+		who.first = _player_name(sender)
+	by.append(pid)
+	finders[key] = who
+	return {"ok": true, "error": "", "items": loot, "first": first}
+
+
+static func _refused(error: String) -> Dictionary:
+	return {"ok": false, "error": error, "items": {}, "first": ""}
+
+
+## On the peer that asked: the host's answer.
+func receive_result(key: String, error: String, items: Dictionary, first: String) -> void:
+	if error == "" or error == "opened":
+		_mark_opened(key)
+	chest_finished.emit(key, error, items, first)
 
 
 ## True if chest `key` waits for its puzzle to be solved.
@@ -228,14 +254,45 @@ func _check_lamp(key: String, live: bool) -> void:
 	lamp_changed.emit(key, lit, live)
 
 
-## Keys of every emptied chest, sorted (saved with the world).
+## HOST. The chests the player with ID `pid` has emptied, sorted.
+func keys_of(pid: String) -> Array:
+	var keys := finders.keys().filter(func(k: String) -> bool: return (finders[k].by as Array).has(pid))
+	keys.sort()
+	return keys
+
+
+## HOST. Who has had what, for the save.
+func to_save() -> Dictionary:
+	return finders.duplicate(true)
+
+
+## HOST. Takes to_save()'s data, skipping anything malformed, and shows the local player's chests open.
+func load_saved(d: Variant) -> void:
+	finders = {}
+	if d is Dictionary:
+		for key: Variant in d:
+			var who: Variant = d[key]
+			# (A far place's chest may not be built yet: it is remembered, and shown open once it is.)
+			if not key is String or not (spots.has(key) or Regions.is_place_key(key)) or not who is Dictionary \
+					or not (who as Dictionary).get("by") is Array:
+				continue
+			var by: Array = []
+			for pid: Variant in who["by"]:
+				if pid is String and (GameSettings.is_valid_id(pid) or pid == NO_ID) and not by.has(pid) and by.size() < MAX_FINDERS:
+					by.append(pid)
+			if not by.is_empty():
+				finders[key] = {"first": str(who.get("first", "")).left(MultiplayerManager.MAX_NAME_LENGTH), "by": by}
+	load_opened(keys_of(_player_id(BuildingController.LOCAL_PLAYER_ID)))
+
+
+## Keys of the chests the local player has emptied, sorted.
 func opened_keys() -> Array:
 	var keys := opened.keys()
 	keys.sort()
 	return keys
 
 
-## Marks chests from a save (or the host's chest_state) as emptied.
+## Marks chests as emptied by the local player (from the save, or the host's chest_state).
 func load_opened(keys: Array) -> void:
 	for k: Variant in keys:
 		# (A far place's chest may not be built yet: it is remembered, and shown open once it is.)
@@ -373,22 +430,13 @@ func req_open_chest(key: Variant) -> void:
 	if mm == null or not mm.players.has(sender):
 		return
 	var r := handle_open(sender, key)
-	_send(sender, &"chest_result", [str(key), str(r.error), r.items])
+	_send(sender, &"chest_result", [str(key), str(r.error), r.items, str(r.first)])
 
 
 ## H -> C.
 @rpc("authority", "call_remote", "reliable")
-func chest_result(key: String, error: String, items: Dictionary) -> void:
-	chest_finished.emit(key, error, items)
-
-
-## H -> all clients.
-@rpc("authority", "call_remote", "reliable")
-func chest_opened(key: String) -> void:
-	if building == null:
-		_pending_opened.append(key)
-	else:
-		_mark_opened(key)
+func chest_result(key: String, error: String, items: Dictionary, first: String) -> void:
+	receive_result(key, error, items, first)
 
 
 ## H -> C, on join.
@@ -427,14 +475,19 @@ static func _loot(marker: Dictionary) -> Dictionary:
 	return out
 
 
-func _clients() -> Array:
+## HOST. The ID of the player `peer`, or "".
+func _player_id(peer: int) -> String:
+	var id := str(_player(peer).get("id", ""))
+	return NO_ID if id == "" and peer == BuildingController.LOCAL_PLAYER_ID else id
+
+
+func _player_name(peer: int) -> String:
+	return str(_player(peer).get("name", ""))
+
+
+func _player(peer: int) -> Dictionary:
 	var mm := get_node_or_null("/root/MultiplayerManager")
-	var out: Array = []
-	if mm != null:
-		for id: int in mm.players:
-			if id != multiplayer.get_unique_id():
-				out.append(id)
-	return out
+	return mm.players.get(peer, {}) if mm != null else {}
 
 
 func _send(peer: int, method: StringName, args: Array) -> void:
