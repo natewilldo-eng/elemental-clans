@@ -51,6 +51,10 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | H -> C | `compass_known` | ids | The landmarks this player (by player ID) has found before in this world. |
 | H -> C | `compass_found` | id | This player has just come within reach of landmark `id` (the host checks every player's position twice a second). Saved with the world as `discoveries`. |
 | H -> all | `compass_roster` | {peer: [name, colour]} | Who is in the game, for the dots on the compass bar; sent again when someone joins or leaves. Colours come from player IDs. |
+| H -> C | `compass_home` | at | Where the bed this player last slept in is, or null (none, or broken). Sent when it changes. |
+| C -> H | `req_place` | - | PlaceSync: sent once the peer's world is ready: where did I leave off? |
+| H -> C | `place_is` | at, yaw | There (made safe: out of blocks, down from the air), or null for the spawn. Saved with the world as `places`. |
+| C -> H | `placed` | - | I stand there now. Only from here on does the host remember where this player is. |
 | C -> H | `req_health` | - | HealthSync (S4-15): sent once the peer's world is ready. The host answers with `health_now` (full hearts for someone new). |
 | C -> H | `req_fall` | speed | This player landed at `speed` m/s; sent only for a fall that costs hearts (Hearts.fall_points). The host believes speeds up to 80 and ignores it in a Peaceful world. |
 | H -> C | `health_now` | points, cause, peaceful | This player's points (half hearts, 0-10) and why: join, fall, refill, wake, debug. `peaceful`: the world never takes hearts (hide them). |
