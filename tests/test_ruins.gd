@@ -276,3 +276,25 @@ func test_older_worlds_have_no_ruinwood() -> void:
 	assert_eq(Ruins.hearts_near(12345, Vector2.ZERO, 900.0), [])
 	T.use_version(T.VERSION)
 	assert_eq(Ruins.piece_on(12345, 20, 5), null)
+
+
+## Terrain is made on several threads. A const list read by them at once could give the wrong entry (a
+## ruin went missing until the game was restarted), so those lists are not const.
+func test_lists_read_by_many_threads_give_the_right_entries() -> void:
+	var wrong := [0, 0, 0, 0]
+	var threads: Array[Thread] = []
+	for n in 4:
+		var t := Thread.new()
+		t.start(func() -> void:
+			for i in 40000:
+				if Ruins.PIECES[i % 12].is_empty() or BlockLibrary.DIRS[i % 2].x != 1 - 2 * (i % 2):
+					wrong[n] += 1
+				var sum := 0
+				for d: Vector2i in Wilds.SIDES:
+					sum += d.x * 3 + d.y * 5 + 1
+				if sum != 4:
+					wrong[n] += 1)
+		threads.append(t)
+	for t in threads:
+		t.wait_to_finish()
+	assert_eq(wrong, [0, 0, 0, 0])

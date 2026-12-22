@@ -23,7 +23,8 @@ const BOULDER_CHANCE := 0.45
 ## A cliff is a drop of at least this many blocks to the next column.
 const CLIFF := 4
 const VINE_MAX := 8
-const SIDES: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]  # as BlockLibrary.DIRS
+# (Not const: terrain threads read it at once, see Ruins.AROUND.)
+static var SIDES: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]  # as BlockLibrary.DIRS
 
 static var _ponds: Dictionary = {}  # Vector4i(version, seed, cx, cz) -> pond or {}
 static var _logs: Dictionary = {}

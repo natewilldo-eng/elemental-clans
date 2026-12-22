@@ -14,6 +14,11 @@ var _colors := {}
 var _patches := FastNoiseLite.new()
 
 
+## Not const: a const list read by several threads at once can give the wrong entry (Godot 4.4), and the
+## terrain is made on many threads.
+static var BIOMES: Array[String] = ["meadow", "grove", "highlands", "coast", "ruinwood", "dry", "lush"]
+
+
 func _init(p_seed: int) -> void:
 	world_seed = p_seed
 	_colors = load_colors()
@@ -27,7 +32,7 @@ func _init(p_seed: int) -> void:
 static func load_colors() -> Dictionary:
 	var raw: Variant = JsonUtil.read_file(PATH)
 	var out := {}
-	for key: String in ["meadow", "grove", "highlands", "coast", "ruinwood", "dry", "lush"]:
+	for key: String in BIOMES:
 		out[key] = Color.WHITE
 		if raw is Dictionary and raw.get(key) is Array and (raw[key] as Array).size() == 3:
 			var a: Array = raw[key]

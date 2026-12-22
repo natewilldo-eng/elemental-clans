@@ -43,6 +43,11 @@ static var _cache: Dictionary = {}  # Vector4i(version, seed, qx, qz) -> Diction
 static var _mutex := Mutex.new()
 
 
+## Not const: a const list read by several threads at once can give the wrong entry (Godot 4.4), and the
+## terrain is made on many threads.
+static var SIDES: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
+
+
 ## The square column x, z is in.
 static func square_of(x: int, z: int) -> Vector2i:
 	return Vector2i(floori(float(x) / QUARTER), floori(float(z) / QUARTER))
@@ -183,7 +188,7 @@ static func _falls(world_seed: int, c: Vector2i) -> Dictionary:
 	var bottom := top - TerrainGenerator.FALL_DROP
 	if bottom < TerrainGenerator.SEA_LEVEL + 18:
 		return {}
-	for dir: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
+	for dir: Vector2i in SIDES:
 		var foot := c + dir * TerrainGenerator.FALL_GULLY
 		if _ground(world_seed, foot.x, foot.y) > bottom - 8 or not Ruins.hearts_near(world_seed, Vector2(foot), 40.0).is_empty():
 			continue

@@ -26,7 +26,7 @@ const BRIDGE_RUIN := "bridge_ruin"
 const BRIDGE_RUIN_LONG := "bridge_ruin_long"
 const SHRINE := "shrine"
 ## How far from spawn the library may stand (tried nearest first, LANDMARK_ANGLES directions each).
-const LIBRARY_RINGS: Array[int] = [100, 115, 130, 145, 160]
+static var LIBRARY_RINGS: Array[int] = [100, 115, 130, 145, 160]
 const LANDMARK_ANGLES := 24
 ## How far from spawn the bridge may stand, and the step between the rings tried.
 const BRIDGE_NEAREST := 90
@@ -42,7 +42,7 @@ const SHRINE_BELOW_SNOW := 4
 ## How uneven the shrine's ground may be: its floor is cut in halfway between the highest and lowest.
 const SHRINE_ROUGHNESS := 8
 ## Distances from the world origin tried, nearest first.
-const RINGS: Array[int] = [34, 40, 46, 52]
+static var RINGS: Array[int] = [34, 40, 46, 52]
 ## The ground across a site may vary by at most this much before it is flattened.
 const MAX_ROUGHNESS := 2
 const TREE_MARGIN := 3
@@ -75,6 +75,13 @@ static var _placements: Dictionary = {}  # terrain version -> {seed -> Array[Pla
 static var _structures: Dictionary = {}  # id -> Structure
 ## Voxel Tools worker threads ask from several threads at once (see TerrainGenerator).
 static var _mutex := Mutex.new()
+
+
+## Not const: a const list read by several threads at once can give the wrong entry (Godot 4.4), and the
+## terrain is made on many threads.
+static var BRIDGES: Array[String] = [BRIDGE_RUIN, BRIDGE_RUIN_LONG]
+static var THIRDS: Array[int] = [0, 1, 2]
+static var BOTH_WAYS: Array[int] = [-1, 1]
 
 
 ## Every structure near spawn in the world made from `world_seed` (before version 6: every one there is).
@@ -188,7 +195,7 @@ static func _add_landmarks(world_seed: int, out: Array) -> void:
 		var at: Variant = _library_site(world_seed, library.size, out)
 		if at != null:
 			out.append(_placement(LIBRARY, library, at))
-	for id: String in [BRIDGE_RUIN, BRIDGE_RUIN_LONG]:
+	for id: String in BRIDGES:
 		var bridge := structure(id)
 		var b := _bridge_site(world_seed, bridge, out) if bridge != null else {}
 		if not b.is_empty():
@@ -261,8 +268,8 @@ static func _library_site(world_seed: int, size: Vector3i, taken: Array) -> Vari
 ## middles of its sides and its middle): a quick first look.
 static func _sampled_range(world_seed: int, o: Vector2i, size: Vector2i) -> Vector2i:
 	var r := Vector2i(1 << 30, -(1 << 30))
-	for fz: int in [0, 1, 2]:
-		for fx: int in [0, 1, 2]:
+	for fz: int in THIRDS:
+		for fx: int in THIRDS:
 			var x := o.x + (size.x - 1) * fx / 2
 			var z := o.y + (size.y - 1) * fz / 2
 			var h := TerrainGenerator.height_before_paths(world_seed, x, z)
@@ -335,7 +342,7 @@ static func _bridge_fits(world_seed: int, o: Vector2i, size: Vector3i, along_x: 
 ## ends), or null if it is wider than the bridge can span (2 * most - 3, `most` being half its length).
 static func _river_middle(world_seed: int, c: Vector2i, step: Vector2i, most: int) -> Variant:
 	var ends: Array[int] = []
-	for dir: int in [-1, 1]:
+	for dir: int in BOTH_WAYS:
 		var k := 0
 		while TerrainGenerator.height_before_paths(world_seed, c.x + step.x * (k + dir), c.y + step.y * (k + dir)) < TerrainGenerator.SEA_LEVEL:
 			k += dir

@@ -41,6 +41,12 @@ static var _first: Dictionary = {}  # Vector2i(version, seed) -> cave or {}
 static var _mutex := Mutex.new()
 
 
+## Not const: a const list read by several threads at once can give the wrong entry (Godot 4.4), and the
+## terrain is made on many threads.
+static var ACROSS: Array[float] = [-5.0, 0.0, 5.0]
+static var ALONG: Array[float] = [5.0, 9.0]
+
+
 ## What the shore is like around x, z: cliffs above CLIFFS, beach below BEACH, rocky between.
 static func character(world_seed: int, x: float, z: float) -> float:
 	var n := TerrainGenerator._noises_for(world_seed)
@@ -362,11 +368,11 @@ static func _cave_at(world_seed: int, p: Vector2, salt: int) -> Dictionary:
 	# Rock enough above and around all of it, and open sea in front.
 	var across := (cave.dir as Vector2).orthogonal()
 	for u in range(5, int(cave.length) + 7, 3):
-		for v: float in [-5.0, 0.0, 5.0]:
+		for v: float in ACROSS:
 			var q := p + (cave.dir as Vector2) * u + across * (_bend(cave, u) + v)
 			if _solid(world_seed, roundi(q.x), roundi(q.y)) < TerrainGenerator.SEA_LEVEL + 9:
 				return {}
-	for u: float in [5.0, 9.0]:
+	for u: float in ALONG:
 		var q := p - (cave.dir as Vector2) * u
 		if _solid(world_seed, roundi(q.x), roundi(q.y)) > TerrainGenerator.SEA_LEVEL - 2:
 			return {}

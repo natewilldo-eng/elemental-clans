@@ -31,6 +31,11 @@ static var _cache: Dictionary = {}  # Vector2i(version, seed) -> Array
 static var _mutex := Mutex.new()
 
 
+## Not const: a const list read by several threads at once can give the wrong entry (Godot 4.4), and the
+## terrain is made on many threads.
+static var CHECK_RINGS: Array[float] = [CLEARING * 0.5, CLEARING, RING, RING + 2.0]
+
+
 ## The glades of a world: [{center: Vector2i, y: the ground at the middle, key: String, trees: its
 ## silver trees (ring_trees)}], the first glade first. None before version 5.
 static func glades(world_seed: int) -> Array:
@@ -145,7 +150,7 @@ static func _fits(world_seed: int, c: Vector2i) -> bool:
 	var mid := TerrainGenerator.height_at(world_seed, c.x, c.y)
 	for k in 16:
 		var a := TAU * k / 16.0
-		for d: float in [CLEARING * 0.5, CLEARING, RING, RING + 2.0]:
+		for d: float in CHECK_RINGS:
 			var x := c.x + roundi(cos(a) * d)
 			var z := c.y + roundi(sin(a) * d)
 			if TerrainGenerator.is_wet(world_seed, x, z) or TerrainGenerator.highland_weight(world_seed, x, z) > 0.0:

@@ -170,7 +170,7 @@ static func turned_block(id: int) -> int:
 	var start := BlockLibrary.run_start(id)
 	match int(BlockLibrary.RUNS.get(start, 1)):
 		4:
-			return start + [2, 3, 0, 1][id - start]
+			return start + ((id - start) ^ 2)  # +x <-> +z, -x <-> -z
 		2:
 			return start + 1 - (id - start)
 	return id

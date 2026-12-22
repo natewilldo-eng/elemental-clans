@@ -16,7 +16,8 @@ const DIR := "ruinwood/"
 const GRID := 16
 const STREET := 3
 ## Pieces, the common ones more than once.
-const PIECES: Array[String] = ["corner", "corner", "long_wall", "long_wall", "house", "house", "arch", "stairs", "tower", "columns", "garden", "court"]
+# (Not const: see AROUND.)
+static var PIECES: Array[String] = ["corner", "corner", "long_wall", "long_wall", "house", "house", "arch", "stairs", "tower", "columns", "garden", "court"]
 const PIECE_CHANCE := 0.75
 ## A piece's ground may vary by at most this much.
 const MOST_ROUGH := 2
@@ -33,6 +34,11 @@ static var _lots: Dictionary = {}  # Vector4i(version, seed, gx, gz) -> {} or {p
 static var _found: Dictionary = {}  # Vector4i(version, seed, cx, cz) -> Array of hearts
 static var _peaks: Dictionary = {}
 static var _mutex := Mutex.new()
+
+
+## Not const: a const list read by several threads at once can give the wrong entry (Godot 4.4), and the
+## terrain is made on many threads.
+static var AROUND: Array[Vector2i] = [Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
 
 static func _cached(cache: Dictionary, key: Vector4i) -> Variant:
@@ -63,7 +69,7 @@ static func _score(world_seed: int, i: int, j: int) -> float:
 	var w := TerrainGenerator.ruinwood_weight(world_seed, c.x, c.y)
 	if w < 0.5:
 		return 0.0
-	for d: Vector2i in [Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+	for d: Vector2i in AROUND:
 		if TerrainGenerator.ruinwood_weight(world_seed, c.x + d.x * HEART_FLAT, c.y + d.y * HEART_FLAT) <= 0.25:
 			return 0.0  # the whole square stands in Ruinwood
 	var n := TerrainGenerator._noises_for(world_seed)

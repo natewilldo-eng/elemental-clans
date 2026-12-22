@@ -26,6 +26,13 @@ static var _cells: Dictionary = {}  # Vector4i(version, seed, cx, cz) -> island 
 static var _firsts: Dictionary = {}
 
 
+## Not const: a const list read by several threads at once can give the wrong entry (Godot 4.4), and the
+## terrain is made on many threads.
+static var DISTANCES: Array[float] = [38.0, 46.0, 54.0, 62.0, 70.0]
+static var GLIDES: Array[float] = [GLIDE * 0.5, GLIDE * 0.75, GLIDE]
+static var BOTH_WAYS: Array[int] = [-1, 1]
+
+
 ## The island over or beside column x, z, or {}.
 static func at(world_seed: int, x: int, z: int) -> Dictionary:
 	if TerrainGenerator.version < 6:
@@ -66,7 +73,7 @@ static func first(world_seed: int) -> Dictionary:
 	var peak := TerrainGenerator.first_highlands_center(world_seed)
 	var turn := TerrainGenerator.roll(world_seed, 555, 91) * TAU
 	var found := {}
-	for r: float in [38.0, 46.0, 54.0, 62.0, 70.0]:
+	for r: float in DISTANCES:
 		for k in 12:
 			if found.is_empty():
 				found = _fit(world_seed, Vector2i(peak + Vector2.from_angle(turn + TAU * k / 12.0) * r), 7.0, FIRST)
@@ -112,7 +119,7 @@ static func _fit(world_seed: int, c: Vector2i, radius: float, id: String) -> Dic
 			ground = maxi(ground, TerrainGenerator.height_at(world_seed, x, z))
 	var top := ground + 2 + CLEARANCE + ceili(_depth(radius, 0.0) + 1.0)
 	var high := 0
-	for r: float in [GLIDE * 0.5, GLIDE * 0.75, GLIDE]:
+	for r: float in GLIDES:
 		for k in 16:
 			var p := Vector2(c) + Vector2.from_angle(TAU * k / 16.0) * r
 			high = maxi(high, TerrainGenerator.height_at(world_seed, roundi(p.x), roundi(p.y)))
@@ -160,7 +167,7 @@ static func _spring(world_seed: int, one: Dictionary) -> Dictionary:
 		var side := Vector2i(-dir.y, dir.x)
 		var banks := true
 		for b in 3:
-			for s: int in [-1, 1]:
+			for s: int in BOTH_WAYS:
 				var p := edge - dir * b + side * s
 				banks = banks and _surface(world_seed, one, p.x, p.y) >= 0
 		if banks:

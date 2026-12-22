@@ -246,6 +246,12 @@ static var _memo_old: Dictionary = {}
 static var _memo_mutex := Mutex.new()
 
 
+## Not const: a const list read by several threads at once can give the wrong entry (Godot 4.4), and the
+## terrain is made on many threads.
+static var SPRING_SIDES: Array[Vector2i] = [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]
+static var COAST_PARTS: Array[String] = ["under", "rock_block", "cave", "surf"]
+
+
 static func _recall(key: Vector4i) -> Variant:
 	_memo_mutex.lock()
 	var v: Variant = _memo_new.get(key)
@@ -582,7 +588,7 @@ static func _is_shore(world_seed: int, x: int, z: int) -> bool:
 		return true
 	if h > SEA_LEVEL + 1:
 		return false
-	for d: Vector2i in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]:
+	for d: Vector2i in SPRING_SIDES:
 		if has_water(world_seed, x + d.x, z + d.y):
 			return true
 	return false
@@ -878,7 +884,7 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 		"ground": ground, "site": site, "rock": rock, "sky": sky, "falls": falls}
 	if not ruin.is_empty():
 		col["ruin"] = ruin
-	for part: String in ["under", "rock_block", "cave", "surf"]:
+	for part: String in COAST_PARTS:
 		if coast.has(part):
 			col[part] = coast[part]
 	if coast.has("ground") and h < SEA_LEVEL:

@@ -45,6 +45,11 @@ static var _cache: Dictionary = {}  # Vector2i(version, seed) -> {cols: Dictiona
 static var _mutex := Mutex.new()
 
 
+## Not const: a const list read by several threads at once can give the wrong entry (Godot 4.4), and the
+## terrain is made on many threads.
+static var PLACE_NAMES: Array[String] = ["lake", "far_bank", "library", "grove"]
+
+
 ## The route column at x, z ({} if none). Version 5 only.
 static func at(world_seed: int, x: int, z: int) -> Dictionary:
 	if TerrainGenerator.version < 5:
@@ -161,7 +166,7 @@ static func _plan(world_seed: int) -> Dictionary:
 		["falls", "shrine", "path"]]
 	if p.has("bridge"):  # from the nearest place a path already reaches
 		var nearest := "tower"
-		for k: String in ["lake", "far_bank", "library", "grove"]:
+		for k: String in PLACE_NAMES:
 			if p.has(k) and Vector2(p[k]).distance_to(Vector2(p.bridge)) < Vector2(p[nearest]).distance_to(Vector2(p.bridge)):
 				nearest = k
 		legs.append([nearest, "bridge", "path"])
