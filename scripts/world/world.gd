@@ -30,6 +30,7 @@ var edit_sync: EditSync
 ## Crafting requests and answers (the host does every craft).
 var craft_sync: CraftSync
 var reward_sync: RewardSync
+var accessory_sync: AccessorySync
 var parent_sync: ParentSync
 var puzzles: PuzzleSync
 ## Host only: grows planted saplings into trees.
@@ -113,6 +114,9 @@ func _ready() -> void:
 	reward_sync = RewardSync.new()
 	reward_sync.name = "RewardSync"
 	add_child(reward_sync)
+	accessory_sync = AccessorySync.new()
+	accessory_sync.name = "AccessorySync"
+	add_child(accessory_sync)
 	parent_sync = ParentSync.new()
 	parent_sync.name = "ParentSync"
 	add_child(parent_sync)
@@ -207,6 +211,13 @@ func _start(p_seed: int) -> void:
 		_start_terrain()
 	craft_sync.attach(building, Crafter.load_file(registry), 1 if edit_sync.is_host else 0)
 	reward_sync.attach(building, 1 if edit_sync.is_host else 0)
+	# S5-19: what players have won to wear, by player ID, kept beside the worlds.
+	if mm != null:
+		accessory_sync.player_id_for = mm.id_of
+		accessory_sync.show_everyone = func(_peer: int) -> void: mm.tell_people()
+		reward_sync.accessories = mm.accessories
+		reward_sync.accessory_won.connect(accessory_sync.tell)
+		accessory_sync.attach(mm.accessories, 1 if edit_sync.is_host else 0)
 	# S5-11: a light block in a lighthouse's lamp lights it; chests sealed by a light puzzle.
 	structures.light_data = BlockLightData.load_file(registry)
 	structures.hour = func() -> float: return day_night.clock.hour if day_night != null else 12.0
@@ -700,6 +711,10 @@ func _setup_local_player() -> void:
 	verses_panel.name = "VersesPanel"
 	verses_panel.setup(memory)
 	add_child(verses_panel)
+	var wardrobe := WardrobePanel.new()
+	wardrobe.name = "WardrobePanel"
+	wardrobe.setup(accessory_sync)
+	add_child(wardrobe)
 	# S5-25: F2: this player's settings, which take effect at once, and the way back to the main menu.
 	var settings := SettingsWindow.new()
 	settings.name = "SettingsWindow"
@@ -815,6 +830,9 @@ func _setup_local_player() -> void:
 			saver.save_now())
 	break_screen.showing_changed.connect(func(on: bool) -> void: p.held_still = on)
 	break_screen.reward_arrived.connect(func(item: String, count: int) -> void:
+		if item.begins_with(Accessories.PRIZE_PREFIX):
+			prompt.show_message(Strings.t("ui.break.reward_wear", {"item": Accessories.name_of(item.trim_prefix(Accessories.PRIZE_PREFIX))}))
+			return
 		prompt.show_message(Strings.t("ui.break.reward", {"count": count, "item": building.registry.display_name(item)})))
 	break_screen.reward_problem.connect(prompt.show_message)
 	add_child(break_screen)

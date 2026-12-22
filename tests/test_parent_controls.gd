@@ -191,7 +191,7 @@ func test_prizes_are_drawn_by_the_host_and_wait_for_room() -> void:
 	assert_true(r.prizes.size() >= 8, "every prize in data/prizes.json is a real item")
 	assert_eq(r.prizes.size(), (JsonUtil.read_file(RewardSync.PRIZES_PATH).prizes as Array).size())
 	var kinds := {}
-	for i in 300:
+	for i in 600:
 		kinds[r.draw().item] = true
 	assert_eq(kinds.size(), r.prizes.size(), "each can come up")
 	assert_eq(RewardSync.read_prizes({"prizes": [{"item": "moon_rock"}, 5]}, reg)[0].item, RewardSync.ITEM)

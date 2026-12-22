@@ -21,7 +21,8 @@ var _swing := 0.0
 
 
 ## Builds the figure in the colours of `look`: {skin, hair, tunic, trousers, boots} and, if it has one, a cloak.
-func build(look: Dictionary) -> void:
+## `wear`: the accessories it has on (S5-19: ids, see Accessories).
+func build(look: Dictionary, wear: Array[String] = []) -> void:
 	for c in get_children():
 		c.free()
 	_legs.clear()
@@ -36,7 +37,7 @@ func build(look: Dictionary) -> void:
 		hip.position = Vector3(x, 0.8, 0)
 		add_child(hip)
 		hip.add_child(_box(Vector3(0.18, 0.7, 0.2), mats.trousers, Vector3(0, -0.35, 0)))
-		hip.add_child(_box(Vector3(0.2, 0.12, 0.26), mats.boots, Vector3(0, -0.74, -0.03)))
+		hip.add_child(_box(Vector3(0.2, 0.12, 0.27), mats.boots, Vector3(0, -0.74, -0.025)))
 		_legs.append(hip)
 	add_child(_box(Vector3(0.46, 0.6, 0.26), mats.tunic, Vector3(0, 1.1, 0)))
 	add_child(_box(Vector3(0.48, 0.08, 0.28), mats.trousers, Vector3(0, 0.84, 0)))  # belt
@@ -53,12 +54,17 @@ func build(look: Dictionary) -> void:
 	_head.position = Vector3(0, 1.6, 0)
 	add_child(_head)
 	_head.add_child(_box(Vector3(0.36, 0.36, 0.34), mats.skin, Vector3.ZERO))
-	_head.add_child(_box(Vector3(0.4, 0.12, 0.38), mats.hair, Vector3(0, 0.17, 0.02)))
+	_head.add_child(_box(Vector3(0.4, 0.12, 0.39), mats.hair, Vector3(0, 0.17, 0.015)))
 	_head.add_child(_box(Vector3(0.4, 0.3, 0.1), mats.hair, Vector3(0, 0.02, 0.16)))  # hair at the back
 	var dark := StandardMaterial3D.new()
 	dark.albedo_color = Color(0.12, 0.1, 0.1)
 	for x: float in [-0.08, 0.08]:
 		_head.add_child(_box(Vector3(0.05, 0.05, 0.02), dark, Vector3(x, 0.02, -0.175)))  # eyes
+	for id in wear:
+		for b: Dictionary in Accessories.all().get(id, {}).get("boxes", []):
+			var m := StandardMaterial3D.new()
+			m.albedo_color = b.color
+			(_head if b.on == "head" else self as Node3D).add_child(_box(b.size, m, b.at))
 
 
 ## Turns the head up or down (radians).

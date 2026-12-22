@@ -22,7 +22,7 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 24)
 	box.add_child(row)
-	row.add_child(_make_stage())
+	row.add_child(make_stage(_figure))
 	var parts := VBoxContainer.new()
 	parts.add_theme_constant_override("separation", 6)
 	row.add_child(parts)
@@ -91,7 +91,8 @@ static func _swatch(color: Color, chosen: bool) -> StyleBoxFlat:
 	return s
 
 
-func _make_stage() -> Control:
+## A little stage with `figure` walking on the spot (the wardrobe uses it too).
+static func make_stage(figure: PersonFigure) -> Control:
 	var frame := SubViewportContainer.new()
 	frame.custom_minimum_size = Vector2(220, 360)
 	frame.stretch = true
@@ -115,9 +116,9 @@ func _make_stage() -> Control:
 	env.environment.ambient_light_color = Color(0.75, 0.8, 0.9)
 	env.environment.ambient_light_energy = 0.6
 	view.add_child(env)
-	_figure.walking = true
-	_figure.pace = 0.7
-	view.add_child(_figure)
+	figure.walking = true
+	figure.pace = 0.7
+	view.add_child(figure)
 	return frame
 
 

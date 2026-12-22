@@ -24,11 +24,11 @@ func _ready() -> void:
 	show_as("", PlayerLook.for_id(str(player.name) if player != null else ""))
 
 
-## Shows the player called `player_name` with `look`.
-func show_as(player_name: String, look: Array[int]) -> void:
-	figure.build(PlayerLook.colors(look))
+## Shows the player called `player_name` with `look`, wearing the accessories `wear`.
+func show_as(player_name: String, look: Array[int], wear: Array[String] = []) -> void:
+	figure.build(PlayerLook.colors(look), wear)
 	if _tag == null:
-		_tag = PersonFigure.name_tag("", 2.1 - MIDDLE)
+		_tag = PersonFigure.name_tag("", 2.25 - MIDDLE)
 		_tag.visibility_range_end = 40.0
 		add_child(_tag)
 	_tag.text = player_name

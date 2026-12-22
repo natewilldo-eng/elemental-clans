@@ -47,7 +47,8 @@ extends Node
 ## 39: terrain version 7 and the light puzzles (S5-11: req_puzzles, req_turn, puzzle_state).
 ## 40: how players look (hello carries `look`; players_shown), terrain version 8 (S5-12: villages), more memory
 ## stones and each player's progress (S5-23: memory_progress), several jeeps (S5-24: JeepFleet/Jeep0..3).
-const PROTOCOL_VERSION := 40
+## 41: accessories (S5-19: players_shown carries what is worn; req_accessories, req_wear, accessories_owned).
+const PROTOCOL_VERSION := 41
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.
@@ -90,7 +91,10 @@ var terrain_version: int = TerrainGenerator.VERSION
 var players: Dictionary = {}
 ## Our own display name, sent in `hello`.
 var display_name: String = ""
-## Every peer: peer_id -> {name, look: Array[int] (PlayerLook)} of everyone in the game, from the host.
+## Host: who has won which accessories (S5-19), from accessories_path. Null while not hosting.
+var accessories: AccessoryStore
+var accessories_path := "user://accessories.json"
+## Every peer: peer_id -> {name, look: Array[int] (PlayerLook), wear: Array[String] (Accessories)} of everyone in the game, from the host.
 var people: Dictionary = {}
 var _lan: LanGames
 ## Our own player ID, sent in `hello` (GameSettings.local_player_id()).
@@ -149,8 +153,9 @@ func host(port: int = DEFAULT_PORT, p_name: String = "", p_seed: int = DEFAULT_W
 	world_seed = p_seed
 	display_name = clean_name(p_name)
 	player_id = GameSettings.local_player_id()
+	accessories = AccessoryStore.open(accessories_path)
 	players = {1: {"name": display_name, "id": player_id, "look": PlayerLook.saved()}}
-	_tell_people()
+	tell_people()
 	loaded_save = save
 	_lan = LanGames.new()  # (answers copies on the home network that look for games: S5-25)
 	_lan.name = "LanGames"
@@ -201,6 +206,7 @@ func leave() -> void:
 		_lan = null
 	players.clear()
 	people.clear()
+	accessories = null
 	welcomed = false
 
 
@@ -274,28 +280,30 @@ func hello(protocol_version: Variant, who: Variant) -> void:
 	welcome.rpc_id(id, PROTOCOL_VERSION, world_seed, terrain_version)
 	print("MultiplayerManager: %s joined as peer %d" % [n, id])
 	peer_joined.emit(id, n)
-	_tell_people()
+	tell_people()
 
 
 ## HOST. Tells everyone in the game who is in it and how they look.
-func _tell_people() -> void:
+func tell_people() -> void:
 	var all := {}
 	for peer: int in players:
-		all[peer] = [str(players[peer].name), players[peer].get("look", [])]
+		all[peer] = [str(players[peer].name), players[peer].get("look", []),
+			Array(accessories.worn(id_of(peer))) if accessories != null else []]
 	take_people(all)
 	for peer: int in players:
 		if peer != 1 and multiplayer.get_peers().has(peer):
 			players_shown.rpc_id(peer, all)
 
 
-## Takes `all` ({peer: [name, look]}) as who is in the game.
+## Takes `all` ({peer: [name, look, worn accessories]}) as who is in the game.
 func take_people(all: Variant) -> void:
 	people = {}
 	if all is Dictionary:
 		for peer: Variant in all:
 			var p: Variant = all[peer]
-			if peer is int and p is Array and (p as Array).size() == 2 and p[0] is String:
-				people[peer] = {"name": clean_name(p[0]), "look": PlayerLook.clean(p[1], str(peer))}
+			if peer is int and p is Array and (p as Array).size() >= 2 and p[0] is String:
+				people[peer] = {"name": clean_name(p[0]), "look": PlayerLook.clean(p[1], str(peer)),
+					"wear": Accessories.clean_worn(p[2] if (p as Array).size() > 2 else [])}
 	people_changed.emit()
 
 
@@ -363,7 +371,7 @@ func _on_peer_disconnected(id: int) -> void:
 	if players.erase(id):
 		print("MultiplayerManager: peer %d left" % id)
 		peer_left.emit(id)
-		_tell_people()
+		tell_people()
 
 
 func _on_connected_to_server() -> void:

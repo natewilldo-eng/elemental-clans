@@ -405,6 +405,8 @@ effect at once.
 ### S5-19: Accessories only tasks can earn (asked for 2026-12-22; needs character design, after this spike)
 Hats, scarves, badges and the like for the player's own character, that can only be won by finishing tasks: never
 found, crafted, traded or bought. They join S5-18's prize list once characters exist.
+**Built (2026-12-22):** 16 accessories in five places (data/accessories.json), about two prizes in five until a player has
+them all; O to put them on. Kept by player ID on the host's PC (user://accessories.json), so they carry over to new worlds.
 
 ### S5-20: Host without playing (asked for 2026-12-22; after S5-18)
 A parent can keep a world open for the family without a character in it: a simple screen with who is playing, their

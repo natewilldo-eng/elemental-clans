@@ -3,7 +3,8 @@ extends Node
 ## Chore rewards over the network (S3-15). When a real-world task is finished (BreakTime), that player
 ## earns a prize, drawn at random by the host from data/prizes.json (S5-18); the Sunrise Lantern among
 ## them is found nowhere else. The host keeps every inventory, so the player only asks and the host gives
-## it. (Under the host's own parent controls ParentSync calls give_prize itself.)
+## it. (S5-19: one of the prizes is an accessory to wear that this player does not have yet: AccessoryStore.)
+## (Under the host's own parent controls ParentSync calls give_prize itself.)
 ##
 ##   C -> H   req_reward()          host adds a prize to that player's pack
 ##   H -> C   reward_result(error, item, count)  error "" when it arrived, else no_space | too_many | no_player
@@ -14,9 +15,13 @@ extends Node
 
 ## Emitted on the asking peer when the host answered (host: at once). `error` is "" on success.
 signal reward_finished(error: String)
+## HOST. `peer` won an accessory (it is in `accessories` already).
+signal accessory_won(peer: int)
 
 const ITEM := "sunrise_lantern"
 const MAX_PER_DAY := 10
+## The `item` of the prize that is an accessory; which one is chosen when it is given.
+const ACCESSORY := "accessory"
 const PRIZES_PATH := "res://data/prizes.json"
 
 var building: BuildingController
@@ -28,9 +33,11 @@ var player_id_for: Callable
 ## Optional Callable() -> String: today's date (tests).
 var today: Callable
 
+## HOST. Who has won which accessory. Null: only items are given.
+var accessories: AccessoryStore
 ## [{item, count, weight}] to draw from (loaded in attach).
 var prizes: Array = []
-## What the last reward_finished without an error was: {item, count}.
+## What the last reward_finished without an error was: {item, count}; item "wear:<id>" for an accessory.
 var last_prize: Dictionary = {}
 var rng := RandomNumberGenerator.new()
 
@@ -51,25 +58,34 @@ static func read_prizes(raw: Variant, registry: ItemRegistry) -> Array:
 	var out: Array = []
 	if raw is Dictionary and raw.get("prizes") is Array:
 		for p: Variant in raw.prizes:
-			if not p is Dictionary or not p.get("item") is String or not registry.has_item(p.item):
+			if not p is Dictionary:
+				continue
+			var is_accessory: bool = p.get("accessory") is bool and p.accessory
+			if not is_accessory and (not p.get("item") is String or not registry.has_item(p.item)):
 				continue
 			var weight: Variant = p.get("weight", 1)
 			if (weight is float or weight is int) and float(weight) > 0.0:
+				if is_accessory:
+					out.append({"item": ACCESSORY, "count": 1, "weight": float(weight)})
+					continue
 				out.append({"item": p.item, "count": clampi(JsonUtil.int_or(p.get("count"), 1), 1, registry.max_stack(p.item)), "weight": float(weight)})
 	return out if not out.is_empty() else [{"item": ITEM, "count": 1, "weight": 1.0}]
 
 
-## One of the prizes, by weight.
-func draw() -> Dictionary:
+## One of the prizes, by weight (`items_only`: never the accessory).
+func draw(items_only: bool = false) -> Dictionary:
+	var from := prizes.filter(func(p: Dictionary) -> bool: return not items_only or p.item != ACCESSORY)
+	if from.is_empty():
+		return {"item": ITEM, "count": 1, "weight": 1.0}
 	var all := 0.0
-	for p: Dictionary in prizes:
+	for p: Dictionary in from:
 		all += float(p.weight)
 	var at := rng.randf() * all
-	for p: Dictionary in prizes:
+	for p: Dictionary in from:
 		at -= float(p.weight)
 		if at < 0.0:
 			return p
-	return prizes[-1]
+	return from[-1]
 
 
 ## The local player asks for the reward they earned. The answer arrives as reward_finished.
@@ -114,6 +130,15 @@ func give_prize(peer: int) -> String:
 	var prize: Dictionary = _drawn.get(id, {})
 	if prize.is_empty():
 		prize = draw()
+		if prize.item == ACCESSORY:
+			var left: Array[String] = []
+			if accessories != null:
+				left = accessories.missing(id)
+			if not left.is_empty() and accessories.give(id, left[rng.randi() % left.size()]):
+				last_prize = {"item": Accessories.PRIZE_PREFIX + accessories.owned(id)[-1], "count": 1}
+				accessory_won.emit(peer)
+				return ""
+			prize = draw(true)  # they have them all
 	if inv.duplicate_inventory().add(prize.item, prize.count) > 0:
 		_drawn[id] = prize
 		return "no_space"

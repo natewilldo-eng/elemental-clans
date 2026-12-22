@@ -81,7 +81,9 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | C -> H | `req_reward` | (none) | RewardSync (S3-15): a parent approved a real-world task on this player's computer. The host adds a prize drawn from data/prizes.json (S5-18) to that player's pack, at most 10 per player ID per day (the PIN is checked on the player's computer, which the host cannot see). |
 | H -> C | `reward_result` | error, item, count | "" and the prize when it arrived, else no_space, too_many or no_player. |
 | (UDP 7778-7780) | `HAVEN?` / {haven, id, name, players, max, port, protocol} | | S5-25, LanGames: outside the game's own connection: the main menu asks the home network which games there are; a host answers. |
-| H -> C | `players_shown` | {peer: [name, look]} | MultiplayerManager (protocol 40): who is in the game and how they look, when someone joins or leaves. `look` is five numbers, places in PlayerLook.COLORS; each player sends their own in `hello` and the host checks it. |
+| H -> C | `players_shown` | {peer: [name, look, worn]} | MultiplayerManager (protocol 40): who is in the game and how they look, when someone joins or leaves. `look` is five numbers, places in PlayerLook.COLORS; each player sends their own in `hello` and the host checks it. `worn` (protocol 41): ids of the accessories they have on, from the host's own list. |
+| C -> H | `req_accessories`, `req_wear` | (none); id, on | AccessorySync (S5-19, protocol 41): my world is ready; put an accessory on or take it off (the host checks it is theirs). |
+| H -> C | `accessories_owned` | owned, worn | That player's own accessories, when they change. They are won only as task prizes: `reward_result` and `parent_prize` then name `wear:<id>`. |
 | C -> H | `req_puzzles`, `req_turn` | (none); key, mirror | PuzzleSync (S5-11, protocol 39): tell me about the light puzzles; turn a mirror one step (the host checks reach). |
 | H -> C | `puzzle_state` | {key: {steps, solved}} | What changed, or every touched puzzle on joining. |
 | C -> H | `req_parent_state` | (none) | ParentSync (S5-18, protocol 38): this guest's world is ready. The host starts (or picks up) its clock, kept by player ID. |

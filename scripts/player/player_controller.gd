@@ -382,7 +382,7 @@ func _become_remote() -> void:
 func _dress() -> void:
 	var who: Dictionary = MultiplayerManager.people.get(get_multiplayer_authority(), {})
 	if not who.is_empty():
-		($Body as PlayerBody).show_as(who.name, who.look)
+		($Body as PlayerBody).show_as(who.name, who.look, who.wear)
 
 
 func _unhandled_input(event: InputEvent) -> void:
