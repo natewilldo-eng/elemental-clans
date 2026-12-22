@@ -14,6 +14,11 @@ const GROVE_DEFAULTS := {"fog_color": "#6f9a66", "light_tint": "#f4dc9a", "fog_d
 ## S4-13: the Highlands look (crisp, clear air) and the meadow's morning mist.
 const HIGHLANDS_DEFAULTS := {"fog_color": "#d4e2f2", "light_tint": "#f2f6ff", "fog_density": 0.0016, "mix": 0.3,
 	"fade_seconds": 4.0}
+## S5-10: the coast (bright, salt-blue) and Ruinwood (green-gold, hazy).
+const COAST_DEFAULTS := {"fog_color": "#cde8f4", "sky": "#2f8fe0", "light_tint": "#fffdf4", "fog_density": 0.0028, "mix": 0.45,
+	"fade_seconds": 4.0}
+const RUINWOOD_DEFAULTS := {"fog_color": "#b4bd7c", "sky": "#7fae9c", "light_tint": "#f6e6a0", "fog_density": 0.011, "mix": 0.5,
+	"fade_seconds": 4.0}
 const MIST_DEFAULTS := {"fog_color": "#e2e6ea", "fog_density": 0.02, "from": 4.8, "peak": 6.4, "gone": 9.0}
 const DEFAULTS := {
 	"day_length_seconds": 1200.0,
@@ -51,6 +56,9 @@ var keys: Array[Dictionary] = []
 var grove: Dictionary = {}
 ## S4-13: the Highlands look, as grove (fog_density is how clear the air gets there).
 var highlands: Dictionary = {}
+## S5-10: the looks of the coast and of Ruinwood: as highlands, and sky: Color (high up).
+var coast: Dictionary = {}
+var ruinwood: Dictionary = {}
 ## S4-13: morning mist in the open meadow: {fog_color: Color, fog_density, from, peak, gone: float}.
 ## It thickens from `from` to `peak` and is gone by `gone` (hours).
 var morning_mist: Dictionary = {}
@@ -75,6 +83,10 @@ static func from_settings(settings: Variant) -> DayClock:
 	c.grove = _parse_grove(s.get("grove"))
 	c.highlands = _parse_block(s.get("highlands"), HIGHLANDS_DEFAULTS, ["fog_color", "light_tint"], ["fog_density", "mix", "fade_seconds"])
 	c.highlands.mix = clampf(c.highlands.mix, 0.0, 1.0)
+	c.coast = _parse_block(s.get("coast"), COAST_DEFAULTS, ["fog_color", "sky", "light_tint"], ["fog_density", "mix", "fade_seconds"])
+	c.coast.mix = clampf(c.coast.mix, 0.0, 1.0)
+	c.ruinwood = _parse_block(s.get("ruinwood"), RUINWOOD_DEFAULTS, ["fog_color", "sky", "light_tint"], ["fog_density", "mix", "fade_seconds"])
+	c.ruinwood.mix = clampf(c.ruinwood.mix, 0.0, 1.0)
 	c.morning_mist = _parse_block(s.get("morning_mist"), MIST_DEFAULTS, ["fog_color"], ["fog_density", "from", "peak", "gone"])
 	if not (c.morning_mist.from < c.morning_mist.peak and c.morning_mist.peak < c.morning_mist.gone):
 		c.morning_mist = _parse_block({}, MIST_DEFAULTS, ["fog_color"], ["fog_density", "from", "peak", "gone"])

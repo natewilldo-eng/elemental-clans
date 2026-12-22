@@ -121,3 +121,6 @@ Same laptop and window, uncapped, 11:00, world 12345, 300 frames each, switched 
 Same laptop and window, uncapped, meadow, 13:00. The laptop itself swung between 104 and 141 fps in clear weather, so the parts
 were switched off in turn: drawing the drops makes no measurable difference, the script takes about 0.5 ms a frame while it rains.
 Rain gave 95-177 fps over the runs against 104-141 clear; the slowest frame stayed under 33 ms (fog: 32 ms).
+
+Light shafts (Medium, 17:00, switched off and on in turn): grove 108-126 fps with, 113-126 without; Ruinwood 107-125 with,
+118-123 without. No difference beyond the noise.

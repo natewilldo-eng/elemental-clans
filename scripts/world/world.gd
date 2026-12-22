@@ -55,6 +55,8 @@ var dark_mist: DarkMist
 var mist_banks: MistBanks
 var wildlife: WildlifeView
 var weather: WeatherView
+var light_shafts: LightShafts
+var place_sounds: PlaceSounds
 var biome_tints: BiomeTintMap
 var mist_watch: MistWatch
 var shadows: ShadowSync
@@ -298,6 +300,11 @@ func _start(p_seed: int) -> void:
 			return 0.0
 		var p := local_player.global_position
 		return TerrainGenerator.grove_weight(world_seed, floori(p.x), floori(p.z))
+	day_night.place_weights = func() -> Vector2:
+		if local_player == null:
+			return Vector2.ZERO
+		var pp := local_player.global_position
+		return Vector2(TerrainGenerator.coast_weight(world_seed, floori(pp.x), floori(pp.z)), TerrainGenerator.ruinwood_weight(world_seed, floori(pp.x), floori(pp.z)))
 	pet_sync.day_now = func() -> int: return day_night.clock.day
 	# S4-7: wind high up, for the local player.
 	var wind := WindSound.new()
@@ -444,6 +451,18 @@ func _setup_mist() -> void:
 	weather.ignore = func() -> Array:
 		return _player_bodies().values().filter(func(b: Variant) -> bool: return b is CollisionObject3D).map(func(b: CollisionObject3D) -> RID: return b.get_rid())
 	add_child(weather)
+	# S5-10: shafts of light in the woods, and what each place sounds like.
+	light_shafts = LightShafts.new()
+	light_shafts.name = "LightShafts"
+	light_shafts.setup(world_seed, day_night)
+	light_shafts.camera = wildlife.camera
+	light_shafts.block_at = building.block_at
+	add_child(light_shafts)
+	place_sounds = PlaceSounds.new()
+	place_sounds.name = "PlaceSounds"
+	place_sounds.setup(world_seed, day_night)
+	place_sounds.player_position = func() -> Variant: return local_player.global_position if local_player != null else null
+	add_child(place_sounds)
 	if edit_sync.is_host:
 		mist_watch = MistWatch.new()
 		mist_watch.name = "MistWatch"
@@ -498,6 +517,8 @@ func apply_graphics(level: String) -> void:
 		to.wildlife = wildlife
 	if weather != null:
 		to.weather = weather
+	if light_shafts != null:
+		to.shafts = light_shafts
 	if local_player != null:
 		to.viewer = local_player.get_node_or_null("VoxelViewer")
 	GraphicsQuality.apply(level, to)

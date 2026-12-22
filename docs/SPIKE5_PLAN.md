@@ -279,7 +279,11 @@ the wing). Half as many at Low. `/wildlife` says how many are in view.
 **Done when:** light shafts show in forests at golden hour and can be turned off at Low; the new
 biomes have their own fog and sky; sounds play by place and time; tests cover the weather schedule
 (if chosen) and the palettes.
-**Weather built (2026-12-22; the family chose it first; light shafts, palettes and the other sounds still to do):** about four
+**The rest built (2026-12-22):** shafts of light under the trees of woods, the grove and Ruinwood from 6 to 9:30 and 15:30 to
+18:20 (not in rain, none at Low, gone with a felled tree); the coast is bright and salt-blue and Ruinwood green-gold and hazy
+(data/day_night.json), and sunsets keep their colours; waves near the sea, a dawn chorus that quietens through the day and
+hushes in rain, and wind in Ruinwood's leaves, all silent underground.
+**Weather built (2026-12-22; the family chose it first):** about four
 days in ten have a shower of 2.5 to 4.5 hours (two to four minutes), three in ten have fog banks early in the morning, never
 both at once, and the first day is clear. Rain stops at roofs, leaves and water, and is quieter under cover; where the ground
 is above 78 it is snow. It never hurts, slows or changes anything. sync_hour now carries the day too, so guests have the
@@ -342,6 +346,29 @@ puzzles beside S5-11's mirrors. From the seed and data/, no AI needed. Always op
 without them, nothing else is locked behind them, and finished ones go in the booklet (S5-15).
 **Done when:** a trail can be followed from its first note to its end in every test seed; the maze can
 always be solved; progress is saved and shared in co-op; tests cover each.
+
+### S5-18: Parent controls for the whole game (asked for 2026-12-22; right after S5-10)
+Today each PC has its own play timer, breaks, PIN and one task. The family wants the host's parent to set
+them for everyone in the game:
+- **One set of controls:** the host's timer, break length and tasks apply to every player who joins. The PIN
+  never leaves the host's PC.
+- **A list of tasks**, not just one. Each finished task earns more play time (its own number of minutes); when
+  that runs out the next task on the list comes up.
+- **Unlock codes:** a task can have codes from the family's chore app, typed in by the parent. A code marks that task
+  done with no PIN, and works once. The game never connects to the app.
+- **Random prizes:** a finished task gives a prize picked at random from a list in data/, not always the
+  Sunrise Lantern.
+**Done when:** a guest's timer, break and tasks come from the host; tasks are served in order and each adds its
+time; the parent approves on either PC; prizes are drawn by the host; tests cover all of it.
+
+### S5-19: Accessories only tasks can earn (asked for 2026-12-22; needs character design, after this spike)
+Hats, scarves, badges and the like for the player's own character, that can only be won by finishing tasks: never
+found, crafted, traded or bought. They join S5-18's prize list once characters exist.
+
+### S5-20: Host without playing (asked for 2026-12-22; after S5-18)
+A parent can keep a world open for the family without a character in it: a simple screen with who is playing, their
+time left, and the task list to approve. Easy on the PC (nothing drawn behind it).
+**Done when:** a world can be hosted with no player of its own; others play as usual; tasks are approved from the screen.
 
 ## Open questions
 - **Look:** decided 2026-12-21: **cleaner** (S5-0).

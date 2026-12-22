@@ -30,6 +30,12 @@ var highland_amount := 0.0
 ## S4-15: how much the camera is inside the dark mist (0..1), set by MistBanks: darker, thicker fog.
 var dark_mist_amount := 0.0
 var _highland_target := 0.0
+## S5-10: Optional: Callable() -> Vector2, how much the local player stands on the coast (x) and in
+## Ruinwood (y), 0..1 (TerrainGenerator.coast_weight, ruinwood_weight).
+var place_weights: Callable
+var coast_amount := 0.0
+var ruinwood_amount := 0.0
+var _place_target := Vector2.ZERO
 ## S5-10: how hard it rains and how thick the fog bank round the camera is (0..1), set by WeatherView.
 var rain_amount := 0.0
 var fog_amount := 0.0
@@ -130,9 +136,13 @@ func _follow_grove(delta: float) -> void:
 		_grove_target = clampf(grove_weight.call(), 0.0, 1.0)
 		if highland_weight.is_valid():
 			_highland_target = clampf(highland_weight.call(), 0.0, 1.0)
+		if place_weights.is_valid():
+			_place_target = (place_weights.call() as Vector2).clamp(Vector2.ZERO, Vector2.ONE)
 	var fade: float = clock.grove.get("fade_seconds", 3.0)
 	grove_amount = move_toward(grove_amount, _grove_target, delta / fade)
 	highland_amount = move_toward(highland_amount, _highland_target, delta / float(clock.highlands.get("fade_seconds", 4.0)))
+	coast_amount = move_toward(coast_amount, _place_target.x, delta / float(clock.coast.get("fade_seconds", 4.0)))
+	ruinwood_amount = move_toward(ruinwood_amount, _place_target.y, delta / float(clock.ruinwood.get("fade_seconds", 4.0)))
 
 
 ## The hour's look with the grove look blended in by `amount` (0..1): green, misty light. The
@@ -167,11 +177,33 @@ static func with_dark_mist(look: Dictionary, amount: float) -> Dictionary:
 
 ## The look at hour `h`, with the morning mist (open ground only), the Highlands and the grove
 ## blended in by how much the player stands in each.
-static func look_at(c: DayClock, h: float, grove: float, highland: float) -> Dictionary:
+static func look_at(c: DayClock, h: float, grove: float, highland: float, coast: float = 0.0, ruinwood: float = 0.0) -> Dictionary:
 	var look := c.sample(h)
-	look = with_mist(look, c.morning_mist, h, clampf(1.0 - grove - highland, 0.0, 1.0))
+	look = with_place(look, c.coast, coast)
+	look = with_place(look, c.ruinwood, ruinwood)
+	look = with_mist(look, c.morning_mist, h, clampf(1.0 - grove - highland - 0.6 * coast - 0.5 * ruinwood, 0.0, 1.0))
 	look = with_highlands(look, c.highlands, highland)
-	return with_grove(look, c.grove, grove)
+	return with_grove(look, c.grove, grove * (1.0 - ruinwood))
+
+
+## S5-10: the look with a place (DayClock.coast or ruinwood) blended in by `amount`: its fog, the tint of
+## its light and its sky. The sky keeps the hour's own colours at sunrise, sunset and night.
+static func with_place(look: Dictionary, place: Dictionary, amount: float) -> Dictionary:
+	if amount <= 0.0 or place.is_empty():
+		return look
+	var out := look.duplicate()
+	var a := clampf(amount, 0.0, 1.0)
+	var light := clampf(float(look.ambient), 0.15, 1.0)
+	var m: float = place.mix * a
+	var by_day := m * smoothstep(0.45, 0.95, light)
+	var fog: Color = (place.fog_color as Color) * light
+	fog.a = 1.0
+	out.fog_color = (look.fog_color as Color).lerp(fog, a * (0.45 + 0.45 * smoothstep(0.45, 0.95, light)))
+	out.fog_density = lerpf(float(look.fog_density), float(place.fog_density), a)
+	out.sun_color = (look.sun_color as Color).lerp((look.sun_color as Color) * (place.light_tint as Color), m)
+	out.sky_top = (look.sky_top as Color).lerp(place.sky, by_day)
+	out.sky_horizon = (look.sky_horizon as Color).lerp(fog, by_day)
+	return out
 
 
 ## How thick the morning mist is at hour `h` (0..1): rising from mist.from to mist.peak, gone by
@@ -216,7 +248,7 @@ static func with_highlands(look: Dictionary, hl: Dictionary, amount: float) -> D
 ## Draws the current hour: sun and moon direction and strength, sky colours, stars, fog, ambient.
 func apply() -> void:
 	PetBody.night = PetBody.night_from_hour(clock.hour)  # night-glowing creatures shine with it
-	var look := look_at(clock, clock.hour, grove_amount, highland_amount)
+	var look := look_at(clock, clock.hour, grove_amount, highland_amount, coast_amount, ruinwood_amount)
 	look = Weather.with_rain(look, rain_amount)
 	look = Weather.with_fog(look, fog_amount)
 	look = with_dark_mist(look, dark_mist_amount)
