@@ -68,6 +68,8 @@ static func around(world_seed: int, pos: Vector3) -> Array:
 				out.append(_of_place(p))
 		for h: Dictionary in Ruins.hearts_near(world_seed, Vector2(pos.x, pos.z), 40.0):
 			out.append(_of_place(h))
+		for g: Dictionary in Grottoes.near(world_seed, Vector2(pos.x, pos.z), 40.0):
+			out.append(_of_place(g))
 	return out
 
 
@@ -84,11 +86,16 @@ static func far(world_seed: int, id: String) -> Dictionary:
 	var p := Regions.by_id(world_seed, id)
 	if p.is_empty():
 		p = Ruins.heart_by_id(world_seed, id)
+	if p.is_empty():
+		p = Grottoes.by_id(world_seed, id)
 	return _of_place(p) if not p.is_empty() and p.built else {}
 
 
 static func _of_place(p: Dictionary) -> Dictionary:
-	return {"id": p.id, "name_key": p.name_key, "center": Vector2(p.center) + Vector2(0.5, 0.5), "radius": p.radius}
+	var l := {"id": p.id, "name_key": p.name_key, "center": Vector2(p.center) + Vector2(0.5, 0.5), "radius": p.radius}
+	if p.has("below"):
+		l["below"] = p.below  # (a grotto: found from inside, not from the cliff over it)
+	return l
 
 
 ## The ids of the landmarks in `list` that `pos` is within reach of and that are not in `found`
@@ -97,6 +104,6 @@ static func reached(list: Array, pos: Vector3, found: Dictionary) -> Array[Strin
 	var out: Array[String] = []
 	var at := Vector2(pos.x, pos.z)
 	for l: Dictionary in list:
-		if not found.has(l.id) and at.distance_to(l.center) <= float(l.radius):
+		if not found.has(l.id) and at.distance_to(l.center) <= float(l.radius) and pos.y < float(l.get("below", INF)):
 			out.append(l.id)
 	return out

@@ -74,13 +74,17 @@ func bank_at(x: float, z: float) -> float:
 ## How far light keeps the mist back from `pos`: 0 inside a light's range, rising to 1 CLEAR_EDGE
 ## blocks past it (or `edge`). `lights`: the light blocks (BlockLights.chooser); `ranges`: block id -> range.
 static func light_clear(pos: Vector3, lights: LightChooser, ranges: Dictionary, edge: float = CLEAR_EDGE) -> float:
-	if lights == null or lights.count == 0:
+	if lights == null:
 		return 1.0
+	var out := 1.0
+	for b: Vector3i in lights.beacons:
+		out = minf(out, clampf((Vector2(b.x + 0.5 - pos.x, b.z + 0.5 - pos.z).length() - float(lights.beacons[b])) / edge, 0.0, 1.0))
+	if lights.count == 0 or out <= 0.0:
+		return out
 	var reach := 0.0
 	for id: int in ranges:
 		reach = maxf(reach, float(ranges[id]))
 	reach += edge
-	var out := 1.0
 	var lo := LightChooser.tile_of(Vector3i(floori(pos.x - reach), 0, floori(pos.z - reach)))
 	var hi := LightChooser.tile_of(Vector3i(floori(pos.x + reach), 0, floori(pos.z + reach)))
 	for tz in range(lo.y, hi.y + 1):

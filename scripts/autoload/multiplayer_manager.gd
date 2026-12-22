@@ -44,11 +44,12 @@ extends Node
 ## 37: weather (S5-10: sync_hour also carries the day and the weather the host set).
 ## 38: the host's parent controls (S5-18: req_parent_state, parent_state, req_break_entry, break_entry_result,
 ## parent_prize; reward_result also says what the prize was).
-const PROTOCOL_VERSION := 38
+## 39: terrain version 7 and the light puzzles (S5-11: req_puzzles, req_turn, puzzle_state).
+const PROTOCOL_VERSION := 39
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.
-const TERRAIN_VERSION := 6
+const TERRAIN_VERSION := 7
 const DEFAULT_PORT := 7777
 const DEFAULT_WORLD_SEED := 12345
 const MAX_CLIENTS := 8

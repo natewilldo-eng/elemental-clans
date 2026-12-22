@@ -15,6 +15,8 @@ const KEEP := 1.5
 ## The light blocks: square -> {cell: Vector3i -> block id}.
 var tiles: Dictionary = {}
 var count := 0
+## Great lights that keep the dark mist far off (S5-11, a lit lighthouse): cell -> how far (blocks).
+var beacons: Dictionary = {}
 
 
 ## Adds (or changes) the light block at `cell`.

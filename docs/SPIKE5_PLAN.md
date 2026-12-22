@@ -301,6 +301,9 @@ puzzle (S5-2's regions). Each landmark shows on the compass once found (S4-14).
 **Done when:** each landmark stands in every test seed; the lighthouse can be relit and stays lit
 (saved); the puzzle can be solved by any player and is saved; tests cover placement, relighting and
 the puzzle.
+**Built (2026-12-22), terrain version 7, protocol 39, saves format 14:** a lighthouse and a grotto by every first sea and
+along the coasts of the world (new worlds: version 6 land has neither). A light block on the lamp's stand lights it, read
+from the world's own blocks; mist keeps 60 blocks off. The light puzzle needs no blocks, so version 6 worlds have it too.
 
 ### S5-12: Villages and their people
 Small villages spread across the world (one in about every few regions, never closer than a good walk

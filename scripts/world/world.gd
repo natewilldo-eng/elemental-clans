@@ -31,6 +31,7 @@ var edit_sync: EditSync
 var craft_sync: CraftSync
 var reward_sync: RewardSync
 var parent_sync: ParentSync
+var puzzles: PuzzleSync
 ## Host only: grows planted saplings into trees.
 var grower: SaplingGrower
 ## Host only: spreads grass, grows vines down and ripens berries (S5-6).
@@ -118,6 +119,10 @@ func _ready() -> void:
 	structures.name = "StructureSync"
 	structures.player_for = edit_sync.player_for
 	add_child(structures)
+	puzzles = PuzzleSync.new()
+	puzzles.name = "PuzzleSync"
+	puzzles.player_for = edit_sync.player_for
+	add_child(puzzles)
 	pet_sync = PetSync.new()
 	pet_sync.name = "PetSync"
 	pet_sync.player_for = edit_sync.player_for
@@ -201,7 +206,12 @@ func _start(p_seed: int) -> void:
 		_start_terrain()
 	craft_sync.attach(building, Crafter.load_file(registry), 1 if edit_sync.is_host else 0)
 	reward_sync.attach(building, 1 if edit_sync.is_host else 0)
+	# S5-11: a light block in a lighthouse's lamp lights it; chests sealed by a light puzzle.
+	structures.light_data = BlockLightData.load_file(registry)
+	structures.hour = func() -> float: return day_night.clock.hour if day_night != null else 12.0
+	structures.unlocked = puzzles.is_solved
 	structures.setup(world_seed, building, 1 if edit_sync.is_host else 0)
+	puzzles.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("puzzles") if not save.is_empty() else null)
 	memory.setup(world_seed, building, 1 if edit_sync.is_host else 0, GameSettings.get_bool(GameSettings.SHOW_MEMORY_STONES))
 	if not save.is_empty():
 		structures.load_opened(WorldSaver.opened_chests_from(save.envelope))
@@ -330,6 +340,7 @@ func _start(p_seed: int) -> void:
 		far.name = "FarPlaces"
 		far.world_seed = world_seed
 		far.structures = structures
+		far.puzzles = puzzles
 		far.hour = func() -> float: return day_night.clock.hour
 		far.bodies = _player_bodies
 		add_child(far)
@@ -410,6 +421,7 @@ func _start(p_seed: int) -> void:
 		saver.health = health.to_save
 		saver.places = places.to_save
 		saver.jeep = jeep.to_save
+		saver.puzzles = puzzles.to_save
 		saver.saplings = grower.to_save
 		add_child(saver)
 		var panel := SavePanel.new()
@@ -423,11 +435,25 @@ func _start(p_seed: int) -> void:
 		_setup_local_player()
 
 
+## S5-11: the dark mist keeps far from lighthouse `key` while its lamp burns.
+func _beacon(key: String) -> void:
+	if block_lights == null:
+		return
+	var lamp: Dictionary = structures.lamps[key]
+	if lamp.lit:
+		block_lights.chooser.beacons[lamp.cell] = LighthouseLight.CLEAR
+	else:
+		block_lights.chooser.beacons.erase(lamp.cell)
+
+
 ## S4-13: sets the graphics quality (GraphicsQuality.LOW, MEDIUM or HIGH) on everything it reaches:
 ## shadows, the sky, water, lantern lights and (once the local player is in) the view distance.
 ## S4-15: the dark mist. Every peer draws it and slows its own player in it; the host wears hearts down.
 func _setup_mist() -> void:
 	dark_mist = DarkMist.new(world_seed)
+	for key: String in structures.lamps:
+		_beacon(key)
+	structures.lamp_changed.connect(func(key: String, _lit: bool, _live: bool) -> void: _beacon(key))
 	var chooser: LightChooser = block_lights.chooser if block_lights != null else null
 	var ranges: Dictionary = block_lights.ranges() if block_lights != null else {}
 	mist_banks = MistBanks.new()
@@ -554,6 +580,8 @@ func _start_terrain() -> void:
 			var cam := get_viewport().get_camera_3d()
 			return cam.global_position if cam != null else null)
 	add_child(block_lights)
+	for key: String in structures.lamps:
+		_beacon(key)
 	if mist_banks != null:  # a guest's terrain starts after the mist (once the world has arrived)
 		mist_banks.lights = block_lights.chooser
 		mist_banks.ranges = block_lights.ranges()
@@ -728,6 +756,14 @@ func _setup_local_player() -> void:
 		var done := str(structures.rebuilds[key].marker.get("done", ""))
 		if Strings.has(done):
 			prompt.show_message(Strings.t(done)))
+	prompt.puzzles = puzzles
+	puzzles.solved.connect(func(_key: String) -> void: prompt.show_message(Strings.t("puzzle.solved")))
+	puzzles.refused.connect(func(why: String) -> void:
+		if why == "solved":
+			prompt.show_message(Strings.t("puzzle.already")))
+	structures.lamp_changed.connect(func(_key: String, lit: bool, live: bool) -> void:
+		if lit and live:
+			prompt.show_message(Strings.t("lighthouse.lit")))
 	# Break time (S3-15): optional, set by a parent in the main menu. Off: this does nothing.
 	# S5-18: the host's settings hold for everyone in its world.
 	var break_screen := BreakScreen.new()
@@ -1017,7 +1053,7 @@ func _debug_landmarks(args: PackedStringArray) -> String:
 		return Strings.t("debug.no_player")
 	var out: PackedStringArray = []
 	for p: StructurePlacer.Placement in StructurePlacer.placements(world_seed):
-		if not p.id in [StructurePlacer.LIBRARY, StructurePlacer.BRIDGE_RUIN, StructurePlacer.SHRINE]:
+		if not p.id in [StructurePlacer.LIBRARY, StructurePlacer.BRIDGE_RUIN, StructurePlacer.SHRINE, StructurePlacer.LIGHTHOUSE]:
 			continue
 		var name_text := Strings.t(p.structure.name_key)
 		if args.size() == 2 and args[0] == "go" and args[1] == p.id and OS.is_debug_build():

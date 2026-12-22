@@ -11,6 +11,7 @@ const CHECK_SECONDS := 1.0
 
 var world_seed := 0
 var structures: StructureSync
+var puzzles: PuzzleSync
 ## Callable() -> float: the hour of day now.
 var hour: Callable
 ## Callable() -> Dictionary: peer -> Node3D, the players' bodies.
@@ -47,7 +48,15 @@ func wake_near(pos: Vector3) -> void:
 	for h: Dictionary in Ruins.hearts_near(world_seed, Vector2(pos.x, pos.z), REACH):
 		if not awake.has(h.id):
 			awake[h.id] = true
-			structures.add_placement(Ruins.heart_placement(world_seed, h))
+			var heart := Ruins.heart_placement(world_seed, h)
+			structures.add_placement(heart)
+			if puzzles != null:
+				puzzles.add_placement(heart)
+	for g: Dictionary in Grottoes.near(world_seed, Vector2(pos.x, pos.z), REACH):
+		if not awake.has(g.id):
+			awake[g.id] = true
+			structures.add_placement(Grottoes.things_of(g))
+			add_child(GrottoEffects.make(world_seed, g))
 	for cave: Dictionary in Coast.caves_near(world_seed, Vector2(pos.x, pos.z), REACH):
 		if awake.has(cave.id):
 			continue

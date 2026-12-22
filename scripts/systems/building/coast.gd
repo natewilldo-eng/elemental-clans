@@ -169,6 +169,8 @@ static func surface(world_seed: int, x: int, z: int, h: int) -> Dictionary:
 		var cut := cave_cut(world_seed, x, z)
 		if cut != NO_CUT and h > cut.y:
 			out["cave"] = cut
+			if TerrainGenerator.version >= 7 and Grottoes.glows(world_seed, x, z, cut) and Grottoes.cut(world_seed, x, z) == cut:
+				out["cave_plant"] = TerrainGenerator.GLOWCAP
 	var sand := c < BEACH + (r - 0.5) * 0.08
 	if s > 0.0 and h >= sea:  # a sea stack
 		out.merge({"ground": TerrainGenerator.GRASS if h >= sea + 9 and r < 0.75 else TerrainGenerator.SEA_STONE, "rock": true, "rock_block": TerrainGenerator.SEA_STONE})
@@ -263,7 +265,8 @@ static func cave_cut(world_seed: int, x: int, z: int) -> Vector2i:
 	var cut := _cut(first_cave(world_seed), x, z)
 	if cut != NO_CUT:
 		return cut
-	return _cut(cave_in(world_seed, Vector2i(floori(float(x) / CAVE_CELL), floori(float(z) / CAVE_CELL))), x, z)
+	cut = _cut(cave_in(world_seed, Vector2i(floori(float(x) / CAVE_CELL), floori(float(z) / CAVE_CELL))), x, z)
+	return cut if cut != NO_CUT else Grottoes.cut(world_seed, x, z)  # v7: a grotto
 
 
 static func _cut(cave: Dictionary, x: int, z: int) -> Vector2i:

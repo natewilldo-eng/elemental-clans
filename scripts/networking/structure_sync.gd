@@ -19,6 +19,11 @@ extends Node3D
 ## or saved: whether it is rebuilt is read from the world itself, so a player who joins later, or a
 ## loaded save, finds the note there too (without the celebration).
 
+## The great lamps of lighthouses (S5-11, "lamp" markers): a light block (a lantern, a torch) standing in the
+## lamp's cell lights it, and it shines all night (LighthouseLight) until someone takes that away. As with
+## ruins, that is read from the world's blocks, so it is saved and shared with nothing extra.
+## A chest with a "lock" (S5-11) opens only once `unlocked` says so.
+
 ## Emitted on the asking peer when an open request is answered. `error` is "" on success, else one
 ## of opened | too_far | no_space | unknown | no_player | malformed.
 signal chest_finished(key: String, error: String, items: Dictionary)
@@ -28,6 +33,8 @@ signal chest_changed(key: String)
 signal inscription_revealed(key: String)
 ## Emitted on every peer when the last missing block of a ruin is placed (live edits only).
 signal rebuilt(key: String)
+## Emitted on every peer when a lighthouse's lamp is lit or goes dark (`live`: just now, not from a save).
+signal lamp_changed(key: String, lit: bool, live: bool)
 
 ## How close (blocks from the chest's centre) a player must be; the host allows a little more for lag.
 const REACH := 4.0
@@ -52,6 +59,16 @@ var revealed: Dictionary = {}
 ## Ruins to finish: key -> {key, marker, cells: Array[Vector3i] (world), done: bool, note_cell: Vector3i}.
 var rebuilds: Dictionary = {}
 
+## Lighthouse lamps: key -> {key, marker, cell: Vector3i, lit: bool}.
+var lamps: Dictionary = {}
+## Which blocks give light. Unset: no lamp can be lit.
+var light_data: BlockLightData
+## Callable() -> float: the hour of day, for the lamps' beams.
+var hour: Callable
+## Callable(lock: String) -> bool: whether the puzzle a chest is sealed by is solved.
+var unlocked: Callable
+
+var _lamp_lights: Dictionary = {}  # key -> LighthouseLight
 var _lids: Dictionary = {}  # key -> Node3D (the chest's lid)
 var _glows: Dictionary = {}  # key -> [material, OmniLight3D] of a carving
 var _pending_opened: Array = []  # chest_state that arrived before setup()
@@ -70,8 +87,11 @@ func setup(world_seed: int, p_building: BuildingController, host_mode: int = -1)
 		add_placement(p)
 	for key: String in rebuilds:
 		_check_rebuild(key, false)
-	if building != null and not rebuilds.is_empty():
+	if building != null:
 		building.block_changed.connect(func(pos: Vector3i, _old: int, _new: int) -> void:
+			for key: String in lamps:
+				if lamps[key].cell == pos:
+					_check_lamp(key, true)
 			if _rebuild_cells.has(pos):
 				_check_rebuild(_rebuild_cells[pos], true))
 	load_opened(_pending_opened)
@@ -93,10 +113,20 @@ func add_placement(p: StructurePlacer.Placement) -> void:
 		if m.type == "rebuild":
 			_add_rebuild(p, m)
 			continue
+		if m.type == "lamp":
+			var lamp := "%s/%s" % [p.id, str(m.get("id", ""))]
+			var at := p.to_world(m.pos)
+			lamps[lamp] = {"key": lamp, "marker": m, "cell": at, "lit": false}
+			spots[lamp] = {"key": lamp, "type": "lamp", "marker": m, "cell": at, "center": Vector3(at) + Vector3(0.5, 0.3, 0.5)}
+			_check_lamp(lamp, false)
+			continue
 		if not m.type in ["chest", "note", "inscription"]:
 			continue
 		var key := "%s/%s" % [p.id, str(m.get("id", ""))]
 		var cell := p.to_world(m.pos)
+		if m.has("lock"):
+			m = m.duplicate()
+			m["lock"] = "%s/%s" % [p.id, str(m.lock)]  # (this place's own puzzle)
 		if m.type == "inscription":
 			var wall := _wall_dir(m)
 			spots[key] = {"key": key, "type": m.type, "marker": m, "center": Vector3(cell) + Vector3(0.5, 0.7, 0.5) + Vector3(wall) * 0.48}
@@ -115,6 +145,8 @@ func spot_in_view(from: Vector3, forward: Vector3, blocked: Callable = Callable(
 	var best := {}
 	var best_d := INF
 	for key: String in spots:
+		if spots[key].type == "lamp" and lamps[key].lit:
+			continue  # (burning: there is nothing left to do)
 		var center: Vector3 = spots[key].center
 		var v := center - from
 		var d := v.dot(forward)
@@ -147,6 +179,8 @@ func handle_open(sender: int, key: Variant) -> Dictionary:
 		return {"ok": false, "error": "unknown", "items": {}}
 	if opened.has(key):
 		return {"ok": false, "error": "opened", "items": {}}
+	if is_sealed(key):
+		return {"ok": false, "error": "sealed", "items": {}}
 	var body: Node3D = player_for.call(sender) if player_for.is_valid() else null
 	var inv: Inventory = building.inventories.get(sender)
 	if body == null or inv == null:
@@ -165,6 +199,33 @@ func handle_open(sender: int, key: Variant) -> Dictionary:
 	for id in _clients():
 		_send(id, &"chest_opened", [key])
 	return {"ok": true, "error": "", "items": loot}
+
+
+## True if chest `key` waits for its puzzle to be solved.
+func is_sealed(key: String) -> bool:
+	var lock: Variant = spots[key].marker.get("lock") if spots.has(key) else null
+	return lock is String and not (unlocked.is_valid() and unlocked.call(lock))
+
+
+## Looks again at lamp `key`: a light block in its cell lights it.
+func _check_lamp(key: String, live: bool) -> void:
+	var lamp: Dictionary = lamps[key]
+	var lit: bool = building != null and light_data != null and light_data.gives_light(building.block_at(lamp.cell))
+	if lit == lamp.lit:
+		return
+	lamp.lit = lit
+	if lit:
+		var light := LighthouseLight.new()
+		light.hour = hour
+		light.position = Vector3(lamp.cell) + Vector3(0.5, 0.6, 0.5)
+		add_child(light)
+		_lamp_lights[key] = light
+		if live:
+			celebrate(self, light.position)
+	elif _lamp_lights.has(key):
+		(_lamp_lights[key] as Node).queue_free()
+		_lamp_lights.erase(key)
+	lamp_changed.emit(key, lit, live)
 
 
 ## Keys of every emptied chest, sorted (saved with the world).
@@ -253,7 +314,7 @@ func _check_rebuild(key: String, live: bool) -> void:
 		add_child(note)
 		if live and not _celebrated.has(key):
 			_celebrated[key] = true
-			_celebrate(rebuild_center(key))
+			celebrate(self, rebuild_center(key))
 			rebuilt.emit(key)
 	else:
 		spots.erase(key)
@@ -262,11 +323,11 @@ func _check_rebuild(key: String, live: bool) -> void:
 			_rebuild_notes.erase(key)
 
 
-## A chime and golden sparkles rising along the mended stretch.
-func _celebrate(at: Vector3) -> void:
+## A chime and golden sparkles rising at `at`, under node `on`.
+static func celebrate(on: Node, at: Vector3) -> void:
 	var root := Node3D.new()
 	root.position = at + Vector3(0, 0.8, 0)
-	add_child(root)
+	on.add_child(root)
 	var p := CPUParticles3D.new()
 	p.one_shot = true
 	p.amount = 90
@@ -295,8 +356,8 @@ func _celebrate(at: Vector3) -> void:
 	root.add_child(sound)
 	if sound.is_inside_tree():
 		sound.play()
-	if is_inside_tree():
-		get_tree().create_timer(3.5).timeout.connect(root.queue_free)
+	if on.is_inside_tree():
+		on.get_tree().create_timer(3.5).timeout.connect(root.queue_free)
 	else:
 		root.queue_free()
 

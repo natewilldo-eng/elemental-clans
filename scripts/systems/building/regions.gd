@@ -11,8 +11,8 @@ extends RefCounted
 ##   Regions.by_id(seed, "q3_-2")      -> the place with that id, or {}
 ##
 ## A place: {id: "q<x>_<z>", kind, biome, center: Vector2i, name_key, radius (how near is "there"),
-##   built: false while it is only a chosen spot (villages S5-12, lighthouses S5-11, Ruinwood's city
-##   hearts S5-4: nothing stands there yet and the compass leaves them out)}, and for its kind:
+##   built: false while it is only a chosen spot (villages S5-12, lighthouses
+##   before version 7: nothing stands there yet and the compass leaves them out)}, and for its kind:
 ##   falls (as TerrainGenerator.waterfalls), glade (as Glades.glades), structures: Array[Placement].
 ##
 ## A place keeps MARGIN blocks from its square's edges, so all of it lies inside its own square and
@@ -102,9 +102,9 @@ static func by_id(world_seed: int, id: String) -> Dictionary:
 ## True if `key` (a chest's, "<place>/<structure>/<marker>") could belong to a place out here.
 static func is_place_key(key: String) -> bool:
 	var id := key.get_slice("/", 0)
-	if id == Coast.FIRST_CAVE:
+	if id == Coast.FIRST_CAVE or id == Grottoes.FIRST:
 		return true
-	if not (id.begins_with("q") or id.begins_with("s") or id.begins_with("h")) or key.length() > 80:  # (s: a sea cave, Coast; h: a city heart, Ruins)
+	if not (id.begins_with("q") or id.begins_with("s") or id.begins_with("h") or id.begins_with("g")) or key.length() > 80:  # (s: a sea cave, Coast; h: a city heart, Ruins; g: a grotto)
 		return false
 	var parts := id.substr(1).split("_")
 	return parts.size() == 2 and parts[0].is_valid_int() and parts[1].is_valid_int()
@@ -150,7 +150,7 @@ static func _find(world_seed: int, q: Vector2i) -> Dictionary:
 						found = {"kind": VILLAGE}
 		if found.is_empty():
 			continue
-		found.merge({"id": "q%d_%d" % [q.x, q.y], "biome": biome, "center": c, "built": not found.kind in [VILLAGE, LIGHTHOUSE],
+		found.merge({"id": "q%d_%d" % [q.x, q.y], "biome": biome, "center": c, "built": found.kind != VILLAGE and (found.kind != LIGHTHOUSE or found.has("floor")),
 			"name_key": "", "radius": 18.0, "structures": []})
 		_finish(world_seed, found)
 		return found
@@ -178,7 +178,15 @@ static func _level(world_seed: int, c: Vector2i, radius: int, most: int) -> bool
 ## A headland: a few steps back from the sea.
 static func _lighthouse(world_seed: int, c: Vector2i) -> Dictionary:
 	var s := TerrainGenerator.out_to_sea(world_seed, c.x, c.y)
-	return {"kind": LIGHTHOUSE} if s > -26.0 and s < -8.0 else {}
+	if s <= -26.0 or s >= -8.0:
+		return {}
+	if TerrainGenerator.version < 7:
+		return {"kind": LIGHTHOUSE}
+	var y := StructurePlacer.lighthouse_floor(world_seed, c)
+	var one := StructurePlacer.first_lighthouse(world_seed)
+	if y < 0 or one != Vector3i.ZERO and Vector2(one.x, one.z).distance_to(c) < 200.0:
+		return {}
+	return {"kind": LIGHTHOUSE, "floor": y}
 
 
 ## A waterfall where the mountain drops away enough for the cliff and for its ravine to run out onto
@@ -238,6 +246,12 @@ static func _woods(world_seed: int, c: Vector2i) -> Dictionary:
 static func _finish(world_seed: int, p: Dictionary) -> void:
 	var c: Vector2i = p.center
 	match p.kind:
+		LIGHTHOUSE:
+			var l := StructurePlacer.structure(StructurePlacer.LIGHTHOUSE) if p.has("floor") else null
+			if l != null:
+				p.name_key = l.name_key
+				p.radius = l.size.x * 0.5 + Landmarks.REACH
+				p.structures = [_placement(p.id, StructurePlacer.LIGHTHOUSE, l, StructurePlacer.lighthouse_origin(c, p.floor))]
 		FALLS:
 			p.name_key = "landmark.falls"
 			p.radius = 6.0 + Landmarks.REACH

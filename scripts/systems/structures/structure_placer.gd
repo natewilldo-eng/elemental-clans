@@ -25,6 +25,11 @@ const BRIDGE_RUIN := "bridge_ruin"
 ## The same bridge, longer: tried only where no river near spawn is narrow enough for the first.
 const BRIDGE_RUIN_LONG := "bridge_ruin_long"
 const SHRINE := "shrine"
+## S5-11 (terrain version 7): the lighthouse ruin. One stands by the first sea; Regions has the others.
+const LIGHTHOUSE := "lighthouse"
+## Its lowest layers are a footing set this deep, and its ground may vary by at most this much.
+const LIGHTHOUSE_FOOTING := 3
+const LIGHTHOUSE_ROUGH := 2
 ## How far from spawn the library may stand (tried nearest first, LANDMARK_ANGLES directions each).
 static var LIBRARY_RINGS: Array[int] = [100, 115, 130, 145, 160]
 const LANDMARK_ANGLES := 24
@@ -206,6 +211,72 @@ static func _add_landmarks(world_seed: int, out: Array) -> void:
 		var at: Variant = _shrine_site(world_seed, shrine.size, out)
 		if at != null:
 			out.append(_placement(SHRINE, shrine, at))
+	var light := first_lighthouse(world_seed)
+	var tower := structure(LIGHTHOUSE) if light != Vector3i.ZERO else null
+	if tower != null:
+		out.append(_placement(LIGHTHOUSE, tower, lighthouse_origin(Vector2i(light.x, light.z), light.y)))
+
+
+## Level with what floor a lighthouse would stand with its middle at `c` (the highest ground under it), or
+## -1 if the ground there is too uneven or low, or a cave runs under it.
+static func lighthouse_floor(world_seed: int, c: Vector2i) -> int:
+	var lo := 1 << 30
+	var hi := -(1 << 30)
+	for dz in range(-6, 7):
+		for dx in range(-6, 7):
+			if dx * dx + dz * dz > 38:
+				continue
+			var h := Coast._solid(world_seed, c.x + dx, c.y + dz)  # (the finished ground asks for places like this one)
+			lo = mini(lo, h)
+			hi = maxi(hi, h)
+			if hi - lo > LIGHTHOUSE_ROUGH or lo <= TerrainGenerator.SEA_LEVEL + 1:
+				return -1
+	for cave: Dictionary in Coast.caves_near(world_seed, Vector2(c), 44.0):
+		if minf(Vector2(c).distance_to(cave.mouth), Vector2(c).distance_to(Vector2(cave.back))) < 16.0:
+			return -1
+	return hi if Grottoes.near(world_seed, Vector2(c), 24.0).is_empty() else -1
+
+
+static func lighthouse_origin(c: Vector2i, floor_y: int) -> Vector3i:
+	return Vector3i(c.x - 6, floor_y - LIGHTHOUSE_FOOTING + 1, c.y - 6)
+
+
+static var _lighthouses: Dictionary = {}  # Vector2i(version, seed) -> Vector3i
+
+
+## Where the lighthouse by the first sea has its middle (x, z) and its floor (y); ZERO before version 7 or if
+## no headland there would hold one. On the high ground between the rocky shore and the cliffs if it can be.
+static func first_lighthouse(world_seed: int) -> Vector3i:
+	if TerrainGenerator.version < 7:
+		return Vector3i.ZERO
+	var key := Vector2i(TerrainGenerator.version, world_seed)
+	_mutex.lock()
+	var known: Variant = _lighthouses.get(key)
+	_mutex.unlock()
+	if known != null:
+		return known
+	var made := Vector3i.ZERO
+	var sea := TerrainGenerator.first_sea_center(world_seed)
+	for i in 400:
+		var turn := 0.24 + 0.02 * float((i / 4 + 1) / 2) * (1.0 if (i / 4) % 2 == 0 else -1.0)
+		var on := Coast.first_shore(world_seed, turn)
+		# (first_shore is only about where the shore is: walk to the waterline, then back onto the land.)
+		var inland := (on - sea).normalized()
+		for k in 6:
+			on += inland * clampf(TerrainGenerator.out_to_sea(world_seed, roundi(on.x), roundi(on.y)), -12.0, 12.0)
+		var c := Vector2i((on + inland * (10.0 + 4.0 * (i % 4))).round())
+		var s := TerrainGenerator.out_to_sea(world_seed, c.x, c.y)
+		if s > -8.0 or s < -30.0:
+			continue
+		var y := lighthouse_floor(world_seed, c)
+		if y < 0 or i < 300 and y < TerrainGenerator.SEA_LEVEL + 7:
+			continue
+		made = Vector3i(c.x, y, c.y)
+		break
+	_mutex.lock()
+	_lighthouses[key] = made
+	_mutex.unlock()
+	return made
 
 
 static func _placement(id: String, s: Structure, origin: Vector3i) -> Placement:

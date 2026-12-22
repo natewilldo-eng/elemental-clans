@@ -79,6 +79,8 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | sync | `Player.gliding` | bool | Set by the gliding player's own peer, copied to everyone by the player's MultiplayerSynchronizer: a kite shows over gliding players. |
 | C -> H | `req_reward` | (none) | RewardSync (S3-15): a parent approved a real-world task on this player's computer. The host adds a prize drawn from data/prizes.json (S5-18) to that player's pack, at most 10 per player ID per day (the PIN is checked on the player's computer, which the host cannot see). |
 | H -> C | `reward_result` | error, item, count | "" and the prize when it arrived, else no_space, too_many or no_player. |
+| C -> H | `req_puzzles`, `req_turn` | (none); key, mirror | PuzzleSync (S5-11, protocol 39): tell me about the light puzzles; turn a mirror one step (the host checks reach). |
+| H -> C | `puzzle_state` | {key: {steps, solved}} | What changed, or every touched puzzle on joining. |
 | C -> H | `req_parent_state` | (none) | ParentSync (S5-18, protocol 38): this guest's world is ready. The host starts (or picks up) its clock, kept by player ID. |
 | H -> C | `parent_state` | {on, phase, left, task, number, total, minutes, codes, salt, nonce} | The host's parent controls for this guest, when something changes and every 10 s. `on` false: the guest's own settings hold. |
 | C -> H | `req_break_entry` | proof, code | What was typed on the guest's break screen: sha256(nonce:PIN hash) and the salted hash of an unlock code. The PIN and codes are never sent as typed, and each nonce is used once. (A short PIN could still be guessed by someone recording the family's network: this keeps honest players honest, no more.) |

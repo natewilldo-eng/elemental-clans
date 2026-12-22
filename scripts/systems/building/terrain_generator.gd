@@ -30,13 +30,15 @@ extends RefCounted
 ## lilies): fixed now, like the others. S5-4 built the old cities of Ruinwood (Ruins); S5-5
 ## floating rock (SkyIslands), and ponds, logs, boulders, ground cover and hanging gardens (Wilds). S5-3 carved the seas and shaped their shores (Coast). S5-2 added the Coastal Reaches and Ruinwood to the biome map and
 ## places spread over the whole world (Regions).
+## Version 7 (S5-11): lighthouse ruins on the headlands and hidden grottoes in the cliffs (Grottoes). It only
+## adds these: everywhere else the land is version 6's.
 ## The next version can be built up the same way: raise DRAFT_VERSION alone (only use_draft() turns it on,
 ## and no save or guest can use it), and to release it raise VERSION and add its golden values.
 
 ## The newest terrain version: new worlds are made with it.
-const VERSION := 6
+const VERSION := 7
 ## The version being built, or VERSION when none is. Not a supported version until VERSION reaches it.
-const DRAFT_VERSION := 6
+const DRAFT_VERSION := 7
 ## The oldest version this game can still build. Worlds from before it (v1, v2: Spike 1 and the first
 ## Spike 2 builds) are refused with a clear message.
 const OLDEST_SUPPORTED := 3
@@ -249,7 +251,7 @@ static var _memo_mutex := Mutex.new()
 ## Not const: a const list read by several threads at once can give the wrong entry (Godot 4.4), and the
 ## terrain is made on many threads.
 static var SPRING_SIDES: Array[Vector2i] = [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]
-static var COAST_PARTS: Array[String] = ["under", "rock_block", "cave", "surf"]
+static var COAST_PARTS: Array[String] = ["under", "rock_block", "cave", "cave_plant", "surf"]
 
 
 static func _recall(key: Vector4i) -> Variant:
@@ -655,6 +657,8 @@ static func block_in_column(col: Dictionary, x: int, y: int, z: int) -> int:
 		if y == h:
 			return col.get("ground", GRASS)  # v4: moss in the grove
 		if col.has("cave") and y > (col.cave as Vector2i).x and y <= (col.cave as Vector2i).y:
+			if y == SEA_LEVEL + 1 and col.has("cave_plant"):
+				return col.cave_plant  # v7: a grotto's glowcaps
 			return WATER if y <= SEA_LEVEL else AIR  # v6: a sea cave
 		if col.has("under") and y >= h - 2:
 			return col.under  # v6: a beach

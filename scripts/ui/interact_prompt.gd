@@ -23,6 +23,8 @@ var _npc: NpcSync
 var _memory: MemorySync
 ## Callable() -> String: the item in the selected hotbar slot (a treat is given to the cat). Optional.
 var held_item: Callable
+## Optional: the mirrors of the old cities' light puzzles (S5-11): E or a right click turns one.
+var puzzles: PuzzleSync
 ## Optional: the jeep (S5-14): put parts in, get in, get out.
 var jeep: JeepSync
 ## Optional: beds you look at can be slept in (S3-11).
@@ -113,8 +115,14 @@ func _process(delta: float) -> void:
 		_target = _npc.spot_in_view(eye, forward, _blocked)
 	if _target.is_empty() and _memory != null:
 		_target = _memory.spot_in_view(eye, forward, _blocked)
+	if _target.is_empty() and puzzles != null:
+		_target = puzzles.spot_in_view(eye, forward, _blocked)
 	if _target.is_empty():
 		_target = _sync.spot_in_view(eye, forward, _blocked)
+		if _target.get("type") == "chest" and _sync.is_sealed(_target.key):
+			_target = _target.merged({"sealed": true})
+		elif _target.get("type") == "lamp":
+			_target = _target.merged({"held": _held_light() >= 0})
 	if _target.is_empty() and sleep != null and _voxel_tool != null:
 		_target = bed_in_view(eye, forward)
 	if _target.is_empty() and building != null and _voxel_tool != null:
@@ -187,6 +195,12 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 		return Strings.t("ui.interact.jeep_full" if spot.get("full", false) else "ui.interact.jeep_in")
 	if spot.type == "berries":
 		return Strings.t("ui.interact.berries")
+	if spot.type == "mirror":
+		return Strings.t("ui.interact.mirror_done" if spot.get("solved", false) else "ui.interact.mirror")
+	if spot.type == "lamp":
+		return Strings.t("ui.interact.lamp_light" if spot.get("held", false) else "ui.interact.lamp_dark")
+	if spot.get("sealed", false):
+		return Strings.t("ui.interact.chest_sealed")
 	if spot.type == "npc":
 		return Strings.t("ui.interact.talk", {"name": str(spot.get("name", ""))})
 	if spot.type == "memory_stone":
@@ -229,7 +243,18 @@ func _holding() -> String:
 	return str(held_item.call()) if held_item.is_valid() else ""
 
 
+## The block id of the light being held, or -1.
+func _held_light() -> int:
+	var id := _sync.building.registry.block_id(_holding()) if _sync.building != null else -1
+	return id if id >= 0 and _sync.light_data != null and _sync.light_data.gives_light(id) else -1
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and not _note.visible \
+			and _target.get("type", "") in ["mirror", "lamp"] and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		interact(_target)
+		get_viewport().set_input_as_handled()
+		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	if _note.visible and (event.physical_keycode == KEY_E or event.keycode == KEY_ESCAPE):
@@ -254,6 +279,13 @@ func interact(spot: Dictionary) -> void:
 		_npc.request_talk(spot.key, _camera.global_position)
 	elif spot.type == "memory_stone":
 		_memory.open_stone(spot.key)
+	elif spot.type == "mirror":
+		puzzles.request_turn(spot.key, spot.index)
+	elif spot.type == "lamp":
+		if _held_light() >= 0:
+			_sync.building.request_edit(spot.cell, _held_light(), _camera.global_position)
+		else:
+			show_message(Strings.t("ui.interact.lamp_dark"))
 	elif spot.type == "bed":
 		use_bed(spot.cell)
 	elif spot.type == "door" or spot.type == "berries":
@@ -286,6 +318,7 @@ func _on_chest_finished(key: String, error: String, items: Dictionary) -> void:
 ## Message for each StructureSync chest error code.
 const CHEST_ERROR_KEYS := {
 	"opened": "chest.error.opened",
+	"sealed": "chest.error.sealed",
 	"too_far": "chest.error.too_far",
 	"no_space": "chest.error.no_space",
 	"unknown": "chest.error.unknown",

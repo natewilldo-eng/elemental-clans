@@ -65,6 +65,9 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/building/ruins.gd, data/structures/ruinwood | S5-4 (terrain v6): Ruinwood's old cities, from the seed: street grid, ruin pieces (turned, mirrored, mossy, vines) and the city hearts |
 | scripts/systems/building/wilds.gd | S5-5 (terrain v6): ponds, logs, boulders, tall grass, bushes, reeds and the vines on cliffs, from the seed |
 | scripts/systems/building/sky_islands.gd | S5-5 (terrain v6): floating rock near the Highlands, with its trees and springs |
+| scripts/systems/building/grottoes.gd, scripts/world/grotto_effects.gd | S5-11 (terrain v7): hidden grottoes in the sea cliffs, from the seed; their glow-worms and glow |
+| scripts/world/lighthouse_light.gd | S5-11: a relit lighthouse's sweeping beams (lit by a light block on its stand: StructureSync.lamps) |
+| scripts/systems/puzzles/light_beam.gd, scripts/networking/puzzle_sync.gd | S5-11: the mirror puzzles in the old city squares: how light goes, turning mirrors (host), saved as `puzzles` |
 | scripts/world/far_places.gd | S5-2: notes, chests, mist and glow of far places, made as a player comes near |
 | scripts/systems/structures/{structure,structure_placer}.gd | Hand-built structures from data/structures (overlay, turning) and where each stands: tower, nook, landmarks (S4-11) |
 | scripts/world/glade_effects.gd | Each glade's dusk glow and night fireflies |

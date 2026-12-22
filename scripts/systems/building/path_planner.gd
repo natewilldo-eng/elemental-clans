@@ -204,6 +204,8 @@ static func _route(world_seed: int, a: Vector2i, b: Vector2i) -> Array[Vector2i]
 		return int(height.call(c)) < TerrainGenerator.SEA_LEVEL and Vector2(w).length() > TerrainGenerator.DRY_RADIUS
 	var sites: Array[Rect2i] = []  # every structure's site, grown by SITE_CLEARANCE
 	for p: StructurePlacer.Placement in StructurePlacer.placements(world_seed):
+		if p.id == StructurePlacer.LIGHTHOUSE:
+			continue  # (v7: far from every route, which stay as version 6 laid them)
 		sites.append(Rect2i(p.origin.x - SITE_CLEARANCE, p.origin.z - SITE_CLEARANCE,
 			p.structure.size.x + 2 * SITE_CLEARANCE, p.structure.size.z + 2 * SITE_CLEARANCE))
 	var inside := func(c: Vector2i) -> bool:  # on (or right by) a structure's site: go round
