@@ -213,3 +213,13 @@ func test_a_pet_steps_onto_a_low_block_and_hops_a_full_one() -> void:
 	assert_near(cat.global_position.y, 0.3, 0.05, "on the low block")
 	assert_true(highest_speed_up < 1.0, "stepped, did not hop")
 	_clean()
+
+
+func test_ground_is_found_when_standing_a_hair_under_its_surface() -> void:
+	_floor()
+	var p := _player(Vector3(0, -0.00001, 0))
+	await host.get_tree().physics_frame
+	assert_true(p._ground_below(), "back where they left off, they do not hang there waiting")
+	p.global_position = Vector3(0, 300, 0)
+	assert_false(p._ground_below(), "nothing within reach below")
+	_clean()

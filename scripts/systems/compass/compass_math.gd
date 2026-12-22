@@ -39,3 +39,10 @@ static func color_for(player_id: String) -> Color:
 	if player_id == "":
 		return COLORS[0]
 	return COLORS[posmod(player_id.hash(), COLORS.size())]
+
+
+## "dir.n" ... "dir.nw" (data/strings.json) for a direction (north is -Z).
+static func direction_key(v: Vector3) -> String:
+	var keys: Array[String] = ["dir.n", "dir.ne", "dir.e", "dir.se", "dir.s", "dir.sw", "dir.w", "dir.nw"]
+	var angle := atan2(v.x, -v.z)  # 0 = north, clockwise
+	return keys[posmod(roundi(angle / (PI / 4.0)), 8)]

@@ -4,7 +4,7 @@ How fast Haven runs, so Spike 4's mountains, lights and graphics pass (S4-7, S4-
 they can afford. Measure with the frame counter (S4-0).
 
 ## How to measure
-- **F3** shows the counter in the top right: fps now, the average and the slowest frame over the
+- **F3** shows the counter in the top right: where you are (block coordinates, facing, biome), fps now, the average and the slowest frame over the
   last 5 seconds, draw calls, objects drawn (mostly terrain chunks) and terrain still being built.
 - **/fps** prints the same numbers as one line (and to the log).
 - Wait until "0 still building" before reading the numbers: while terrain loads, frames are slower.

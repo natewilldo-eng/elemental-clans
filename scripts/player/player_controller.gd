@@ -607,8 +607,10 @@ func _ground_within(distance: float) -> bool:
 	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
+## (From a little above the feet: someone standing is often a hair under the surface, and a ray that
+## starts there never meets it.)
 func _ground_below() -> bool:
-	var from := global_position
-	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * GROUND_PROBE)
+	var from := global_position + Vector3.UP * 0.2
+	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * (GROUND_PROBE + 0.2))
 	query.exclude = [get_rid()]
 	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()

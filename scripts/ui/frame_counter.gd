@@ -1,6 +1,7 @@
 class_name FrameCounter
 extends CanvasLayer
-## S4-0: how fast the game runs. F3 shows or hides a small counter in the top right corner: frames
+## S4-0: how fast the game runs. F3 shows or hides a small counter in the top right corner:
+## where you are (block coordinates, the way you face, the biome), frames
 ## per second (now, and the slowest of the last few seconds), the frame time, draw calls, objects
 ## drawn (mostly terrain chunks; Voxel Tools does not count loaded chunks) and terrain still being built. The /fps debug command returns the same numbers as
 ## text, with averages over the last SAMPLE_SECONDS (for docs/PERFORMANCE.md). Works on host and guest;
@@ -13,6 +14,10 @@ const REFRESH_SECONDS := 0.25
 
 ## Frame lengths in seconds, newest last, covering about SAMPLE_SECONDS.
 var frame_times: Array[float] = []
+const BIOME_KEYS := {"meadow": "biome.meadow", "grove": "biome.grove", "highlands": "biome.highlands",
+	"coast": "biome.coast", "ruinwood": "biome.ruinwood"}
+## Callable() -> Dictionary {pos: Vector3, forward: Vector3, seed: int}, or {} with no player yet.
+var where: Callable
 var _label: Label
 var _refresh_left := 0.0
 
@@ -73,6 +78,16 @@ static func line(live: Dictionary, sample: Dictionary) -> String:
 	})
 
 
+## Where the player is, as three lines: the block their feet are in, the way they face, the biome.
+static func place_text(at: Dictionary) -> String:
+	if at.is_empty():
+		return ""
+	var b := Vector3i((at.pos as Vector3).floor())
+	return Strings.t("debug.where", {"x": b.x, "y": b.y, "z": b.z,
+		"direction": Strings.t(CompassMath.direction_key(at.forward)),
+		"biome": Strings.t(BIOME_KEYS[TerrainGenerator.biome_at(at.seed, b.x, b.z)])})
+
+
 ## The /fps debug command: the current line.
 func report() -> String:
 	return line(live_stats(), summarize(frame_times))
@@ -113,7 +128,8 @@ func _process(delta: float) -> void:
 	_refresh_left -= delta
 	if _refresh_left <= 0.0:
 		_refresh_left = REFRESH_SECONDS
-		_label.text = report().replace(", ", "\n")
+		var here := place_text(where.call() if where.is_valid() else {})
+		_label.text = (here + "\n\n" if here != "" else "") + report().replace(", ", "\n")
 
 
 func _input(event: InputEvent) -> void:

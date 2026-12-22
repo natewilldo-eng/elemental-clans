@@ -185,7 +185,8 @@ vines. Building over tall grass replaces it. Berries, climbing vines and lilies 
 in a game window: how it all looks, and the frame rate in the meadow and in Ruinwood (target 100).
 
 ### S5-6: New plants and blocks
-**Vines** (climbable, like ladders, and they grow down slowly), **reeds**, **beach grass**, **bushes
+**Grass spreads** (asked for by the family): bare dirt that is next to grass and open to the sky slowly
+turns green again; the host does it, as world edits, a few blocks at a time. **Vines** (climbable, like ladders, and they grow down slowly), **reeds**, **beach grass**, **bushes
 with berries** (berries regrow: the design's "plants regrow"), **water lilies**, and the new stones
 (sea stone, old city stone, mossy city stone) with stairs and slabs. All in `data/items.json`, drawn
 in code, crafted where it makes sense. Terrain v6 is switched on for new worlds here, and golden

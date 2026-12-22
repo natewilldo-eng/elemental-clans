@@ -56,6 +56,8 @@ var saplings: Callable
 var discoveries: Callable
 ## Returns HealthSync.to_save() (S4-15), saved as "health".
 var health: Callable
+## Returns PlaceSync.to_save(), saved as "places".
+var places: Callable
 
 var _done_on_exit := false
 
@@ -206,6 +208,8 @@ func save_now() -> Dictionary:
 		extras["discoveries"] = discoveries.call()
 	if health.is_valid():
 		extras["health"] = health.call()
+	if places.is_valid():
+		extras["places"] = places.call()
 	var r := WorldSave.save(path, make_envelope(building.edit_log, inventory,
 		opened_chests.call() if opened_chests.is_valid() else [], pets.call() if pets.is_valid() else [], extras))
 	if r.ok:

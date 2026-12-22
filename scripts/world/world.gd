@@ -44,6 +44,8 @@ var compass: CompassSync
 var compass_bar: CompassBar
 ## S4-15: hearts (host decides), and the hearts on screen.
 var health: HealthSync
+## Where each player left off.
+var places: PlaceSync
 var hearts_bar: HeartsBar
 ## S4-15: the dark mist: its rules, the banks you see, and (host) what standing in it costs.
 var dark_mist: DarkMist
@@ -219,7 +221,23 @@ func _start(p_seed: int) -> void:
 	health.setup(1 if edit_sync.is_host else 0, peaceful)
 	health.bed_check = func(c: Vector3i) -> bool: return sleep.bed_foot(c) != null
 	sleep.went_to_bed.connect(health.remember_bed)
+	compass.home_for = health.wake_point
 	add_child(health)
+	places = PlaceSync.new()
+	places.name = "PlaceSync"  # same path on every peer: its RPCs depend on it
+	places.setup(1 if edit_sync.is_host else 0)
+	places.player_for = edit_sync.player_for
+	places.block_at = building.block_at
+	places.min_y = building.edit_log.min_y
+	places.max_y = building.edit_log.max_y
+	if not save.is_empty():
+		places.load_saved(save.envelope.get("places"))
+	places.place_known.connect(func(at: Variant, yaw: float) -> void:
+		var me := local_player as PlayerController
+		if me != null and at is Vector3:
+			me.respawn(at)  # hovers until the ground there has loaded
+			me.rotation.y = yaw)
+	add_child(places)
 	pet_sync.setup(building, meadow, terrain, 1 if edit_sync.is_host else 0, saved_pets)
 	elements.setup(building, structures, pet_sync, 1 if edit_sync.is_host else 0)
 	if edit_sync.is_host:
@@ -289,6 +307,9 @@ func _start(p_seed: int) -> void:
 	# S4-0: F3 frame counter and /fps (host and guest).
 	var frames := FrameCounter.new()
 	frames.name = "FrameCounter"
+	frames.where = func() -> Dictionary:
+		return {} if not is_instance_valid(local_player) else {"pos": local_player.global_position + Vector3(0, 0.05, 0),
+			"forward": -local_player.global_basis.z, "seed": world_seed}
 	add_child(frames)
 	var console := DebugConsole.new()
 	console.name = "DebugConsole"
@@ -350,6 +371,7 @@ func _start(p_seed: int) -> void:
 		saver.memory = memory.to_save
 		saver.discoveries = compass.to_save
 		saver.health = health.to_save
+		saver.places = places.to_save
 		saver.saplings = grower.to_save
 		add_child(saver)
 		var panel := SavePanel.new()
@@ -493,6 +515,7 @@ func _setup_local_player() -> void:
 	apply_graphics(GraphicsQuality.current())  # S4-13: the view distance is the local player's
 	p.block_at = building.block_at  # ladders (S4-2)
 	p.respawn()  # hovers until the ground under it has loaded
+	places.request()  # back where they left off, if they have been here before
 
 	# Clients show and use the copy of their inventory the host keeps sending.
 	var my_inventory: Inventory = inventory if multiplayer.is_server() else edit_sync.local_inventory
@@ -947,9 +970,8 @@ func _debug_grove(args: PackedStringArray) -> String:
 
 ## "dir.n" ... "dir.nw" for a direction (north is -Z).
 static func compass_key(v: Vector3) -> String:
-	var keys := ["dir.n", "dir.ne", "dir.e", "dir.se", "dir.s", "dir.sw", "dir.w", "dir.nw"]
-	var angle := atan2(v.x, -v.z)  # 0 = north, clockwise
-	return keys[posmod(roundi(angle / (PI / 4.0)), 8)]
+	return CompassMath.direction_key(v)
+
 
 ## `/shadow` (host, debug builds): a gloomwisp comes out of the dark 8 blocks ahead of you.
 func _debug_shadow(_args: PackedStringArray) -> String:

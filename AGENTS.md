@@ -75,6 +75,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/ui/compass_bar.gd | S4-14: the compass bar: directions, found places, other players as dots, "Discovered" |
 | scripts/systems/health/hearts.gd | S4-15: hearts rules: which falls cost what, refilling, the daze |
 | scripts/networking/health_sync.gd | S4-15: host keeps every player's hearts, the daze and waking at their bed (saved as `health`, with Peaceful) |
+| scripts/networking/place_sync.gd | Host remembers where each player left off (saved as `places`) and puts them back there on joining |
 | scripts/ui/hearts_bar.gd | S4-15: hearts over the hotbar, the hit flash (comfort: soft vignette), the daze fade |
 | scripts/systems/dangers/dark_mist.gd | S4-15: where and when the dark mist gathers (seed, hour, light blocks), how it slows you; never sent |
 | scripts/networking/mist_watch.gd | S4-15: host wears hearts down for players standing in the mist (not in Peaceful) |
@@ -96,7 +97,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/memory/{memory_challenge,stone_placer}.gd | A verse and its blanks; where stones stand in the open (pure functions of the seed) |
 | scripts/networking/memory_sync.gd | Memory stones: host checks answers, blooms, first-time charms (saved by player ID) |
 | scripts/networking/sleep_sync.gd | Beds and sleeping: host checks night, beds and who is in bed; skips to morning when all are |
-| scripts/ui/frame_counter.gd | F3 frame counter and /fps; how to measure is in docs/PERFORMANCE.md |
+| scripts/ui/frame_counter.gd | F3: where you are, and the frame counter (/fps); how to measure is in docs/PERFORMANCE.md |
 | scripts/systems/break/break_time.gd | Break time set by a parent: PIN (hashed), play timer, break, task approval; user://parent.cfg only |
 | scripts/ui/{break_screen,parent_panel}.gd | The break screen in the world; parent settings in the main menu |
 | scripts/networking/reward_sync.gd | Chore reward: the host gives a Sunrise Lantern (capped per day) |
