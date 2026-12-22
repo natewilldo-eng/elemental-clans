@@ -349,8 +349,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		head.rotation.x = clampf(head.rotation.x - event.relative.y * MOUSE_SENSITIVITY, -PI / 2 + 0.01, PI / 2 - 0.01)
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	elif grabs_mouse(event) and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## True for a click that takes the mouse back into the game. Never the wheel: open screens stop clicks,
+## but wheel turns pass through them, and scrolling the recipe book must not grab the mouse.
+static func grabs_mouse(event: InputEvent) -> bool:
+	return event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]
 
 
 ## A gust nudges the player: `impulse` along the ground fades as they slide, its upward part lifts them.
