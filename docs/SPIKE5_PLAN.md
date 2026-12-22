@@ -247,6 +247,13 @@ Names chosen by the family (the forbidden-word test is extended for them). Pets 
 lost at sea or in the ruins, and every new state has a recovery path and a test.
 **Done when:** each new creature lives in its biome, can be tamed by its method, follows its person
 and goes home like the others; tests cover spawning by biome, taming and recovery.
+**Built (2026-12-22):** working names, for the family to change: the **tidewhisk** (low shore; fetch: near water the stick
+lands in it, it dives, and brings a piece of sea glass too; follows its person through water), the **skerrel** (sea bird,
+4 blocks or more above the sea; patience; walks, and flies when it hurries), the **vinetail** (Ruinwood; three visits on
+different days) and the **duskwing** (a moth, always on the wing; one flowering vine; glows from dusk and drifts to
+lanterns). Winged ones drift down unhurt. Flying is how they look: they still move over the ground, so every
+recovery path is the same as before. In a fetch from the water it only counts once it has been in it, and if it cannot
+climb the bank it turns up beside the thrower. They appear only in worlds with a coast and Ruinwood (terrain v6).
 
 ### S5-9: Wildlife
 Creatures that are not pets, just life: **birds** that cross the sky in small flocks and settle on

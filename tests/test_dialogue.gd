@@ -16,7 +16,7 @@ const FORBIDDEN_IP_WORDS: Array[String] = [
 	"pikachu", "pokemon", "eevee", "snorlax", "totoro", "catbus", "moogle", "chocobo", "creeper",
 	"enderman", "ewok", "wookiee", "furby", "tribble", "kirby", "yoshi", "thumper", "bambi", "pooh",
 	"tigger", "eeyore", "piglet", "lassie", "snoopy", "scooby", "clifford", "toothless", "mossflower",
-	"redwall", "watership", "hazel-rah", "ori and", "kodama", "korok", "slowpoke",
+	"vulpix", "mothra", "wingull", "buizel", "venomoth", "redwall", "watership", "hazel-rah", "ori and", "kodama", "korok", "slowpoke",
 ]
 
 var _npc := {

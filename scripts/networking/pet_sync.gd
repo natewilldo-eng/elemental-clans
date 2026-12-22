@@ -129,6 +129,8 @@ class Pet:
 	var coat := 0
 	## HOST. Who threw the stick it is fetching (0: none).
 	var fetch_peer := 0
+	## HOST. The stick landed in the water (S5-8).
+	var fetch_wet := false
 	## HOST. Its owner was away and it has been waiting for them.
 	var waiting := false
 	## HOST. Seconds since its owner came back (it greets them after WELCOME_AFTER).
@@ -683,9 +685,12 @@ func _throw_stick(p: Pet, sender: int) -> String:
 	var dir := p.body.global_position - thrower.global_position
 	dir.y = 0.0
 	dir = dir.normalized() if dir.length() > 0.01 else Vector3(0, 0, -1)
-	p.brain.start_fetch(p.body.global_position + dir * FETCH_THROW)
+	var to := p.body.global_position + dir * FETCH_THROW
+	var wet: Variant = p.body.water_near(to) if p.species.swims else null
+	p.fetch_wet = wet is Vector3
+	p.brain.start_fetch(wet if wet is Vector3 else to, p.fetch_wet)
 	p.fetch_peer = sender
-	_event_to(sender, p, "thrown")
+	_event_to(sender, p, "thrown_wet" if p.fetch_wet else "thrown")
 	return "thrown"
 
 
@@ -855,11 +860,13 @@ func _on_fetch_done(p: Pet, good: bool) -> void:
 	p.fetch_peer = 0
 	if not good or not p.wild or peer == 0 or player_for.is_valid() and player_for.call(peer) == null:
 		return
+	var inv: Inventory = building.inventories.get(peer)
+	var gift := p.fetch_wet and p.species.gift != "" and inv != null and inv.add(p.species.gift, 1) == 0
 	var games := trust.add_game(p.wild_key, _trust_id(peer))
 	if games >= taming_needs(p):
 		_tame(p, peer)
 	else:
-		_event_to(peer, p, "fetch_good")
+		_event_to(peer, p, "fetch_gift" if gift else "fetch_good")
 
 
 ## Everyone in the world but the local player: [[peer, name], ...] (to give a pet to).
@@ -1208,6 +1215,8 @@ const EVENT_KEYS := {
 	"patience_half": "pet.patience_half",
 	"thrown": "pet.thrown",
 	"fetch_good": "pet.fetch_good",
+	"fetch_gift": "pet.fetch_gift",
+	"thrown_wet": "pet.thrown_wet",
 	"full": "pet.full",
 	"full_other": "pet.full_other",
 	"not_yours": "pet.not_yours",
@@ -1249,6 +1258,7 @@ func _add_host_pet(d: Dictionary) -> Pet:
 	p.brain.walk_speed = p.species.walk_speed
 	p.brain.run_speed = p.species.run_speed
 	p.brain.follow_style = p.species.follow_style
+	p.brain.swims = p.species.swims
 	p.brain.sitting = bool(d.get("sitting", false))
 	p.owner_name = str(d.get("owner", "")).left(MAX_OWNER_NAME)
 	p.owner_id = str(d.get("owner_id", ""))
@@ -1278,6 +1288,7 @@ func _add_wild(spot: Dictionary) -> Pet:
 	p.brain.walk_speed = p.species.walk_speed
 	p.brain.run_speed = p.species.run_speed
 	p.brain.follow_style = p.species.follow_style
+	p.brain.swims = p.species.swims
 	p.brain.wild_home = spot.pos
 	p.brain.home = find_home()
 	p.brain.event.connect(_on_brain_event.bind(p))
@@ -1329,7 +1340,7 @@ func _event_to(peer: int, p: Pet, kind: String, player: String = "") -> void:
 
 
 ## What makes a pet show it is pleased (PetBody.be_happy), on every peer that hears of it.
-const HAPPY_EVENTS := ["treat", "claimed", "follow", "recovered", "fetch_good", "visit"]
+const HAPPY_EVENTS := ["treat", "claimed", "follow", "recovered", "fetch_good", "fetch_gift", "visit"]
 
 
 func _show_event(p: Pet, kind: String, player: String) -> void:

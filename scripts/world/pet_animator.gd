@@ -18,7 +18,10 @@ const SETTLE := 5.0
 const BLINK_SECONDS := 0.14
 ## Its parts are not drawn beyond this many blocks.
 const DRAW_DISTANCE := 56.0
-const REST_TAIL := {"long": -0.55, "bushy": -0.6, "short": -0.7, "puff": 0.0}
+const REST_TAIL := {"long": -0.55, "bushy": -0.6, "short": -0.7, "puff": 0.0, "rudder": 0.12, "fan": -0.1}
+## S5-8: how far off the ground it flies (blocks, before its size), and how quickly its wings beat.
+const FLY_HEIGHT := {"fly": 0.8, "hover": 0.55}
+const BEAT := {"fly": 13.0, "hover": 21.0}
 
 var species: PetSpecies
 var body: MeshInstance3D
@@ -28,6 +31,8 @@ var ears: Array[MeshInstance3D] = []
 var legs: Array[MeshInstance3D] = []   # front left, front right, back left, back right: turn at the hip
 var shins: Array[MeshInstance3D] = []  # turn at the knee
 var tail: Array[MeshInstance3D] = []   # each hangs from the one before
+var wings: Array[MeshInstance3D] = []  # left, right (, hind left, hind right)
+var _fly := 0.0        # 0 on the ground, 1 in the air: eases in and out
 ## Its own fur material, used while it glows (else it shares one with every creature).
 var glow: StandardMaterial3D
 
@@ -50,8 +55,8 @@ var _shake_left := 0.0
 var _was_wet := false
 
 
-## What a creature does with its body in `pose` at `speed`: {move: "still", "walk", "run", "hop", "waddle"
-## or "paddle"; stance: "stand", "sit", "lie" or "curl"; eyes: "open", "drowsy" or "shut"; looks: whether
+## What a creature does with its body in `pose` at `speed`: {move: "still", "walk", "run", "hop", "waddle",
+## "fly", "hover" or "paddle"; stance: "stand", "sit", "lie" or "curl"; eyes: "open", "drowsy" or "shut"; looks: whether
 ## it looks about; breath: how deep}.
 static func choose(pose: String, speed: float, kind: PetSpecies, wet: bool) -> Dictionary:
 	var out := {"move": "still", "stance": "stand", "eyes": "open", "looks": true, "breath": 0.012}
@@ -68,8 +73,12 @@ static func choose(pose: String, speed: float, kind: PetSpecies, wet: bool) -> D
 			out.looks = false
 			out.breath = 0.045
 		_:
-			if wet:
+			if kind.gait == "flutter":
+				out.move = "hover"  # always on the wing, but to rest
+			elif wet:
 				out.move = "paddle"
+			elif kind.gait == "fly" and pose == "walk" and speed > 0.3:
+				out.move = "fly" if speed > kind.walk_speed * 0.75 else "waddle"
 			elif pose == "walk" and speed > 0.3:
 				if kind.gait == "hop" or kind.gait == "waddle":
 					out.move = kind.gait
@@ -127,6 +136,12 @@ func setup(p_species: PetSpecies, coat: int) -> void:
 		var seg := _part(m, from, _b.tail_at if from == self else Vector3(0, 0, PetShape.tail_length(species)))
 		tail.append(seg)
 		from = seg
+	for i in _look.wings.size():
+		var at: Vector3 = _b.get("wing_at", Vector3(0.08, 0.32, -0.06))
+		wings.append(_part(_look.wings[i], self, Vector3(at.x * (-1.0 if i % 2 == 0 else 1.0), at.y, at.z + (0.07 if i > 1 else 0.0))))
+	if species.wings == "feather":
+		for i in 2:
+			legs[i].visible = false  # a bird stands on two
 
 
 static func _material() -> StandardMaterial3D:
@@ -186,7 +201,9 @@ func animate(delta: float, pose: String, speed: float, wet: bool, watched: Varia
 	_started = true
 	for s: String in _stance:
 		_stance[s] = move_toward(_stance[s], 1.0 if does.stance == s else 0.0, settle)
-	_stride = move_toward(_stride, 0.0 if move == "still" else 1.0, settle * 1.6)
+	var flies := move == "fly" or move == "hover"
+	_stride = move_toward(_stride, 0.0 if move == "still" or flies else 1.0, settle * 1.6)
+	_fly = move_toward(_fly, 1.0 if flies else 0.0, settle * 0.7)
 	var leg: float = _b.leg
 	# Quicker steps the faster it goes; short legs step quicker than long ones.
 	_step = fposmod(_step + delta * TAU * (2.0 if move == "paddle" else (0.9 + 0.34 * speed) * sqrt(0.17 / leg)), TAU * 2.0)
@@ -210,6 +227,10 @@ func animate(delta: float, pose: String, speed: float, wet: bool, watched: Varia
 			pitch = sin(_step) * 0.1 * _stride
 		"waddle":
 			roll = sin(_step) * 0.12 * _stride
+	if _fly > 0.0:
+		var high: float = FLY_HEIGHT["hover" if species.gait == "flutter" else "fly"]
+		up += smoothstep(0.0, 1.0, _fly) * (high + sin(_time * 2.1) * 0.07)
+		pitch -= _fly * clampf(speed * 0.03, 0.0, 0.2)
 	if _happy_left > 0.0:
 		_happy_left = maxf(_happy_left - delta, 0.0)
 		if down < 0.1:
@@ -229,6 +250,7 @@ func animate(delta: float, pose: String, speed: float, wet: bool, watched: Varia
 
 	_move_legs(move, reach, sit, down, rise, bound, leg)
 	_move_tail(move, sit, curl)
+	_move_wings()
 	_move_head(does, sit, curl, down, breath, shake, watched, delta)
 
 
@@ -258,6 +280,7 @@ func _move_legs(move: String, reach: float, sit: float, down: float, rise: float
 			else:      # folded forward under the haunches, flat on the ground
 				at = at.lerp(Vector3(_leg_rest[i].x * 1.4, leg * 0.3, _leg_rest[i].z * 0.6), sit)
 				turn = lerpf(turn, 1.45, sit)
+		turn += _fly * 1.0  # trailing behind in the air
 		if down > 0.0:  # tucked under, only the paws showing
 			at = at.lerp(Vector3(_leg_rest[i].x * 1.1, leg + 0.0, _leg_rest[i].z), down)
 			turn = lerpf(turn, 1.5 if front else 1.35, down)
@@ -266,6 +289,19 @@ func _move_legs(move: String, reach: float, sit: float, down: float, rise: float
 		legs[i].rotation.x = turn
 		legs[i].scale = Vector3(1, tall, 1)
 		shins[i].rotation.x = bend
+
+
+## Beating in the air; at rest a bird's are folded along its sides and a moth's lie back, half open.
+func _move_wings() -> void:
+	var beat := sin(_time * float(BEAT["hover" if species.gait == "flutter" else "fly"]))
+	var fold := 1.0 - smoothstep(0.0, 1.0, _fly)
+	for i in wings.size():
+		var side := -1.0 if i % 2 == 0 else 1.0
+		if species.wings == "moth":
+			var lift := lerpf(0.35 + sin(_time * 1.3) * 0.12, 0.25 + beat * 0.85, 1.0 - fold)
+			wings[i].rotation = Vector3(0.0, -side * fold * 0.55, side * lift)
+		else:
+			wings[i].rotation = Vector3(fold * 1.35, -side * fold * 1.4, side * (0.1 + beat * 0.65) * (1.0 - fold))
 
 
 func _move_tail(move: String, sit: float, curl: float) -> void:

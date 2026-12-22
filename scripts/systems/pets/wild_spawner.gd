@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## The world is cut into REGION x REGION squares. Each square has SLOTS spots; a spot holds a creature
 ## when its roll passes SLOT_CHANCE and some species lives in the biome there (PetSpecies.home_biome:
-## "meadow", "grove" or "highlands", from TerrainGenerator.biome_at). Never in the spawn clearing, never on a
+## "meadow", "grove", "highlands", "coast" or "ruinwood", from TerrainGenerator.biome_at). Never in the spawn clearing, never on a
 ## structure's site. At most SLOTS per square keeps numbers sensible.
 ##
 ## Each spot has a key ("w<rx>_<rz>_<slot>"), which is also the creature's pet ID while it is wild.
@@ -37,11 +37,14 @@ static func spots_in_region(world_seed: int, rx: int, rz: int, species_by_biome:
 				or TerrainGenerator.is_wet(world_seed, x, z) or Ruins.occupied(world_seed, x, z) or Wilds.occupied(world_seed, x, z):
 			continue
 		var biome := TerrainGenerator.biome_at(world_seed, x, z)
-		var kinds: Array = species_by_biome.get(biome, [])
-		if kinds.is_empty():
+		var ground := TerrainGenerator.height_at(world_seed, x, z)
+		var kinds: Array = (species_by_biome.get(biome, []) as Array).filter(func(k: Variant) -> bool:
+			var above := ground - TerrainGenerator.SEA_LEVEL
+			return not k is Dictionary or above >= int(k.get("high", 0)) and above <= int(k.get("low", 999)))
+		if kinds.is_empty() or not _has_room(world_seed, x, ground, z, biome):
 			continue
 		var kind := _pick(kinds, TerrainGenerator._unit(TerrainGenerator._hash(world_seed ^ 0x2545f491, rx * SLOTS + slot, rz)))
-		out.append({"key": key_for(rx, rz, slot), "pos": Vector3(x + 0.5, TerrainGenerator.height_at(world_seed, x, z) + 1.05, z + 0.5),
+		out.append({"key": key_for(rx, rz, slot), "pos": Vector3(x + 0.5, ground + 1.05, z + 0.5),
 			"species": kind.id, "biome": biome, "coat_roll": (r >> 4) & 0xffff})
 		for m in range(1, mini(int(kind.pack), PACK_MAX)):
 			var mr := TerrainGenerator._hash(world_seed ^ 0x61c88647, (rx * SLOTS + slot) * PACK_MAX + m, rz)
@@ -53,6 +56,16 @@ static func spots_in_region(world_seed: int, rx: int, rz: int, species_by_biome:
 			out.append({"key": key_for(rx, rz, pack_slot(slot, m)), "pos": Vector3(mx + 0.5, TerrainGenerator.height_at(world_seed, mx, mz) + 1.05, mz + 0.5),
 				"species": kind.id, "biome": biome, "coat_roll": (mr >> 4) & 0xffff})
 	return out
+
+
+## S5-8: whether a creature can stand at column x, z on its ground: the coast has rocks, stacks and caves over
+## its ground, and Ruinwood fallen stones. (Not asked in the older biomes, whose creatures stay where they are.)
+static func _has_room(world_seed: int, x: int, ground: int, z: int, biome: String) -> bool:
+	if biome != "coast" and biome != "ruinwood":
+		return true
+	return BuildingController.is_solid(TerrainGenerator.block_at(world_seed, x, ground, z)) \
+		and not BuildingController.is_solid(TerrainGenerator.block_at(world_seed, x, ground + 1, z)) \
+		and not BuildingController.is_solid(TerrainGenerator.block_at(world_seed, x, ground + 2, z))
 
 
 ## The slot number of member `m` (1..PACK_MAX-1) of the pack at `slot`.
@@ -93,7 +106,7 @@ static func spots_near(world_seed: int, center: Vector3, radius: float, species_
 	return out
 
 
-## biome -> [{id, weight, pack}] for the species that live there (sorted by ID), from `species`
+## biome -> [{id, weight, pack, high, low}] for the species that live there (sorted by ID), from `species`
 ## (id -> PetSpecies).
 static func by_biome(species: Dictionary) -> Dictionary:
 	var out := {}
@@ -103,7 +116,7 @@ static func by_biome(species: Dictionary) -> Dictionary:
 		var s: PetSpecies = species[id]
 		if not out.has(s.home_biome):
 			out[s.home_biome] = []
-		out[s.home_biome].append({"id": id, "weight": s.wild_weight, "pack": s.pack})
+		out[s.home_biome].append({"id": id, "weight": s.wild_weight, "pack": s.pack, "high": s.high_ground, "low": s.low_ground})
 	return out
 
 

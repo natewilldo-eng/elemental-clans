@@ -1,0 +1,31 @@
+{
+  "format_version": 1,
+  "_comment": "The vinetail: a slender, fox-like creature that slips between the old walls of Ruinwood. Shy: it trusts someone who comes back to say hello on different days. See cat.json for the fields.",
+  "id": "vinetail",
+  "name_key": "pet.species.vinetail",
+  "default_name_key": "pet.default_name.vinetail",
+  "home_biome": "ruinwood",
+  "size": 1.05,
+  "speeds": {"walk": 5.6, "run": 10.0},
+  "jump_velocity": 8.5,
+  "look": {
+    "build": "slim",
+    "fur": "#b5683c",
+    "chest": "#efe6cf",
+    "eyes": "#3a4a1e",
+    "nose": "#2c2320",
+    "snout": "long",
+    "feet": "paws",
+    "ears": "pointed",
+    "tail": "bushy",
+    "coats": [
+      {"fur": "#6f7f55", "chest": "#dfe3c4", "eyes": "#5a3d17"},
+      {"fur": "#8d8a86", "chest": "#ecebe6"},
+      {"fur": "#4a3b36", "chest": "#c98d5b", "eyes": "#8a7a2c"}
+    ]
+  },
+  "gait": "trot",
+  "temperament": "shy",
+  "taming": {"method": "return", "needs": 3, "treats": ["berries"]},
+  "wild": {"weight": 1.0}
+}

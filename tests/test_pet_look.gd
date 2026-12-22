@@ -2,7 +2,7 @@ extends "res://tests/base_test.gd"
 ## S5-7: how creatures look and move: PetShape builds each one's parts from its species, PetAnimator moves
 ## them. What they do is PetBrain's, tested elsewhere.
 
-const SPECIES := ["cat", "hopper", "mosspuff", "wild_dog", "cragling"]
+const SPECIES := ["cat", "hopper", "mosspuff", "wild_dog", "cragling", "tidewhisk", "skerrel", "duskwing"]
 
 
 func _look(id: String, coat := 0) -> PetAnimator:
@@ -30,7 +30,7 @@ func test_every_species_has_its_own_face_and_feet_and_builds() -> void:
 			for m: ArrayMesh in [l.body, l.head, l.eyes] + l.ears + l.thighs + l.shins + l.tail:
 				var size := m.get_aabb().size
 				assert_true(size.x > 0.005 and size.y > 0.005 and size.z > 0.005 and size.length() < 1.2, "%s has sensible parts" % id)
-	assert_eq(snouts.size(), SPECIES.size(), "five different faces")
+	assert_eq(snouts.size(), SPECIES.size(), "each its own face")
 	var bad := PetSpecies.from_dict({"look": {"snout": "trunk", "feet": "wheels"}})
 	assert_eq([bad.snout, bad.feet], ["short", "paws"], "unknown shapes fall back")
 	assert_true(str(bad.problems).contains("snout") and str(bad.problems).contains("feet"))

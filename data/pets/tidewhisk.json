@@ -1,0 +1,32 @@
+{
+  "format_version": 1,
+  "_comment": "The tidewhisk: a long, sleek, whiskered creature of the shore, quick in the water. Won over by games of fetch: near water the stick lands in it, and it dives and brings a piece of sea glass back too (taming.gift). swims: follows its person through water. wild.low_ground: blocks above the sea it lives at, at most. See cat.json for the other fields.",
+  "id": "tidewhisk",
+  "name_key": "pet.species.tidewhisk",
+  "default_name_key": "pet.default_name.tidewhisk",
+  "home_biome": "coast",
+  "size": 1.0,
+  "speeds": {"walk": 5.2, "run": 9.2},
+  "jump_velocity": 7.5,
+  "swims": true,
+  "look": {
+    "build": "sleek",
+    "fur": "#5d6f7d",
+    "chest": "#e4ded0",
+    "eyes": "#17191c",
+    "nose": "#2d2b30",
+    "snout": "whiskers",
+    "feet": "webbed",
+    "ears": "round",
+    "tail": "rudder",
+    "coats": [
+      {"fur": "#7a5f49", "chest": "#e8d6b8"},
+      {"fur": "#3f5f63", "chest": "#cfe3dc"},
+      {"fur": "#a9a59a", "chest": "#f3f0e8"}
+    ]
+  },
+  "gait": "trot",
+  "temperament": "playful",
+  "taming": {"method": "fetch", "needs": 3, "gift": "sea_glass", "treats": []},
+  "wild": {"weight": 2.0, "low_ground": 3}
+}

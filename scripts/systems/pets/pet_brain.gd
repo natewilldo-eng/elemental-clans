@@ -45,6 +45,9 @@ const CHECK_BACK_FOR := 2.5
 const FETCH_REACH := 0.8
 const FETCH_DROP := 2.0
 const FETCH_GIVE_UP := 15.0
+## S5-8: from the water, if it cannot get back to the thrower in this long (a steep bank) it finds another way
+## round: it turns up beside them.
+const FETCH_WAY_ROUND := 5.0
 ## Beds: within this many blocks it hops the last bit in; walking longer than BED_WALK_FOR it hops anyway.
 const BED_HOP := 1.3
 const BED_WALK_FOR := 8.0
@@ -92,6 +95,9 @@ var run_speed := RUN_SPEED
 var in_water := false
 var shore: Variant = null
 var water_at: Callable
+## S5-8: a swimmer (PetSpecies.swims) follows its person through water; it still hops out in the end.
+var swims := false
+const SWIMMER_HOP_AFTER := 30.0
 var _water_for := 0.0
 ## Set by PetSync before each decide(): the other pets near by, as {pos: Vector3, habit: String ("" if
 ## it follows someone else)}; which way from its person its own place is (radians); its temperament; and
@@ -120,8 +126,10 @@ var _wander_wait := 0.0
 var _wander_for := 0.0  # seconds spent on the current wander target (gives up if it cannot get there)
 var _rng := RandomNumberGenerator.new()
 var _fetch_to: Variant = null  # where the stick landed (wild fetch), or null
+var _fetch_wet := false  # it landed in water: only there can it be picked up
 var _fetch_back := false  # got the stick, bringing it back
 var _fetch_for := 0.0
+var _back_for := 0.0
 var _bed_walk_for := 0.0
 
 
@@ -153,13 +161,13 @@ func decide(pos: Vector3, players: Array, dt: float, leader: Variant = null) -> 
 		out.teleport = home
 	if in_water and machine.state != PetStateMachine.State.LOST:
 		_water_for += dt
-		if _water_for >= WATER_HOP_AFTER:
+		if _water_for >= (SWIMMER_HOP_AFTER if swims else WATER_HOP_AFTER):
 			_water_for = 0.0
 			_reset_follow()
 			out.teleport = _dry_spot(pos, players, leader)
 			out.pose = "lie" if machine.state != PetStateMachine.State.FOLLOWING else "idle"
 			return out
-		if machine.state == PetStateMachine.State.FOLLOWING and _fetch_to == null:
+		if machine.state == PetStateMachine.State.FOLLOWING and _fetch_to == null and not (swims and wild_home == null and not sitting):
 			var goal: Variant = shore if shore is Vector3 else (leader if leader is Vector3 else _nearest(pos, players))
 			if goal is Vector3:
 				out.pose = "walk"
@@ -438,8 +446,10 @@ func _ahead_of(leader: Vector3, dt: float) -> Vector3:
 
 ## Wild fetch: the stick landed at `at`. It runs there, then back to the thrower (decide()'s `leader`),
 ## and emits "fetched" on dropping it, or "fetch_gave_up" after FETCH_GIVE_UP seconds.
-func start_fetch(at: Vector3) -> void:
+func start_fetch(at: Vector3, wet := false) -> void:
 	_fetch_to = at
+	_fetch_wet = wet
+	_back_for = 0.0
 	_fetch_back = false
 	_fetch_for = 0.0
 
@@ -459,13 +469,20 @@ func _decide_fetch(pos: Vector3, dt: float, out: Dictionary, leader: Variant) ->
 		stop_fetch()
 		event.emit("fetch_gave_up")
 		return out
-	if not _fetch_back and _flat_distance(pos, _fetch_to) <= FETCH_REACH:
+	if not _fetch_back and _flat_distance(pos, _fetch_to) <= FETCH_REACH and (in_water or not _fetch_wet):
 		_fetch_back = true
 	var to: Vector3 = leader if _fetch_back else _fetch_to
 	if _fetch_back and _flat_distance(pos, to) <= FETCH_DROP:
 		stop_fetch()
 		event.emit("fetched")
 		return out
+	if _fetch_back:
+		_back_for += dt
+		if _fetch_wet and _back_for >= FETCH_WAY_ROUND:
+			_back_for = 0.0
+			var side_on := (pos - to) * Vector3(1, 0, 1)
+			out.place = to + side_on.normalized() * minf(side_on.length(), 0.9) + Vector3(0, 0.3, 0)
+			return out
 	out.pose = "walk"
 	out.target = to
 	out.speed = run_speed

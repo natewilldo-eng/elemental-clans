@@ -39,8 +39,8 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/pets/pet_state_machine.gd | Host-side pet logic: states, recovery, serialization |
 | scripts/systems/pets/pet_species.gd | Pet species from data/pets/*.json (look, size, speeds, biome, taming) |
 | scripts/world/pet_body.gd | A pet in the world: host physics, client smoothing |
-| scripts/world/{pet_shape,pet_animator}.gd | S5-7: a creature's parts built from its species (shared meshes), and how they move: legs, tail, ears, gaze, blinking, breathing. Only looks, worked out on each peer |
-| scripts/systems/pets/wild_spawner.gd | Where wild creatures live, from the seed, by biome (pure functions) |
+| scripts/world/{pet_shape,pet_animator}.gd | S5-7: a creature's parts built from its species (shared meshes), and how they move: legs, tail, ears, wings, gaze, blinking, breathing. Only looks, worked out on each peer |
+| scripts/systems/pets/wild_spawner.gd | Where wild creatures live, from the seed, by biome (and height above the sea, S5-8) (pure functions) |
 | scripts/systems/pets/pet_trust.gd | Taming progress per creature and player (patience, return, fetch); saved |
 | scripts/systems/pets/pet_names.gd | Pet name rules and the family-friendly word filter (data/name_filter.json) |
 | scripts/ui/pets_panel.gd | P: your pets; follow, stay, go home, rename, give |

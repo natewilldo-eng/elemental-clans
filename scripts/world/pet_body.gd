@@ -22,6 +22,10 @@ const SWIM_SCALE := 0.6
 const FLOAT_SPEED := 1.5
 const EXIT_SPEED := 6.5
 const SHORE_SEARCH := 16
+## S5-8: a swimmer in water goes a little faster than it walks; wings let a creature down gently.
+const SWIMMER_SCALE := 1.2
+const DRIFT_SPEED := 2.5
+const WATER_SEARCH := 9
 
 var host_mode := true
 ## What kind of animal it is (set in setup; a cat if never set).
@@ -144,18 +148,22 @@ func move_step(order: Dictionary, delta: float) -> void:
 	_push = _push.move_toward(Vector3.ZERO, ElementSync.PUSH_DECAY * delta)
 	var swimming := in_water()
 	if swimming:
-		velocity.x *= SWIM_SCALE
-		velocity.z *= SWIM_SCALE
+		var pace := SWIMMER_SCALE if species.swims else SWIM_SCALE
+		velocity.x *= pace
+		velocity.z *= pace
 		# Float up to the surface (its back just under it); climb out where it meets a bank.
 		velocity.y = move_toward(velocity.y, FLOAT_SPEED if _water_at(0.45) else -0.5, 10.0 * delta)
 		if _blocked or (is_on_wall() and want != Vector3.ZERO):
-			velocity.y = EXIT_SPEED
+			velocity.y = EXIT_SPEED * (1.35 if species.swims else 1.0)  # (a swimmer leaps out)
 		_air_top = global_position.y  # falling into water never hurts
 	elif is_on_floor():
 		if _blocked:
 			velocity.y = species.jump_velocity  # hop up a block (a cat's 7 clears 1.2 blocks)
 	else:
 		velocity.y -= GRAVITY * delta
+		if species.wings != "":
+			velocity.y = maxf(velocity.y, -DRIFT_SPEED)
+			_air_top = global_position.y  # never a hard landing
 	move_and_slide()
 	var stepped := false
 	if want != Vector3.ZERO and is_on_floor() and is_on_wall() and velocity.y <= 0.0:
@@ -234,6 +242,30 @@ func shore_toward(toward: Variant = null) -> Variant:
 					best_d = d
 					best = spot
 				break
+	return best
+
+
+## S5-8: the open water nearest to `to`, within WATER_SEARCH blocks of here (its surface cell's middle), or
+## null. Open: nothing over it up to the creature's own height, so it can jump in.
+func water_near(to: Vector3) -> Variant:
+	if _voxel_tool == null:
+		return null
+	var here := Vector3i(global_position.floor())
+	var best: Variant = null
+	var best_d := INF
+	for dz in range(-WATER_SEARCH, WATER_SEARCH + 1):
+		for dx in range(-WATER_SEARCH, WATER_SEARCH + 1):
+			for dy in range(1, -9, -1):
+				var c := here + Vector3i(dx, dy, dz)
+				var id := _voxel_tool.get_voxel(c)
+				if BlockLibrary.is_water(id):
+					var spot := Vector3(c) + Vector3(0.5, 0.5, 0.5)
+					if spot.distance_to(to) < best_d:
+						best_d = spot.distance_to(to)
+						best = spot
+					break
+				if _is_solid(id):
+					break  # land, or a roof over whatever is below
 	return best
 
 
