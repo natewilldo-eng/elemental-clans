@@ -76,6 +76,18 @@ func _ready() -> void:
 	set_physics_process(host_mode)
 
 
+## S5-14: sits at `seat` in the jeep (JeepSync calls this on every peer, each frame).
+func ride(seat: Transform3D) -> void:
+	global_position = seat.origin
+	rotation.y = seat.basis.get_euler().y
+	pose = "sit"
+	velocity = Vector3.ZERO
+	_speed = 0.0
+	_net_pos = seat.origin
+	_net_yaw = rotation.y
+	_air_top = seat.origin.y
+
+
 ## HOST. A gust nudges the cat: `impulse` along the ground fades as it slides; its upward part hops it.
 func nudge(impulse: Vector3) -> void:
 	_push = Vector3(impulse.x, 0, impulse.z)
@@ -174,6 +186,19 @@ func in_water() -> bool:
 
 func _water_at(height: float) -> bool:
 	return _voxel_tool != null and BlockLibrary.is_water(_voxel_tool.get_voxel(Vector3i((global_position + Vector3(0, height, 0)).floor())))
+
+
+## HOST. Whether a pet could stand about at `pos`: room for it, and ground no more than two blocks down
+## or one up. True before the world is known.
+func stands_at(pos: Vector3) -> bool:
+	if _voxel_tool == null:
+		return true
+	var cell := Vector3i((pos + Vector3(0, 0.1, 0)).floor())
+	for dy: int in [0, 1, -1, -2]:
+		var c := cell + Vector3i(0, dy, 0)
+		if _is_solid(_voxel_tool.get_voxel(c + Vector3i.DOWN)) and not _is_solid(_voxel_tool.get_voxel(c)) and not BlockLibrary.is_water(_voxel_tool.get_voxel(c)):
+			return true
+	return false
 
 
 ## S4-6: true if the column at `pos` has water at the height of `pos` (or just under it): somewhere a

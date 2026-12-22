@@ -145,6 +145,10 @@ class Pet:
 
 ## Every pet in the world: ID -> Pet, oldest first.
 var pets: Dictionary = {}
+## S5-14 (JeepSync). HOST. Callable(id) -> Transform3D if that pet rides in the jeep, else null; and
+## Callable(peer) -> bool: that player rides, so their other pets wait where they are.
+var rides: Callable
+var is_riding: Callable
 var building: BuildingController
 var is_host := true
 ## HOST: Callable() -> Array of every player's position (Vector3).
@@ -298,8 +302,11 @@ func _physics_process(delta: float) -> void:
 		return
 	var players: Array = player_positions.call() if player_positions.is_valid() else []
 	for p: Pet in pets.values():
-		if owner_away(p):
-			# Its owner is not in the world: it waits where it is (never lost) until they come back.
+		if rides.is_valid() and rides.call(p.id) != null:
+			p.waiting = false  # JeepSync keeps it in its seat
+			continue
+		if owner_away(p) or (not p.wild and is_riding.is_valid() and is_riding.call(leader_peer_of(p))):
+			# Its owner is not in the world, or off in the jeep: it waits where it is (never lost) until they come back.
 			p.waiting = true
 			p.back_for = 0.0
 			_water_step(p, null, delta)
@@ -314,6 +321,7 @@ func _physics_process(delta: float) -> void:
 				_welcome_back(p, leader_peer, leader_body)
 		_bed_step(p, leader_body, delta)
 		_water_step(p, leader_body.global_position if leader_body != null else null, delta)
+		_company_step(p)
 		var order := p.brain.decide(p.body.global_position, players, delta,
 			leader_body.global_position if leader_body != null else null)
 		p.body.move_step(order, delta)
@@ -330,6 +338,31 @@ func _physics_process(delta: float) -> void:
 			var near := poses_near(id)
 			if not near.is_empty():
 				_send(id, &"pet_poses", [near])
+
+
+## Tells `p` about the other pets near by, so each keeps its own place and habits (PetBrain.company).
+func _company_step(p: Pet) -> void:
+	p.brain.company = []
+	if p.wild:
+		return
+	var leader := leader_peer_of(p)
+	var place := 0
+	var following := 0
+	for q: Pet in pets.values():
+		if q.wild or q.body == null:
+			continue
+		var together := leader_peer_of(q) == leader
+		if q == p:
+			place = following
+		if together:
+			following += 1
+		if q != p and q.body.visible and q.brain != null and p.body.global_position.distance_to(q.body.global_position) < 16.0 \
+				and not (rides.is_valid() and rides.call(q.id) != null):
+			p.brain.company.append({"pos": q.body.global_position, "habit": q.brain.habit if together else ""})
+	p.brain.side = TAU * place / maxf(following, 1.0) + 0.6
+	p.brain.temperament = p.species.temperament
+	if not p.brain.stands_at.is_valid():
+		p.brain.stands_at = p.body.stands_at
 
 
 ## Pets that are not wild.
