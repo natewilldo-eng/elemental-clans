@@ -35,7 +35,7 @@ func test_off_by_default_and_play_is_never_stopped() -> void:
 func test_the_pin_is_checked_hashed_and_locks_after_too_many_tries() -> void:
 	var b := _timer()
 	assert_true(b.has_pin())
-	assert_false(b._pin_hash.contains("2468"), "only a hash is kept")
+	assert_eq(b._pin_hash, BreakTime.hash_pin("2468", b._salt), "only a hash is kept")
 	assert_true(b.check_pin("2468", NOW))
 	assert_false(b.check_pin("1357", NOW))
 	assert_eq(BreakTime.new().set_pin("12a4"), "pin_digits")

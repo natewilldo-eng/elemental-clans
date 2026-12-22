@@ -182,7 +182,7 @@ cliffs, some in flower) and `sky_islands.gd` (floating rock: one by every world'
 with a tree, and about a dozen in 3 by 3 km; higher ground is always near enough to glide from, and some
 have a spring that falls to the ground). New blocks: tall grass, reeds, leafy bush, mossy log, flowering
 vines. Building over tall grass replaces it. Berries, climbing vines and lilies are S5-6. Measured
-(High, 1152 by 648, Direct3D 12): meadow 107 fps, Ruinwood 120 (some land still loading), Highlands seen from the
+(Medium, 1152 by 648, Direct3D 12): meadow 107 fps, Ruinwood 120 (some land still loading), Highlands seen from the
 first island **79**, under the target of 100: look at that, and at how fast new land loads, before S5-6.
 
 ### S5-6: New plants and blocks

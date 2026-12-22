@@ -90,6 +90,14 @@ func nudge(impulse: Vector3) -> void:
 		velocity.y = impulse.y
 
 
+## Standing still on the ground, a body looks at its footing only this often (seconds), not every tick:
+## most creatures are at rest most of the time.
+const REST_CHECK := 0.25
+## Further from the camera than this it is not drawn (_box), so its pose is left as it is.
+const ANIMATE_WITHIN := 60.0
+var _rest_left := 0.0
+
+
 ## HOST. Carries out one PetBrain.decide() order.
 func move_step(order: Dictionary, delta: float) -> void:
 	pose = order.pose
@@ -103,6 +111,15 @@ func move_step(order: Dictionary, delta: float) -> void:
 		global_position = order.place  # hopping into its bed
 		velocity = Vector3.ZERO
 		_air_top = global_position.y
+	if _at_rest(order):
+		_rest_left -= delta
+		if _rest_left > 0.0:
+			_speed = 0.0
+			_blocked = false
+			return
+		_rest_left = REST_CHECK
+	else:
+		_rest_left = 0.0
 	if pose == "away" or not _ground_ready():
 		velocity = Vector3.ZERO
 		return
@@ -146,6 +163,12 @@ func move_step(order: Dictionary, delta: float) -> void:
 	else:
 		_air_top = maxf(_air_top, global_position.y)
 	_was_on_floor = is_on_floor()
+
+
+## True if nothing is moving this body: no order to go anywhere, on the ground, not pushed or falling.
+func _at_rest(order: Dictionary) -> bool:
+	return order.target == null and order.teleport == null and not order.get("place") is Vector3 and pose != "away" \
+		and _push == Vector3.ZERO and is_on_floor() and velocity.length_squared() < 0.0001
 
 
 ## S4-6: true if the pet's body (a little above its feet) is in water.
@@ -217,7 +240,13 @@ func _process(delta: float) -> void:
 	if not host_mode and _has_net:
 		global_position = global_position.lerp(_net_pos, clampf(12.0 * delta, 0.0, 1.0))
 		rotation.y = lerp_angle(rotation.y, _net_yaw, clampf(12.0 * delta, 0.0, 1.0))
-	_animate(delta)
+	if _glow_left > 0.0 or not _far_from_camera():
+		_animate(delta)
+
+
+func _far_from_camera() -> bool:
+	var cam := get_viewport().get_camera_3d()
+	return cam != null and cam.global_position.distance_squared_to(global_position) > ANIMATE_WITHIN * ANIMATE_WITHIN
 
 
 ## Inside a solid block (it fell in before the ground's collision loaded, or someone built on it),

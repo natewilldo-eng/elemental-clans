@@ -234,7 +234,7 @@ static var _cache_mutex := Mutex.new()
 # Version 6 asks for the same column's sea, ground and mountains many times over (its own, its trees',
 # its neighbours'). The last few thousand answers are kept: two halves, the older dropped when the newer
 # is full. Nothing depends on what is in here but speed.
-const MEMO_HALF := 40000
+const MEMO_HALF := 80000
 static var _memo_new: Dictionary = {}  # Vector4i(seed, x, z, version * 8 + what) -> answer
 static var _memo_old: Dictionary = {}
 static var _memo_mutex := Mutex.new()
@@ -284,6 +284,14 @@ static func use_draft() -> void:
 
 ## Height of the ground (the grass block) at column x, z.
 static func height_at(world_seed: int, x: int, z: int) -> int:
+	if version < 5:
+		return height_before_paths(world_seed, x, z)
+	var key := Vector4i(world_seed, x, z, version * 8 + 7)
+	var known: Variant = _recall(key)
+	return known if known != null else _remember(key, _height_with_paths(world_seed, x, z))
+
+
+static func _height_with_paths(world_seed: int, x: int, z: int) -> int:
 	if version >= 5:
 		var route := PathPlanner.at(world_seed, x, z)
 		if not route.is_empty():
@@ -679,8 +687,10 @@ static func block_in_column(col: Dictionary, x: int, y: int, z: int) -> int:
 ## The tree in square (cx, cz) of TREE_CELL columns, or {} if it has none:
 ## {x, z: trunk column, base: first trunk block y, height: trunk length}.
 static func tree_in_cell(world_seed: int, cx: int, cz: int) -> Dictionary:
-	if version >= 4:
-		return _tree_in_cell_v4(world_seed, cx, cz)
+	if version >= 4:  # (64 columns ask for the same tree)
+		var key := Vector4i(world_seed, cx, cz, version * 8 + 5)
+		var known: Variant = _recall(key)
+		return known if known != null else _remember(key, _tree_in_cell_v4(world_seed, cx, cz))
 	var n := _noises_for(world_seed)
 	var center := Vector2((cx + 0.5) * TREE_CELL, (cz + 0.5) * TREE_CELL)
 	if center.length() < CLEARING_RADIUS + TREE_CELL / 2.0:
@@ -982,6 +992,12 @@ static func _tree_in_cell_v4(world_seed: int, cx: int, cz: int) -> Dictionary:
 static func giant_in_cell(world_seed: int, gx: int, gz: int) -> Dictionary:
 	if version < 4:
 		return {}
+	var key := Vector4i(world_seed, gx, gz, version * 8 + 6)
+	var known: Variant = _recall(key)
+	return known if known != null else _remember(key, _giant_in_cell(world_seed, gx, gz))
+
+
+static func _giant_in_cell(world_seed: int, gx: int, gz: int) -> Dictionary:
 	var r := _hash(world_seed ^ 0x3c6ef372, gx, gz)
 	var tx := gx * GIANT_CELL + 7 + (r >> 8) % 2
 	var tz := gz * GIANT_CELL + 7 + (r >> 16) % 2
