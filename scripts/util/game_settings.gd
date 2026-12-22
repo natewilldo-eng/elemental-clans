@@ -13,13 +13,13 @@ const COMFORT_VIEW := "comfort_view"
 const FIELD_OF_VIEW := "field_of_view"
 const FOV_MIN := 60.0
 const FOV_MAX := 100.0
-## Graphics quality (S4-13): GraphicsQuality.LOW, MEDIUM or HIGH; "" until chosen (GraphicsQuality.level_for).
+## Graphics quality (S4-13): GraphicsQuality.LOW, MEDIUM or HIGH.
 const GRAPHICS_QUALITY := "graphics_quality"
 ## S4-15: new worlds this player hosts are Peaceful (nothing hurts). Saved with each world when made.
 const PEACEFUL_NEW_WORLDS := "peaceful_new_worlds"
 ## S5-22: how loud the music is, 0 (off)..1.
 const MUSIC_VOLUME := "music_volume"
-const DEFAULTS := {MUSIC_VOLUME: 0.5, SHOW_MEMORY_STONES: true, COMFORT_VIEW: false, FIELD_OF_VIEW: 80.0, GRAPHICS_QUALITY: "",
+const DEFAULTS := {MUSIC_VOLUME: 0.5, SHOW_MEMORY_STONES: true, COMFORT_VIEW: false, FIELD_OF_VIEW: 80.0, GRAPHICS_QUALITY: "low",
 	PEACEFUL_NEW_WORLDS: false}
 const SECTION := "settings"
 

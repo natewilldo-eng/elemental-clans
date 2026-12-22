@@ -14,7 +14,7 @@ const LOW := "low"
 const MEDIUM := "medium"
 const HIGH := "high"
 const LEVELS: Array[String] = [LOW, MEDIUM, HIGH]
-const DEFAULT := MEDIUM
+const DEFAULT := LOW  # (S5-28: safe on any PC; players with a stronger one turn it up)
 ## The menu's name for each level (keys in data/strings.json).
 const LABELS := {LOW: "ui.graphics.low", MEDIUM: "ui.graphics.medium", HIGH: "ui.graphics.high"}
 
@@ -51,23 +51,9 @@ static func preset(level: Variant) -> Dictionary:
 	return PRESETS[checked(level)]
 
 
-## This player's level: the one they chose, or else what suits this PC (level_for).
+## This player's level: the one they chose, or DEFAULT.
 static func current() -> String:
-	var chosen := GameSettings.get_string(GameSettings.GRAPHICS_QUALITY)
-	return chosen if LEVELS.has(chosen) else level_for(RenderingServer.get_video_adapter_name())
-
-
-## The level to start on with graphics card `card` (its name as the driver gives it): LOW for the basic graphics built
-## into many Intel and AMD PCs, else DEFAULT. By name: what kind of card it is, drivers do not say reliably.
-static func level_for(card: String) -> String:
-	var n := card.to_lower().replace("(r)", "").replace("(tm)", "")
-	if n.contains("microsoft basic"):
-		return LOW  # no driver at all
-	if n.contains("intel") and not n.contains("arc"):
-		return LOW
-	if (n.contains("amd") or n.contains("radeon")) and n.strip_edges().ends_with("graphics"):
-		return LOW  # "AMD Radeon Graphics", "Radeon Vega 8 Graphics"; a card of its own is "RX 6600"
-	return DEFAULT
+	return checked(GameSettings.get_string(GameSettings.GRAPHICS_QUALITY))
 
 
 ## Saves `level` as this player's setting (ignored if it is not a level).

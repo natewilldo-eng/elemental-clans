@@ -452,7 +452,7 @@ lines off (now the least thinking, and more room).
 
 ### S5-28: PCs with basic graphics (first LAN test, 2026-12-22)
 A guest with Intel UHD 620 graphics lost its graphics device (0x887a0005) while the world loaded: a frozen picture and a 1 GB
-log. Now: PCs with basic built-in Intel or AMD graphics start on Low until someone chooses; a lost device closes the game with
+log. It then played well with Vulkan on Low. Now: everyone starts on Low until they choose; a lost device closes the game with
 a message (saved first, Low next time); the package has a second way to start, with Vulkan. Same protocol (43).
 
 ## Open questions

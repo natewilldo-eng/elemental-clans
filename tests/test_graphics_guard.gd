@@ -1,6 +1,6 @@
 extends "res://tests/base_test.gd"
 
-## S5-28: PCs with basic graphics start on Low, and a crashed graphics driver ends the game properly.
+## S5-28: everyone starts on Low, and a crashed graphics driver ends the game properly.
 
 var _path := ""
 
@@ -16,17 +16,9 @@ func _give_back() -> void:
 	GameSettings.path = _path
 
 
-func test_basic_built_in_graphics_start_on_low() -> void:
-	for card: String in ["Intel(R) UHD Graphics 620", "Intel(R) Iris(R) Xe Graphics", "AMD Radeon(TM) Graphics",
-			"AMD Radeon(TM) Vega 8 Graphics", "Microsoft Basic Render Driver"]:
-		assert_eq(GraphicsQuality.level_for(card), GraphicsQuality.LOW, card)
-	for card: String in ["Qualcomm(R) Adreno(TM) X1-85 GPU", "NVIDIA GeForce RTX 3060", "AMD Radeon RX 6600", "Intel(R) Arc(TM) A750 Graphics", ""]:
-		assert_eq(GraphicsQuality.level_for(card), GraphicsQuality.DEFAULT, card)
-
-
 func test_what_the_player_chose_stays() -> void:
 	_own_settings()
-	assert_eq(GraphicsQuality.current(), GraphicsQuality.level_for(RenderingServer.get_video_adapter_name()))
+	assert_eq(GraphicsQuality.current(), GraphicsQuality.LOW, "Low until chosen")
 	GraphicsQuality.save(GraphicsQuality.HIGH)
 	assert_eq(GraphicsQuality.current(), GraphicsQuality.HIGH)
 	_give_back()
@@ -34,6 +26,7 @@ func test_what_the_player_chose_stays() -> void:
 
 func test_a_lost_driver_ends_the_game_once_and_a_single_miss_does_not() -> void:
 	_own_settings()
+	GraphicsQuality.save(GraphicsQuality.MEDIUM)
 	var answers := [true, false, true, false, false, false]
 	var said: Array = []
 	var g := GraphicsGuard.new()
