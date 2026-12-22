@@ -168,6 +168,22 @@ func test_beds_and_peaceful_are_saved() -> void:
 	back.free()
 
 
+func test_hearts_and_compass_sit_behind_open_screens() -> void:
+	var health := HealthSync.new()
+	var bar := HeartsBar.new()
+	bar.setup(health)
+	var drawn := bar.find_child("Hearts", true, false) as Control
+	var hearts_layer := (drawn.get_parent() as CanvasLayer).layer
+	assert_true(hearts_layer < 5, "behind the panels (layer 5)")
+	assert_true(bar.layer > 5, "the daze still covers them")
+	for f: String in ["inventory_screen", "pets_panel", "memory_panel", "save_panel"]:
+		assert_true(FileAccess.get_file_as_string("res://scripts/ui/%s.gd" % f).contains("	layer = 5"), "%s is on the panels' layer" % f)
+	var compass := FileAccess.get_file_as_string("res://scripts/ui/compass_bar.gd")
+	assert_true(compass.contains("	layer = 3"), "the compass too")
+	for n: Node in [bar, health]:
+		n.free()
+
+
 func test_the_hearts_on_screen() -> void:
 	assert_eq(HeartsBar.fill_of(0, 10), 1.0)
 	assert_eq(HeartsBar.fill_of(2, 5), 0.5, "five points: two and a half hearts")

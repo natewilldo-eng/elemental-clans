@@ -8,6 +8,9 @@ extends CanvasLayer
 const PER_HEART := 2
 ## Size of one heart, in pixels.
 const HEART := 22.0
+## The hearts sit behind the screens you open (inventory, pets and so on: layer 5); the flash and the daze
+## are over everything but the break screen.
+const HEARTS_LAYER := 3
 ## Above the bottom of the screen (the hotbar is below).
 const BOTTOM := 104.0
 ## Seconds the hit flash takes to fade.
@@ -57,7 +60,11 @@ func setup(p_health: HealthSync) -> void:
 	_draw.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_draw.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_draw.draw.connect(_draw_hearts)
-	add_child(_draw)
+	var under := CanvasLayer.new()
+	under.name = "Under"
+	under.layer = HEARTS_LAYER
+	add_child(under)
+	under.add_child(_draw)
 	health.hearts_changed.connect(_on_hearts)
 	health.fainted.connect(_on_fainted)
 	health.woke.connect(func(_at: Variant) -> void: _on_woke())

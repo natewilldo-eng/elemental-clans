@@ -239,6 +239,8 @@ func compass_roster(r: Variant) -> void:
 func _players() -> Dictionary:
 	if players_info.is_valid():
 		return players_info.call()
+	if not is_inside_tree():
+		return {}  # still being set up
 	var mm := get_node_or_null("/root/MultiplayerManager")
 	return mm.players if mm != null else {}
 

@@ -32,7 +32,7 @@ func setup(p_sync: CompassSync, p_players: Node, p_camera: Callable) -> void:
 	sync = p_sync
 	players = p_players
 	camera = p_camera
-	layer = 5
+	layer = 3  # behind the screens you open (layer 5)
 	_draw_node = Control.new()
 	_draw_node.name = "Bar"
 	_draw_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
