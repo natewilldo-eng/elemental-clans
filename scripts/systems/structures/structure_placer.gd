@@ -77,7 +77,8 @@ static var _structures: Dictionary = {}  # id -> Structure
 static var _mutex := Mutex.new()
 
 
-## Every structure in the world made from `world_seed`.
+## Every structure near spawn in the world made from `world_seed` (before version 6: every one there is).
+## Those further out belong to Regions; at_column() and near() know about both.
 static func placements(world_seed: int) -> Array:
 	_mutex.lock()
 	var by_seed: Dictionary = _placements.get_or_add(TerrainGenerator.version, {})
@@ -94,12 +95,18 @@ static func at_column(world_seed: int, x: int, z: int) -> Placement:
 	for p: Placement in placements(world_seed):
 		if p.covers(x, z):
 			return p
+	for p: Placement in Regions.structures_at(world_seed, x, z):  # v6: far from spawn
+		if p.covers(x, z):
+			return p
 	return null
 
 
 ## True if column x, z is within `margin` blocks of a structure's site.
 static func near(world_seed: int, x: int, z: int, margin: int) -> bool:
 	for p: Placement in placements(world_seed):
+		if p.covers(x, z, margin):
+			return true
+	for p: Placement in Regions.structures_at(world_seed, x, z):
 		if p.covers(x, z, margin):
 			return true
 	return false

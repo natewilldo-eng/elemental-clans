@@ -125,6 +125,13 @@ new worlds only at the end of S5-6.
 within a sensible walk of spawn in every test seed; a trip of 3,000 blocks in any direction passes
 new coast, Ruinwood and landmarks in every test seed; old worlds are unchanged; tests cover the biome
 map.
+**Built (2026-12-21), as a draft:** `TerrainGenerator.use_draft()` turns v6 on for tests and scripts only; new
+worlds are still v5 until S5-6. Seas cover about a quarter of the world and the coast is a 50-block strip
+beside them. `Regions` gives each 256-block square (four to a region) one place that suits its biome. Far
+waterfalls, shrines, enchanted groves and Ancient Groves stand already and the compass finds them; villages
+(S5-12), lighthouses (S5-11) and city hearts (S5-4) are chosen spots until their tickets build them. The sea
+is on the map only: S5-3 carves it. A one-off like the library stays near spawn (its notes tell one story).
+Also fixed: leaving a world while chunks were still loading hung until every queued one was made.
 
 ### S5-3: The Coastal Reaches
 - **The sea:** open water to the horizon, with gentle waves (the S4-13 water shader) and a tide-line

@@ -1,0 +1,46 @@
+class_name FarPlaces
+extends Node3D
+## S5-2: brings the places of the wider world (Regions) to life as players come near: notes and chests
+## (StructureSync), a waterfall's mist and sound, a glade's glow and fireflies. Every peer does this
+## for every player it can see, from the seed, so nothing is sent. The blocks themselves are terrain.
+
+## How near a player must come (blocks), and how often that is looked at (seconds). The furthest view
+## is 128 blocks.
+const REACH := 170.0
+const CHECK_SECONDS := 1.0
+
+var world_seed := 0
+var structures: StructureSync
+## Callable() -> float: the hour of day now.
+var hour: Callable
+## Callable() -> Dictionary: peer -> Node3D, the players' bodies.
+var bodies: Callable
+## The ids of the places already brought to life.
+var awake: Dictionary = {}
+
+var _since := CHECK_SECONDS
+
+
+func _process(delta: float) -> void:
+	_since += delta
+	if _since < CHECK_SECONDS:
+		return
+	_since = 0.0
+	for body: Node3D in (bodies.call() as Dictionary).values():
+		wake_near(body.global_position)
+
+
+## Brings every place near `pos` to life that is not yet.
+func wake_near(pos: Vector3) -> void:
+	for p: Dictionary in Regions.places_near(world_seed, Vector2(pos.x, pos.z), REACH):
+		if awake.has(p.id):
+			continue
+		awake[p.id] = true
+		for s: StructurePlacer.Placement in p.structures:
+			structures.add_placement(s)
+		if p.has("falls"):
+			add_child(WaterfallEffects.make(p.falls))
+		if p.has("glade"):
+			var fx := GladeEffects.make(p.glade)
+			fx.hour = hour
+			add_child(fx)

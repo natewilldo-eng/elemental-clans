@@ -62,7 +62,7 @@ static func title(s: String) -> String:
 
 ## Shows "Discovered: <name>" under the bar for a few seconds.
 func show_discovered(id: String) -> void:
-	var l := Landmarks.by_id(sync.landmarks, id)
+	var l := Landmarks.find(sync.world_seed, sync.landmarks, id)
 	if l.is_empty():
 		return
 	_line.text = Strings.t("compass.discovered", {"name": title(Strings.t(l.name_key))})

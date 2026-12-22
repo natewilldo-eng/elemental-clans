@@ -48,7 +48,12 @@ static func glades(world_seed: int) -> Array:
 
 ## The glade whose ring (out to RING + `margin`) covers column x, z, or {}.
 static func at(world_seed: int, x: int, z: int, margin: float = 1.0) -> Dictionary:
-	for g: Dictionary in glades(world_seed):
+	var known := glades(world_seed)
+	if TerrainGenerator.version >= 6:
+		var place := Regions.place_at(world_seed, x, z)
+		if place.has("glade"):
+			known = [place.glade]
+	for g: Dictionary in known:
 		if Vector2(x + 0.5, z + 0.5).distance_to(Vector2(g.center) + Vector2(0.5, 0.5)) <= RING + margin:
 			return g
 	return {}
@@ -67,7 +72,8 @@ static func eased_needs(method: String, needs: float) -> float:
 
 
 ## The silver trees of glade `g`: tree dictionaries as TerrainGenerator uses them (kind "silver").
-static func ring_trees(world_seed: int, g: Dictionary) -> Array:
+## `natural`: stand them on the ground before paths and waterfalls (for Regions, where there are none).
+static func ring_trees(world_seed: int, g: Dictionary, natural: bool = false) -> Array:
 	var out: Array = []
 	var turn := TerrainGenerator.roll(world_seed ^ 0x2a3b4c5d, int(g.center.x), int(g.center.y)) * TAU
 	for i in RING_TREES:
@@ -75,7 +81,7 @@ static func ring_trees(world_seed: int, g: Dictionary) -> Array:
 		var x := int(g.center.x) + roundi(cos(a) * RING)
 		var z := int(g.center.y) + roundi(sin(a) * RING)
 		var size := TerrainGenerator.roll(world_seed ^ 0x11223344, x, z)
-		out.append({"x": x, "z": z, "base": TerrainGenerator.height_at(world_seed, x, z) + 1,
+		out.append({"x": x, "z": z, "base": (TerrainGenerator._ground_before_falls(world_seed, x, z) if natural else TerrainGenerator.height_at(world_seed, x, z)) + 1,
 			"height": 6 + int(size * 3.0), "kind": "silver", "radius": 2})
 	return out
 
@@ -99,6 +105,8 @@ static func _find(world_seed: int) -> Array:
 				best = c
 	if best_score < INF:
 		out.append(_glade(world_seed, best, "g0"))
+	if TerrainGenerator.version >= 6:
+		return out  # further glades are places of the world's regions (Regions)
 	# Further glades, rare, at the grove's edge.
 	var r := ceili(FIELD_RADIUS / REGION)
 	for rx in range(-r, r + 1):

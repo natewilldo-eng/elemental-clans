@@ -58,6 +58,8 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/world/waterfall_effects.gd | Mist and rushing sound at each waterfall (S4-8); where waterfalls go is TerrainGenerator.waterfalls |
 | scripts/systems/building/path_planner.gd | Worn paths, bridges and the old road (S4-9), from the seed; TerrainGenerator.height_at uses them |
 | scripts/systems/building/glades.gd | Enchanted groves (S4-10), from the seed: silver ring, flower clearing, stone; the taming bonus |
+| scripts/systems/building/regions.gd | S5-2 (terrain v6 draft): places across the whole world, one to a 256-block square, from the seed; villages, lighthouses and city hearts are only spots so far |
+| scripts/world/far_places.gd | S5-2: notes, chests, mist and glow of far places, made as a player comes near |
 | scripts/systems/structures/{structure,structure_placer}.gd | Hand-built structures from data/structures (overlay, turning) and where each stands: tower, nook, landmarks (S4-11) |
 | scripts/world/glade_effects.gd | Each glade's dusk glow and night fireflies |
 | scripts/systems/lights/{block_light_data,light_chooser}.gd | S4-12: which blocks give light (data/lights.json), dusk and dawn fade, choosing the nearest for the few real lights |

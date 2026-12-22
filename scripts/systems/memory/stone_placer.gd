@@ -53,7 +53,12 @@ static func stones(world_seed: int, verse_count: int) -> Array:
 			out.append({"key": "s%d_%d" % [rx, rz], "cell": Vector3i(x, y, z),
 				"verse_index": (out.size() + shift) % verse_count})
 	# v5: a stone at the middle of each enchanted grove (S4-10), after the others (so theirs stay the same).
-	for g: Dictionary in Glades.glades(world_seed):
+	# v6: those of the wider world too, as far out as version 5 had them (Glades.FIELD_RADIUS).
+	var all_glades := Glades.glades(world_seed)
+	for p: Dictionary in Regions.places_near(world_seed, Vector2.ZERO, Glades.FIELD_RADIUS):
+		if p.has("glade"):
+			all_glades = all_glades + [p.glade]
+	for g: Dictionary in all_glades:
 		var c: Vector2i = g.center
 		out.append({"key": "glade_" + String(g.key), "cell": Vector3i(c.x, TerrainGenerator.height_at(world_seed, c.x, c.y) + 1, c.y),
 			"verse_index": (out.size() + shift) % verse_count})

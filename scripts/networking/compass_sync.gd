@@ -28,6 +28,7 @@ const CHECK_SECONDS := 0.5
 const MAX_PLAYERS_SAVED := 256
 
 var landmarks: Array = []
+var world_seed := 0
 var is_host := true
 ## This peer's finds: landmark id -> true.
 var mine: Dictionary = {}
@@ -51,7 +52,8 @@ var _since_check := 0.0
 
 
 ## `host_mode`: 1 host, 0 client, -1 decide from the multiplayer peer.
-func setup(world_seed: int, host_mode: int = -1) -> void:
+func setup(p_seed: int, host_mode: int = -1) -> void:
+	world_seed = p_seed
 	landmarks = Landmarks.all(world_seed)
 	if host_mode >= 0:
 		is_host = host_mode == 1
@@ -104,7 +106,7 @@ func check_player(peer: int, pos: Vector3) -> Array[String]:
 	var have := {}
 	for id: Variant in found.get(pid, []):
 		have[str(id)] = true
-	var new := Landmarks.reached(landmarks, pos, have)
+	var new := Landmarks.reached(landmarks + Landmarks.around(world_seed, pos), pos, have)
 	if new.is_empty():
 		return new
 	if not found.has(pid):
@@ -173,14 +175,14 @@ func receive_known(ids: Variant) -> void:
 	mine = {}
 	if ids is Array:
 		for id: Variant in ids:
-			if id is String and not Landmarks.by_id(landmarks, id).is_empty():
+			if id is String and not Landmarks.find(world_seed, landmarks, id).is_empty():
 				mine[id] = true
 	known_changed.emit()
 
 
 ## This player has just found `id`.
 func receive_found(id: Variant) -> void:
-	if not id is String or mine.has(id) or Landmarks.by_id(landmarks, id).is_empty():
+	if not id is String or mine.has(id) or Landmarks.find(world_seed, landmarks, id).is_empty():
 		return
 	mine[id] = true
 	discovered.emit(id)
@@ -197,9 +199,15 @@ func receive_roster(r: Variant) -> void:
 	roster_changed.emit()
 
 
-## The landmarks this player has found, as Landmarks.all gives them (list order).
+## The landmarks this player has found, as Landmarks.all gives them: those near spawn in list order,
+## then those of the wider world.
 func found_landmarks() -> Array:
-	return landmarks.filter(func(l: Dictionary) -> bool: return mine.has(l.id))
+	var out := landmarks.filter(func(l: Dictionary) -> bool: return mine.has(l.id))
+	for id: String in mine:
+		var p := Regions.by_id(world_seed, id)
+		if not p.is_empty():
+			out.append(Landmarks._of_place(p))
+	return out
 
 
 # --- RPCs -----------------------------------------------------------------------------------------

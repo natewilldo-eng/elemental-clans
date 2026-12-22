@@ -27,7 +27,7 @@ func _init(p_seed: int) -> void:
 static func load_colors() -> Dictionary:
 	var raw: Variant = JsonUtil.read_file(PATH)
 	var out := {}
-	for key: String in ["meadow", "grove", "highlands", "dry", "lush"]:
+	for key: String in ["meadow", "grove", "highlands", "coast", "ruinwood", "dry", "lush"]:
 		out[key] = Color.WHITE
 		if raw is Dictionary and raw.get(key) is Array and (raw[key] as Array).size() == 3:
 			var a: Array = raw[key]
@@ -40,6 +40,9 @@ func at(x: int, z: int) -> Color:
 	var c: Color = _colors["meadow"]
 	c = c.lerp(_colors["grove"], TerrainGenerator.grove_weight(world_seed, x, z))
 	c = c.lerp(_colors["highlands"], TerrainGenerator.highland_weight(world_seed, x, z))
+	if TerrainGenerator.version >= 6:
+		c = c.lerp(_colors["ruinwood"], TerrainGenerator.ruinwood_weight(world_seed, x, z))
+		c = c.lerp(_colors["coast"], TerrainGenerator.coast_weight(world_seed, x, z))
 	var p := _patches.get_noise_2d(x, z)
 	var patch: Color = _colors["dry"] if p > 0.0 else _colors["lush"]
 	return c * Color.WHITE.lerp(patch, smoothstep(0.05, 0.5, absf(p)))

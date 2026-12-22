@@ -58,6 +58,7 @@ var _pending_opened: Array = []  # chest_state that arrived before setup()
 var _rebuild_cells: Dictionary = {}  # world cell -> the key of the ruin it belongs to
 var _rebuild_notes: Dictionary = {}  # key -> the note node shown once rebuilt
 var _celebrated: Dictionary = {}  # keys celebrated this session (once each, even if unbuilt and rebuilt)
+var _placed: Dictionary = {}  # structure ids whose notes and chests are built
 
 
 ## Finds the structures of the world made from `world_seed` and builds their notes and chests.
@@ -66,21 +67,7 @@ func setup(world_seed: int, p_building: BuildingController, host_mode: int = -1)
 	building = p_building
 	is_host = multiplayer.is_server() if host_mode < 0 else host_mode == 1
 	for p: StructurePlacer.Placement in StructurePlacer.placements(world_seed):
-		for m in p.structure.markers:
-			if m.type == "rebuild":
-				_add_rebuild(p, m)
-				continue
-			if not m.type in ["chest", "note", "inscription"]:
-				continue
-			var key := "%s/%s" % [p.id, str(m.get("id", ""))]
-			var cell := p.to_world(m.pos)
-			if m.type == "inscription":
-				var wall := _wall_dir(m)
-				spots[key] = {"key": key, "type": m.type, "marker": m, "center": Vector3(cell) + Vector3(0.5, 0.7, 0.5) + Vector3(wall) * 0.48}
-				add_child(_make_inscription(key, cell, wall))
-				continue
-			spots[key] = {"key": key, "type": m.type, "marker": m, "center": Vector3(cell) + Vector3(0.5, 0.25, 0.5)}
-			add_child(_make_chest(key, cell) if m.type == "chest" else _make_note(cell))
+		add_placement(p)
 	for key: String in rebuilds:
 		_check_rebuild(key, false)
 	if building != null and not rebuilds.is_empty():
@@ -93,6 +80,32 @@ func setup(world_seed: int, p_building: BuildingController, host_mode: int = -1)
 		var mm := get_node_or_null("/root/MultiplayerManager")
 		if mm != null:
 			mm.peer_joined.connect(func(id: int, _n: String) -> void: _send(id, &"chest_state", [opened_keys()]))
+
+
+## Builds the notes, chests and carvings of structure `p` (once: again does nothing). setup() adds those
+## near spawn; FarPlaces adds those of the wider world (S5-2) when a player comes near, on every peer.
+## A chest that is already empty (from a save, or the host) is shown open.
+func add_placement(p: StructurePlacer.Placement) -> void:
+	if _placed.has(p.id):
+		return
+	_placed[p.id] = true
+	for m in p.structure.markers:
+		if m.type == "rebuild":
+			_add_rebuild(p, m)
+			continue
+		if not m.type in ["chest", "note", "inscription"]:
+			continue
+		var key := "%s/%s" % [p.id, str(m.get("id", ""))]
+		var cell := p.to_world(m.pos)
+		if m.type == "inscription":
+			var wall := _wall_dir(m)
+			spots[key] = {"key": key, "type": m.type, "marker": m, "center": Vector3(cell) + Vector3(0.5, 0.7, 0.5) + Vector3(wall) * 0.48}
+			add_child(_make_inscription(key, cell, wall))
+			continue
+		spots[key] = {"key": key, "type": m.type, "marker": m, "center": Vector3(cell) + Vector3(0.5, 0.25, 0.5)}
+		add_child(_make_chest(key, cell) if m.type == "chest" else _make_note(cell))
+		if opened.has(key):
+			_show_open(key)
 
 
 ## The note, chest or carving the camera is pointing at within REACH (a faint carving: FAINT_REACH),
@@ -164,7 +177,8 @@ func opened_keys() -> Array:
 ## Marks chests from a save (or the host's chest_state) as emptied.
 func load_opened(keys: Array) -> void:
 	for k: Variant in keys:
-		if k is String and spots.has(k):
+		# (A far place's chest may not be built yet: it is remembered, and shown open once it is.)
+		if k is String and (spots.has(k) or Regions.is_place_key(k)):
 			_mark_opened(k)
 
 
@@ -331,10 +345,14 @@ func _mark_opened(key: String) -> void:
 	if opened.has(key):
 		return
 	opened[key] = true
+	_show_open(key)
+	chest_changed.emit(key)
+
+
+func _show_open(key: String) -> void:
 	var lid: Node3D = _lids.get(key)
 	if lid != null:
 		lid.rotation.x = -1.9  # tipped back on its hinge
-	chest_changed.emit(key)
 
 
 static func _loot(marker: Dictionary) -> Dictionary:

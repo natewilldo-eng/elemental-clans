@@ -26,9 +26,15 @@ extends RefCounted
 ## SEA_LEVEL, rivers, the Highlands, waterfalls, paths, enchanted groves and landmarks. S4-4 added the
 ## sea level and the water block; S4-5 lakes, rivers and sandy shores (only ever lowering the ground,
 ## and never within DRY_RADIUS of the origin, so spawn and the watchtower stay as in v4).
+## Version 6 (Spike 5, built up over S5-2 to S5-6 and released once): a DRAFT until then. New worlds are
+## still made with VERSION, no save or guest can use it, and it may change freely: only use_draft()
+## (tests, map scripts) turns it on. S5-2 added the Coastal Reaches and Ruinwood to the biome map and
+## places spread over the whole world (Regions). To release it: raise VERSION, add its golden values.
 
 ## The newest terrain version: new worlds are made with it.
 const VERSION := 5
+## The version being built (see Version 6 above). Not a supported version until VERSION reaches it.
+const DRAFT_VERSION := 6
 ## The oldest version this game can still build. Worlds from before it (v1, v2: Spike 1 and the first
 ## Spike 2 builds) are refused with a clear message.
 const OLDEST_SUPPORTED := 3
@@ -127,6 +133,26 @@ const FALL_SIDES := 9  # half the width of the basin
 const FALL_GULLY := 60  # a ravine runs this far out from the cliff, gently down: the way in on foot
 const NOOK_DEPTH := 5
 
+# --- Version 6: the coast and Ruinwood (S5-2) ---
+## Seas come again and again across the world, some thousand blocks apart. None nearer the origin than
+## SEA_CLEAR (they fade in by SEA_FULL), but for the first sea: every world has one centred
+## FIRST_SEA_DISTANCE away (opposite the first Highlands), FIRST_SEA_RADIUS wide.
+const SEA_FREQUENCY := 0.0009
+const SEA_AT := 0.24
+const SEA_CLEAR := 420.0
+const SEA_FULL := 620.0
+const FIRST_SEA_DISTANCE := 640.0
+const FIRST_SEA_RADIUS := 270.0
+## The coast reaches this far inland, fading in over COAST_FADE blocks.
+const COAST_WIDTH := 50.0
+const COAST_FADE := 40.0
+## Ruinwood: patches a few hundred blocks across, likeliest on the skirts of the Highlands. Every world
+## has one centred FIRST_RUINWOOD_DISTANCE away, between the first Highlands and the first lake.
+const RUINWOOD_FREQUENCY := 0.0034
+const RUINWOOD_CLEAR := 200.0
+const FIRST_RUINWOOD_DISTANCE := 300.0
+const FIRST_RUINWOOD_RADIUS := 80.0
+
 ## Tree kinds -> [trunk block, leaf block].
 const TREE_BLOCKS := {
 	"oak": [LOG, LEAVES],
@@ -171,6 +197,8 @@ class Noises:
 	var highlands: FastNoiseLite  # version 5: where the Highlands are
 	var ridges: FastNoiseLite  # version 5: mountain ridges (ridged noise)
 	var cliffs: FastNoiseLite  # version 5: where mountainsides rise in sheer shelves
+	var seas: FastNoiseLite  # version 6: where the seas are
+	var ruinwood: FastNoiseLite  # version 6: where Ruinwood grows
 
 ## The terrain version of the world being played (see VERSIONS above). Set with use_version() before
 ## the world's terrain is built; worker threads only read it.
@@ -194,6 +222,12 @@ static func use_version(v: int) -> bool:
 		return false
 	version = v
 	return true
+
+
+## Builds terrain as the version still being made (DRAFT_VERSION) from now on: for tests and scripts.
+## Its worlds must never be saved or shared: the draft changes until it is released.
+static func use_draft() -> void:
+	version = DRAFT_VERSION
 
 
 ## Height of the ground (the grass block) at column x, z.
@@ -273,8 +307,12 @@ static func highland_weight(world_seed: int, x: int, z: int) -> float:
 		return 0.0
 	var n := _noises_for(world_seed)
 	var w := smoothstep(0.2, 0.45, n.highlands.get_noise_2d(p.x, p.y))
+	if version >= 6:  # the first Ruinwood has its place to itself
+		w *= smoothstep(FIRST_RUINWOOD_RADIUS, FIRST_RUINWOOD_RADIUS * 1.5, p.distance_to(first_ruinwood_center(world_seed)))
 	var d := p.distance_to(first_highlands_center(world_seed))
 	w = maxf(w, 1.0 - smoothstep(FIRST_HIGHLANDS_RADIUS * 0.5, FIRST_HIGHLANDS_RADIUS, d))
+	if version >= 6:
+		w *= 1.0 - coast_weight(world_seed, x, z)  # the mountains come down to the sea
 	return w * edge
 
 
@@ -317,8 +355,76 @@ static func wind_lean(world_seed: int) -> Vector2i:
 	return ways[int(roll(world_seed, 4242, 7) * 4.0) % 4]
 
 
-## The biome of column x, z: "highlands", "grove" or "meadow".
+## Version 6: how far column x, z is out to sea, roughly in blocks: above 0 is sea, below 0 is that far
+## inland. -INF before version 6.
+static func out_to_sea(world_seed: int, x: int, z: int) -> float:
+	if version < 6:
+		return -INF
+	var n := _noises_for(world_seed)
+	var p := Vector2(x, z)
+	var v := _sea_value(n, p)
+	if v > -0.9:
+		# From the noise to blocks: divide by how steeply it climbs here (over 16 blocks).
+		var slope := Vector2(_sea_value(n, p + Vector2(16, 0)) - v, _sea_value(n, p + Vector2(0, 16)) - v).length() / 16.0
+		v /= maxf(slope, 0.0014)
+	else:
+		v *= 700.0  # far from any shore
+	var wobble: float = n.bumps.get_noise_2d(p.x * 0.3, p.y * 0.3) * 30.0  # the first shore is no perfect circle
+	var first := FIRST_SEA_RADIUS + wobble - p.distance_to(first_sea_center(world_seed))
+	return maxf(v, first)
+
+
+## Above 0 at sea, before the first sea is added: the sea noise, held down near spawn.
+static func _sea_value(n: Noises, p: Vector2) -> float:
+	return n.seas.get_noise_2d(p.x, p.y) - SEA_AT - 1.2 * (1.0 - smoothstep(SEA_CLEAR, SEA_FULL, p.length()))
+
+
+## Version 6: how much column x, z belongs to the Coastal Reaches (the sea, its shore and a strip
+## inland), 0 to 1. The coast is where this is above 0.5. Always 0 before version 6.
+static func coast_weight(world_seed: int, x: int, z: int) -> float:
+	if version < 6:
+		return 0.0
+	return smoothstep(-COAST_WIDTH - COAST_FADE * 0.5, -COAST_WIDTH + COAST_FADE * 0.5, out_to_sea(world_seed, x, z))
+
+
+## Version 6: the middle of the sea every world has (opposite the first Highlands).
+static func first_sea_center(world_seed: int) -> Vector2:
+	var angle := roll(world_seed, 9101, 77) * TAU - PI / 2.0
+	return Vector2(cos(angle), sin(angle)) * FIRST_SEA_DISTANCE
+
+
+## Version 6: how much column x, z belongs to Ruinwood, 0 to 1 (it is where this is above 0.5). Always
+## 0 before version 6. The coast and the Highlands win over it; it wins over the grove.
+static func ruinwood_weight(world_seed: int, x: int, z: int) -> float:
+	if version < 6:
+		return 0.0
+	var n := _noises_for(world_seed)
+	var p := Vector2(x, z)
+	var high: float = n.highlands.get_noise_2d(p.x, p.y)
+	var skirts := smoothstep(-0.1, 0.1, high) * (1.0 - smoothstep(0.2, 0.35, high))
+	var w := smoothstep(0.18, 0.5, n.ruinwood.get_noise_2d(p.x, p.y) + skirts * 0.2)
+	w *= smoothstep(RUINWOOD_CLEAR, RUINWOOD_CLEAR + 60.0, p.length())
+	var d := p.distance_to(first_ruinwood_center(world_seed))
+	w = maxf(w, 1.0 - smoothstep(FIRST_RUINWOOD_RADIUS * 0.6, FIRST_RUINWOOD_RADIUS, d))
+	if w <= 0.0:
+		return 0.0
+	return w * (1.0 - smoothstep(0.0, 0.8, highland_weight(world_seed, x, z))) * (1.0 - coast_weight(world_seed, x, z))
+
+
+## Version 6: the middle of the Ruinwood every world has.
+static func first_ruinwood_center(world_seed: int) -> Vector2:
+	var angle := roll(world_seed, 9101, 77) * TAU + PI * 0.75
+	return Vector2(cos(angle), sin(angle)) * FIRST_RUINWOOD_DISTANCE
+
+
+## The biome of column x, z: "highlands", "grove" or "meadow", and from version 6 "coast" (the sea
+## too) or "ruinwood".
 static func biome_at(world_seed: int, x: int, z: int) -> String:
+	if version >= 6:
+		if coast_weight(world_seed, x, z) > 0.5:
+			return "coast"
+		if ruinwood_weight(world_seed, x, z) > 0.5:
+			return "ruinwood"
 	if is_highlands(world_seed, x, z):
 		return "highlands"
 	return "grove" if is_grove(world_seed, x, z) else "meadow"
@@ -515,7 +621,10 @@ static func grove_weight(world_seed: int, x: int, z: int) -> float:
 	var d := p.distance_to(first_grove_center(world_seed))
 	w = maxf(w, 1.0 - smoothstep(FIRST_GROVE_RADIUS * 0.55, FIRST_GROVE_RADIUS, d))
 	if version >= 5:
-		w *= 1.0 - smoothstep(0.2, 0.5, highland_weight(world_seed, x, z))  # the mountains win
+		var hw := highland_weight(world_seed, x, z)
+		w *= 1.0 - (smoothstep(0.0, 0.8, hw) if version >= 6 else smoothstep(0.2, 0.5, hw))  # the mountains win (v6: more softly)
+	if version >= 6:
+		w *= (1.0 - coast_weight(world_seed, x, z)) * (1.0 - ruinwood_weight(world_seed, x, z))
 	return w * smoothstep(SPAWN_MEADOW_RADIUS, SPAWN_MEADOW_RADIUS + 30.0, p.length())
 
 
@@ -888,6 +997,20 @@ static func _make_noises(world_seed: int) -> Noises:
 	cliffs.frequency = 0.008
 	cliffs.fractal_type = FastNoiseLite.FRACTAL_NONE
 	out.cliffs = cliffs
+	var seas := FastNoiseLite.new()
+	seas.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	seas.seed = s ^ 0xabcd
+	seas.frequency = SEA_FREQUENCY
+	seas.fractal_type = FastNoiseLite.FRACTAL_FBM
+	seas.fractal_octaves = 2
+	out.seas = seas
+	var ruinwood := FastNoiseLite.new()
+	ruinwood.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	ruinwood.seed = s ^ 0xbcde
+	ruinwood.frequency = RUINWOOD_FREQUENCY
+	ruinwood.fractal_type = FastNoiseLite.FRACTAL_FBM
+	ruinwood.fractal_octaves = 2
+	out.ruinwood = ruinwood
 	return out
 
 
@@ -953,7 +1076,12 @@ static func falls_local(f: Dictionary, x: int, z: int) -> Vector2i:
 
 ## The waterfall whose ground x, z is part of, or {}.
 static func falls_at(world_seed: int, x: int, z: int) -> Dictionary:
-	for f: Dictionary in waterfalls(world_seed):
+	var near := waterfalls(world_seed)
+	if version >= 6:
+		var place := Regions.place_at(world_seed, x, z)
+		if place.has("falls"):
+			near = [place.falls]
+	for f: Dictionary in near:
 		var l := falls_local(f, x, z)
 		if l.x >= -FALL_STREAM and ((l.x <= FALL_BASIN + 7 and absi(l.y) <= FALL_SIDES) or (l.x <= FALL_GULLY and absi(l.y) <= 4)):
 			return f

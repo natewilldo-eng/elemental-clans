@@ -7,6 +7,8 @@ extends RefCounted
 ##
 ##   for l: Dictionary in Landmarks.all(seed):  # {id, name_key, center: Vector2, radius: float}
 ##   Landmarks.reached(list, player_position, already_found)  -> ids newly reached
+##   Landmarks.around(seed, player_position)              -> landmarks of the wider world near there (v6)
+##   Landmarks.find(seed, list, id)                       -> the landmark `id`, near spawn or far away
 
 ## How close (blocks, across the ground) counts as reaching a place, beyond its own size.
 const REACH := 10.0
@@ -15,7 +17,7 @@ static var _cache: Dictionary = {}  # Vector2i(version, seed) -> Array
 static var _mutex := Mutex.new()
 
 
-## Every landmark of the world, in a fixed order: [{id: String, name_key: String (data/strings.json),
+## Every landmark near spawn (before terrain version 6: every one there is), in a fixed order: [{id: String, name_key: String (data/strings.json),
 ## center: Vector2 (x, z), radius: float}].
 static func all(world_seed: int) -> Array:
 	var key := Vector2i(TerrainGenerator.version, world_seed)
@@ -55,6 +57,29 @@ static func by_id(list: Array, id: String) -> Dictionary:
 		if l.id == id:
 			return l
 	return {}
+
+
+## S5-2: the landmarks of the wider world (Regions) within reach of `pos`, as all() gives them.
+static func around(world_seed: int, pos: Vector3) -> Array:
+	var out: Array = []
+	if TerrainGenerator.version >= 6:
+		for p: Dictionary in Regions.places_near(world_seed, Vector2(pos.x, pos.z), 40.0):
+			if p.built:
+				out.append(_of_place(p))
+	return out
+
+
+## The landmark with `id`: in `list` (all()), or a place of the wider world; {} if there is none.
+static func find(world_seed: int, list: Array, id: String) -> Dictionary:
+	var l := by_id(list, id)
+	if not l.is_empty():
+		return l
+	var p := Regions.by_id(world_seed, id)
+	return _of_place(p) if not p.is_empty() and p.built else {}
+
+
+static func _of_place(p: Dictionary) -> Dictionary:
+	return {"id": p.id, "name_key": p.name_key, "center": Vector2(p.center) + Vector2(0.5, 0.5), "radius": p.radius}
 
 
 ## The ids of the landmarks in `list` that `pos` is within reach of and that are not in `found`

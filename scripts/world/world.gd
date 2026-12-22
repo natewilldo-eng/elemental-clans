@@ -62,6 +62,8 @@ var saver: WorldSaver
 var day_night: DayNight
 ## S4-12: real light at night from lanterns, torches and glowcaps (made when the terrain starts).
 var block_lights: BlockLights
+## Makes the terrain's chunks; told when the world closes (_exit_tree).
+var generator: SeedVoxelGenerator
 ## True once the terrain is set up from a known seed.
 var started := false
 var local_player: CharacterBody3D = null
@@ -270,6 +272,15 @@ func _start(p_seed: int) -> void:
 		var fx := GladeEffects.make(g)
 		fx.hour = func() -> float: return day_night.clock.hour
 		add_child(fx)
+	# S5-2: places far from spawn wake as players come near them.
+	if TerrainGenerator.version >= 6:
+		var far := FarPlaces.new()
+		far.name = "FarPlaces"
+		far.world_seed = world_seed
+		far.structures = structures
+		far.hour = func() -> float: return day_night.clock.hour
+		far.bodies = _player_bodies
+		add_child(far)
 	add_child(day_night)
 	_setup_mist()
 	sleep.setup(building, day_night, 1 if edit_sync.is_host else 0)
@@ -434,7 +445,7 @@ func _start_terrain() -> void:
 	mesher.occlusion_darkness = 0.7
 	terrain.mesher = mesher
 	terrain.mesh_block_size = 32  # S4-7: fewer, bigger chunks to draw (mountains have a lot of surface)
-	var generator := SeedVoxelGenerator.new(world_seed, building.overlay)
+	generator = SeedVoxelGenerator.new(world_seed, building.overlay)
 	# S4-12: lanterns, torches and glowcaps light up the night (the nearest few get a real light).
 	block_lights = BlockLights.new()
 	block_lights.name = "BlockLights"
@@ -459,6 +470,11 @@ func _start_terrain() -> void:
 	terrain.bounds = AABB(
 		Vector3(-r, limits.min_y, -r),
 		Vector3(2 * r + 1, limits.max_y - limits.min_y + 1, 2 * r + 1))
+
+
+func _exit_tree() -> void:
+	if generator != null:
+		generator.closing = true  # drop the chunks still queued, or leaving waits for all of them
 
 
 func _on_player_ready(p: Node) -> void:
@@ -990,7 +1006,7 @@ func _debug_hurt(args: PackedStringArray) -> String:
 func _debug_found(args: PackedStringArray) -> String:
 	if compass == null:
 		return Strings.t("debug.no_player")
-	var total := compass.landmarks.size()
+	var total := maxi(compass.landmarks.size(), compass.found_landmarks().size())  # (v6 has no end of places)
 	if args.size() > 0 and args[0] == "all" and OS.is_debug_build() and edit_sync.is_host:
 		for l: Dictionary in compass.landmarks:
 			var c: Vector2 = l.center
