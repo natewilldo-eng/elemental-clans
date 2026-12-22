@@ -194,3 +194,22 @@ func test_the_break_screen_shows_holds_everything_and_resumes_with_the_pin() -> 
 	screen.free()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_cleanup()
+
+
+func test_switching_breaks_off_in_the_settings_is_kept_at_once() -> void:
+	var b := _timer(30, 10)
+	b.start_break(NOW)
+	b.save()
+	var panel := ParentPanel.new()
+	host.add_child(panel)
+	assert_true(panel.timer.enabled)
+	panel._pin = "2468"
+	panel._show_settings()
+	var boxes := panel._box.get_children().filter(func(c: Node) -> bool: return c is CheckBox)
+	(boxes[0] as CheckBox).button_pressed = false
+	panel.free()  # closed with nothing else pressed
+	var after := BreakTime.load_saved()
+	assert_false(after.enabled, "off, and it stays off")
+	assert_eq(after.phase(NOW + 1), "play", "a break already running is over too")
+	assert_true(after.has_pin(), "the PIN still guards the settings")
+	_cleanup()

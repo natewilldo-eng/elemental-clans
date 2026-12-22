@@ -2,7 +2,8 @@ class_name ParentPanel
 extends PanelContainer
 ## Parent settings (S3-15), opened from the main menu. The first time, a parent chooses a PIN; after
 ## that the PIN opens the settings: break time on or off, how long play lasts before a break, how
-## long the break is, and an optional real-world task to do after each break. Kept on this computer
+## long the break is, and an optional real-world task to do after each break. Every change is kept at
+## once: there is no Save to forget. Kept on this computer
 ## only (BreakTime, user://parent.cfg).
 
 signal closed
@@ -89,15 +90,20 @@ func _show_settings() -> void:
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.text = Strings.t("ui.parent.status", {"minutes": int(timer.played / 60.0), "approved": timer.tasks_approved})
 	_box.add_child(status)
-	_buttons({"ui.parent.save": func() -> void:
+	var keep := func(_changed: Variant = null) -> void:
 		var error: String = timer.configure(_pin, on.button_pressed, BreakTime.LIMIT_CHOICES[limit.selected],
 			BreakTime.BREAK_CHOICES[brk.selected], task.text)
 		if error != "":
 			_note.text = Strings.t("ui.break.wrong_pin")
 			return
 		timer.save()
-		_note.text = Strings.t("ui.parent.saved")})
+		_note.text = Strings.t("ui.parent.now_on" if timer.enabled else "ui.parent.now_off")
+	on.toggled.connect(keep)
+	limit.item_selected.connect(keep)
+	brk.item_selected.connect(keep)
+	task.text_changed.connect(keep)
 	_footer()
+	_note.text = Strings.t("ui.parent.now_on" if timer.enabled else "ui.parent.now_off")
 
 
 func _footer() -> void:
