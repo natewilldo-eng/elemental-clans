@@ -89,6 +89,9 @@ var terrain_version: int = TerrainGenerator.VERSION
 ## Host: peer_id -> {"name": String, "id": String} for every peer that passed `hello` (the host
 ## itself is 1). "id" is the player ID (GameSettings.local_player_id() of their copy of the game).
 var players: Dictionary = {}
+## Host: true while this PC keeps the world open without a player of its own (S5-20): `players` holds only the
+## guests then.
+var keeping := false
 ## Our own display name, sent in `hello`.
 var display_name: String = ""
 ## Host: who has won which accessories (S5-19), from accessories_path. Null while not hosting.
@@ -137,8 +140,9 @@ func is_online() -> bool:
 
 
 ## Starts hosting on `port` and loads the world. `save` is a successful WorldSave.load() result to
-## continue from (its seed wins over `p_seed`), or {} for a new world. Returns OK or the ENet error.
-func host(port: int = DEFAULT_PORT, p_name: String = "", p_seed: int = DEFAULT_WORLD_SEED, save: Dictionary = {}) -> Error:
+## continue from (its seed wins over `p_seed`), or {} for a new world. `p_keeping`: without playing. Returns OK or the ENet error.
+func host(port: int = DEFAULT_PORT, p_name: String = "", p_seed: int = DEFAULT_WORLD_SEED, save: Dictionary = {},
+		p_keeping: bool = false) -> Error:
 	leave()
 	if not save.is_empty():
 		p_seed = save.log.world_seed
@@ -154,14 +158,15 @@ func host(port: int = DEFAULT_PORT, p_name: String = "", p_seed: int = DEFAULT_W
 	display_name = clean_name(p_name)
 	player_id = GameSettings.local_player_id()
 	accessories = AccessoryStore.open(accessories_path)
-	players = {1: {"name": display_name, "id": player_id, "look": PlayerLook.saved()}}
+	keeping = p_keeping
+	players = {} if keeping else {1: {"name": display_name, "id": player_id, "look": PlayerLook.saved()}}
 	tell_people()
 	loaded_save = save
 	_lan = LanGames.new()  # (answers copies on the home network that look for games: S5-25)
 	_lan.name = "LanGames"
 	var game_id := "%08x" % randi()
 	_lan.about = func() -> Dictionary:
-		return {"id": game_id, "name": display_name, "players": players.size(), "max": MAX_CLIENTS + 1, "port": port, "protocol": PROTOCOL_VERSION}
+		return {"id": game_id, "name": display_name, "players": players.size(), "max": MAX_CLIENTS + (0 if keeping else 1), "port": port, "protocol": PROTOCOL_VERSION}
 	add_child(_lan)
 	get_tree().change_scene_to_file.call_deferred(WORLD_SCENE)
 	return OK
@@ -206,6 +211,7 @@ func leave() -> void:
 		_lan = null
 	players.clear()
 	people.clear()
+	keeping = false
 	accessories = null
 	welcomed = false
 
@@ -269,6 +275,8 @@ func hello(protocol_version: Variant, who: Variant) -> void:
 	var info: Dictionary = who if who is Dictionary else {}
 	var p_id: Variant = info.get("id")
 	var in_use: Array = players.values().map(func(p: Dictionary) -> String: return str(p.get("id", "")))
+	if keeping:
+		in_use.append(player_id)  # (what this PC's own player has in the world is kept for them)
 	var refusal := check_hello(protocol_version, p_id, in_use)
 	if not refusal.is_empty():
 		print("MultiplayerManager: refused peer %d (%s)" % [id, refusal.key])

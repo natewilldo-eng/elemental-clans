@@ -25,6 +25,8 @@ var is_host := true
 ## HOST. The host's own settings (the same object its break screen uses).
 var rules: BreakTime
 var rewards: RewardSync
+## HOST. False when the host keeps the world open without playing (S5-20).
+var host_plays := true
 ## HOST. peer -> BreakTime, of the guests whose world is ready.
 var clocks: Dictionary = {}
 ## GUEST. What the host last said ({} until it has): {on, phase, left, task, number, total, codes, salt, nonce}.
@@ -34,6 +36,7 @@ var transport: Callable
 ## Optional Callable(peer) -> String: that player's ID.
 var player_id_for: Callable
 
+var _ids: Dictionary = {}  # peer -> player ID, also for the last save, when everyone has just left
 var _nonces: Dictionary = {}
 var _told: Dictionary = {}  # peer -> what it was last told that matters, to tell it when that changes
 var _since_told: Dictionary = {}
@@ -73,13 +76,15 @@ func submit(pin: String, code: String) -> void:
 func forget(peer: int) -> void:
 	if clocks.has(peer):
 		(clocks[peer] as BreakTime).save()
-		for d: Dictionary in [clocks, _nonces, _told, _since_told, _prize_wait]:
+		for d: Dictionary in [clocks, _ids, _nonces, _told, _since_told, _prize_wait]:
 			d.erase(peer)
 
 
 ## HOST. `peer`'s world is ready.
 func handle_ready(peer: int) -> void:
-	clocks[peer] = BreakTime.for_guest(rules, _player_id(peer))
+	_ids.erase(peer)
+	_ids[peer] = _player_id(peer)
+	clocks[peer] = BreakTime.for_guest(rules, _ids[peer])
 	_tell(peer)
 
 
@@ -220,6 +225,8 @@ func parent_prize(error: Variant, item: Variant, count: Variant) -> void:
 # --- Internals ---
 
 func _player_id(peer: int) -> String:
+	if _ids.has(peer):
+		return _ids[peer]
 	if player_id_for.is_valid():
 		return str(player_id_for.call(peer))
 	var mm := get_node_or_null("/root/MultiplayerManager")

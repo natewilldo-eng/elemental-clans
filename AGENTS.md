@@ -127,5 +127,6 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/networking/parent_sync.gd | S5-18: the host's parent controls for every guest: their clock, breaks, tasks, codes and prizes |
 | scripts/ui/parent_window.gd | S5-18: F4 while hosting: the parent settings and who is playing |
 | scripts/systems/player/{accessories,accessory_store}.gd, scripts/networking/accessory_sync.gd, scripts/ui/wardrobe_panel.gd, data/accessories.json | S5-19: things to wear, won only by finishing tasks: what there is, who owns what (host's PC, by player ID, not in a world), O to put them on |
+| scripts/ui/{host_screen,player_times}.gd | S5-20: the screen of a parent who hosts without playing (MultiplayerManager.keeping, World._setup_keeping), and the list of who is playing with its buttons |
 | scripts/networking/reward_sync.gd | Chore reward: the host gives a prize drawn from data/prizes.json (capped per day) |
 | tests/ | Headless tests; runner is tests/run_tests.gd |

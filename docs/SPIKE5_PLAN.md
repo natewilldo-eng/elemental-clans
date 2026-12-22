@@ -412,6 +412,9 @@ them all; O to put them on. Kept by player ID on the host's PC (user://accessori
 A parent can keep a world open for the family without a character in it: a simple screen with who is playing, their
 time left, and the task list to approve. Easy on the PC (nothing drawn behind it).
 **Done when:** a world can be hosted with no player of its own; others play as usual; tasks are approved from the screen.
+**Built (2026-12-22):** "Host without playing" in the main menu (the saved world, or a new one if there is none). Nothing is
+drawn; the land is loaded around each guest instead (HostViewer) so pets have ground. The list is open to see; its buttons
+need the PIN and lock again after 5 minutes. The window asks for attention when a task waits.
 
 ## Open questions
 - **Look:** decided 2026-12-21: **cleaner** (S5-0).

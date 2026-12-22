@@ -10,6 +10,7 @@ extends Control
 ##   --name=NAME       display name
 ##   --world=NAME      save file to use (user://worlds/NAME.json; default "world")
 ##   --continue        continue the saved world straight away
+##   --keep            keep the saved world (or a new one) open without playing (S5-20)
 ##   --player-id=ID    play as this player ID instead of the saved one (two copies on one PC
 ##                     share the saved ID, and a host refuses the same player twice)
 
@@ -88,6 +89,12 @@ func _build() -> void:
 	_host_button.text = Strings.t("ui.host_game")
 	_host_button.pressed.connect(_on_host_pressed)
 	box.add_child(_host_button)
+	var keep := Button.new()
+	keep.name = "Keep"
+	keep.text = Strings.t("ui.menu.keep")
+	keep.tooltip_text = Strings.t("ui.menu.keep_tip")
+	keep.pressed.connect(_on_keep_pressed)
+	box.add_child(keep)
 	# What friends type to join this PC once it hosts (nothing without a network).
 	var here := lan_addresses(IP.get_local_addresses())
 	if not here.is_empty():
@@ -126,17 +133,22 @@ func _build() -> void:
 	peaceful.toggled.connect(func(on: bool) -> void: GameSettings.set_value(GameSettings.PEACEFUL_NEW_WORLDS, on))
 	box.add_child(peaceful)
 
+	var both := HBoxContainer.new()
+	both.add_theme_constant_override("separation", 10)
+	box.add_child(both)
 	var settings := Button.new()
+	settings.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	settings.name = "Settings"
 	settings.text = Strings.t("ui.menu.settings")
 	settings.pressed.connect(open_settings)
-	box.add_child(settings)
+	both.add_child(settings)
 
 	# Break time (S3-15): optional, set by a parent with a PIN.
 	var parent_button := Button.new()
 	parent_button.text = Strings.t("ui.parent.button")
 	parent_button.pressed.connect(open_parent_settings)
-	box.add_child(parent_button)
+	parent_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	both.add_child(parent_button)
 
 	var quit_button := Button.new()
 	quit_button.text = Strings.t("ui.quit")
@@ -290,7 +302,15 @@ static func load_error_message(error: String) -> String:
 	return Strings.t(key) if Strings.has(key) else Strings.t("save.load_failed", {"error": error})
 
 
-func _on_continue_pressed() -> void:
+## Keeps this PC's world open for others, without playing in it (S5-20): the saved one, or a new one if there is none.
+func _on_keep_pressed() -> void:
+	if WorldSaver.has_save(MultiplayerManager.world_name):
+		_on_continue_pressed(true)
+	else:
+		_on_host_pressed(true, true)
+
+
+func _on_continue_pressed(keeping: bool = false) -> void:
 	var port := parse_port(_port_edit.text)
 	if port < 0:
 		_message.text = Strings.t("net.bad_port")
@@ -300,12 +320,12 @@ func _on_continue_pressed() -> void:
 		_message.text = load_error_message(str(save.error))
 		return
 	_remember_name()
-	if MultiplayerManager.host(port, _name_edit.text, 0, save) != OK:
+	if MultiplayerManager.host(port, _name_edit.text, 0, save, keeping) != OK:
 		_message.text = Strings.t("net.host_failed", {"port": port})
 
 
 ## Hosts a new world. `confirmed` skips the "replace your saved world?" step.
-func _on_host_pressed(confirmed: bool = false) -> void:
+func _on_host_pressed(confirmed: bool = false, keeping: bool = false) -> void:
 	var port := parse_port(_port_edit.text)
 	if port < 0:
 		_message.text = Strings.t("net.bad_port")
@@ -316,7 +336,7 @@ func _on_host_pressed(confirmed: bool = false) -> void:
 		_message.text = Strings.t("save.new_world_warning")
 		return
 	_remember_name()
-	if MultiplayerManager.host(port, _name_edit.text) != OK:
+	if MultiplayerManager.host(port, _name_edit.text, MultiplayerManager.DEFAULT_WORLD_SEED, {}, keeping) != OK:
 		_message.text = Strings.t("net.host_failed", {"port": port})
 
 
@@ -349,6 +369,8 @@ func _run_command_line(args: PackedStringArray) -> void:
 			action = "host"
 		elif a == "--continue":
 			action = "continue"
+		elif a == "--keep":
+			action = "keep"
 		elif a.begins_with("--join="):
 			action = "join"
 			_address_edit.text = a.trim_prefix("--join=")
@@ -364,4 +386,5 @@ func _run_command_line(args: PackedStringArray) -> void:
 	match action:
 		"host": _on_host_pressed(true)  # a deliberate flag: no confirmation step
 		"continue": _on_continue_pressed()
+		"keep": _on_keep_pressed()
 		_: _on_join_pressed()

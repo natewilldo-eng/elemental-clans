@@ -16,8 +16,7 @@ var _pin := ""  # the PIN that opened the settings, until the panel closes
 var _box: VBoxContainer
 var _note: Label
 var _tasks: VBoxContainer
-var _players: VBoxContainer
-var _since := 0.0
+var _players: PlayerTimes
 var _settings: Dictionary = {}  # the controls that hold on, limit and break
 
 
@@ -116,9 +115,10 @@ func _show_settings() -> void:
 	_box = left
 	if sync != null:
 		_text("ui.parent.now_playing")
-		_players = VBoxContainer.new()
+		_players = PlayerTimes.new()
+		_players.sync = sync
+		_players.own = timer if sync.host_plays else null
 		_box.add_child(_players)
-		_list_players()
 	var status := Label.new()
 	status.modulate = Color(1, 1, 1, 0.7)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -221,71 +221,6 @@ func add_task_row(t: Dictionary) -> Dictionary:
 		row.queue_free()
 		keep())
 	return c
-
-
-func _process(delta: float) -> void:
-	if sync == null or _players == null or not is_instance_valid(_players):
-		return
-	_since += delta
-	if _since >= 1.0:
-		_since = 0.0
-		_list_players()
-
-
-## Everyone in the world, their time, and what the parent can do for them now.
-func _list_players() -> void:
-	var all: Array = [[Strings.t("ui.parent.you"), timer]]
-	for peer: int in sync.clocks:
-		all.append([sync.name_of(peer), sync.clocks[peer]])
-	while _players.get_child_count() > all.size():
-		var last := _players.get_child(-1)
-		_players.remove_child(last)
-		last.queue_free()
-	for i in all.size():
-		var clock: BreakTime = all[i][1]
-		var ph := clock.phase()
-		var row: HBoxContainer
-		if i < _players.get_child_count():
-			row = _players.get_child(i)
-			if row.get_meta(&"clock") != clock or row.get_meta(&"phase") != ph:
-				for c in row.get_children():
-					row.remove_child(c)
-					c.queue_free()
-		else:
-			row = HBoxContainer.new()
-			_players.add_child(row)
-		if row.get_child_count() == 0:
-			row.set_meta(&"clock", clock)
-			row.set_meta(&"phase", ph)
-			var l := Label.new()
-			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			l.clip_text = true
-			row.add_child(l)
-			var act := func(key: String, what: Callable) -> void:
-				var b := Button.new()
-				b.text = Strings.t(key)
-				b.pressed.connect(func() -> void:
-					what.call()
-					clock.save()
-					sync.refresh()
-					_list_players())
-				row.add_child(b)
-			if clock.enabled and ph == "break":
-				act.call("ui.parent.p_end", clock.parent_end_break)
-			elif clock.enabled and ph == "task":
-				act.call("ui.parent.p_approve", clock.finish_task)
-			elif clock.enabled:
-				act.call("ui.parent.p_more", clock.give_minutes.bind(10))
-		var how := Strings.t("ui.parent.p_off")
-		if clock.enabled:
-			match ph:
-				"break":
-					how = Strings.t("ui.parent.p_break", {"left": ceili(clock.break_left() / 60.0)})
-				"task":
-					how = Strings.t("ui.parent.p_task", {"task": clock.task})
-				_:
-					how = Strings.t("ui.parent.p_play", {"left": ceili(clock.play_left() / 60.0)})
-		(row.get_child(0) as Label).text = "%s: %s" % [all[i][0], how]
 
 
 func _footer() -> void:

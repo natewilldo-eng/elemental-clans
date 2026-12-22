@@ -8,6 +8,8 @@ signal closed
 var timer: BreakTime
 var sync: ParentSync
 var panel: ParentPanel
+## Nobody plays on this PC (S5-20): the mouse always stays free.
+var mouse_free := false
 var _root: Control
 
 
@@ -50,7 +52,7 @@ func set_open(on: bool) -> void:
 		panel.closed.connect(set_open.bind(false))
 		center.add_child(panel)
 	_root.visible = on
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on or mouse_free else Input.MOUSE_MODE_CAPTURED
 	if not on:
 		closed.emit()
 

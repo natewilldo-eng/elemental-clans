@@ -80,6 +80,8 @@ var generator: SeedVoxelGenerator
 ## True once the terrain is set up from a known seed.
 var started := false
 var local_player: CharacterBody3D = null
+## HOST. True when nobody plays on this PC (S5-20): no player of its own, nothing drawn, a HostScreen instead.
+var keeping := false
 
 @onready var terrain: VoxelTerrain = $VoxelTerrain
 @onready var players: Node3D = $Players
@@ -89,6 +91,7 @@ func _ready() -> void:
 	var mm := get_node_or_null("/root/MultiplayerManager")
 	if mm != null and mm.is_online():
 		world_seed = mm.world_seed
+		keeping = mm.keeping
 
 	players.child_entered_tree.connect(func(n: Node) -> void:
 		n.ready.connect(_on_player_ready.bind(n), CONNECT_ONE_SHOT))
@@ -448,8 +451,49 @@ func _start(p_seed: int) -> void:
 		if not save.is_empty() and save.used_backup:
 			panel.show_message(Strings.t("save.used_backup"), 12.0)  # important: stays up longer
 
+	if keeping:
+		_setup_keeping()
 	if local_player != null:
 		_setup_local_player()
+
+
+## HOST, S5-20: nobody plays on this PC. Nothing of the world is drawn or heard; the host only works out what its
+## guests need, and shows who they are.
+func _setup_keeping() -> void:
+	get_viewport().disable_3d = true
+	Engine.max_fps = KEEPING_FPS
+	for n: Node in [wildlife, weather, light_shafts, place_sounds, music, mist_banks, shadow_view, biome_tints, get_node_or_null("WindSound")]:
+		if n != null:
+			n.process_mode = Node.PROCESS_MODE_DISABLED
+	var rules := BreakTime.load_saved()
+	parent_sync.host_plays = false
+	parent_sync.attach(rules, reward_sync, 1)
+	var screen := HostScreen.new()
+	screen.name = "HostScreen"
+	screen.setup(rules, parent_sync, load("res://scripts/ui/main_menu.gd").lan_addresses(IP.get_local_addresses()))
+	screen.leave_pressed.connect(func() -> void: MultiplayerManager.return_to_menu())  # (the world is saved on the way out)
+	add_child(screen)
+	var parents := ParentWindow.new()
+	parents.name = "ParentWindow"
+	parents.mouse_free = true
+	parents.setup(rules, parent_sync)
+	add_child(parents)
+	screen.parent_pressed.connect(parents.set_open.bind(true))
+	if saver != null:
+		screen.save_pressed.connect(func() -> void: saver.save_now())
+		(get_node("SavePanel") as SavePanel).buttons = false  # the screen has its own
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## HOST, S5-20: with no player here, the land around guest `p` is loaded for them, so that pets and wild creatures
+## have ground to walk on (only its shape: nothing is drawn).
+func _load_land_around(p: Node3D) -> void:
+	var viewer := VoxelViewer.new()
+	viewer.name = "HostViewer"
+	viewer.view_distance = KEEPING_VIEW
+	viewer.requires_visuals = false
+	viewer.requires_collisions = true
+	p.add_child(viewer)
 
 
 ## S5-11: the dark mist keeps far from lighthouse `key` while its lamp burns.
@@ -636,6 +680,9 @@ func _start_terrain() -> void:
 
 
 func _exit_tree() -> void:
+	if keeping:
+		get_viewport().disable_3d = false
+		Engine.max_fps = 0
 	if generator != null:
 		generator.closing = true  # drop the chunks still queued, or leaving waits for all of them
 
@@ -645,6 +692,8 @@ func _on_player_ready(p: Node) -> void:
 		local_player = p
 		if started:
 			_setup_local_player()
+	elif keeping and p is CharacterBody3D:
+		_load_land_around(p)
 
 
 ## Spawn point, void limit and building tools for the player this peer controls.
@@ -898,6 +947,11 @@ func _make_sleep_view() -> Dictionary:
 	layer.add_child(label)
 	add_child(layer)
 	return {"layer": layer, "text": label, "veil": veil}
+
+
+## S5-20: frames a second, and blocks loaded around each guest, while nobody plays on this PC.
+const KEEPING_FPS := 30
+const KEEPING_VIEW := 64
 
 
 ## How dark the sleep veil is while lying awake, and at the end of the rest before morning.

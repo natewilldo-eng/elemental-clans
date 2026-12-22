@@ -8,6 +8,9 @@ const MESSAGE_SECONDS := 4.0
 ## The parent settings were asked for (F4, or the button under Save).
 signal parent_pressed
 
+## False: only the messages.
+var buttons := true
+
 var _saver: WorldSaver
 var _parent: Button
 var _button: Button
@@ -55,7 +58,7 @@ func show_message(text: String, seconds: float = MESSAGE_SECONDS) -> void:
 
 
 func _process(_delta: float) -> void:
-	_button.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED
+	_button.visible = buttons and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED
 	_parent.visible = _button.visible
 	if _message.text != "" and Time.get_ticks_msec() / 1000.0 > _hide_at:
 		_message.text = ""

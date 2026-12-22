@@ -19,6 +19,9 @@ ONE PERSON HOSTS
 2. That is all: the world is open to your home network while the host is in it.
    It is saved on that PC. F2 opens the settings, with a way back to the menu.
 
+   A parent can choose Host without playing instead: it opens the saved world (or a
+   new one) with a simple screen that shows who is playing, their time and tasks.
+
 EVERYONE ELSE JOINS
 1. Be on the same Wi-Fi or network as the host.
 2. Type your own name (a different one for each person).
