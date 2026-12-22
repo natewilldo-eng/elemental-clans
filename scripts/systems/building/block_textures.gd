@@ -37,8 +37,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# Spike 4: enchanted groves
 	SILVER_LEAVES,
 	# Spike 5: the coast
-	SEA_STONE, SHELL_SAND, BEACH_GRASS, DRIFTWOOD, DRIFTWOOD_ACROSS, DRIFTWOOD_END, SEA_GLASS, SEA_STONE_TOP }
-const TILE_COUNT := 60
+	SEA_STONE, SHELL_SAND, BEACH_GRASS, DRIFTWOOD, DRIFTWOOD_ACROSS, DRIFTWOOD_END, SEA_GLASS, SEA_STONE_TOP,
+	# Spike 5: Ruinwood
+	CITY_STONE, MOSSY_CITY_STONE, CARVED_STONE, VINES }
+const TILE_COUNT := 64
 
 ## S5-1: tiles whose green parts take the colour of the biome they grow in (BiomeTint).
 const TINTED: Array[int] = [Tile.GRASS_TOP, Tile.GRASS_SIDE, Tile.LEAVES, Tile.BIRCH_LEAVES, Tile.PINE_NEEDLES,
@@ -144,6 +146,8 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_fern(img, rng)
 		Tile.BEACH_GRASS:
 			_beach_grass(img, rng)
+		Tile.VINES:
+			_vines(img, rng)
 		Tile.GLOWCAP:
 			_glowcap(img, rng)
 		Tile.BIRCH_SAPLING:
@@ -467,6 +471,27 @@ static func _beach_grass(img: Image, rng: RandomNumberGenerator) -> void:
 			for w in 2:  # two pixels wide, or the tips break up at a distance
 				if x + w >= 0 and x + w < TILE:
 					img.set_pixel(x + w, TILE - 1 - i, c.darkened(0.22 * (1.0 - t) + 0.1 * w))
+
+
+## S5-4: vines on a transparent background: strands running the height of the tile, so hanging blocks
+## join, with paired leaves.
+static func _vines(img: Image, rng: RandomNumberGenerator) -> void:
+	img.fill(Color(0, 0, 0, 0))
+	for s: int in [4, 11, 18, 26]:
+		var c := Color(0.27, 0.47, 0.2).lerp(Color(0.38, 0.56, 0.24), rng.randf())
+		var swing := rng.randf_range(1.0, 2.2)
+		var turn := float(rng.randi_range(0, 3))
+		for y in TILE:
+			var x := s + roundi(sin(TAU * y / TILE + turn) * swing)
+			img.set_pixel(clampi(x, 0, TILE - 1), y, c.darkened(0.35))
+			img.set_pixel(clampi(x + 1, 0, TILE - 1), y, c.darkened(0.25))
+			if y % 5 == int(turn):
+				for d: int in [-1, 1]:
+					for k in 3:
+						for w in 3 - k / 2:
+							var p := Vector2i(x + d * (k + 1) + (1 if d > 0 else 0), posmod(y + k + w - 1, TILE))
+							if p.x >= 0 and p.x < TILE:
+								img.set_pixelv(p, c.lightened(0.12) if w == 0 else c)
 
 
 ## Small glowing mushrooms on a transparent background: dull stems, pale caps that glow (GLOW).

@@ -204,9 +204,9 @@ func receive_roster(r: Variant) -> void:
 func found_landmarks() -> Array:
 	var out := landmarks.filter(func(l: Dictionary) -> bool: return mine.has(l.id))
 	for id: String in mine:
-		var p := Regions.by_id(world_seed, id)
+		var p := Landmarks.far(world_seed, id)
 		if not p.is_empty():
-			out.append(Landmarks._of_place(p))
+			out.append(p)
 	return out
 
 

@@ -115,7 +115,7 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 		pair = hinge.flip
 	if block_id == BlockLibrary.TORCH and not is_solid(block_at(pos + Vector3i.DOWN)):
 		return {"ok": false, "error": "needs_ground"}
-	if BlockLibrary.is_ladder(block_id) and not is_solid(block_at(pos + facing)):
+	if (BlockLibrary.is_ladder(block_id) or BlockLibrary.is_vine(block_id)) and not is_solid(block_at(pos + facing)):
 		return {"ok": false, "error": "needs_wall"}
 	var door_top := BlockLibrary.door_top_for(block_id)
 	if door_top >= 0 and block_at(pos + Vector3i.UP) != TerrainGenerator.AIR:

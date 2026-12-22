@@ -14,6 +14,7 @@ const DIRT := Color(0.49, 0.35, 0.225)
 const STONE := Color(0.54, 0.53, 0.51)
 const PLANK := Color(0.74, 0.57, 0.35)
 const MOSS := Color(0.28, 0.47, 0.21)
+const CITY := Color(0.65, 0.62, 0.55)
 const SEA_STONE := Color(0.46, 0.475, 0.48)
 const SNOW := Color(0.93, 0.95, 0.98)
 
@@ -87,6 +88,13 @@ static func paint(img: Image, kind: int, variant: int) -> bool:
 			_leaves(img, shared, own, Color(0.7, 0.78, 0.74))
 		BlockTextures.Tile.SEA_STONE:
 			_sea_stone(img, shared, own)
+		BlockTextures.Tile.CITY_STONE:
+			_city(img, own)
+		BlockTextures.Tile.MOSSY_CITY_STONE:
+			_city(img, own)
+			_moss_patches(img, shared, own)
+		BlockTextures.Tile.CARVED_STONE:
+			_carved(img, own)
 		BlockTextures.Tile.SEA_STONE_TOP:
 			_stone(img, shared, own, SEA_STONE)
 			_specks(img, own, 4, SEA_STONE.lightened(0.16))
@@ -261,6 +269,44 @@ static func _skystone(img: Image, shared: RandomNumberGenerator, own: RandomNumb
 				img.set_pixel(x, y, Color(0.78, 0.92, 1.0))
 			elif v < 0.045:
 				img.set_pixel(x, y, Color(0.47, 0.73, 0.95))
+
+
+## S5-4: old city stone: two courses of big, pale, worn blocks.
+static func _city(img: Image, own: RandomNumberGenerator) -> void:
+	for course in 2:
+		var seam := 16 if course == 0 else 0
+		var tones: Array[float] = [own.randf_range(-0.03, 0.03), own.randf_range(-0.03, 0.03)]
+		for y in range(course * 16, course * 16 + 16):
+			for x in T:
+				var c := _shade(CITY, tones[0 if x < 16 else 1] if course == 0 else tones[0])
+				var ly := y - course * 16
+				var lx := posmod(x - seam, 16 if course == 0 else T)
+				if ly == 15 or lx == 15 and course == 0 or lx == T - 1:
+					c = CITY.darkened(0.3)
+				elif ly == 0:
+					c = c.lightened(0.12)
+				elif ly == 14:
+					c = c.darkened(0.1)
+				img.set_pixel(x, y, c)
+	_specks(img, own, 4, CITY.darkened(0.14))
+
+
+## S5-4: carved stone: a sun in a square frame, cut into the old city's stone.
+static func _carved(img: Image, own: RandomNumberGenerator) -> void:
+	var tone := own.randf_range(-0.02, 0.02)
+	for y in T:
+		for x in T:
+			var p := Vector2(x - 15.5, y - 15.5)
+			var c := _shade(CITY.lightened(0.08), tone)
+			var m := maxf(absf(p.x), absf(p.y))
+			var d := p.length()
+			var ray := absf(wrapf(p.angle(), -PI / 8.0, PI / 8.0)) * d < 1.1 and d > 6.5 and d < 11.0
+			if m > 15.0 or (m > 12.0 and m < 13.1) or absf(d - 5.0) < 0.8 or ray:
+				c = c.darkened(0.3)
+			elif m > 14.0 or d < 4.2:
+				c = c.lightened(0.1)
+			img.set_pixel(x, y, c)
+	_specks(img, own, 3, CITY.darkened(0.1))
 
 
 ## S5-3: sea stone: blue-grey slabs laid flat by the sea, a darker seam between each.

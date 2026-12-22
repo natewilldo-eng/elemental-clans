@@ -108,7 +108,7 @@ func test_places_are_the_same_every_time_inside_their_square_and_away_from_spawn
 				assert_eq(Regions.by_id(s, p.id).get("center"), c, "found again by its id")
 				if p.built:
 					assert_true(Strings.has(p.name_key), "%s has a name" % p.kind)
-		for kind: String in [Regions.VILLAGE, Regions.LIGHTHOUSE, Regions.CITY_HEART, Regions.FALLS, Regions.SHRINE, Regions.GLADE, Regions.GROVE]:
+		for kind: String in [Regions.VILLAGE, Regions.LIGHTHOUSE, Regions.FALLS, Regions.SHRINE, Regions.GLADE, Regions.GROVE]:
 			assert_true(kinds.has(kind), "somewhere there is a %s" % kind))
 
 
@@ -176,8 +176,10 @@ func test_a_far_chest_can_be_opened_and_stays_open() -> void:
 		far.wake_near(Vector3(f.center.x + 50, 60, f.center.y))
 		assert_true(sync.spots.has(key), "built as a player comes near")
 		assert_true((sync._lids[key] as Node3D).rotation.x < -1.0, "and shown open")
+		far.wake_near(Vector3(f.center.x, 60, f.center.y))
 		var count := sync.get_child_count()
 		far.wake_near(Vector3(f.center.x, 60, f.center.y))
+		far.wake_near(Vector3(f.center.x + 50, 60, f.center.y))
 		assert_eq(sync.get_child_count(), count, "once only")
 		far.free()
 		sync.free())

@@ -34,7 +34,6 @@ const VILLAGE_RADIUS := 22
 
 const VILLAGE := "village"
 const LIGHTHOUSE := "lighthouse"
-const CITY_HEART := "city_heart"
 const FALLS := "falls"
 const SHRINE := "shrine"
 const GLADE := "glade"
@@ -100,7 +99,7 @@ static func is_place_key(key: String) -> bool:
 	var id := key.get_slice("/", 0)
 	if id == Coast.FIRST_CAVE:
 		return true
-	if not (id.begins_with("q") or id.begins_with("s")) or key.length() > 80:  # (s: a sea cave, Coast)
+	if not (id.begins_with("q") or id.begins_with("s") or id.begins_with("h")) or key.length() > 80:  # (s: a sea cave, Coast; h: a city heart, Ruins)
 		return false
 	var parts := id.substr(1).split("_")
 	return parts.size() == 2 and parts[0].is_valid_int() and parts[1].is_valid_int()
@@ -124,6 +123,8 @@ static func _find(world_seed: int, q: Vector2i) -> Dictionary:
 		if Vector2(c).length() < HOME:
 			continue
 		var biome := TerrainGenerator.biome_at(world_seed, c.x, c.y)
+		if not Ruins.hearts_near(world_seed, Vector2(c), 48.0).is_empty():
+			continue
 		var found := {}
 		if village_first and i < 8 and _level(world_seed, c, VILLAGE_RADIUS, 6):
 			found = {"kind": VILLAGE}
@@ -137,15 +138,14 @@ static func _find(world_seed: int, q: Vector2i) -> Dictionary:
 					if found.is_empty() and i >= floori(TRIES / 3.0):
 						found = _shrine(world_seed, c)
 				"ruinwood":
-					if _level(world_seed, c, 16, 7):
-						found = {"kind": CITY_HEART}
+					pass  # its landmarks are the city hearts (Ruins)
 				_:
 					found = _woods(world_seed, c)
 					if found.is_empty() and i == TRIES - 1 and _level(world_seed, c, VILLAGE_RADIUS, 6):
 						found = {"kind": VILLAGE}
 		if found.is_empty():
 			continue
-		found.merge({"id": "q%d_%d" % [q.x, q.y], "biome": biome, "center": c, "built": not found.kind in [VILLAGE, LIGHTHOUSE, CITY_HEART],
+		found.merge({"id": "q%d_%d" % [q.x, q.y], "biome": biome, "center": c, "built": not found.kind in [VILLAGE, LIGHTHOUSE],
 			"name_key": "", "radius": 18.0, "structures": []})
 		_finish(world_seed, found)
 		return found
@@ -185,7 +185,7 @@ static func _falls(world_seed: int, c: Vector2i) -> Dictionary:
 		return {}
 	for dir: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
 		var foot := c + dir * TerrainGenerator.FALL_GULLY
-		if _ground(world_seed, foot.x, foot.y) > bottom - 8:
+		if _ground(world_seed, foot.x, foot.y) > bottom - 8 or not Ruins.hearts_near(world_seed, Vector2(foot), 40.0).is_empty():
 			continue
 		var back := c - dir * TerrainGenerator.FALL_STREAM
 		if absi(_ground(world_seed, back.x, back.y) - top) > 8:

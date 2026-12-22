@@ -28,7 +28,7 @@ extends RefCounted
 ## and never within DRY_RADIUS of the origin, so spawn and the watchtower stay as in v4).
 ## Version 6 (Spike 5, built up over S5-2 to S5-6 and released once): a DRAFT until then. New worlds are
 ## still made with VERSION, no save or guest can use it, and it may change freely: only use_draft()
-## (tests, map scripts) turns it on. S5-3 carved the seas and shaped their shores (Coast). S5-2 added the Coastal Reaches and Ruinwood to the biome map and
+## (tests, map scripts) turns it on. S5-4 built the old cities of Ruinwood (Ruins). S5-3 carved the seas and shaped their shores (Coast). S5-2 added the Coastal Reaches and Ruinwood to the biome map and
 ## places spread over the whole world (Regions). To release it: raise VERSION, add its golden values.
 
 ## The newest terrain version: new worlds are made with it.
@@ -79,6 +79,12 @@ const BEACH_GRASS := 94
 const DRIFTWOOD := 95
 const SEA_GLASS := 97
 const SURF := 98
+## Ruinwood (S5-4): the stone of the old cities, plain, mossy and carved, and vines hanging on a wall (one
+## id for each side the wall is on, BlockLibrary.DIRS).
+const CITY_STONE := 99
+const MOSSY_CITY_STONE := 100
+const CARVED_STONE := 101
+const VINES := 102  # 102-105
 ## Highlands (S4-7): snow on the peaks and the rare skystone in cliff faces.
 const SNOW := 85
 const SKYSTONE := 86
@@ -286,7 +292,8 @@ static func height_before_paths(world_seed: int, x: int, z: int) -> int:
 
 
 ## The ground at x, z before waterfalls are cut into it (all of it before version 5).
-## (`caves` false: before sea caves are cut too; only Coast asks for that, to choose where they go.)
+## (`caves` false: before sea caves are cut and city hearts levelled too; only Coast and Ruins ask for
+## that, to choose where those go.)
 static func _ground_before_falls(world_seed: int, x: int, z: int, caves: bool = true) -> int:
 	if version < 6:
 		return _work_out_ground(world_seed, x, z, caves)
@@ -299,6 +306,9 @@ static func _work_out_ground(world_seed: int, x: int, z: int, caves: bool) -> in
 	var n := _noises_for(world_seed)
 	var hills: float = n.hills.get_noise_2d(float(x), float(z)) * HILL_AMPLITUDE
 	var bumps: float = n.bumps.get_noise_2d(float(x), float(z)) * BUMP_AMPLITUDE
+	var city := ruinwood_weight(world_seed, x, z)  # 0 before version 6
+	hills *= 1.0 - 0.65 * city  # the old cities stand on gentler ground
+	bumps *= 1.0 - 0.8 * city
 	var h := BASE_HEIGHT + roundi(hills + bumps)
 	if version >= 5:
 		var hw := highland_weight(world_seed, x, z)
@@ -312,7 +322,9 @@ static func _work_out_ground(world_seed: int, x: int, z: int, caves: bool) -> in
 			if s > -Coast.INLAND:
 				var r := absf(n.rivers.get_noise_2d(float(x), float(z)) - _river_value(world_seed, n))
 				var valley := 1.0 - smoothstep(RIVER_BED, RIVER_VALLEY, r)
-				return Coast.shape(world_seed, x, z, h, valley) if caves else Coast._raw(world_seed, x, z, h, valley, s)
+				h = Coast.shape(world_seed, x, z, h, valley) if caves else Coast._raw(world_seed, x, z, h, valley, s)
+			if caves and city > 0.0:
+				return Ruins.levelled(world_seed, x, z, h)
 	return h
 
 
@@ -465,6 +477,12 @@ static func first_sea_center(world_seed: int) -> Vector2:
 static func ruinwood_weight(world_seed: int, x: int, z: int) -> float:
 	if version < 6:
 		return 0.0
+	var key := Vector4i(world_seed, x, z, version * 8 + 4)
+	var known: Variant = _recall(key)
+	return known if known != null else _remember(key, _ruinwood_weight(world_seed, x, z))
+
+
+static func _ruinwood_weight(world_seed: int, x: int, z: int) -> float:
 	var n := _noises_for(world_seed)
 	var p := Vector2(x, z)
 	var high: float = n.highlands.get_noise_2d(p.x, p.y)
@@ -567,6 +585,10 @@ static func column_at(world_seed: int, x: int, z: int) -> Dictionary:
 ## Block id at x, y, z given that column's column_at() result.
 static func block_in_column(col: Dictionary, x: int, y: int, z: int) -> int:
 	var h: int = col.h
+	if col.has("ruin"):  # v6: a ruin of the old cities
+		var part: Variant = (col.ruin as Dictionary).get(y)
+		if part != null:
+			return part
 	var site: StructurePlacer.Placement = col.site
 	if site != null and site.structure.overlay:
 		# Standing over the ground (S4-11, the bridge ruin): its blocks and carved cells; the rest of its
@@ -748,6 +770,16 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 	if coast.has("ground"):  # v6: a beach, a rocky shore, a cliff's face or the sea bed
 		ground = coast.ground
 	rock = rock or coast.get("rock", false)
+	var city := ruinwood_weight(world_seed, x, z)
+	var ruin := {}
+	if city > 0.2 and not coast.has("ground"):  # v6: mossy woods, and the city under them
+		if _noises_for(world_seed).flowers.get_noise_2d(float(x), float(z)) + r * 0.3 > 0.45 - city * 0.5:
+			ground = MOSS
+		var paved := Ruins.paving(world_seed, x, z, city)
+		if paved != AIR:
+			ground = paved
+		if site == null:
+			ruin = Ruins.over(world_seed, x, z, h)
 	if not route.is_empty():  # v5: a path or the old road
 		ground = _route_ground(world_seed, x, z, route, ground)
 	var falls := falls_water(world_seed, x, z) if hw > 0.25 else {}
@@ -778,6 +810,10 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 			if ground == MOSS:
 				ground = GRASS
 			plant = AIR if from_middle < 1.5 or _unit(_hash(world_seed ^ 0x7a1e5eed, x, z)) >= 0.55 else FLOWER
+	if not ruin.is_empty():
+		if ruin.has(h):
+			plant = AIR
+		top = maxi(top, (ruin.keys().max() as int))
 	if plant != AIR:
 		top = maxi(top, h + 1)
 	if not falls.is_empty():
@@ -786,6 +822,8 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 		top = maxi(top, site.origin.y + site.structure.size.y - 1)
 	var col := {"h": h, "top": top, "tree": {}, "trees": trees, "flower": plant != AIR, "plant": plant,
 		"ground": ground, "site": site, "rock": rock, "sky": sky, "falls": falls}
+	if not ruin.is_empty():
+		col["ruin"] = ruin
 	for part: String in ["under", "rock_block", "cave", "surf"]:
 		if coast.has(part):
 			col[part] = coast[part]
@@ -849,6 +887,13 @@ static func _tree_in_cell_v4(world_seed: int, cx: int, cz: int) -> Dictionary:
 			return {}
 		kind = "elder"
 		height = 4 + int(size * 3.0)
+	elif version >= 6 and ruinwood_weight(world_seed, tx, tz) > 0.5:  # v6: old trees up through the ruins
+		if _unit(r) >= 0.42 or Ruins.occupied(world_seed, tx, tz):
+			return {}
+		var pick := _unit(_hash(world_seed ^ 0x2f6b8a43, cx, cz))
+		kind = "oak" if pick < 0.6 else ("elder" if pick < 0.85 else "birch")
+		height = 6 + int(size * 4.0)
+		radius = 3 if kind != "birch" else 2
 	else:
 		var n := _noises_for(world_seed)
 		var chance := clampf(0.06 + n.groves.get_noise_2d(center.x, center.y) * 0.9, 0.0, 0.75)
@@ -895,8 +940,14 @@ static func giant_in_cell(world_seed: int, gx: int, gz: int) -> Dictionary:
 	var r := _hash(world_seed ^ 0x3c6ef372, gx, gz)
 	var tx := gx * GIANT_CELL + 7 + (r >> 8) % 2
 	var tz := gz * GIANT_CELL + 7 + (r >> 16) % 2
-	if _unit(r) >= 0.75 or grove_weight(world_seed, tx, tz) <= 0.55:
+	if _unit(r) >= 0.75:
 		return {}
+	if grove_weight(world_seed, tx, tz) <= 0.55:
+		if _unit(r) >= 0.22 or ruinwood_weight(world_seed, tx, tz) <= 0.6:
+			return {}
+		for c: Vector2i in [Vector2i(tx, tz), Vector2i(tx + 1, tz), Vector2i(tx, tz + 1), Vector2i(tx + 1, tz + 1)]:
+			if Ruins.occupied(world_seed, c.x, c.y):
+				return {}  # v6: a giant in Ruinwood finds a gap between the walls
 	var radius := 4 + (r >> 24) % 2
 	if StructurePlacer.near(world_seed, tx, tz, StructurePlacer.TREE_MARGIN + radius):
 		return {}

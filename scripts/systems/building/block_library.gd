@@ -58,7 +58,7 @@ const DIRS: Array[Vector3i] = [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0
 ## The first id of every run -> how many ids it has.
 const RUNS := {PLANK_STAIRS: 4, STONE_STAIRS: 4, LADDER: 4, FENCE: 2, GATE: 2, GATE_OPEN: 2, DOOR: 4,
 	DOOR_TOP: 4, DOOR_OPEN: 4, DOOR_OPEN_TOP: 4, DOOR_MIRRORED: 4, DOOR_MIRRORED_TOP: 4,
-	DOOR_MIRRORED_OPEN: 4, DOOR_MIRRORED_OPEN_TOP: 4, TerrainGenerator.DRIFTWOOD: 2}
+	DOOR_MIRRORED_OPEN: 4, DOOR_MIRRORED_OPEN_TOP: 4, TerrainGenerator.DRIFTWOOD: 2, TerrainGenerator.VINES: 4}
 ## How thick a door is.
 const DOOR_THICKNESS := 0.125
 ## How thick a ladder is.
@@ -129,6 +129,10 @@ const COLORS := {
 	95: Color(0.68, 0.63, 0.56), 96: Color(0.68, 0.63, 0.56),
 	TerrainGenerator.SEA_GLASS: Color(0.5, 0.82, 0.72),
 	TerrainGenerator.SURF: Color(0.8, 0.9, 0.94),
+	TerrainGenerator.CITY_STONE: Color(0.63, 0.6, 0.53),
+	TerrainGenerator.MOSSY_CITY_STONE: Color(0.5, 0.55, 0.39),
+	TerrainGenerator.CARVED_STONE: Color(0.68, 0.65, 0.57),
+	102: Color(0.27, 0.45, 0.2), 103: Color(0.27, 0.45, 0.2), 104: Color(0.27, 0.45, 0.2), 105: Color(0.27, 0.45, 0.2),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -205,7 +209,7 @@ static func item_block(id: int) -> int:
 static func placed(block: int, dir: Vector3i) -> int:
 	var i := maxi(DIRS.find(dir), 0)
 	match block:
-		PLANK_STAIRS, STONE_STAIRS, LADDER, DOOR:
+		PLANK_STAIRS, STONE_STAIRS, LADDER, DOOR, TerrainGenerator.VINES:
 			return block + i
 		TerrainGenerator.DRIFTWOOD:
 			return block + (0 if dir.x != 0 else 1)  # lies the way the player looks
@@ -240,6 +244,11 @@ static func is_gate(id: int) -> bool:
 ## True for a ladder facing any way.
 static func is_ladder(id: int) -> bool:
 	return run_start(id) == LADDER
+
+
+## True for vines on a wall on any side (S5-4).
+static func is_vine(id: int) -> bool:
+	return run_start(id) == TerrainGenerator.VINES
 
 
 ## True if `id` is an open door half or an open gate.
@@ -323,6 +332,8 @@ static func boxes(id: int) -> Array[AABB]:
 			out.append(AABB(high.position + Vector3(0, 0.5, 0), Vector3(high.size.x, 0.5, high.size.z)))
 		LADDER:
 			out.append(edge_box(DIRS[way], LADDER_THICKNESS))
+		TerrainGenerator.VINES:
+			out.append(edge_box(DIRS[way], 0.05))
 		TerrainGenerator.DRIFTWOOD:
 			var b := DRIFTWOOD_BOX
 			out.append(b if way == 0 else AABB(Vector3(b.position.z, b.position.y, b.position.x), Vector3(b.size.z, b.size.y, b.size.x)))
@@ -438,7 +449,7 @@ static func water_model(mat: Material) -> VoxelBlockyModelCube:
 
 ## True for blocks you walk (or swim) straight through: air, plants, torches and water.
 static func walk_through(id: int) -> bool:
-	return id == TerrainGenerator.AIR or id in PLANTS or id == TORCH or is_water(id)
+	return id == TerrainGenerator.AIR or id in PLANTS or id == TORCH or is_vine(id) or is_water(id)
 
 
 ## True for water you can swim in: still water, falling water (a waterfall, S4-8) and water that has
@@ -466,10 +477,10 @@ static func shaped_model(id: int, opaque: Material, cutout: Material, glow: Mate
 	var m := VoxelBlockyModelMesh.new()
 	var parts := boxes(id)
 	m.mesh = boxes_mesh(parts, tiles_for(id))
-	m.set_material_override(0, glow if id == TORCH else (cutout if is_ladder(id) else opaque))
+	m.set_material_override(0, glow if id == TORCH else (cutout if is_ladder(id) or is_vine(id) else opaque))
 	m.collision_aabbs = parts
 	m.culls_neighbors = false
-	if id == TORCH:
+	if id == TORCH or is_vine(id):
 		m.set_mesh_collision_enabled(0, false)  # walk through it; the box is only for aiming at it
 		m.transparency_index = 2
 	if is_ladder(id):
@@ -744,6 +755,12 @@ static func tiles_for(id: int) -> Array[int]:
 		ELDER_SAPLING:
 			return all.call(BlockTextures.Tile.ELDER_SAPLING)
 	match id:
+		TerrainGenerator.CITY_STONE:
+			return all.call(BlockTextures.Tile.CITY_STONE)
+		TerrainGenerator.MOSSY_CITY_STONE:
+			return all.call(BlockTextures.Tile.MOSSY_CITY_STONE)
+		TerrainGenerator.CARVED_STONE:
+			return _log_tiles(all.call(BlockTextures.Tile.CARVED_STONE), BlockTextures.Tile.CITY_STONE)
 		TerrainGenerator.SEA_STONE:
 			return _log_tiles(all.call(BlockTextures.Tile.SEA_STONE), BlockTextures.Tile.SEA_STONE_TOP)
 		TerrainGenerator.SHELL_SAND:
@@ -754,6 +771,8 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.BEACH_GRASS)
 		TerrainGenerator.SEA_GLASS:
 			return all.call(BlockTextures.Tile.SEA_GLASS)
+	if is_vine(id):
+		return all.call(BlockTextures.Tile.VINES)
 	if run_start(id) == TerrainGenerator.DRIFTWOOD:  # its grain runs along it, rings at its ends
 		var along_x := way_of(id) == 0
 		var d: Array[int] = all.call(BlockTextures.Tile.DRIFTWOOD)

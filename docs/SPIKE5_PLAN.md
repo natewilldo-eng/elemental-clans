@@ -160,6 +160,12 @@ per Ruinwood patch: a larger plaza with a fountain basin and a carved archway.
 **Done when:** every Ruinwood patch has streets, walls and a city heart; no ruin piece floats or is
 cut off by terrain; tests cover the street grid, piece placement and the city heart.
 
+**Built (draft terrain, off until S5-6):** `Ruins`: streets on a 16-block grid, nine kinds of ruin piece on the
+lots between, mirrored or turned, with moss and hanging vines, each on a foundation where the ground falls
+away. A city heart in every patch with room for one (a sliver of Ruinwood, or one that is all lake shore, has
+none): a levelled plaza with a fountain, a carved archway, a chest and a note; it shows on the compass once
+found. New blocks: old city stone, mossy city stone, carved stone, vines (climbing them is S5-6).
+
 ### S5-5: Landscapes: floating rock, hanging gardens and the small things
 - **Floating rock:** rare islands of stone and grass hanging in the air near Highlands cliffs, some
   with a tree or a waterfall spilling off the edge. Reachable by building up, the glide kite or the
@@ -268,6 +274,29 @@ multiplayer: the host owns its position. Never harms anyone (it stops for player
 tests cover repair, seats and saving. *(Moves to Spike 6 if the family prefers a look-and-life
 spike.)*
 
+### S5-15: The progress booklet (proposed, asked for 2026-12-21)
+A booklet each player can open, that fills in as they play: places found, creatures befriended, blocks
+and things made, memory stones answered, and a page of small achievements. Entries not found yet show
+as a faint outline, never as a chore list. The host keeps it, saved by player ID.
+**Done when:** each kind of entry is recorded once and saved; the booklet opens and reads well with a
+keyboard and mouse; achievements live in data/ as JSON; tests cover recording, saving
+and joining late.
+
+### S5-16: Levels and upgrades (proposed, asked for 2026-12-21)
+Exploring, building, befriending and finding things earn experience and levels, which are spent on
+upgrades. Nothing is lost by being dazed. The host counts and spends. **To decide first:** what levels
+buy. Suggested: gentle things (faster digging, a longer glide), so nobody falls behind in co-op.
+**Done when:** the upgrades are chosen; levels are earned, spent and saved; the host refuses a purchase
+the player cannot pay for; tests cover earning, spending and saving.
+
+### S5-17: Trails, mazes and puzzles (proposed, asked for 2026-12-21)
+More depth for the places players find: **scavenger trails** (a note at one place hints at the next, and
+the last one hides something worth the walk), an **overgrown maze** (perhaps in Ruinwood), and more
+puzzles beside S5-11's mirrors. From the seed and data/, no AI needed. Always optional: the sandbox works
+without them, nothing else is locked behind them, and finished ones go in the booklet (S5-15).
+**Done when:** a trail can be followed from its first note to its end in every test seed; the maze can
+always be solved; progress is saved and shared in co-op; tests cover each.
+
 ## Open questions
 - **Look:** decided 2026-12-21: **cleaner** (S5-0).
 - **Texture size:** stay at 32 pixels a tile, or try 64 on High only? 64 looks finer but costs memory
@@ -277,6 +306,7 @@ spike.)*
 - **Caves:** only sea caves this spike, or the first underground caves everywhere?
 - **Villages:** how many (one every few regions?), and should villagers trade later?
 - **New creature names:** the family's choice (original only).
+- **Levels:** what do they buy (S5-16), and do the booklet and levels belong in this spike or Spike 6?
 - **Earth and Water tools:** a Water tool would suit the coast and flowing water. This spike, or
   later?
 

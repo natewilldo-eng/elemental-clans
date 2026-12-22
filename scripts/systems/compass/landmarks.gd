@@ -66,6 +66,8 @@ static func around(world_seed: int, pos: Vector3) -> Array:
 		for p: Dictionary in Regions.places_near(world_seed, Vector2(pos.x, pos.z), 40.0):
 			if p.built:
 				out.append(_of_place(p))
+		for h: Dictionary in Ruins.hearts_near(world_seed, Vector2(pos.x, pos.z), 40.0):
+			out.append(_of_place(h))
 	return out
 
 
@@ -74,7 +76,14 @@ static func find(world_seed: int, list: Array, id: String) -> Dictionary:
 	var l := by_id(list, id)
 	if not l.is_empty():
 		return l
+	return far(world_seed, id)
+
+
+## The place of the wider world with `id` (Regions, or a city heart: Ruins) as a landmark, or {}.
+static func far(world_seed: int, id: String) -> Dictionary:
 	var p := Regions.by_id(world_seed, id)
+	if p.is_empty():
+		p = Ruins.heart_by_id(world_seed, id)
 	return _of_place(p) if not p.is_empty() and p.built else {}
 
 

@@ -58,8 +58,9 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/world/waterfall_effects.gd | Mist and rushing sound at each waterfall (S4-8); where waterfalls go is TerrainGenerator.waterfalls |
 | scripts/systems/building/path_planner.gd | Worn paths, bridges and the old road (S4-9), from the seed; TerrainGenerator.height_at uses them |
 | scripts/systems/building/glades.gd | Enchanted groves (S4-10), from the seed: silver ring, flower clearing, stone; the taming bonus |
-| scripts/systems/building/regions.gd | S5-2 (terrain v6 draft): places across the whole world, one to a 256-block square, from the seed; villages, lighthouses and city hearts are only spots so far |
+| scripts/systems/building/regions.gd | S5-2 (terrain v6 draft): places across the whole world, one to a 256-block square, from the seed; villages and lighthouses are only spots so far |
 | scripts/systems/building/coast.gd | S5-3 (terrain v6 draft): the sea bed, beaches, rocky shores, cliffs, stacks and sea caves, from the seed; what each is made of |
+| scripts/systems/building/ruins.gd, data/structures/ruinwood | S5-4 (terrain v6 draft): Ruinwood's old cities, from the seed: street grid, ruin pieces (turned, mirrored, mossy, vines) and the city hearts |
 | scripts/world/far_places.gd | S5-2: notes, chests, mist and glow of far places, made as a player comes near |
 | scripts/systems/structures/{structure,structure_placer}.gd | Hand-built structures from data/structures (overlay, turning) and where each stands: tower, nook, landmarks (S4-11) |
 | scripts/world/glade_effects.gd | Each glade's dusk glow and night fireflies |

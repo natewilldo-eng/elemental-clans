@@ -44,6 +44,10 @@ func wake_near(pos: Vector3) -> void:
 			var fx := GladeEffects.make(p.glade)
 			fx.hour = hour
 			add_child(fx)
+	for h: Dictionary in Ruins.hearts_near(world_seed, Vector2(pos.x, pos.z), REACH):
+		if not awake.has(h.id):
+			awake[h.id] = true
+			structures.add_placement(Ruins.heart_placement(world_seed, h))
 	for cave: Dictionary in Coast.caves_near(world_seed, Vector2(pos.x, pos.z), REACH):
 		if awake.has(cave.id):
 			continue

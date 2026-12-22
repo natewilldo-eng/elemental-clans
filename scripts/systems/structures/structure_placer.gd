@@ -287,7 +287,8 @@ static func _bridge_site(world_seed: int, bridge: Structure, taken: Array) -> Di
 				continue
 			if Vector2(c).distance_to(lake) < TerrainGenerator.FIRST_LAKE_RADIUS + 15.0 or _crowded(taken, Vector2(c)) \
 					or TerrainGenerator.highland_weight(world_seed, c.x, c.y) > 0.2 \
-					or TerrainGenerator.coast_weight(world_seed, c.x, c.y) > 0.0:
+					or TerrainGenerator.coast_weight(world_seed, c.x, c.y) > 0.0 \
+					or TerrainGenerator.ruinwood_weight(world_seed, c.x, c.y) > 0.0:
 				continue
 			var across := PathPlanner.river_normal(world_seed, Vector2(c))
 			if maxf(absf(across.x), absf(across.y)) < 0.85:
