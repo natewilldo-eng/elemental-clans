@@ -59,6 +59,7 @@ var wildlife: WildlifeView
 var weather: WeatherView
 var light_shafts: LightShafts
 var place_sounds: PlaceSounds
+var music: MusicPlayer
 var biome_tints: BiomeTintMap
 var mist_watch: MistWatch
 var shadows: ShadowSync
@@ -212,7 +213,7 @@ func _start(p_seed: int) -> void:
 	structures.unlocked = puzzles.is_solved
 	structures.setup(world_seed, building, 1 if edit_sync.is_host else 0)
 	puzzles.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("puzzles") if not save.is_empty() else null)
-	memory.setup(world_seed, building, 1 if edit_sync.is_host else 0, GameSettings.get_bool(GameSettings.SHOW_MEMORY_STONES))
+	memory.setup(world_seed, building, 1 if edit_sync.is_host else 0, GameSettings.get_bool(GameSettings.SHOW_MEMORY_STONES), true)
 	if not save.is_empty():
 		structures.load_opened(WorldSaver.opened_chests_from(save.envelope))
 	var saved_pets: Array = WorldSaver.pets_from(save.envelope, Time.get_unix_time_from_system()) if not save.is_empty() else []
@@ -393,6 +394,7 @@ func _start(p_seed: int) -> void:
 	console.add_command("wild", _debug_wild)
 	console.add_command("npc", _debug_npc)
 	console.add_command("village", _debug_village)
+	console.add_command("music", _debug_music)
 	console.add_command("jeep", _debug_jeep)
 	console.add_command("stones", _debug_stones)
 	console.add_command("seq", func() -> String:
@@ -498,6 +500,9 @@ func _setup_mist() -> void:
 	place_sounds.setup(world_seed, day_night)
 	place_sounds.player_position = func() -> Variant: return local_player.global_position if local_player != null else null
 	add_child(place_sounds)
+	music = MusicPlayer.new()
+	music.name = "Music"
+	add_child(music)
 	if edit_sync.is_host:
 		mist_watch = MistWatch.new()
 		mist_watch.name = "MistWatch"
@@ -622,7 +627,8 @@ func _setup_local_player() -> void:
 	var p := local_player
 	p.spawn_point = PlayerSpawner.spawn_point_for(world_seed, multiplayer.get_unique_id())
 	p.spawn_yaw = PlayerSpawner.spawn_yaw_for(world_seed, p.spawn_point)  # facing the watchtower
-	p.void_y = building.edit_log.min_y - 16.0  # well below the lowest block anyone can edit
+	# Feet inside the lowest layer of blocks: out of the world. (Lower, someone could come to rest on its underside.)
+	p.void_y = building.edit_log.min_y + 0.25
 	apply_graphics(GraphicsQuality.current())  # S4-13: the view distance is the local player's
 	p.block_at = building.block_at  # ladders (S4-2)
 	p.respawn()  # hovers until the ground under it has loaded
@@ -676,6 +682,11 @@ func _setup_local_player() -> void:
 	pets_panel.name = "PetsPanel"
 	pets_panel.setup(pet_sync)
 	add_child(pets_panel)
+	var verses_panel := VersesPanel.new()
+	verses_panel.name = "VersesPanel"
+	verses_panel.setup(memory)
+	add_child(verses_panel)
+	memory.request_progress()  # (a guest's own list, from the host)
 	pet_sync.local_hand = interactor.selected_item
 	pet_sync.local_body = func() -> Node3D: return p
 	var speech := DialogueBox.new()
@@ -1042,6 +1053,18 @@ func _debug_npc() -> String:
 			"direction": Strings.t(compass_key(to)), "source": npc_sync.last_source if npc_sync.last_source != "" else "-",
 			"reason": npc_sync.last_fallback_reason}))
 	return "\n".join(out)
+
+## /music [next | off | 0-100]: what is playing; another piece now; how loud (S5-22).
+func _debug_music(args: PackedStringArray) -> String:
+	var a := args[0] if not args.is_empty() else ""
+	if a == "next":
+		music.next()
+	elif a == "off" or a.is_valid_int():
+		music.set_volume(0.0 if a == "off" else a.to_int() / 100.0)
+	elif a != "":
+		return "usage: /music [next | off | 0-100]"
+	return "music %d%%, %s" % [roundi(music.volume * 100.0), music.playing if music.playing != "" else "quiet for %d s" % maxi(0, ceili(music.quiet))]
+
 
 ## /village [meadow|highlands|coast|ruinwood] [go]: the nearest village (of that kind); go (debug builds) puts
 ## you on its square.

@@ -1,0 +1,125 @@
+class_name CharacterPanel
+extends PanelContainer
+## The main menu's "Your character": colours for skin, hair, top, trousers and boots, and the figure turning
+## slowly beside them. Every choice is saved at once (PlayerLook); others see it in the next world joined.
+
+signal closed
+
+var look: Array[int] = PlayerLook.saved()
+var _figure := PersonFigure.new()
+var _swatches: Dictionary = {}  # part -> Array[Button]
+
+
+func _ready() -> void:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	add_child(box)
+	var title := Label.new()
+	title.text = Strings.t("ui.look.title")
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 24)
+	box.add_child(title)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 24)
+	box.add_child(row)
+	row.add_child(_make_stage())
+	var parts := VBoxContainer.new()
+	parts.add_theme_constant_override("separation", 6)
+	row.add_child(parts)
+	for i in PlayerLook.PARTS.size():
+		var part := PlayerLook.PARTS[i]
+		var label := Label.new()
+		label.text = Strings.t(PlayerLook.LABELS[part])
+		parts.add_child(label)
+		var line := HBoxContainer.new()
+		line.name = part.capitalize()
+		parts.add_child(line)
+		_swatches[part] = []
+		for k in (PlayerLook.COLORS[part] as Array).size():
+			var b := Button.new()
+			b.custom_minimum_size = Vector2(34, 34)
+			b.pressed.connect(choose.bind(i, k))
+			line.add_child(b)
+			(_swatches[part] as Array).append(b)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 12)
+	box.add_child(buttons)
+	var surprise := Button.new()
+	surprise.name = "Surprise"
+	surprise.text = Strings.t("ui.look.surprise")
+	surprise.pressed.connect(func() -> void:
+		for i in look.size():
+			look[i] = randi() % (PlayerLook.COLORS[PlayerLook.PARTS[i]] as Array).size()
+		_changed())
+	buttons.add_child(surprise)
+	var done := Button.new()
+	done.name = "Done"
+	done.text = Strings.t("ui.look.done")
+	done.pressed.connect(func() -> void: closed.emit())
+	buttons.add_child(done)
+	_show()
+
+
+## Picks colour `k` for part number `i`.
+func choose(i: int, k: int) -> void:
+	look[i] = k
+	_changed()
+
+
+func _changed() -> void:
+	PlayerLook.save(look)
+	_show()
+
+
+func _show() -> void:
+	_figure.build(PlayerLook.colors(look))
+	for i in PlayerLook.PARTS.size():
+		var part := PlayerLook.PARTS[i]
+		for k in (_swatches[part] as Array).size():
+			var plain := _swatch(PlayerLook.COLORS[part][k], k == look[i])
+			for state: String in ["normal", "hover", "pressed"]:
+				(_swatches[part][k] as Button).add_theme_stylebox_override(state, plain)
+
+
+static func _swatch(color: Color, chosen: bool) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = color
+	s.set_corner_radius_all(6)
+	s.set_border_width_all(4 if chosen else 1)
+	s.border_color = Color(1, 0.95, 0.75) if chosen else Color(0, 0, 0, 0.4)
+	return s
+
+
+func _make_stage() -> Control:
+	var frame := SubViewportContainer.new()
+	frame.custom_minimum_size = Vector2(220, 360)
+	frame.stretch = true
+	var view := SubViewport.new()
+	view.own_world_3d = true
+	view.transparent_bg = true
+	view.msaa_3d = Viewport.MSAA_4X
+	frame.add_child(view)
+	var cam := Camera3D.new()
+	cam.position = Vector3(0, 1.15, -3.1)
+	cam.rotation.y = PI  # (figures face -Z)
+	cam.fov = 42.0
+	view.add_child(cam)
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(-0.7, PI - 0.6, 0)
+	sun.light_energy = 1.1
+	view.add_child(sun)
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color(0.75, 0.8, 0.9)
+	env.environment.ambient_light_energy = 0.6
+	view.add_child(env)
+	_figure.walking = true
+	_figure.pace = 0.7
+	view.add_child(_figure)
+	return frame
+
+
+func _process(delta: float) -> void:
+	_figure.rotation.y = fposmod(_figure.rotation.y + delta * 0.7, TAU)

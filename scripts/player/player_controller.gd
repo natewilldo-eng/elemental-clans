@@ -90,6 +90,8 @@ const FLY_SPEED := 8.0
 const FLY_CEILING := 160.0
 ## How far below the player to look for ground before gravity is allowed to start.
 const GROUND_PROBE := 64.0
+## Inside solid blocks this long: lifted out.
+const BURIED_SECONDS := 0.4
 
 ## Key bindings, registered at startup so the input map lives next to the code that uses it.
 const ACTIONS := {
@@ -140,6 +142,8 @@ var sleeping := false:
 		_lay_body(v)
 ## S5-14: true while sitting in the jeep: JeepSync moves this player, who only looks about (and steers).
 var riding := false
+## True on every peer while this player has a seat in the jeep (JeepSync): the body sits (PlayerBody).
+var seated := false
 ## True while the break screen is up (S3-15): no walking, jumping or looking about.
 var held_still := false
 ## S4-15: true while dazed after running out of hearts: no walking or jumping.
@@ -152,6 +156,7 @@ signal wants_to_get_up
 ## Every landing, with how fast the player was falling (m/s, down). S4-15: high falls cost hearts.
 signal landed(fall_speed: float)
 
+var _buried := 0.0      # seconds with the feet and head inside solid blocks
 var _fall_speed := 0.0  # downward speed in the last airborne frame
 var _was_on_floor := true
 var _dip := 0.0         # how far the camera is pushed down by a landing
@@ -363,15 +368,21 @@ func is_local() -> bool:
 	return is_multiplayer_authority()
 
 
-## Strips what only the controlling peer needs and gives the body a per-player colour.
+## Strips what only the controlling peer needs and dresses the body as its player chose.
 func _become_remote() -> void:
 	set_process_unhandled_input(false)
 	set_physics_process(false)
 	$Head/Camera3D.current = false
 	$VoxelViewer.queue_free()
-	var mat: StandardMaterial3D = $Body.get_surface_override_material(0).duplicate()
-	mat.albedo_color = Color.from_hsv(float(absi(hash(name)) % 360) / 360.0, 0.55, 0.9)
-	$Body.set_surface_override_material(0, mat)
+	_dress()
+	MultiplayerManager.people_changed.connect(_dress)
+
+
+## Shows this player's name and look, once the host has told us (MultiplayerManager.people).
+func _dress() -> void:
+	var who: Dictionary = MultiplayerManager.people.get(get_multiplayer_authority(), {})
+	if not who.is_empty():
+		($Body as PlayerBody).show_as(who.name, who.look)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -437,6 +448,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if waiting_for_ground:
 		waiting_for_ground = not _ground_below()
+		return
+	if _lift_out_of_the_earth(delta):
 		return
 
 	# Typing in a text field (e.g. the debug console) must not walk or jump.
@@ -659,9 +672,54 @@ func _ground_within(distance: float) -> bool:
 
 ## (From a little above the feet: someone standing is often a hair under the surface, and a ray that
 ## starts there never meets it.)
+## Only land counts. The jeep, a pet that has just caught up and another player are all there before the
+## ground has loaded; and so may be land further down, under blocks that have not.
 func _ground_below() -> bool:
 	var from := global_position + Vector3.UP * 0.2
 	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * (GROUND_PROBE + 0.2))
-	query.collision_mask &= ~JeepBody.LAYER  # the jeep is not land: it is there before the ground has loaded
-	query.exclude = [get_rid()]
-	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+	query.collision_mask &= ~(JeepBody.LAYER | PetBody.PET_LAYER)
+	var passed: Array[RID] = [get_rid()]
+	for i in 8:
+		query.exclude = passed
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		if hit.is_empty():
+			return false
+		if hit.collider is CharacterBody3D:
+			passed.append(hit.rid)
+			continue
+		if block_at.is_valid():
+			for y in range(floori(from.y), floori(float(hit.position.y) + 0.1), -1):
+				if _is_earth(Vector3i(floori(from.x), y, floori(from.z))):
+					return false
+		return true
+	return false
+
+
+## True for a whole, solid block (as the world has it, loaded or not).
+func _is_earth(cell: Vector3i) -> bool:
+	var id: int = block_at.call(cell)
+	return not BlockLibrary.walk_through(id) and BlockLibrary.boxes(id).is_empty()
+
+
+## Nobody stays inside the earth: with solid blocks at both feet and head for BURIED_SECONDS, the player is put in
+## the first gap above. Returns true if it did.
+func _lift_out_of_the_earth(delta: float) -> bool:
+	if not block_at.is_valid() or sleeping or not _is_earth(_cell_at(0.3)) or not _is_earth(_cell_at(1.4)):
+		_buried = 0.0
+		return false
+	_buried += delta
+	if _buried < BURIED_SECONDS:
+		return false
+	_buried = 0.0
+	var at := _cell_at(0.3)
+	for i in 400:
+		if not _is_earth(at) and not _is_earth(at + Vector3i.UP):
+			respawn(Vector3(global_position.x, at.y + 0.05, global_position.z))
+			return true
+		at += Vector3i.UP
+	respawn()
+	return true
+
+
+func _cell_at(height: float) -> Vector3i:
+	return Vector3i((global_position + Vector3.UP * height).floor())

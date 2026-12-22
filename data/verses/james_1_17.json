@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "james_1_17",
+  "reference": "James 1:17",
+  "translation": "WEBBE",
+  "level": 3,
+  "text": "Every good gift and every perfect gift is from above, coming down from the Father of lights, with whom can be no variation nor turning shadow.",
+  "blanks": ["good", "gift", "perfect", "above", "Father", "lights", "variation", "shadow"],
+  "extra_words": ["below", "broken", "maker", "storms"]
+}

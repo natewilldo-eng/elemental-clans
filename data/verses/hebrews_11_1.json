@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "hebrews_11_1",
+  "reference": "Hebrews 11:1",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "Now faith is assurance of things hoped for, proof of things not seen.",
+  "blanks": ["faith", "assurance", "hoped", "proof", "seen"],
+  "extra_words": ["doubt", "lost", "heard", "picture"]
+}

@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "proverbs_15_1",
+  "reference": "Proverbs 15:1",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "A gentle answer turns away wrath, but a harsh word stirs up anger.",
+  "blanks": ["gentle", "answer", "wrath", "harsh", "anger"],
+  "extra_words": ["loud", "question", "sleep", "kind"]
+}

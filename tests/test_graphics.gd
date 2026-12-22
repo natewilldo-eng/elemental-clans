@@ -106,6 +106,7 @@ func test_the_menu_offers_the_three_levels() -> void:
 		GraphicsQuality.save(GraphicsQuality.HIGH)
 		var menu: Node = load("res://scenes/ui/main_menu.tscn").instantiate()
 		host.add_child(menu)
+		menu.open_settings()
 		var pick := menu.find_child("GraphicsQuality", true, false) as OptionButton
 		assert_true(pick != null, "a Graphics choice in the menu")
 		assert_eq(pick.item_count, 3)

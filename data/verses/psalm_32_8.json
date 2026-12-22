@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_32_8",
+  "reference": "Psalm 32:8",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "I will instruct you and teach you in the way which you shall go. I will counsel you with my eye on you.",
+  "blanks": ["instruct", "teach", "way", "counsel", "eye"],
+  "extra_words": ["carry", "hand", "river", "warn"]
+}

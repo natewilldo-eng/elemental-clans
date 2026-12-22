@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_104_24",
+  "reference": "Psalm 104:24",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "LORD, how many are your works! In wisdom, you have made them all. The earth is full of your riches.",
+  "blanks": ["many", "works", "wisdom", "earth", "riches"],
+  "extra_words": ["few", "haste", "shadows", "sky"]
+}

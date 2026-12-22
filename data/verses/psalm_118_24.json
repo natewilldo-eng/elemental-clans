@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_118_24",
+  "reference": "Psalm 118:24",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "This is the day that the LORD has made. We will rejoice and be glad in it!",
+  "blanks": ["day", "rejoice", "glad"],
+  "extra_words": ["year", "wander", "quiet"]
+}

@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "proverbs_18_10",
+  "reference": "Proverbs 18:10",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "The LORD’s name is a strong tower: the righteous run to him, and are safe.",
+  "blanks": ["tower", "run", "safe"],
+  "extra_words": ["river", "sail", "lost"]
+}

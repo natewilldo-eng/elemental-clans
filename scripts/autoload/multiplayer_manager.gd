@@ -45,7 +45,9 @@ extends Node
 ## 38: the host's parent controls (S5-18: req_parent_state, parent_state, req_break_entry, break_entry_result,
 ## parent_prize; reward_result also says what the prize was).
 ## 39: terrain version 7 and the light puzzles (S5-11: req_puzzles, req_turn, puzzle_state).
-const PROTOCOL_VERSION := 39
+## 40: how players look (hello carries `look`; players_shown), terrain version 8 (S5-12: villages), more memory
+## stones and each player's progress (S5-23: memory_progress).
+const PROTOCOL_VERSION := 40
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.
@@ -75,6 +77,8 @@ signal connection_failed(message: String)
 signal world_seed_received(world_seed: int)
 ## Client: the host disconnected.
 signal host_left
+## Every peer: who is in the game, or how someone looks, changed (`people`).
+signal people_changed
 
 ## Seed every peer generates terrain from. The host sets it; clients receive it in `welcome`.
 var world_seed: int = DEFAULT_WORLD_SEED
@@ -86,6 +90,8 @@ var terrain_version: int = TerrainGenerator.VERSION
 var players: Dictionary = {}
 ## Our own display name, sent in `hello`.
 var display_name: String = ""
+## Every peer: peer_id -> {name, look: Array[int] (PlayerLook)} of everyone in the game, from the host.
+var people: Dictionary = {}
 ## Our own player ID, sent in `hello` (GameSettings.local_player_id()).
 var player_id: String = ""
 ## Shown by the main menu the next time it opens, then cleared.
@@ -142,7 +148,8 @@ func host(port: int = DEFAULT_PORT, p_name: String = "", p_seed: int = DEFAULT_W
 	world_seed = p_seed
 	display_name = clean_name(p_name)
 	player_id = GameSettings.local_player_id()
-	players = {1: {"name": display_name, "id": player_id}}
+	players = {1: {"name": display_name, "id": player_id, "look": PlayerLook.saved()}}
+	_tell_people()
 	loaded_save = save
 	get_tree().change_scene_to_file.call_deferred(WORLD_SCENE)
 	return OK
@@ -183,6 +190,7 @@ func leave() -> void:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	players.clear()
+	people.clear()
 	welcomed = false
 
 
@@ -252,10 +260,39 @@ func hello(protocol_version: Variant, who: Variant) -> void:
 		get_tree().create_timer(REJECT_GRACE_SEC).timeout.connect(_kick.bind(id))
 		return
 	var n := clean_name(str(info.get("name")) if info.get("name") is String else "")
-	players[id] = {"name": n, "id": p_id}
+	players[id] = {"name": n, "id": p_id, "look": PlayerLook.clean(info.get("look"), p_id)}
 	welcome.rpc_id(id, PROTOCOL_VERSION, world_seed, terrain_version)
 	print("MultiplayerManager: %s joined as peer %d" % [n, id])
 	peer_joined.emit(id, n)
+	_tell_people()
+
+
+## HOST. Tells everyone in the game who is in it and how they look.
+func _tell_people() -> void:
+	var all := {}
+	for peer: int in players:
+		all[peer] = [str(players[peer].name), players[peer].get("look", [])]
+	take_people(all)
+	for peer: int in players:
+		if peer != 1 and multiplayer.get_peers().has(peer):
+			players_shown.rpc_id(peer, all)
+
+
+## Takes `all` ({peer: [name, look]}) as who is in the game.
+func take_people(all: Variant) -> void:
+	people = {}
+	if all is Dictionary:
+		for peer: Variant in all:
+			var p: Variant = all[peer]
+			if peer is int and p is Array and (p as Array).size() == 2 and p[0] is String:
+				people[peer] = {"name": clean_name(p[0]), "look": PlayerLook.clean(p[1], str(peer))}
+	people_changed.emit()
+
+
+## H -> C. Who is in the game and how they look, when someone joins or leaves.
+@rpc("authority", "call_remote", "reliable")
+func players_shown(all: Variant) -> void:
+	take_people(all)
 
 
 ## Client-side check of a `welcome`. Returns "" to go ahead, or the player-facing message.
@@ -316,10 +353,11 @@ func _on_peer_disconnected(id: int) -> void:
 	if players.erase(id):
 		print("MultiplayerManager: peer %d left" % id)
 		peer_left.emit(id)
+		_tell_people()
 
 
 func _on_connected_to_server() -> void:
-	hello.rpc_id(1, PROTOCOL_VERSION, {"name": display_name, "id": player_id})
+	hello.rpc_id(1, PROTOCOL_VERSION, {"name": display_name, "id": player_id, "look": PlayerLook.saved()})
 
 
 func _on_connection_failed() -> void:

@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "proverbs_17_22",
+  "reference": "Proverbs 17:22",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "A cheerful heart makes good medicine, but a crushed spirit dries up the bones.",
+  "blanks": ["cheerful", "heart", "medicine", "spirit", "bones"],
+  "extra_words": ["gloomy", "bread", "leaves", "voice"]
+}

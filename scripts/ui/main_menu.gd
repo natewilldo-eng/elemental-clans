@@ -70,6 +70,12 @@ func _build() -> void:
 	_name_edit = _field(box, "ui.player_name", remembered if not remembered.is_empty() else Strings.t("ui.default_player_name"))
 	_name_edit.max_length = MultiplayerManager.MAX_NAME_LENGTH
 
+	var character := Button.new()
+	character.name = "Character"
+	character.text = Strings.t("ui.look.button")
+	character.pressed.connect(open_character)
+	box.add_child(character)
+
 	_continue_button = Button.new()
 	_continue_button.text = Strings.t("ui.continue")
 	_continue_button.disabled = not WorldSaver.has_save(MultiplayerManager.world_name)
@@ -80,21 +86,35 @@ func _build() -> void:
 	_host_button.text = Strings.t("ui.host_game")
 	_host_button.pressed.connect(_on_host_pressed)
 	box.add_child(_host_button)
+	# What friends type to join this PC once it hosts (nothing without a network).
+	var here := lan_addresses(IP.get_local_addresses())
+	if not here.is_empty():
+		var lan := Label.new()
+		lan.name = "LanAddress"
+		lan.text = Strings.t("ui.lan_address", {"address": Strings.t("ui.lan_or").join(here)})
+		lan.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lan.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lan.add_theme_font_size_override("font_size", 13)
+		lan.modulate = Color(1, 1, 1, 0.75)
+		box.add_child(lan)
 
-	_address_edit = _field(box, "ui.address", "127.0.0.1")
-	_port_edit = _field(box, "ui.port", str(MultiplayerManager.DEFAULT_PORT))
+	var where := HBoxContainer.new()
+	where.add_theme_constant_override("separation", 10)
+	box.add_child(where)
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	where.add_child(left)
+	var right := VBoxContainer.new()
+	right.custom_minimum_size = Vector2(90, 0)
+	where.add_child(right)
+	_address_edit = _field(left, "ui.address", "127.0.0.1")
+	_port_edit = _field(right, "ui.port", str(MultiplayerManager.DEFAULT_PORT))
 
 	var join_button := Button.new()
 	join_button.text = Strings.t("ui.join_game")
 	join_button.pressed.connect(_on_join_pressed)
 	box.add_child(join_button)
 
-	# Optional layers can be turned off per player (saved in user://settings.cfg).
-	var stones := CheckBox.new()
-	stones.text = Strings.t("ui.menu.show_memory_stones")
-	stones.button_pressed = GameSettings.get_bool(GameSettings.SHOW_MEMORY_STONES)
-	stones.toggled.connect(func(on: bool) -> void: GameSettings.set_value(GameSettings.SHOW_MEMORY_STONES, on))
-	box.add_child(stones)
 	# S4-15: Peaceful, for new worlds (a world keeps the setting it was made with).
 	var peaceful := CheckBox.new()
 	peaceful.name = "Peaceful"
@@ -104,6 +124,48 @@ func _build() -> void:
 	peaceful.toggled.connect(func(on: bool) -> void: GameSettings.set_value(GameSettings.PEACEFUL_NEW_WORLDS, on))
 	box.add_child(peaceful)
 
+	var settings := Button.new()
+	settings.name = "Settings"
+	settings.text = Strings.t("ui.menu.settings")
+	settings.pressed.connect(open_settings)
+	box.add_child(settings)
+
+	# Break time (S3-15): optional, set by a parent with a PIN.
+	var parent_button := Button.new()
+	parent_button.text = Strings.t("ui.parent.button")
+	parent_button.pressed.connect(open_parent_settings)
+	box.add_child(parent_button)
+
+	var quit_button := Button.new()
+	quit_button.text = Strings.t("ui.quit")
+	quit_button.pressed.connect(func() -> void: get_tree().quit())
+	box.add_child(quit_button)
+
+
+## Opens this player's settings over the menu: view, music, graphics, memory stones (each saved at once).
+func open_settings() -> void:
+	var panel := PanelContainer.new()
+	panel.name = "SettingsPanel"
+	var margin := MarginContainer.new()
+	for side: String in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 18)
+	panel.add_child(margin)
+	var box := VBoxContainer.new()
+	box.custom_minimum_size = Vector2(420, 0)
+	box.add_theme_constant_override("separation", 12)
+	margin.add_child(box)
+	var shade := _over(panel)
+	var title := Label.new()
+	title.text = Strings.t("ui.menu.settings")
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 24)
+	box.add_child(title)
+	# Optional layers can be turned off per player (saved in user://settings.cfg).
+	var stones := CheckBox.new()
+	stones.text = Strings.t("ui.menu.show_memory_stones")
+	stones.button_pressed = GameSettings.get_bool(GameSettings.SHOW_MEMORY_STONES)
+	stones.toggled.connect(func(on: bool) -> void: GameSettings.set_value(GameSettings.SHOW_MEMORY_STONES, on))
+	box.add_child(stones)
 	# Comfort view (S3-18): less camera motion, and the field of view (saved per player).
 	var comfort := CheckBox.new()
 	comfort.name = "ComfortView"
@@ -129,6 +191,25 @@ func _build() -> void:
 		GameSettings.set_value(GameSettings.FIELD_OF_VIEW, v))
 	fov_row.add_child(fov)
 	box.add_child(fov_row)
+	# Music (S5-22): how loud, down to off (saved per player).
+	var music_row := HBoxContainer.new()
+	var music_label := Label.new()
+	music_label.custom_minimum_size = Vector2(170, 0)
+	music_row.add_child(music_label)
+	var music := HSlider.new()
+	music.name = "MusicVolume"
+	music.max_value = 100.0
+	music.step = 5.0
+	music.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	music.value = GameSettings.get_float(GameSettings.MUSIC_VOLUME, 0.0, 1.0) * 100.0
+	var say_music := func(v: float) -> void:
+		music_label.text = Strings.t("ui.menu.music", {"percent": int(v)}) if v > 0.0 else Strings.t("ui.menu.music_off")
+	say_music.call(music.value)
+	music.value_changed.connect(func(v: float) -> void:
+		say_music.call(v)
+		GameSettings.set_value(GameSettings.MUSIC_VOLUME, v / 100.0))
+	music_row.add_child(music)
+	box.add_child(music_row)
 	# Graphics quality (S4-13): Low, Medium or High (saved per player).
 	var gfx_row := HBoxContainer.new()
 	var gfx_label := Label.new()
@@ -145,21 +226,31 @@ func _build() -> void:
 	gfx.item_selected.connect(func(i: int) -> void: GraphicsQuality.save(GraphicsQuality.LEVELS[i]))
 	gfx_row.add_child(gfx)
 	box.add_child(gfx_row)
+	var done := Button.new()
+	done.name = "Done"
+	done.text = Strings.t("ui.look.done")
+	done.pressed.connect(shade.queue_free)
+	box.add_child(done)
 
-	# Break time (S3-15): optional, set by a parent with a PIN.
-	var parent_button := Button.new()
-	parent_button.text = Strings.t("ui.parent.button")
-	parent_button.pressed.connect(open_parent_settings)
-	box.add_child(parent_button)
 
-	var quit_button := Button.new()
-	quit_button.text = Strings.t("ui.quit")
-	quit_button.pressed.connect(func() -> void: get_tree().quit())
-	box.add_child(quit_button)
+## Opens "Your character" over the menu.
+func open_character() -> void:
+	var panel := CharacterPanel.new()
+	panel.name = "CharacterPanel"
+	var shade := _over(panel)
+	panel.closed.connect(shade.queue_free)
 
 
 ## Opens the parent settings over the menu (S3-15).
 func open_parent_settings() -> void:
+	var panel := ParentPanel.new()
+	panel.name = "ParentPanel"
+	var shade := _over(panel)
+	panel.closed.connect(shade.queue_free)
+
+
+## Puts `panel` in the middle of the screen with the menu darkened behind it. Returns what to free after.
+func _over(panel: Control) -> Control:
 	var shade := ColorRect.new()
 	shade.color = Color(0, 0, 0, 0.6)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -167,10 +258,13 @@ func open_parent_settings() -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.add_child(center)
-	var panel := ParentPanel.new()
-	panel.name = "ParentPanel"
+	var solid := StyleBoxFlat.new()  # (or the menu shows through it)
+	solid.bg_color = Color(0.15, 0.18, 0.23)
+	solid.set_corner_radius_all(8)
+	solid.set_content_margin_all(16)
+	panel.add_theme_stylebox_override("panel", solid)
 	center.add_child(panel)
-	panel.closed.connect(shade.queue_free)
+	return shade
 
 
 func _field(parent: Node, label_key: String, value: String) -> LineEdit:
@@ -181,6 +275,22 @@ func _field(parent: Node, label_key: String, value: String) -> LineEdit:
 	edit.text = value
 	parent.add_child(edit)
 	return edit
+
+
+## The home-network addresses among `all` (IPv4, the private ranges), the likeliest first; two at most.
+static func lan_addresses(all: PackedStringArray) -> PackedStringArray:
+	var ranked: Array = [[], [], []]
+	for a in all:
+		var parts := a.split(".")
+		if parts.size() != 4:
+			continue
+		if a.begins_with("192.168."):
+			ranked[0].append(a)
+		elif a.begins_with("10."):
+			ranked[1].append(a)
+		elif parts[0] == "172" and parts[1].to_int() >= 16 and parts[1].to_int() <= 31:
+			ranked[2].append(a)
+	return PackedStringArray((ranked[0] + ranked[1] + ranked[2]).slice(0, 2))
 
 
 ## Parses the port field. Returns -1 if it is not a whole number from 1 to 65535.

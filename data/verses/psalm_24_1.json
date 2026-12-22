@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_24_1",
+  "reference": "Psalm 24:1",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "The earth is the LORD’s, with its fullness; the world, and those who dwell in it.",
+  "blanks": ["earth", "world", "dwell"],
+  "extra_words": ["sky", "hide", "city"]
+}

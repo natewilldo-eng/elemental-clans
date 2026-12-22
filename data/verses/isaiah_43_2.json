@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "isaiah_43_2",
+  "reference": "Isaiah 43:2",
+  "translation": "WEBBE",
+  "level": 3,
+  "text": "When you pass through the waters, I will be with you, and through the rivers, they will not overflow you. When you walk through the fire, you will not be burnt, and flame will not scorch you.",
+  "blanks": ["waters", "with", "rivers", "overflow", "walk", "fire", "burnt", "flame"],
+  "extra_words": ["forests", "carry", "snow", "swim"]
+}

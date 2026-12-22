@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "deuteronomy_6_5",
+  "reference": "Deuteronomy 6:5",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "You shall love the LORD your God with all your heart, with all your soul, and with all your might.",
+  "blanks": ["love", "heart", "might"],
+  "extra_words": ["hear", "house", "voice"]
+}

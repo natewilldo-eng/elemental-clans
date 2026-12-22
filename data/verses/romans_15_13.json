@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "romans_15_13",
+  "reference": "Romans 15:13",
+  "translation": "WEBBE",
+  "level": 3,
+  "text": "Now may the God of hope fill you with all joy and peace in believing, that you may abound in hope in the power of the Holy Spirit.",
+  "blanks": ["hope", "fill", "joy", "peace", "believing", "abound", "power"],
+  "extra_words": ["empty", "sorrow", "doubting", "shrink"]
+}

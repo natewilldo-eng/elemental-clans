@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "micah_6_8",
+  "reference": "Micah 6:8",
+  "translation": "WEBBE",
+  "level": 3,
+  "text": "He has shown you, O man, what is good. What does the LORD require of you, but to act justly, to love mercy, and to walk humbly with your God?",
+  "blanks": ["shown", "good", "require", "justly", "love", "mercy", "walk", "humbly"],
+  "extra_words": ["proudly", "quickly", "hidden", "gold"]
+}

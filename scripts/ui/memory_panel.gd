@@ -188,6 +188,11 @@ func _on_answer(key: String, error: String, correct: bool, charm: String = "") -
 	_hint.text = Strings.t("ui.memory.success" if correct else "ui.memory.not_quite")
 	if correct and charm != "":
 		_hint.text = Strings.t("ui.memory.charm", {"charm": charm_name(charm)})
+	if correct:
+		# How far along they are; or, with no room for the keepsake, that it waits for them.
+		var known := _sync.my_verses()
+		_hint.text += "\n" + (Strings.t("ui.verses.count", {"count": known.size(), "total": MemoryChallenge.all().size()})
+			if known.has(_challenge.id) else Strings.t("ui.memory.bag_full"))
 	_undo_button.visible = false
 	_again_button.visible = not correct
 	_clear_words()

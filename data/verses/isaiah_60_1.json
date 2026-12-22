@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "isaiah_60_1",
+  "reference": "Isaiah 60:1",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "Arise, shine; for your light has come, and the LORD’s glory has risen on you!",
+  "blanks": ["shine", "light", "risen"],
+  "extra_words": ["rest", "winter", "fallen"]
+}

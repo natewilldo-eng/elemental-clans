@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_28_7",
+  "reference": "Psalm 28:7",
+  "translation": "WEBBE",
+  "level": 3,
+  "text": "The LORD is my strength and my shield. My heart has trusted in him, and I am helped. Therefore my heart greatly rejoices. With my song I will thank him.",
+  "blanks": ["strength", "shield", "heart", "trusted", "helped", "rejoices", "song", "thank"],
+  "extra_words": ["sword", "wondered", "lost", "forget"]
+}

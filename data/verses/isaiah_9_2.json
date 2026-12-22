@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "isaiah_9_2",
+  "reference": "Isaiah 9:2",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "The people who walked in darkness have seen a great light. The light has shined on those who lived in the land of the shadow of death.",
+  "blanks": ["people", "walked", "darkness", "light", "shined", "shadow"],
+  "extra_words": ["sailed", "animals", "fallen", "music"]
+}

@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "revelation_21_5",
+  "reference": "Revelation 21:5",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "He who sits on the throne said, “Behold, I am making all things new.” He said, “Write, for these words of God are faithful and true.”",
+  "blanks": ["throne", "making", "new", "words", "faithful", "true"],
+  "extra_words": ["bench", "hiding", "old", "short"]
+}

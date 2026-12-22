@@ -49,6 +49,39 @@ func _capsule(at: Vector3) -> CharacterBody3D:
 	return body
 
 
+func test_only_land_counts_as_ground_when_waking() -> void:
+	# A pet that caught up, another player, or land under blocks that have not loaded: none of them is ground.
+	var p := _player(Vector3(0.5, 12, 0.5))
+	p.block_at = func(c: Vector3i) -> int: return TerrainGenerator.STONE if c.y < 10 else TerrainGenerator.AIR
+	p.respawn(Vector3(0.5, 12, 0.5))
+	_capsule(Vector3(0.5, 9, 0.5))
+	var pet := _capsule(Vector3(0.5, 6, 0.5))
+	pet.collision_layer = PetBody.PET_LAYER
+	for i in 5:
+		await host.get_tree().physics_frame
+	assert_true(p.waiting_for_ground, "creatures and players are not ground")
+	_floor()  # (at y 0, far below the land that has not loaded)
+	for i in 5:
+		await host.get_tree().physics_frame
+	assert_true(p.waiting_for_ground, "nor is land deep below")
+	assert_near(p.global_position.y, 12.0, 0.01)
+	_box(Vector3(-20, 9, -20), Vector3(40, 1, 40))
+	for i in 5:
+		await host.get_tree().physics_frame
+	assert_false(p.waiting_for_ground, "the land itself is")
+	_clean()
+
+
+func test_nobody_stays_inside_the_earth() -> void:
+	var p := _player(Vector3(0.5, -40, 0.5))
+	p.block_at = func(c: Vector3i) -> int: return TerrainGenerator.STONE if c.y < 10 else TerrainGenerator.AIR
+	for i in 40:
+		await host.get_tree().physics_frame
+	assert_near(p.global_position.y, 10.05, 0.02, "lifted to the first gap above")
+	assert_true(p.waiting_for_ground)
+	_clean()
+
+
 func _clean() -> void:
 	Input.action_release("move_forward")
 	Input.action_release("jump")

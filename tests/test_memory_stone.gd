@@ -94,7 +94,9 @@ func test_every_verse_file_is_complete() -> void:
 		assert_true(reg.has_item(c.charm_item()), "%s gives a real item" % f)
 		for w in forbidden:
 			assert_false(JSON.stringify(d).to_lower().contains(w), "%s uses '%s'" % [f, w])
-	assert_true(per_level[1] >= 4 and per_level[2] >= 4 and per_level[3] >= 3, str(per_level))
+	assert_true(files.size() >= 100, "about a hundred verses")
+	for level: int in per_level:
+		assert_true(per_level[level] >= 25, "easy to hard: %s" % per_level)
 
 
 func test_right_words_bloom_for_everyone() -> void:
@@ -238,6 +240,55 @@ func test_stones_stand_in_the_open_and_each_verse_is_met_again() -> void:
 	assert_eq((s.spots[KEY].challenge as MemoryChallenge).id, "john_1_5", "the watchtower stone reads John 1:5")
 	assert_eq(s.spots.size(), StonePlacer.stones(SEED, verses.size()).size() + 1)
 	assert_true(s.stones_with("psalm_23_1_4").size() >= 2)
+	_free(h)
+
+
+func test_each_player_sees_their_own_progress() -> void:
+	var h := _host(Vector3.ZERO)
+	var s: MemorySync = h.s
+	h.c.inventories[2] = Inventory.new(h.c.registry)
+	s.player_id_for = func(peer: int) -> String: return "gwen-id" if peer == 2 else "host-id"
+	var sent: Array = []
+	s.transport = func(peer: int, method: StringName, args: Array) -> void: sent.append([peer, method, args])
+	h.body.global_position = s.spots[KEY].center
+	assert_true(s.handle_answer(2, KEY, s.spots[KEY].challenge.answers(), 0).charm != "")
+	assert_true(sent.has([2, &"memory_progress", [["john_1_5"]]]), str(sent))
+	assert_eq(s.my_verses(), [], "the host has remembered none yet")
+	# The guest's copy.
+	var g := MemorySync.new()
+	g.is_host = false
+	host.add_child(g)
+	var panel := VersesPanel.new()
+	panel.setup(g)
+	host.add_child(panel)
+	panel.set_open(true)
+	g.memory_progress(["john_1_5", "not_a_verse", 4, "john_1_5"])
+	assert_eq(g.my_verses(), ["john_1_5"])
+	assert_eq((panel.find_child("Count", true, false) as Label).text, Strings.t("ui.verses.count", {"count": 1, "total": MemoryChallenge.all().size()}))
+	var texts := panel.find_child("List", true, false).get_children().map(func(l: Label) -> String: return l.text)
+	assert_true(texts.has(MemoryChallenge.load_id("john_1_5").full_text()) and texts[-1].contains("Psalm 23"))
+	g.memory_progress("odd")
+	assert_eq(g.my_verses(), [])
+	panel.set_open(false)
+	panel.free()
+	g.free()
+	_free(h)
+
+
+func test_stones_found_in_the_background_are_the_same_ones() -> void:
+	var h := _host(Vector3.ZERO)
+	var s := MemorySync.new()
+	host.add_child(s)
+	s.setup(SEED, h.c, 1, false, true)
+	for i in 600:
+		if s.spots.size() == (h.s as MemorySync).spots.size():
+			break
+		await host.get_tree().process_frame
+	assert_eq(s.spots.size(), (h.s as MemorySync).spots.size())
+	for key: String in s.spots:
+		assert_eq(s.spots[key].cell, (h.s as MemorySync).spots[key].cell)
+	assert_false((s._nodes.values()[-1] as Node3D).visible, "still hidden for a player who hides them")
+	s.free()
 	_free(h)
 
 

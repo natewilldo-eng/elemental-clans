@@ -21,11 +21,14 @@ signal stone_opened(key: String)
 ## `charm` names the keepsake they got for the first time, or "") or one of unknown | too_far |
 ## too_fast | no_player | malformed.
 signal answer_finished(key: String, error: String, correct: bool, charm: String)
+## S5-23: the list of verses this player has remembered changed (my_verses()).
+signal progress_changed
 ## On every peer: someone remembered stone `key`'s words.
 signal bloomed(key: String, player: String)
 
 const REACH := 4.0
 const HOST_REACH_SLACK := 1.5
+const STONES_PER_FRAME := 6
 const TRY_COOLDOWN_MSEC := 1500
 ## Flowers grow on free grass within this many blocks of the stone, at most BLOOM_MAX each time.
 const BLOOM_RADIUS := 4
@@ -50,13 +53,20 @@ var remembered: Dictionary = {}
 ## HOST. Callable(peer) -> String: that player's ID (tests). Otherwise MultiplayerManager.players.
 var player_id_for: Callable
 
+## CLIENT. The verses this player has remembered, from the host.
+var _mine: Array = []
+var _task := -1
+var _job: Dictionary = {}
+var _to_add: Array = []  # stones found, not yet in the world
 var _nodes: Dictionary = {}  # key -> Node3D
 var _last_try: Dictionary = {}  # peer -> msec
 
 
 ## Finds the memory stones of the world made from `world_seed`: the structures' stones and the ones
-## in the open. Stones whose verse is missing are left out. `host_mode`: 1 host, 0 client, -1 decide from the multiplayer peer.
-func setup(world_seed: int, p_building: BuildingController, host_mode: int = -1, show_stones: bool = true) -> void:
+## in the open (`in_background`: those come a few seconds later, found on a worker thread). Stones whose verse
+## is missing are left out. `host_mode`: 1 host, 0 client, -1 decide from the multiplayer peer.
+func setup(world_seed: int, p_building: BuildingController, host_mode: int = -1, show_stones: bool = true,
+		in_background: bool = false) -> void:
 	building = p_building
 	is_host = multiplayer.is_server() if host_mode < 0 else host_mode == 1
 	for p: StructurePlacer.Placement in StructurePlacer.placements(world_seed):
@@ -66,10 +76,39 @@ func setup(world_seed: int, p_building: BuildingController, host_mode: int = -1,
 				push_warning("MemorySync: %s/%s has no usable verse" % [p.id, m.get("id", "")])
 				continue
 			_add_spot("%s/%s" % [p.id, str(m.get("id", ""))], p.to_world(m.pos), challenge)
-	var verses := MemoryChallenge.all()
-	for s: Dictionary in StonePlacer.stones(world_seed, verses.size()):
-		_add_spot(s.key, s.cell, verses[s.verse_index])
+	var count := MemoryChallenge.all().size()
+	if in_background:
+		_job = {"stop": false}
+		var job := _job
+		_task = WorkerThreadPool.add_task(func() -> void: job["found"] = StonePlacer.stones(world_seed, count, job), false, "memory stones")
+	else:
+		_to_add = StonePlacer.stones(world_seed, count).duplicate()
+		_add_stones(_to_add.size())
 	set_stones_visible(show_stones)
+
+
+## Puts up to `many` of the stones found into the world.
+func _add_stones(many: int) -> void:
+	var verses := MemoryChallenge.all()
+	for i in mini(many, _to_add.size()):
+		var s: Dictionary = _to_add.pop_back()
+		_add_spot(s.key, s.cell, verses[s.verse_index])
+
+
+func _process(_delta: float) -> void:
+	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+		_to_add = (_job.get("found", []) as Array).duplicate()
+	if not _to_add.is_empty():
+		_add_stones(STONES_PER_FRAME)
+
+
+func _exit_tree() -> void:
+	if _task >= 0:
+		_job["stop"] = true
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
 
 
 ## Every stone that reads verse `verse_id` (keys).
@@ -84,6 +123,25 @@ func stones_with(verse_id: String) -> Array:
 ## HOST. True if player `pid` has remembered verse `verse_id` before.
 func has_remembered(pid: String, verse_id: String) -> bool:
 	return (remembered.get(pid, []) as Array).has(verse_id)
+
+
+## The verses (IDs) the player at this PC has remembered in this world.
+func my_verses() -> Array:
+	return remembered.get(_player_id(BuildingController.LOCAL_PLAYER_ID), []) if is_host else _mine
+
+
+## CLIENT. Asks the host for this player's list (once in the world).
+func request_progress() -> void:
+	if not is_host:
+		_send(1, &"req_memory_progress", [])
+
+
+## HOST. Tells `peer` which verses they have remembered.
+func send_progress(peer: int) -> void:
+	if peer == BuildingController.LOCAL_PLAYER_ID:
+		progress_changed.emit()
+	else:
+		_send(peer, &"memory_progress", [(remembered.get(_player_id(peer), []) as Array).duplicate()])
 
 
 ## HOST. What to save: {player ID: [verse IDs]}.
@@ -182,6 +240,8 @@ func handle_answer(sender: int, key: Variant, words: Variant, now_msec: int = -1
 	if out.correct:
 		out.flowers = bloom(key)
 		out.charm = _give_charm(sender, spot.challenge)
+		if out.charm != "":
+			send_progress(sender)
 		var who := _player_name(sender)
 		bloomed.emit(key, who)
 		for id in _clients():
@@ -245,6 +305,24 @@ func memory_result(key: String, error: String, correct: bool, charm: String) -> 
 	answer_finished.emit(key, error, correct, charm)
 
 
+## C -> H.
+@rpc("any_peer", "call_remote", "reliable")
+func req_memory_progress() -> void:
+	if is_host:
+		send_progress(multiplayer.get_remote_sender_id())
+
+
+## H -> C.
+@rpc("authority", "call_remote", "reliable")
+func memory_progress(verses: Variant) -> void:
+	_mine = []
+	if verses is Array:
+		for v: Variant in verses:
+			if v is String and MemoryChallenge.load_id(v) != null and not _mine.has(v):
+				_mine.append(v)
+	progress_changed.emit()
+
+
 ## H -> all clients.
 @rpc("authority", "call_remote", "reliable")
 func memory_bloom(key: String, player: String) -> void:
@@ -288,6 +366,7 @@ func _add_spot(key: String, cell: Vector3i, challenge: MemoryChallenge) -> void:
 	spots[key] = {"key": key, "type": "memory_stone", "challenge": challenge, "cell": cell,
 		"center": Vector3(cell) + Vector3(0.5, 0.6, 0.5)}
 	var node := _make_stone(cell)
+	node.visible = stones_visible
 	_nodes[key] = node
 	add_child(node)
 

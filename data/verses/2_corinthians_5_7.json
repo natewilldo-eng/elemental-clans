@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "2_corinthians_5_7",
+  "reference": "2 Corinthians 5:7",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "For we walk by faith, not by sight.",
+  "blanks": ["walk", "faith", "sight"],
+  "extra_words": ["fly", "sound", "maps"]
+}

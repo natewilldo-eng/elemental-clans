@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_139_9_10",
+  "reference": "Psalm 139:9–10",
+  "translation": "WEBBE",
+  "level": 3,
+  "text": "If I take the wings of the dawn, and settle in the uttermost parts of the sea, even there your hand will lead me, and your right hand will hold me.",
+  "blanks": ["wings", "dawn", "settle", "sea", "hand", "lead", "hold"],
+  "extra_words": ["sails", "dusk", "forest", "leave"]
+}

@@ -45,6 +45,7 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | C -> H | `req_talk` | key | NpcSync: E on an NPC (key "<structure>:<marker>", e.g. "watchtower:keeper"). The host checks the player is within 6 blocks of where the NPC is at the shared hour (NPCs walk a daily route worked out from the clock on every peer, so their positions are never sent), one question at a time and at most one a second. It asks DialogueService for a line (AI if configured, else the NPC's scripted lines). |
 | H -> C | `npc_line` | key, line, emotion | The answer, to the asking player only. Flavor text: it changes nothing in the game. |
 | C -> H | `req_memory_answer` | key, words | MemorySync: the words a player picked for a memory stone (key "<structure>/<marker>", e.g. "watchtower/stone"). The host checks the player is within 5.5 blocks and tries at most every 1.5 s, then checks the words. |
+| C -> H / H -> C | `req_memory_progress` / `memory_progress` | none / [verse IDs] | S5-23: which verses this player has remembered: asked for on entering the world, and sent again when one is added. |
 | H -> C | `memory_result` | key, error, correct | The answer, to that player only. Wrong words cost nothing. |
 | H -> all | `memory_bloom` | key, player | Right words: sparkles at the stone. The flowers themselves arrive as ordinary edits (player id 0), so they are saved and reach late joiners. |
 | C -> H | `req_compass` | - | CompassSync (S4-14): sent once the peer's world is ready. The host answers with `compass_known` and the roster, and sends it roster updates from then on. |
@@ -79,6 +80,7 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | sync | `Player.gliding` | bool | Set by the gliding player's own peer, copied to everyone by the player's MultiplayerSynchronizer: a kite shows over gliding players. |
 | C -> H | `req_reward` | (none) | RewardSync (S3-15): a parent approved a real-world task on this player's computer. The host adds a prize drawn from data/prizes.json (S5-18) to that player's pack, at most 10 per player ID per day (the PIN is checked on the player's computer, which the host cannot see). |
 | H -> C | `reward_result` | error, item, count | "" and the prize when it arrived, else no_space, too_many or no_player. |
+| H -> C | `players_shown` | {peer: [name, look]} | MultiplayerManager (protocol 40): who is in the game and how they look, when someone joins or leaves. `look` is five numbers, places in PlayerLook.COLORS; each player sends their own in `hello` and the host checks it. |
 | C -> H | `req_puzzles`, `req_turn` | (none); key, mirror | PuzzleSync (S5-11, protocol 39): tell me about the light puzzles; turn a mirror one step (the host checks reach). |
 | H -> C | `puzzle_state` | {key: {steps, solved}} | What changed, or every touched puzzle on joining. |
 | C -> H | `req_parent_state` | (none) | ParentSync (S5-18, protocol 38): this guest's world is ready. The host starts (or picks up) its clock, kept by player ID. |

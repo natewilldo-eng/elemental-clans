@@ -457,6 +457,9 @@ func _seat_riders(turned: float) -> void:
 		elif riding() and not me.riding:  # they were taken elsewhere (woke in their bed, fell out of the world)
 			_ask_leave()
 	var all: Dictionary = bodies.call() if bodies.is_valid() else {}
+	for peer: int in all:
+		if is_instance_valid(all[peer]) and all[peer] is PlayerController:
+			(all[peer] as PlayerController).seated = peer in seats
 	for i in 2:
 		var b: Variant = all.get(seats[i]) if seats[i] != 0 else null
 		if b is Node3D and is_instance_valid(b) and (b != me or me.riding):

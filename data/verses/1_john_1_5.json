@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "1_john_1_5",
+  "reference": "1 John 1:5",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "This is the message which we have heard from him and announce to you, that God is light, and in him is no darkness at all.",
+  "blanks": ["message", "heard", "announce", "light", "darkness"],
+  "extra_words": ["secret", "lost", "read", "water"]
+}

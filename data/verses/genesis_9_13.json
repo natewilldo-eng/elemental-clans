@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "genesis_9_13",
+  "reference": "Genesis 9:13",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "I set my rainbow in the cloud, and it will be a sign of a covenant between me and the earth.",
+  "blanks": ["rainbow", "cloud", "sign", "earth"],
+  "extra_words": ["river", "lamp", "moon", "song"]
+}

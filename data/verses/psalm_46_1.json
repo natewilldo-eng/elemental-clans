@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_46_1",
+  "reference": "Psalm 46:1",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "God is our refuge and strength, a very present help in trouble.",
+  "blanks": ["refuge", "strength", "trouble"],
+  "extra_words": ["river", "summer", "song"]
+}

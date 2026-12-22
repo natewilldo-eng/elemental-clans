@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "2_samuel_22_29",
+  "reference": "2 Samuel 22:29",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "For you are my lamp, LORD. The LORD will light up my darkness.",
+  "blanks": ["lamp", "light", "darkness"],
+  "extra_words": ["sword", "roof", "mountain"]
+}

@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "john_3_16",
+  "reference": "John 3:16",
+  "translation": "WEBBE",
+  "level": 3,
+  "text": "For God so loved the world, that he gave his only born Son, that whoever believes in him should not perish, but have eternal life.",
+  "blanks": ["loved", "world", "gave", "Son", "believes", "perish", "eternal", "life"],
+  "extra_words": ["made", "hears", "short", "garden"]
+}

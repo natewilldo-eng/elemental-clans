@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "isaiah_40_8",
+  "reference": "Isaiah 40:8",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "The grass withers, the flower fades; but the word of our God stands forever.",
+  "blanks": ["grass", "withers", "flower", "fades", "word"],
+  "extra_words": ["tree", "grows", "river", "song"]
+}

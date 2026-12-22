@@ -371,6 +371,35 @@ task; each finished task gives its own play time and the next task follows strai
 starts with a break. Codes are kept only as hashes. While hosting, F4 opens the settings (with the PIN) with a list of who is
 playing: approve, end a break, +10 minutes. With the host's controls off, each PC's own settings hold as before.
 
+### S5-21: Player characters (asked for 2026-12-22, before the LAN package)
+Each player picks colours for skin, hair, top, trousers and boots in the main menu ("Your character"), beside a figure
+that shows them. Saved per player, seen by everyone, with a name above.
+**Built (2026-12-22):** protocol 40. Players and villagers share one figure. Hair styles, faces and hats are for later.
+
+### S5-22: Quiet music (asked for 2026-12-22, before the LAN package)
+Original soft piano-style pieces inspired by classical music, made in code, with a lofi mood: one plays now and then at
+random, fading in and out, with long quiet gaps between. A volume slider, down to off, saved per player.
+**Done when:** the pieces play at random and never two at once; the slider works and is kept; nothing is sent over the
+network; tests cover the choosing and the gaps.
+
+### S5-23: More memory stones and verses (asked for 2026-12-22, before the LAN package)
+Stones closer together, about 100 verses (public domain, exactly as published, easy to hard), and each player's
+progress: how many of them they have remembered, and which.
+**Done when:** about 100 verses load and are checked against their source; stones are met noticeably more often; each
+player sees their own count and list, also as a guest; old saves keep what was remembered.
+
+### S5-24: More than one jeep (asked for 2026-12-22, before the LAN package)
+Several jeeps in a world, each found, mended and kept separately, so that players can drive at the same time.
+**Done when:** two players each drive their own jeep at once; every jeep is saved; a world saved with one jeep keeps
+it; rescue, seats and the pet's place work for each.
+
+### S5-25: Games found on your network, and settings in the game (asked for 2026-12-22, before the LAN package)
+The main menu lists the games being hosted on the home network (world, host, players): click one to join, no address
+to type. Typing one still works. In the world, a key opens this player's settings (music, view, graphics, stones).
+**Done when:** a hosted game appears in another copy's list within a few seconds and goes away when it ends; games of
+another version are marked; nothing but the name and count is told to the network; settings changed in the world take
+effect at once.
+
 ### S5-19: Accessories only tasks can earn (asked for 2026-12-22; needs character design, after this spike)
 Hats, scarves, badges and the like for the player's own character, that can only be won by finishing tasks: never
 found, crafted, traded or bought. They join S5-18's prize list once characters exist.

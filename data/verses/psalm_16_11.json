@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_16_11",
+  "reference": "Psalm 16:11",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "You will show me the path of life. In your presence is fullness of joy. In your right hand there are pleasures forever more.",
+  "blanks": ["path", "life", "presence", "joy", "pleasures"],
+  "extra_words": ["door", "sleep", "garden", "sorrow"]
+}

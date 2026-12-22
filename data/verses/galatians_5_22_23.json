@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "galatians_5_22_23",
+  "reference": "Galatians 5:22–23",
+  "translation": "WEBBE",
+  "level": 3,
+  "text": "But the fruit of the Spirit is love, joy, peace, patience, kindness, goodness, faith, gentleness, and self-control. Against such things there is no law.",
+  "blanks": ["fruit", "love", "joy", "peace", "patience", "kindness", "goodness", "faith", "gentleness", "self-control"],
+  "extra_words": ["anger", "riches", "strength", "haste"]
+}

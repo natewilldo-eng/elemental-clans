@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "1_thessalonians_5_16_18",
+  "reference": "1 Thessalonians 5:16–18",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "Always rejoice. Pray without ceasing. In everything give thanks, for this is the will of God in Christ Jesus towards you.",
+  "blanks": ["Always", "rejoice", "Pray", "ceasing", "thanks", "will"],
+  "extra_words": ["Never", "Sing", "starting", "complain"]
+}
