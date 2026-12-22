@@ -271,3 +271,48 @@ func test_a_guests_break_screen_shows_what_the_host_says() -> void:
 		n.free()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_cleanup()
+
+
+func test_everyone_takes_the_break_together() -> void:
+	var rules := _rules("Feed the cat")
+	var now := 1000
+	var sync := ParentSync.new()
+	host.add_child(sync)
+	sync.set_process(false)
+	sync.player_id_for = func(peer: int) -> String: return "guest-%d" % peer
+	var told := {}
+	sync.transport = func(peer: int, method: StringName, args: Array) -> void:
+		if method == &"parent_state":
+			told[peer] = args[0]
+	sync.attach(rules, null, 1)
+	for peer in [2, 3, 4]:
+		sync.handle_ready(peer)
+	(sync.clocks[3] as BreakTime).allowed = 30  # playing on time earned with a task
+	(sync.clocks[4] as BreakTime).give_minutes(10)  # a parent gave this one more
+	rules.played = rules.limit_minutes * 60.0 - 1.0  # the host has played long, the guests have just come in
+	sync.tick(0.5, now)
+	assert_eq(told[2].phase, "play")
+	assert_eq(rules.tick(2.0, now), "break")
+	sync.tick(0.5, now)
+	assert_eq([told[2].phase, told[2].left], ["break", rules.break_left(now)], "for as long as the host's")
+	assert_eq([told[3].phase, told[4].phase], ["play", "play"], "time in hand is kept")
+	# A parent lets one guest go on: they are not sent back into the same break.
+	(sync.clocks[2] as BreakTime).parent_end_break()
+	(sync.clocks[2] as BreakTime).finish_task()
+	(sync.clocks[2] as BreakTime).allowed = 0
+	sync.tick(0.5, now + 5)
+	assert_eq(told[2].phase, "play")
+	# Opening the world again during the host's own old break sends nobody on one.
+	sync.clocks.clear()
+	sync.attach(rules, null, 1)
+	sync.handle_ready(5)
+	sync.tick(0.5, now + 10)
+	assert_eq(sync.clocks[5].phase(now + 10), "play")
+	# A parent who only keeps the world open has no break of their own to share.
+	sync.host_plays = false
+	sync._shared_break = 0
+	sync.tick(0.5, now + 11)
+	assert_eq(sync.clocks[5].phase(now + 11), "play")
+	sync.clocks.clear()
+	sync.free()
+	_cleanup()

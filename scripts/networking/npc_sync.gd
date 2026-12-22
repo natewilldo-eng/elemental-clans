@@ -83,15 +83,31 @@ func add_village(p: StructurePlacer.Placement, people: Array[Dictionary]) -> voi
 	_place_all(0.0)
 
 
+## S5-32: `npc` lives at `key` and walks `route` from now on (Homecoming); one already there changes to this.
+func settle(key: String, npc: Dictionary, route: NpcRoute) -> void:
+	if route == null:
+		return
+	if residents.has(key):
+		residents[key].npc = npc
+		residents[key].route = route
+	else:
+		_add_body(key, npc, route)
+	_place_all(0.0)
+
+
 func _add(p: StructurePlacer.Placement, m: Dictionary, npc: Dictionary) -> void:
 	var route := NpcRoute.from_marker(m, Vector3(p.origin) + Vector3(0.5, 0, 0.5))
 	if npc.is_empty() or route == null:
 		return
+	_add_body("%s:%s" % [p.id, str(m.id)], npc, route)
+
+
+func _add_body(key: String, npc: Dictionary, route: NpcRoute) -> void:
 	var body := NpcBody.new()
 	body.name = str(npc.id).to_pascal_case()
 	body.setup(str(npc.id), str(npc.display_name), npc.get("look", {}), str(npc.role) if npc.has("look") else "")
 	add_child(body)
-	residents["%s:%s" % [p.id, str(m.id)]] = {"npc": npc, "route": route, "body": body}
+	residents[key] = {"npc": npc, "route": route, "body": body}
 
 
 func _process(delta: float) -> void:

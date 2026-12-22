@@ -16,7 +16,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 17
+const FORMAT_VERSION := 18
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -142,7 +142,12 @@ static func migrate(env: Dictionary) -> Dictionary:
 		data["structures"] = {"treasure": {}}
 		data["freed"] = {}
 		data["format_version"] = 17
-	# if v < 18: ...future migration steps go here, in order...
+	if v < 18:
+		# v17 -> v18: people who came back to mended places (S5-32). Older worlds: nobody yet. What is mended
+		# already is noticed as soon as the world opens.
+		data["folk"] = {}
+		data["format_version"] = 18
+	# if v < 19: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 

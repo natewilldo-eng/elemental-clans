@@ -84,6 +84,7 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | C -> H | `req_accessories`, `req_wear` | (none); id, on | AccessorySync (S5-19, protocol 41): my world is ready; put an accessory on or take it off (the host checks it is theirs). |
 | H -> C | `accessories_owned` | owned, worn | That player's own accessories, when they change. They are won only as task prizes: `reward_result` and `parent_prize` then name `wear:<id>`. |
 | C -> H | `req_storage_open`, `req_storage_move`, `req_storage_send`, `req_storage_close` | cell; from, to; from; (none) | StorageSync (S5-27, protocol 43): look in a chest; move a slot (0-35 the pack, 36-62 the chest); send a stack across; done. The host checks reach and rate each time. |
+| H -> C | `folk_here` | keys, came | Homecoming (S5-32, protocol 45): every mended place ("lighthouse/lamp", "bridge_ruin/deck") somebody has come back to; `came`: the one just now, or "". Sent on joining and at each arrival. Who they are and where they stand follow from the seed and the clock. |
 | H -> C | `storage_now`, `storage_shut` | cell, contents; why | What is in the chest, to everyone looking in it, at each change; it shut (too far, gone). |
 | C -> H | `req_puzzles`, `req_turn` | (none); key, mirror | PuzzleSync (S5-11, protocol 39): tell me about the light puzzles; turn a mirror one step (the host checks reach). |
 | H -> C | `puzzle_state` | {key: {steps, solved}} | What changed, or every touched puzzle on joining. |

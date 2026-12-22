@@ -16,6 +16,10 @@ signal chest_chosen(cell: Vector3i)
 signal nothing_in_view
 
 const MESSAGE_SECONDS := 5.0
+## The page of a note or book: over the hearts (6), under the break screen (30). Books have longer texts.
+const PAGE_LAYER := 7
+const NOTE_WIDTH := 460.0
+const BOOK_WIDTH := 680.0
 ## How far away a door or gate can be opened.
 const DOOR_REACH := 5.0
 
@@ -83,14 +87,17 @@ func _ready() -> void:
 	column.add_child(_note_title)
 	_note_text = Label.new()
 	_note_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_note_text.custom_minimum_size = Vector2(460, 0)
+	_note_text.custom_minimum_size = Vector2(NOTE_WIDTH, 0)
 	_note_text.add_theme_color_override("font_color", Color(0.2, 0.15, 0.1))
 	column.add_child(_note_text)
 	var hint := Label.new()
 	hint.text = Strings.t("ui.note.close_hint")
 	hint.add_theme_color_override("font_color", Color(0.35, 0.28, 0.2, 0.8))
 	column.add_child(hint)
-	add_child(_note)
+	var above := CanvasLayer.new()  # (over the hotbar, the hearts and the key hints)
+	above.layer = PAGE_LAYER
+	above.add_child(_note)
+	add_child(above)
 
 	_sync.chest_finished.connect(_on_chest_finished)
 	if _pet != null:
@@ -211,6 +218,8 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 		return Strings.t("ui.interact.talk", {"name": str(spot.get("name", ""))})
 	if spot.type == "memory_stone":
 		return Strings.t("ui.interact.memory_stone")
+	if spot.type == "book":
+		return Strings.t("ui.interact.book", {"title": Strings.t(str(spot.marker.title))})
 	if spot.type == "note":
 		return Strings.t("ui.interact.read")
 	if spot.type == "inscription":
@@ -298,9 +307,10 @@ func interact(spot: Dictionary) -> void:
 		use_bed(spot.cell)
 	elif spot.type == "door" or spot.type == "berries":
 		building.request_toggle(spot.cell, _camera.global_position)
-	elif spot.type == "note" or spot.type == "inscription":
+	elif spot.type in ["note", "inscription", "book"]:
 		_note_title.text = Strings.t(str(spot.marker.get("title", "")))
-		_note_text.text = Strings.t(str(spot.marker.get("text", "")))
+		_note_text.text = _sync.note_text(spot)
+		_note_text.custom_minimum_size.x = BOOK_WIDTH if spot.type == "book" else NOTE_WIDTH
 		_note.visible = true
 	elif not _sync.opened.has(spot.key):
 		_sync.request_open(spot.key)

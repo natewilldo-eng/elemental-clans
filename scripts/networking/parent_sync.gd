@@ -4,6 +4,8 @@ extends Node
 ## settings, the host keeps a clock (BreakTime.for_guest) for each guest and tells them when they are on a
 ## break or have a task to do; their break screen (BreakScreen) shows that instead of anything set on their
 ## own PC. Off: guests keep their own PC's settings, as before.
+## Everyone takes a break together: when the host's own play time is up, the break starts for every guest too,
+## however long they have been in (except one still playing on time earned with a task).
 ##
 ##   C -> H   req_parent_state()              the guest's world is ready
 ##   H -> C   parent_state(state)             when it changes and every RESEND seconds (see state_of)
@@ -42,6 +44,7 @@ var _told: Dictionary = {}  # peer -> what it was last told that matters, to tel
 var _since_told: Dictionary = {}
 var _prize_wait: Dictionary = {}
 var _save_left := SAVE_EVERY
+var _shared_break := 0  # HOST: when the host's last break that everyone was sent on ends
 var _left := 0.0
 
 
@@ -50,6 +53,7 @@ func attach(p_rules: BreakTime, p_rewards: RewardSync, host_mode: int = -1) -> v
 	rules = p_rules
 	rewards = p_rewards
 	if is_host:
+		_shared_break = rules.break_until if rules != null else 0  # (one from an earlier session is only the host's)
 		if not multiplayer.peer_disconnected.is_connected(forget):
 			multiplayer.peer_disconnected.connect(forget)
 	else:
@@ -130,6 +134,7 @@ func _process(delta: float) -> void:
 
 ## HOST. Runs every guest's clock.
 func tick(delta: float, now: int = -1) -> void:
+	_break_together(now)
 	for peer: int in clocks:
 		var c: BreakTime = clocks[peer]
 		c.follow_rules()
@@ -142,6 +147,19 @@ func tick(delta: float, now: int = -1) -> void:
 	if _save_left <= 0.0:
 		_save_left = SAVE_EVERY
 		save_all()
+
+
+## The host's break has just started: every guest's does too.
+func _break_together(now: int) -> void:
+	if not host_plays or rules.phase(now) != "break" or rules.break_until == _shared_break:
+		return
+	_shared_break = rules.break_until
+	for peer: int in clocks:
+		var c: BreakTime = clocks[peer]
+		c.follow_rules()
+		if c.phase(now) == "play" and c.allowed == 0 and c.played >= 0.0:
+			c.start_break(now)
+			c.break_until = rules.break_until
 
 
 func save_all() -> void:

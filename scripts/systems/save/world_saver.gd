@@ -21,6 +21,7 @@ extends Node
 ##                  usual start hour.
 ##   pet_trust      PetTrust.to_dict(): how far players have got taming wild creatures (format 8)
 ##   freed          PetSync.freed: {wild spot: the name of the pet released there} (format 17)
+##   folk           Homecoming.to_save(): {mended place: {since, here, lanterns}} (format 18)
 ##   memory         MemorySync.to_save(): {player ID: [verse IDs remembered]} (format 9)
 ##   saplings       [[x, y, z, seconds_left], ...]: how long each planted sapling still has to grow
 ##                  (SaplingGrower). Optional: saplings not listed start their wait again.
@@ -67,6 +68,8 @@ var jeeps: Callable
 ## Returns PuzzleSync.to_save() (S5-11), saved as "puzzles".
 var puzzles: Callable
 
+## Returns Homecoming.to_save() (S5-32), saved as "folk".
+var folk: Callable
 ## Returns StorageSync.to_save() (S5-27), saved as "storage".
 var storage: Callable
 
@@ -227,6 +230,8 @@ func save_now() -> Dictionary:
 		extras["jeeps"] = jeeps.call()
 	if puzzles.is_valid():
 		extras["puzzles"] = puzzles.call()
+	if folk.is_valid():
+		extras["folk"] = folk.call()
 	if storage.is_valid():
 		extras["storage"] = storage.call()
 	var r := WorldSave.save(path, make_envelope(building.edit_log, inventory,

@@ -35,6 +35,8 @@ signal chest_changed(key: String)
 signal inscription_revealed(key: String)
 ## Emitted on every peer when the last missing block of a ruin is placed (live edits only).
 signal rebuilt(key: String)
+## Emitted on every peer when a building has been repaired (live edits only, once a session).
+signal repaired(key: String)
 ## Emitted on every peer when a lighthouse's lamp is lit or goes dark (`live`: just now, not from a save).
 signal lamp_changed(key: String, lit: bool, live: bool)
 
@@ -49,6 +51,10 @@ const NO_ID := "local"
 const FAINT_REACH := 2.2
 ## How long a carving glows after light reaches it.
 const REVEAL_SECONDS := 90.0
+## Books stand side by side: you have to look this close (blocks) to the middle of one.
+const BOOK_SIZE := 0.27
+## A building somebody is working on is looked at again this often.
+const REPAIR_SECONDS := 1.0
 
 var building: BuildingController
 var is_host := true
@@ -64,10 +70,15 @@ var opened: Dictionary = {}
 var finders: Dictionary = {}
 ## Glowing carvings: key -> seconds left.
 var revealed: Dictionary = {}
-## Ruins to finish: key -> {key, marker, cells: Array[Vector3i] (world), done: bool, note_cell: Vector3i}.
+## Ruins to finish: key -> {key, marker, cells: Array[Vector3i] (world), done: bool, note_cell: Vector3i,
+## kind (the structure's own id), along_x (false: it stands turned)}.
 var rebuilds: Dictionary = {}
 
-## Lighthouse lamps: key -> {key, marker, cell: Vector3i, lit: bool}.
+## Buildings to repair in any style (S5-32, "repair" markers): key -> {key, marker, kind, along_x, origin, size,
+## cell: Vector3i (the marker's), missing: Array[String] (RepairCheck.PARTS), done: bool, changes: int (goes up
+## with every look at it), ground: the generated blocks seen so far}. Read from the blocks, like ruins.
+var repairs: Dictionary = {}
+## Lighthouse lamps: key -> {key, marker, cell: Vector3i, lit: bool, kind, along_x}.
 var lamps: Dictionary = {}
 ## Which blocks give light. Unset: no lamp can be lit.
 var light_data: BlockLightData
@@ -76,6 +87,8 @@ var hour: Callable
 ## Callable(lock: String) -> bool: whether the puzzle a chest is sealed by is solved.
 var unlocked: Callable
 
+var _to_check: Dictionary = {}  # keys of repairs somebody has built at since they were last looked at
+var _since_repairs := 0.0
 var _lamp_lights: Dictionary = {}  # key -> LighthouseLight
 var _lids: Dictionary = {}  # key -> Node3D (the chest's lid)
 var _glows: Dictionary = {}  # key -> [material, OmniLight3D] of a carving
@@ -100,6 +113,10 @@ func setup(world_seed: int, p_building: BuildingController, host_mode: int = -1)
 			for key: String in lamps:
 				if lamps[key].cell == pos:
 					_check_lamp(key, true)
+			for key: String in repairs:
+				var r: Dictionary = repairs[key]
+				if AABB(r.origin, r.size + Vector3i(0, RepairCheck.ROOF_REACH, 0)).has_point(pos):
+					_to_check[key] = true
 			if _rebuild_cells.has(pos):
 				_check_rebuild(_rebuild_cells[pos], true))
 	load_opened(_pending_opened)
@@ -121,10 +138,17 @@ func add_placement(p: StructurePlacer.Placement) -> void:
 		if m.type == "rebuild":
 			_add_rebuild(p, m)
 			continue
+		if m.type == "repair":
+			var building_key := "%s/%s" % [p.id, str(m.get("id", ""))]
+			repairs[building_key] = {"key": building_key, "marker": m, "kind": p.structure.id, "origin": p.origin, "size": p.structure.size,
+				"along_x": p.structure.size.x >= p.structure.size.z, "cell": p.to_world(m.pos), "missing": RepairCheck.PARTS.duplicate(), "done": false, "changes": 0, "ground": {}}
+			_check_repair(building_key, false)
+			continue
 		if m.type == "lamp":
 			var lamp := "%s/%s" % [p.id, str(m.get("id", ""))]
 			var at := p.to_world(m.pos)
-			lamps[lamp] = {"key": lamp, "marker": m, "cell": at, "lit": false}
+			lamps[lamp] = {"key": lamp, "marker": m, "cell": at, "lit": false,
+				"kind": p.structure.id, "along_x": p.structure.size.x >= p.structure.size.z}
 			spots[lamp] = {"key": lamp, "type": "lamp", "marker": m, "cell": at, "center": Vector3(at) + Vector3(0.5, 0.3, 0.5)}
 			_check_lamp(lamp, false)
 			continue
@@ -159,7 +183,7 @@ func spot_in_view(from: Vector3, forward: Vector3, blocked: Callable = Callable(
 		var v := center - from
 		var d := v.dot(forward)
 		var reach := FAINT_REACH if spots[key].type == "inscription" and not revealed.has(key) else REACH
-		if d < 0.0 or d > reach or (v - forward * d).length() > 0.6 or d >= best_d:
+		if d < 0.0 or d > reach or (v - forward * d).length() > (BOOK_SIZE if spots[key].type == "book" else 0.6) or d >= best_d:
 			continue
 		if blocked.is_valid() and blocked.call(from, center - forward * 0.1):
 			continue
@@ -316,6 +340,10 @@ func reveal_near(origin: Vector3, light_range: float) -> Array:
 
 
 func _process(delta: float) -> void:
+	_since_repairs += delta
+	if _since_repairs >= REPAIR_SECONDS:
+		_since_repairs = 0.0
+		check_repairs()
 	for key: String in revealed.keys():
 		revealed[key] -= delta
 		if revealed[key] <= 0.0:
@@ -332,6 +360,61 @@ static func is_rebuilt(cells: Array, block_at: Callable) -> bool:
 		if not BuildingController.is_solid(int(block_at.call(c))):
 			return false
 	return not cells.is_empty()
+
+
+## Looks again at the buildings somebody has built at since the last time.
+func check_repairs() -> void:
+	for key: String in _to_check.keys():
+		_check_repair(key, true)
+	_to_check.clear()
+
+
+func _check_repair(key: String, live: bool) -> void:
+	if building == null:
+		return
+	var r: Dictionary = repairs[key]
+	var ground: Dictionary = r.ground
+	r.missing = RepairCheck.missing(r.origin, r.size, r.marker,
+		func(at: Vector3i) -> int:
+			var id := building.edit_log.get_block(at)
+			if id != WorldEditLog.NO_EDIT:
+				return id
+			if not ground.has(at):  # (working out the generated block is slow, and it never changes)
+				ground[at] = building.block_at(at)
+			return ground[at],
+		func(id: int) -> bool: return light_data != null and light_data.gives_light(id))
+	r.changes += 1
+	var was: bool = r.done
+	r.done = (r.missing as Array).is_empty()
+	if r.done and not was and live and not _celebrated.has(key):
+		_celebrated[key] = true
+		celebrate(self, Vector3(r.cell) + Vector3(0.5, 0.5, 0.5))
+		repaired.emit(key)
+
+
+## The books that can be read at `place` from now on: [{id, center: Vector3, title, text (string keys)}] (S5-32).
+func set_books(place: String, books: Array[Dictionary]) -> void:
+	for key: String in spots.keys():
+		if spots[key].type == "book" and spots[key].place == place:
+			spots.erase(key)
+	for b: Dictionary in books:
+		spots[b.id] = {"key": b.id, "type": "book", "place": place, "marker": {"title": b.title, "text": b.text}, "center": b.center}
+
+
+## The text of note `spot`. In a building that needs repairing, what is still missing is pencilled underneath.
+func note_text(spot: Dictionary) -> String:
+	var text := Strings.t(str(spot.marker.get("text", "")))
+	if spot.type == "book":
+		return text
+	for key: String in repairs:
+		if str(spot.key).get_slice("/", 0) != key.get_slice("/", 0) or repairs[key].done:
+			continue
+		var parts := PackedStringArray()
+		for part: String in repairs[key].missing:
+			var part_key := "repair.missing." + part
+			parts.append(Strings.t(part_key))
+		text += "\n\n" + Strings.t("repair.missing", {"parts": ", ".join(parts)})
+	return text
 
 
 ## Where ruin `key` is (the middle of its cells), for effects and the /rebuild command.
@@ -352,7 +435,8 @@ func _add_rebuild(p: StructurePlacer.Placement, m: Dictionary) -> void:
 			var cell := p.to_world(Vector3i(JsonUtil.int_or(c[0], 0), JsonUtil.int_or(c[1], 0), JsonUtil.int_or(c[2], 0)))
 			cells.append(cell)
 			_rebuild_cells[cell] = key
-	rebuilds[key] = {"key": key, "marker": m, "cells": cells, "done": false, "note_cell": p.to_world(m.pos)}
+	rebuilds[key] = {"key": key, "marker": m, "cells": cells, "done": false, "note_cell": p.to_world(m.pos),
+		"kind": p.structure.id, "along_x": p.structure.size.x >= p.structure.size.z}
 
 
 ## Looks again at ruin `key`. Rebuilt: its note appears (and, when `live`, the celebration plays the

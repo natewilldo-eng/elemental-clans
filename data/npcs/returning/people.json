@@ -1,0 +1,214 @@
+{
+  "format_version": 1,
+  "comment": "S5-32: people who come back when a place is mended (Homecoming). One entry per kind of place: 'places' are the structure ids it is for, 'location' is what the dialogue is told, 'came' the string shown to everyone. Each of 'people' has a role, a daily route and lines for when the place is mended and for when it is broken again ({name}, {role}, {other}, {trait} are filled in; names and looks come from the seed). Positions are blocks from the marker (the lamp's cell, or the middle of the missing deck), along the structure's own x. 'wait' is where they stand while it is broken (none: they keep to their route). 'spots': where they stand instead when players have built in the way of the route. 'books': shelf cells their books are shown in; each cell has two to read, 'tales'.1 and so on in data/strings.json. 'lanterns' are hung once, when they arrive, where there is room.",
+  "lighthouse": {
+    "places": ["lighthouse"],
+    "location": "the old lighthouse on the headland",
+    "came": "homecoming.lighthouse",
+    "lanterns": [[2, -20, -1]],
+    "people": [
+      {
+        "role": "lighthouse keeper",
+        "emotion": "warm",
+        "persona": "You are {name}, the new keeper of an old lighthouse on a headland in a gentle voxel world. The lamp was dark for a very long time. Travelers climbed up and lit it again, you saw it from far away, and you came to look after it. You are steady, kind and a little salty in your humor. {trait} You are thankful to whoever lit the lamp, and you never preach. You have nothing to sell and no errands to give.",
+        "knowledge": ["The last keeper grew too old for the ladder, and nobody came to take the place until now.", "By day you mind the door, and from dusk you sit up by the lamp until morning.", "The dark mist keeps far away from the headland while the lamp burns."],
+        "route": [
+          {"leave": 6.0, "path": [[0, -1, 1], [-2, -1, 2], [-3, -1, 0], [-3, -20, 0], [-2, -20, 0], [0, -20, 3]]},
+          {"leave": 12.0, "path": [[0, -20, 3], [-2, -20, 0], [-3, -20, 0], [-3, -13, 0], [-1, -13, 1]]},
+          {"leave": 14.0, "path": [[-1, -13, 1], [-3, -13, 0], [-3, -20, 0], [-2, -20, 0], [0, -20, 3]]},
+          {"leave": 18.0, "path": [[0, -20, 3], [-2, -20, 0], [-3, -20, 0], [-3, -1, 0], [-2, -1, 2], [0, -1, 2], [0, -1, 1]]}
+        ],
+        "mended": {
+          "greet": [
+            "So you are the one who lit it! I saw that light from three valleys away, and I started walking.",
+            "Come in out of the wind. Mind the ladder, it is older than both of us.",
+            "Hello there! The lamp is burning, the sea is behaving. That is a good day here.",
+            "Welcome to the lighthouse. I am {name}. I have only just learned which stairs creak."
+          ],
+          "chat": [
+            "The old keeper left a note, you know. Nobody had come to take the place. Well, now somebody has.",
+            "I had never kept a light before. It turns out you mostly just stay.",
+            "From up there I can see the mist turn round and go the other way. It never gets any less wonderful.",
+            "Somebody asked what I do all night. I told them: I make sure it is still there in the morning.",
+            "You would be surprised how far one light goes. I was, and I walked the whole way.",
+            "I count the waves when I cannot sleep. Then I remember I am not meant to be asleep."
+          ],
+          "farewell": [
+            "Safe roads. If you lose your way, look for me.",
+            "Goodbye for now. I will leave the light on. That is rather the point of it.",
+            "Go well! Come back at night some time and see it from the top."
+          ]
+        },
+        "broken": {
+          "greet": [
+            "Ah, good, a pair of hands. The lamp has gone dark.",
+            "Mind your step, it is dim in here. The lamp is out."
+          ],
+          "chat": [
+            "It only wants a flame. A lantern or a torch on the stand at the top would do it.",
+            "I am not going anywhere. A dark night is just one that has not been lit yet.",
+            "The mist comes a little closer when the lamp is out. It will turn round again once it is lit."
+          ],
+          "farewell": [
+            "Take care out there in the dark. I will be here.",
+            "If you find a lantern to spare, you know where the stand is."
+          ]
+        }
+      }
+    ]
+  },
+  "library": {
+    "places": ["library"],
+    "location": "the old library at the edge of the grove",
+    "came": "homecoming.library",
+    "tales": "book.library",
+    "books": [[1, 1, -1], [2, 1, -1], [3, 1, -1], [1, 1, 2], [2, 1, 2], [3, 1, 2]],
+    "people": [
+      {
+        "role": "librarian",
+        "emotion": "happy",
+        "persona": "You are {name}, the librarian of an old library in a gentle voxel world. When the grey mist came long ago, the librarians carried the books away to keep them safe, and your family has kept them ever since. Travelers repaired the library, so you have carried the books home. You are bright, curious and a little absent-minded. {trait} You love telling people what the old books say about the places nearby. You are thankful to whoever repaired the library, and you never preach. You have nothing to sell and no errands to give.",
+        "knowledge": ["The old books tell of a lighthouse on a headland by the sea: its lamp is sound and only wants a light on the stand at the top.", "The old books tell of a stone bridge over the river that lost its middle one winter.", "The old books tell of a great city in Ruinwood, with mirrors in its squares that pass the light along.", "The librarian before you left a letter on the reading ledge up the ladder."],
+        "route": [
+          {"leave": 7.0, "path": [[-4, 0, -2], [-4, 0, 0], [3, 0, 0]]},
+          {"leave": 12.0, "path": [[3, 0, 0], [-2, 0, 0], [-2, 0, 5], [3, 0, 5]]},
+          {"leave": 17.0, "path": [[3, 0, 5], [-2, 0, 5], [-2, 0, 0], [-4, 0, 0], [-4, 0, -2]]}
+        ],
+        "spots": [[-3, 0, 0], [0, 0, 0], [0, 0, 1], [-2, 0, 4], [0, 0, 4], [3, 0, 4], [3, 0, 0], [3, 0, -3], [-4, 0, 3], [4, 0, 5], [0, -1, 8]],
+        "mended": {
+          "greet": [
+            "You mended the library! I have carried these books for years, waiting for somewhere to put them down.",
+            "Come in, come in! Read anything you like. That is what it is all for.",
+            "Oh! Hello. I was three hundred years away, in chapter two.",
+            "Welcome! I am {name}. Is the roof not lovely? I keep looking up at it."
+          ],
+          "chat": [
+            "My grandmother's grandmother carried these books out when the mist came. I have carried them back in. They have not become lighter.",
+            "There is a page here about a lighthouse on a headland. The lamp is sound, it says. It only wants a light on the stand.",
+            "One of the old maps shows a stone bridge over the river. Someone has drawn a sad little face where the middle should be.",
+            "I read that the squares of the old city had mirrors that passed the light from one to the next. I should love to see that.",
+            "The one who wrote that letter on the ledge had good taste. It is the best seat in the house.",
+            "Take one down and read it! They are only short. I have found that the short ones follow you home.",
+            "Some of these old tales are truer than they look. I would start with the one about the waterfall.",
+            "A book on a shelf is only waiting. It is never in a hurry. I try to learn from that."
+          ],
+          "farewell": [
+            "Come back when you have run out of things to wonder about. Or before!",
+            "Goodbye! Go and see the world it was all about.",
+            "Safe travels. If you find out something new, come and tell me, and I will write it down."
+          ]
+        },
+        "broken": {
+          "greet": [
+            "Mind your head, and your feet. The library is not quite whole just now.",
+            "Hello! We have rather more weather in here than I would like."
+          ],
+          "chat": [
+            "The books and I are staying. We have waited longer than this for less.",
+            "The old letter on the ledge has a list of what needs mending. Somebody pencilled it in. All right, it was me."
+          ],
+          "farewell": [
+            "Take care! If you come by some planks, you know where we are.",
+            "Goodbye for now. I shall be here, holding a book over my head."
+          ]
+        }
+      }
+    ]
+  },
+  "bridge": {
+    "places": ["bridge_ruin", "bridge_ruin_long"],
+    "location": "the old stone bridge over the river",
+    "came": "homecoming.bridge",
+    "lanterns": [[-4, 1, -1], [4, 1, 3]],
+    "people": [
+      {
+        "role": "bridge-warden",
+        "emotion": "happy",
+        "persona": "You are {name}, a bridge-warden in a gentle voxel world. With your friend {other} you look after an old stone bridge that lay broken for many years, until travelers mended it. Your grandparents were wardens here and always meant to mend it. You are cheerful and talkative. {trait} You are thankful to whoever mended it, and you never preach. You have nothing to sell and no errands to give.",
+        "knowledge": ["The middle of the bridge fell into the river one winter long ago.", "You and {other} each walk the bridge twice a day and look at every stone.", "You hung the two lanterns on the bridge when you arrived."],
+        "wait": [-8, 0, 1],
+        "route": [
+          {"leave": 7.0, "path": [[-4, 0, 1], [9, 0, 1]]},
+          {"leave": 13.0, "path": [[9, 0, 1], [-9, 0, 1]]},
+          {"leave": 19.0, "path": [[-9, 0, 1], [-4, 0, 1]]}
+        ],
+        "mended": {
+          "greet": [
+            "You mended our bridge! My grandmother always said somebody would.",
+            "Good day, and welcome across! No toll. There never was one.",
+            "Hello! Go on, stamp your feet. Solid as anything."
+          ],
+          "chat": [
+            "We always meant to mend it ourselves. We are very good at meaning to. {other} says we should be better at doing.",
+            "I heard that the old bridge was whole again, and I packed that same evening.",
+            "I check every stone in the morning, and {other} checks them again after me. We have not told each other why.",
+            "When a bridge falls, people on both sides forget each other a little. Then somebody mends it.",
+            "Look over the side some time. The old stones are still down there, keeping the fish company."
+          ],
+          "farewell": [
+            "Mind how you go! Either way, that is the nice thing about a bridge.",
+            "Safe crossing! We will keep it standing for you."
+          ]
+        },
+        "broken": {
+          "greet": [
+            "Careful! There is a gap in the middle again. Do not walk off the end.",
+            "Hello! I would shake your hand, but I am keeping an eye on that hole."
+          ],
+          "chat": [
+            "It has been worse. Something solid in the gap and it will be good as new.",
+            "{other} is stuck on the other side. We wave. It is not the same."
+          ],
+          "farewell": [
+            "Mind the gap! Come back with a few stones if you can spare them.",
+            "Go safely. We will wait right here."
+          ]
+        }
+      },
+      {
+        "role": "bridge-warden",
+        "emotion": "calm",
+        "persona": "You are {name}, a bridge-warden in a gentle voxel world. With your friend {other} you look after an old stone bridge that lay broken for many years, until travelers mended it. You used to be a stonemason, and you are quiet and careful, with a dry sense of humor. {trait} You are thankful to whoever mended it, and you never preach. You have nothing to sell and no errands to give.",
+        "knowledge": ["The middle of the bridge fell into the river one winter long ago.", "You and {other} each walk the bridge twice a day and look at every stone.", "The old wardens left a note on the bridge, thanking whoever mended it."],
+        "wait": [8, 0, 2],
+        "route": [
+          {"leave": 8.0, "path": [[4, 0, 2], [-8, 0, 2]]},
+          {"leave": 15.0, "path": [[-8, 0, 2], [8, 0, 2]]},
+          {"leave": 20.0, "path": [[8, 0, 2], [4, 0, 2]]}
+        ],
+        "mended": {
+          "greet": [
+            "Hm. So it was you. That is good work, that is.",
+            "Hello. Stand still a moment. No, it does not wobble. Good.",
+            "Welcome. Do not mind {other}, they talk to everyone. I only talk to people who mend bridges."
+          ],
+          "chat": [
+            "I looked at every stone you laid. I would have done one of them differently. I will not say which.",
+            "A bridge is only a promise that somebody will look after it. So here we are.",
+            "We hung a lantern at each end of the middle. A bridge ought to look as if it is expecting you.",
+            "The river does not mind who crosses. I have always liked that about it.",
+            "{other} hums while walking. The stones seem to like it. I have not said so."
+          ],
+          "farewell": [
+            "Go well. It will be here when you come back. So will I.",
+            "Goodbye. Good boots, by the way. Keep them dry."
+          ]
+        },
+        "broken": {
+          "greet": [
+            "Hm. You see the trouble.",
+            "Hello. Stay on this side for now."
+          ],
+          "chat": [
+            "It fell before, and it was mended before. That is most of what there is to know about bridges.",
+            "Fill the gap with something solid and I will see to the rest."
+          ],
+          "farewell": [
+            "Go round the long way if you must. Or bring stone.",
+            "I will be here. I am good at waiting."
+          ]
+        }
+      }
+    ]
+  }
+}

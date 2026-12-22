@@ -1,0 +1,319 @@
+extends "res://tests/base_test.gd"
+## S5-32: people come back to the places players mend.
+
+const SEED := 12345
+const LAMP := "lighthouse/lamp"
+const DECK := "bridge_ruin/deck"
+
+
+func _controller() -> BuildingController:
+	var reg := ItemRegistry.load_file()
+	var c := BuildingController.new()
+	c.setup(SEED, reg, Inventory.new(reg))
+	host.add_child(c)
+	return c
+
+
+## One peer's side of a world (sharing blocks with others through `c`).
+func _peer(c: BuildingController, mode: int, time: Array, saved: Variant = null) -> Dictionary:
+	var s := StructureSync.new()
+	s.light_data = BlockLightData.load_file(c.registry)
+	host.add_child(s)
+	s.setup(SEED, c, mode)
+	var body := Node3D.new()
+	host.add_child(body)
+	var n := NpcSync.new()
+	n.player_for = func(_id: int) -> Node3D: return body
+	host.add_child(n)
+	n._hour_override = 8.0
+	n.setup(SEED, null, DialogueService.new(null) if mode == 1 else null, mode)
+	var h := Homecoming.new()
+	var sent: Array = []
+	h.transport = func(peer: int, method: StringName, args: Array) -> void: sent.append([peer, method, args])
+	h.now = func() -> float: return time[0]
+	host.add_child(h)
+	h.setup(SEED, s, n, c, mode, saved)
+	var heard: Array = []
+	h.came_back.connect(func(t: String) -> void: heard.append(t))
+	return {"s": s, "n": n, "h": h, "body": body, "sent": sent, "heard": heard}
+
+
+func _free(p: Dictionary) -> void:
+	for k: String in ["h", "n", "s", "body"]:
+		(p[k] as Node).free()
+
+
+func test_they_come_in_the_morning_after_a_while() -> void:
+	assert_near(Homecoming.arrival(0.75), 1.0 + 8.0 / 24.0, 0.001, "lit at dusk: the next morning")
+	assert_near(Homecoming.arrival(0.95), 2.0 + 8.0 / 24.0, 0.001, "lit near midnight: the morning after that")
+	for i in 48:
+		var since := i / 24.0
+		var at := Homecoming.arrival(since)
+		assert_true(at >= since + Homecoming.TRAVEL_DAYS - 0.001 and at < since + Homecoming.TRAVEL_DAYS + 1.001)
+
+
+func test_a_lit_lamp_brings_a_keeper_who_stays() -> void:
+	var c := _controller()
+	var time := [0.5]
+	var a := _peer(c, 1, time)
+	var h: Homecoming = a.h
+	var mm := host.get_node("/root/MultiplayerManager")
+	mm.players[2] = {"name": "Guest", "id": "guest-player-0002"}
+	assert_true(a.s.lamps.has(LAMP))
+	h.tick()
+	assert_eq(h.folk, {}, "nothing is mended")
+	var cell: Vector3i = a.s.lamps[LAMP].cell
+	assert_true(c.world_edit(cell, BlockLibrary.LANTERN).ok)
+	h.tick()
+	assert_true(h.folk.has(LAMP) and not h.folk[LAMP].here)
+	assert_eq(a.heard, [], "not at once")
+	# Dark again before the morning: they do not come until it burns.
+	c.world_edit(cell, 0)
+	time[0] = 5.0
+	h.tick()
+	assert_false(h.folk[LAMP].here)
+	c.world_edit(cell, BlockLibrary.LANTERN)
+	h.tick()
+	h.refresh()
+	assert_true(h.folk[LAMP].here)
+	assert_eq(a.heard.size(), 1)
+	assert_false(str(a.heard[0]).contains("{"), str(a.heard))
+	assert_eq(a.sent, [[2, &"folk_here", [[LAMP], LAMP]]])
+	var key := LAMP + ":0"
+	assert_true(a.n.residents.has(key))
+	# A guest sees the same person in the same place, and hears of it.
+	var g := _peer(c, 0, time)
+	g.h.folk_here([LAMP], LAMP)
+	assert_eq(g.heard, a.heard)
+	assert_eq(g.n.where(key), a.n.where(key))
+	assert_eq(g.n.display_name(key), a.n.display_name(key))
+	assert_eq(g.n.residents[key].npc.look, a.n.residents[key].npc.look)
+	# They talk.
+	a.body.global_position = a.n.where(key).pos
+	var r: Dictionary = await a.n.handle_talk(1, key)
+	assert_true(r.ok and str(r.line).length() > 5, str(r))
+	var happy: Dictionary = a.n.residents[key].npc.fallback_lines
+	# The lamp goes dark: they stay, and say what is needed.
+	c.world_edit(cell, 0)
+	for p: Dictionary in [a, g]:
+		p.h.refresh()
+		assert_true(p.n.residents.has(key), "nobody leaves")
+		assert_true(p.n.residents[key].npc.fallback_lines != happy)
+	c.world_edit(cell, BlockLibrary.TORCH)
+	a.h.refresh()
+	assert_eq(a.n.residents[key].npc.fallback_lines, happy, "glad again")
+	h.tick()
+	assert_eq(a.heard.size(), 1, "told only once")
+	# Saved, and there again when the world is opened, without a message.
+	var saved: Variant = JSON.parse_string(JSON.stringify(h.to_save()))
+	var later := _peer(c, 1, time, saved)
+	assert_true(later.n.residents.has(key))
+	later.h.tick()
+	assert_eq(later.heard, [])
+	mm.players.erase(2)
+	for p: Dictionary in [a, g, later]:
+		_free(p)
+	c.free()
+
+
+func test_a_mended_bridge_brings_two_wardens_and_their_lanterns() -> void:
+	for version in [5, 8]:
+		TerrainGenerator.use_version(version)
+		var c := _controller()
+		var time := [1.0]
+		var a := _peer(c, 1, time)
+		assert_true(a.s.rebuilds.has(DECK))
+		for cell: Vector3i in a.s.rebuilds[DECK].cells:
+			c.world_edit(cell, BlockLibrary.PLANKS)
+		a.h.tick()
+		var before: int = c.edit_log.seq
+		time[0] = 3.0
+		a.h.tick()
+		a.h.refresh()
+		assert_true(a.n.residents.has(DECK + ":0") and a.n.residents.has(DECK + ":1"))
+		assert_eq(c.edit_log.seq, before + 2, "two lanterns")
+		assert_true(a.n.display_name(DECK + ":0") != a.n.display_name(DECK + ":1"))
+		# Someone takes a lantern: it is not hung again.
+		a.h.tick()
+		assert_eq(c.edit_log.seq, before + 2)
+		# Broken again: each waits on their own side, on what is left of the deck.
+		c.world_edit(a.s.rebuilds[DECK].cells[4], 0)
+		a.h.refresh()
+		var one: Vector3 = a.n.where(DECK + ":0").pos
+		var two: Vector3 = a.n.where(DECK + ":1").pos
+		assert_true(one.distance_to(two) > 12.0)
+		for at: Vector3 in [one, two]:
+			assert_true(BuildingController.is_solid(c.block_at(Vector3i(at.floor()) + Vector3i.DOWN)), "stands on the bridge")
+		_free(a)
+		c.free()
+
+
+func test_two_arrivals_on_one_morning_are_told_apart() -> void:
+	var c := _controller()
+	var time := [1.0]
+	var a := _peer(c, 1, time)
+	for cell: Vector3i in a.s.rebuilds[DECK].cells:
+		c.world_edit(cell, BlockLibrary.PLANKS)
+	c.world_edit(a.s.lamps[LAMP].cell, BlockLibrary.LANTERN)
+	a.h.tick()
+	time[0] = 4.0
+	a.h.tick()
+	assert_eq(a.heard.size(), 1)
+	for i in Homecoming.CHECKS_APART:
+		a.h.tick()
+	assert_eq(a.heard.size(), 2)
+	_free(a)
+	c.free()
+
+
+const LIBRARY := "library/repair"
+
+
+## Repairs the library as a player might: a flat roof of planks, glass and a door in the walls.
+func _repair(c: BuildingController, r: Dictionary) -> void:
+	var size: Vector3i = r.size
+	for z in size.z:
+		for x in size.x:
+			var at: Vector3i = r.origin + Vector3i(x, 0, z)
+			var edge := x == 0 or z == 0 or x == size.x - 1 or z == size.z - 1
+			for y in ([1, 2, 3] if edge and not (z == size.z - 1 and x == 6) else [0, 9]):
+				if BlockLibrary.walk_through(c.block_at(at + Vector3i(0, y, 0))):
+					c.world_edit(at + Vector3i(0, y, 0), BlockLibrary.GLASS if edge else BlockLibrary.PLANKS)
+	c.world_edit(r.origin + Vector3i(10, 1, 1), BlockLibrary.LANTERN)
+
+
+func test_a_repaired_library_brings_the_librarian_and_the_books() -> void:
+	var c := _controller()
+	var time := [1.0]
+	var a := _peer(c, 1, time)
+	var s: StructureSync = a.s
+	var r: Dictionary = s.repairs[LIBRARY]
+	assert_eq(r.missing, RepairCheck.PARTS, "a ruin needs everything")
+	var note: Dictionary = s.spots["library/letter"]
+	assert_true(s.note_text(note).contains(Strings.t("repair.missing.roof")))
+	assert_eq(s.note_text(s.spots["lighthouse/log"] if s.spots.has("lighthouse/log") else s.spots["watchtower/note"]).contains("Pencilled"), false)
+	var heard: Array = []
+	s.repaired.connect(func(k: String) -> void: heard.append(k))
+	_repair(c, r)
+	s.check_repairs()
+	assert_eq(r.missing, [] as Array[String])
+	assert_eq(heard, [LIBRARY])
+	assert_false(s.note_text(note).contains("Pencilled"))
+	a.h.tick()
+	time[0] = 3.0
+	a.h.tick()
+	a.h.refresh()
+	var key := LIBRARY + ":0"
+	assert_true(a.n.residents.has(key))
+	assert_eq(a.n.residents[key].npc.role, "librarian")
+	assert_eq(a.n.residents[key].route.legs.size(), 3, "the usual day")
+	assert_true(a.h._books.has(LIBRARY) and a.h._books[LIBRARY].multimesh.instance_count > 20)
+	# A wide open entrance is a style, not damage.
+	for z in range(4, 8):
+		for y in [1, 2, 3]:
+			c.world_edit(r.origin + Vector3i(12, y, z), 0)
+	s.check_repairs()
+	assert_eq(r.missing, [] as Array[String])
+	# Every book can be read, each by looking at it, and none has the pencilled list.
+	var tales := {}
+	for k: String in s.spots:
+		if s.spots[k].type == "book":
+			var spot: Dictionary = s.spots[k]
+			assert_eq(s.spot_in_view(spot.center + Vector3(0, 0.6, 1.6), Vector3(0, -0.6, -1.6).normalized()), spot, k)
+			tales[s.note_text(spot)] = true
+			assert_true(Strings.has(str(spot.marker.title)) and Strings.has(str(spot.marker.text)), k)
+			assert_true(s.note_text(spot).length() in range(300, 1000), "%s fits on the page: %d" % [k, s.note_text(spot).length()])
+	assert_eq(tales.size(), 12)
+	var words := " ".join(tales.keys()).to_lower()
+	for w: String in load("res://tests/test_dialogue.gd").FORBIDDEN_IP_WORDS:
+		assert_false(words.contains(w), "'%s'" % w)
+	# A table in the way: they stand where there is room, the same on every PC.
+	c.world_edit(r.cell, BlockLibrary.PLANKS)
+	s.check_repairs()
+	a.h.refresh()
+	var g := _peer(c, 0, time)
+	g.h.folk_here([LIBRARY], "")
+	var at: Vector3 = a.n.where(key).pos
+	assert_eq(g.n.where(key).pos, at)
+	assert_true(BlockLibrary.walk_through(c.block_at(Vector3i(at.floor()))))
+	# A shelf taken down: no books hang in the air.
+	var before: int = a.h._books[LIBRARY].multimesh.instance_count
+	c.world_edit(r.cell + Vector3i(1, 0, -1), 0)
+	s.check_repairs()
+	a.h.refresh()
+	assert_true(a.h._books[LIBRARY].multimesh.instance_count < before)
+	assert_eq(s.spots.values().filter(func(v: Dictionary) -> bool: return v.type == "book").size(), 10, "and its two tales go with it")
+	# The light gone: they stay, and the note says so.
+	c.world_edit(r.origin + Vector3i(10, 1, 1), 0)
+	s.check_repairs()
+	a.h.refresh()
+	assert_eq(r.missing, ["light"] as Array[String])
+	assert_true(a.n.residents.has(key))
+	assert_true(s.note_text(note).contains(Strings.t("repair.missing.light")))
+	_free(a)
+	_free(g)
+	c.free()
+
+
+func test_they_only_walk_where_there_is_room() -> void:
+	for id: String in ["lighthouse", "bridge_ruin", "bridge_ruin_long", "library"]:
+		for turned in ([false, true] if id.begins_with("bridge") else [false]):
+			var s := StructurePlacer.structure(id)
+			var ladder := s.block_at(Vector3i(3, 10, 6))
+			if turned:
+				s = s.turned()
+			var t := Homecoming.template(id)
+			assert_false(t.is_empty(), id)
+			var m: Dictionary = (s.markers_of("lamp") + s.markers_of("rebuild") + s.markers_of("repair"))[0]
+			var filled := {}
+			for c: Array in m.get("cells", []):
+				filled[Vector3i(int(c[0]), int(c[1]), int(c[2]))] = true
+			for mended in [true, false]:
+				for person: Dictionary in t.people:
+					var r := Homecoming.route(person, {"at": m.pos, "along_x": not turned, "mended": mended})
+					assert_true(r != null, "%s: every leg starts where the last one ended" % id)
+					for leg: Dictionary in r.legs:
+						var path: Array[Vector3] = leg.path
+						for i in range(1, path.size()):
+							for k in 41:
+								var at := path[i - 1].lerp(path[i], k / 40.0)
+								var cell := Vector3i(at.floor())
+								var where := "%s%s at %s" % [id, " turned" if turned else "", cell]
+								for up in 2:
+									var b := s.block_at(cell + Vector3i(0, up, 0))
+									assert_true(b == TerrainGenerator.AIR or (id == "lighthouse" and b == ladder), "room: " + where)
+								if is_equal_approx(path[i].y, path[i - 1].y):
+									var under := cell + Vector3i.DOWN
+									assert_true(s.block_at(under) != TerrainGenerator.AIR or (mended and filled.has(under)) or (id == "library" and under.y == 0), "floor: " + where)
+
+
+func test_the_people_are_whole_and_on_brand() -> void:
+	var text := JSON.stringify(Homecoming.data()).to_lower()
+	for w: String in load("res://tests/test_dialogue.gd").FORBIDDEN_IP_WORDS:
+		assert_false(text.contains(w), "'%s'" % w)
+	for kind: String in ["lighthouse", "bridge_ruin", "library"]:
+		var t := Homecoming.template(kind)
+		assert_true(Strings.has(str(t.came)))
+		for mended in [true, false]:
+			for who: Dictionary in Homecoming.people(SEED, Vector3i(100, 40, -60), t, mended):
+				assert_false(JSON.stringify(who).contains("{name}") or JSON.stringify(who).contains("{other}") or JSON.stringify(who).contains("{trait}"))
+				for situation: String in ["greet", "chat", "farewell"]:
+					assert_true((who.fallback_lines[situation] as Array).size() >= 1)
+					for line: String in who.fallback_lines[situation]:
+						assert_true(line.length() <= 280, line)
+	assert_eq(Homecoming.template("watchtower"), {})
+
+
+func test_nonsense_is_skipped_and_older_saves_migrate() -> void:
+	var h := Homecoming.new()
+	h.load_saved({"lighthouse/lamp": {"since": 2, "here": true}, "x": 5, 3: {}, "y": {"since": "soon"}, "z".repeat(90): {"since": 1.0}})
+	assert_eq(h.folk.keys(), ["lighthouse/lamp"])
+	assert_eq(h.here, {"lighthouse/lamp": true})
+	h.load_saved([])
+	assert_eq(h.folk, {})
+	h.is_host = false
+	h.folk_here("x", 5)
+	h.folk_here([4, "z".repeat(90), "bridge_ruin/deck"], "")
+	assert_eq(h.here, {"bridge_ruin/deck": true}, "remembered until the world is ready")
+	h.free()
+	assert_eq(WorldSave.migrate({"format_version": 17}).envelope.get("folk"), {})

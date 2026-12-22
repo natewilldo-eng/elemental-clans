@@ -46,6 +46,7 @@ var pet_sync: PetSync
 var jeeps: JeepFleet
 ## NPCs who live at structures, and talking to them.
 var npc_sync: NpcSync
+var homecoming: Homecoming
 var memory: MemorySync
 ## S4-14: landmarks found and the roster, for the compass bar.
 var compass: CompassSync
@@ -149,6 +150,9 @@ func _ready() -> void:
 	npc_sync.player_for = edit_sync.player_for
 	npc_sync.pet_info = pet_sync.told_of
 	add_child(npc_sync)
+	homecoming = Homecoming.new()
+	homecoming.name = "Homecoming"
+	add_child(homecoming)
 	memory = MemorySync.new()
 	memory.name = "MemorySync"
 	memory.player_for = edit_sync.player_for
@@ -376,6 +380,8 @@ func _start(p_seed: int) -> void:
 	_setup_mist()
 	sleep.setup(building, day_night, 1 if edit_sync.is_host else 0)
 	npc_sync.setup(world_seed, day_night, make_dialogue() if edit_sync.is_host else null, 1 if edit_sync.is_host else 0)
+	homecoming.now = func() -> float: return day_night.clock.day + day_night.clock.hour / 24.0
+	homecoming.setup(world_seed, structures, npc_sync, building, 1 if edit_sync.is_host else 0, save.envelope.get("folk") if not save.is_empty() else null)
 
 	# S4-0: F3 frame counter and /fps (host and guest).
 	var frames := FrameCounter.new()
@@ -441,6 +447,7 @@ func _start(p_seed: int) -> void:
 		saver.name = "WorldSaver"
 		saver.setup(WorldSaver.path_for(mm.world_name), building, inventory)
 		saver.treasure = structures.to_save
+		saver.folk = homecoming.to_save
 		saver.pets = pet_sync.to_save
 		saver.guest_inventories = edit_sync.guest_inventories_to_save
 		saver.hour = func() -> float: return day_night.clock.hour
@@ -895,6 +902,11 @@ func _setup_local_player() -> void:
 	puzzles.refused.connect(func(why: String) -> void:
 		if why == "solved":
 			prompt.show_message(Strings.t("puzzle.already")))
+	structures.repaired.connect(func(key: String) -> void:
+		var done := str(structures.repairs[key].marker.get("done", ""))
+		if Strings.has(done):
+			prompt.show_message(Strings.t(done)))
+	homecoming.came_back.connect(func(text: String) -> void: prompt.show_message(text))
 	structures.lamp_changed.connect(func(_key: String, lit: bool, live: bool) -> void:
 		if lit and live:
 			prompt.show_message(Strings.t("lighthouse.lit")))

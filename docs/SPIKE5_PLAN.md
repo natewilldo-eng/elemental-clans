@@ -470,6 +470,18 @@ player they are talking to (they used to hear about the first cat, whoever it be
 P, Release, and a second question. A pet from the wild lives at its own spot again (anyone can win it over, and it gets its
 old name back); Biscuit waits in the starting meadow. Not while it is hurt, lost or in a jeep. So no pet is ever lost. Players also look after up to five pets now, not three.
 
+### S5-32: Coming home (a player's idea, 2026-12-22)
+The old notes ask for things to be mended; now somebody answers. Light a lighthouse and one of the next mornings a keeper
+comes to look after it (by the door by day, up at the lamp at night). Mend the old bridge and two wardens come, walk it every
+day and hang two lanterns. Repair the library in any style (floor, walls, roof, a light; the notes there say what is still
+missing) and a librarian brings the books home and tells of the other old places; twelve of the books are short tales anyone can take down and read, with true hints in them. They stay for good: if the lamp goes out or the bridge breaks they wait and say what is needed.
+Later, if players like it: the watch at the tower, the street-wardens and a market in the old
+city, and a page about it in the progress booklet.
+
+Also fixed: a parent's break now starts for everyone together, however late somebody joined.
+
+**Later (asked for 2026-12-22):** a parent gives each player their own tasks in the F4 window, instead of one list for everyone.
+
 ## Open questions
 - **Look:** decided 2026-12-21: **cleaner** (S5-0).
 - **Texture size:** stay at 32 pixels a tile, or try 64 on High only? 64 looks finer but costs memory
