@@ -89,6 +89,8 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/networking/jeep_sync.gd | S5-14: host owns the jeep: parts, seats, the pet riding along, rescue; every peer draws it and seats the riders (saved as `jeep`) |
 | scripts/systems/wildlife/wildlife.gd | S5-9: birds, fish, butterflies and crabs: where, when and how they move, from the seed and the shared hour (pure functions; never sent) |
 | scripts/world/wildlife_view.gd | S5-9: draws the wildlife near the camera (a MultiMesh each; cells worked out on a worker thread) and scatters it from players |
+| scripts/systems/weather/weather.gd | S5-10: when it rains and when fog banks drift by, from the seed, day and hour (pure functions); what they do to the sky and fog |
+| scripts/world/weather_view.gd | S5-10: rain that stops at roofs, leaves and water, snow on the peaks, fog banks, the sound of rain; only looks |
 | scripts/world/jeep_body.gd | S5-14: how the jeep looks and sounds, all made in code |
 | scripts/systems/building/plant_grower.gd | S5-6 (host): grass spreads onto bare dirt, hung vines grow down, picked berry bushes ripen; all as world edits |
 | scripts/systems/building/water_flow.gd | Flowing water (host): water runs into places opened next to it, as world edits of FLOWING_WATER; still water stays still |

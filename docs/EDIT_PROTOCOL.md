@@ -25,7 +25,7 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | C -> H | `resync` | have_seq | Host answers with `edits_since(have_seq)` as `edit_delta`s, or a full snapshot if that returns null. At most one answer per player per second; the client asks again if the gap is still there after 2 s. |
 | H -> C | `resync_done` | (none) | Ends a delta answer to `resync`. (A snapshot answer needs no end marker: the header says how many packets follow.) |
 | C -> H | `request_hour` | (none) | DayNight: sent once the client's world is ready. The host answers with `sync_hour` and then re-sends it every `sync_seconds` (data/day_night.json). |
-| H -> C | `sync_hour` | hour (0-24) | DayNight: the host's time of day. The client takes it and keeps running its own clock between syncs. |
+| H -> C | `sync_hour` | hour (0-24), day, weather | DayNight: the host's time of day. Since S5-10 (protocol 37) also the day number, which the weather is worked out from, and the weather if the host set it with /weather (rain, fog, clear, or empty: as it comes). The client takes it and keeps running its own clock between syncs. |
 | owner -> all | `landing_effect` | strength (0-1) | Player node RPC (unreliable): dust and a thud where a player made a soft landing. Cosmetic only. |
 | C -> H | `req_craft` | recipe_id | CraftSync: the host crafts from its copy of that player's inventory (data/recipes.json). Workbench recipes need a workbench block within 4 blocks of where the host sees the player. At most 10 per second. The changed inventory follows as `inventory_sync`. |
 | H -> C | `craft_result` | recipe_id, error | "" when the craft worked, else a Crafter error code (missing_items, missing_station, no_space, ...). Only to the player who asked. |

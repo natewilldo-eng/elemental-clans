@@ -54,6 +54,7 @@ var hearts_bar: HeartsBar
 var dark_mist: DarkMist
 var mist_banks: MistBanks
 var wildlife: WildlifeView
+var weather: WeatherView
 var biome_tints: BiomeTintMap
 var mist_watch: MistWatch
 var shadows: ShadowSync
@@ -286,6 +287,7 @@ func _start(p_seed: int) -> void:
 		env.sky.sky_material = DayNight.make_sky_material()
 		env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	day_night.setup(clock, $WorldEnvironment.environment, $Sun, edit_sync.is_host)
+	day_night.world_seed = world_seed
 	day_night.highland_weight = func() -> float:
 		if local_player == null:
 			return 0.0
@@ -343,6 +345,7 @@ func _start(p_seed: int) -> void:
 	console.add_command("hearts", _debug_hearts)
 	console.add_command("hurt", _debug_hurt)
 	console.add_command("mist", _debug_mist)
+	console.add_command("weather", _debug_weather)
 	console.add_command("wildlife", func() -> String: return Strings.t("debug.wildlife", wildlife.showing()))
 	console.add_command("shadow", _debug_shadow)
 	console.add_command("shadows", _debug_shadows)
@@ -432,6 +435,15 @@ func _setup_mist() -> void:
 	wildlife.bodies = _player_bodies
 	wildlife.block_at = building.block_at
 	add_child(wildlife)
+	# S5-10: rain, snow on the peaks, and fog banks.
+	weather = WeatherView.new()
+	weather.name = "Weather"
+	weather.setup(world_seed, day_night)
+	weather.camera = wildlife.camera
+	weather.block_at = building.block_at
+	weather.ignore = func() -> Array:
+		return _player_bodies().values().filter(func(b: Variant) -> bool: return b is CollisionObject3D).map(func(b: CollisionObject3D) -> RID: return b.get_rid())
+	add_child(weather)
 	if edit_sync.is_host:
 		mist_watch = MistWatch.new()
 		mist_watch.name = "MistWatch"
@@ -484,6 +496,8 @@ func apply_graphics(level: String) -> void:
 		to.lights = block_lights
 	if wildlife != null:
 		to.wildlife = wildlife
+	if weather != null:
+		to.weather = weather
 	if local_player != null:
 		to.viewer = local_player.get_node_or_null("VoxelViewer")
 	GraphicsQuality.apply(level, to)
@@ -806,6 +820,20 @@ func _debug_drop_next(args: PackedStringArray) -> String:
 
 
 ## /time shows the time of day; /time HOUR (host only, 0-24, e.g. 18.5) sets it for everyone.
+## S5-10: /weather tells you today's weather and the next rain. Host: /weather rain, fog, clear or auto.
+func _debug_weather(args: PackedStringArray) -> String:
+	if args.size() > 0:
+		if not edit_sync.is_host:
+			return Strings.t("debug.host_only")
+		if not args[0] in [Weather.RAIN, Weather.FOG, Weather.CLEAR, "auto"]:
+			return Strings.t("debug.weather_usage")
+		day_night.set_weather("" if args[0] == "auto" else args[0])
+	var clock := day_night.clock
+	var next := Weather.next(world_seed, Weather.RAIN, clock.day, clock.hour)
+	return Strings.t("debug.weather", {"rain": roundi(day_night.weather_amount(Weather.RAIN) * 100.0), "fog": roundi(day_night.weather_amount(Weather.FOG) * 100.0),
+		"days": int(next.get("day", clock.day)) - clock.day, "time": DayNight.format_hour(float(next.get("from", 0.0)))})
+
+
 func _debug_time(args: PackedStringArray) -> String:
 	if args.size() > 0:
 		if not edit_sync.is_host:

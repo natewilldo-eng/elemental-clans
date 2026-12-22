@@ -116,3 +116,8 @@ Same laptop and window, uncapped, 11:00, world 12345, 300 frames each, switched 
 |------|--------------|-------------|--------------------|---------|
 | Meadow by the watchtower | 145-147 fps | 131-133 fps | 26 ms | 12 butterflies, 14 birds |
 | Beach | 160-161 fps | 134-136 fps | 28 ms | 23 crabs, 22 fish, 2 butterflies |
+
+## After S5-10, weather (2026-12-22)
+Same laptop and window, uncapped, meadow, 13:00. The laptop itself swung between 104 and 141 fps in clear weather, so the parts
+were switched off in turn: drawing the drops makes no measurable difference, the script takes about 0.5 ms a frame while it rains.
+Rain gave 95-177 fps over the runs against 104-141 clear; the slowest frame stayed under 33 ms (fog: 32 ms).

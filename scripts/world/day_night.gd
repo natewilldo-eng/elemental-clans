@@ -30,6 +30,13 @@ var highland_amount := 0.0
 ## S4-15: how much the camera is inside the dark mist (0..1), set by MistBanks: darker, thicker fog.
 var dark_mist_amount := 0.0
 var _highland_target := 0.0
+## S5-10: how hard it rains and how thick the fog bank round the camera is (0..1), set by WeatherView.
+var rain_amount := 0.0
+var fog_amount := 0.0
+## S5-10: the weather comes from the seed, unless the host has set it for everyone with /weather
+## (Weather.RAIN, FOG or CLEAR; "": as it comes; not saved).
+var world_seed := 0
+var weather_set := ""
 
 var _env: Environment
 var _sky: ProceduralSkyMaterial
@@ -91,7 +98,26 @@ func _process(delta: float) -> void:
 		if _since_sync >= clock.sync_seconds:
 			_since_sync = 0.0
 			for id: int in listeners:
-				_send(id, &"sync_hour", [clock.hour])
+				_send(id, &"sync_hour", _now())
+
+
+## S5-10: how much of `kind` (Weather.RAIN or FOG) there is now, everywhere alike.
+func weather_amount(kind: String) -> float:
+	if weather_set != "":
+		return 1.0 if weather_set == kind else 0.0
+	return Weather.amount(world_seed, kind, clock.day, clock.hour)
+
+
+## HOST. Sets the weather for everyone ("": as it comes).
+func set_weather(kind: String) -> void:
+	weather_set = kind
+	for id: int in listeners:
+		_send(id, &"sync_hour", _now())
+
+
+## What sync_hour sends: the hour, the day (the weather needs it) and the weather if the host set it.
+func _now() -> Array:
+	return [clock.hour, clock.day, weather_set]
 
 
 ## Moves grove_amount towards where the player stands (checked a few times a second).
@@ -191,6 +217,8 @@ static func with_highlands(look: Dictionary, hl: Dictionary, amount: float) -> D
 func apply() -> void:
 	PetBody.night = PetBody.night_from_hour(clock.hour)  # night-glowing creatures shine with it
 	var look := look_at(clock, clock.hour, grove_amount, highland_amount)
+	look = Weather.with_rain(look, rain_amount)
+	look = Weather.with_fog(look, fog_amount)
 	look = with_dark_mist(look, dark_mist_amount)
 	var to_sun := DayClock.sun_direction(clock.hour)
 	if _sun != null:
@@ -226,6 +254,7 @@ static func sky_shader_look(mat: ShaderMaterial, look: Dictionary, to_sun: Vecto
 	mat.set_shader_parameter("below", look.fog_color)
 	mat.set_shader_parameter("stars_amount", float(look.stars))
 	mat.set_shader_parameter("cloud_drift", drift)
+	mat.set_shader_parameter("cloud_cover", float(look.get("clouds", 0.45)))  # S5-10: rain clouds
 	var lit := Color.WHITE.lerp(sun, 0.45) if float(look.sun_energy) > 0.01 else Color.WHITE
 	var cloud := horizon.lerp(lit, smoothstep(0.2, 0.9, day))
 	mat.set_shader_parameter("cloud_color", cloud)
@@ -274,20 +303,24 @@ func set_hour(h: float) -> void:
 	apply()
 	hour_set.emit(clock.hour)
 	for id: int in listeners:
-		_send(id, &"sync_hour", [clock.hour])
+		_send(id, &"sync_hour", _now())
 
 
 ## HOST. A client asked for the time: remember it and answer. Returns the hour sent.
 func handle_request(sender: int) -> float:
 	listeners[sender] = true
-	_send(sender, &"sync_hour", [clock.hour])
+	_send(sender, &"sync_hour", _now())
 	return clock.hour
 
 
-## CLIENT. Takes the host's time.
-func receive_hour(h: Variant) -> void:
+## CLIENT. Takes the host's time, day and weather.
+func receive_hour(h: Variant, day: Variant = 0, weather: Variant = "") -> void:
 	if not (h is float or h is int):
 		return
+	if day is int and int(day) >= 0:
+		clock.day = day
+	if weather is String and weather in ["", Weather.RAIN, Weather.FOG, Weather.CLEAR]:
+		weather_set = weather
 	clock.hour = DayClock.wrap_hour(float(h))
 	apply()
 	hour_set.emit(clock.hour)
@@ -300,9 +333,9 @@ func request_hour() -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func sync_hour(h: Variant) -> void:
+func sync_hour(h: Variant, day: Variant, weather: Variant) -> void:
 	if not is_host:
-		receive_hour(h)
+		receive_hour(h, day, weather)
 
 
 ## "HH:MM" for an hour of the day, e.g. 18.5 -> "18:30".

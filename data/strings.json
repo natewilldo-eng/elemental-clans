@@ -104,6 +104,8 @@
     "ui.interact.jeep_full": "Both seats are taken",
     "ui.interact.jeep_out": "E: get out",
     "ui.interact.jeep_out_driver": "E: get out",
+    "debug.weather": "Rain {rain}%, fog {fog}%. Next rain by itself: in {days} days, at {time}.",
+    "debug.weather_usage": "Use /weather rain, fog, clear or auto (auto: as it comes).",
     "debug.wildlife": "Wildlife in view: {butterfly} butterflies, {crab} crabs, {fish} fish, {bird} birds.",
     "debug.jeep": "The jeep is at {x}, {y}, {z}. Still needed: {missing}",
     "compass.home_far": "Home, {distance} blocks",

@@ -279,6 +279,11 @@ the wing). Half as many at Low. `/wildlife` says how many are in view.
 **Done when:** light shafts show in forests at golden hour and can be turned off at Low; the new
 biomes have their own fog and sky; sounds play by place and time; tests cover the weather schedule
 (if chosen) and the palettes.
+**Weather built (2026-12-22; the family chose it first; light shafts, palettes and the other sounds still to do):** about four
+days in ten have a shower of 2.5 to 4.5 hours (two to four minutes), three in ten have fog banks early in the morning, never
+both at once, and the first day is clear. Rain stops at roofs, leaves and water, and is quieter under cover; where the ground
+is above 78 it is snow. It never hurts, slows or changes anything. sync_hour now carries the day too, so guests have the
+host's weather (protocol 37). `/weather` tells you when it rains next; the host can set rain, fog, clear or auto.
 
 ### S5-11: New landmarks
 - **The lighthouse ruin** on coastal headlands: climbable, with a lamp room that can be lit again
@@ -343,7 +348,7 @@ always be solved; progress is saved and shared in co-op; tests cover each.
 - **Texture size:** stay at 32 pixels a tile, or try 64 on High only? 64 looks finer but costs memory
   on the target laptop.
 - **The jeep:** decided 2026-12-21: in this spike, right after S5-7 (S5-14).
-- **Weather:** in this spike (S5-10, optional), or later?
+- **Weather:** decided 2026-12-22: in this spike (S5-10).
 - **Caves:** only sea caves this spike, or the first underground caves everywhere?
 - **Villages:** how many (one every few regions?), and should villagers trade later?
 - **New creature names:** the family's choice (original only).
