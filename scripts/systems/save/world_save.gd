@@ -138,7 +138,9 @@ static func migrate(env: Dictionary) -> Dictionary:
 	if v < 17:
 		# v16 -> v17: every player gets every chest once (S5-30). Older worlds kept only which chests were empty,
 		# not who had them, so those can be opened once more by everyone.
+		# And the names of pets that were released (S5-31): none yet.
 		data["structures"] = {"treasure": {}}
+		data["freed"] = {}
 		data["format_version"] = 17
 	# if v < 18: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}

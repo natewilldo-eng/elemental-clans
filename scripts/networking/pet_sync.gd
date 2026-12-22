@@ -39,7 +39,11 @@ extends Node
 ## games of fetch with a stick (fetch). PetTrust keeps the progress. A tamed creature becomes that
 ## player's pet: saved from then on, never lost, and its spot stays empty for good (tamed_keys). Each
 ## player looks after at most MAX_OWNED pets, names them (PetNames checks every name), tells them to
-## follow, stay or go home, and can give one to another player who accepts it.
+## follow, stay or go home, and can give one to another player who accepts it, or release it.
+##
+## Releasing (S5-31) never loses a pet: one from the wild lives where it was first met again, for anyone to win
+## over, and gets its old name back when somebody does (freed). Biscuit, and any pet without a spot in the wild,
+## waits in the starting meadow, nobody's.
 ##
 ## The world's first pet (Biscuit, made with every new world) is `first`; the single-pet properties
 ## below (cat, brain, state, owner_name, ...) are shortcuts to it, for the code from before there were
@@ -77,6 +81,8 @@ const MAX_WILD := 40
 const WILD_CHECK_SECONDS := 1.0
 ## Most pets one player looks after.
 const MAX_OWNED := 3
+## Most names of released creatures remembered (the oldest is forgotten first; the creature itself is not).
+const MAX_FREED := 512
 ## Patience: how near a player stands, and how little they may move between messages, to count.
 const PATIENCE_RANGE := 6.0
 const CALM_STILL := 0.4
@@ -166,6 +172,8 @@ var wild_enabled := false
 var world_seed := 0
 ## HOST. Spots whose creature was tamed: they stay empty.
 var tamed_keys: Dictionary = {}
+## HOST. Creatures that were released: their spot's key -> the name they had (saved as `freed`).
+var freed: Dictionary = {}
 ## HOST. How far players have got winning wild creatures over (saved with the world).
 var trust := PetTrust.new()
 ## HOST. Callable() -> int: the day count (DayClock.day), for "return" taming. 0 if unset.
@@ -382,11 +390,7 @@ func wild_count() -> int:
 func update_wild(players: Array) -> Array:
 	if not is_host:
 		return [0, 0]
-	if _species_by_biome.is_empty():
-		var all := {}
-		for id: String in PetSpecies.load_all():
-			all[id] = species_for(id)
-		_species_by_biome = WildSpawner.by_biome(all)
+	var living := _living()
 	var faded := 0
 	for p: Pet in pets.values():
 		if not p.wild:
@@ -400,13 +404,23 @@ func update_wild(players: Array) -> Array:
 			p.brain.lure = lantern_near(p.brain.wild_home) if PetBody.night > 0.5 else null
 	var made := 0
 	for at: Vector3 in players:
-		for spot: Dictionary in WildSpawner.spots_near(world_seed, at, WILD_NEAR, _species_by_biome):
+		for spot: Dictionary in WildSpawner.spots_near(world_seed, at, WILD_NEAR, living):
 			if wild_count() >= MAX_WILD:
 				return [made, faded]
 			if not pets.has(spot.key) and not tamed_keys.has(spot.key):
 				_add_wild(spot)
 				made += 1
 	return [made, faded]
+
+
+## Which species live in which biome (WildSpawner.by_biome), worked out once.
+func _living() -> Dictionary:
+	if _species_by_biome.is_empty():
+		var all := {}
+		for id: String in PetSpecies.load_all():
+			all[id] = species_for(id)
+		_species_by_biome = WildSpawner.by_biome(all)
+	return _species_by_biome
 
 
 ## HOST. Where a night creature living at `home` would gather: beside the nearest lantern within
@@ -667,6 +681,9 @@ func _tame(p: Pet, sender: int) -> String:
 		p.fetch_peer = 0
 		tamed_keys[p.wild_key] = true
 		trust.forget(p.wild_key)
+		if freed.has(p.wild_key):
+			p.pet_name = freed[p.wild_key]  # it remembers
+			freed.erase(p.wild_key)
 	_sync_state(p, true)
 	_event_all(p, "claimed", who)
 	_event_to(sender, p, "name_it")
@@ -771,6 +788,7 @@ func request_command(id: String, command: String, arg: String = "") -> void:
 ##   follow / stay / home   for a pet of theirs (home: it goes to its bed and stays there)
 ##   rename                 `arg` is the new name (PetNames: refused names are never shown to others)
 ##   give                   `arg` is the peer to offer it to (they must have room)
+##   release                it is nobody's again (see release)
 ##   accept / decline       an offer made to them
 ## Returns what happened, or why not ("not_yours", "no_pet", "away", "empty", "too_long",
 ## "bad_characters", "not_kind", "no_player", "full", "no_offer", "bad_command").
@@ -828,7 +846,51 @@ func handle_command(sender: int, id: String, command: String, arg: String = "") 
 				_send(to, &"pet_offer", [p.id, _player_name(sender)])
 			_event_to(sender, p, "offered", _player_name(to))
 			return "offered"
+		"release":
+			return release(p, sender)
 	return "bad_command"
+
+
+## HOST. `sender` lets their pet `p` go: "released" (back to its spot in the wild), "released_meadow" (no spot: it
+## waits in the starting meadow), or "away" while it is hurt, lost or in a jeep.
+func release(p: Pet, sender: int) -> String:
+	if p.brain.machine.state != PetStateMachine.State.FOLLOWING or (rides.is_valid() and rides.call(p.id) != null):
+		_event_to(sender, p, "release_wait")
+		return "away"
+	offers.erase(p.id)
+	leave_bed(p)
+	var who := _player_name(sender)
+	p.owner_id = ""
+	p.owner_name = ""
+	if WildSpawner.has_spot(world_seed, p.wild_key, p.species.id, _living()):
+		freed.erase(p.wild_key)
+		if freed.size() >= MAX_FREED:
+			freed.erase(freed.keys()[0])
+		freed[p.wild_key] = p.pet_name
+		tamed_keys.erase(p.wild_key)
+		trust.forget(p.wild_key)
+		_event_all(p, "released", who)
+		p.wild = true  # (update_wild makes it again at its spot, once somebody is near)
+		remove_pet(p.id)
+		return "released"
+	_event_all(p, "released_meadow", who)
+	p.leader_id = BuildingController.LOCAL_PLAYER_ID
+	p.waiting = false
+	p.body.global_position = spawn_home + new_cat_offset
+	p.body.velocity = Vector3.ZERO
+	p.brain.sitting = true
+	_sync_state(p, true)
+	return "released_meadow"
+
+
+## HOST. Takes a save's `freed`, skipping anything malformed.
+func load_freed(d: Variant) -> void:
+	freed = {}
+	if d is Dictionary:
+		for key: Variant in d:
+			if key is String and WildSpawner.is_valid_key(key) and d[key] is String and freed.size() < MAX_FREED \
+					and PetNames.check(d[key]).error == "":
+				freed[key] = d[key]
 
 
 func _answer_offer(sender: int, p: Pet, yes: bool) -> String:
@@ -1239,6 +1301,9 @@ const EVENT_KEYS := {
 	"name_too_long": "pet.name.too_long",
 	"name_bad_characters": "pet.name.bad_characters",
 	"name_not_kind": "pet.name.not_kind",
+	"released": "pet.released",
+	"released_meadow": "pet.released_meadow",
+	"release_wait": "pet.release_wait",
 	"offered": "pet.offered",
 	"given": "pet.given",
 	"declined": "pet.declined",
@@ -1359,6 +1424,8 @@ const HAPPY_EVENTS := ["treat", "claimed", "follow", "recovered", "fetch_good", 
 func _show_event(p: Pet, kind: String, player: String) -> void:
 	if kind in HAPPY_EVENTS and p.body != null:
 		p.body.be_happy()
+	if kind.begins_with("released") and p.body != null and p.body.visible and p.body.is_inside_tree():
+		StructureSync.celebrate(p.body.get_parent(), p.body.global_position)  # (a friendly goodbye)
 	if kind == "name_it":
 		name_wanted.emit(p.id)
 	else:

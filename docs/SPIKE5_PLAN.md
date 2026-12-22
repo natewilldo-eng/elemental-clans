@@ -466,6 +466,10 @@ or closed by their own finds, and hears who found it first. Saved by player ID (
 only knew which chests were empty, so those open once more for everyone. Villagers are told only about the pet of the
 player they are talking to (they used to hear about the first cat, whoever it belonged to).
 
+### S5-31: Releasing pets (asked for in the LAN test, 2026-12-22)
+P, Release, and a second question. A pet from the wild lives at its own spot again (anyone can win it over, and it gets its
+old name back); Biscuit waits in the starting meadow. Not while it is hurt, lost or in a jeep. So no pet is ever lost.
+
 ## Open questions
 - **Look:** decided 2026-12-21: **cleaner** (S5-0).
 - **Texture size:** stay at 32 pixels a tile, or try 64 on High only? 64 looks finer but costs memory

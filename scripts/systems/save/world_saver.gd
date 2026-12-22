@@ -20,6 +20,7 @@ extends Node
 ##   time           {hour, day}: the time of day and days gone by (DayNight; day from format 8). Optional: a world without it starts at the
 ##                  usual start hour.
 ##   pet_trust      PetTrust.to_dict(): how far players have got taming wild creatures (format 8)
+##   freed          PetSync.freed: {wild spot: the name of the pet released there} (format 17)
 ##   memory         MemorySync.to_save(): {player ID: [verse IDs remembered]} (format 9)
 ##   saplings       [[x, y, z, seconds_left], ...]: how long each planted sapling still has to grow
 ##                  (SaplingGrower). Optional: saplings not listed start their wait again.
@@ -48,6 +49,8 @@ var hour: Callable
 var day: Callable
 ## Returns PetTrust.to_dict() (S3-7), saved as "pet_trust".
 var pet_trust: Callable
+## Returns PetSync.freed (S5-31), saved as "freed".
+var freed: Callable
 ## Returns MemorySync.to_save() (S3-10), saved as "memory".
 var memory: Callable
 ## Callable() -> Array of sapling timers (SaplingGrower.to_save). Optional.
@@ -208,6 +211,8 @@ func save_now() -> Dictionary:
 		extras["time"] = {"hour": hour.call(), "day": day.call() if day.is_valid() else 0}
 	if pet_trust.is_valid():
 		extras["pet_trust"] = pet_trust.call()
+	if freed.is_valid():
+		extras["freed"] = freed.call()
 	if memory.is_valid():
 		extras["memory"] = memory.call()
 	if saplings.is_valid():

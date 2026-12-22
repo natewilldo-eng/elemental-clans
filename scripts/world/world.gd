@@ -247,6 +247,7 @@ func _start(p_seed: int) -> void:
 	pet_sync.wild_enabled = edit_sync.is_host  # wild creatures live in the world (S3-6)
 	if not save.is_empty():
 		pet_sync.trust = PetTrust.from_dict(save.envelope.get("pet_trust"))  # taming progress (S3-7)
+		pet_sync.load_freed(save.envelope.get("freed"))
 		memory.load_saved(save.envelope.get("memory"))  # verses remembered (S3-10)
 	# S4-14: the landmarks each player has found, and who is in the game, for the compass bar.
 	compass = CompassSync.new()
@@ -444,6 +445,7 @@ func _start(p_seed: int) -> void:
 		saver.guest_inventories = edit_sync.guest_inventories_to_save
 		saver.hour = func() -> float: return day_night.clock.hour
 		saver.day = func() -> int: return day_night.clock.day
+		saver.freed = func() -> Dictionary: return pet_sync.freed.duplicate()
 		saver.pet_trust = func() -> Dictionary: return pet_sync.trust.to_dict()
 		saver.memory = memory.to_save
 		saver.discoveries = compass.to_save

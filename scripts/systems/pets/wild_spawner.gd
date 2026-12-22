@@ -120,6 +120,15 @@ static func by_biome(species: Dictionary) -> Dictionary:
 	return out
 
 
+## Whether a creature of `species` lives at the spot called `key`.
+static func has_spot(world_seed: int, key: String, species: String, species_by_biome: Dictionary) -> bool:
+	if not is_valid_key(key):
+		return false
+	var parts := key.substr(1).split("_")
+	return spots_in_region(world_seed, int(parts[0]), int(parts[1]), species_by_biome).any(func(s: Dictionary) -> bool:
+		return s.key == key and s.species == species)
+
+
 static func key_for(rx: int, rz: int, slot: int) -> String:
 	return "w%d_%d_%d" % [rx, rz, slot]
 
