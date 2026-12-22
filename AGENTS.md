@@ -82,6 +82,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/lights/{block_light_data,light_chooser}.gd | S4-12: which blocks give light (data/lights.json), dusk and dawn fade, choosing the nearest for the few real lights |
 | scripts/world/block_lights.gd | The pool of real lights at night; light blocks from the generator (glowcaps, landmarks) and from edits |
 | scripts/systems/graphics/graphics_quality.gd | S4-13: Low / Medium / High (saved per player): shadows, SSAO, view distance, clouds, water waves, lantern lights |
+| scripts/systems/graphics/graphics_guard.gd | Notices a crashed graphics driver: saves, says so in a Windows message, closes (instead of a frozen picture and an endless log) |
 | scripts/world/sky.gdshader | S4-13: the sky (gradient, sun glow, stars, drifting clouds); DayNight sets it from data/day_night.json |
 | scripts/systems/compass/{landmarks,compass_math}.gd | S4-14: the places the compass can show (from the seed) and where things sit on the bar |
 | scripts/networking/compass_sync.gd | S4-14: host finds landmarks per player ID (saved as `discoveries`), the roster for player dots |

@@ -133,6 +133,7 @@ func _ready() -> void:
 	multiplayer.connected_to_server.connect(_on_connected_to_server)
 	multiplayer.connection_failed.connect(_on_connection_failed)
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
+	add_child(GraphicsGuard.new())  # (here, as this is there in the menu and in a world)
 
 
 func _process(delta: float) -> void:

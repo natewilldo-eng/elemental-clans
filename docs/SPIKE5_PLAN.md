@@ -450,6 +450,11 @@ cannot be broken, so nothing is ever lost. Not here: handing things straight to 
 Also mended: villagers never used the AI even with a key (the sender was let go at once), and the model's thinking cut its
 lines off (now the least thinking, and more room).
 
+### S5-28: PCs with basic graphics (first LAN test, 2026-12-22)
+A guest with Intel UHD 620 graphics lost its graphics device (0x887a0005) while the world loaded: a frozen picture and a 1 GB
+log. Now: PCs with basic built-in Intel or AMD graphics start on Low until someone chooses; a lost device closes the game with
+a message (saved first, Low next time); the package has a second way to start, with Vulkan. Same protocol (43).
+
 ## Open questions
 - **Look:** decided 2026-12-21: **cleaner** (S5-0).
 - **Texture size:** stay at 32 pixels a tile, or try 64 on High only? 64 looks finer but costs memory

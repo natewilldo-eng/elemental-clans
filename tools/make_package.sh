@@ -22,6 +22,7 @@ if grep -aqE "secrets\.cfg($|[^.a-z])" "$dir/Haven.pck" && grep -aqE "AIza[0-9A-
 cp "${GODOT/_console/}" "$dir/Haven.exe"  # (the one without a console window)
 cp addons/zylann.voxel/bin/libvoxel.windows.editor.x86_64.dll "$dir/"
 sed "s/{VERSION}/$version/; s/\r*$/\r/" tools/PLAY_TOGETHER.txt > "$dir/HOW TO PLAY TOGETHER.txt"
+printf '@echo off\r\nrem The same game with the other graphics mode, for PCs where it freezes.\r\nstart "" "%%~dp0Haven.exe" --rendering-driver vulkan\r\n' > "$dir/Start Haven (Vulkan).bat"
 mkdir -p "$dir/licenses"
 cp addons/zylann.voxel/LICENSE.md "$dir/licenses/Voxel Tools LICENSE.txt"
 "$GODOT" --headless --path . -s tools/engine_license.gd < /dev/null | sed -n '/^BEGIN LICENSE/,/^END LICENSE/p' | sed '1d;$d' > "$dir/licenses/Godot Engine LICENSE.txt"

@@ -39,6 +39,12 @@ IF JOINING DOES NOT WORK
   that Haven is ticked under Private.
 - Guest Wi-Fi networks often keep PCs apart. Use the main one.
 
+IF THE PICTURE FREEZES OR HAVEN SAYS THE GRAPHICS DRIVER STOPPED
+- Restart the PC, and set Graphics to Low in the main menu.
+- Then start Haven with "Start Haven (Vulkan)" instead of Haven.exe. It is the same
+  game, using the PC's graphics another way. If that is worse, go back to Haven.exe.
+- Windows Update > Advanced options > Optional updates may have a newer driver.
+
 GOOD TO KNOW
 - If it runs slowly, set Graphics to Low in the settings (F2).
 - Everyone gets their own break timer and tasks if the host's parent settings
