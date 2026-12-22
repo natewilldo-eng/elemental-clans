@@ -11,6 +11,8 @@ const DIR := "res://data/pets"
 const EARS := ["pointed", "floppy", "round", "long", "horns"]
 const TAILS := ["long", "short", "bushy", "puff"]
 const BUILDS := ["slim", "round", "compact", "sturdy"]
+const SNOUTS := ["short", "long", "narrow", "soft", "button"]
+const FEET := ["paws", "hooves", "big"]
 const GAITS := ["trot", "hop", "waddle"]
 const FOLLOW_STYLES := ["beside", "ahead"]
 const BIOMES := ["meadow", "grove", "highlands"]
@@ -40,6 +42,10 @@ var temperament := "curious"
 ## Body proportions (PetBody.BUILDS) and how it moves: "trot", "hop" (bounds along) or "waddle".
 var build := "slim"
 var gait := "trot"
+## S5-7: the face and the feet (PetShape): a cat's "short" snout, a dog's "long", a goat's "narrow", a
+## hopper's "soft" or a moss puff's "button"; "paws", "hooves" or "big" hind feet.
+var snout := "short"
+var feet := "paws"
 ## Glows softly at night, in glow_color.
 var glows := false
 var glow_color := Color("#a6e07a")
@@ -126,6 +132,10 @@ static func from_dict(raw: Variant, expected_id: String = "") -> PetSpecies:
 	# Optional (S3-8): a file without them is a cat-like walker.
 	if look.has("build"):
 		s.build = s._choice(look, "build", BUILDS, s.build)
+	if look.has("snout"):
+		s.snout = s._choice(look, "snout", SNOUTS, s.snout)
+	if look.has("feet"):
+		s.feet = s._choice(look, "feet", FEET, s.feet)
 	if d.has("gait"):
 		s.gait = s._choice(d, "gait", GAITS, s.gait)
 	if d.has("follow_style"):

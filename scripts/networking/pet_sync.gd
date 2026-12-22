@@ -1295,7 +1295,13 @@ func _event_to(peer: int, p: Pet, kind: String, player: String = "") -> void:
 		_send(peer, &"pet_event", [p.id, kind, player])
 
 
+## What makes a pet show it is pleased (PetBody.be_happy), on every peer that hears of it.
+const HAPPY_EVENTS := ["treat", "claimed", "follow", "recovered", "fetch_good", "visit"]
+
+
 func _show_event(p: Pet, kind: String, player: String) -> void:
+	if kind in HAPPY_EVENTS and p.body != null:
+		p.body.be_happy()
 	if kind == "name_it":
 		name_wanted.emit(p.id)
 	else:
@@ -1305,7 +1311,7 @@ func _show_event(p: Pet, kind: String, player: String) -> void:
 func _event_all(p: Pet, kind: String, player: String = "") -> void:
 	for id in _clients():
 		_send(id, &"pet_event", [p.id, kind, player])
-	message.emit(event_text(kind, p.pet_name, player, p.species.id))
+	_show_event(p, kind, player)
 
 
 ## HOST. Sends pet `p`'s state to every client if it changed (or `force`).

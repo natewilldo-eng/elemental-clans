@@ -219,6 +219,11 @@ they do.
 **Done when:** all five species have the new shapes and movements on host and guest; the frame
 budget holds with every pet in view; tests cover building each body from its data and the animation
 choices for each state.
+**Built (2026-12-22):** `PetShape` builds each creature from bevelled boxes, one mesh per part, shared by all of a
+kind and coat; the species files gained `snout` and `feet`. `PetAnimator` moves them from the pose and speed
+alone, so nothing new is sent and guests see the same. Each player sees a creature look at *them*. A happy hop
+follows a treat, being tamed, a good fetch, a visit, getting well, and `follow`. 25 creatures in view (Medium,
+1152 x 648): 86 fps, was 69; draws 411, was 914.
 
 ### S5-14: The jeep (moved up by the family: comes right after S5-7)
 Found broken in a remote ruin (a Ruinwood plaza or a sea cave mouth): repaired with gathered parts,

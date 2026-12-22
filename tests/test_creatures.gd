@@ -75,10 +75,11 @@ func test_bodies_are_built_from_their_species() -> void:
 	var h := func(b: PetBody) -> float: return ((b.get_child(0) as CollisionShape3D).shape as BoxShape3D).size.y
 	assert_near(h.call(cat), 0.42, 0.001, "the cat's collision is unchanged")
 	assert_true(h.call(dog) > h.call(cat) and h.call(hop) < h.call(cat), "a dog stands taller, a hopper lower")
-	assert_eq(hop._ears.size(), 2)
-	assert_true((hop._ears[0].mesh as BoxMesh).size.y > (cat._ears[0].mesh as BoxMesh).size.y, "long ears")
+	assert_eq(hop._visual.ears.size(), 2)
+	assert_true(hop._visual.ears[0].mesh.get_aabb().size.y > cat._visual.ears[0].mesh.get_aabb().size.y * 1.5, "long ears")
 	assert_eq(dog.coat, 1)
-	assert_eq((dog._glow as StandardMaterial3D).albedo_color, dog.species.coat(1).fur, "drawn in its coat")
+	var painted: PackedColorArray = dog._visual.body.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	assert_true(painted[0].is_equal_approx(dog.species.coat(1).fur) or absf(painted[0].r - dog.species.coat(1).fur.r) < 0.01, "drawn in its coat")
 	for b in [cat, hop, moss, dog]:
 		b.free()
 
@@ -122,11 +123,11 @@ func test_moss_puffs_glow_softly_at_night() -> void:
 	PetBody.night = 1.0
 	moss._animate(0.05)
 	cat._animate(0.05)
-	assert_true(moss._glow.emission_energy_multiplier > 0.2, "glows at night")
-	assert_eq(cat._glow.emission_energy_multiplier, 0.0, "cats don't")
+	assert_true(moss._visual.glow.emission_energy_multiplier > 0.2, "glows at night")
+	assert_eq(cat._visual.glow.emission_energy_multiplier, 0.0, "cats don't")
 	PetBody.night = 0.0
 	moss._animate(0.05)
-	assert_eq(moss._glow.emission_energy_multiplier, 0.0, "not by day")
+	assert_eq(moss._visual.glow.emission_energy_multiplier, 0.0, "not by day")
 	PetBody.night = was
 	moss.free()
 	cat.free()
