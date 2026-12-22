@@ -19,3 +19,7 @@ config/features=PackedStringArray("4.4")
 [autoload]
 
 MultiplayerManager="*res://scripts/autoload/multiplayer_manager.gd"
+
+[rendering]
+
+rendering_device/driver.windows="d3d12"

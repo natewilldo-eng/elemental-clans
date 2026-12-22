@@ -9,6 +9,7 @@ render_mode cull_back;
 
 uniform sampler2D atlas : source_color, filter_nearest_mipmap_anisotropic, repeat_disable;
 uniform int variants = 4;
+const float SHARPER = 0.6;
 #ifdef TINT
 // S5-1: grass, moss and leaves take their biome's colour. `tint_mask` says which pixels of the atlas,
 // `tint_map` (BiomeTintMap) holds the colour by world x, z, halved so that 0.5 is "as painted".
@@ -54,8 +55,9 @@ void fragment() {
 	vec2 uv = (tile + clamp(in_tile - tile, spread, 1.0 - spread)) / tiles + vec2(column / float(variants), 0.0);
 	// The variant jumps from one block to the next, so `uv` has no true slope at block edges: taken from
 	// it, the mip level there is far too blurred (a tan line, the average of the whole atlas).
-	vec2 dx = dFdx(UV);
-	vec2 dy = dFdy(UV);
+	// Scaled down for a slightly sharper mip level: the pixel tiles look soft otherwise (Direct3D 12 most of all).
+	vec2 dx = dFdx(UV) * SHARPER;
+	vec2 dy = dFdy(UV) * SHARPER;
 	vec4 tex = textureGrad(atlas, uv, dx, dy);
 	ALBEDO = tex.rgb * COLOR.rgb;
 #ifdef TINT

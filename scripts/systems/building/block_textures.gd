@@ -522,13 +522,13 @@ static func _tall_grass(img: Image, rng: RandomNumberGenerator) -> void:
 		var root := 5.0 + b * 2.1 + rng.randf_range(-0.8, 0.8)
 		var tall := rng.randf_range(11.0, 24.0)
 		var lean := (root - 16.0) * 0.45 + rng.randf_range(-2.0, 2.0)
-		var c := Color(0.33, 0.58, 0.25).lerp(Color(0.46, 0.7, 0.32), rng.randf())
+		var c := Color(0.42, 0.72, 0.32).lerp(Color(0.56, 0.86, 0.42), rng.randf())
 		for i in int(tall):
 			var t := i / tall
 			var x := int(root + lean * t * t)
 			for w in (2 if t < 0.8 else 1):
 				if x + w >= 0 and x + w < TILE:
-					img.set_pixel(x + w, TILE - 1 - i, c.darkened(0.28 * (1.0 - t) + 0.08 * w))
+					img.set_pixel(x + w, TILE - 1 - i, c.darkened(0.18 * (1.0 - t) + 0.06 * w))
 
 
 ## S5-5: reeds: straight stems, some with a brown seed head, and a few long leaves.
