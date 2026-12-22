@@ -203,7 +203,7 @@ at water. Terrain v6 is `TerrainGenerator.VERSION`, protocol 34; v3 to v5 worlds
 **Speed (Highlands, seed 12345, Medium, 1152 x 648, before the lilies and berries went in):** most of the cost
 was 31 creatures doing full physics while resting; at rest they now check their footing four times a second.
 v5 land 62-79 fps to 126-137, v6 land 71-78 to 98-113. Remembering trees and heights settles the view in 7.6 s
-(v5) and 12.2 s (v6), from 19.4 s and 22.2 s.
+(v5) and 12.2 s (v6), from 19.4 s and 22.2 s. Measured again with everything in: v6 105-116 fps, settled in 12.8 s.
 
 ### S5-7: Creatures that move like creatures
 Every species gets a better body and real movement, still built in code from `data/pets/*.json`:
