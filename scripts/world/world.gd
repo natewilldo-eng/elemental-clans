@@ -30,6 +30,7 @@ var edit_sync: EditSync
 ## Crafting requests and answers (the host does every craft).
 var craft_sync: CraftSync
 var reward_sync: RewardSync
+var parent_sync: ParentSync
 ## Host only: grows planted saplings into trees.
 var grower: SaplingGrower
 ## Host only: spreads grass, grows vines down and ripens berries (S5-6).
@@ -110,6 +111,9 @@ func _ready() -> void:
 	reward_sync = RewardSync.new()
 	reward_sync.name = "RewardSync"
 	add_child(reward_sync)
+	parent_sync = ParentSync.new()
+	parent_sync.name = "ParentSync"
+	add_child(parent_sync)
 	structures = StructureSync.new()
 	structures.name = "StructureSync"
 	structures.player_for = edit_sync.player_for
@@ -409,6 +413,7 @@ func _start(p_seed: int) -> void:
 		saver.saplings = grower.to_save
 		add_child(saver)
 		var panel := SavePanel.new()
+		panel.name = "SavePanel"
 		panel.setup(saver)
 		add_child(panel)
 		if not save.is_empty() and save.used_backup:
@@ -724,16 +729,32 @@ func _setup_local_player() -> void:
 		if Strings.has(done):
 			prompt.show_message(Strings.t(done)))
 	# Break time (S3-15): optional, set by a parent in the main menu. Off: this does nothing.
+	# S5-18: the host's settings hold for everyone in its world.
 	var break_screen := BreakScreen.new()
 	break_screen.name = "BreakScreen"
-	break_screen.setup(BreakTime.load_saved(), reward_sync, func() -> void:
+	var break_time := BreakTime.load_saved()
+	break_screen.remote = parent_sync
+	break_screen.setup(break_time, reward_sync, func() -> void:
 		if saver != null:
 			saver.save_now())
 	break_screen.showing_changed.connect(func(on: bool) -> void: p.held_still = on)
-	break_screen.reward_arrived.connect(func() -> void: prompt.show_message(Strings.t("ui.break.reward")))
+	break_screen.reward_arrived.connect(func(item: String, count: int) -> void:
+		prompt.show_message(Strings.t("ui.break.reward", {"count": count, "item": building.registry.display_name(item)})))
 	break_screen.reward_problem.connect(prompt.show_message)
 	add_child(break_screen)
 	p.held_still = break_screen.is_showing()
+	parent_sync.attach(break_time, reward_sync, 1 if edit_sync.is_host else 0)
+	if edit_sync.is_host:
+		var parents := ParentWindow.new()
+		parents.name = "ParentWindow"
+		parents.setup(break_time, parent_sync)
+		parents.closed.connect(func() -> void:
+			if break_screen.is_showing():
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE)
+		add_child(parents)
+		var save_panel := get_node_or_null("SavePanel") as SavePanel
+		if save_panel != null:
+			save_panel.parent_pressed.connect(parents.set_open.bind(true))
 
 
 ## /jeep says where it is; on the host in debug builds, `/jeep here` brings it and `/jeep mend` mends it.

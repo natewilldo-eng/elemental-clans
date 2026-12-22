@@ -351,7 +351,7 @@ always be solved; progress is saved and shared in co-op; tests cover each.
 Today each PC has its own play timer, breaks, PIN and one task. The family wants the host's parent to set
 them for everyone in the game:
 - **One set of controls:** the host's timer, break length and tasks apply to every player who joins. The PIN
-  never leaves the host's PC.
+  stays on the host's PC (typed on a guest's break screen, only a one-time proof of it is sent).
 - **A list of tasks**, not just one. Each finished task earns more play time (its own number of minutes); when
   that runs out the next task on the list comes up.
 - **Unlock codes:** a task can have codes from the family's chore app, typed in by the parent. A code marks that task
@@ -360,6 +360,10 @@ them for everyone in the game:
   Sunrise Lantern.
 **Done when:** a guest's timer, break and tasks come from the host; tasks are served in order and each adds its
 time; the parent approves on either PC; prizes are drawn by the host; tests cover all of it.
+**Built (2026-12-22):** ParentSync keeps a clock per guest on the host. After the play time comes a break, then the first
+task; each finished task gives its own play time and the next task follows straight on; after the last, a new round
+starts with a break. Codes are kept only as hashes. While hosting, F4 opens the settings (with the PIN) with a list of who is
+playing: approve, end a break, +10 minutes. With the host's controls off, each PC's own settings hold as before.
 
 ### S5-19: Accessories only tasks can earn (asked for 2026-12-22; needs character design, after this spike)
 Hats, scarves, badges and the like for the player's own character, that can only be won by finishing tasks: never
@@ -390,3 +394,5 @@ tools wearing out, boats, underground caves everywhere (unless chosen above), on
 ## Later (unchanged from Spike 4's list)
 Health and hunger beyond hearts, tools wearing out, character design, hands and tools, camera views,
 a compass tied to a waystone, setting your spawn with a bed, restorable ruins, quests.
+**Weather events** (asked for 2026-12-22): heavy rain that raises the rivers, floods low ground for a while or washes out a
+bridge the players then rebuild together. Gentle: floods never wreck what a family built, and Peaceful switches them off.

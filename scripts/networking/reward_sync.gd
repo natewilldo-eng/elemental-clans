@@ -1,11 +1,12 @@
 class_name RewardSync
 extends Node
-## Chore rewards over the network (S3-15). When a parent approves a real-world task on a player's
-## own computer (BreakTime), that player earns one Sunrise Lantern, a cosmetic found nowhere else.
-## The host keeps every inventory, so the player only asks and the host gives it.
+## Chore rewards over the network (S3-15). When a real-world task is finished (BreakTime), that player
+## earns a prize, drawn at random by the host from data/prizes.json (S5-18); the Sunrise Lantern among
+## them is found nowhere else. The host keeps every inventory, so the player only asks and the host gives
+## it. (Under the host's own parent controls ParentSync calls give_prize itself.)
 ##
-##   C -> H   req_reward()          host adds one ITEM to that player's pack
-##   H -> C   reward_result(error)  "" when it arrived, else no_space | too_many | no_player
+##   C -> H   req_reward()          host adds a prize to that player's pack
+##   H -> C   reward_result(error, item, count)  error "" when it arrived, else no_space | too_many | no_player
 ##
 ## The PIN check happens on the player's computer, which the host cannot see, so the host caps
 ## rewards at MAX_PER_DAY per player (by player ID) per real day.
@@ -15,7 +16,8 @@ extends Node
 signal reward_finished(error: String)
 
 const ITEM := "sunrise_lantern"
-const MAX_PER_DAY := 3
+const MAX_PER_DAY := 10
+const PRIZES_PATH := "res://data/prizes.json"
 
 var building: BuildingController
 var is_host := true
@@ -26,13 +28,48 @@ var player_id_for: Callable
 ## Optional Callable() -> String: today's date (tests).
 var today: Callable
 
+## [{item, count, weight}] to draw from (loaded in attach).
+var prizes: Array = []
+## What the last reward_finished without an error was: {item, count}.
+var last_prize: Dictionary = {}
+var rng := RandomNumberGenerator.new()
+
 var _given: Dictionary = {}  # player ID -> [date, count]
+var _drawn: Dictionary = {}  # player ID -> the prize drawn that did not fit yet
 
 
 ## `host_mode`: 1 host, 0 client, -1 (default) decide from the multiplayer peer.
 func attach(p_building: BuildingController, host_mode: int = -1) -> void:
 	building = p_building
+	if prizes.is_empty() and building != null:
+		prizes = read_prizes(JsonUtil.read_file(PRIZES_PATH), building.registry)
 	is_host = multiplayer.is_server() if host_mode < 0 else host_mode == 1
+
+
+## The usable prizes in `raw` (data/prizes.json); a Sunrise Lantern if there are none.
+static func read_prizes(raw: Variant, registry: ItemRegistry) -> Array:
+	var out: Array = []
+	if raw is Dictionary and raw.get("prizes") is Array:
+		for p: Variant in raw.prizes:
+			if not p is Dictionary or not p.get("item") is String or not registry.has_item(p.item):
+				continue
+			var weight: Variant = p.get("weight", 1)
+			if (weight is float or weight is int) and float(weight) > 0.0:
+				out.append({"item": p.item, "count": clampi(JsonUtil.int_or(p.get("count"), 1), 1, registry.max_stack(p.item)), "weight": float(weight)})
+	return out if not out.is_empty() else [{"item": ITEM, "count": 1, "weight": 1.0}]
+
+
+## One of the prizes, by weight.
+func draw() -> Dictionary:
+	var all := 0.0
+	for p: Dictionary in prizes:
+		all += float(p.weight)
+	var at := rng.randf() * all
+	for p: Dictionary in prizes:
+		at -= float(p.weight)
+		if at < 0.0:
+			return p
+	return prizes[-1]
 
 
 ## The local player asks for the reward they earned. The answer arrives as reward_finished.
@@ -43,7 +80,7 @@ func request_reward() -> void:
 		_send(1, &"req_reward", [])
 
 
-## HOST. Gives player `sender` one ITEM. Returns "" or an error code.
+## HOST. Gives player `sender` a prize (last_prize), at most MAX_PER_DAY a day. Returns "" or an error code.
 func handle_reward(sender: int) -> String:
 	if building == null:
 		return "no_player"
@@ -59,11 +96,30 @@ func handle_reward(sender: int) -> String:
 		g = [date, 0]
 	if int(g[1]) >= MAX_PER_DAY:
 		return "too_many"
-	if inv.duplicate_inventory().add(ITEM, 1) > 0:
-		return "no_space"
-	inv.add(ITEM, 1)
+	var error := give_prize(sender)
+	if error != "":
+		return error
 	g[1] = int(g[1]) + 1
 	_given[id] = g
+	return ""
+
+
+## HOST. Puts a prize drawn at random in `peer`'s pack. If it does not fit, the same one is offered next
+## time. Returns "" (see last_prize) or an error.
+func give_prize(peer: int) -> String:
+	var inv: Inventory = building.inventories.get(peer) if building != null else null
+	if inv == null:
+		return "no_player"
+	var id := _player_id(peer)
+	var prize: Dictionary = _drawn.get(id, {})
+	if prize.is_empty():
+		prize = draw()
+	if inv.duplicate_inventory().add(prize.item, prize.count) > 0:
+		_drawn[id] = prize
+		return "no_space"
+	inv.add(prize.item, prize.count)
+	_drawn.erase(id)
+	last_prize = {"item": prize.item, "count": prize.count}
 	return ""
 
 
@@ -77,12 +133,13 @@ func req_reward() -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	var error := handle_reward(sender)
 	if error != "not_joined":
-		_send(sender, &"reward_result", [error])
+		_send(sender, &"reward_result", [error, last_prize.get("item", ""), last_prize.get("count", 0)] if error == "" else [error, "", 0])
 
 
 ## H -> C.
 @rpc("authority", "call_remote", "reliable")
-func reward_result(error: Variant) -> void:
+func reward_result(error: Variant, item: Variant = "", count: Variant = 0) -> void:
+	last_prize = {"item": str(item), "count": JsonUtil.int_or(count, 1)}
 	reward_finished.emit(str(error))
 
 

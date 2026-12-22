@@ -110,7 +110,9 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/networking/memory_sync.gd | Memory stones: host checks answers, blooms, first-time charms (saved by player ID) |
 | scripts/networking/sleep_sync.gd | Beds and sleeping: host checks night, beds and who is in bed; skips to morning when all are |
 | scripts/ui/frame_counter.gd | F3: where you are, and the frame counter (/fps); how to measure is in docs/PERFORMANCE.md |
-| scripts/systems/break/break_time.gd | Break time set by a parent: PIN (hashed), play timer, break, task approval; user://parent.cfg only |
+| scripts/systems/break/break_time.gd | Break time set by a parent: PIN (hashed), play timer, break, the list of tasks with their time and unlock codes (S5-18), guests' clocks; user://parent.cfg only |
 | scripts/ui/{break_screen,parent_panel}.gd | The break screen in the world; parent settings in the main menu |
-| scripts/networking/reward_sync.gd | Chore reward: the host gives a Sunrise Lantern (capped per day) |
+| scripts/networking/parent_sync.gd | S5-18: the host's parent controls for every guest: their clock, breaks, tasks, codes and prizes |
+| scripts/ui/parent_window.gd | S5-18: F4 while hosting: the parent settings and who is playing |
+| scripts/networking/reward_sync.gd | Chore reward: the host gives a prize drawn from data/prizes.json (capped per day) |
 | tests/ | Headless tests; runner is tests/run_tests.gd |

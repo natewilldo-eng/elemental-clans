@@ -5,7 +5,11 @@ extends CanvasLayer
 
 const MESSAGE_SECONDS := 4.0
 
+## The parent settings were asked for (F4, or the button under Save).
+signal parent_pressed
+
 var _saver: WorldSaver
+var _parent: Button
 var _button: Button
 var _message: Label
 var _hide_at := 0.0
@@ -28,6 +32,11 @@ func _ready() -> void:
 	_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_button.pressed.connect(func() -> void: _saver.save_now())
 	box.add_child(_button)
+	_parent = Button.new()
+	_parent.text = Strings.t("ui.parent.button_world")
+	_parent.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_parent.pressed.connect(func() -> void: parent_pressed.emit())
+	box.add_child(_parent)
 	_message = Label.new()
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_message.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -47,5 +56,6 @@ func show_message(text: String, seconds: float = MESSAGE_SECONDS) -> void:
 
 func _process(_delta: float) -> void:
 	_button.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED
+	_parent.visible = _button.visible
 	if _message.text != "" and Time.get_ticks_msec() / 1000.0 > _hide_at:
 		_message.text = ""

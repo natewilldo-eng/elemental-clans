@@ -1,0 +1,17 @@
+{
+  "format_version": 1,
+  "_comment": "S5-18: prizes for finished real-world tasks. The host draws one at random; a bigger weight comes up more often. item: an id from data/items.json.",
+  "prizes": [
+    {"item": "sunrise_lantern", "count": 1, "weight": 5},
+    {"item": "lantern", "count": 3, "weight": 3},
+    {"item": "sea_glass", "count": 8, "weight": 3},
+    {"item": "skystone", "count": 8, "weight": 3},
+    {"item": "flowering_vines", "count": 8, "weight": 3},
+    {"item": "glowcap", "count": 8, "weight": 3},
+    {"item": "berries", "count": 8, "weight": 3},
+    {"item": "carved_stone", "count": 12, "weight": 2},
+    {"item": "silver_leaves", "count": 12, "weight": 2},
+    {"item": "berry_bush", "count": 2, "weight": 2},
+    {"item": "star_charm", "count": 1, "weight": 1}
+  ]
+}

@@ -127,6 +127,7 @@ func test_the_host_gives_the_reward_with_a_daily_cap() -> void:
 	mm.players[2] = {"name": "Gwen", "id": "guest-0000-0002"}
 	var r := RewardSync.new()
 	host.add_child(r)
+	r.prizes = [{"item": RewardSync.ITEM, "count": 1, "weight": 1.0}]
 	r.attach(c, 1)
 	var day := ["2026-12-20"]
 	r.today = func() -> String: return day[0]
@@ -205,7 +206,7 @@ func test_switching_breaks_off_in_the_settings_is_kept_at_once() -> void:
 	assert_true(panel.timer.enabled)
 	panel._pin = "2468"
 	panel._show_settings()
-	var boxes := panel._box.get_children().filter(func(c: Node) -> bool: return c is CheckBox)
+	var boxes := panel.find_children("*", "CheckBox", true, false)
 	(boxes[0] as CheckBox).button_pressed = false
 	panel.free()  # closed with nothing else pressed
 	var after := BreakTime.load_saved()
