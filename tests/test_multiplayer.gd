@@ -141,6 +141,7 @@ func test_the_menu_fits_and_shows_the_home_network_address() -> void:
 	menu.open_settings()
 	menu.open_character()
 	await host.get_tree().process_frame
+	assert_true(menu.find_child("Games", true, false) != null)
 	var room := Vector2(1152, 648)  # the window the game opens in
 	var column := (menu.find_child("Character", true, false) as Control).get_parent() as Control
 	for c: Control in [column, menu.find_child("SettingsPanel", true, false), menu.find_child("CharacterPanel", true, false)]:

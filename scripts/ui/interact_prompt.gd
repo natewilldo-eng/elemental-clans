@@ -25,8 +25,8 @@ var _memory: MemorySync
 var held_item: Callable
 ## Optional: the mirrors of the old cities' light puzzles (S5-11): E or a right click turns one.
 var puzzles: PuzzleSync
-## Optional: the jeep (S5-14): put parts in, get in, get out.
-var jeep: JeepSync
+## Optional: the jeeps (S5-14): put parts in, get in, get out.
+var jeep: JeepFleet
 ## Optional: beds you look at can be slept in (S3-11).
 var sleep: SleepSync
 ## Optional: doors and gates you look at open and shut (S4-2).

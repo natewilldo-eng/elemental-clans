@@ -392,6 +392,7 @@ player sees their own count and list, also as a guest; old saves keep what was r
 Several jeeps in a world, each found, mended and kept separately, so that players can drive at the same time.
 **Done when:** two players each drive their own jeep at once; every jeep is saved; a world saved with one jeep keeps
 it; rescue, seats and the pet's place work for each.
+**Built (2026-12-22):** four jeeps, two in the nearest old city and one in each of the next two (JeepFleet). Save format 15.
 
 ### S5-25: Games found on your network, and settings in the game (asked for 2026-12-22, before the LAN package)
 The main menu lists the games being hosted on the home network (world, host, players): click one to join, no address
@@ -399,6 +400,7 @@ to type. Typing one still works. In the world, a key opens this player's setting
 **Done when:** a hosted game appears in another copy's list within a few seconds and goes away when it ends; games of
 another version are marked; nothing but the name and count is told to the network; settings changed in the world take
 effect at once.
+**Built (2026-12-22):** LanGames (the menu asks, hosts answer: UDP 7778-7780); F2 in a world, with "Save and leave".
 
 ### S5-19: Accessories only tasks can earn (asked for 2026-12-22; needs character design, after this spike)
 Hats, scarves, badges and the like for the player's own character, that can only be won by finishing tasks: never

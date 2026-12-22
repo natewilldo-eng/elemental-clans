@@ -40,7 +40,7 @@ var plants: PlantGrower
 var structures: StructureSync
 ## The world's cat (host-owned).
 var pet_sync: PetSync
-var jeep: JeepSync
+var jeeps: JeepFleet
 ## NPCs who live at structures, and talking to them.
 var npc_sync: NpcSync
 var memory: MemorySync
@@ -261,19 +261,19 @@ func _start(p_seed: int) -> void:
 			me.rotation.y = yaw)
 	add_child(places)
 	pet_sync.setup(building, meadow, terrain, 1 if edit_sync.is_host else 0, saved_pets)
-	# S5-14: the jeep, waiting in an old city.
-	jeep = JeepSync.new()
-	jeep.name = "JeepSync"  # same path on every peer: its RPCs depend on it
-	jeep.setup(building, world_seed, 1 if edit_sync.is_host else 0, save.envelope.get("jeep") if not save.is_empty() else null)
-	jeep.bodies = _player_bodies
-	jeep.player_for = edit_sync.player_for
-	jeep.pets = pet_sync
-	jeep.local_player = func() -> PlayerController: return local_player as PlayerController
-	jeep.bystanders = npc_sync.positions
-	jeep.hour = func() -> float: return day_night.clock.hour if day_night != null else 12.0
-	pet_sync.rides = jeep.pet_seat
-	pet_sync.is_riding = jeep.is_riding
-	add_child(jeep)
+	# S5-14, S5-24: the jeeps, waiting in the old cities.
+	jeeps = JeepFleet.new()
+	jeeps.name = "JeepFleet"  # same path on every peer: their RPCs depend on it
+	jeeps.setup(building, world_seed, 1 if edit_sync.is_host else 0, save.envelope.get("jeeps") if not save.is_empty() else null)
+	jeeps.give(&"bodies", _player_bodies)
+	jeeps.give(&"player_for", edit_sync.player_for)
+	jeeps.give(&"pets", pet_sync)
+	jeeps.give(&"local_player", func() -> PlayerController: return local_player as PlayerController)
+	jeeps.give(&"bystanders", npc_sync.positions)
+	jeeps.give(&"hour", func() -> float: return day_night.clock.hour if day_night != null else 12.0)
+	pet_sync.rides = jeeps.pet_seat
+	pet_sync.is_riding = jeeps.is_riding
+	add_child(jeeps)
 	elements.setup(building, structures, pet_sync, 1 if edit_sync.is_host else 0)
 	if edit_sync.is_host:
 		grower = SaplingGrower.new()
@@ -426,7 +426,7 @@ func _start(p_seed: int) -> void:
 		saver.discoveries = compass.to_save
 		saver.health = health.to_save
 		saver.places = places.to_save
-		saver.jeep = jeep.to_save
+		saver.jeeps = jeeps.to_save
 		saver.puzzles = puzzles.to_save
 		saver.saplings = grower.to_save
 		add_child(saver)
@@ -544,6 +544,20 @@ func _player_bodies() -> Dictionary:
 	return out
 
 
+## S5-25: this player changed setting `key` in the world.
+func _setting_changed(key: String) -> void:
+	match key:
+		GameSettings.MUSIC_VOLUME:
+			music.volume = GameSettings.get_float(key, 0.0, 1.0)
+		GameSettings.GRAPHICS_QUALITY:
+			apply_graphics(GraphicsQuality.current())
+		GameSettings.SHOW_MEMORY_STONES:
+			memory.set_stones_visible(GameSettings.get_bool(key))
+		GameSettings.COMFORT_VIEW, GameSettings.FIELD_OF_VIEW:
+			if local_player != null:
+				local_player.apply_view_settings()
+
+
 func apply_graphics(level: String) -> void:
 	var env: Environment = $WorldEnvironment.environment
 	var to := {"env": env, "sun": $Sun, "sky": env.sky, "water": BlockLibrary.last_water, "surf": BlockLibrary.last_surf, "shadow_atlas": true}
@@ -658,7 +672,7 @@ func _setup_local_player() -> void:
 		compass_bar.name = "CompassBar"
 		var cam: Camera3D = p.get_node("Head/Camera3D")
 		compass_bar.setup(compass, players, func() -> Camera3D: return cam if is_instance_valid(cam) else null)
-		compass_bar.jeep_at = func() -> Variant: return jeep.shown.pos if jeep.found and jeep.known and not jeep.riding() else null
+		compass_bar.jeeps_at = jeeps.found_places
 		add_child(compass_bar)
 	if hearts_bar == null:
 		hearts_bar = HeartsBar.new()
@@ -686,6 +700,13 @@ func _setup_local_player() -> void:
 	verses_panel.name = "VersesPanel"
 	verses_panel.setup(memory)
 	add_child(verses_panel)
+	# S5-25: F2: this player's settings, which take effect at once, and the way back to the main menu.
+	var settings := SettingsWindow.new()
+	settings.name = "SettingsWindow"
+	settings.blocked = func() -> bool: return p.held_still
+	settings.changed.connect(_setting_changed)
+	settings.leave_pressed.connect(func() -> void: MultiplayerManager.return_to_menu())  # (a host's world is saved on the way out)
+	add_child(settings)
 	memory.request_progress()  # (a guest's own list, from the host)
 	pet_sync.local_hand = interactor.selected_item
 	pet_sync.local_body = func() -> Node3D: return p
@@ -731,8 +752,8 @@ func _setup_local_player() -> void:
 			prompt.show_message(Strings.t("ui.tool.revealed")))
 	# Beds (S3-11, S3-17): E or a right click on a bed at night lies down; when everyone is in bed they
 	# rest a few seconds (the veil darkens), then it is morning.
-	prompt.jeep = jeep
-	jeep.message.connect(prompt.show_message)
+	prompt.jeep = jeeps
+	jeeps.message.connect(prompt.show_message)
 	prompt.sleep = sleep
 	prompt.building = building
 	var sleep_view := _make_sleep_view()
@@ -812,10 +833,18 @@ func _setup_local_player() -> void:
 			save_panel.parent_pressed.connect(parents.set_open.bind(true))
 
 
-## /jeep says where it is; on the host in debug builds, `/jeep here` brings it and `/jeep mend` mends it.
+## /jeep says where the nearest one is; on the host in debug builds, `/jeep here` brings one (each time the next)
+## and `/jeep mend` mends the nearest.
 func _debug_jeep(args: PackedStringArray) -> String:
+	var jeep := jeeps.nearest(local_player.global_position if local_player != null else Vector3.ZERO)
 	if args.size() > 0 and jeep.is_host and OS.is_debug_build() and local_player != null:
 		if args[0] == "here":
+			var empty := jeeps.jeeps.filter(func(j: JeepSync) -> bool: return j.seats == [0, 0])
+			if empty.is_empty():
+				return Strings.t("jeep.full")
+			empty.sort_custom(func(a: JeepSync, b: JeepSync) -> bool:  # the furthest away
+				return a.motion.pos.distance_squared_to(local_player.global_position) > b.motion.pos.distance_squared_to(local_player.global_position))
+			jeep = empty[0]
 			jeep.motion.place(local_player.global_position - local_player.global_basis.z * 4.0 + Vector3(0, 1, 0), local_player.rotation.y)
 		elif args[0] == "mend":
 			jeep.parts = jeep.rules.parts.duplicate()

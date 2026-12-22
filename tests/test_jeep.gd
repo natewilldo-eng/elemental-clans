@@ -296,7 +296,7 @@ func test_saved_where_it_was_left_and_bad_saves_start_it_at_home() -> void:
 		assert_false(j.load_saved(bad))
 	assert_eq(j.rules.clean_parts({"planks": 999, "gold": 4, "glass": -3}), {"planks": 8})
 	var env := WorldSave.migrate({"format_version": 12})
-	assert_eq(env.envelope.jeep, {}, "an older world: still where it was abandoned")
+	assert_eq(env.envelope.jeeps[0], {}, "an older world: still where it was abandoned")
 	_free(w)
 
 
@@ -404,6 +404,88 @@ func test_it_is_never_taken_for_the_ground() -> void:
 	assert_false(p._ground_below(), "the jeep is not land")
 	p.free()
 	b.free()
+
+
+func _fleet(sent: Array) -> Dictionary:
+	var w := _world([])
+	w.j.free()
+	var f := JeepFleet.new()
+	f.setup(w.c, SEED, 1, [{"pos": [0.5, 10, 0.5], "yaw": 0.0}, {"pos": [8.5, 10, 0.5], "yaw": 0.0}, {"pos": [30.5, 10, 0.5], "yaw": 0.0}, {"pos": [60.5, 10, 0.5], "yaw": 0.0}])
+	f.give(&"bodies", func() -> Dictionary: return {1: w.a, 7: w.b})
+	f.give(&"player_for", func(peer: int) -> Node3D: return {1: w.a, 7: w.b}.get(peer))
+	f.give(&"transport", func(peer: int, method: StringName, args: Array) -> void: sent.append([peer, method, args]))
+	host.add_child(f)
+	for j in f.jeeps:
+		j.set_process(false)
+		j.set_physics_process(false)
+	w.j = f
+	return w
+
+
+func test_two_players_drive_two_jeeps_at_once() -> void:
+	var w := _fleet([])
+	var f: JeepFleet = w.j
+	w.b.global_position = Vector3(6.8, 10, 0.5)
+	assert_eq(f.jeeps[0].handle_use(1, 0), "nothing", "each is mended on its own")
+	_mend(f.jeeps[0])
+	assert_false(f.jeeps[1].is_mended())
+	_mend(f.jeeps[1])
+	assert_eq(f.jeeps[0].handle_use(1, 1000), "drive")
+	assert_eq(f.jeeps[1].handle_use(7, 1000), "drive")
+	assert_true(f.is_riding(1) and f.is_riding(7) and f.mine() == f.jeeps[0])
+	w.b.global_position = Vector3(1.8, 10, 0.5)
+	assert_eq(f.jeeps[0].handle_use(7, 2000), "", "nobody sits in two")
+	w.b.global_position = Vector3(200, 10, 0.5)  # (its body is not put in the seat here)
+	w.a.global_position = Vector3(200, 10, 4.5)
+	for i in 60:
+		f.jeeps[0].take_keys(1, 1.0, 0.0, false)
+		f.jeeps[1].take_keys(7, -1.0, 0.0, false)
+		for j in f.jeeps:
+			j.tick(1.0 / 30.0)
+	assert_true(f.jeeps[0].motion.pos.z < -5.0 and f.jeeps[1].motion.pos.z > 3.0, "each goes its own way: %s %s" % [f.jeeps[0].motion.pos, f.jeeps[1].motion.pos])
+	assert_near(f.jeeps[2].motion.pos.x, 30.5, 0.01, "the others stay")
+	var saved: Variant = JSON.parse_string(JSON.stringify(f.to_save()))
+	assert_eq((saved as Array).size(), JeepFleet.COUNT)
+	assert_near(float(saved[1].pos[2]), f.jeeps[1].motion.pos.z, 0.01)
+	_free(w)
+
+
+func test_jeeps_never_drive_into_each_other() -> void:
+	var w := _fleet([])
+	var f: JeepFleet = w.j
+	f.jeeps[1].motion.place(Vector3(0.5, 10, -14.5), 0.7)
+	_mend(f.jeeps[0])
+	f.jeeps[0].handle_use(1, 0)
+	w.a.global_position = Vector3(200, 10, 0)
+	for i in 200:
+		f.jeeps[0].take_keys(1, 1.0, 0.0, false)
+		f.jeeps[0].tick(1.0 / 30.0)
+	var gap := f.jeeps[0].motion.pos.distance_to(f.jeeps[1].motion.pos)
+	assert_true(gap > 2.8 and gap < 6.0, "it stops short: %f" % gap)
+	for i in 60:
+		f.jeeps[0].take_keys(1, -1.0, 0.0, false)
+		f.jeeps[0].tick(1.0 / 30.0)
+	assert_true(f.jeeps[0].motion.pos.distance_to(f.jeeps[1].motion.pos) > gap + 2.0, "and backs away")
+	_free(w)
+
+
+func test_the_jeep_of_an_older_save_is_the_first_of_several() -> void:
+	var old := {"format_version": 14, "jeep": {"pos": [5.5, 10, 6.5], "yaw": 1.0, "found": true, "parts": {}}}
+	var r := WorldSave.migrate(old)
+	assert_true(r.ok)
+	assert_false(r.envelope.has("jeep"))
+	assert_eq((r.envelope.jeeps as Array)[0].pos, [5.5, 10, 6.5])
+	for v: int in [5, TerrainGenerator.VERSION]:
+		TerrainGenerator.version = v
+		var m := JeepMotion.new(JeepRules.load_file(), func(c: Vector3i) -> int: return TerrainGenerator.block_at(SEED, c.x, c.y, c.z))
+		var taken: Array[Vector3] = []
+		for i in JeepFleet.COUNT:
+			var at := JeepRules.home(SEED, m, i, taken)
+			for t in taken:
+				assert_true(t.distance_to(at.pos) >= 6.0, "v%d: %s and %s" % [v, t, at.pos])
+			taken.append(at.pos)
+		print("jeep homes v%d: %s" % [v, taken])
+	TerrainGenerator.version = TerrainGenerator.VERSION
 
 
 func test_every_world_has_one_on_dry_level_ground() -> void:

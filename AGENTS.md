@@ -74,6 +74,8 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/world/{person_figure,player_body}.gd | The blocky person that NPCs and players share; a player's body as others see it, with its name |
 | scripts/systems/music/{music_maker,music_player}.gd, tools/make_music.gd, data/music | S5-22: Haven's own piano pieces: written in code, rendered once by the tool, played at random with long quiet between |
 | scripts/ui/verses_panel.gd | S5-23: V: the verses you have remembered, and how many of all |
+| scripts/networking/lan_games.gd | S5-25: finding games on the home network (the menu asks, hosts answer): UDP, name and count only |
+| scripts/ui/{settings_panel,settings_window}.gd | S5-25: this player's settings, in the main menu and in a world (F2) with the way back to the menu |
 | scripts/world/far_places.gd | S5-2: notes, chests, mist and glow of far places, made as a player comes near |
 | scripts/systems/structures/{structure,structure_placer}.gd | Hand-built structures from data/structures (overlay, turning) and where each stands: tower, nook, landmarks (S4-11) |
 | scripts/world/glade_effects.gd | Each glade's dusk glow and night fireflies |
@@ -95,7 +97,8 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/networking/shadow_sync.gd | S4-15: host spawns gloomwisps near players in the dark, drifts them, nudges and hurts, drives them off; never pets |
 | scripts/world/shadow_view.gd | S4-15: gloomwisps as you see them (dark puffs, violet haze, pale eyes) and the swing at one |
 | scripts/systems/vehicles/{jeep_rules,jeep_motion}.gd, data/jeep.json | S5-14: the jeep's numbers, parts and where it was abandoned; how it drives over blocks and halts for anyone (host) |
-| scripts/networking/jeep_sync.gd | S5-14: host owns the jeep: parts, seats, the pet riding along, rescue; every peer draws it and seats the riders (saved as `jeep`) |
+| scripts/networking/jeep_fleet.gd | S5-24: the world's four jeeps: each a JeepSync; nobody sits in two, none drives into another (saved as `jeeps`) |
+| scripts/networking/jeep_sync.gd | S5-14: host owns one jeep: parts, seats, the pet riding along, rescue; every peer draws it and seats the riders (saved as `jeep`) |
 | scripts/systems/wildlife/wildlife.gd | S5-9: birds, fish, butterflies and crabs: where, when and how they move, from the seed and the shared hour (pure functions; never sent) |
 | scripts/world/wildlife_view.gd | S5-9: draws the wildlife near the camera (a MultiMesh each; cells worked out on a worker thread) and scatters it from players |
 | scripts/systems/weather/weather.gd | S5-10: when it rains and when fog banks drift by, from the seed, day and hour (pure functions); what they do to the sky and fog |

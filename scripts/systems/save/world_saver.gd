@@ -59,8 +59,8 @@ var health: Callable
 ## Returns PlaceSync.to_save(), saved as "places".
 var places: Callable
 
-## Returns JeepSync.to_save() (S5-14), saved as "jeep".
-var jeep: Callable
+## Returns JeepFleet.to_save() (S5-24), saved as "jeeps".
+var jeeps: Callable
 ## Returns PuzzleSync.to_save() (S5-11), saved as "puzzles".
 var puzzles: Callable
 
@@ -215,8 +215,8 @@ func save_now() -> Dictionary:
 		extras["health"] = health.call()
 	if places.is_valid():
 		extras["places"] = places.call()
-	if jeep.is_valid():
-		extras["jeep"] = jeep.call()
+	if jeeps.is_valid():
+		extras["jeeps"] = jeeps.call()
 	if puzzles.is_valid():
 		extras["puzzles"] = puzzles.call()
 	var r := WorldSave.save(path, make_envelope(building.edit_log, inventory,

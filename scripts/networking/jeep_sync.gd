@@ -1,6 +1,6 @@
 class_name JeepSync
 extends Node
-## S5-14: the world's one jeep. The HOST owns it: where it is, what has been put into mending it, who sits
+## S5-14: one jeep (S5-24: a world has several, kept by JeepFleet). The HOST owns it: where it is, what has been put into mending it, who sits
 ## in it and which pet rides along. The driver's peer only sends what they press. Every peer draws it
 ## (JeepBody) from what the host sends, and sits the riders in it.
 ##
@@ -40,6 +40,8 @@ const EVENTS := {"found": "jeep.found", "parts": "jeep.parts", "nothing": "jeep.
 	"full": "jeep.full", "drive": "jeep.drive", "ride": "jeep.ride", "rescued": "jeep.rescued", "water": "jeep.water"}
 
 var is_host := true
+## The other jeeps, or null if this is the only one (tests).
+var fleet: JeepFleet
 var local_peer := 1
 var rules: JeepRules
 ## HOST.
@@ -85,9 +87,11 @@ var _dry := {}  # {pos, yaw}: the last good place it stood
 var _last_use: Dictionary = {}
 var _still_sent := false
 var _body: JeepBody
+var _had_me := false  # this peer's player sat in this one when its state last came
 
 
-func setup(p_building: BuildingController, world_seed: int, host_mode: int, saved: Variant = null) -> void:
+func setup(p_building: BuildingController, world_seed: int, host_mode: int, saved: Variant = null,
+		index: int = 0, taken: Array[Vector3] = []) -> void:
 	is_host = host_mode == 1
 	building = p_building
 	rules = JeepRules.load_file(building.registry)
@@ -97,7 +101,7 @@ func setup(p_building: BuildingController, world_seed: int, host_mode: int, save
 	motion = JeepMotion.new(rules, building.block_at)
 	building.edit_applied.connect(func(_d: Dictionary) -> void: motion.forget())
 	if not load_saved(saved):
-		var at := JeepRules.home(world_seed, motion)
+		var at := JeepRules.home(world_seed, motion, index, taken)
 		motion.place(at.pos, at.yaw)
 	_dry = {"pos": motion.pos, "yaw": motion.yaw}
 	_take_pose(motion.pos, motion.yaw, 0.0, 0.0, 0.0)
@@ -201,6 +205,8 @@ func _others() -> Array:
 				out.append(p.body.global_position)
 	if bystanders.is_valid():
 		out.append_array(bystanders.call())
+	if fleet != null:
+		out.append_array(fleet.others_than(self))
 	return out
 
 
@@ -211,11 +217,16 @@ func _ask_aside() -> void:
 	var way := JeepMotion.forward_of(motion.yaw) * (-1.0 if float(_keys[0]) < 0.0 else 1.0)
 	var right := JeepMotion.right_of(motion.yaw)
 	for p: PetSync.Pet in pets.pets.values():
-		if p.id == pet_id or p.body == null or not p.body.visible:
+		if _rides(p.id) or p.body == null or not p.body.visible:
 			continue
 		var to := p.body.global_position - motion.pos
 		if to.dot(way) > 0.0 and to.length() < 7.0 and absf(to.dot(right)) < JeepMotion.HALF.x + JeepMotion.BESIDE + 0.2:
 			p.body.nudge(right * (5.0 if to.dot(right) >= 0.0 else -5.0) + Vector3(0, 4.0, 0))
+
+
+## True if pet `id` sits in this one or another.
+func _rides(id: String) -> bool:
+	return id == pet_id or (fleet != null and fleet.pet_seat(id) != null)
 
 
 func _look_for_finders() -> void:
@@ -293,6 +304,8 @@ func handle_use(peer: int, now_msec: int = -1) -> String:
 	if peer in seats:
 		get_out(peer)
 		return "out"
+	if fleet != null and fleet.is_riding(peer):
+		return ""  # (one seat each)
 	var body: Node3D = player_for.call(peer) if player_for.is_valid() else null
 	if body == null or body.global_position.distance_to(motion.pos + Vector3(0, 0.5, 0)) > REACH + 1.5:
 		return ""
@@ -337,7 +350,7 @@ func _pet_for(peer: int) -> String:
 	var best := ""
 	var best_d := PET_REACH
 	for p: PetSync.Pet in pets.pets.values():
-		if p.wild or p.body == null or p.brain == null or p.brain.sitting or not p.is_owned() and p != pets.first \
+		if _rides(p.id) or p.wild or p.body == null or p.brain == null or p.brain.sitting or not p.is_owned() and p != pets.first \
 				or p.brain.machine.state != PetStateMachine.State.FOLLOWING or pets.owner_away(p) or pets.leader_peer_of(p) != peer:
 			continue
 		var d := p.body.global_position.distance_to(motion.pos)
@@ -459,7 +472,7 @@ func _seat_riders(turned: float) -> void:
 	var all: Dictionary = bodies.call() if bodies.is_valid() else {}
 	for peer: int in all:
 		if is_instance_valid(all[peer]) and all[peer] is PlayerController:
-			(all[peer] as PlayerController).seated = peer in seats
+			(all[peer] as PlayerController).seated = fleet.is_riding(peer) if fleet != null else peer in seats
 	for i in 2:
 		var b: Variant = all.get(seats[i]) if seats[i] != 0 else null
 		if b is Node3D and is_instance_valid(b) and (b != me or me.riding):
@@ -538,8 +551,9 @@ func _refresh() -> void:
 	var me: PlayerController = local_player.call() if local_player.is_valid() else null
 	if me != null and riding() and not me.riding:
 		me.start_riding(shown.yaw)
-	elif me != null and me.riding and not riding():
+	elif me != null and me.riding and _had_me and not riding():
 		me.stop_riding(me.global_position)  # (jeep_out says where to stand)
+	_had_me = riding()
 	changed.emit()
 
 

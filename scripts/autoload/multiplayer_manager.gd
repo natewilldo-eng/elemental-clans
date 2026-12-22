@@ -46,7 +46,7 @@ extends Node
 ## parent_prize; reward_result also says what the prize was).
 ## 39: terrain version 7 and the light puzzles (S5-11: req_puzzles, req_turn, puzzle_state).
 ## 40: how players look (hello carries `look`; players_shown), terrain version 8 (S5-12: villages), more memory
-## stones and each player's progress (S5-23: memory_progress).
+## stones and each player's progress (S5-23: memory_progress), several jeeps (S5-24: JeepFleet/Jeep0..3).
 const PROTOCOL_VERSION := 40
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
@@ -92,6 +92,7 @@ var players: Dictionary = {}
 var display_name: String = ""
 ## Every peer: peer_id -> {name, look: Array[int] (PlayerLook)} of everyone in the game, from the host.
 var people: Dictionary = {}
+var _lan: LanGames
 ## Our own player ID, sent in `hello` (GameSettings.local_player_id()).
 var player_id: String = ""
 ## Shown by the main menu the next time it opens, then cleared.
@@ -151,6 +152,12 @@ func host(port: int = DEFAULT_PORT, p_name: String = "", p_seed: int = DEFAULT_W
 	players = {1: {"name": display_name, "id": player_id, "look": PlayerLook.saved()}}
 	_tell_people()
 	loaded_save = save
+	_lan = LanGames.new()  # (answers copies on the home network that look for games: S5-25)
+	_lan.name = "LanGames"
+	var game_id := "%08x" % randi()
+	_lan.about = func() -> Dictionary:
+		return {"id": game_id, "name": display_name, "players": players.size(), "max": MAX_CLIENTS + 1, "port": port, "protocol": PROTOCOL_VERSION}
+	add_child(_lan)
 	get_tree().change_scene_to_file.call_deferred(WORLD_SCENE)
 	return OK
 
@@ -189,6 +196,9 @@ func leave() -> void:
 	if is_online():
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	if _lan != null:
+		_lan.free()
+		_lan = null
 	players.clear()
 	people.clear()
 	welcomed = false

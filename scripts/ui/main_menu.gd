@@ -17,6 +17,8 @@ var _name_edit: LineEdit
 var _address_edit: LineEdit
 var _port_edit: LineEdit
 var _message: Label
+var _games_box: VBoxContainer
+var lan: LanGames
 var _continue_button: Button
 var _host_button: Button
 ## True after a first click on Host Game while a save exists.
@@ -140,97 +142,76 @@ func _build() -> void:
 	quit_button.text = Strings.t("ui.quit")
 	quit_button.pressed.connect(func() -> void: get_tree().quit())
 	box.add_child(quit_button)
+	_build_games()
 
 
-## Opens this player's settings over the menu: view, music, graphics, memory stones (each saved at once).
-func open_settings() -> void:
+## The games being hosted on the home network (S5-25), beside the menu: click one to join it.
+func _build_games() -> void:
 	var panel := PanelContainer.new()
-	panel.name = "SettingsPanel"
-	var margin := MarginContainer.new()
-	for side: String in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
-		margin.add_theme_constant_override(side, 18)
-	panel.add_child(margin)
-	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(420, 0)
-	box.add_theme_constant_override("separation", 12)
-	margin.add_child(box)
-	var shade := _over(panel)
+	panel.name = "Games"
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	panel.position.x -= 24
+	panel.custom_minimum_size = Vector2(300, 0)
+	var look := StyleBoxFlat.new()
+	look.bg_color = Color(0.15, 0.18, 0.23)
+	look.set_corner_radius_all(8)
+	look.set_content_margin_all(14)
+	panel.add_theme_stylebox_override("panel", look)
+	add_child(panel)
+	_games_box = VBoxContainer.new()
+	_games_box.add_theme_constant_override("separation", 8)
+	panel.add_child(_games_box)
+	lan = LanGames.new()
+	lan.name = "LanGames"
+	lan.found_changed.connect(show_games)
+	add_child(lan)
+	show_games()
+
+
+## Shows `lan.games` as they are now.
+func show_games() -> void:
+	for c in _games_box.get_children():
+		_games_box.remove_child(c)
+		c.queue_free()
 	var title := Label.new()
-	title.text = Strings.t("ui.menu.settings")
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 24)
-	box.add_child(title)
-	# Optional layers can be turned off per player (saved in user://settings.cfg).
-	var stones := CheckBox.new()
-	stones.text = Strings.t("ui.menu.show_memory_stones")
-	stones.button_pressed = GameSettings.get_bool(GameSettings.SHOW_MEMORY_STONES)
-	stones.toggled.connect(func(on: bool) -> void: GameSettings.set_value(GameSettings.SHOW_MEMORY_STONES, on))
-	box.add_child(stones)
-	# Comfort view (S3-18): less camera motion, and the field of view (saved per player).
-	var comfort := CheckBox.new()
-	comfort.name = "ComfortView"
-	comfort.text = Strings.t("ui.menu.comfort_view")
-	comfort.tooltip_text = Strings.t("ui.menu.comfort_view_tip")
-	comfort.button_pressed = GameSettings.get_bool(GameSettings.COMFORT_VIEW)
-	comfort.toggled.connect(func(on: bool) -> void: GameSettings.set_value(GameSettings.COMFORT_VIEW, on))
-	box.add_child(comfort)
-	var fov_row := HBoxContainer.new()
-	var fov_label := Label.new()
-	fov_label.custom_minimum_size = Vector2(170, 0)
-	fov_row.add_child(fov_label)
-	var fov := HSlider.new()
-	fov.name = "FieldOfView"
-	fov.min_value = GameSettings.FOV_MIN
-	fov.max_value = GameSettings.FOV_MAX
-	fov.step = 5.0
-	fov.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	fov.value = GameSettings.get_float(GameSettings.FIELD_OF_VIEW, GameSettings.FOV_MIN, GameSettings.FOV_MAX)
-	fov_label.text = Strings.t("ui.menu.field_of_view", {"degrees": int(fov.value)})
-	fov.value_changed.connect(func(v: float) -> void:
-		fov_label.text = Strings.t("ui.menu.field_of_view", {"degrees": int(v)})
-		GameSettings.set_value(GameSettings.FIELD_OF_VIEW, v))
-	fov_row.add_child(fov)
-	box.add_child(fov_row)
-	# Music (S5-22): how loud, down to off (saved per player).
-	var music_row := HBoxContainer.new()
-	var music_label := Label.new()
-	music_label.custom_minimum_size = Vector2(170, 0)
-	music_row.add_child(music_label)
-	var music := HSlider.new()
-	music.name = "MusicVolume"
-	music.max_value = 100.0
-	music.step = 5.0
-	music.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	music.value = GameSettings.get_float(GameSettings.MUSIC_VOLUME, 0.0, 1.0) * 100.0
-	var say_music := func(v: float) -> void:
-		music_label.text = Strings.t("ui.menu.music", {"percent": int(v)}) if v > 0.0 else Strings.t("ui.menu.music_off")
-	say_music.call(music.value)
-	music.value_changed.connect(func(v: float) -> void:
-		say_music.call(v)
-		GameSettings.set_value(GameSettings.MUSIC_VOLUME, v / 100.0))
-	music_row.add_child(music)
-	box.add_child(music_row)
-	# Graphics quality (S4-13): Low, Medium or High (saved per player).
-	var gfx_row := HBoxContainer.new()
-	var gfx_label := Label.new()
-	gfx_label.custom_minimum_size = Vector2(170, 0)
-	gfx_label.text = Strings.t("ui.menu.graphics")
-	gfx_row.add_child(gfx_label)
-	var gfx := OptionButton.new()
-	gfx.name = "GraphicsQuality"
-	gfx.tooltip_text = Strings.t("ui.menu.graphics_tip")
-	gfx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for level: String in GraphicsQuality.LEVELS:
-		gfx.add_item(Strings.t(GraphicsQuality.LABELS[level]))
-	gfx.selected = GraphicsQuality.LEVELS.find(GraphicsQuality.current())
-	gfx.item_selected.connect(func(i: int) -> void: GraphicsQuality.save(GraphicsQuality.LEVELS[i]))
-	gfx_row.add_child(gfx)
-	box.add_child(gfx_row)
-	var done := Button.new()
-	done.name = "Done"
-	done.text = Strings.t("ui.look.done")
-	done.pressed.connect(shade.queue_free)
-	box.add_child(done)
+	title.text = Strings.t("ui.lan.title")
+	_games_box.add_child(title)
+	if lan.games.is_empty():
+		var none := Label.new()
+		none.text = Strings.t("ui.lan.none")
+		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		none.add_theme_font_size_override("font_size", 13)
+		none.modulate = Color(1, 1, 1, 0.65)
+		_games_box.add_child(none)
+	for key: String in lan.games:
+		var g: Dictionary = lan.games[key]
+		var b := Button.new()
+		b.clip_text = true
+		b.text = Strings.t("ui.lan.game", {"name": g.name, "count": g.players})
+		if int(g.protocol) != MultiplayerManager.PROTOCOL_VERSION:
+			b.text = Strings.t("ui.lan.other_version", {"name": g.name})
+			b.disabled = true
+		elif int(g.players) >= int(g.max):
+			b.text = Strings.t("ui.lan.full", {"name": g.name})
+			b.disabled = true
+		b.pressed.connect(join_game.bind(str(g.address), int(g.port)))
+		_games_box.add_child(b)
+
+
+## Joins the game at `address` (a click in the list).
+func join_game(address: String, port: int) -> void:
+	_address_edit.text = address
+	_port_edit.text = str(port)
+	_on_join_pressed()
+
+
+## Opens this player's settings over the menu.
+func open_settings() -> void:
+	var panel := SettingsPanel.new()
+	var shade := _over(panel)
+	panel.closed.connect(shade.queue_free)
 
 
 ## Opens "Your character" over the menu.

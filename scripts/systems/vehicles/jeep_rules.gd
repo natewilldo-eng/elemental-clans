@@ -1,7 +1,8 @@
 class_name JeepRules
 extends RefCounted
-## S5-14: the jeep's numbers (data/jeep.json), what mending it takes, and where a world's one jeep stands
-## at first: in the plaza of the nearest old city, or by the ruined library in worlds from before Ruinwood.
+## S5-14: the jeep's numbers (data/jeep.json), what mending it takes, and where a world's jeeps stand
+## at first: two in the nearest old city, the others in the cities after it; or all by the ruined library in worlds
+## from before Ruinwood.
 
 const PATH := "res://data/jeep.json"
 const DEFAULTS := {"speed": 11.0, "road_speed": 14.0, "reverse_speed": 4.5, "accelerate": 6.0, "coast": 5.0,
@@ -80,29 +81,43 @@ func clean_parts(d: Variant) -> Dictionary:
 	return out
 
 
-## Where the jeep of world `world_seed` stands at first: {pos: Vector3 (the ground under its middle), yaw}.
+## Where jeep number `index` of world `world_seed` stands at first, clear of those at `taken`: {pos: Vector3 (the ground under its middle), yaw}.
 ## `motion` knows the blocks (JeepMotion).
-static func home(world_seed: int, motion: JeepMotion) -> Dictionary:
-	var c := _home_center(world_seed)
+static func home(world_seed: int, motion: JeepMotion, index: int = 0, taken: Array[Vector3] = []) -> Dictionary:
+	var c := _home_center(world_seed, index)
 	# In the plaza, between the fountain and the south wall; else the nearest level spot around.
 	var first := Vector2(c) + Vector2(0.0, 6.5)
 	var spot := _spot_at(world_seed, motion, first, PI / 2.0)
-	if not spot.is_empty():
+	if _is_clear(spot, taken):
 		return spot
 	for r in range(6, 60, 3):
 		for i in 16:
 			var a := TAU * i / 16.0
 			for yaw: float in [0.0, PI / 2.0]:
 				spot = _spot_at(world_seed, motion, Vector2(c) + Vector2(cos(a), sin(a)) * r, yaw)
-				if not spot.is_empty():
+				if _is_clear(spot, taken):
 					return spot
-	var y := TerrainGenerator.height_at(world_seed, c.x, c.y) + 1.0
-	return {"pos": Vector3(c.x + 0.5, y + 1.0, c.y + 0.5), "yaw": 0.0}  # (it settles onto whatever is there)
+	var y := TerrainGenerator.height_at(world_seed, c.x + index * 6, c.y) + 1.0
+	return {"pos": Vector3(c.x + index * 6 + 0.5, y + 1.0, c.y + 0.5), "yaw": 0.0}  # (it settles onto whatever is there)
 
 
-static func _home_center(world_seed: int) -> Vector2i:
+## Room to walk round it, and to drive off.
+static func _is_clear(spot: Dictionary, taken: Array[Vector3]) -> bool:
+	return not spot.is_empty() and taken.all(func(t: Vector3) -> bool: return t.distance_to(spot.pos) >= 7.0)
+
+
+static func _home_center(world_seed: int, index: int = 0) -> Vector2i:
 	if TerrainGenerator.version >= 6:
 		var around := Vector2(TerrainGenerator.first_ruinwood_center(world_seed))
+		if index >= 2:  # the cities after the nearest one, as far as there are any
+			var first := _home_center(world_seed)
+			var others: Array = Ruins.hearts_near(world_seed, around, 1200.0).map(func(h: Dictionary) -> Vector2i: return h.center) \
+				.filter(func(c: Vector2i) -> bool: return c != first)
+			others.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+				var da := (a - first).length_squared()
+				var db := (b - first).length_squared()
+				return da < db or (da == db and a < b))
+			return others[mini(index - 2, others.size() - 1)] if not others.is_empty() else first
 		var best := {}
 		for reach: float in [150.0, 500.0, 1200.0]:
 			for h: Dictionary in Ruins.hearts_near(world_seed, around, reach):
