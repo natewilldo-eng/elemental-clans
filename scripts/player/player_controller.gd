@@ -361,6 +361,7 @@ func _ready() -> void:
 	# Walking down onto something half a block lower keeps the feet on it instead of a tiny fall.
 	floor_snap_length = STEP_HEIGHT
 	$Body.visible = false  # the camera sits inside it
+	_camera.current = true
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -373,7 +374,8 @@ func is_local() -> bool:
 func _become_remote() -> void:
 	set_process_unhandled_input(false)
 	set_physics_process(false)
-	$Head/Camera3D.current = false
+	$Head/Camera3D.free()  # (only switched off, the engine could give us yet another player's view instead of our own)
+	_camera = null
 	$VoxelViewer.queue_free()
 	_dress()
 	MultiplayerManager.people_changed.connect(_dress)

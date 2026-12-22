@@ -455,6 +455,11 @@ A guest with Intel UHD 620 graphics lost its graphics device (0x887a0005) while 
 log. It then played well with Vulkan on Low. Now: everyone starts on Low until they choose; a lost device closes the game with
 a message (saved first, Low next time); the package has a second way to start, with Vulkan. Same protocol (43).
 
+### S5-29: Everyone sees through their own eyes (first LAN test, 2026-12-22)
+With three or more players, someone joining could move another player's view into somebody else's head: every body came with a
+camera that was on, and switching it off let the engine pick any other. Now only your own body has a camera. (The earlier
+tests with several copies had no picture, so they could not see it; tests/test_player_camera.gd does.)
+
 ## Open questions
 - **Look:** decided 2026-12-21: **cleaner** (S5-0).
 - **Texture size:** stay at 32 pixels a tile, or try 64 on High only? 64 looks finer but costs memory

@@ -165,7 +165,7 @@ func test_other_players_are_remote_copies() -> void:
 	assert_eq(p.get_multiplayer_authority(), 987654)
 	assert_false(p.is_local())
 	assert_false(p.is_physics_processing(), "remote copies do not simulate")
-	assert_false(p.get_node("Head/Camera3D").current)
+	assert_true(p.get_node_or_null("Head/Camera3D") == null, "no camera: we never see through their eyes")
 	assert_true(p.get_node("Body").visible)
 	await host.get_tree().process_frame
 	assert_false(p.has_node("VoxelViewer"), "remote copies do not load terrain")

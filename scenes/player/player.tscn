@@ -43,7 +43,6 @@ script = ExtResource("2_body")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
 
 [node name="Camera3D" type="Camera3D" parent="Head"]
-current = true
 fov = 80.0
 
 [node name="VoxelViewer" type="VoxelViewer" parent="."]
