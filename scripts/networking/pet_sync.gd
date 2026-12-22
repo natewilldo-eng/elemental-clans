@@ -72,7 +72,7 @@ const MAX_OWNER_NAME := 32
 ## Longest pet name (names are typed in from S3-7 on).
 const MAX_PET_NAME := 24
 ## Most pets one world keeps (saves, spawns and clients all stop here).
-const MAX_PETS := 64
+const MAX_PETS := 128
 ## Wild creatures: made within WILD_NEAR of a player, faded out beyond WILD_FAR of every player,
 ## at most MAX_WILD at once, checked every WILD_CHECK_SECONDS.
 const WILD_NEAR := 80.0
@@ -80,7 +80,7 @@ const WILD_FAR := 112.0
 const MAX_WILD := 40
 const WILD_CHECK_SECONDS := 1.0
 ## Most pets one player looks after.
-const MAX_OWNED := 3
+const MAX_OWNED := 5
 ## Most names of released creatures remembered (the oldest is forgotten first; the creature itself is not).
 const MAX_FREED := 512
 ## Patience: how near a player stands, and how little they may move between messages, to count.
@@ -241,6 +241,7 @@ var _players_here: Array = []  # CLIENT: [[peer, name], ...] from pet_players
 var _early_poses: Dictionary = {}  # CLIENT: pet ID -> its latest pose, for pets not made yet
 var _lanterns: Dictionary = {}  # HOST: Vector3i -> true, every placed lantern (lures night creatures)
 var _species_by_biome: Dictionary = {}
+var _known_spots: Dictionary = {}  # HOST. WildSpawner.spots_near's memory (looking again took 5 ms a player, every second)
 var _pending: Array = []  # [method, args] that arrived before setup()
 static var _species_cache: Dictionary = {}
 
@@ -404,7 +405,7 @@ func update_wild(players: Array) -> Array:
 			p.brain.lure = lantern_near(p.brain.wild_home) if PetBody.night > 0.5 else null
 	var made := 0
 	for at: Vector3 in players:
-		for spot: Dictionary in WildSpawner.spots_near(world_seed, at, WILD_NEAR, living):
+		for spot: Dictionary in WildSpawner.spots_near(world_seed, at, WILD_NEAR, living, _known_spots):
 			if wild_count() >= MAX_WILD:
 				return [made, faded]
 			if not pets.has(spot.key) and not tamed_keys.has(spot.key):
@@ -452,7 +453,7 @@ func roster_text(max_lines: int = 20) -> String:
 
 
 ## HOST. Tames the nearest wild creature within `reach` blocks of `at` for player `peer`, as if they
-## had won it over (the limit of three still applies): the /tamepet debug command. Returns
+## had won it over (the limit of MAX_OWNED still applies): the /tamepet debug command. Returns
 ## {result: "claimed", "full" or "none", pet: Pet or null}.
 func tame_nearest(peer: int, at: Vector3, reach: float = 12.0) -> Dictionary:
 	var best: Pet = null

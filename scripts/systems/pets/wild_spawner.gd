@@ -18,6 +18,8 @@ const SLOT_CHANCE := 0.75
 const SPAWN_CLEAR := 20.0
 ## Most creatures in one pack (PetSpecies.pack): the leader at the spot, the rest close by.
 const PACK_MAX := 4
+## Most regions a caller of spots_near remembers.
+const MAX_KNOWN := 2048
 
 
 ## The spots in region (rx, rz): [{key, pos: Vector3 (standing on the ground), species: String,
@@ -89,8 +91,9 @@ static func _pick(kinds: Array, u: float) -> Dictionary:
 	return list[-1]
 
 
-## Every spot whose region lies within `radius` blocks (along the ground) of `center`.
-static func spots_near(world_seed: int, center: Vector3, radius: float, species_by_biome: Dictionary) -> Array:
+## Every spot whose region lies within `radius` blocks (along the ground) of `center`. `known`: the caller's own
+## memory of regions already worked out (they never change for one seed and species), filled in here.
+static func spots_near(world_seed: int, center: Vector3, radius: float, species_by_biome: Dictionary, known: Dictionary = {}) -> Array:
 	var out: Array = []
 	var r0x := floori((center.x - radius) / REGION)
 	var r1x := floori((center.x + radius) / REGION)
@@ -99,7 +102,12 @@ static func spots_near(world_seed: int, center: Vector3, radius: float, species_
 	var c := Vector2(center.x, center.z)
 	for rx in range(r0x, r1x + 1):
 		for rz in range(r0z, r1z + 1):
-			for s: Dictionary in spots_in_region(world_seed, rx, rz, species_by_biome):
+			var region := Vector2i(rx, rz)
+			if not known.has(region):
+				if known.size() >= MAX_KNOWN:
+					known.clear()
+				known[region] = spots_in_region(world_seed, rx, rz, species_by_biome)
+			for s: Dictionary in known[region]:
 				var p: Vector3 = s.pos
 				if Vector2(p.x, p.z).distance_to(c) <= radius:
 					out.append(s)

@@ -468,7 +468,7 @@ player they are talking to (they used to hear about the first cat, whoever it be
 
 ### S5-31: Releasing pets (asked for in the LAN test, 2026-12-22)
 P, Release, and a second question. A pet from the wild lives at its own spot again (anyone can win it over, and it gets its
-old name back); Biscuit waits in the starting meadow. Not while it is hurt, lost or in a jeep. So no pet is ever lost.
+old name back); Biscuit waits in the starting meadow. Not while it is hurt, lost or in a jeep. So no pet is ever lost. Players also look after up to five pets now, not three.
 
 ## Open questions
 - **Look:** decided 2026-12-21: **cleaner** (S5-0).

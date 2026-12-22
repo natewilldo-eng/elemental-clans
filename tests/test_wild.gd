@@ -26,6 +26,14 @@ func test_same_seed_same_creatures_in_the_same_places() -> void:
 		assert_near(s.pos.y, TerrainGenerator.height_at(SEED, floori(s.pos.x), floori(s.pos.z)) + 1.05, 0.001, "on the ground")
 
 
+func test_remembered_regions_give_the_same_creatures() -> void:
+	var species := WildSpawner.by_biome(PetSpecies.load_all())
+	var known := {}
+	for at in [Vector3.ZERO, Vector3(60, 0, -40), Vector3(300, 0, 300), Vector3.ZERO]:
+		assert_eq(WildSpawner.spots_near(SEED, at, 80.0, species, known), WildSpawner.spots_near(SEED, at, 80.0, species))
+	assert_true(known.size() > 0)
+
+
 func test_creatures_only_live_in_their_own_biome() -> void:
 	var meadow := 0
 	var grove := 0
@@ -43,12 +51,12 @@ func test_creatures_only_live_in_their_own_biome() -> void:
 		assert_eq(s.biome, "meadow")
 
 
-func test_enough_creatures_for_every_player_to_tame_three() -> void:
-	# Eight players (the most a world takes) times three pets, all within a walk of the spawn.
+func test_enough_creatures_for_every_player_to_tame_five() -> void:
+	# Eight players (the most a world takes) times five pets, all within a walk of the spawn.
 	var species := WildSpawner.by_biome(PetSpecies.load_all())
 	for world_seed in [SEED, 777, 1, 2, 3]:
 		var n := WildSpawner.spots_near(world_seed, Vector3.ZERO, 160.0, species).size()
-		assert_true(n >= MultiplayerManager.MAX_CLIENTS * 3, "seed %d: %d creatures near the spawn" % [world_seed, n])
+		assert_true(n >= MultiplayerManager.MAX_CLIENTS * PetSync.MAX_OWNED, "seed %d: %d creatures near the spawn" % [world_seed, n])
 
 
 func test_wild_brain_is_shy_wanders_near_home_and_goes_home() -> void:

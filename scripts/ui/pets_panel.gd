@@ -167,7 +167,7 @@ func refresh() -> void:
 	var mine := my_pets()
 	var key := ";".join(mine.map(func(p: PetSync.Pet) -> String:
 		return "%s|%s|%s|%s" % [p.id, p.pet_name, p.state, p.sitting]))
-	_count.text = Strings.t("ui.pets.count", {"count": mine.size()})
+	_count.text = Strings.t("ui.pets.count", {"count": mine.size(), "max": PetSync.MAX_OWNED})
 	if key == _shown:
 		return
 	_shown = key
