@@ -122,7 +122,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/util/json_util.gd | Shared JSON helpers (lenient ints, silent parse) |
 | scripts/util/step_up.gd | Walking up onto low things (beds now, slabs and stairs later) for players and pets |
 | scripts/systems/building/block_library.gd | Every block's look and shape; runs of ids for blocks that face a way (stairs, ladders, doors, fences, gates) |
-| scripts/systems/building/digging.gd | How long breaking takes (data/digging.json) and how pickaxes, axes and shovels speed it up |
+| scripts/systems/building/digging.gd | How long breaking takes (data/digging.json) and how pickaxes, axes and shovels speed it up; they wear out (S6-2: `uses` and `mend` in data/items.json, `wear` in the inventory slot, CraftSync.handle_mend) |
 | scripts/systems/building/{block_textures,clean_tiles}.gd | The block atlas, drawn in code; clean_tiles has the terrain and building tiles in the clean style (S5-1), with edges that match between variants |
 | scripts/systems/building/biome_tint.gd, scripts/world/biome_tint_map.gd, data/biome_tints.json | S5-1: the colour of grass, moss and leaves by biome, from the seed; the map around the camera the block shader reads |
 | data/items.json, data/recipes.json | Item and recipe definitions (block_id links an item to a WorldEditLog block id) |

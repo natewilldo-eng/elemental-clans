@@ -166,7 +166,7 @@ func _entries(fact: String, name_of: Callable) -> void:
 	for kind: String in Booklet.data().pages[fact]:
 		var have: bool = (_sync.mine.sets[fact] as Array).has(kind)
 		var title: String = name_of.call(kind) if have else Strings.t("booklet.unknown")
-		_grid.add_child(_card(title.left(1).to_upper() + title.substr(1), _named("booklet.hint.", kind), have))
+		_grid.add_child(_card(title.left(1).to_upper() + title.substr(1), Strings.t("booklet.is_mended") if have and fact == "mends" else _named("booklet.hint.", kind), have))
 
 
 ## Every item that can be crafted, once each, in the order of the recipes.

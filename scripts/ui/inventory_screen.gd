@@ -27,6 +27,8 @@ const ERROR_KEYS := {
 	"too_fast": "craft.error.too_fast",
 	"no_player": "craft.error.no_player",
 	"malformed": "craft.error.malformed",
+	"not_worn": "tool.error.not_worn",
+	"no_tool": "craft.error.malformed",
 }
 const DIM := Color(1, 1, 1, 0.45)
 
@@ -143,6 +145,7 @@ func _ready() -> void:
 	if _craft != null:
 		sides.add_child(_make_crafting())
 		_craft.craft_finished.connect(_on_craft_finished)
+		_craft.mend_finished.connect(_on_mend_finished)
 
 	var open_hint := Label.new()
 	_open_hint = open_hint
@@ -274,8 +277,15 @@ func choose(id: String) -> void:
 
 ## Asks the host to craft the recipe in the crafting area.
 func craft_chosen() -> void:
-	if _craft != null and chosen != "":
+	if _craft != null and holds_tool():
+		_craft.request_mend(held)
+	elif _craft != null and chosen != "":
 		_craft.request_craft(chosen)
+
+
+## True while a tool that wears is picked up: the crafting area then shows it and what mending it takes (S6-2).
+func holds_tool() -> bool:
+	return held >= 0 and _inventory.uses_left(held) >= 0
 
 
 ## The stations near the local player ("workbench"...).
@@ -312,6 +322,10 @@ func _refresh_crafting() -> void:
 	for c in _area_inputs.get_children():
 		_area_inputs.remove_child(c)
 		c.queue_free()
+	_craft_button.text = Strings.t("tool.mend" if holds_tool() else "ui.craft.button")
+	if holds_tool():
+		_show_tool(near)
+		return
 	if chosen == "":
 		_area_title.text = Strings.t("ui.craft.pick")
 		_area_output.show_slot({}, _registry)
@@ -330,6 +344,22 @@ func _refresh_crafting() -> void:
 	var why := _craft.crafter.can_craft(_inventory, chosen, near)
 	_craft_button.disabled = why != ""
 	_craft_button.tooltip_text = "" if why == "" else (Strings.t(NEEDS_STATION.get(r.station, "ui.craft.needs_workbench")) if why == "missing_station" else _error_text(why))
+
+
+## The crafting area while a tool is picked up: what mending it takes, and the tool as good as new.
+func _show_tool(near: Array) -> void:
+	var tool := _inventory.slot(held)
+	_area_title.text = _registry.display_name(tool.item) + ": " + SlotView.tool_line(tool, _registry)
+	var why := CraftSync.why_not_mend(_inventory, held, near)
+	var cost := _registry.mend_cost(tool.item)
+	for item: String in cost:
+		var s := SlotView.new(-1, false, SLOT_SIZE)
+		s.show_slot({"item": item, "count": int(cost[item])}, _registry)
+		s.modulate = Color.WHITE if _inventory.count(item) >= int(cost[item]) else Color(1, 0.6, 0.55, 0.8)
+		_area_inputs.add_child(s)
+	_area_output.show_slot({"item": tool.item, "count": 1}, _registry)
+	_craft_button.disabled = why != ""
+	_craft_button.tooltip_text = "" if why == "" else _error_text(why)
 
 
 ## Strings for each crafting station (S4-5: the kiln).
@@ -409,6 +439,12 @@ func _on_craft_finished(recipe_id: String, error: String) -> void:
 		_message.text = Strings.t("ui.craft.made", {"items": made})
 	else:
 		_message.text = _error_text(error)
+	refresh()
+
+
+func _on_mend_finished(item: String, error: String) -> void:
+	if _message != null:
+		_message.text = Strings.t("tool.mended", {"tool": _registry.display_name(item)}) if error == "" else _error_text(error)
 	refresh()
 
 

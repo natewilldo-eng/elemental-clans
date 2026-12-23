@@ -23,6 +23,8 @@ var interactive := true
 var icon: TextureRect
 var _label: Label
 var _item := ""
+## How much of its uses the tool here has left (S6-2: a bar under it), or -1 for no bar.
+var left := -1.0
 
 
 func _init(p_index: int = 0, p_interactive: bool = true, p_size: Vector2 = SIZE) -> void:
@@ -58,9 +60,29 @@ func show_slot(slot: Dictionary, registry: ItemRegistry, key: String = "") -> vo
 	icon.visible = tex != null
 	_label.text = text_for(slot, registry, key, tex != null)
 	tooltip_text = registry.display_name(_item) if _item != "" else ""
+	var uses := registry.uses(_item)
+	left = 1.0 - float(slot.get("wear", 0)) / uses if uses > 0 and slot.has("wear") else -1.0
+	if uses > 0:
+		tooltip_text += "\n" + tool_line(slot, registry)
+	queue_redraw()
 	var tip := "item.tip." + _item
 	if Strings.has(tip):  # what it does, for things that do not show it by themselves
 		tooltip_text += "\n" + Strings.t(tip)
+
+
+## "120 of 320 uses left", or that it is worn out.
+static func tool_line(slot: Dictionary, registry: ItemRegistry) -> String:
+	var uses := registry.uses(str(slot.item))
+	var now := uses - int(slot.get("wear", 0))
+	return Strings.t("tool.uses", {"left": now, "uses": uses}) if now > 0 else Strings.t("tool.worn_out_short")
+
+
+func _draw() -> void:
+	if left < 0.0:
+		return
+	var bar := Rect2(8, size.y - 5, size.x - 16, 3)
+	draw_rect(bar, Color(0, 0, 0, 0.7))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * left, 3)), Color(0.85, 0.2, 0.12).lerp(Color(0.4, 0.85, 0.3), left))
 
 
 ## What a slot's label says: "[key]  count" under a picture, "[key]  name\ncount" without one, or

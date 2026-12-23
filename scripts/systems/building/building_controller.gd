@@ -40,7 +40,7 @@ var registry: ItemRegistry
 var inventory: Inventory
 ## Host: every player's inventory, by peer id.
 var inventories: Dictionary = {}
-## Client: Callable(pos: Vector3i, block_id: int) that sends the request to the host. When set,
+## Client: Callable(pos: Vector3i, block_id: int, held: int) that sends the request to the host. When set,
 ## request_edit() never changes the world locally.
 var send_request: Callable
 ## Client: Callable(cell: Vector3i) that asks the host to open or shut the door or gate at `cell`.
@@ -90,11 +90,12 @@ func block_at(pos: Vector3i) -> int:
 ## position, used for the reach check; null skips it. Returns {ok, delta} or {ok: false, error}.
 ## On a client it only sends the request and returns {ok: false, error: "sent", pending: true};
 ## the answer arrives later as a delta (edit_applied) or edit_rejected.
-func request_edit(pos: Vector3i, block_id: int, player_pos: Variant = null) -> Dictionary:
+## `held`: the slot of what the player holds (S6-2: a tool breaks faster, and wears), or -1.
+func request_edit(pos: Vector3i, block_id: int, player_pos: Variant = null, held: int = -1) -> Dictionary:
 	if send_request.is_valid():
-		send_request.call(pos, block_id)
+		send_request.call(pos, block_id, held)
 		return {"ok": false, "error": "sent", "pending": true}
-	var result := host_edit(LOCAL_PLAYER_ID, pos, block_id, player_pos, inventory)
+	var result := host_edit(LOCAL_PLAYER_ID, pos, block_id, player_pos, inventory, held)
 	if not result.ok:
 		edit_rejected.emit(result.error)
 	return result
@@ -102,7 +103,8 @@ func request_edit(pos: Vector3i, block_id: int, player_pos: Variant = null) -> D
 
 ## HOST. Validates and applies an edit by `player_id`, paying from and refunding to `inv`.
 ## Emits edit_applied on success. Does not emit edit_rejected (the caller tells the right player).
-func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant, inv: Inventory) -> Dictionary:
+## `held`: the slot of what they hold, or -1 if that is not known (then their best tool counts, and none wears).
+func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant, inv: Inventory, held: int = -1) -> Dictionary:
 	if inv == null:
 		return {"ok": false, "error": "no_inventory"}
 	var place_item := ""
@@ -135,7 +137,8 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 	if BlockLibrary.is_water(old_id) and block_id == TerrainGenerator.AIR:
 		return {"ok": false, "error": "not_breakable"}  # S4-4: water cannot be dug out (yet)
 	if block_id == TerrainGenerator.AIR and digging != null and player_id != WORLD_ID and old_id != TerrainGenerator.AIR:
-		var need := int(digging.best_seconds(old_id, inv) * DIG_SLACK * 1000.0)
+		var secs := digging.best_seconds(old_id, inv) if held < 0 else digging.seconds_for(old_id, inv.working_item(held))
+		var need := int(secs * DIG_SLACK * 1000.0)
 		var now: int = clock.call()
 		if _last_break.has(player_id) and now - int(_last_break[player_id]) < need:
 			return {"ok": false, "error": "too_soon"}
@@ -150,6 +153,8 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 		return result
 	if block_id == TerrainGenerator.AIR and player_id != WORLD_ID:
 		_last_break[player_id] = clock.call()
+		if digging != null and held >= 0 and digging.fits(old_id, inv.working_item(held)):
+			inv.wear(held)
 	if place_item != "":
 		inv.remove(place_item, 1)
 	_give_drops(inv, old_id, pos, int(result.delta.seq))

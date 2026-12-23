@@ -12,7 +12,7 @@ All messages below are RPCs on the **reliable, ordered** channel.
 ## Messages
 | Direction | RPC | Payload | Notes |
 |-----------|-----|---------|-------|
-| C -> H | `req_edit` | x, y, z, block_id | Host takes the player id from `multiplayer.get_remote_sender_id()`. Never trust an id in the payload. Pass the player's server-side position as `player_pos` to enforce reach. |
+| C -> H | `req_edit` | x, y, z, block_id, held | `held`: the slot of what they hold (S6-2: its tool sets how fast a block may break, and wears). Host takes the player id from `multiplayer.get_remote_sender_id()`. Never trust an id in the payload. Pass the player's server-side position as `player_pos` to enforce reach. |
 | H -> all | `edit_delta` | delta dict from `request_edit()` | Includes the host's own edits, and edits the world makes itself (saplings growing into trees: `by` is 0). |
 | H -> C | `edit_rejected` | error string | Client plays a "nope" sound / reverts any predicted block. Phase 1 has no prediction: wait for the echo. |
 | H -> C | `inventory_sync` | Inventory.to_dict() | The host keeps every player's inventory; it sends the owner a copy after each change (and on join, with the starter kit). Clients only display it. |
@@ -48,6 +48,7 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | H -> C | `memory_result` | key, error, correct, charm, {step, moved, wrong} | The answer, to that player only: the keepsake given, how far the verse is now, and which words were wrong. Wrong words cost nothing. |
 | H -> C | `memory_paint` | [paint ids] | S5-38: paints for the jeep, won by remembering enough verses (data/jeep_paints.json, `verses`). |
 | H -> all | `memory_bloom` | key, player | Right words: sparkles at the stone. The flowers themselves arrive as ordinary edits (player id 0), so they are saved and reach late joiners. |
+| C -> H | `req_mend` | slot | CraftSync (S6-2): mend the tool in that slot, at a workbench. The answer is `mend_result(item, error)`; the pack comes with `inventory_sync`. |
 | C -> H | `req_booklet` | - | BookletSync (S6-1): sent once the peer's world is ready. The host answers with `booklet_now` (the whole record), and from then on sends `booklet_now` or `booklet_counts` (only the numbers) at most once a second, when something is new. |
 | C -> H | `req_compass` | - | CompassSync (S4-14): sent once the peer's world is ready. The host answers with `compass_known` and the roster, and sends it roster updates from then on. |
 | H -> C | `compass_known` | ids | The landmarks this player (by player ID) has found before in this world. |

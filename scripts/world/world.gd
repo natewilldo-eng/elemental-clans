@@ -933,7 +933,11 @@ func _setup_local_player() -> void:
 	interactor.selection_changed.connect(func(_i: int) -> void:
 		var hint: String = TOOL_HINTS.get(registry.tool_kind(interactor.selected_item()), "")
 		if hint != "":
-			prompt.show_message(Strings.t(hint)))
+			prompt.show_message(Strings.t(hint))
+		elif my_inventory.uses_left(interactor.selected) == 0:
+			prompt.show_message(Strings.t("tool.worn_out", {"tool": registry.display_name(interactor.selected_item())})))
+	interactor.tool_worn_out.connect(func(item: String) -> void:
+		prompt.show_message(Strings.t("tool.worn_out", {"tool": registry.display_name(item)})))
 	elements.pushed.connect(func(player: String) -> void: prompt.show_message(Strings.t("ui.tool.pushed", {"player": player})))
 	# The Updraft Charm (S3-10): the host starts and ends each flight; a timer shows what is left.
 	var flight_label := _make_flight_label()

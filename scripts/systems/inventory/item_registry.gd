@@ -3,7 +3,8 @@ extends RefCounted
 ## Item definitions loaded from data/items.json. Item ids are lowercase strings.
 ## Items with a "block_id" are placeable blocks (that id is what WorldEditLog stores); items with a
 ## "tool" are elemental tools (ElementSync); items with "dig" ({kind, speed}) are pickaxes, axes and
-## shovels that break their kind of block faster (S4-3, Digging).
+## shovels that break their kind of block faster (S4-3, Digging); they wear out after "uses" blocks and are mended
+## with what "mend" says (S6-2).
 
 ## Kinds of elemental tool an item can be ("tool" in data/items.json).
 const TOOL_KINDS := ["air", "light", "updraft"]
@@ -34,6 +35,8 @@ static func from_dict(d: Dictionary) -> ItemRegistry:
 					"tool": str(def.get("tool", "")) if def.get("tool") in TOOL_KINDS else "",
 					"dig_kind": _dig_kind(def.get("dig")),
 					"dig_speed": _dig_speed(def.get("dig")),
+					"uses": clampi(JsonUtil.int_or(def.get("uses"), 0), 0, 100000),
+					"mend": _mend(def.get("mend")),
 				}
 	return reg
 
@@ -72,6 +75,25 @@ func dig_kind(id: String) -> String:
 ## How many times faster this item breaks its kind of block (1.0 for anything else).
 func dig_speed(id: String) -> float:
 	return _items[id]["dig_speed"] if _items.has(id) else 1.0
+
+
+## S6-2: how many blocks this tool breaks before it is worn out, or 0 if it does not wear.
+func uses(id: String) -> int:
+	return _items[id]["uses"] if _items.has(id) else 0
+
+
+## What mending this tool takes: {item: count}.
+func mend_cost(id: String) -> Dictionary:
+	return _items[id]["mend"] if _items.has(id) else {}
+
+
+static func _mend(v: Variant) -> Dictionary:
+	var out := {}
+	if v is Dictionary:
+		for item: Variant in v:
+			if item is String and JsonUtil.int_or(v[item], 0) > 0:
+				out[item] = JsonUtil.int_or(v[item], 0)
+	return out
 
 
 static func _dig_kind(v: Variant) -> String:

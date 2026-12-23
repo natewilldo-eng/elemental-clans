@@ -6,15 +6,20 @@ extends RefCounted
 ##
 ## add() returns what did NOT fit (0 = all added). remove() is all-or-nothing.
 ## from_dict() always returns a sane inventory: unknown items and bad counts are dropped.
+##
+## S6-2: a tool wears with use. A worn-out one is never lost: it stays where it is, helps no more than a bare hand,
+## and is as good as new once mended (CraftSync.handle_mend).
 
 signal changed()
 
-const FORMAT_VERSION := 1
+const FORMAT_VERSION := 2
 const SLOT_COUNT := 36
 const HOTBAR_SIZE := 9
 
 var registry: ItemRegistry
-var _slots: Array = [] # each: {} (empty) or {"item": String, "count": int}
+## Each: {} (empty) or {"item": String, "count": int}, and for a tool that has been used (S6-2) "wear": int, how many of its
+## uses are gone.
+var _slots: Array = []
 
 
 func _init(p_registry: ItemRegistry, slot_count: int = SLOT_COUNT) -> void:
@@ -32,6 +37,31 @@ func slot(i: int) -> Dictionary:
 	if i < 0 or i >= _slots.size():
 		return {}
 	return (_slots[i] as Dictionary).duplicate()
+
+
+## How many uses the tool in slot `i` has left (0: worn out), or -1 if what is there does not wear.
+func uses_left(i: int) -> int:
+	var s := slot(i)
+	var uses := registry.uses(str(s.get("item", "")))
+	return maxi(uses - int(s.get("wear", 0)), 0) if uses > 0 else -1
+
+
+## The item in slot `i` as far as it still works: "" for an empty slot or a worn-out tool.
+func working_item(i: int) -> String:
+	return "" if uses_left(i) == 0 else str(slot(i).get("item", ""))
+
+
+## The tool in slot `i` has been used once.
+func wear(i: int) -> void:
+	if uses_left(i) > 0:
+		_slots[i]["wear"] = int(_slots[i].get("wear", 0)) + 1
+		changed.emit()
+
+
+## The tool in slot `i` is as good as new.
+func mend(i: int) -> void:
+	if uses_left(i) >= 0 and (_slots[i] as Dictionary).erase("wear"):
+		changed.emit()
 
 
 func count(item: String) -> int:
@@ -121,7 +151,12 @@ func move(from: int, to: int) -> bool:
 	if not b.is_empty() and b["item"] == a["item"]:
 		var put := mini(registry.max_stack(a["item"]) - int(b["count"]), int(a["count"]))
 		if put <= 0:
-			return false  # that stack is already full
+			if a == b or registry.max_stack(a["item"]) > 1:
+				return false  # that stack is already full
+			_slots[from] = b  # (two tools, not equally worn, change places)
+			_slots[to] = a
+			changed.emit()
+			return true
 		b["count"] = int(b["count"]) + put
 		a["count"] = int(a["count"]) - put
 		if int(a["count"]) == 0:
@@ -145,7 +180,13 @@ func move_to(from: int, other: Inventory, to: int) -> bool:
 	if not b.is_empty() and b["item"] == a["item"]:
 		var put := mini(registry.max_stack(a["item"]) - int(b["count"]), int(a["count"]))
 		if put <= 0:
-			return false
+			if a == b or registry.max_stack(a["item"]) > 1:
+				return false
+			_slots[from] = b
+			other._slots[to] = a
+			changed.emit()
+			other.changed.emit()
+			return true
 		b["count"] = int(b["count"]) + put
 		a["count"] = int(a["count"]) - put
 		if int(a["count"]) == 0:
@@ -164,6 +205,15 @@ func send_to(from: int, other: Inventory) -> bool:
 	var s := slot(from)
 	if s.is_empty() or other == self:
 		return false
+	if s.size() > 2:  # a used tool goes over as it is
+		var free := other._slots.find({})
+		if free < 0:
+			return false
+		other._slots[free] = s
+		_slots[from] = {}
+		changed.emit()
+		other.changed.emit()
+		return true
 	var left := other.add(s["item"], int(s["count"]))
 	if left == int(s["count"]):
 		return false
@@ -195,6 +245,9 @@ static func from_dict(d: Dictionary, p_registry: ItemRegistry, slot_count: int =
 			var n := JsonUtil.int_or(s.get("count"), 0)
 			if n > 0 and p_registry.has_item(item):
 				inv._slots[i] = {"item": item, "count": mini(n, p_registry.max_stack(item))}
+				var worn := clampi(JsonUtil.int_or(s.get("wear"), 0), 0, p_registry.uses(item))
+				if worn > 0:
+					inv._slots[i]["wear"] = worn
 	return inv
 
 

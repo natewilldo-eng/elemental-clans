@@ -1,6 +1,6 @@
 extends "res://tests/base_test.gd"
 ## S4-3: breaking takes a moment (data/digging.json); pickaxes, axes and shovels speed up their kind
-## of block and never wear out; the host refuses breaks faster than the best tool allows.
+## of block (test_tool_wear.gd: they wear out); the host refuses breaks faster than the best tool allows.
 
 const SEED := 12345
 const TOOLS := ["wood_pickaxe", "wood_axe", "wood_shovel", "stone_pickaxe", "stone_axe", "stone_shovel"]
