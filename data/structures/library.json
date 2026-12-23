@@ -6,6 +6,8 @@
   "size": [13, 9, 11],
   "palette": {"B": "stone_bricks", "P": "planks", "L": "log", "V": "leaves", "H": "plank_slab", "l": "ladder@1", "f": "fence"},
   "markers": [
+    {"type": "inscription", "id": "dawn_words", "pos": [1, 1, 9], "wall": [-1, 0, 0], "title": "inscription.dawn.title", "text": "inscription.dawn.library", "hidden": true},
+    {"type": "chest", "id": "dawn", "pos": [1, 1, 1], "hidden": true, "loot": {"lantern": 2, "glass": 6, "glowcap": 2}},
     {"type": "note", "id": "page", "pos": [8, 1, 8], "title": "note.library.page.title", "text": "note.library.page.text"},
     {"type": "note", "id": "letter", "pos": [2, 5, 2], "title": "note.library.letter.title", "text": "note.library.letter.text"},
     {"type": "repair", "id": "repair", "pos": [6, 1, 4], "done": "repair.library.done", "wall_top": 3, "open_floor": 2, "open_walls": 16, "open_roof": 10}

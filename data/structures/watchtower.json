@@ -6,6 +6,7 @@
   "size": [13, 18, 13],
   "palette": {"B": "stone_bricks", "S": "stone", "P": "planks", "V": "leaves", "G": "grass_block"},
   "markers": [
+    {"type": "inscription", "id": "dawn_words", "pos": [4, 1, 7], "wall": [-1, 0, 0], "title": "inscription.dawn.title", "text": "inscription.dawn.watchtower", "hidden": true},
     {"type": "chest", "id": "chest", "pos": [4, 13, 4], "loot": {"sapling": 4, "stone_bricks": 16, "glass": 8}},
     {"type": "note", "id": "note", "pos": [4, 13, 5], "title": "note.watchtower.title", "text": "note.watchtower.text"},
     {"type": "repair", "id": "repair", "pos": [6, 13, 7], "done": "repair.watchtower.done", "box": [3, 12, 3, 7, 6, 7], "wall_from": 0, "wall_top": 1,

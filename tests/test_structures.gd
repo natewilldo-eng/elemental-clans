@@ -23,7 +23,7 @@ func test_watchtower_data_is_pinned() -> void:
 		"watchtower.json changed: that changes every world. Bump TerrainGenerator.VERSION, then update this")
 	var types: Array = s.markers.map(func(m: Dictionary) -> String: return m.type)
 	types.sort()
-	assert_eq(types, ["chest", "inscription", "memory_stone", "note", "npc_spot", "repair"])
+	assert_eq(types, ["chest", "inscription", "inscription", "memory_stone", "note", "npc_spot", "repair"])
 	assert_eq(Strings.t(s.name_key), "watchtower")
 
 
@@ -203,7 +203,7 @@ func test_every_player_gets_the_whole_chest_once() -> void:
 	var h := _host(chest + Vector3(30, 0, 0))
 	var s: StructureSync = h.s
 	var older := s.spots.keys().filter(func(k: String) -> bool: return k.begins_with("watchtower/") or k.begins_with("falls_nook/"))
-	assert_eq(older.size(), 5, "the tower's note, chest and carving; the nook's chest and note (S4-8)")
+	assert_eq(older.size(), 6, "the tower's note, chest, carving and hidden words (S6-23); the nook's chest and note (S4-8)")
 	for k: String in ["library/page", "library/letter", "shrine/note"]:
 		assert_true(s.spots.has(k), "S4-11: %s" % k)
 	assert_true(s.spots.has("falls_nook/chest") and s.spots.has("falls_nook/note"))

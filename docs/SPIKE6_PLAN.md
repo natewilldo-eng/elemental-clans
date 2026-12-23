@@ -21,6 +21,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-15 | Trees do not hang in the air once their trunk is cut (asked for 2026-12-23) | Built |
 | S6-16 | Two carols in the Christmas season (asked for 2026-12-23) | Built |
 | S6-17 | Fairer starting levels for new players (asked for 2026-12-23) | Built |
+| S6-23 | More that only the Dawn Lens shows | Built |
 | S6-22 | How hard the dangers are | Built |
 | S6-21 | New jobs for tools: axe, shovel, sickle, builder's hammer | Built |
 | S6-20 | Skystone tools | Built |
@@ -201,6 +202,12 @@ Someone new to a well-played world used to start at about level 7, because all t
 them at once. Now their booklet shows those things, but experience and badges come only from what happens after they first come
 (`before_*` in the record; `Booklet.earned`). What the group does from then on still counts for everybody. Booklets begun earlier keep
 all they have: levels never go down. Save version 28.
+
+### S6-23: More that only the Dawn Lens shows (2026-12-23)
+
+Words written in light in the watchtower, the library, every overlook shrine, lighthouse and old city square: each leads to the
+next, and all but the first have a chest that is only there while the light lies on it (`"hidden": true` on any marker; the host
+gives nothing from one that is dark). The lens grows warm in the hand near something hidden. Two secret badges. No terrain changes.
 
 ### S6-22: How hard the dangers are (2026-12-23)
 

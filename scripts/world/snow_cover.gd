@@ -17,6 +17,8 @@ const AGAIN_USEC := 120
 const ABOVE := 36
 const BELOW := 44
 const SECONDS_TO_LIE := 6.0
+## Land that was not loaded yet is looked at again this often.
+const NOT_THERE_SECONDS := 0.5
 ## How white it gets: a little of the ground shows through.
 const COVER := 0.88
 
@@ -36,6 +38,8 @@ var _texture: ImageTexture
 var _corner := Vector2i(1 << 28, 0)
 var _waiting: Array[Vector2i] = []
 var _again := 0
+var _not_there: Array[Vector2i] = []  # columns whose land is not loaded yet: asked again soon
+var _since_asked := 0.0
 var _later: Array = []  # [column, seconds]: changed just now, looked at once the change is there
 var _dirty := false
 var _kinds := PackedByteArray()  # by block id
@@ -81,6 +85,11 @@ func _process(delta: float) -> void:
 			if e[1] <= 0.0:
 				_waiting.append(e[0])
 		_later = _later.filter(func(e: Array) -> bool: return e[1] > 0.0)
+	_since_asked += delta
+	if _since_asked >= NOT_THERE_SECONDS and not _not_there.is_empty():
+		_since_asked = 0.0
+		_waiting = _not_there + _waiting  # (after those that are waiting already)
+		_not_there = []
 	var cam: Camera3D = camera.call() if camera.is_valid() else null
 	if cam != null and tool != null:
 		look(cam.global_position)
@@ -94,7 +103,11 @@ func look(at: Vector3) -> void:
 	var y := floori(at.y)
 	var start := Time.get_ticks_usec()
 	while not _waiting.is_empty() and Time.get_ticks_usec() - start < BUDGET_USEC:
-		_measure(_waiting.pop_back(), y)
+		var c: Vector2i = _waiting.pop_back()
+		if _is_there(c, y):
+			_measure(c, y)
+		elif Rect2i(_corner, Vector2i(SIDE, SIDE)).has_point(c):
+			_not_there.append(c)
 	start = Time.get_ticks_usec()
 	while Time.get_ticks_usec() - start < AGAIN_USEC:
 		_again = (_again + 1) % (SIDE * SIDE)
@@ -111,6 +124,7 @@ func _move_to(corner: Vector2i, at: Vector3) -> void:
 		m.set_shader_parameter("snow_center", Vector2(corner) + Vector2.ONE * (SIDE / 2))
 	if absi(step.x) >= SIDE / 2 or absi(step.y) >= SIDE / 2:  # somewhere else altogether
 		_waiting.clear()
+		_not_there.clear()
 		for z in SIDE:
 			for x in SIDE:
 				_waiting.append(corner + Vector2i(x, z))
@@ -152,9 +166,13 @@ func _measure(c: Vector2i, y: int) -> void:
 		_dirty = true
 
 
+func _is_there(c: Vector2i, y: int) -> bool:
+	return tool.is_area_editable(AABB(Vector3(c.x, y - 8, c.y), Vector3(1, 16, 1)))
+
+
 ## How high the first thing under the sky is in column `c`, for a camera at height `y`; UNKNOWN if there is nothing (yet).
 func top_at(c: Vector2i, y: int) -> float:
-	if not tool.is_area_editable(AABB(Vector3(c.x, y - 8, c.y), Vector3(1, 16, 1))):
+	if not _is_there(c, y):
 		return UNKNOWN
 	var cell := Vector3i(c.x, y + ABOVE, c.y)
 	for i in ABOVE + BELOW:

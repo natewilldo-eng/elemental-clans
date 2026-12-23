@@ -12,6 +12,7 @@ extends Node3D
 ## Finding something never uses it up for anyone else (S5-30): every player gets the whole loot of every chest
 ## once, and sees it open or closed by their own finds (saved by player ID through WorldSaver.treasure). A
 ## chest's puzzle, once solved, is solved for everyone. Notes need no network: everyone reads the same text from data/strings.json.
+## Those marked "hidden" are there only while the light of the Dawn Lens lies on them (S6-23).
 ## Chest and note keys are "<structure id>/<marker id>", e.g. "watchtower/chest".
 ##
 ## Ruins players can finish (S4-11, "rebuild" markers: the old stone bridge): every peer watches the
@@ -98,6 +99,7 @@ var _to_check: Dictionary = {}  # keys of repairs somebody has built at since th
 var _since_repairs := 0.0
 var _lamp_lights: Dictionary = {}  # key -> LighthouseLight
 var _lids: Dictionary = {}  # key -> Node3D (the chest's lid)
+var _chests: Dictionary = {}  # key -> Node3D: hidden chests
 var _glows: Dictionary = {}  # key -> [material, OmniLight3D] of a carving
 var _pending_opened: Array = []  # chest_state that arrived before setup()
 var _rebuild_cells: Dictionary = {}  # world cell -> the key of the ruin it belongs to
@@ -226,7 +228,7 @@ func handle_open(sender: int, key: Variant) -> Dictionary:
 	if building == null or not key is String:
 		return _refused("malformed")
 	var spot: Dictionary = spots.get(key, {})
-	if spot.is_empty() or spot.type != "chest":
+	if spot.is_empty() or spot.type != "chest" or (is_hidden(key) and not revealed.has(key)):
 		return _refused("unknown")
 	var pid := _player_id(sender)
 	if pid == "":
@@ -378,7 +380,7 @@ func load_opened(keys: Array) -> void:
 func reveal_near(origin: Vector3, light_range: float) -> Array:
 	var out: Array = []
 	for key: String in spots:
-		if spots[key].type == "inscription" and (spots[key].center as Vector3).distance_to(origin) <= light_range:
+		if (spots[key].type == "inscription" or is_hidden(key)) and (spots[key].center as Vector3).distance_to(origin) <= light_range:
 			out.append(key)
 			var was := revealed.has(key)
 			revealed[key] = REVEAL_SECONDS
@@ -386,6 +388,23 @@ func reveal_near(origin: Vector3, light_range: float) -> Array:
 			if not was:
 				inscription_revealed.emit(key)
 	return out
+
+
+## True if only the Dawn Lens shows spot `key` (S5-36; chests too, S6-23).
+func is_hidden(key: String) -> bool:
+	return spots[key].marker.get("hidden", false)
+
+
+## S6-23: the nearest place within `reach` of `at` where something hidden waits that this player has not had or seen just now, or "".
+func hidden_near(at: Vector3, reach: float) -> String:
+	var best := ""
+	for key: String in spots:
+		if is_hidden(key) and not revealed.has(key) and not opened.has(key):
+			var d := (spots[key].center as Vector3).distance_to(at)
+			if d <= reach:
+				reach = d
+				best = key
+	return best.get_base_dir()
 
 
 func _look_in_background(key: String) -> void:
@@ -704,6 +723,13 @@ func _make_chest(key: String, cell: Vector3i) -> Node3D:
 	latch.position = Vector3(0, 0.02, 0.58)
 	hinge.add_child(latch)
 	_lids[key] = hinge
+	if is_hidden(key):  # S6-23: there only while the light of the Dawn Lens lies on it, and shining a little
+		root.visible = false
+		wood.albedo_color = Color(0.72, 0.56, 0.3)
+		wood.emission_enabled = true
+		wood.emission = Color(1.0, 0.8, 0.4)
+		wood.emission_energy_multiplier = 0.25
+		_chests[key] = root
 	return root
 
 
@@ -765,6 +791,9 @@ func _make_inscription(key: String, cell: Vector3i, wall: Vector3i) -> Node3D:
 
 
 func _set_glow(key: String, amount: float) -> void:
+	if spots[key].type == "chest":
+		(_chests[key] as Node3D).visible = amount > 0.0
+		return
 	var g: Array = _glows.get(key, [])
 	if g.is_empty():
 		return

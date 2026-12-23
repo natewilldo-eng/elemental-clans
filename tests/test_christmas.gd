@@ -297,6 +297,28 @@ func test_snow_finds_the_ground_and_the_roofs() -> void:
 	s.free()
 
 
+func test_land_that_loads_late_is_looked_at_soon() -> void:
+	var land := FakeLand.new()
+	var s := SnowCover.new()
+	s.tool = land
+	s.setup([] as Array[ShaderMaterial])
+	land.loaded = false
+	var cam := Camera3D.new()
+	host.add_child(cam)
+	cam.global_position = Vector3(0.5, 12.0, 0.5)
+	s.camera = func() -> Camera3D: return cam
+	s.on = true
+	for i in 100:
+		s._process(0.1)
+	assert_eq(s._tops.count(10.0), 0)
+	land.loaded = true
+	for i in 200:
+		s._process(0.1)
+	assert_eq([s._waiting.size(), s._not_there.size(), s._tops.count(10.0)], [0, 0, SnowCover.SIDE * SnowCover.SIDE])
+	s.free()
+	cam.free()
+
+
 func test_snow_lies_only_under_the_open_sky() -> void:
 	assert_eq(SnowCover.slot_of(Vector2i(-1, 0)), SnowCover.SIDE - 1)
 	assert_eq(SnowCover.slot_of(Vector2i(64, 65)), 64)

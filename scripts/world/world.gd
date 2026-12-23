@@ -16,6 +16,9 @@ const SECRETS_PATH := "res://config/secrets.cfg"
 ## Most AI lines the host asks for in one session (cost control); scripted lines after that.
 const AI_LINES_PER_SESSION := 200
 ## What a tool does, shown when it is picked in the hotbar.
+## S6-23: the item that shows hidden things, and how near one it grows warm (blocks).
+const DAWN_LENS := "dawn_lens"
+const WARM_REACH := 12.0
 const TOOL_HINTS := {"air": "ui.tool.hint_air", "light": "ui.tool.hint_light", "updraft": "ui.tool.hint_updraft"}
 ## Message for each SleepSync refusal (others: ui.sleep.error.unknown).
 const SLEEP_ERRORS := {"not_night": "ui.sleep.error.not_night", "taken": "ui.sleep.error.taken",
@@ -677,6 +680,7 @@ func _known_of(peer: int, pid: String) -> Dictionary:
 	var out := {"places": [], "kinds": [], "mended": [], "mends": [], "friends": [],
 		"verses": memory.remembered.get(pid, []), "chests": structures.keys_of(pid),
 		"trails": structures.keys_of(pid).filter(func(k: String) -> bool: return Trails.is_id(k.get_slice("/", 0))),
+		"dawn": structures.keys_of(pid).filter(func(k: String) -> bool: return k.ends_with("/dawn")).map(func(k: String) -> String: return k.get_base_dir().get_file()),
 		"puzzles": puzzles.states.keys().filter(puzzles.is_solved), "folk": homecoming.here.keys()}
 	for id: Variant in compass.found.get(pid, []):
 		if not written.has(id):
@@ -1159,9 +1163,17 @@ func _setup_local_player() -> void:
 		if p.updraft_on:
 			flight_label.text = Strings.t("ui.tool.updraft_time", {"time": clock_text(p.updraft_left)}))
 	add_child(flight_timer)
+	# S6-23: the Dawn Lens grows warm in the hand where something hidden waits, once at each place.
+	var warm_at := {}
+	flight_timer.timeout.connect(func() -> void:
+		if p.held == DAWN_LENS:
+			var place := structures.hidden_near(p.global_position, WARM_REACH)
+			if place != "" and not warm_at.has(place):
+				warm_at[place] = true
+				prompt.show_message(Strings.t("ui.tool.lens_warm")))
 	structures.inscription_revealed.connect(func(key: String) -> void:
 		if (structures.spots[key].center as Vector3).distance_to(p.global_position) < ElementSync.LIGHT_RANGE + 4.0:
-			prompt.show_message(Strings.t("ui.tool.revealed")))
+			prompt.show_message(Strings.t("ui.tool.revealed_chest") if structures.spots[key].type == "chest" else Strings.t("ui.tool.revealed")))
 	# Beds (S3-11, S3-17): E or a right click on a bed at night lies down; when everyone is in bed they
 	# rest a few seconds (the veil darkens), then it is morning.
 	prompt.jeep = jeeps

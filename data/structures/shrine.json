@@ -6,6 +6,8 @@
   "size": [9, 5, 9],
   "palette": {"B": "stone_bricks", "W": "worn_stone", "S": "stone", "h": "stone_slab", "H": "plank_slab", "f": "fence", "N": "lantern"},
   "markers": [
+    {"type": "inscription", "id": "dawn_words", "pos": [1, 1, 4], "wall": [-1, 0, 0], "title": "inscription.dawn.title", "text": "inscription.dawn.shrine", "hidden": true},
+    {"type": "chest", "id": "dawn", "pos": [4, 1, 1], "hidden": true, "loot": {"skystone": 4, "glowcap": 3}},
     {"type": "note", "id": "note", "pos": [5, 1, 4], "title": "note.shrine.title", "text": "note.shrine.text"}
   ],
   "layers": [

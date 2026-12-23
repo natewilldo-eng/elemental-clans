@@ -168,7 +168,7 @@ func _process(delta: float) -> void:
 	if _prompt.visible:
 		var p: PetSync.Pet = _pet.pet(_target.key) if _target.type == "cat" else null
 		_prompt.text = care_text(p, _holding()) if p != null and care != null and care.action_for(p, _holding()) != "" else cat_prompt_text(p.state, p.sitting, p.pet_name, p.owner_name, _holding(), p.species.treats, p.wild, p.species.taming_method) if p != null \
-			else prompt_text(_target, _sync.opened.has(_target.key) or _sync.revealed.has(_target.key))
+			else prompt_text(_target, _sync.opened.has(_target.key) or (_target.type != "chest" and _sync.revealed.has(_target.key)))
 		if _target.type == "npc" and villages != null:
 			var f := villages.favor_at(_target.key)
 			if not f.is_empty():
