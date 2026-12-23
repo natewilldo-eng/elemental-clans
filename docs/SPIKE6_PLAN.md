@@ -15,6 +15,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-9 | Villages that take notice; gates that swing the right way | Built |
 | S6-10 | A Christmas update: snow, trees to decorate, decorations (asked for 2026-12-23; next) | Built |
 | S6-11 | Switching computers: a player keeps their character on another PC, with the host saying yes (asked for 2026-12-23) | Built |
+| S6-12 | Parent tasks for chosen players (asked for earlier; 2026-12-23) | Built |
 | S6-7 | A second performance review | Planned, after the depth work (S6-5 and what follows it) |
 
 Later: an overgrown maze and more puzzles (the rest of S5-17), and the lists at the end of docs/SPIKE4_PLAN.md and docs/SPIKE5_PLAN.md.
@@ -148,6 +149,13 @@ Save version 26, protocol 54, blocks 173 to 202. Data: `data/christmas.json`.
 - The host's own player can never be taken, nor anyone who is in the game. IDs are never listed; one is sent only after a yes.
 - The computer remembers who it was before, and can go back to that from the same window. The old computer keeps working too, one at a time.
 - Names come from who has joined since this version, and from pet owners and village helpers in older worlds.
+
+### S6-12: Tasks for chosen players (2026-12-23)
+
+- Each task in the parent settings is for everyone (as before) or for the players ticked in its "For" list. Everybody goes through
+  their own tasks in order; somebody with none only has the break.
+- Players can be ticked once they have joined a world on this PC. Their names and IDs are kept in user://parent.cfg, like the rest,
+  and guests are still told only their own task. No new messages, so the save and protocol versions stay as they are.
 
 ### S6-7: A second performance review (planned, 2026-12-23)
 

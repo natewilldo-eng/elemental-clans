@@ -91,7 +91,7 @@ func test_it_is_all_saved_and_the_old_single_task_is_kept() -> void:
 	cfg.erase_section_key(BreakTime.SECTION, "tasks")
 	cfg.set_value(BreakTime.SECTION, "task", "Feed the fish")
 	cfg.save(PATH)
-	assert_eq(BreakTime.load_saved().tasks, [{"text": "Feed the fish", "minutes": 0, "codes": []}])
+	assert_eq(BreakTime.load_saved().tasks, [{"for": [], "text": "Feed the fish", "minutes": 0, "codes": []}])
 	_cleanup()
 
 
@@ -155,6 +155,80 @@ func test_a_guest_follows_the_hosts_settings() -> void:
 	assert_false(g.governs())
 	h.free()
 	g.free()
+	_cleanup()
+
+
+func test_a_task_can_be_for_some_players_only() -> void:
+	var b := _rules([{"text": "Dishes", "minutes": 15, "for": ["guest-one"]}, {"text": "Everyone tidies"}, {"text": "Walk the dog", "minutes": 20, "for": ["me", "me", 5, ""]},
+		{"text": "Homework", "minutes": 45, "for": ["guest-one", "me"]}])
+	assert_eq(b.tasks.map(func(t: Dictionary) -> Array: return t.for), [["guest-one"], [], ["me"], ["guest-one", "me"]])
+	b.player = "me"
+	var texts := func(c: BreakTime) -> Array: return c.mine.map(func(t: Dictionary) -> String: return t.text)
+	assert_eq(texts.call(b), ["Everyone tidies", "Walk the dog", "Homework"])
+	assert_eq(texts.call(BreakTime.for_guest(b, "guest-one")), ["Dishes", "Everyone tidies", "Homework"])
+	assert_eq(texts.call(BreakTime.for_guest(b, "guest-two")), ["Everyone tidies"])
+	# Each goes through their own list, with the time their own task earns.
+	b.start_break(NOW)
+	b.finish_task()
+	b.task_waiting = true
+	assert_eq(b.task, "Walk the dog")
+	b.finish_task()
+	assert_eq([b.allowed, b.task], [20, "Homework"])
+	# Nothing for somebody: only the break.
+	b.configure("2468", true, 30, 10, [{"text": "Dishes", "for": ["guest-one"]}], NOW)
+	assert_eq([b.task, b.task_next], ["", 0])
+	b.start_break(NOW)
+	assert_eq([b.phase(NOW + 5), b.phase(NOW + 601)], ["break", "play"])
+	# A code for somebody else's task is no use.
+	b.configure("2468", true, 30, 10, [{"text": "Dishes", "codes": b.hash_codes("SOAP"), "for": ["guest-one"]}, {"text": "Sweep"}], NOW)
+	b.start_break(NOW)
+	assert_eq(b.enter("soap", NOW + 601), "wrong")
+	# Saved, with the names to choose from.
+	assert_true(b.note_person("guest-one", "Ellie"))
+	assert_false(b.note_person("guest-one", "Ellie"))
+	b.note_person("guest-two", "Sam")
+	b.forget_person("guest-one")  # (kept: a task is for them)
+	b.forget_person("guest-two")
+	b.save()
+	var back := BreakTime.load_saved("me")
+	assert_eq([texts.call(back), back.tasks[0].for, back.people], [["Sweep"], ["guest-one"], {"guest-one": "Ellie"}])
+	_cleanup()
+
+
+func test_the_parent_ticks_who_a_task_is_for() -> void:
+	var rules := _rules([{"text": "Dishes", "minutes": 15}])
+	rules.player = "me"
+	var p := _pair(rules)
+	var h: ParentSync = p[0]
+	var g: ParentSync = p[1]
+	assert_eq(rules.people.keys(), ["guest-one"], "whoever joins can be chosen")
+	rules.people["guest-one"] = "Ellie"
+	var panel := ParentPanel.new()
+	panel.timer = rules
+	panel.sync = h
+	host.add_child(panel)
+	panel._pin = "2468"
+	panel._show_settings()
+	var c: Dictionary = panel._tasks.get_child(0).get_meta(&"task")
+	var button: MenuButton = c.who
+	assert_eq(button.text, Strings.t("ui.parent.for_all"))
+	assert_eq(button.get_popup().item_count, 3, "everyone, this PC, Ellie")
+	button.get_popup().index_pressed.emit(1)
+	assert_eq(rules.tasks[0].for, ["me"])
+	h.tick(30 * 60.0)
+	g.submit("2468", "")
+	assert_eq(g.state.phase, "play", "nothing to do for the guest")
+	button.get_popup().index_pressed.emit(2)
+	button.get_popup().index_pressed.emit(1)
+	assert_eq(rules.tasks[0].for, ["guest-one"])
+	assert_eq(button.text, Strings.t("ui.parent.for_some", {"names": "Ellie"}))
+	h.tick(30 * 60.0)
+	g.submit("2468", "")
+	assert_eq([g.state.phase, g.state.task, g.state.total], ["task", "Dishes", 1])
+	button.get_popup().index_pressed.emit(0)
+	assert_eq([rules.tasks[0].for, button.text], [[], Strings.t("ui.parent.for_all")])
+	for n: Node in [panel, h, g]:
+		n.free()
 	_cleanup()
 
 

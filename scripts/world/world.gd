@@ -1176,7 +1176,7 @@ func _setup_local_player() -> void:
 	# S5-18: the host's settings hold for everyone in its world.
 	var break_screen := BreakScreen.new()
 	break_screen.name = "BreakScreen"
-	var break_time := BreakTime.load_saved()
+	var break_time := BreakTime.load_saved(GameSettings.local_player_id())
 	break_screen.remote = parent_sync
 	break_screen.setup(break_time, reward_sync, func() -> void:
 		if saver != null:
@@ -1345,6 +1345,9 @@ func _setup_characters(save: Dictionary) -> void:
 			return out
 		mm.peer_joined.connect(func(_id: int, _n: String) -> void: characters.note_players())
 		characters.note_players()
+		characters.renounced.connect(func(id: String) -> void:
+			if parent_sync.rules != null:
+				parent_sync.rules.forget_person(id))
 	else:
 		characters.switched.connect(func(p_name: String) -> void:  # (deferred: this comes from the connection itself)
 			mm.join.call_deferred(mm.join_address, mm.join_port, p_name))

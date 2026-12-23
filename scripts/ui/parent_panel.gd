@@ -22,7 +22,7 @@ var _settings: Dictionary = {}  # the controls that hold on, limit and break
 
 func _ready() -> void:
 	if timer == null:
-		timer = BreakTime.load_saved()
+		timer = BreakTime.load_saved(GameSettings.local_player_id())
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.15, 0.18, 0.24)
 	style.border_color = Color(0.45, 0.52, 0.66)
@@ -146,7 +146,7 @@ func keep(_changed: Variant = null) -> void:
 	var list: Array = []
 	for row in _tasks.get_children():
 		var c: Dictionary = row.get_meta(&"task")
-		list.append({"text": (c.text as LineEdit).text, "minutes": BreakTime.TASK_CHOICES[(c.minutes as OptionButton).selected], "codes": c.codes})
+		list.append({"text": (c.text as LineEdit).text, "minutes": BreakTime.TASK_CHOICES[(c.minutes as OptionButton).selected], "codes": c.codes, "for": c.for})
 	var error: String = timer.configure(_pin, (_settings.on as CheckBox).button_pressed, BreakTime.LIMIT_CHOICES[(_settings.limit as OptionButton).selected],
 		BreakTime.BREAK_CHOICES[(_settings.break as OptionButton).selected], list)
 	if error != "":
@@ -159,7 +159,7 @@ func keep(_changed: Variant = null) -> void:
 
 
 ## A row for one task: its text, the play it earns, its codes. Returns its controls:
-## {text: LineEdit, minutes: OptionButton, codes: Array of hashes, typed: LineEdit}.
+## {text: LineEdit, minutes: OptionButton, codes: Array of hashes, typed: LineEdit, for: Array of player IDs, who: MenuButton}.
 func add_task_row(t: Dictionary) -> Dictionary:
 	var row := VBoxContainer.new()
 	var top := HBoxContainer.new()
@@ -191,10 +191,17 @@ func add_task_row(t: Dictionary) -> Dictionary:
 	var clear := Button.new()
 	clear.text = Strings.t("ui.parent.codes_clear")
 	below.add_child(clear)
+	var who := MenuButton.new()
+	who.flat = false
+	who.clip_text = true
+	who.custom_minimum_size = Vector2(150, 0)
+	below.add_child(who)
+	below.move_child(who, 0)
 	row.add_child(below)
-	var c := {"text": text, "minutes": minutes, "codes": (t.get("codes", []) as Array).duplicate(), "typed": typed}
+	var c := {"text": text, "minutes": minutes, "codes": (t.get("codes", []) as Array).duplicate(), "typed": typed, "for": (t.get("for", []) as Array).duplicate(), "who": who}
 	row.set_meta(&"task", c)
 	_tasks.add_child(row)
+	_choose_people(c)
 	var show_codes := func() -> void:
 		var n: int = (c.codes as Array).size()
 		typed.placeholder_text = Strings.t("ui.parent.codes_none") if n == 0 else Strings.t("ui.parent.codes_some", {"n": n})
@@ -221,6 +228,60 @@ func add_task_row(t: Dictionary) -> Dictionary:
 		row.queue_free()
 		keep())
 	return c
+
+
+## Who a task can be for: [[player ID, name], ...], this PC's own player first; also those in `chosen` nobody knows a name of.
+func people(chosen: Array = []) -> Array:
+	var out: Array = []
+	if timer.player != "" and (sync == null or sync.host_plays):
+		out.append([timer.player, Strings.t("ui.parent.you")])
+	var ids := timer.people.keys().filter(func(id: String) -> bool: return id != timer.player)
+	ids.sort_custom(func(a: String, b: String) -> bool: return str(timer.people[a]).naturalnocasecmp_to(timer.people[b]) < 0)
+	for id: String in ids:
+		out.append([id, timer.people[id]])
+	for id: String in chosen:
+		if not out.any(func(p: Array) -> bool: return p[0] == id):
+			out.append([id, Strings.t("ui.parent.someone")])
+	return out
+
+
+## The button that says who a task is for (`c`: a row's controls): everyone, or those ticked.
+func _choose_people(c: Dictionary) -> void:
+	var button: MenuButton = c.who
+	var menu := button.get_popup()
+	menu.hide_on_checkable_item_selection = false
+	var all: Array = []
+	var fill := func() -> void:  # (afresh each time: somebody may have joined)
+		all.assign(people(c.for))
+		menu.clear()
+		menu.add_check_item(Strings.t("ui.parent.for_everyone"))
+		for p: Array in all:
+			menu.add_check_item(p[1])
+	var show_chosen := func() -> void:
+		menu.set_item_checked(0, (c.for as Array).is_empty())
+		var names: PackedStringArray = []
+		for i in all.size():
+			var on: bool = (c.for as Array).has(all[i][0])
+			menu.set_item_checked(i + 1, on)
+			if on:
+				names.append(all[i][1])
+		button.text = Strings.t("ui.parent.for_all") if names.is_empty() else Strings.t("ui.parent.for_some", {"names": ", ".join(names)})
+		button.tooltip_text = button.text
+	fill.call()
+	show_chosen.call()
+	button.about_to_popup.connect(func() -> void:
+		fill.call()
+		show_chosen.call())
+	menu.index_pressed.connect(func(i: int) -> void:
+		var chosen: Array = c.for
+		if i == 0:
+			chosen.clear()
+		elif chosen.has(all[i - 1][0]):
+			chosen.erase(all[i - 1][0])
+		else:
+			chosen.append(all[i - 1][0])
+		show_chosen.call()
+		keep())
 
 
 func _footer() -> void:

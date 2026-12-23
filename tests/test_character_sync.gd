@@ -34,7 +34,11 @@ func test_a_yes_hands_the_character_over_and_nothing_else_does() -> void:
 	assert_eq(w.asked, [["Guest", "Ellie"]])
 	assert_false(JSON.stringify(w.sent).contains(ELLIE), "nothing before the yes")
 	s.note_players()
+	var gone: Array = []
+	s.renounced.connect(func(id: String) -> void: gone.append(id))
 	assert_eq(s.reply(true), "become")
+	assert_eq(gone.size(), 1)
+	assert_false(gone.has(ELLIE))
 	assert_eq(s.known.keys(), [ELLIE])
 	assert_eq(w.sent[-1], [5, &"become", [ELLIE, "Ellie", []]])
 	assert_eq(s.reply(true), "", "once")

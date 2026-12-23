@@ -30,6 +30,7 @@ const MAX_TASK_LENGTH := 80
 const TASK_CHOICES := [0, 5, 10, 15, 20, 30, 45, 60, 90, 120]
 const MAX_TASKS := 20
 const MAX_CODES := 60
+const MAX_PEOPLE := 64
 const MIN_CODE_LENGTH := 3
 const MAX_CODE_LENGTH := 24
 ## The settings a guest's clock takes from the host's (for_guest), and what is each player's own.
@@ -47,12 +48,22 @@ static var path := "user://parent.cfg"
 var enabled := false
 var limit_minutes := 60
 var break_minutes := 15
-## The real-world tasks, in order: [{text, minutes: one of TASK_CHOICES, codes: [hashes of unlock codes]}].
+## The real-world tasks, in order: [{text, minutes: one of TASK_CHOICES, codes: [hashes of unlock codes],
+## for: [player IDs], empty for everyone}].
 var tasks: Array = []
+## Whose clock this is (a player ID): only the tasks that are for them come up (S6-12).
+var player := ""
+## Those of `tasks` that are for this player, in order; task_next counts in these.
+var mine: Array:
+	get:
+		return tasks.filter(func(t: Dictionary) -> bool: return is_for(t, player))
+## The names to choose from when a task is for somebody: {player ID: name}, of guests who have been here.
+var people: Dictionary = {}
 ## The task that is up now or comes next ("" for none).
 var task: String:
 	get:
-		return str(tasks[task_next].text) if task_next < tasks.size() else ""
+		var own := mine
+		return str(own[task_next].text) if task_next < own.size() else ""
 ## Which task is next, and the minutes of play now allowed (0: limit_minutes).
 var task_next := 0
 var allowed := 0
@@ -99,6 +110,7 @@ static func for_guest(rules: BreakTime, id: String) -> BreakTime:
 	var b := BreakTime.new()
 	b._rules = rules
 	b._guest = id
+	b.player = id
 	b.take_progress(rules.guests.get(id))
 	b.follow_rules()
 	return b
@@ -111,6 +123,28 @@ func follow_rules() -> void:
 	_fit_tasks()
 	if not enabled:
 		_start_over()
+
+
+## Whether task `t` is for the player with ID `id`.
+static func is_for(t: Dictionary, id: String) -> bool:
+	var who: Array = t.get("for", [])
+	return who.is_empty() or who.has(id)
+
+
+## HOST. Somebody is here who could be given a task of their own. Returns true if that is news.
+func note_person(id: String, p_name: String) -> bool:
+	if id == "" or p_name == "" or people.get(id) == p_name or (not people.has(id) and people.size() >= MAX_PEOPLE):
+		return false
+	people[id] = p_name
+	return true
+
+
+## HOST. Nobody goes by `id` any more (unless a task is still for them).
+func forget_person(id: String) -> void:
+	for t: Dictionary in tasks:
+		if (t.get("for", []) as Array).has(id):
+			return
+	people.erase(id)
 
 
 func progress() -> Dictionary:
@@ -222,8 +256,9 @@ func _enter(pin_ok: bool, code: String, now: int) -> String:
 		else:
 			finish_task()
 		return ""
-	if ph == "task" and code != "" and task_next < tasks.size() and (tasks[task_next].codes as Array).has(code):
-		(tasks[task_next].codes as Array).erase(code)  # each works once
+	var own := mine
+	if ph == "task" and code != "" and task_next < own.size() and (own[task_next].codes as Array).has(code):
+		(own[task_next].codes as Array).erase(code)  # each works once
 		(_rules if _rules != null else self).spent.append(code)
 		_wrong = 0
 		finish_task()
@@ -239,8 +274,9 @@ func finish_task() -> void:
 	task_waiting = false
 	break_until = 0
 	played = 0.0
-	allowed = int(tasks[task_next].minutes) if task_next < tasks.size() else 0
-	task_next = (task_next + 1) % maxi(tasks.size(), 1)
+	var own := mine
+	allowed = int(own[task_next].minutes) if task_next < own.size() else 0
+	task_next = (task_next + 1) % maxi(own.size(), 1)
 	rewards_waiting += 1
 	tasks_approved += 1
 
@@ -267,7 +303,7 @@ func locked_for(now: int = -1) -> int:
 
 
 ## Sets the limit (needs the PIN). `limit` and `brk` are minutes (snapped to the choices); `p_tasks` is
-## the list of tasks ([{text, minutes, codes}], see clean_tasks) or the text of a single one. Returns "" or
+## the list of tasks ([{text, minutes, codes, for}], see clean_tasks) or the text of a single one. Returns "" or
 ## "wrong_pin".
 func configure(pin: String, on: bool, limit: int, brk: int, p_tasks: Variant, now: int = -1) -> String:
 	if not check_pin(pin, now):
@@ -300,15 +336,21 @@ static func clean_tasks(raw: Variant) -> Array:
 		var codes: Array = []
 		if t.get("codes") is Array:
 			codes = (t.codes as Array).filter(func(c: Variant) -> bool: return c is String and c.length() == 64).slice(0, MAX_CODES)
-		out.append({"text": text, "minutes": _snap(JsonUtil.int_or(t.get("minutes"), 0), TASK_CHOICES), "codes": codes})
+		var who: Array = []
+		if t.get("for") is Array:
+			for id: Variant in t.get("for"):
+				if id is String and id != "" and id.length() <= 64 and not who.has(id) and who.size() < MAX_PEOPLE:
+					who.append(id)
+		out.append({"for": who, "text": text, "minutes": _snap(JsonUtil.int_or(t.get("minutes"), 0), TASK_CHOICES), "codes": codes})
 	return out
 
 
 ## The tasks may have become fewer.
 func _fit_tasks() -> void:
-	if task_next >= tasks.size():
+	var own := mine
+	if task_next >= own.size():
 		task_next = 0
-	if tasks.is_empty():
+	if own.is_empty():
 		task_waiting = false
 
 
@@ -357,7 +399,7 @@ func tick(dt: float, now: int = -1) -> String:
 		break_until = 0  # the break is over
 	played += dt
 	if played >= (allowed if allowed > 0 else limit_minutes) * 60.0:
-		if task_next > 0 and task_next < tasks.size():  # a task's time ran out: straight to the next one
+		if task_next > 0 and task_next < mine.size():  # a task's time ran out: straight to the next one
 			played = 0.0
 			task_waiting = true
 			return "task"
@@ -406,14 +448,15 @@ func save() -> void:
 		_rules.save()
 		return
 	var cfg := ConfigFile.new()
-	for key: String in PROGRESS.keys() + ["enabled", "limit_minutes", "break_minutes", "tasks", "guests", "spent", "_salt", "_pin_hash", "_locked_until"]:
+	for key: String in PROGRESS.keys() + ["enabled", "limit_minutes", "break_minutes", "tasks", "guests", "people", "spent", "_salt", "_pin_hash", "_locked_until"]:
 		cfg.set_value(SECTION, key.trim_prefix("_"), get(key))
 	cfg.save(path)
 
 
-## This computer's settings (defaults if there are none or they cannot be read).
-static func load_saved() -> BreakTime:
+## This computer's settings, for the player `p_player` (their ID) on it (defaults if there are none or they cannot be read).
+static func load_saved(p_player: String = "") -> BreakTime:
 	var b := BreakTime.new()
+	b.player = p_player
 	var cfg := ConfigFile.new()
 	if cfg.load(path) != OK:
 		return b
@@ -438,6 +481,10 @@ static func load_saved() -> BreakTime:
 		for id: Variant in others:
 			if id is String and others[id] is Dictionary:
 				b.guests[id] = others[id]
+	var names: Dictionary = v.call("people", {})
+	for id: Variant in names:
+		if id is String and names[id] is String:
+			b.note_person(id, names[id])
 	b._locked_until = maxi(int(v.call("locked_until", 0)), 0)
 	return b
 

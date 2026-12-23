@@ -16,6 +16,8 @@ signal names_came(names: Array)
 signal message(text: String)
 ## On the host: a guest asks to be `name` (or, with "", the question is over).
 signal question(who: String, name: String)
+## On the host: nobody will be the player with this ID any more (they became somebody else).
+signal renounced(id: String)
 ## On a guest: it is somebody else now; join again.
 signal switched(p_name: String)
 
@@ -188,7 +190,9 @@ func reply(yes: bool) -> String:
 	if not away().has(q.id):
 		return _say(q.peer, "here", q.name)  # (they came back meanwhile)
 	_offered.erase(q.peer)
-	known.erase(str((players.call() as Dictionary)[q.peer].get("id", "")))  # (who they were for a moment is nobody to choose)
+	var was := str((players.call() as Dictionary)[q.peer].get("id", ""))
+	known.erase(was)  # (who they were for a moment is nobody to choose)
+	renounced.emit(was)
 	_send(q.peer, &"become", [q.id, q.name, known[q.id].look if known.has(q.id) else []])
 	return "become"
 

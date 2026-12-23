@@ -235,9 +235,9 @@ func _task_shown() -> Dictionary:
 	if governed():
 		out.merge({"task": str(remote.state.get("task", "")), "number": JsonUtil.int_or(remote.state.get("number"), 1), "total": JsonUtil.int_or(remote.state.get("total"), 1),
 			"minutes": JsonUtil.int_or(remote.state.get("minutes"), 0), "codes": remote.state.get("codes") is bool and remote.state.codes}, true)
-	elif timer != null and timer.task_next < timer.tasks.size():
-		var t: Dictionary = timer.tasks[timer.task_next]
-		out.merge({"task": t.text, "number": timer.task_next + 1, "total": timer.tasks.size(), "minutes": t.minutes, "codes": not (t.codes as Array).is_empty()}, true)
+	elif timer != null and timer.task_next < timer.mine.size():
+		var t: Dictionary = timer.mine[timer.task_next]
+		out.merge({"task": t.text, "number": timer.task_next + 1, "total": timer.mine.size(), "minutes": t.minutes, "codes": not (t.codes as Array).is_empty()}, true)
 	return out
 
 

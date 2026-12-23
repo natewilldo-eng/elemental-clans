@@ -89,6 +89,8 @@ func handle_ready(peer: int) -> void:
 	_ids.erase(peer)
 	_ids[peer] = _player_id(peer)
 	clocks[peer] = BreakTime.for_guest(rules, _ids[peer])
+	if rules.note_person(_ids[peer], name_of(peer)):
+		rules.save()
 	_tell(peer)
 
 
@@ -112,9 +114,10 @@ func state_of(peer: int, now: int = -1) -> Dictionary:
 		return {"on": false}
 	var ph := c.phase(now)
 	var out := {"on": true, "phase": ph, "left": c.break_left(now), "salt": c.salt(), "nonce": _nonces.get(peer, "")}
-	if ph == "task" and c.task_next < c.tasks.size():
-		out.merge({"task": c.task, "number": c.task_next + 1, "total": c.tasks.size(), "codes": not (c.tasks[c.task_next].codes as Array).is_empty(),
-			"minutes": int(c.tasks[c.task_next].minutes)})
+	var tasks := c.mine
+	if ph == "task" and c.task_next < tasks.size():
+		out.merge({"task": c.task, "number": c.task_next + 1, "total": tasks.size(), "codes": not (tasks[c.task_next].codes as Array).is_empty(),
+			"minutes": int(tasks[c.task_next].minutes)})
 	return out
 
 
@@ -193,7 +196,7 @@ func _hand_out(peer: int, c: BreakTime, delta: float) -> void:
 
 
 static func _gist(c: BreakTime, now: int) -> Array:
-	return [c.enabled, c.phase(now), c.break_until, c.task_next, c.task, c.tasks.size()]
+	return [c.enabled, c.phase(now), c.break_until, c.task_next, c.task, c.mine.size()]
 
 
 func _tell(peer: int, now: int = -1) -> void:
