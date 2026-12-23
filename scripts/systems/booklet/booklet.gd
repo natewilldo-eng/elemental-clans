@@ -13,7 +13,10 @@ const SETS: Array[String] = ["places", "kinds", "friends", "verses", "chests", "
 const COUNTS: Array[String] = ["dug", "placed", "wisps", "enchanted"]
 ## Numbers kept beside them that are worth nothing (S6-3): points spent on enchantments, and how many times of
 ## enchanting in a row have not brought the gift.
-const LEDGER: Array[String] = ["spent", "without_gift"]
+## S6-17: and how much of each SHARED set was there before this player first came: they see it, but it is not their doing.
+const LEDGER: Array[String] = ["spent", "without_gift", "before_mended", "before_puzzles", "before_folk"]
+## Sets that everyone in a world gets together.
+const SHARED: Array[String] = ["mended", "puzzles", "folk"]
 const MAX_IN_SET := 1024
 const MAX_KEY := 96
 const MAX_COUNT := 100000000
@@ -75,11 +78,16 @@ static func amount(record: Dictionary, fact: String) -> int:
 	return (record.sets[fact] as Array).size() if record.sets.has(fact) else int(record.counts.get(fact, 0))
 
 
+## How much of `fact` earns this player experience and badges: all but what was there before they came.
+static func earned(record: Dictionary, fact: String) -> int:
+	return maxi(amount(record, fact) - int(record.counts.get("before_" + fact, 0)), 0)
+
+
 ## The ids of the badges `record` has reached, in the order of the data.
 static func badges(record: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	for b: Dictionary in data().badges:
-		if amount(record, b.fact) >= int(b.at):
+		if earned(record, b.fact) >= int(b.at):
 			out.append(b.id)
 	return out
 
@@ -89,7 +97,7 @@ static func xp(record: Dictionary) -> int:
 	var sum := 0.0
 	var worth: Dictionary = data().xp
 	for fact: String in worth:
-		sum += amount(record, fact) * float(worth[fact])
+		sum += earned(record, fact) * float(worth[fact])
 	return int(sum) + badges(record).size() * int(data().badge_xp)
 
 

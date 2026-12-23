@@ -174,7 +174,7 @@ func refresh() -> void:
 					continue  # (it would give away that there is something to find)
 				var how := _named("booklet.how.", str(b.fact), {"count": int(b.at)})
 				if not won.has(b.id) and b.fact != "kinds":  # (how many kinds there are is not told)
-					how += "  (%d/%d)" % [Booklet.amount(mine, b.fact), int(b.at)]
+					how += "  (%d/%d)" % [Booklet.earned(mine, b.fact), int(b.at)]
 				_grid.add_child(_card(badge_name(b.id), how, won.has(b.id)))
 
 

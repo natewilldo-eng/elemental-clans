@@ -20,6 +20,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-14 | A gentler first hour: one menu, and first steps (asked for 2026-12-23) | Built |
 | S6-15 | Trees do not hang in the air once their trunk is cut (asked for 2026-12-23) | Built |
 | S6-16 | Two carols in the Christmas season (asked for 2026-12-23) | Built |
+| S6-17 | Fairer starting levels for new players (asked for 2026-12-23) | Built |
 | S6-7 | A second performance review | Done for the stutters (docs/PERFORMANCE.md); Medium, rain, catacombs and a host with guests not measured yet |
 
 Later: an overgrown maze and more puzzles (the rest of S5-17), and the lists at the end of docs/SPIKE4_PLAN.md and docs/SPIKE5_PLAN.md.
@@ -188,6 +189,13 @@ Save version 27, protocol 55.
 - Exactly that tree and no more (`TreeFaller`): leaves that players placed, and the neighbours' crowns, stay. A solid block put in the
   trunk's place holds it up. A tree with something built onto it (planks, glass, a lantern) is left alone.
 - Treetops already hanging in a saved world go too, soon after it is opened. Every change is an ordinary world edit by the host.
+
+### S6-17: Fairer starting levels (2026-12-23)
+
+Someone new to a well-played world used to start at about level 7, because all that was mended, solved or returned there counted for
+them at once. Now their booklet shows those things, but experience and badges come only from what happens after they first come
+(`before_*` in the record; `Booklet.earned`). What the group does from then on still counts for everybody. Booklets begun earlier keep
+all they have: levels never go down. Save version 28.
 
 ### S6-7: A second performance review (2026-12-23)
 

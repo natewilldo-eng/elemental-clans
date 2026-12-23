@@ -175,3 +175,32 @@ func test_the_booklet_opens_on_every_page() -> void:
 	assert_false(p.is_open())
 	p.free()
 	s.free()
+
+
+func test_a_newcomer_starts_at_the_beginning() -> void:
+	var there := {"mended": ["library", "watchtower"], "puzzles": ["a", "b", "c"], "folk": ["smith"], "places": []}
+	var known := {1: there}
+	var s := _sync(known)
+	s.check()
+	assert_true(Booklet.level(s.records[ANN]) > 3, "whoever was there has it all")
+	known[7] = there.duplicate(true)
+	for i in 3:
+		s.check()
+	assert_eq(s.records[BO].sets.mended, ["library", "watchtower"], "the newcomer sees it in their booklet")
+	assert_eq(Booklet.level(s.records[BO]), 1, "but starts at level 1")
+	assert_eq(Booklet.badges(s.records[BO]), [] as Array[String])
+	(known[7].folk as Array).append("baker")  # found out a few seconds after the world opened
+	s.check()
+	assert_eq(Booklet.xp(s.records[BO]), 0)
+	for i in BookletSync.LOOKS_FOR_BEFORE:
+		s.check()
+	(known[7].mended as Array).append("lighthouse")
+	s.check()
+	assert_eq(Booklet.xp(s.records[BO]), int(Booklet.data().xp.mended) + int(Booklet.data().badge_xp), "what comes later counts")
+	var again := _sync(known)
+	again.load_saved(JSON.parse_string(JSON.stringify(s.to_save())))
+	again.check()
+	assert_eq(Booklet.xp(again.records[BO]), Booklet.xp(s.records[BO]), "and it stays so when the world is opened again")
+	assert_eq(Booklet.xp(again.records[ANN]), Booklet.xp(s.records[ANN]))
+	s.free()
+	again.free()

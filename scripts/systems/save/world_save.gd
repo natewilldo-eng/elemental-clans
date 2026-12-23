@@ -16,7 +16,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 27
+const FORMAT_VERSION := 28
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -196,7 +196,10 @@ static func migrate(env: Dictionary) -> Dictionary:
 		# v26 -> v27: packs to wear (S6-13): an inventory may have a "bag" and more slots. Older worlds have none; the
 		# number only keeps an older game from opening this world and losing what is in those slots.
 		data["format_version"] = 27
-	# if v < 28: ...future migration steps go here, in order...
+	if v < 28:
+		# v27 -> v28: a booklet knows what was mended before its player came (S6-17). Those begun earlier keep all they have.
+		data["format_version"] = 28
+	# if v < 29: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 

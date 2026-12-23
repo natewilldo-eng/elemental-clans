@@ -5,7 +5,8 @@ extends Node
 ## the host looks there for everyone who is in the game and writes down what is new: worlds that were played before
 ## there was a booklet fill in by themselves. What is written stays, even if the pet is given away or the lamp goes
 ## out. Blocks, things made and gloomwisps are counted as they happen.
-## What a world shares (mended places, puzzles, people who came back) counts for everyone who is there.
+## What a world shares (mended places, puzzles, people who came back) counts for everyone who is there; for someone who
+## comes to it later, only what happens from then on (S6-17), or a new player would start several levels up.
 ##
 ##   C -> H   req_booklet()                 my world is ready: send me mine
 ##   H -> C   booklet_now(record)           yours, when something new is written in it
@@ -20,6 +21,9 @@ signal badges_won(ids: Array[String])
 const CHECK_SECONDS := 1.0
 const MAX_PLAYERS_SAVED := 256
 const NO_ID := "local"
+## What is shared and written in a newcomer's booklet within this many looks was there before them (a world that has just
+## opened finds some of it only after a few seconds).
+const LOOKS_FOR_BEFORE := 10
 
 var is_host := true
 ## The booklet of the player at this PC.
@@ -36,6 +40,7 @@ var _known := false  # the player's own booklet has been shown here once
 var _since := 0.0
 var _new_keys: Dictionary = {}  # HOST. player IDs with something new in a set
 var _new_counts: Dictionary = {}  # HOST. player IDs with only new numbers
+var _newcomers: Dictionary = {}  # HOST. player ID -> looks left of LOOKS_FOR_BEFORE
 var _asked: Dictionary = {}  # HOST. peers whose world is ready
 
 
@@ -78,7 +83,12 @@ func check() -> void:
 		var known: Dictionary = look.call(peer, pid) if look.is_valid() else {}
 		for fact: String in known:
 			for key: Variant in known[fact]:
-				note(peer, fact, key)
+				if note(peer, fact, key) and _newcomers.has(pid) and fact in Booklet.SHARED:
+					records[pid].counts["before_" + fact] += 1
+		if _newcomers.has(pid) and not known.is_empty():
+			_newcomers[pid] -= 1
+			if _newcomers[pid] <= 0:
+				_newcomers.erase(pid)
 	for peer: int in info:
 		var pid := _id_of(peer)
 		if not records.has(pid):
@@ -97,11 +107,13 @@ func check() -> void:
 	_new_counts.clear()
 
 
-## HOST. Writes `key` in set `fact` of the booklet of the player at `peer`.
-func note(peer: int, fact: String, key: Variant) -> void:
+## HOST. Writes `key` in set `fact` of the booklet of the player at `peer`. True if it is new there.
+func note(peer: int, fact: String, key: Variant) -> bool:
 	var r := _record(_id_of(peer))
 	if not r.is_empty() and r.sets.has(fact) and Booklet.add(r, fact, key):
 		_new_keys[_id_of(peer)] = true
+		return true
+	return false
 
 
 ## HOST. Counts `n` more of `fact` for the player at `peer`.
@@ -138,6 +150,8 @@ func _record(pid: String) -> Dictionary:
 	if not records.has(pid):
 		if records.size() >= MAX_PLAYERS_SAVED:
 			return {}
+		if not records.is_empty():  # (whoever is first in a world comes before everything)
+			_newcomers[pid] = LOOKS_FOR_BEFORE
 		records[pid] = Booklet.empty()
 	return records[pid]
 
