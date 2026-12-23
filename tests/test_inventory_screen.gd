@@ -118,6 +118,7 @@ func test_hotbar_places_what_is_in_the_selected_slot() -> void:
 func test_the_recipe_book_lists_ready_recipes_first_with_what_the_rest_still_need() -> void:
 	var inv := _inv({"planks": 5, "log": 1})
 	var crafter := Crafter.load_file(inv.registry)
+	crafter.season = Christmas.NAME  # (when there is the most to make)
 	var entries := InventoryScreen.book_entries(crafter, inv, [])
 	assert_eq(entries.size(), crafter.recipe_ids().size(), "every recipe")
 	var seen_waiting := false

@@ -37,6 +37,14 @@ var block_at: Callable
 var ignore: Callable
 ## Drops in each column, 1 to MOST_DROPS (GraphicsQuality).
 var drops := 2
+## S6-10: it snows everywhere, and flakes fall between showers too (Christmas.flakes).
+var christmas := false:
+	set(on):
+		if on != christmas:
+			christmas = on
+			_columns.fill(Vector2i(1 << 28, 0))  # (every column anew: rain or snow)
+			_done_at = Vector3i(1 << 28, 0, 0)
+var falling := 0.0
 var rain := 0.0
 var fog := 0.0
 
@@ -146,13 +154,14 @@ func _process(delta: float) -> void:
 	rain = move_toward(rain, day_night.weather_amount(Weather.RAIN), delta / FOLLOW)
 	fog = move_toward(fog, day_night.weather_amount(Weather.FOG), delta / FOLLOW)
 	day_night.rain_amount = rain
+	falling = move_toward(falling, maxf(rain, Christmas.flakes(world_seed, day_night.clock.day, day_night.clock.hour) if christmas else 0.0), delta / FOLLOW)
 	_place_fog(at, delta)
 	for i in _nodes.size():
-		_nodes[i].visible = rain > 0.0
-	if rain > 0.0:
+		_nodes[i].visible = falling > 0.0
+	if falling > 0.0:
 		var light := clampf(day_night.clock.sample(day_night.clock.hour).ambient, 0.18, 1.0)
 		for m in _mats:
-			m.set_shader_parameter("amount", rain)
+			m.set_shader_parameter("amount", falling)
 			m.set_shader_parameter("light", light)
 		_rain_mm.visible_instance_count = SIDE * SIDE * clampi(drops, 1, MOST_DROPS)
 		for mm: MultiMesh in [_rain_mm, _splash_mm]:
@@ -217,7 +226,7 @@ func _put(s: int, c: Vector2i, at: Vector3) -> void:
 		return
 	_floors[s] = lands
 	_tops[s] = from
-	var snow := 1.0 if lands >= Weather.SNOW_HEIGHT else 0.0
+	var snow := 1.0 if christmas or lands >= Weather.SNOW_HEIGHT else 0.0
 	for d in MOST_DROPS:
 		var i := d * SIDE * SIDE + s
 		var r := hash(Vector3i(c.x, c.y, d))
@@ -336,7 +345,7 @@ func place_puffs(at: Vector3, moved: Vector2) -> int:
 
 func _play(at: Vector3, delta: float) -> void:
 	var target := 0.0
-	if rain > 0.0 and at.y < Weather.SNOW_HEIGHT:
+	if rain > 0.0 and at.y < Weather.SNOW_HEIGHT and not christmas:
 		target = rain * (0.35 if sheltered(at) else 1.0)
 	_loud = move_toward(_loud, target, delta * 0.7)
 	if _loud <= 0.001:

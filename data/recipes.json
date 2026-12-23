@@ -69,6 +69,20 @@
     {"id": "leaf_hat",         "station": "hand",      "inputs": {"leaves": 5, "stick": 1},       "outputs": {"leaf_hat": 1}},
     {"id": "straw_bonnet",     "station": "workbench", "inputs": {"tall_grass": 8, "wildflower": 1}, "outputs": {"straw_bonnet": 1}},
     {"id": "breeze_fan",       "station": "workbench", "inputs": {"stick": 2, "leaves": 4},  "outputs": {"breeze_fan": 1}},
-    {"id": "dawn_lens",        "station": "workbench", "inputs": {"glass": 2, "stick": 1, "wildflower": 1}, "outputs": {"dawn_lens": 1}}
+    {"id": "dawn_lens",        "station": "workbench", "inputs": {"glass": 2, "stick": 1, "wildflower": 1}, "outputs": {"dawn_lens": 1}},
+    {"id": "christmas_tree", "station": "workbench", "season": "christmas", "inputs": {"sapling": 1, "leaves": 6}, "outputs": {"christmas_tree": 1}},
+    {"id": "christmas_tree_pine", "station": "workbench", "season": "christmas", "inputs": {"pine_sapling": 1, "pine_needles": 6}, "outputs": {"christmas_tree": 1}},
+    {"id": "wreath", "station": "hand", "season": "christmas", "inputs": {"leaves": 4, "berries": 2}, "outputs": {"wreath": 1}},
+    {"id": "garland", "station": "hand", "season": "christmas", "inputs": {"leaves": 3, "berries": 1}, "outputs": {"garland": 3}},
+    {"id": "string_lights", "station": "workbench", "season": "christmas", "inputs": {"torch": 2, "vines": 1}, "outputs": {"string_lights": 4}},
+    {"id": "string_lights_grass", "station": "workbench", "season": "christmas", "inputs": {"torch": 2, "tall_grass": 2}, "outputs": {"string_lights": 4}},
+    {"id": "stocking", "station": "workbench", "season": "christmas", "inputs": {"tall_grass": 3, "berries": 2}, "outputs": {"stocking": 1}},
+    {"id": "christmas_candle", "station": "hand", "season": "christmas", "inputs": {"charcoal": 1, "berries": 1}, "outputs": {"christmas_candle": 2}},
+    {"id": "snowman", "station": "hand", "season": "christmas", "inputs": {"stick": 2, "charcoal": 1}, "outputs": {"snowman": 1}},
+    {"id": "red_present", "station": "workbench", "season": "christmas", "inputs": {"planks": 1, "berries": 1}, "outputs": {"red_present": 2}},
+    {"id": "green_present", "station": "workbench", "season": "christmas", "inputs": {"planks": 1, "leaves": 1}, "outputs": {"green_present": 2}},
+    {"id": "blue_present", "station": "workbench", "season": "christmas", "inputs": {"planks": 1, "wildflower": 1}, "outputs": {"blue_present": 2}},
+    {"id": "tree_star", "station": "workbench", "season": "christmas", "inputs": {"glass": 1, "sand": 1, "torch": 1}, "outputs": {"tree_star": 1}},
+    {"id": "baubles", "station": "workbench", "season": "christmas", "inputs": {"glass": 1, "berries": 2}, "outputs": {"baubles": 2}}
   ]
 }

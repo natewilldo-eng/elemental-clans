@@ -14,6 +14,8 @@ signal bed_chosen(cell: Vector3i)
 signal chest_chosen(cell: Vector3i)
 ## The player writes on the sign at `cell` (S6-8).
 signal sign_chosen(cell: Vector3i)
+## The player looks at the present at `cell`, or hangs what they hold on the tree there (S6-10).
+signal festive_chosen(cell: Vector3i)
 ## The player here has opened a note, a carving or a book (StructureSync.spots).
 signal note_opened(key: String)
 ## E was pressed with nothing to interact with in view (the world opens the inventory).
@@ -214,6 +216,10 @@ func door_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 		return {"type": "chair", "key": "chair", "cell": hit.position, "taken": chairs != null and hit.position in chairs.seats.values()}
 	if BlockLibrary.is_sign(id):
 		return {"type": "sign", "key": "sign", "cell": hit.position}
+	if FestiveShapes.is_present(id):
+		return {"type": "present", "key": "present", "cell": hit.position}
+	if ChristmasSync.trimmed(id, _holding()) >= 0:
+		return {"type": "trim", "key": "trim", "cell": hit.position}
 	if BlockLibrary.is_chest(id):
 		return {"type": "storage", "key": "storage", "cell": hit.position}
 	if BlockLibrary.toggled(id) < 0:
@@ -247,6 +253,8 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 		return Strings.t("ui.interact.chair_taken" if spot.get("taken", false) else "ui.interact.chair")
 	if spot.type == "chair_up":
 		return Strings.t("ui.interact.chair_up")
+	if spot.type == "present" or spot.type == "trim":
+		return Strings.t("ui.interact.present" if spot.type == "present" else "ui.interact.trim")
 	if spot.type == "sign":
 		return Strings.t("ui.interact.sign")
 	if spot.type == "bowl":
@@ -365,6 +373,8 @@ func interact(spot: Dictionary) -> void:
 		chairs.request_rise()
 	elif spot.type == "sign":
 		sign_chosen.emit(spot.cell)
+	elif spot.type == "present" or spot.type == "trim":
+		festive_chosen.emit(spot.cell)
 	elif spot.type == "bowl":
 		if care != null and not spot.full and PetCare.is_food(_holding()):
 			care.request_fill(spot.cell, _holding())

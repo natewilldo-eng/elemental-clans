@@ -83,7 +83,8 @@ const PET_BED := 164
 ## S6-9: an open gate, hinged on one of its ends and swung out of the way: axis (as GATE) * 4 + 2 if hinged on the
 ## high end (else the low one) + 1 if swung to the high side of its line (else the low one). BuildingController.gate_swing.
 const GATE_SWUNG := 165   # 165-172
-const LAST_ID := 172
+## 173-201: the Christmas blocks (FestiveShapes, S6-10).
+const LAST_ID := FestiveShapes.LAST
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE}
@@ -97,7 +98,8 @@ const RUNS := {PLANK_STAIRS: 4, STONE_STAIRS: 4, LADDER: 4, FENCE: 2, GATE: 2, G
 	DOOR_TOP: 4, DOOR_OPEN: 4, DOOR_OPEN_TOP: 4, DOOR_MIRRORED: 4, DOOR_MIRRORED_TOP: 4,
 	DOOR_MIRRORED_OPEN: 4, DOOR_MIRRORED_OPEN_TOP: 4, TerrainGenerator.DRIFTWOOD: 2, TerrainGenerator.VINES: 4, TerrainGenerator.FALLEN_LOG: 2,
 	TerrainGenerator.FLOWERING_VINES: 4, SEA_STAIRS: 4, CITY_STAIRS: 4, MOSSY_CITY_STAIRS: 4, CHEST: 4,
-	CHAIR: 4, ARMCHAIR: 4, BOOKSHELF: 4, SIGN: 4, WALL_SIGN: 4, GATE_SWUNG: 8}
+	CHAIR: 4, ARMCHAIR: 4, BOOKSHELF: 4, SIGN: 4, WALL_SIGN: 4, GATE_SWUNG: 8,
+	FestiveShapes.TREE: 8, FestiveShapes.WREATH: 4, FestiveShapes.GARLAND: 4, FestiveShapes.STRING_LIGHTS: 4, FestiveShapes.STOCKING: 4}
 ## How thick a door is.
 const DOOR_THICKNESS := 0.125
 ## How thick a ladder is.
@@ -197,6 +199,14 @@ const COLORS := {
 	PET_BED: Color(0.36, 0.5, 0.72),
 	165: Color(0.62, 0.45, 0.27), 166: Color(0.62, 0.45, 0.27), 167: Color(0.62, 0.45, 0.27), 168: Color(0.62, 0.45, 0.27),
 	169: Color(0.62, 0.45, 0.27), 170: Color(0.62, 0.45, 0.27), 171: Color(0.62, 0.45, 0.27), 172: Color(0.62, 0.45, 0.27),
+	173: Color(0.15, 0.4, 0.22), 174: Color(0.15, 0.4, 0.22), 175: Color(0.15, 0.4, 0.22), 176: Color(0.15, 0.4, 0.22),
+	177: Color(0.15, 0.4, 0.22), 178: Color(0.15, 0.4, 0.22), 179: Color(0.15, 0.4, 0.22), 180: Color(0.15, 0.4, 0.22),
+	181: Color(0.17, 0.42, 0.23), 182: Color(0.17, 0.42, 0.23), 183: Color(0.17, 0.42, 0.23), 184: Color(0.17, 0.42, 0.23),
+	185: Color(0.17, 0.42, 0.23), 186: Color(0.17, 0.42, 0.23), 187: Color(0.17, 0.42, 0.23), 188: Color(0.17, 0.42, 0.23),
+	189: Color(0.95, 0.8, 0.45), 190: Color(0.95, 0.8, 0.45), 191: Color(0.95, 0.8, 0.45), 192: Color(0.95, 0.8, 0.45),
+	193: Color(0.78, 0.14, 0.15), 194: Color(0.78, 0.14, 0.15), 195: Color(0.78, 0.14, 0.15), 196: Color(0.78, 0.14, 0.15),
+	197: Color(0.78, 0.14, 0.15), 198: Color(0.95, 0.96, 0.99), 199: Color(0.78, 0.14, 0.15), 200: Color(0.2, 0.46, 0.25),
+	201: Color(0.2, 0.42, 0.78), 202: Color(0.95, 0.75, 0.27),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -290,7 +300,7 @@ static func placed(block: int, dir: Vector3i) -> int:
 	if STAIRS.has(block):
 		return block + i
 	match block:
-		LADDER, DOOR, CHEST, CHAIR, ARMCHAIR, BOOKSHELF, SIGN, TerrainGenerator.VINES, TerrainGenerator.FLOWERING_VINES:
+		LADDER, DOOR, CHEST, CHAIR, ARMCHAIR, BOOKSHELF, SIGN, FestiveShapes.WREATH, FestiveShapes.GARLAND, FestiveShapes.STRING_LIGHTS, FestiveShapes.STOCKING, TerrainGenerator.VINES, TerrainGenerator.FLOWERING_VINES:
 			return block + i
 		TerrainGenerator.DRIFTWOOD, TerrainGenerator.FALLEN_LOG:
 			return block + (0 if dir.x != 0 else 1)  # lies the way the player looks
@@ -423,6 +433,9 @@ static func boxes(id: int) -> Array[AABB]:
 	var out: Array[AABB] = []
 	if SMALL.has(id):
 		out.append(SMALL[id])
+		return out
+	if FestiveShapes.has(id):
+		out.append(FestiveShapes.box(id))
 		return out
 	var start := run_start(id)
 	var way := id - start
@@ -580,6 +593,8 @@ static func build() -> VoxelBlockyLibrary:
 			model = plant_model(tiles_for(id)[0], glow if id in GLOWING else cutout)
 		elif SMALL.has(id):
 			model = small_model(SMALL[id], tiles_for(id), glow if id in GLOWING_SMALL else opaque)
+		elif FestiveShapes.has(id):
+			model = FestiveShapes.model(id)
 		elif is_water(id):
 			model = water_model(surf if id == TerrainGenerator.SURF else water)
 		elif not boxes(id).is_empty():
@@ -617,6 +632,11 @@ static func water_model(mat: Material) -> VoxelBlockyModelCube:
 	cube.collision_aabbs = []
 	cube.transparency_index = 3
 	return cube
+
+
+## True for the leaves of any tree.
+static func is_leaves(id: int) -> bool:
+	return id in [TerrainGenerator.LEAVES, TerrainGenerator.BIRCH_LEAVES, TerrainGenerator.PINE_NEEDLES, TerrainGenerator.ELDER_LEAVES, TerrainGenerator.SILVER_LEAVES]
 
 
 ## True for blocks you walk (or swim) straight through: air, plants, torches and water.

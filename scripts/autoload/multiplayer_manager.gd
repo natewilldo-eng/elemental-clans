@@ -61,7 +61,8 @@ extends Node
 ## 50: looks are ten numbers (S6-6).
 ## 51: caring for pets (S6-5: PetCareSync, blocks 137 and 138).
 ## 52: furniture (S6-8: blocks 139-164; SeatSync, SignSync).
-const PROTOCOL_VERSION := 53
+## 54: Christmas (S6-10: ChristmasSync, blocks 173-202).
+const PROTOCOL_VERSION := 54
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.

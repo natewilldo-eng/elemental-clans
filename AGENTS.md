@@ -146,5 +146,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/npcs/favors.gd, scripts/networking/village_sync.gd, data/favors.json | S6-9: villages: favors (from the seed and how many were done), news of mended places, thanks, and what the square gains; host decides and saves (`villages`) |
 | scripts/networking/seat_sync.gd | S6-8: sitting on chairs: the host keeps who sits where; everyone sees it |
 | scripts/networking/sign_sync.gd, scripts/ui/sign_panel.gd | S6-8: signs: the host keeps and checks the words (saved as `signs`); each peer draws those near; the window to write in |
+| scripts/systems/season/{christmas,festive_shapes}.gd, scripts/networking/christmas_sync.gd, scripts/ui/present_panel.gd, data/christmas.json | S6-10: the Christmas season (1 December to 5 January by the host's calendar): how its blocks look; the host putting it up and taking it down, trees, presents (saved as `christmas`), dressed villages; recipes with a `season` |
+| scripts/world/snow_cover.gd | S6-10: snow lying on what is open to the sky, in the block shader; only looks |
 | scripts/networking/reward_sync.gd | Chore reward: the host gives a prize drawn from data/prizes.json (capped per day) |
 | tests/ | Headless tests; runner is tests/run_tests.gd |

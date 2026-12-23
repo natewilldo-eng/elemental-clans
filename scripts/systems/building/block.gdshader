@@ -18,6 +18,11 @@ uniform sampler2D tint_map : filter_linear, repeat_disable;
 uniform vec2 tint_origin;
 uniform vec2 tint_scale = vec2(8.0, 96.0); // blocks per pixel, pixels across
 uniform float tint_amount = 0.0;
+// S6-10: snow lying on what is open to the sky (SnowCover). `snow_map`: how high that is, by column, wrapped every 64 blocks.
+uniform sampler2D snow_map : filter_nearest, repeat_enable;
+uniform vec2 snow_center;
+uniform float snow_sea = 0.0;
+uniform float snow_amount = 0.0;
 #endif
 #ifdef GLOW
 uniform float glow = 2.4;
@@ -63,6 +68,26 @@ void fragment() {
 #ifdef TINT
 	vec2 at = ((world_pos.xz - tint_origin) / tint_scale.x + 0.5) / tint_scale.y;
 	ALBEDO *= mix(vec3(1.0), texture(tint_map, at).rgb * 2.0, textureGrad(tint_mask, uv, dx, dy).r * tint_amount);
+	if (snow_amount > 0.0 && world_normal.y > -0.1) {
+		vec3 inside = world_pos - world_normal * 0.01;
+		vec2 off = abs(world_pos.xz - snow_center);
+		float near = 1.0 - smoothstep(25.0, 31.0, max(off.x, off.y));
+		float top = texelFetch(snow_map, ivec2(floor(inside.xz)) & ivec2(63), 0).r;
+		float grain = fract(sin(dot(floor(world_pos * 16.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+		float cover;
+		if (world_normal.y > 0.5) {
+			cover = mix(step(snow_sea, world_pos.y), step(top - 0.2, world_pos.y), near);
+		} else {
+#ifdef CUTOUT
+			cover = 0.0;
+#else
+			// A rim over the edge of the topmost block.
+			float edge = 0.8 + 0.1 * fract(sin(dot(floor((inside.xz + inside.zx) * 8.0), vec2(12.9898, 78.233))) * 43758.5453);
+			cover = step(top - 0.02, ceil(inside.y)) * step(edge, fract(inside.y)) * step(snow_sea, inside.y) * near;
+#endif
+		}
+		ALBEDO = mix(ALBEDO, vec3(0.9, 0.93, 0.98) * (0.96 + 0.04 * grain) * COLOR.rgb, cover * snow_amount);
+	}
 #endif
 	ROUGHNESS = 0.95;
 #ifdef SEE_THROUGH

@@ -13,7 +13,8 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-6 | More characters: a man, beards, a hoodie, a fluffy coat, two prizes to wear | Built |
 | S6-8 | Furniture, signs, pet beds and a pet house | Built |
 | S6-9 | Villages that take notice; gates that swing the right way | Built |
-| S6-10 | A Christmas update: snow, trees to decorate, decorations (asked for 2026-12-23; next) | Planned |
+| S6-10 | A Christmas update: snow, trees to decorate, decorations (asked for 2026-12-23; next) | Built |
+| S6-11 | Switching computers: a player keeps their character on another PC, with the host saying yes (asked for 2026-12-23) | Next |
 | S6-7 | A second performance review | Planned, after the depth work (S6-5 and what follows it) |
 
 Later: an overgrown maze and more puzzles (the rest of S5-17), and the lists at the end of docs/SPIKE4_PLAN.md and docs/SPIKE5_PLAN.md.
@@ -123,6 +124,21 @@ Save version 24, protocol 52, blocks 139 to 164.
   and swings away from whoever opens it, unless that side is blocked. Blocks 165 to 172; gates left open in older worlds still shut.
 
 Save version 25, protocol 53. Data: `data/favors.json`.
+
+### S6-10: Christmas (2026-12-23)
+
+- **When:** 1 December to 5 January, by the calendar of the host's PC. On 6 January everything festive is taken down, also in a world
+  that is opened later. Things still in packs and chests stay there for next year. `/christmas on` (host) makes it Christmas now.
+- **Snow** lies on all that is open to the sky (`SnowCover`, the block shader) and falls in soft spells, with every shower as snow. Only
+  looks: no block changes. Near the camera it knows roofs; further than about 30 blocks everything above the sea is white.
+- **To make:** Christmas tree (hang lights, baubles and a star on it with E), wreath, garland, string lights, stocking, candle, snowman,
+  star. Recipes show only in season (`season` in data/recipes.json) and do not count for the booklet.
+- **Presents:** up to six stacks, for one player or whoever finds it, with a few words. Opened from Christmas Eve on. Nobody can break one
+  with something in it; whoever wrapped it can take it all out. What was never opened goes back to them on 6 January, as soon as their
+  pack has room.
+- **Villages** put up a tree, a snowman and a small stable with a star over it, where nobody has built, and people speak of the season.
+
+Save version 26, protocol 54, blocks 173 to 202. Data: `data/christmas.json`.
 
 ### S6-7: A second performance review (planned, 2026-12-23)
 

@@ -48,6 +48,8 @@ var send_toggle: Callable
 ## S4-3, HOST: when set, a player cannot break blocks faster than Digging allows with the best tool
 ## they carry (allowing DIG_SLACK for lag). Null (tests, tools): breaking is not timed.
 var digging: Digging
+## HOST. S6-10: the Christmas blocks can be put up only in their season.
+var festive := false
 ## HOST: Callable(cell: Vector3i) -> String: why the block there must stay ("chest_full"), or "". Optional.
 var keep_block: Callable
 ## Milliseconds now; tests replace it.
@@ -129,6 +131,16 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 		return {"ok": false, "error": "needs_ground"}
 	if (BlockLibrary.is_ladder(block_id) or BlockLibrary.is_vine(block_id)) and not is_solid(block_at(pos + facing)):
 		return {"ok": false, "error": "needs_wall"}
+	if FestiveShapes.has(block_id):
+		if not festive:
+			return {"ok": false, "error": "out_of_season"}
+		if FestiveShapes.hangs(block_id):
+			if not is_solid(block_at(pos + facing)):
+				return {"ok": false, "error": "needs_wall"}
+		elif not is_solid(block_at(pos + Vector3i.DOWN)):
+			return {"ok": false, "error": "needs_ground"}
+		if FestiveShapes.is_tree(block_id) and block_at(pos + Vector3i.UP) != TerrainGenerator.AIR:
+			return {"ok": false, "error": "no_room"}
 	var door_top := BlockLibrary.door_top_for(block_id)
 	if door_top >= 0 and block_at(pos + Vector3i.UP) != TerrainGenerator.AIR:
 		return {"ok": false, "error": "no_room"}
@@ -394,6 +406,10 @@ func _give_drops(inv: Inventory, old_id: int, pos: Vector3i, seq: int) -> void:
 	if drop == "":
 		return
 	inv.add(drop, 1)
+	if FestiveShapes.is_tree(old_id):  # (and what hung on it)
+		for item: String in Christmas.TRIMMINGS:
+			if (old_id - FestiveShapes.TREE) & int(Christmas.TRIMMINGS[item]):
+				inv.add(item, 1)
 	if old_id == TerrainGenerator.RIPE_BERRY_BUSH:
 		inv.add("berries", _berries_at(pos, seq))
 	var bonus := registry.bonus_drop(drop)

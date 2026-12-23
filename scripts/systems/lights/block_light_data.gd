@@ -50,8 +50,11 @@ static func from_dict(d: Dictionary, registry: ItemRegistry) -> BlockLightData:
 				continue
 			var c: Variant = l.get("color", [1, 1, 1])
 			var color := Color(_num(c[0], 1.0), _num(c[1], 1.0), _num(c[2], 1.0)) if c is Array and (c as Array).size() == 3 else Color.WHITE
-			out.kinds[block] = {"range": maxf(0.5, _num(l.get("range"), 6.0)), "energy": maxf(0.0, _num(l.get("energy"), 1.0)),
+			var one := {"range": maxf(0.5, _num(l.get("range"), 6.0)), "energy": maxf(0.0, _num(l.get("energy"), 1.0)),
 				"color": color, "height": _num(l.get("height"), 0.5)}
+			for i: int in BlockLibrary.RUNS.get(block, 1):  # (whichever way it faces)
+				if not FestiveShapes.is_tree(block) or i & int(Christmas.TRIMMINGS.string_lights):  # (S6-10: a tree with lights on)
+					out.kinds[block + i] = one
 	return out
 
 

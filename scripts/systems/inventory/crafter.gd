@@ -7,7 +7,9 @@ extends RefCounted
 ## The "hand" station is always available.
 
 var registry: ItemRegistry
-var recipes: Dictionary = {} # recipe id -> {id, station, inputs, outputs}
+var recipes: Dictionary = {} # recipe id -> {id, station, inputs, outputs, season}
+## S6-10: the season it is now ("christmas" or ""): a recipe with a "season" can be made only then.
+var season := ""
 
 
 static func load_file(p_registry: ItemRegistry, path: String = "res://data/recipes.json") -> Crafter:
@@ -20,6 +22,7 @@ static func load_file(p_registry: ItemRegistry, path: String = "res://data/recip
 				c.recipes[r["id"]] = {
 					"id": r["id"],
 					"station": str(r.get("station", "hand")),
+					"season": str(r.get("season", "")),
 					"inputs": _counts(r.get("inputs")),
 					"outputs": _counts(r.get("outputs")),
 				}
@@ -32,10 +35,17 @@ func recipe_ids() -> Array:
 	return recipes.keys()
 
 
-## Empty string if craftable, else: unknown_recipe | bad_amount | missing_station | missing_items | no_space
+## False for a recipe of another season.
+func in_season(recipe_id: String) -> bool:
+	return recipes[recipe_id].season in ["", season]
+
+
+## Empty string if craftable, else: unknown_recipe | out_of_season | bad_amount | missing_station | missing_items | no_space
 func can_craft(inv: Inventory, recipe_id: String, stations: Array = [], times: int = 1) -> String:
 	if not recipes.has(recipe_id):
 		return "unknown_recipe"
+	if not in_season(recipe_id):
+		return "out_of_season"
 	if times < 1 or times > 999:
 		return "bad_amount"
 	var r: Dictionary = recipes[recipe_id]

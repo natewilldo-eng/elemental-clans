@@ -21,6 +21,7 @@ const REFRESH_SECONDS := 0.5
 const ERROR_KEYS := {
 	"missing_items": "craft.error.missing_items",
 	"missing_station": "craft.error.missing_station",
+	"out_of_season": "craft.error.out_of_season",
 	"no_space": "craft.error.no_space",
 	"unknown_recipe": "craft.error.unknown_recipe",
 	"bad_amount": "craft.error.bad_amount",
@@ -83,6 +84,8 @@ func setup(inventory: Inventory, registry: ItemRegistry, craft: CraftSync = null
 static func book_entries(crafter: Crafter, inv: Inventory, stations: Array) -> Array:
 	var out: Array = []
 	for id: String in crafter.recipe_ids():
+		if not crafter.in_season(id):
+			continue
 		var error := crafter.can_craft(inv, id, stations)
 		out.append({"id": id, "ready": error == "", "error": error, "missing": crafter.missing_items(inv, id)})
 	var names := {}
@@ -334,6 +337,8 @@ func _refresh_crafting() -> void:
 	var near := stations()
 	_station_label.text = station_line(near)
 	var entries := book_entries(_craft.crafter, _inventory, near)
+	for id: String in book_rows:
+		(book_rows[id] as Button).visible = _craft.crafter.in_season(id)
 	for i in entries.size():
 		var e: Dictionary = entries[i]
 		var row: Button = book_rows[e.id]

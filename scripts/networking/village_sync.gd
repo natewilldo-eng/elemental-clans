@@ -33,6 +33,8 @@ var is_host := true
 var building: BuildingController
 var npcs: NpcSync
 var signs: SignSync
+## HOST, optional (S6-10): Callable(rng) -> String: what people say of the season, or "".
+var season_line: Callable
 ## HOST. Callable(peer) -> Node3D: that player's body, or null.
 var player_for: Callable
 ## HOST. Callable(peer) -> String: that player's ID, and their name.
@@ -249,6 +251,9 @@ func line_for(peer: int, key: String, situation: String) -> String:
 	var pid: String = id_for.call(peer) if id_for.is_valid() else ""
 	if greeting:
 		return _filled(_one_of(d.friend), id, _name(peer)) if _town(id).helpers.has(pid) and rng.randf() < 0.6 else ""
+	var of_season: String = season_line.call(rng) if season_line.is_valid() else ""
+	if of_season != "":
+		return of_season
 	var told := heard(id)
 	if not told.is_empty() and rng.randf() < 0.4:
 		return _one_of(d.news[told[rng.randi_range(0, mini(told.size(), 4) - 1)].kind].lines)

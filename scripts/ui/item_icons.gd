@@ -35,6 +35,8 @@ static func icon_for(item: String, registry: ItemRegistry) -> Texture2D:
 static func image_for(item: String, registry: ItemRegistry) -> Image:
 	var block := registry.block_id(item)
 	if block > 0:
+		if FestiveShapes.has(block):
+			return _festive(block)
 		var tiles := BlockLibrary.tiles_for(block)
 		if block in BlockLibrary.PLANTS:
 			return flat_tile(tiles[VoxelBlockyModel.SIDE_NEGATIVE_Z])
@@ -49,6 +51,8 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _stick()
 		"charcoal":
 			return _charcoal()
+		"baubles":
+			return _baubles()
 		"wood_pickaxe", "wood_axe", "wood_shovel", "stone_pickaxe", "stone_axe", "stone_shovel":
 			return _dig_tool(registry.dig_kind(item), item.begins_with("stone"))
 		"catnip":
@@ -113,6 +117,58 @@ static func boxes_picture(parts: Array[AABB], tiles: Array[int]) -> Image:
 		_face(img, _crop(top, o.x, o.z, s.x, s.z), at.call(o + Vector3(0, s.y, 0)), a * s.x, b * s.z, TOP_SHADE)
 		_face(img, _crop(left, o.x, 1.0 - o.y - s.y, s.x, s.y), at.call(o + Vector3(0, s.y, s.z)), a * s.x, -up * s.y, LEFT_SHADE)
 		_face(img, _crop(right, o.z, 1.0 - o.y - s.y, s.z, s.y), at.call(o + s), -b * s.z, -up * s.y, RIGHT_SHADE)
+	return img
+
+
+## S6-10: a Christmas block, or its boxes, in their own colours, fitted to the picture.
+static func _festive(block: int) -> Image:
+	if block == FestiveShapes.STAR:
+		var star := _blank()
+		var points := PackedVector2Array()
+		for i in 10:
+			points.append(Vector2(24, 25) + Vector2.UP.rotated(TAU * i / 10.0) * (20.0 if i % 2 == 0 else 8.5))
+		for i in range(0, 10, 2):  # (each point with the middle: _poly wants simple shapes)
+			_poly(star, PackedVector2Array([points[i], points[(i + 1) % 10], Vector2(24, 25), points[(i + 9) % 10]]), FestiveShapes.GOLD)
+		return star
+	var shown := FestiveShapes.TREE + 7 if FestiveShapes.is_tree(block) else (block + 3 if FestiveShapes.hangs(block) else block)
+	if FestiveShapes.hangs(block):  # flat, from the front
+		var flat := _blank()
+		for p: Array in FestiveShapes.parts(shown):
+			var b: AABB = p[0]
+			var from := Vector2i(3 + roundi(b.position.x * 42.0), 3 + roundi((1.0 - b.end.y) * 42.0))
+			var size := Vector2i(maxi(roundi(b.size.x * 42.0), 1), maxi(roundi(b.size.y * 42.0), 1))
+			flat.fill_rect(Rect2i(from, size), p[1])
+		return flat
+	var img := _blank()
+	var k := 0.42 if FestiveShapes.is_tree(block) else (0.62 if block == FestiveShapes.SNOWMAN else 1.0)
+	var a := Vector2(20, 11) * k
+	var b := Vector2(-20, 11) * k
+	var up := Vector2(0, -22) * k
+	var floor_at := Vector2(SIZE / 2.0, SIZE - 11.0 * k - 5.0)
+	var order := FestiveShapes.parts(shown)
+	order.sort_custom(func(p: Array, q: Array) -> bool:
+		var pc: Vector3 = (p[0] as AABB).get_center()
+		var qc: Vector3 = (q[0] as AABB).get_center()
+		return pc.x + pc.z + pc.y * 1.5 < qc.x + qc.z + qc.y * 1.5)
+	for p: Array in order:
+		var tile := Image.create(BlockTextures.TILE, BlockTextures.TILE, false, Image.FORMAT_RGBA8)
+		tile.fill(p[1])
+		var s: Vector3 = (p[0] as AABB).size
+		var o: Vector3 = (p[0] as AABB).position
+		var at := func(q: Vector3) -> Vector2: return floor_at + a * (q.x - 0.5) + b * (q.z - 0.5) + up * q.y
+		_face(img, tile, at.call(o + Vector3(0, s.y, 0)), a * s.x, b * s.z, TOP_SHADE)
+		_face(img, tile, at.call(o + Vector3(0, s.y, s.z)), a * s.x, -up * s.y, LEFT_SHADE)
+		_face(img, tile, at.call(o + s), -b * s.z, -up * s.y, RIGHT_SHADE)
+	return img
+
+
+static func _baubles() -> Image:
+	var img := _blank()
+	for ball: Array in [[Vector2(15, 29), FestiveShapes.RED], [Vector2(33, 31), FestiveShapes.BLUE], [Vector2(24, 18), FestiveShapes.GOLD]]:
+		_disc(img, ball[0], 9.0, (ball[1] as Color).darkened(0.25))
+		_disc(img, ball[0], 7.8, ball[1])
+		_disc(img, ball[0] + Vector2(-2.5, -2.5), 2.0, (ball[1] as Color).lightened(0.6))
+		_disc(img, ball[0] + Vector2(0, -9.5), 1.8, Color(0.75, 0.72, 0.6))
 	return img
 
 

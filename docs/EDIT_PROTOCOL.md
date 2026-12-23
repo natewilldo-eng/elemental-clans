@@ -94,6 +94,8 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | H -> C | `lamps_now` | peers | CharmSync (S5-33, protocol 46): who carries a Lamp Charm. Sent when it changes and on joining. |
 | H -> C | `folk_here` | keys, came | Homecoming (S5-32, protocol 45): every mended place ("lighthouse/lamp", "bridge_ruin/deck") somebody has come back to; `came`: the one just now, or "". Sent on joining and at each arrival. Who they are and where they stand follow from the seed and the clock. |
 | H -> C | `storage_now`, `storage_shut` | cell, contents; why | What is in the chest, to everyone looking in it, at each change; it shut (too far, gone). |
+| C -> H | `req_christmas`, `req_trim`, `req_present_look`, `req_present_put`, `req_present_label`, `req_present_back` | (none); cell, item; cell; cell, slot; cell, name, words; cell | ChristmasSync (S6-10, protocol 54): is it the season; hang something on a tree; look in, fill, label or empty a present (the host checks reach, whose it is and both packs). |
+| H -> C | `christmas_now`, `present_now`, `christmas_told` | on, {cell: label}; cell, {items, to, words, names}; what, params | At each change and on asking; one's own present; a message. |
 | C -> H | `req_villages`, `req_give` | (none); resident key, favor number | VillageSync (S6-9, protocol 53): which favors are asked; hand over what one asks for (the host checks reach, the number and both packs). |
 | H -> C | `villages_now`, `give_refused` | {village id: [favor number, asked now]}; why | At each change. What the favor is follows from the seed. |
 | C -> H | `req_sit`, `req_rise`, `req_seats` | cell; (none); (none) | SeatSync (S6-8, protocol 52): sit on the chair there (the host checks reach and that it is free); get up; who sits? |

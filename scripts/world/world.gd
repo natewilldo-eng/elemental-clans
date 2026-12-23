@@ -53,6 +53,8 @@ var jeeps: JeepFleet
 var npc_sync: NpcSync
 var homecoming: Homecoming
 var villages: VillageSync
+var christmas: ChristmasSync
+var snow: SnowCover
 ## S5-33: what the memory stones' keepsakes do.
 ## S5-35: going to another player, or bringing them here.
 var travel: TravelSync
@@ -196,6 +198,11 @@ func _ready() -> void:
 	villages.allow = storage.allow
 	villages.signs = signs
 	add_child(villages)
+	christmas = ChristmasSync.new()
+	christmas.name = "ChristmasSync"  # same path on every peer: its RPCs depend on it
+	christmas.player_for = edit_sync.player_for
+	christmas.allow = storage.allow
+	add_child(christmas)
 	charms = CharmSync.new()
 	charms.name = "CharmSync"
 	add_child(charms)
@@ -478,6 +485,14 @@ func _start(p_seed: int) -> void:
 
 	booklet.setup(1 if edit_sync.is_host else 0)
 	enchant.setup(building, booklet, world_seed, 1 if edit_sync.is_host else 0)
+	christmas.id_for = booklet._id_of
+	christmas.name_for = pet_sync._player_name
+	christmas.pack_of = func(id: String) -> Inventory:
+		return building.inventories.get(BuildingController.LOCAL_PLAYER_ID) if booklet._id_of(BuildingController.LOCAL_PLAYER_ID) == id else edit_sync.guest_inventories.get(id)
+	christmas.villages = villages
+	villages.season_line = christmas.line_for
+	christmas.changed.connect(_on_christmas)
+	christmas.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("christmas") if not save.is_empty() else null)
 	if edit_sync.is_host:
 		if not save.is_empty():
 			booklet.load_saved(save.envelope.get("booklets"))
@@ -501,6 +516,7 @@ func _start(p_seed: int) -> void:
 	console.name = "DebugConsole"
 	console.add_command("fps", frames.report)
 	console.add_command("time", _debug_time)
+	console.add_command("christmas", _debug_christmas)
 	console.add_command("tower", _debug_tower)
 	console.add_command("grove", _debug_grove)
 	console.add_command("landmarks", _debug_landmarks)
@@ -571,6 +587,7 @@ func _start(p_seed: int) -> void:
 		saver.storage = storage.to_save
 		saver.signs = signs.to_save
 		saver.villages = villages.to_save
+		saver.christmas = christmas.to_save
 		saver.booklets = booklet.to_save
 		saver.saplings = grower.to_save
 		add_child(saver)
@@ -592,7 +609,7 @@ func _start(p_seed: int) -> void:
 func _setup_keeping() -> void:
 	get_viewport().disable_3d = true
 	Engine.max_fps = KEEPING_FPS
-	for n: Node in [wildlife, weather, light_shafts, place_sounds, music, mist_banks, shadow_view, biome_tints, get_node_or_null("WindSound")]:
+	for n: Node in [wildlife, weather, light_shafts, place_sounds, music, mist_banks, shadow_view, biome_tints, snow, get_node_or_null("WindSound")]:
 		if n != null:
 			n.process_mode = Node.PROCESS_MODE_DISABLED
 	var rules := BreakTime.load_saved()
@@ -716,6 +733,7 @@ func _setup_mist() -> void:
 	weather.block_at = building.block_at
 	weather.ignore = func() -> Array:
 		return _player_bodies().values().filter(func(b: Variant) -> bool: return b is CollisionObject3D).map(func(b: CollisionObject3D) -> RID: return b.get_rid())
+	weather.christmas = christmas.on
 	add_child(weather)
 	# S5-10: shafts of light in the woods, and what each place sounds like.
 	light_shafts = LightShafts.new()
@@ -822,6 +840,16 @@ func _start_terrain() -> void:
 	biome_tints.name = "BiomeTintMap"
 	biome_tints.setup(world_seed, BlockLibrary.last_materials, func() -> Camera3D: return get_viewport().get_camera_3d())
 	add_child(biome_tints)
+	snow = SnowCover.new()  # S6-10
+	snow.name = "SnowCover"
+	snow.camera = func() -> Camera3D: return get_viewport().get_camera_3d()
+	snow.block_at = building.block_at
+	snow.ignore = func() -> Array:
+		return _player_bodies().values().filter(func(b: Variant) -> bool: return b is CollisionObject3D).map(func(b: CollisionObject3D) -> RID: return b.get_rid())
+	snow.setup(BlockLibrary.last_materials)
+	snow.on = christmas.on
+	building.block_changed.connect(func(cell: Vector3i, _old: int, _new: int) -> void: snow.changed(cell))
+	add_child(snow)
 	mesher.occlusion_enabled = true  # soft dark corners where blocks meet (vertex colour)
 	mesher.occlusion_darkness = 0.7
 	terrain.mesher = mesher
@@ -955,6 +983,19 @@ func _setup_local_player() -> void:
 			sign_panel.write_on(cell)
 		else:
 			chairs.request_sit(cell))
+	var present_panel := PresentPanel.new()
+	present_panel.name = "PresentPanel"
+	present_panel.setup(christmas, registry, my_inventory, func() -> int: return interactor.selected)
+	add_child(present_panel)
+	var festive := func(cell: Vector3i) -> void:
+		if FestiveShapes.is_present(building.block_at(cell)):
+			christmas.request_look(cell)
+		else:
+			christmas.request_trim(cell, interactor.selected_item())
+	interactor.festive_used.connect(festive)
+	prompt.festive_chosen.connect(festive)
+	christmas.told.connect(func(text: String) -> void: prompt.show_message(text))
+	christmas.changed.connect(func(on: bool) -> void: prompt.show_message(Strings.t("christmas.begun" if on else "christmas.over")))
 	signs.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(SignSync.ERRORS[why])))
 	prompt.nothing_in_view.connect(func() -> void: screen.set_open(true))  # E opens the inventory (S3-12)
 	add_child(prompt)
@@ -1103,7 +1144,11 @@ func _setup_local_player() -> void:
 			prompt.show_message(Strings.t(StorageSync.ERRORS[why])))
 	building.edit_rejected.connect(func(why: String) -> void:
 		if why == "chest_full":
-			prompt.show_message(Strings.t("storage.full")))
+			prompt.show_message(Strings.t("storage.full"))
+		elif why == "present_full":
+			prompt.show_message(Strings.t("christmas.present_full"))
+		elif why == "out_of_season":
+			prompt.show_message(Strings.t("christmas.out_of_season")))
 	puzzles.solved.connect(func(_key: String) -> void: prompt.show_message(Strings.t("puzzle.solved")))
 	puzzles.refused.connect(func(why: String) -> void:
 		if why == "solved":
@@ -1273,6 +1318,25 @@ func _debug_drop_next(args: PackedStringArray) -> String:
 
 
 ## /time shows the time of day; /time HOUR (host only, 0-24, e.g. 18.5) sets it for everyone.
+## S6-10: the season has begun or ended (or is known now): the snow, and what can be made.
+func _on_christmas(on: bool) -> void:
+	craft_sync.crafter.season = Christmas.NAME if on else ""
+	if snow != null:
+		snow.on = on
+	if weather != null:
+		weather.christmas = on
+
+
+## S6-10. Host: /christmas on makes it Christmas now, /christmas auto goes by the calendar again.
+func _debug_christmas(args: PackedStringArray) -> String:
+	if args.size() > 0:
+		if not edit_sync.is_host:
+			return Strings.t("debug.host_only")
+		christmas.forced = args[0] == "on"
+		christmas.tick()
+	return Strings.t("debug.christmas", {"on": christmas.on})
+
+
 ## S5-10: /weather tells you today's weather and the next rain. Host: /weather rain, fog, clear or auto.
 func _debug_weather(args: PackedStringArray) -> String:
 	if args.size() > 0:

@@ -161,7 +161,7 @@ func refresh() -> void:
 			_entries("mends", func(k: String) -> String: return _named("booklet.mend.", k))
 		"made":
 			var all := makeable(_crafter)
-			var made: Array = mine.sets.made
+			var made: Array = (mine.sets.made as Array).filter(func(item: String) -> bool: return item in all)
 			_intro.text = Strings.t("booklet.made", {"count": made.size(), "total": all.size(),
 				"placed": Booklet.amount(mine, "placed"), "dug": Booklet.amount(mine, "dug")})
 			for item in all:
@@ -188,12 +188,12 @@ func _entries(fact: String, name_of: Callable, others: bool = false) -> void:
 		_grid.add_child(_card(title.left(1).to_upper() + title.substr(1), Strings.t("booklet.is_mended") if have and fact == "mends" else _named("booklet.hint.", kind), have))
 
 
-## Every item that can be crafted, once each, in the order of the recipes.
+## Every item that can be crafted at any time of the year, once each, in the order of the recipes.
 static func makeable(crafter: Crafter) -> Array[String]:
 	var out: Array[String] = []
 	for id: String in crafter.recipe_ids():
 		for item: String in crafter.recipes[id].outputs:
-			if not out.has(item):
+			if crafter.recipes[id].season == "" and not out.has(item):
 				out.append(item)
 	return out
 
