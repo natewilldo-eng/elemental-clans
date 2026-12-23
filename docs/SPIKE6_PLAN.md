@@ -10,6 +10,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-3 | Enchantments for tools, bought with levels | Built |
 | S6-4 | Scavenger trails (the first part of S5-17) | Built |
 | S6-5 | Caring for pets, and closer pets | Proposed next |
+| S6-6 | More characters: a man, beards, a hoodie, a fluffy coat, two prizes to wear | Built |
 
 Later: an overgrown maze and more puzzles (the rest of S5-17), and the lists at the end of docs/SPIKE4_PLAN.md and docs/SPIKE5_PLAN.md.
 
@@ -70,3 +71,10 @@ rule on pets in AGENTS.md); time away from the game never counts against a pet; 
 
 **After that, from the same look at the game:** a gentle first hour and one menu for all the panels; villages that answer to
 what players mend; furniture, signs and a use for skystone; fairer starting levels; more room in the pack; and `world.gd` split up.
+
+### S6-6: More characters (2026-12-23)
+
+- "Boy, girl or man" (a man is broader), five beards, a hoodie over a snowman shirt, a fluffy coat, a light grey for tops.
+- Two ready-made characters in "Your character", one button each; everything can be changed from there (`PlayerLook.READY`).
+- To win by finishing tasks: a bunny hat and sunglasses (`data/accessories.json`).
+- A look is now ten numbers (protocol 50); looks saved before keep what was chosen, without a beard.

@@ -41,7 +41,8 @@ static var _mat: StandardMaterial3D
 
 
 ## Builds the figure from `p_look`: the colours {skin, hair, tunic, trousers, boots} and, if it has them, eyes and
-## cloak; and what it is like (each may be left out): figure ("boy", "girl"), style (of the hair), outfit, beard (bool).
+## cloak; and what it is like (each may be left out): figure ("boy", "girl", "man": broader), style (of the hair),
+## outfit, beard (one of PlayerLook.CHOICES, or true for a plain one).
 ## `wear`: the accessories it has on (S5-19: ids, see Accessories).
 func build(p_look: Dictionary, wear: Array[String] = []) -> void:
 	for c in get_children():
@@ -65,7 +66,7 @@ func build(p_look: Dictionary, wear: Array[String] = []) -> void:
 		add_child(_skirt)
 	for side: float in [-1.0, 1.0]:
 		var shoulder := Node3D.new()
-		shoulder.position = Vector3(side * (0.27 if girl else 0.3), 1.36, 0)
+		shoulder.position = Vector3(side * (0.27 if girl else 0.335 if look.get("figure") == "man" else 0.3), 1.36, 0)
 		add_child(shoulder)
 		shoulder.add_child(_part(_arm(look, girl, outfit, side)))
 		_arms.append(shoulder)
@@ -137,7 +138,7 @@ static func _leg(l: Dictionary, girl: bool) -> Array:
 static func _torso(l: Dictionary, girl: bool, outfit: String) -> Array:
 	var top: Color = l.tunic
 	var low: Color = l.trousers
-	var w := 0.41 if girl else 0.46
+	var w := 0.41 if girl else 0.53 if l.get("figure") == "man" else 0.46
 	var out := [
 		_soft(Vector3(w, 0.36, 0.26), Vector3(0, 1.22, 0), top),
 		_soft(Vector3(w * (0.95 if girl else 0.985), 0.26, 0.252), Vector3(0, 0.98, 0), top),
@@ -164,6 +165,29 @@ static func _torso(l: Dictionary, girl: bool, outfit: String) -> Array:
 				out.append(_soft(Vector3(0.06, 0.24, 0.016), Vector3(side * 0.09, 1.27, -0.133), top.darkened(0.25), Vector3(0, 0, side * -0.22)))
 				out.append(_soft(Vector3(0.1, 0.075, 0.014), Vector3(side * w * 0.32, 1.02, -0.13), top.darkened(0.14)))
 			out.append(_soft(Vector3(w + 0.02, 0.1, 0.275), Vector3(0, 0.83, 0), top.darkened(0.1)))
+		"hoodie":  # open over a shirt with a snowman on it
+			belt = false
+			var shirt := Color(0.12, 0.4, 0.27)
+			out.append(_soft(Vector3(w * 0.56, 0.56, 0.012), Vector3(0, 1.1, -0.131), shirt))
+			out.append(_soft(Vector3(0.16, 0.04, 0.04), Vector3(0, 1.39, -0.105), shirt.lightened(0.12)))
+			for ball: Array in [[0.12, 1.06], [0.085, 1.15]]:
+				out.append(_soft(Vector3(ball[0], ball[0] * 0.85, 0.012), Vector3(0, ball[1], -0.138), Color(0.97, 0.98, 1.0)))
+			out.append(_soft(Vector3(0.1, 0.02, 0.014), Vector3(0, 1.112, -0.143), Color(0.82, 0.2, 0.2)))  # scarf
+			out.append(_soft(Vector3(0.08, 0.035, 0.014), Vector3(0, 1.2, -0.14), Color(0.82, 0.2, 0.2)))  # hat
+			out.append(_soft(Vector3(0.022, 0.022, 0.014), Vector3(0.04, 1.225, -0.14), Color.WHITE))
+			out.append(_soft(Vector3(0.035, 0.014, 0.012), Vector3(0.012, 1.145, -0.147), Color(0.95, 0.55, 0.15)))  # nose
+			for side: float in [-1.0, 1.0]:
+				out.append(_soft(Vector3(0.012, 0.012, 0.01), Vector3(side * 0.02, 1.165, -0.145), DARK))
+				out.append(_soft(Vector3(0.03, 0.58, 0.016), Vector3(side * w * 0.29, 1.1, -0.135), top.darkened(0.22)))  # zip
+				out.append(_soft(Vector3(0.018, 0.16, 0.014), Vector3(side * w * 0.2, 1.3, -0.142), CREAM))  # cord
+			out.append(_soft(Vector3(w + 0.015, 0.07, 0.272), Vector3(0, 0.83, 0.004), top.darkened(0.12)))
+			out.append(_soft(Vector3(0.36, 0.16, 0.13), Vector3(0, 1.37, 0.16), top.darkened(0.08)))  # the hood, down
+		"fluffy":  # a soft, thick coat
+			belt = false
+			for i in 4:
+				out.append(_soft(Vector3(w + (0.07 if i % 2 == 0 else 0.055), 0.155, 0.33), Vector3(0, 1.31 - i * 0.14, 0), top if i % 2 == 0 else top.darkened(0.05), Vector3.ZERO, 0.035))
+			out.append(_soft(Vector3(0.36, 0.11, 0.31), Vector3(0, 1.405, 0.01), top.lightened(0.25), Vector3.ZERO, 0.035))
+			out.append(_soft(Vector3(0.035, 0.54, 0.014), Vector3(0, 1.09, -0.166), top.darkened(0.2)))
 		"dress":
 			belt = false
 			out.append(_soft(Vector3(w + 0.01, 0.07, 0.27), Vector3(0, 0.93, 0), top.lightened(0.3)))  # sash
@@ -203,6 +227,9 @@ static func _arm(l: Dictionary, girl: bool, outfit: String, side: float) -> Arra
 	if outfit == "dress":  # short sleeves
 		out.append(_soft(Vector3(w + 0.035, 0.03, 0.18), Vector3(0, -0.145, 0), top.lightened(0.22)))
 		out.append(_soft(Vector3(w * 0.9, 0.42, 0.125), Vector3(0, -0.34, 0), skin))
+	elif outfit == "fluffy":
+		for i in 4:
+			out.append(_soft(Vector3(w + (0.06 if i % 2 == 0 else 0.045), 0.145, 0.195), Vector3(0, -0.08 - i * 0.13, 0), top if i % 2 == 0 else top.darkened(0.05), Vector3.ZERO, 0.03))
 	else:
 		out.append(_soft(Vector3(w, 0.4, 0.15), Vector3(0, -0.32, 0), top))
 		out.append(_soft(Vector3(w + 0.015, 0.05, 0.165), Vector3(0, -0.52, 0), top.lightened(0.22) if outfit != "jacket" else top.darkened(0.2)))
@@ -225,11 +252,42 @@ static func _face(l: Dictionary, girl: bool) -> Array:
 	var lips := skin.lerp(Color(0.72, 0.2, 0.22), 0.5 if girl else 0.38)
 	for side: float in [-1.0, 1.0]:
 		out.append(_soft(Vector3(0.026, 0.022, 0.012), Vector3(side * (0.058 if girl else 0.068), -0.094, -0.168), lips, Vector3(0, 0, side * 0.7)))
-	if l.get("beard", false):
+	var beard: Variant = l.get("beard", false)
+	if beard is String:
+		out.append_array(_beard(beard, hair, skin))
+	elif beard:
 		out.append(_soft(Vector3(0.33, 0.12, 0.08), Vector3(0, -0.175, -0.15), hair))
 		out.append(_soft(Vector3(0.15, 0.026, 0.02), Vector3(0, -0.08, -0.176), hair))
 		for side: float in [-1.0, 1.0]:
 			out.append(_soft(Vector3(0.04, 0.24, 0.14), Vector3(side * 0.175, -0.07, -0.09), hair))
+	return out
+
+
+## A beard of one of the kinds in PlayerLook.CHOICES.
+static func _beard(kind: String, hair: Color, skin: Color) -> Array:
+	var out := []
+	if kind == "none":
+		return out
+	var grey := kind == "greying"
+	var lip := hair.lerp(Color(0.62, 0.6, 0.57), 0.3) if grey else hair
+	var chin := hair.lerp(Color(0.8, 0.79, 0.76), 0.82) if grey else hair
+	var cheeks := hair.lerp(Color(0.62, 0.6, 0.57), 0.45) if grey else hair
+	if kind == "short":  # a few days of it
+		lip = skin.lerp(hair, 0.5)
+		chin = lip
+		cheeks = lip
+	var deep := 0.02 if kind == "short" else 0.05
+	for side: float in [-1.0, 1.0]:
+		out.append(_soft(Vector3(0.085, 0.032, deep * 0.6 + 0.012), Vector3(side * 0.04, -0.078, -0.172), lip, Vector3(0, 0, side * -0.18)))
+	if kind == "moustache":
+		return out
+	out.append(_soft(Vector3(0.3, 0.075, deep + 0.03), Vector3(0, -0.155, -0.165), chin))
+	for side: float in [-1.0, 1.0]:
+		out.append(_soft(Vector3(0.05, 0.1, deep + 0.02), Vector3(side * 0.115, -0.12, -0.162), cheeks if grey else chin))
+		out.append(_soft(Vector3(0.024 + deep * 0.4, 0.24, 0.17), Vector3(side * 0.178, -0.075, -0.085), cheeks))
+	if kind != "short":
+		out.append(_soft(Vector3(0.27, 0.09, 0.1), Vector3(0, -0.215, -0.14), chin))
+		out.append(_soft(Vector3(0.16, 0.05, 0.08), Vector3(0, -0.27, -0.14), chin.lightened(0.06)))
 	return out
 
 

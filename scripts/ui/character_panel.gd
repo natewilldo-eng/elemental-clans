@@ -10,7 +10,7 @@ var _figure := PersonFigure.new()
 var _swatches: Dictionary = {}  # part -> Array[Button] (colours)
 var _names: Dictionary = {}  # part -> Label (what is chosen)
 ## The two columns, top to bottom.
-const COLUMNS := [["figure", "style", "hair", "eyes", "skin"], ["outfit", "tunic", "trousers", "boots"]]
+const COLUMNS := [["figure", "style", "beard", "hair", "eyes", "skin"], ["outfit", "tunic", "trousers", "boots"]]
 
 
 func _ready() -> void:
@@ -36,11 +36,22 @@ func _ready() -> void:
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 12)
 	box.add_child(buttons)
+	for id: String in PlayerLook.READY:
+		var one := Button.new()
+		one.name = "Ready" + id.capitalize()
+		one.text = _named("ui.look.ready.", id)
+		one.pressed.connect(func() -> void:
+			look = PlayerLook.ready_made(id)
+			_changed())
+		buttons.add_child(one)
 	var surprise := Button.new()
 	surprise.name = "Surprise"
 	surprise.text = Strings.t("ui.look.surprise")
 	surprise.pressed.connect(func() -> void:
 		look = PlayerLook.for_id(str(randi()))
+		if randi() % 3 == 0:
+			look = PlayerLook.turned_into(look, PlayerLook.CHOICES.figure.find("man"))
+			look[PlayerLook.PARTS.find("beard")] = randi() % PlayerLook.options("beard")
 		_changed())
 	buttons.add_child(surprise)
 	var done := Button.new()
@@ -107,6 +118,10 @@ func _show() -> void:
 			var plain := _swatch(PlayerLook.COLORS[part][k], k == look[i])
 			for state: String in ["normal", "hover", "pressed"]:
 				(_swatches[part][k] as Button).add_theme_stylebox_override(state, plain)
+
+
+static func _named(prefix: String, id: String) -> String:
+	return Strings.t(prefix + id)
 
 
 static func _swatch(color: Color, chosen: bool) -> StyleBoxFlat:

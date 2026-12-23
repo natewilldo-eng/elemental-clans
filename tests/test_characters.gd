@@ -11,10 +11,15 @@ func test_a_look_from_anywhere_is_always_a_real_one() -> void:
 	assert_eq(own, PlayerLook.for_id(ALICE), "the same every time")
 	for bad: Variant in [null, "x", 4, [], [1, 2], [0, 0, 0, 0, 0, 0, 0], {"skin": 1}]:
 		assert_eq(PlayerLook.clean(bad, ALICE), own, str(bad))
-	assert_eq(PlayerLook.clean([1, 2, 3, 4, 5, 1, 1, 7, 4], ALICE), [1, 2, 3, 4, 5, 1, 1, 7, 4] as Array[int])
+	assert_eq(PlayerLook.clean([1, 2, 3, 4, 5, 1, 1, 7, 4], ALICE), [1, 2, 3, 4, 5, 1, 1, 7, 4, 0] as Array[int], "saved before beards: none")
+	for id: String in PlayerLook.READY:
+		var ready := PlayerLook.ready_made(id)
+		assert_eq(PlayerLook.clean(ready, ALICE), ready, id)
+		assert_true(Strings.has("ui.look.ready." + id), id)
+	assert_eq(PlayerLook.colors(PlayerLook.turned_into(PlayerLook.ready_made("snowman"), 1)).beard, "none")
 	assert_eq(PlayerLook.clean([1, 2, 3, 4, 5], ALICE).slice(0, 5), [1, 2, 3, 4, 5] as Array[int], "one saved before S5-40 keeps its colours")
 	assert_eq(PlayerLook.clean([1, 2, 3, 4, 5], ALICE).slice(5), own.slice(5))
-	assert_eq(PlayerLook.clean([1, -1, 9999, "2", 2.5, 99, 2, -1, null], ALICE), ([1] as Array[int]) + own.slice(1), "each odd part falls back")
+	assert_eq(PlayerLook.clean([1, -1, 9999, "2", 2.5, 99, 3, -1, null], ALICE), ([1] as Array[int]) + own.slice(1), "each odd part falls back")
 	for id: String in ["a1", "b2", "c3", "d4"]:
 		assert_eq(PlayerLook.colors(PlayerLook.for_id(id)).size(), PlayerLook.PARTS.size())
 		var one := PlayerLook.colors(PlayerLook.for_id(id))
@@ -132,7 +137,11 @@ func test_every_choice_makes_a_whole_person() -> void:
 					assert_true(box.position.y >= -0.01 and box.end.y <= 2.02 and absf(box.position.x) < 0.45 and absf(box.position.z) < 0.45, "%s %s %s" % [figure, style, outfit])
 				different[[figure, style, outfit, count]] = true
 				assert_eq([f._legs.size(), f._arms.size(), f._skirt != null], [2, 2, outfit == "dress"])
-	assert_eq(different.size(), 90)
+	assert_eq(different.size(), 3 * 9 * 7)
+	var beards := {}
+	for beard: String in PlayerLook.CHOICES.beard:
+		beards[PersonFigure._beard(beard, Color(0.2, 0.1, 0.1), Color.WHITE)] = true
+	assert_eq(beards.size(), 5, "each its own")
 	var bun := PlayerLook.colors(PlayerLook.for_id(ALICE))
 	bun.merge({"figure": "girl", "style": "bun", "outfit": "dress"}, true)
 	f.build(bun)

@@ -86,7 +86,7 @@ static func people(world_seed: int, p: Dictionary) -> Array[Dictionary]:
 ## "men" in people.json; either for the rest), eyes, a hair style, an outfit and now and then a beard. `k`: as in _pick.
 static func with_figure(look: Dictionary, given: String, world_seed: int, c: Vector2i, k: int) -> Dictionary:
 	var out := look.duplicate()
-	var either: String = _pick(PlayerLook.CHOICES.figure, world_seed, c, k)
+	var either: String = _pick(["boy", "girl"], world_seed, c, k)
 	out["figure"] = "girl" if given in data().women else ("boy" if given in data().men else either)
 	var suits: Dictionary = PlayerLook.SUITS[out.figure]
 	out["style"] = PlayerLook.CHOICES.style[_pick(suits.style, world_seed, c, k + 1)]
