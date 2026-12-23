@@ -10,21 +10,31 @@ extends RefCounted
 ## S6-2: a tool wears with use. A worn-out one is never lost: it stays where it is, helps no more than a bare hand,
 ## and is as good as new once mended (CraftSync.handle_mend).
 
+## S6-13: a pack was put on or taken off.
+signal bag_changed()
+
 signal changed()
 
-const FORMAT_VERSION := 2
+## 3: a pack that is worn ("bag"), and the slots it adds after the usual ones (S6-13).
+const FORMAT_VERSION := 3
 const SLOT_COUNT := 36
+## The most slots a worn pack adds (ItemRegistry.room).
+const MAX_ROOM := 18
 const HOTBAR_SIZE := 9
 
 var registry: ItemRegistry
 ## Each: {} (empty) or {"item": String, "count": int}, and for a tool that has been used (S6-2) "wear": int, how many of its
 ## uses are gone, and "ench": {id: rank}, its enchantments (S6-3).
 var _slots: Array = []
+## S6-13: the pack that is worn ("" for none). It is not in a slot; its room is at the end of _slots.
+var bag := ""
+var _base := SLOT_COUNT
 
 
 func _init(p_registry: ItemRegistry, slot_count: int = SLOT_COUNT) -> void:
 	registry = p_registry
-	for i in range(maxi(slot_count, 1)):
+	_base = maxi(slot_count, 1)
+	for i in range(_base):
 		_slots.append({})
 
 
@@ -37,6 +47,43 @@ func slot(i: int) -> Dictionary:
 	if i < 0 or i >= _slots.size():
 		return {}
 	return (_slots[i] as Dictionary).duplicate()
+
+
+## Puts on the pack in slot `i`; one that was worn goes to where it was. False (and nothing changes) if that is no pack,
+## or what is carried would not fit.
+func put_on(i: int) -> bool:
+	return registry.room(str(slot(i).get("item", ""))) > 0 and _change_bag(slot(i).item, i)
+
+
+## Takes the worn pack off, into an empty slot; what was in its room moves up. False (and nothing changes) if it does not fit.
+func take_off() -> bool:
+	return bag != "" and _change_bag("", -1)
+
+
+func _change_bag(new_bag: String, from: int) -> bool:
+	var all := _slots.duplicate()
+	if from >= 0:
+		all[from] = {}
+	var size := _base + registry.room(new_bag)
+	var over: Array = all.slice(size).filter(func(s: Dictionary) -> bool: return not s.is_empty())
+	all.resize(size)
+	for k in range(_slots.size(), size):
+		all[k] = {}
+	if bag != "":
+		if from >= 0 and from < size:
+			all[from] = {"item": bag, "count": 1}
+		else:
+			over.push_front({"item": bag, "count": 1})
+	for s: Dictionary in over:
+		var free := all.find({})
+		if free < 0:
+			return false
+		all[free] = s
+	_slots = all
+	bag = new_bag
+	changed.emit()
+	bag_changed.emit()
+	return true
 
 
 ## How many uses the tool in slot `i` has left (0: worn out), or -1 if what is there does not wear.
@@ -261,11 +308,18 @@ func to_dict() -> Dictionary:
 	var slots: Array = []
 	for s in _slots:
 		slots.append((s as Dictionary).duplicate(true))
-	return {"format_version": FORMAT_VERSION, "slots": slots}
+	var out := {"format_version": FORMAT_VERSION, "slots": slots}
+	if bag != "":
+		out["bag"] = bag
+	return out
 
 
 static func from_dict(d: Dictionary, p_registry: ItemRegistry, slot_count: int = SLOT_COUNT) -> Inventory:
 	var inv := Inventory.new(p_registry, slot_count)
+	if p_registry.room(str(d.get("bag", ""))) > 0:
+		inv.bag = str(d.bag)
+		for k in p_registry.room(inv.bag):
+			inv._slots.append({})
 	if d.get("slots") is Array:
 		var slots: Array = d["slots"]
 		for i in range(mini(slots.size(), inv._slots.size())):
@@ -288,8 +342,10 @@ static func from_dict(d: Dictionary, p_registry: ItemRegistry, slot_count: int =
 ## Replaces every slot with `other`'s (e.g. a client applying the host's copy) and emits changed.
 func replace_with(other: Inventory) -> void:
 	_slots = other.to_dict()["slots"]
+	bag = other.bag
+	_base = other._base
 	changed.emit()
 
 
 func duplicate_inventory() -> Inventory:
-	return Inventory.from_dict(to_dict(), registry, _slots.size())
+	return Inventory.from_dict(to_dict(), registry, _base)

@@ -11,7 +11,7 @@ extends Node
 ##   H -> C   storage_now(cell, contents)        what is in it: on opening, and at each change while looking
 ##   H -> C   storage_shut(why)                  it cannot be looked in (any more): ERRORS
 ##
-## Slots are numbered through: 0..35 the player's pack, then the chest's own from CHEST_FROM.
+## Slots are numbered through: 0..53 the player's pack (from 36 on only with a pack on their back, S6-13), then the chest's own from CHEST_FROM.
 ## A chest with something in it cannot be broken (BuildingController.keep_block), so nothing in one is ever lost.
 
 ## On this peer: the chest it looks in has `contents` now.
@@ -20,7 +20,7 @@ signal contents_changed
 signal shut(why: String)
 
 const SLOTS := 27
-const CHEST_FROM := Inventory.SLOT_COUNT
+const CHEST_FROM := Inventory.SLOT_COUNT + Inventory.MAX_ROOM
 ## From the eyes to the middle of the chest.
 const REACH := 6.5
 const MAX_CHESTS := 4096

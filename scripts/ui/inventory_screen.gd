@@ -37,6 +37,11 @@ const DIM := Color(1, 1, 1, 0.45)
 
 ## Emitted with (from, to) when the player moves a slot. The world sends it on to the host.
 signal move_requested(from: int, to: int)
+## S6-13: put on the pack in `slot`, or (-1) take off the one that is worn.
+signal bag_requested(slot: int)
+
+## The number of the slot on your back.
+const BACK := -2
 
 var _inventory: Inventory
 var _registry: ItemRegistry
@@ -44,6 +49,9 @@ var _craft: CraftSync
 var _body: Node3D
 var _root: Control
 var _slots: Array[SlotView] = []
+var back_slot: SlotView
+var _back_note: Label
+var _shown_bag := "?"
 ## The slot picked up by a click, or -1.
 var held := -1
 ## The recipe in the crafting area, or "".
@@ -127,6 +135,7 @@ func _ready() -> void:
 	column.add_theme_constant_override("separation", 8)
 	sides.add_child(column)
 	column.add_child(_title("ui.inventory.title"))
+	column.add_child(_make_back())
 	var backpack := GridContainer.new()
 	backpack.columns = COLUMNS
 	backpack.add_theme_constant_override("h_separation", 5)
@@ -144,12 +153,12 @@ func _ready() -> void:
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size = Vector2(COLUMNS * (SLOT_SIZE.x + 5), 0)
 	column.add_child(hint)
-	for i in _inventory.slot_count():
+	for i in Inventory.SLOT_COUNT + Inventory.MAX_ROOM:
 		var s := SlotView.new(i, true, SLOT_SIZE)
 		s.clicked.connect(click)
 		s.dropped.connect(func(from: int, to: int) -> void:
 			held = -1
-			move_requested.emit(from, to))
+			_move(from, to))
 		_slots.append(s)
 		(hotbar if i < Inventory.HOTBAR_SIZE else backpack).add_child(s)
 	_inventory.changed.connect(refresh)
@@ -166,6 +175,53 @@ func _ready() -> void:
 	open_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	open_hint.position += Vector2(16, -128)  # above the hotbar and the name of what is held
 	add_child(open_hint)
+
+
+## S6-13: what is on your back: a slot of its own, over the others.
+func _make_back() -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	back_slot = SlotView.new(BACK, true, SLOT_SIZE)
+	back_slot.clicked.connect(click)
+	back_slot.dropped.connect(func(from: int, to: int) -> void:
+		held = -1
+		_move(from, to))
+	row.add_child(back_slot)
+	_back_note = Label.new()
+	_back_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_back_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_back_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	row.add_child(_back_note)
+	return row
+
+
+## Asks for a move between two slots, one of which may be the back.
+func _move(from: int, to: int) -> void:
+	if from != BACK and to != BACK:
+		move_requested.emit(from, to)
+		return
+	if from == to:
+		return
+	var why := why_not_bag(_inventory, from if to == BACK else -1)
+	if why == "":
+		bag_requested.emit(from if to == BACK else -1)
+	_say_back(why)
+
+
+## Why the pack in `slot` cannot be put on (or, -1, the worn one taken off): "" or a key of data/strings.json.
+static func why_not_bag(inv: Inventory, slot: int) -> String:
+	if slot >= 0 and inv.registry.room(str(inv.slot(slot).get("item", ""))) == 0:
+		return "ui.inventory.back_not"
+	var tried := inv.duplicate_inventory()
+	return "" if (tried.take_off() if slot < 0 else tried.put_on(slot)) else "ui.inventory.back_full"
+
+
+## The words beside the slot on your back: what is wrong (`why`), or what it is for.
+func _say_back(why: String = "") -> void:
+	var worn := _inventory.bag != ""
+	_back_note.text = Strings.t("ui.inventory.back") + ": " + (Strings.t(why) if why != "" else
+		_registry.display_name(_inventory.bag) + ". " + Strings.t("ui.inventory.back_worn") if worn else Strings.t("ui.inventory.back_empty"))
+	_back_note.modulate = Color(1.0, 0.8, 0.5) if why != "" else Color(1, 1, 1, 0.75)
 
 
 ## The right side: the crafting area above the recipe book.
@@ -259,6 +315,7 @@ func set_open(open: bool) -> void:
 			if p != self and p.is_open():
 				p.set_open(false)
 	_root.visible = open
+	_shown_bag = "?"
 	held = -1
 	if _open_hint != null:
 		_open_hint.visible = not open  # the key hint is for the game view, not over this screen
@@ -282,7 +339,10 @@ func open_crafting() -> void:
 ## A click on slot `index`: picks it up, or puts the held slot there (a second click on the held
 ## slot puts it back down).
 func click(index: int) -> void:
-	if held < 0:
+	if held < 0 and index == BACK:
+		if _inventory.bag != "":
+			_move(BACK, 0)
+	elif held < 0:
 		if not _inventory.slot(index).is_empty():
 			held = index
 	elif held == index:
@@ -290,7 +350,7 @@ func click(index: int) -> void:
 	else:
 		var from := held
 		held = -1
-		move_requested.emit(from, index)
+		_move(from, index)
 	refresh()
 
 
@@ -326,7 +386,13 @@ func refresh() -> void:
 		return
 	if held >= 0 and _inventory.slot(held).is_empty():
 		held = -1  # it moved away meanwhile
+	back_slot.show_slot({"item": _inventory.bag, "count": 1} if _inventory.bag != "" else {}, _registry)
+	back_slot.set_mark("")
+	if _shown_bag != _inventory.bag:
+		_shown_bag = _inventory.bag
+		_say_back()
 	for i in _slots.size():
+		_slots[i].visible = i < _inventory.slot_count()
 		_slots[i].show_slot(_inventory.slot(i), _registry, str(i + 1) if i < Inventory.HOTBAR_SIZE else "")
 		_slots[i].set_mark("held" if i == held else "")
 	if _craft != null:

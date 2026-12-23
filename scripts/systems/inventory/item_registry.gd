@@ -37,6 +37,7 @@ static func from_dict(d: Dictionary) -> ItemRegistry:
 					"dig_speed": _dig_speed(def.get("dig")),
 					"uses": clampi(JsonUtil.int_or(def.get("uses"), 0), 0, 100000),
 					"mend": _mend(def.get("mend")),
+					"room": clampi(JsonUtil.int_or(def.get("room"), 0), 0, Inventory.MAX_ROOM),
 				}
 	return reg
 
@@ -80,6 +81,11 @@ func dig_speed(id: String) -> float:
 ## S6-2: how many blocks this tool breaks before it is worn out, or 0 if it does not wear.
 func uses(id: String) -> int:
 	return _items[id]["uses"] if _items.has(id) else 0
+
+
+## S6-13: how many slots this pack adds while it is worn, or 0 if it is no pack.
+func room(id: String) -> int:
+	return _items[id]["room"] if _items.has(id) else 0
 
 
 ## What mending this tool takes: {item: count}.

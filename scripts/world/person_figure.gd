@@ -80,7 +80,7 @@ func build(p_look: Dictionary, wear: Array[String] = []) -> void:
 	_eyes.position.y = 0.02
 	_head.add_child(_eyes)
 	for id in wear:
-		for b: Dictionary in Accessories.all().get(id, {}).get("boxes", []):
+		for b: Dictionary in Accessories.boxes_of(id):
 			var m := StandardMaterial3D.new()
 			m.albedo_color = b.color
 			(_head if b.on == "head" else self as Node3D).add_child(_box(b.size, m, b.at))

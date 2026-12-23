@@ -67,6 +67,8 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _fan()
 		"dawn_lens":
 			return _lens()
+		"travel_pack", "big_travel_pack":
+			return _backpack(item == "big_travel_pack")
 		"sprout_charm", "lamp_charm", "star_charm", "updraft_charm":
 			return _charm(item)
 	if PetCare.wear_slot(item) != "":
@@ -367,6 +369,29 @@ static func _fan() -> Image:
 		_line(img, hub, tip, 2.8, Color(0.5, 0.76, 0.42) if i % 2 == 0 else Color(0.42, 0.68, 0.36))
 	_line(img, hub, Vector2(24, 46), 2.0, Color(0.52, 0.36, 0.2))  # handle
 	_disc(img, hub, 2.6, Color(0.4, 0.27, 0.14))
+	return img
+
+
+static func _backpack(big: bool) -> Image:
+	var img := _blank()
+	var cloth := Color(0.33, 0.5, 0.6) if big else Color(0.74, 0.63, 0.38)
+	var strap := Color(0.42, 0.3, 0.18)
+	var top := 13.0 if big else 15.0
+	_line(img, Vector2(19, top), Vector2(24, top - 6), 1.6, strap)  # the loop to hang it by
+	_line(img, Vector2(29, top), Vector2(24, top - 6), 1.6, strap)
+	if big:
+		for x: float in [9.0, 39.0]:
+			_line(img, Vector2(x, 28), Vector2(x, 37), 3.5, cloth.darkened(0.2))
+		_line(img, Vector2(11, 11), Vector2(37, 11), 4.0, Color(0.8, 0.7, 0.45))  # a rolled blanket
+		_line(img, Vector2(17, 8), Vector2(17, 14), 1.2, strap)
+		_line(img, Vector2(31, 8), Vector2(31, 14), 1.2, strap)
+	_line(img, Vector2(18, top + 8), Vector2(18, 37), 6.0, cloth.darkened(0.1))
+	_line(img, Vector2(30, top + 8), Vector2(30, 37), 6.0, cloth.darkened(0.1))
+	_line(img, Vector2(24, top + 8), Vector2(24, 37), 6.0, cloth.darkened(0.1))
+	_line(img, Vector2(17, top + 6), Vector2(31, top + 6), 6.0, cloth.lightened(0.08))  # the flap
+	_line(img, Vector2(24, top + 9), Vector2(24, top + 15), 1.6, strap)
+	_disc(img, Vector2(24, top + 15), 2.2, Color(0.86, 0.72, 0.36))
+	_line(img, Vector2(19, 37), Vector2(29, 37), 3.4, cloth.lightened(0.12))  # a pocket
 	return img
 
 

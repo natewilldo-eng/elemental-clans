@@ -62,7 +62,8 @@ extends Node
 ## 51: caring for pets (S6-5: PetCareSync, blocks 137 and 138).
 ## 52: furniture (S6-8: blocks 139-164; SeatSync, SignSync).
 ## 54: Christmas (S6-10: ChristmasSync, blocks 173-202), and switching computers (S6-11: CharacterSync).
-const PROTOCOL_VERSION := 54
+## 55: packs to wear (S6-13: req_bag; inventory_sync has a "bag" and more slots; players_shown carries it; chests are numbered from 54).
+const PROTOCOL_VERSION := 55
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.
@@ -120,6 +121,8 @@ var accessories_path := "user://accessories.json"
 var people: Dictionary = {}
 var _lan: LanGames
 var _updates: UpdateServer
+## HOST, set by the world. Callable(peer) -> String: the pack that player wears (S6-13).
+var bag_of: Callable
 ## Our own player ID, sent in `hello` (GameSettings.local_player_id()).
 var player_id: String = ""
 ## Shown by the main menu the next time it opens, then cleared.
@@ -354,14 +357,14 @@ func tell_people() -> void:
 	var all := {}
 	for peer: int in players:
 		all[peer] = [str(players[peer].name), players[peer].get("look", []),
-			Array(accessories.worn(id_of(peer))) if accessories != null else []]
+			Array(accessories.worn(id_of(peer))) if accessories != null else [], str(bag_of.call(peer)) if bag_of.is_valid() else ""]
 	take_people(all)
 	for peer: int in players:
 		if peer != 1 and multiplayer.get_peers().has(peer):
 			players_shown.rpc_id(peer, all)
 
 
-## Takes `all` ({peer: [name, look, worn accessories]}) as who is in the game.
+## Takes `all` ({peer: [name, look, worn accessories, worn pack]}) as who is in the game.
 func take_people(all: Variant) -> void:
 	people = {}
 	if all is Dictionary:
@@ -369,7 +372,7 @@ func take_people(all: Variant) -> void:
 			var p: Variant = all[peer]
 			if peer is int and p is Array and (p as Array).size() >= 2 and p[0] is String:
 				people[peer] = {"name": clean_name(p[0]), "look": PlayerLook.clean(p[1], str(peer)),
-					"wear": Accessories.clean_worn(p[2] if (p as Array).size() > 2 else [])}
+					"wear": Accessories.with_pack(Accessories.clean_worn(p[2] if (p as Array).size() > 2 else []), p[3] if (p as Array).size() > 3 else "")}
 	people_changed.emit()
 
 

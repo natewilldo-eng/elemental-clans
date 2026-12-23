@@ -116,6 +116,8 @@
     "sprout_charm":  {"name": "Sprout Charm",  "max_stack": 64},
     "lamp_charm":    {"name": "Lamp Charm",    "max_stack": 64},
     "star_charm":    {"name": "Star Charm",    "max_stack": 64},
-    "updraft_charm": {"name": "Updraft Charm", "max_stack": 1, "tool": "updraft"}
+    "updraft_charm": {"name": "Updraft Charm", "max_stack": 1, "tool": "updraft"},
+    "travel_pack":   {"name": "Backpack",      "max_stack": 1, "room": 9},
+    "big_travel_pack": {"name": "Big Backpack",  "max_stack": 1, "room": 18}
   }
 }

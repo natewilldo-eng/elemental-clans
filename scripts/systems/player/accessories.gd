@@ -10,8 +10,11 @@ const SLOTS: Array[String] = ["head", "face", "neck", "back", "badge"]
 const BOX_NUMBERS := 9
 ## How a prize message names an accessory rather than an item: "wear:<id>".
 const PRIZE_PREFIX := "wear:"
+## How a pack is named among what somebody wears.
+const PACK_PREFIX := "pack:"
 
 static var _all: Dictionary = {}
+static var _packs: Dictionary = {}
 
 
 ## Every accessory: id -> {id, slot, boxes: [{on, size, at, color}]}, in the file's order.
@@ -21,12 +24,31 @@ static func all() -> Dictionary:
 	return _all
 
 
-## The usable accessories in `raw` (the file's content).
-static func read(raw: Variant) -> Dictionary:
+## S6-13: the packs that give room (items, not won), as they look on a back: item -> {id, slot, boxes}.
+static func packs() -> Dictionary:
+	if _packs.is_empty():
+		_packs = read(JsonUtil.read_file(PATH), "packs")
+	return _packs
+
+
+## The boxes of accessory or pack `id`.
+static func boxes_of(id: String) -> Array:
+	return (all().get(id, packs().get(id.trim_prefix(PACK_PREFIX) if id.begins_with(PACK_PREFIX) else "", {})) as Dictionary).get("boxes", [])
+
+
+## `worn` as others see it, with the pack `bag` on (unless something else that was won is on the back).
+static func with_pack(worn: Array[String], bag: Variant) -> Array[String]:
+	if bag is String and packs().has(bag) and not worn.any(func(id: String) -> bool: return all().get(id, {}).get("slot") == "back"):
+		worn.append(PACK_PREFIX + bag)
+	return worn
+
+
+## The usable accessories (or `list`: "packs") in `raw` (the file's content).
+static func read(raw: Variant, list: String = "accessories") -> Dictionary:
 	var out := {}
-	if not raw is Dictionary or not raw.get("accessories") is Array:
+	if not raw is Dictionary or not raw.get(list) is Array:
 		return out
-	for a: Variant in raw.accessories:
+	for a: Variant in raw[list]:
 		if not a is Dictionary or not a.get("id") is String or not a.get("slot") in SLOTS or not a.get("boxes") is Array:
 			continue
 		var boxes: Array = []

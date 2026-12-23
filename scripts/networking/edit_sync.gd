@@ -9,6 +9,7 @@ extends Node
 ##   H -> all edit_delta(delta)             every accepted edit, the host's own included
 ##   H -> C   edit_rejected(error)          only to the player who asked
 ##   H -> C   inventory_sync(dict)          that player's inventory after it changed
+##   C -> H   req_bag(slot)                S6-13: put on the pack in that slot, or (-1) take off the one worn
 ##   C -> H   req_move_slot(from, to)       rearrange our own inventory (Inventory.move); refused
 ##                                          moves are answered with inventory_sync, so the view is right
 ##   H -> C   snapshot_packet(packet)       the whole edit log on join (header first, in order)
@@ -33,6 +34,8 @@ enum State { DOWNLOADING, LIVE }
 
 ## Client: the snapshot is in and buffered deltas are applied; the world may be drawn now.
 signal went_live
+## HOST. S6-13: `peer` wears another pack, or none (or came in with one on).
+signal bag_changed(peer: int)
 ## Client: the snapshot from the host could not be used. `error` is a WorldEditLog code.
 signal snapshot_failed(error: String)
 ## Client: an earlier delta is missing; a resync was requested.
@@ -110,6 +113,8 @@ func add_player(id: int) -> void:
 			inv.changed.connect(_send_inventory.bind(id))
 	building.inventories[id] = inv
 	_send_inventory(id)
+	if inv.bag != "":
+		bag_changed.emit(id)
 
 
 ## HOST. The kept guest inventories as save data: player ID -> Inventory.to_dict().
@@ -197,6 +202,26 @@ func request_move(from: int, to: int) -> void:
 		_send(1, &"req_move_slot", [from, to])
 
 
+## S6-13: the local player puts on the pack in `slot`, or (-1) takes off the one they wear.
+func request_bag(slot: int) -> void:
+	if is_host:
+		if building.inventory != null and (building.inventory.take_off() if slot < 0 else building.inventory.put_on(slot)):
+			bag_changed.emit(BuildingController.LOCAL_PLAYER_ID)
+	else:
+		_send(1, &"req_bag", [slot])
+
+
+## HOST. `sender` puts a pack on or takes it off. Returns whether they did.
+func handle_bag(sender: int, slot: Variant) -> bool:
+	if building == null or not _is_joined(sender) or not slot is int:
+		return false
+	var inv: Inventory = building.inventories.get(sender)
+	if inv == null or not allow_rate(sender, Time.get_ticks_msec()) or not (inv.take_off() if slot < 0 else inv.put_on(slot)):
+		return false
+	bag_changed.emit(sender)
+	return true
+
+
 ## HOST. `sender` asks to move a slot in their own inventory. Returns whether it moved.
 func handle_move(sender: int, from: Variant, to: Variant) -> bool:
 	if building == null or not _is_joined(sender) or not (from is int and to is int):
@@ -266,6 +291,13 @@ func req_toggle(x: Variant, y: Variant, z: Variant) -> void:
 	var r := handle_toggle(sender, x, y, z)
 	if not r.ok and r.error != "not_joined":
 		_send(sender, &"edit_rejected", [str(r.error)])
+
+
+## C -> H.
+@rpc("any_peer", "call_remote", "reliable")
+func req_bag(slot: Variant) -> void:
+	if is_host and not handle_bag(_sender(), slot):
+		_send_inventory(_sender())
 
 
 ## C -> H.

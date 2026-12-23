@@ -294,6 +294,11 @@ func _start(p_seed: int) -> void:
 	if mm != null:
 		accessory_sync.player_id_for = mm.id_of
 		accessory_sync.show_everyone = func(_peer: int) -> void: mm.tell_people()
+		if edit_sync.is_host:
+			mm.bag_of = func(peer: int) -> String:
+				var inv: Inventory = building.inventories.get(peer) if building != null else null
+				return inv.bag if inv != null else ""
+			edit_sync.bag_changed.connect(func(_peer: int) -> void: mm.tell_people())
 		reward_sync.accessories = mm.accessories
 		reward_sync.accessory_won.connect(accessory_sync.tell)
 		memory.accessories = mm.accessories
@@ -940,6 +945,7 @@ func _setup_local_player() -> void:
 	screen.enchant = enchant
 	screen.points = func() -> int: return Booklet.points(booklet.mine)
 	screen.move_requested.connect(edit_sync.request_move)
+	screen.bag_requested.connect(edit_sync.request_bag)
 	add_child(screen)
 	interactor.workbench_used.connect(screen.open_crafting)
 	var chest_screen := StorageScreen.new()  # (after the inventory screen: it hears the keys first)
@@ -1057,6 +1063,12 @@ func _setup_local_player() -> void:
 	add_child(speech)
 	# Elemental tools: right click uses one, holding the fan lets you glide.
 	var camera: Camera3D = p.get_node("Head/Camera3D")
+	interactor.pack_used.connect(func(slot: int) -> void:
+		var why := InventoryScreen.why_not_bag(interactor.inventory, slot)
+		var pack := interactor.selected_item()
+		if why == "":
+			edit_sync.request_bag(slot)
+		prompt.show_message(Strings.t(why) if why != "" else Strings.t("ui.inventory.back_on", {"pack": registry.display_name(pack), "n": registry.room(pack)})))
 	interactor.tool_used.connect(func(item: String) -> void: elements.request_use(item, -camera.global_basis.z))
 	p.can_glide = func() -> bool: return registry.tool_kind(interactor.selected_item()) == "air"
 	interactor.selection_changed.connect(func(_i: int) -> void:

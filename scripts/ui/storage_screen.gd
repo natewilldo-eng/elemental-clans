@@ -50,6 +50,11 @@ func _ready() -> void:
 
 	var chest := _grid(column, "ui.storage.title")
 	var pack := _grid(column, "ui.inventory.title")
+	var scroll := ScrollContainer.new()  # (with a pack on there may be more rows than fit)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(COLUMNS * (SLOT_SIZE.x + 5) + 10, 3 * (SLOT_SIZE.y + 5))
+	column.add_child(scroll)
+	pack.reparent(scroll)
 	var hotbar := _grid(column, "ui.inventory.hotbar")
 	for i in StorageSync.CHEST_FROM + StorageSync.SLOTS:
 		var s := SlotView.new(i, true, SLOT_SIZE)
@@ -134,6 +139,7 @@ func refresh() -> void:
 	if held >= 0 and slot(held).is_empty():
 		held = -1  # (someone else took it)
 	for i in slots.size():
+		slots[i].visible = i < _pack.slot_count() or i >= StorageSync.CHEST_FROM
 		slots[i].show_slot(slot(i), _registry, str(i + 1) if i < Inventory.HOTBAR_SIZE else "")
 		slots[i].set_mark("held" if i == held else "")
 
