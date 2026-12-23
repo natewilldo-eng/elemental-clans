@@ -43,6 +43,7 @@ var signs: SignSync
 var grower: SaplingGrower
 ## Host only: spreads grass, grows vines down and ripens berries (S5-6).
 var plants: PlantGrower
+var tree_faller: TreeFaller
 ## Notes and chests in structures (the watchtower).
 var structures: StructureSync
 ## The world's cat (host-owned).
@@ -411,6 +412,10 @@ func _start(p_seed: int) -> void:
 		plants.name = "PlantGrower"
 		plants.setup(building)
 		add_child(plants)
+		tree_faller = TreeFaller.new()  # S6-15: what hangs over a cut trunk fades away
+		tree_faller.name = "TreeFaller"
+		tree_faller.setup(building, true)
+		add_child(tree_faller)
 		# Flowing water: water runs into places dug or opened next to it (as ordinary world edits).
 		water_flow = WaterFlow.new()
 		water_flow.name = "WaterFlow"

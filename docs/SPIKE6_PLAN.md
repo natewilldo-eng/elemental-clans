@@ -18,6 +18,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-12 | Parent tasks for chosen players (asked for earlier; 2026-12-23) | Built |
 | S6-13 | Packs to wear, for more room (asked for 2026-12-23) | Built |
 | S6-14 | A gentler first hour: one menu, and first steps (asked for 2026-12-23) | Built |
+| S6-15 | Trees do not hang in the air once their trunk is cut (asked for 2026-12-23) | Built |
 | S6-7 | A second performance review | Planned, after the depth work (S6-5 and what follows it) |
 
 Later: an overgrown maze and more puzzles (the rest of S5-17), and the lists at the end of docs/SPIKE4_PLAN.md and docs/SPIKE5_PLAN.md.
@@ -178,6 +179,14 @@ Save version 27, protocol 55.
   put it down, a tool, a bed, a friend, the booklet. Nothing waits for them and nothing is given for them. H puts the card away, the
   settings (F2) bring it back. Somebody who has a friend or has made three things already never sees them.
 - How far a player is stays on their own computer, for all worlds. Nothing new is sent or saved with the world.
+
+### S6-15: Trees without a trunk (2026-12-23)
+
+- When a trunk is cut through, everything of that tree over the cut fades away, a few blocks at a time from the top: 3 seconds after the last
+  log is taken, or 25 seconds after the last cut if logs still hang there (time to fetch them). A stump stays.
+- Exactly that tree and no more (`TreeFaller`): leaves that players placed, and the neighbours' crowns, stay. A solid block put in the
+  trunk's place holds it up. A tree with something built onto it (planks, glass, a lantern) is left alone.
+- Treetops already hanging in a saved world go too, soon after it is opened. Every change is an ordinary world edit by the host.
 
 ### S6-7: A second performance review (planned, 2026-12-23)
 

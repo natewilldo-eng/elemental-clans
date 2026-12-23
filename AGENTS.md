@@ -120,6 +120,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/world/place_sounds.gd | S5-10: waves by the sea, birdsong by day, wind in Ruinwood's leaves; made in code on a worker thread |
 | scripts/world/jeep_body.gd | S5-14: how the jeep looks and sounds, all made in code |
 | scripts/systems/building/plant_grower.gd | S5-6 (host): grass spreads onto bare dirt, hung vines grow down, picked berry bushes ripen; all as world edits |
+| scripts/systems/building/tree_faller.gd | S6-15 (host): what hangs over a cut trunk fades away, as world edits; which blocks are one tree is known from the seed or the sapling |
 | scripts/systems/building/water_flow.gd | Flowing water (host): water runs into places opened next to it, as world edits of FLOWING_WATER; still water stays still |
 | scripts/systems/inventory/{item_registry,inventory,crafter}.gd | Items, host-authoritative inventory, atomic data-driven crafting |
 | scripts/util/json_util.gd | Shared JSON helpers (lenient ints, silent parse) |
