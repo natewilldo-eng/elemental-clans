@@ -218,10 +218,12 @@ func test_a_saved_world_is_looked_through_aside() -> void:
 	assert_eq(_own_cells(c, t).size(), 0)
 	f.free()
 	# Left before it is done: it ends all the same.
-	f = TreeFaller.new()
-	f.setup(c, true)
-	host.add_child(f)
-	f.free()
+	for i in 6:
+		f = TreeFaller.new()
+		f.setup(c, true)
+		host.add_child(f)
+		OS.delay_msec(i)
+		f.free()
 	c.free()
 
 

@@ -225,3 +225,29 @@ func test_comfort_view_keeps_the_camera_still_and_the_field_of_view_is_yours() -
 	q.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameSettings.path))
 	GameSettings.path = saved_path
+
+
+func test_a_fading_tree_makes_no_noise() -> void:
+	var c := BuildingController.new()
+	c.setup(12345, ItemRegistry.load_file(), Inventory.new(ItemRegistry.load_file()))
+	var fx := BlockEffects.new()
+	var ear := Node3D.new()
+	host.add_child(ear)
+	host.add_child(fx)
+	fx.attach(c)
+	var at := Vector3i(3, 60, 3)
+	fx.listener = ear
+	ear.global_position = Vector3(at)
+	assert_true(c.world_edit(at, TerrainGenerator.LEAVES).ok)
+	assert_eq(_count(fx, "AudioStreamPlayer3D"), 1, "a tree that grows is heard")
+	var puffs := _count(fx, "CPUParticles3D")
+	assert_true(c.world_edit(at, TerrainGenerator.AIR).ok)
+	assert_eq(_count(fx, "AudioStreamPlayer3D"), 1, "one that fades is not")
+	assert_eq(_count(fx, "CPUParticles3D"), puffs + 1, "but there is a puff")
+	assert_true(c.world_edit(at, TerrainGenerator.LEAVES).ok)
+	var delta := {"seq": c.edit_log.seq + 1, "x": at.x, "y": at.y, "z": at.z, "id": TerrainGenerator.AIR, "by": 7}
+	assert_true(c.receive_delta(delta).ok)
+	assert_eq(_count(fx, "AudioStreamPlayer3D"), 3, "a player breaking leaves is")
+	fx.free()
+	ear.free()
+	c.free()

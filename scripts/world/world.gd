@@ -273,7 +273,8 @@ func _start(p_seed: int) -> void:
 	building.setup(world_seed, registry, inventory, terrain)
 	building.digging = Digging.load_file(registry)  # S4-3: breaking takes a moment; the host checks it
 	building.edit_applied.connect(func(d: Dictionary) -> void:
-		print("edit #%d (%d,%d,%d) -> %d, edit_count=%d" % [d.seq, d.x, d.y, d.z, d.id, building.edit_log.edit_count()]))
+		if int(d.get("by", -1)) != BuildingController.WORLD_ID:  # (not every leaf of a fading tree)
+			print("edit #%d (%d,%d,%d) -> %d, edit_count=%d" % [d.seq, d.x, d.y, d.z, d.id, building.edit_log.edit_count()]))
 	add_child(building)
 	var effects := BlockEffects.new()
 	effects.name = "BlockEffects"

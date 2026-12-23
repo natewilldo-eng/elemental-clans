@@ -14,11 +14,13 @@ const PLACE_PARTICLES := 6
 
 ## Effects played so far this frame (reset every frame).
 var _this_frame := 0
+var _by_world := false  # the change being told about was made by the world, not by a player
 ## Optional: where effects are heard/seen from. Defaults to the viewport's camera.
 var listener: Node3D
 
 
 func attach(building: BuildingController) -> void:
+	building.edit_applied.connect(func(delta: Dictionary) -> void: _by_world = int(delta.get("by", -1)) == BuildingController.WORLD_ID)
 	building.block_changed.connect(_on_block_changed)
 
 
@@ -26,8 +28,8 @@ func _process(_delta: float) -> void:
 	_this_frame = 0
 
 
-## Plays the break or place effect for one block change. Returns true if it played.
-func play(pos: Vector3i, old_id: int, new_id: int) -> bool:
+## Plays the break or place effect for one block change. Returns true if it played. `quiet`: only a small puff, no sound.
+func play(pos: Vector3i, old_id: int, new_id: int, quiet: bool = false) -> bool:
 	var center := Vector3(pos) + Vector3(0.5, 0.5, 0.5)
 	var from: Variant = _listener_position()
 	if from != null and center.distance_to(from) > MAX_DISTANCE:
@@ -39,6 +41,9 @@ func play(pos: Vector3i, old_id: int, new_id: int) -> bool:
 	var block := old_id if breaking else new_id
 	var color: Color = BlockLibrary.COLORS.get(block, Color(0.6, 0.6, 0.6))
 	color.a = 1.0
+	if quiet:
+		burst(self, center, color, PLACE_PARTICLES, 1.0, 0.07)
+		return true
 	if breaking:
 		burst(self, center, color, BREAK_PARTICLES, 3.0, 0.11)
 	else:
@@ -93,7 +98,9 @@ static func sound(parent: Node, at: Vector3, stream: AudioStream, volume_db: flo
 
 
 func _on_block_changed(pos: Vector3i, old_id: int, new_id: int) -> void:
-	play(pos, old_id, new_id)
+	# A cut tree fading away (S6-15) is hundreds of blocks: with a thud for each it sounds like a building site.
+	var fading := _by_world and new_id == TerrainGenerator.AIR and (BlockLibrary.is_leaves(old_id) or TreeFaller.is_trunk(old_id))
+	play(pos, old_id, new_id, fading)
 
 
 func _listener_position() -> Variant:

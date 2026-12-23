@@ -44,10 +44,9 @@ var _sorting: Dictionary = {}
 ## The last few trees looked at (a big one is cut many times): _key() -> as trees_at() gives them.
 var _known: Dictionary = {}
 var _task := -1
-var _stop := false
 var _far: Dictionary = {}  # places to look at once somebody is near (a set)
 var _since_far := 0.0
-var _answer: Array[Vector3i] = []  # the worker thread's until its task is done
+var _job: Dictionary = {"stop": false, "answer": []}  # the worker thread's until its task is done
 var _mine := false  # true while this node takes a block away
 
 
@@ -66,28 +65,28 @@ func setup(p_building: BuildingController, aside: bool = false) -> void:
 			else:
 				to_look[pos] = true
 	if not ask.is_empty():
-		_task = WorkerThreadPool.add_task(_ask_seed.bind(building.edit_log.world_seed, ask), false, "Trees cut before")
+		_task = WorkerThreadPool.add_task(_ask_seed.bind(building.edit_log.world_seed, ask, _job), false, "Trees cut before")
 	building.block_changed.connect(func(pos: Vector3i, old_id: int, new_id: int) -> void:
 		if not _mine and is_trunk(old_id) and new_id == TerrainGenerator.AIR:
 			to_look[pos] = true)
 
 
-## WORKER THREAD. Leaves in _answer the places of `ask` where the seed has a trunk. The crowns around those are asked for
+## WORKER THREAD (static: this node may go while it runs). Leaves in job.answer the places of `ask` where the seed has a trunk. The crowns around those are asked for
 ## too, so that they are remembered.
-func _ask_seed(world_seed: int, ask: Array[Vector3i]) -> void:
+static func _ask_seed(world_seed: int, ask: Array[Vector3i], job: Dictionary) -> void:
 	for pos in ask:
-		if _stop:
+		if job.stop:
 			return
 		if not is_trunk(TerrainGenerator.block_at(world_seed, pos.x, pos.y, pos.z)):
 			continue
-		_answer.append(pos)
+		(job.answer as Array).append(pos)
 		for dx: int in [-6, 0, 6]:
 			for dz: int in [-6, 0, 6]:
 				TerrainGenerator.column_at(world_seed, pos.x + dx, pos.z + dz)
 
 
 func _exit_tree() -> void:
-	_stop = true
+	_job.stop = true
 	_end_task()
 
 
@@ -100,7 +99,7 @@ func _end_task() -> void:
 func _process(delta: float) -> void:
 	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
 		_end_task()
-		for pos in _answer:
+		for pos: Vector3i in _job.answer:
 			to_look[pos] = true
 	_since_far += delta
 	if _since_far >= 1.0:
