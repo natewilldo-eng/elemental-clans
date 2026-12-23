@@ -39,6 +39,8 @@ var is_host := true
 var player_for: Callable
 ## HOST: Callable() -> Array of the peer IDs in the world. Default: MultiplayerManager.players.
 var player_peers: Callable
+## HOST: Callable(peer) -> bool: is that player on a break? Nobody waits for them to go to bed.
+var resting: Callable
 ## Optional Callable(peer_id, method: StringName, args: Array) used instead of RPCs (tests).
 var transport: Callable
 ## HOST: peer -> the foot (Vector3i) of the bed they lie in.
@@ -164,9 +166,7 @@ func tick(delta: float = 0.0) -> void:
 				or body.global_position.distance_to(lie_point(cell)) > STAY_DISTANCE:
 			in_bed.erase(peer)
 			changed = true
-	var everyone := not players.is_empty()
-	for peer: int in players:
-		everyone = everyone and in_bed.has(peer)
+	var everyone := _all_in_bed()
 	if resting_left >= 0.0 and not changed and everyone:
 		resting_left -= delta
 		if resting_left <= 0.0:
@@ -179,10 +179,8 @@ func tick(delta: float = 0.0) -> void:
 ## HOST. Tells everyone who is in bed; if that is every player and it is still night, it is morning.
 ## Returns true if the night was skipped.
 func _check() -> bool:
-	var players := _peers()
-	var everyone := not players.is_empty()
-	for peer: int in players:
-		everyone = everyone and in_bed.has(peer)
+	var players := _awaited()
+	var everyone := _all_in_bed()
 	if everyone and day_night.clock.is_sleep_time(day_night.clock.hour):
 		if rest_seconds <= 0.0:
 			_morning()
@@ -202,6 +200,16 @@ func _morning() -> void:
 	resting_left = -1.0
 	day_night.set_hour(day_night.clock.wake_hour)  # saved and sent like any other time
 	_tell_all(&"morning", [])
+
+
+## HOST. The players the night waits for: everyone but those on a break who are not in bed.
+func _awaited() -> Array:
+	return _peers().filter(func(peer: int) -> bool: return in_bed.has(peer) or not (resting.is_valid() and bool(resting.call(peer))))
+
+
+func _all_in_bed() -> bool:
+	var who := _awaited()
+	return not who.is_empty() and who.all(func(peer: int) -> bool: return in_bed.has(peer))
 
 
 func _peers() -> Array:

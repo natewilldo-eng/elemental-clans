@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "proverbs_17_17",
+  "reference": "Proverbs 17:17",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "A friend loves at all times; and a brother is born for adversity.",
+  "blanks": ["friend", "loves", "adversity"],
+  "extra_words": ["king", "forgets", "summer"]
+}

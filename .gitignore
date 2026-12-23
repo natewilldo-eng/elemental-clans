@@ -5,6 +5,11 @@
 mono_crash.*.json
 
 # Secrets: NEVER commit. Copy config/secrets.cfg.example to config/secrets.cfg
+# Signs the game's updates (tools/sign_update.gd): never commit, never share
+config/update_signing.key
+*.key
+# Made and removed again by tools/make_package.sh
+data/build.json
 config/secrets.cfg
 
 # OS / editor
@@ -13,3 +18,6 @@ Thumbs.db
 *.tmp
 .vscode/
 .idea/
+
+# Packages (tools/make_package.sh)
+build/

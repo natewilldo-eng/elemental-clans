@@ -1,5 +1,5 @@
 extends "res://tests/base_test.gd"
-## S3-7: each species won over its own way, three pets each, names with a kind-words filter, the
+## S3-7: each species won over its own way, five pets each, names with a kind-words filter, the
 ## Pets panel commands, giving a pet away, coats, and all of it surviving a save.
 
 const SEED := 12345
@@ -199,18 +199,18 @@ func test_fetch_gives_up_if_the_thrower_leaves() -> void:
 	_free(w)
 
 
-# --- Three pets each ---
+# --- Five pets each ---
 
-func test_three_pets_each_and_a_fourth_stays_free() -> void:
+func test_five_pets_each_and_a_sixth_stays_free() -> void:
 	var w := _world()
 	w.c.inventories[A].add("catnip", 10)
-	for i in 3:
+	for i in 5:
 		assert_eq(w.s.handle_interact(A, "catnip", _wild(w, "cat").id), "claimed")
-	assert_eq(w.s.owned_count(A), 3)
-	var fourth := _wild(w, "cat")
-	assert_eq(w.s.handle_interact(A, "catnip", fourth.id), "full")
-	assert_true(fourth.wild, "it won't follow")
-	assert_eq(w.c.inventories[A].count("catnip"), 7, "the treat is kept")
+	assert_eq(w.s.owned_count(A), 5)
+	var sixth := _wild(w, "cat")
+	assert_eq(w.s.handle_interact(A, "catnip", sixth.id), "full")
+	assert_true(sixth.wild, "it won't follow")
+	assert_eq(w.c.inventories[A].count("catnip"), 5, "the treat is kept")
 	assert_true("full" in _sent_kinds(w, A))
 	# Patience and fetch respect it too.
 	var calm := _wild(w, _species("patience", 2.0))
@@ -220,10 +220,10 @@ func test_three_pets_each_and_a_fourth_stays_free() -> void:
 		w.s.handle_calm(A, t)
 	assert_true(calm.wild)
 	# Biscuit counts if you own it.
-	w.c.inventories[B].add("catnip", 4)
+	w.c.inventories[B].add("catnip", 6)
 	w.bodies[B].global_position = w.s.first.body.global_position + Vector3(1, -0.5, 0)
 	assert_eq(w.s.handle_interact(B, "catnip", w.s.first.id), "claimed")
-	for i in 2:
+	for i in 4:
 		assert_eq(w.s.handle_interact(B, "catnip", _wild(w, "cat", B).id), "claimed")
 	assert_eq(w.s.handle_interact(B, "catnip", _wild(w, "cat", B).id), "full")
 	_free(w)
@@ -299,7 +299,7 @@ func test_give_a_pet_to_another_player() -> void:
 func test_gifts_need_room_and_lapse_when_someone_leaves() -> void:
 	var w := _world()
 	var p := _tamed(w)
-	for i in 3:
+	for i in PetSync.MAX_OWNED:
 		_tamed(w, B)
 	assert_eq(w.s.handle_command(A, p.id, "give", str(B)), "full")
 	assert_true("full_other" in _sent_kinds(w, A))
@@ -328,7 +328,7 @@ func test_wild_coats_vary_and_are_kept() -> void:
 	assert_eq(w.s.first.coat, 0, "Biscuit stays ginger")
 	var p := _tamed(w)
 	p.coat = 3
-	var env := WorldSaver.make_envelope(w.c.edit_log, null, [], w.s.to_save())
+	var env := WorldSaver.make_envelope(w.c.edit_log, null, {}, w.s.to_save())
 	var back := WorldSaver.pets_from(WorldSave.migrate(JSON.parse_string(JSON.stringify(env))).envelope, 0.0)
 	var mine: Array = back.filter(func(d: Dictionary) -> bool: return d.id == p.id)
 	assert_eq(int(mine[0].coat), 3)
@@ -453,11 +453,12 @@ func test_tamepet_tames_the_nearest_wild_creature_within_reach() -> void:
 	assert_true(far.wild)
 	assert_eq(w.s.tame_nearest(A, me).result, "claimed")
 	assert_false(far.wild, "the next nearest")
-	_wild(w, "cat")
-	assert_eq(w.s.tame_nearest(A, me).result, "claimed", "three now")
-	var fourth := _wild(w, "cat")
+	for i in PetSync.MAX_OWNED - 2:
+		_wild(w, "cat")
+		assert_eq(w.s.tame_nearest(A, me).result, "claimed")
+	var one_more := _wild(w, "cat")
 	assert_eq(w.s.tame_nearest(A, me).result, "full", "the limit still applies")
-	assert_true(fourth.wild)
+	assert_true(one_more.wild)
 	_free(w)
 
 

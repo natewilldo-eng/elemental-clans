@@ -45,6 +45,11 @@ static var _cache: Dictionary = {}  # Vector2i(version, seed) -> {cols: Dictiona
 static var _mutex := Mutex.new()
 
 
+## Not const: a const list read by several threads at once can give the wrong entry (Godot 4.4), and the
+## terrain is made on many threads.
+static var PLACE_NAMES: Array[String] = ["lake", "far_bank", "library", "grove"]
+
+
 ## The route column at x, z ({} if none). Version 5 only.
 static func at(world_seed: int, x: int, z: int) -> Dictionary:
 	if TerrainGenerator.version < 5:
@@ -161,7 +166,7 @@ static func _plan(world_seed: int) -> Dictionary:
 		["falls", "shrine", "path"]]
 	if p.has("bridge"):  # from the nearest place a path already reaches
 		var nearest := "tower"
-		for k: String in ["lake", "far_bank", "library", "grove"]:
+		for k: String in PLACE_NAMES:
 			if p.has(k) and Vector2(p[k]).distance_to(Vector2(p.bridge)) < Vector2(p[nearest]).distance_to(Vector2(p.bridge)):
 				nearest = k
 		legs.append([nearest, "bridge", "path"])
@@ -199,6 +204,8 @@ static func _route(world_seed: int, a: Vector2i, b: Vector2i) -> Array[Vector2i]
 		return int(height.call(c)) < TerrainGenerator.SEA_LEVEL and Vector2(w).length() > TerrainGenerator.DRY_RADIUS
 	var sites: Array[Rect2i] = []  # every structure's site, grown by SITE_CLEARANCE
 	for p: StructurePlacer.Placement in StructurePlacer.placements(world_seed):
+		if p.id == StructurePlacer.LIGHTHOUSE:
+			continue  # (v7: far from every route, which stay as version 6 laid them)
 		sites.append(Rect2i(p.origin.x - SITE_CLEARANCE, p.origin.z - SITE_CLEARANCE,
 			p.structure.size.x + 2 * SITE_CLEARANCE, p.structure.size.z + 2 * SITE_CLEARANCE))
 	var inside := func(c: Vector2i) -> bool:  # on (or right by) a structure's site: go round

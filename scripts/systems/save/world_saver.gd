@@ -12,7 +12,7 @@ extends Node
 ##                  optional: a pet without them starts beside the spawn, not sitting), and "owner"
 ##                  (the name of the player who claimed it; optional, "" = nobody's) and "owner_id"
 ##                  (their player ID; "" = nobody's, or a Spike 2 claim known only by name)
-##   structures     {opened_chests: [...]}: chests already emptied (from `opened_chests`)
+##   structures     {treasure: {...}}: who has emptied which chest (from `treasure`)
 ##   host_inventory the host's own Inventory.to_dict() (carries its own format_version). Optional:
 ##                  saves without it load with the starter kit, so older saves stay valid.
 ##   guest_inventories {player ID: Inventory.to_dict()}: every guest who has played here (EditSync).
@@ -20,6 +20,8 @@ extends Node
 ##   time           {hour, day}: the time of day and days gone by (DayNight; day from format 8). Optional: a world without it starts at the
 ##                  usual start hour.
 ##   pet_trust      PetTrust.to_dict(): how far players have got taming wild creatures (format 8)
+##   freed          PetSync.freed: {wild spot: the name of the pet released there} (format 17)
+##   folk           Homecoming.to_save(): {mended place: {since, here, lanterns}} (format 18)
 ##   memory         MemorySync.to_save(): {player ID: [verse IDs remembered]} (format 9)
 ##   saplings       [[x, y, z, seconds_left], ...]: how long each planted sapling still has to grow
 ##                  (SaplingGrower). Optional: saplings not listed start their wait again.
@@ -36,8 +38,8 @@ var path: String
 var building: BuildingController
 ## The host's own inventory (saved as host_inventory).
 var inventory: Inventory
-## Callable() -> Array of opened chest keys (StructureSync.opened_keys). Optional.
-var opened_chests: Callable
+## Callable() -> Dictionary: who has emptied which chest (StructureSync.to_save). Optional.
+var treasure: Callable
 ## Callable() -> Array of pet dictionaries (PetSync.to_save). Optional.
 var pets: Callable
 ## Callable() -> Dictionary of guest inventories (EditSync.guest_inventories_to_save). Optional.
@@ -48,6 +50,8 @@ var hour: Callable
 var day: Callable
 ## Returns PetTrust.to_dict() (S3-7), saved as "pet_trust".
 var pet_trust: Callable
+## Returns PetSync.freed (S5-31), saved as "freed".
+var freed: Callable
 ## Returns MemorySync.to_save() (S3-10), saved as "memory".
 var memory: Callable
 ## Callable() -> Array of sapling timers (SaplingGrower.to_save). Optional.
@@ -56,6 +60,18 @@ var saplings: Callable
 var discoveries: Callable
 ## Returns HealthSync.to_save() (S4-15), saved as "health".
 var health: Callable
+## Returns PlaceSync.to_save(), saved as "places".
+var places: Callable
+
+## Returns JeepFleet.to_save() (S5-24), saved as "jeeps".
+var jeeps: Callable
+## Returns PuzzleSync.to_save() (S5-11), saved as "puzzles".
+var puzzles: Callable
+
+## Returns Homecoming.to_save() (S5-32), saved as "folk".
+var folk: Callable
+## Returns StorageSync.to_save() (S5-27), saved as "storage".
+var storage: Callable
 
 var _done_on_exit := false
 
@@ -73,8 +89,8 @@ static func has_save(world_name: String) -> bool:
 
 ## The envelope WorldSave writes for this world. `extras`: more top-level fields (guest_inventories,
 ## time, saplings), each optional.
-static func make_envelope(log: WorldEditLog, host_inventory: Inventory, chests: Array = [], pet_dicts: Array = [], extras: Dictionary = {}) -> Dictionary:
-	var env := WorldSave.build_envelope(log, pet_dicts, chests)
+static func make_envelope(log: WorldEditLog, host_inventory: Inventory, treasure_now: Dictionary = {}, pet_dicts: Array = [], extras: Dictionary = {}) -> Dictionary:
+	var env := WorldSave.build_envelope(log, pet_dicts, treasure_now)
 	env.merge(extras)
 	if host_inventory != null:
 		env["host_inventory"] = host_inventory.to_dict()
@@ -120,11 +136,11 @@ static func _pet_entry(d: Dictionary, machine: PetStateMachine) -> Dictionary:
 	return out
 
 
-## Opened chest keys from a loaded envelope ([] if none).
-static func opened_chests_from(envelope: Dictionary) -> Array:
+## Who has emptied which chest, from a loaded envelope ({} if nothing; StructureSync.load_saved checks it).
+static func treasure_from(envelope: Dictionary) -> Dictionary:
 	var s: Variant = envelope.get("structures")
-	var keys: Variant = s.get("opened_chests") if s is Dictionary else null
-	return (keys as Array).filter(func(k: Variant) -> bool: return k is String) if keys is Array else []
+	var t: Variant = s.get("treasure") if s is Dictionary else null
+	return t if t is Dictionary else {}
 
 
 ## Guests' kept inventories from a loaded envelope: player ID -> Inventory ({} if none). Entries
@@ -198,6 +214,8 @@ func save_now() -> Dictionary:
 		extras["time"] = {"hour": hour.call(), "day": day.call() if day.is_valid() else 0}
 	if pet_trust.is_valid():
 		extras["pet_trust"] = pet_trust.call()
+	if freed.is_valid():
+		extras["freed"] = freed.call()
 	if memory.is_valid():
 		extras["memory"] = memory.call()
 	if saplings.is_valid():
@@ -206,8 +224,18 @@ func save_now() -> Dictionary:
 		extras["discoveries"] = discoveries.call()
 	if health.is_valid():
 		extras["health"] = health.call()
+	if places.is_valid():
+		extras["places"] = places.call()
+	if jeeps.is_valid():
+		extras["jeeps"] = jeeps.call()
+	if puzzles.is_valid():
+		extras["puzzles"] = puzzles.call()
+	if folk.is_valid():
+		extras["folk"] = folk.call()
+	if storage.is_valid():
+		extras["storage"] = storage.call()
 	var r := WorldSave.save(path, make_envelope(building.edit_log, inventory,
-		opened_chests.call() if opened_chests.is_valid() else [], pets.call() if pets.is_valid() else [], extras))
+		treasure.call() if treasure.is_valid() else {}, pets.call() if pets.is_valid() else [], extras))
 	if r.ok:
 		print("WorldSaver: saved %s (seq %d)" % [path, building.edit_log.seq])
 	else:

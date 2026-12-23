@@ -29,3 +29,13 @@ func test_inside_the_world_nothing_happens() -> void:
 	assert_false(p.check_out_of_world())
 	assert_eq(p.global_position, Vector3(3, -79, 3))
 	p.free()
+
+
+func test_scrolling_never_grabs_the_mouse() -> void:
+	var e := InputEventMouseButton.new()
+	e.pressed = true
+	for b: MouseButton in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT, MOUSE_BUTTON_MIDDLE]:
+		e.button_index = b
+		assert_false(PlayerController.grabs_mouse(e), "button %d leaves an open screen its mouse" % b)
+	e.button_index = MOUSE_BUTTON_LEFT
+	assert_true(PlayerController.grabs_mouse(e), "a click goes back into the game")

@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "proverbs_27_17",
+  "reference": "Proverbs 27:17",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "Iron sharpens iron; so a man sharpens his friend’s countenance.",
+  "blanks": ["Iron", "friend’s"],
+  "extra_words": ["Stone", "dog’s", "Wood"]
+}

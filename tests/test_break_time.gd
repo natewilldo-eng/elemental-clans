@@ -35,7 +35,7 @@ func test_off_by_default_and_play_is_never_stopped() -> void:
 func test_the_pin_is_checked_hashed_and_locks_after_too_many_tries() -> void:
 	var b := _timer()
 	assert_true(b.has_pin())
-	assert_false(b._pin_hash.contains("2468"), "only a hash is kept")
+	assert_eq(b._pin_hash, BreakTime.hash_pin("2468", b._salt), "only a hash is kept")
 	assert_true(b.check_pin("2468", NOW))
 	assert_false(b.check_pin("1357", NOW))
 	assert_eq(BreakTime.new().set_pin("12a4"), "pin_digits")
@@ -127,6 +127,7 @@ func test_the_host_gives_the_reward_with_a_daily_cap() -> void:
 	mm.players[2] = {"name": "Gwen", "id": "guest-0000-0002"}
 	var r := RewardSync.new()
 	host.add_child(r)
+	r.prizes = [{"item": RewardSync.ITEM, "count": 1, "weight": 1.0}]
 	r.attach(c, 1)
 	var day := ["2026-12-20"]
 	r.today = func() -> String: return day[0]
@@ -193,4 +194,23 @@ func test_the_break_screen_shows_holds_everything_and_resumes_with_the_pin() -> 
 	assert_eq(shown, [true, false])
 	screen.free()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_cleanup()
+
+
+func test_switching_breaks_off_in_the_settings_is_kept_at_once() -> void:
+	var b := _timer(30, 10)
+	b.start_break(NOW)
+	b.save()
+	var panel := ParentPanel.new()
+	host.add_child(panel)
+	assert_true(panel.timer.enabled)
+	panel._pin = "2468"
+	panel._show_settings()
+	var boxes := panel.find_children("*", "CheckBox", true, false)
+	(boxes[0] as CheckBox).button_pressed = false
+	panel.free()  # closed with nothing else pressed
+	var after := BreakTime.load_saved()
+	assert_false(after.enabled, "off, and it stays off")
+	assert_eq(after.phase(NOW + 1), "play", "a break already running is over too")
+	assert_true(after.has_pin(), "the PIN still guards the settings")
 	_cleanup()

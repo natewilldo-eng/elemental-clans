@@ -1,0 +1,521 @@
+class_name CleanTiles
+extends RefCounted
+## S5-1: the terrain and building tiles in the clean style the family chose (S5-0): a few flat tones,
+## crisp edges, little speckle. BlockTextures asks this first and draws the rest itself.
+##
+## Neighbouring blocks show different variants, so what touches a tile's edge comes from `shared`
+## (seeded by the tile kind alone: the same in every variant) and only the middle from `own` (seeded
+## by kind and variant). Any variant therefore meets any other without a seam.
+
+const T := 32  # BlockTextures.TILE (not referenced here: the two scripts would load each other)
+
+const GRASS := Color(0.38, 0.64, 0.29)
+const DIRT := Color(0.49, 0.35, 0.225)
+const STONE := Color(0.54, 0.53, 0.51)
+const PLANK := Color(0.74, 0.57, 0.35)
+const MOSS := Color(0.28, 0.47, 0.21)
+const CITY := Color(0.65, 0.62, 0.55)
+const SEA_STONE := Color(0.46, 0.475, 0.48)
+const SNOW := Color(0.93, 0.95, 0.98)
+
+
+## Draws `kind` into `img` if this style has it. Returns false (img untouched) if it does not.
+static func paint(img: Image, kind: int, variant: int) -> bool:
+	var shared := RandomNumberGenerator.new()
+	shared.seed = 5000 + kind * 37
+	var own := RandomNumberGenerator.new()
+	own.seed = 5000 + kind * 37 + (variant + 1) * 7919
+	match kind:
+		BlockTextures.Tile.GRASS_TOP:
+			_tones(img, shared, own, GRASS, 3, 0.045)
+			_blades(img, own, 9, GRASS)
+		BlockTextures.Tile.GRASS_SIDE:
+			_dirt(img, shared, own)
+			_fringe(img, shared, own, GRASS, 5, 6)
+		BlockTextures.Tile.DIRT:
+			_dirt(img, shared, own)
+		BlockTextures.Tile.STONE:
+			_stone(img, shared, own, STONE)
+		BlockTextures.Tile.PLANKS:
+			_planks(img, own)
+		BlockTextures.Tile.STONE_BRICKS:
+			_bricks(img, own)
+		BlockTextures.Tile.LOG_SIDE:
+			_bark(img, shared, own, Color(0.43, 0.31, 0.19), 0.055, true)
+		BlockTextures.Tile.LOG_TOP:
+			_rings(img, own, Color(0.72, 0.57, 0.36), Color(0.4, 0.28, 0.17))
+		BlockTextures.Tile.LEAVES:
+			_leaves(img, shared, own, Color(0.25, 0.48, 0.21))
+		BlockTextures.Tile.SAND:
+			_tones(img, shared, own, Color(0.84, 0.77, 0.56), 3, 0.025)
+			_specks(img, own, 5, Color(0.92, 0.87, 0.7))
+		BlockTextures.Tile.BIRCH_SIDE:
+			_birch(img, shared, own)
+		BlockTextures.Tile.BIRCH_TOP:
+			_rings(img, own, Color(0.86, 0.79, 0.6), Color(0.86, 0.84, 0.78))
+		BlockTextures.Tile.BIRCH_LEAVES:
+			_leaves(img, shared, own, Color(0.45, 0.62, 0.27))
+		BlockTextures.Tile.PINE_SIDE:
+			_plates(img, shared, own)
+		BlockTextures.Tile.PINE_NEEDLES:
+			_needles(img, shared, own)
+		BlockTextures.Tile.ELDER_SIDE:
+			_bark(img, shared, own, Color(0.33, 0.31, 0.25), 0.06, false)
+			_moss_patches(img, shared, own)
+		BlockTextures.Tile.ELDER_TOP:
+			_rings(img, own, Color(0.55, 0.43, 0.29), Color(0.33, 0.31, 0.25))
+		BlockTextures.Tile.ELDER_LEAVES:
+			_leaves(img, shared, own, Color(0.18, 0.4, 0.21))
+		BlockTextures.Tile.MOSS_TOP:
+			_tones(img, shared, own, MOSS, 3, 0.045)
+			_specks(img, own, 9, Color(0.38, 0.58, 0.28))
+		BlockTextures.Tile.MOSS_SIDE:
+			_dirt(img, shared, own)
+			_fringe(img, shared, own, MOSS, 5, 8)
+		BlockTextures.Tile.SNOW_TOP:
+			_tones(img, shared, own, SNOW, 3, 0.02)
+		BlockTextures.Tile.SNOW_SIDE:
+			_stone(img, shared, own, STONE)
+			_fringe(img, shared, own, SNOW, 4, 5)
+		BlockTextures.Tile.SKYSTONE:
+			_skystone(img, shared, own)
+		BlockTextures.Tile.PATH_TOP:
+			_tones(img, shared, own, Color(0.61, 0.48, 0.33), 3, 0.025)
+			_specks(img, own, 5, Color(0.68, 0.62, 0.52))
+		BlockTextures.Tile.ROAD:
+			_cobbles(img, shared, own)
+		BlockTextures.Tile.SILVER_LEAVES:
+			_leaves(img, shared, own, Color(0.7, 0.78, 0.74))
+		BlockTextures.Tile.SEA_STONE:
+			_sea_stone(img, shared, own)
+		BlockTextures.Tile.CITY_STONE:
+			_city(img, own)
+		BlockTextures.Tile.MOSSY_CITY_STONE:
+			_city(img, own)
+			_moss_patches(img, shared, own)
+		BlockTextures.Tile.CARVED_STONE:
+			_carved(img, own)
+		BlockTextures.Tile.SEA_STONE_TOP:
+			_stone(img, shared, own, SEA_STONE)
+			_specks(img, own, 4, SEA_STONE.lightened(0.16))
+		BlockTextures.Tile.SHELL_SAND:
+			_tones(img, shared, own, Color(0.85, 0.78, 0.58), 3, 0.025)
+			_shells(img, own)
+		BlockTextures.Tile.DRIFTWOOD, BlockTextures.Tile.DRIFTWOOD_ACROSS:
+			shared.seed = 7321  # the same grain either way
+			_bark(img, shared, own, Color(0.7, 0.63, 0.54), 0.045, false)
+			if kind == BlockTextures.Tile.DRIFTWOOD:
+				img.rotate_90(CLOCKWISE)
+		BlockTextures.Tile.FALLEN_LOG, BlockTextures.Tile.FALLEN_LOG_ACROSS:
+			shared.seed = 7322  # the same grain either way
+			_bark(img, shared, own, Color(0.4, 0.31, 0.21), 0.05, false)
+			_moss_patches(img, shared, own)
+			if kind == BlockTextures.Tile.FALLEN_LOG:
+				img.rotate_90(CLOCKWISE)
+		BlockTextures.Tile.DRIFTWOOD_END:
+			_rings(img, own, Color(0.74, 0.68, 0.59), Color(0.6, 0.55, 0.48))
+		BlockTextures.Tile.SEA_GLASS:
+			_tones(img, shared, own, Color(0.5, 0.82, 0.72), 3, 0.05)
+			_specks(img, own, 6, Color(0.82, 0.97, 0.9))
+		_:
+			return false
+	return true
+
+
+# --- Building blocks of the style -----------------------------------------------------------------
+
+## A cells x cells noise grid for BlockTextures._sample(). Row 0 and column 0 are the tile's edge, so
+## they are `shared`.
+static func _grid(shared: RandomNumberGenerator, own: RandomNumberGenerator, cells: int) -> PackedFloat32Array:
+	var g := PackedFloat32Array()
+	for y in cells:
+		for x in cells:
+			g.append(shared.randf() if x == 0 or y == 0 else own.randf())
+	return g
+
+
+static func _at(g: PackedFloat32Array, cells: int, x: int, y: int) -> float:
+	return BlockTextures._sample(g, cells, x, y)
+
+
+static func _shade(c: Color, n: float) -> Color:
+	return BlockTextures._shade(c, n)
+
+
+## Big patches of `levels` flat tones of `base`, `step` apart.
+static func _tones(img: Image, shared: RandomNumberGenerator, own: RandomNumberGenerator, base: Color, levels: int, step: float) -> void:
+	var g := _grid(shared, own, 4)
+	for y in T:
+		for x in T:
+			# Noise bunches up in the middle: stretch it so every tone is used.
+			var v := clampf((_at(g, 4, x, y) - 0.5) * 1.5 + 0.5, 0.0, 0.999)
+			img.set_pixel(x, y, _shade(base, (int(v * levels) - (levels - 1) * 0.5) * step))
+
+
+## A few tidy blades of grass, away from the edges.
+static func _blades(img: Image, own: RandomNumberGenerator, n: int, base: Color) -> void:
+	for i in n:
+		var x := own.randi_range(1, T - 2)
+		var y := own.randi_range(1, T - 4)
+		img.set_pixel(x, y, base.lightened(0.2))
+		img.set_pixel(x, y + 1, base.lightened(0.12))
+		img.set_pixel(x, y + 2, base.darkened(0.1))
+
+
+## Small two-pixel marks: a light one with its shadow beside it.
+static func _specks(img: Image, own: RandomNumberGenerator, n: int, c: Color) -> void:
+	for i in n:
+		var x := own.randi_range(1, T - 3)
+		var y := own.randi_range(1, T - 2)
+		img.set_pixel(x, y, c)
+		img.set_pixel(x + 1, y, c.darkened(0.12))
+
+
+static func _dirt(img: Image, shared: RandomNumberGenerator, own: RandomNumberGenerator) -> void:
+	_tones(img, shared, own, DIRT, 3, 0.035)
+	for i in 4:  # small stones: lit above, shadowed below
+		var x := own.randi_range(2, T - 5)
+		var y := own.randi_range(13, T - 4)
+		for d in 3:
+			img.set_pixel(x + d, y, Color(0.62, 0.5, 0.38))
+			img.set_pixel(x + d, y + 1, Color(0.38, 0.26, 0.16))
+
+
+## `c` hanging over the top of a side, `least` to least + `more` pixels deep: a lit top, a darker lip
+## and a shadow on what is below.
+static func _fringe(img: Image, shared: RandomNumberGenerator, own: RandomNumberGenerator, c: Color, least: int, more: int) -> void:
+	var g := _grid(shared, own, 8)
+	for x in T:
+		var d := least + int(_at(g, 8, x, 12) * more)
+		for y in d:
+			img.set_pixel(x, y, c.lightened(0.1) if y < 2 else (c if y < d - 1 else c.darkened(0.2)))
+		img.set_pixel(x, d, img.get_pixel(x, d).darkened(0.22))
+
+
+## The nearest two of `pts` to a pixel, wrapping: {k: index of the nearest, gap: how much further the
+## second is (0 on the line between two cells)}.
+static func _cell(pts: Array[Vector2], x: int, y: int) -> Dictionary:
+	var a := INF
+	var b := INF
+	var k := 0
+	for i in pts.size():
+		var v := Vector2(x, y) - pts[i]
+		v.x = fposmod(v.x + T / 2.0, T) - T / 2.0
+		v.y = fposmod(v.y + T / 2.0, T) - T / 2.0
+		var d := v.length()
+		if d < a:
+			b = a
+			a = d
+			k = i
+		elif d < b:
+			b = d
+	return {"k": k, "gap": b - a}
+
+
+## Cell middles: three `shared` ones along the edges, and `n` of the tile's `own` in the middle.
+static func _cell_points(shared: RandomNumberGenerator, own: RandomNumberGenerator, n: int) -> Array[Vector2]:
+	var pts: Array[Vector2] = []
+	for p: Vector2 in [Vector2(1, 1), Vector2(T / 2.0, -1), Vector2(-1, T / 2.0)]:
+		pts.append(p + Vector2(shared.randf_range(-3, 3), shared.randf_range(-3, 3)))
+	var turn := own.randf() * TAU  # spread round the middle, so no two share a spot
+	for i in n:
+		var r := own.randf_range(5.5, 8.0)
+		pts.append(Vector2(T / 2.0, T / 2.0) + Vector2.from_angle(turn + i * TAU / n) * r)
+	return pts
+
+
+## Natural stone: flat facets, with a crack between them here and there.
+static func _stone(img: Image, shared: RandomNumberGenerator, own: RandomNumberGenerator, base: Color) -> void:
+	var pts := _cell_points(shared, own, 3)
+	var tone: Array[float] = []
+	for i in pts.size():
+		tone.append((shared if i < 3 else own).randf_range(-0.03, 0.03))
+	var cracks := _grid(shared, own, 4)
+	for y in T:
+		for x in T:
+			var c := _cell(pts, x, y)
+			var px := _shade(base, tone[c.k])
+			var gap: float = c.gap
+			if _at(cracks, 4, x, y) > 0.52:
+				if gap < 0.9:
+					px = base.darkened(0.17)
+				elif gap < 2.2:
+					px = px.lightened(0.05)  # the worn edge of a facet
+			img.set_pixel(x, y, px)
+
+
+## The old road: rounded cobbles with dark joints and a little moss.
+static func _cobbles(img: Image, shared: RandomNumberGenerator, own: RandomNumberGenerator) -> void:
+	var base := Color(0.61, 0.59, 0.55)
+	var pts := _cell_points(shared, own, 5)
+	var tone: Array[float] = []
+	for i in pts.size():
+		tone.append((shared if i < 3 else own).randf_range(-0.05, 0.05))
+	var moss := _grid(shared, own, 4)
+	for y in T:
+		for x in T:
+			var c := _cell(pts, x, y)
+			var px := _shade(base, tone[c.k])
+			var gap: float = c.gap
+			if gap < 1.4:
+				px = MOSS if _at(moss, 4, x, y) > 0.6 else base.darkened(0.36)
+			elif gap < 3.0:
+				px = px.darkened(0.09)
+			img.set_pixel(x, y, px)
+
+
+## Pale stone with clean sky-blue veins.
+static func _skystone(img: Image, shared: RandomNumberGenerator, own: RandomNumberGenerator) -> void:
+	_stone(img, shared, own, Color(0.66, 0.67, 0.68))
+	var vein := _grid(shared, own, 4)
+	for y in T:
+		for x in T:
+			var v := absf(_at(vein, 4, x, y) - 0.5)
+			if v < 0.015:
+				img.set_pixel(x, y, Color(0.78, 0.92, 1.0))
+			elif v < 0.045:
+				img.set_pixel(x, y, Color(0.47, 0.73, 0.95))
+
+
+## S5-4: old city stone: two courses of big, pale, worn blocks.
+static func _city(img: Image, own: RandomNumberGenerator) -> void:
+	for course in 2:
+		var seam := 16 if course == 0 else 0
+		var tones: Array[float] = [own.randf_range(-0.03, 0.03), own.randf_range(-0.03, 0.03)]
+		for y in range(course * 16, course * 16 + 16):
+			for x in T:
+				var c := _shade(CITY, tones[0 if x < 16 else 1] if course == 0 else tones[0])
+				var ly := y - course * 16
+				var lx := posmod(x - seam, 16 if course == 0 else T)
+				if ly == 15 or lx == 15 and course == 0 or lx == T - 1:
+					c = CITY.darkened(0.3)
+				elif ly == 0:
+					c = c.lightened(0.12)
+				elif ly == 14:
+					c = c.darkened(0.1)
+				img.set_pixel(x, y, c)
+	_specks(img, own, 4, CITY.darkened(0.14))
+
+
+## S5-4: carved stone: a sun in a square frame, cut into the old city's stone.
+static func _carved(img: Image, own: RandomNumberGenerator) -> void:
+	var tone := own.randf_range(-0.02, 0.02)
+	for y in T:
+		for x in T:
+			var p := Vector2(x - 15.5, y - 15.5)
+			var c := _shade(CITY.lightened(0.08), tone)
+			var m := maxf(absf(p.x), absf(p.y))
+			var d := p.length()
+			var ray := absf(wrapf(p.angle(), -PI / 8.0, PI / 8.0)) * d < 1.1 and d > 6.5 and d < 11.0
+			if m > 15.0 or (m > 12.0 and m < 13.1) or absf(d - 5.0) < 0.8 or ray:
+				c = c.darkened(0.3)
+			elif m > 14.0 or d < 4.2:
+				c = c.lightened(0.1)
+			img.set_pixel(x, y, c)
+	_specks(img, own, 3, CITY.darkened(0.1))
+
+
+## S5-3: sea stone: blue-grey slabs laid flat by the sea, a darker seam between each.
+static func _sea_stone(img: Image, shared: RandomNumberGenerator, own: RandomNumberGenerator) -> void:
+	var base := SEA_STONE
+	var edge: Array[int] = [7, 15, 24, 32]  # the seams meet from tile to tile
+	var wave := _grid(shared, own, 4)
+	var tone: Array[float] = []
+	for i in 4:
+		tone.append(shared.randf_range(-0.035, 0.035))
+	for y in T:
+		for x in T:
+			var yy := y + int((_at(wave, 4, x, y) - 0.5) * 5.0)
+			var k := 0
+			while k < 3 and yy >= edge[k]:
+				k += 1
+			var c := _shade(base, tone[k])
+			if k < 3 and yy == edge[k] - 1:
+				c = c.darkened(0.17)
+			elif k > 0 and yy == edge[k - 1]:
+				c = c.lightened(0.07)
+			img.set_pixel(x, y, c)
+	_specks(img, own, 3, base.lightened(0.16))
+
+
+## S5-3: a few small shells, whole ones and bits.
+static func _shells(img: Image, own: RandomNumberGenerator) -> void:
+	var colors: Array[Color] = [Color(0.98, 0.95, 0.9), Color(0.95, 0.78, 0.7), Color(0.86, 0.72, 0.62)]
+	for i in 4:
+		var c := colors[own.randi_range(0, 2)]
+		var at := Vector2i(own.randi_range(2, T - 7), own.randi_range(2, T - 6))
+		for y in 3:  # a little fan
+			for x in range(y, 5 - y):
+				img.set_pixel(at.x + x, at.y + y, c.darkened(0.14) if x % 2 == 1 else c)
+			img.set_pixel(at.x + 5 - y, at.y + y, Color(0.68, 0.6, 0.43))
+	_specks(img, own, 5, Color(0.96, 0.92, 0.82))
+
+
+static func _planks(img: Image, own: RandomNumberGenerator) -> void:
+	for board in 4:
+		var tone := own.randf_range(-0.025, 0.025)
+		var seam := own.randi_range(6, T - 6)
+		var streak := own.randi_range(2, 5)
+		var from := own.randi_range(2, 14)
+		var to := from + own.randi_range(6, 14)
+		for y in 8:
+			for x in T:
+				var c := _shade(PLANK, tone)
+				if y == 7:
+					c = PLANK.darkened(0.36)  # the gap between boards
+				elif x == seam and board % 2 == 1:
+					c = PLANK.darkened(0.28)  # the end of a board
+				elif y == 0:
+					c = c.lightened(0.1)
+				elif y == streak and x >= from and x < to:
+					c = c.darkened(0.09)  # one line of grain
+				img.set_pixel(x, board * 8 + y, c)
+
+
+## Cut stone in even courses, each brick one tone, lit above and shadowed below.
+static func _bricks(img: Image, own: RandomNumberGenerator) -> void:
+	var base := Color(0.57, 0.55, 0.51)
+	for course in 4:
+		var tones: Array[float] = [own.randf_range(-0.04, 0.04), own.randf_range(-0.04, 0.04)]
+		for y in 8:
+			for x in T:
+				var bx := posmod(x + (8 if course % 2 == 1 else 0), T)
+				var c := _shade(base, tones[int(bx / 16.0)])
+				if y == 7 or bx % 16 == 15:
+					c = Color(0.39, 0.38, 0.35)
+				elif y == 0 or bx % 16 == 0:
+					c = c.lightened(0.1)
+				elif y == 6 or bx % 16 == 14:
+					c = c.darkened(0.08)
+				img.set_pixel(x, course * 8 + y, c)
+	for i in own.randi_range(1, 3):  # moss in a joint
+		var x := own.randi_range(1, T - 7)
+		var y := own.randi_range(0, 3) * 8 + 7
+		for d in own.randi_range(3, 6):
+			img.set_pixel(x + d, y, MOSS)
+
+
+## Upright ribs of bark, the same in every variant so they run unbroken up a trunk; each variant has
+## its own nicks, and now and then a knot.
+static func _bark(img: Image, shared: RandomNumberGenerator, own: RandomNumberGenerator, base: Color, step: float, knots: bool) -> void:
+	var tone: Array[int] = []
+	while tone.size() < T:
+		var level := shared.randi_range(0, 2)
+		if not tone.is_empty() and level == tone[-1]:
+			level = (level + 1) % 3
+		for i in shared.randi_range(3, 5):
+			tone.append(level)
+	for y in T:
+		for x in T:
+			var c := _shade(base, (tone[x] - 1) * step)
+			if tone[x] > tone[posmod(x - 1, T)]:
+				c = c.lightened(0.07)  # the lit edge of a rib
+			img.set_pixel(x, y, c)
+	for i in 5:  # short nicks across a rib
+		var x := own.randi_range(0, T - 4)
+		var y := own.randi_range(1, T - 2)
+		for d in 3:
+			img.set_pixel(x + d, y, base.darkened(0.3))
+	if knots and own.randf() < 0.5:
+		var c0 := Vector2(own.randi_range(8, T - 9), own.randi_range(8, T - 9))
+		for dy in range(-5, 6):
+			for dx in range(-4, 5):
+				var e := Vector2(dx / 4.0, dy / 5.0).length()
+				if e <= 1.0:
+					var ring := base.darkened(0.32) if e > 0.72 or e < 0.3 else base.lightened(0.08)
+					img.set_pixel(int(c0.x) + dx, int(c0.y) + dy, ring)
+
+
+static func _moss_patches(img: Image, shared: RandomNumberGenerator, own: RandomNumberGenerator) -> void:
+	var g := _grid(shared, own, 4)
+	for y in T:
+		for x in T:
+			var v := _at(g, 4, x, y)
+			if v > 0.72:
+				img.set_pixel(x, y, MOSS if v > 0.77 else MOSS.darkened(0.22))
+
+
+## White birch bark with neat dark dashes.
+static func _birch(img: Image, shared: RandomNumberGenerator, own: RandomNumberGenerator) -> void:
+	_tones(img, shared, own, Color(0.87, 0.85, 0.79), 2, 0.035)
+	for i in 6:
+		var x := own.randi_range(0, T - 9)
+		var y := own.randi_range(1, T - 3)
+		var n := own.randi_range(4, 8)
+		for d in n:
+			img.set_pixel(x + d, y, Color(0.24, 0.23, 0.21))
+			if d > 0 and d < n - 1 and i % 2 == 0:
+				img.set_pixel(x + d, y + 1, Color(0.45, 0.43, 0.39))
+
+
+## Pine bark: tall staggered plates with dark cracks between them.
+static func _plates(img: Image, _shared: RandomNumberGenerator, own: RandomNumberGenerator) -> void:
+	var base := Color(0.42, 0.3, 0.21)
+	for column in 4:
+		var start := (column * 11) % 16  # the same in every variant: cracks run on up the trunk
+		for plate in 2:
+			var tone := own.randf_range(-0.03, 0.03)
+			for y in 16:
+				for x in 8:
+					var c := _shade(base, tone)
+					if x == 7 or y == 15 and x > 1:
+						c = base.darkened(0.32)
+					elif x == 0:
+						c = c.lightened(0.08)
+					img.set_pixel(column * 8 + x, (plate * 16 + y + start) % T, c)
+
+
+## Tree rings: bands of two tones of `wood`, `bark` round the edge.
+static func _rings(img: Image, own: RandomNumberGenerator, wood: Color, bark: Color) -> void:
+	var c0 := Vector2(T / 2.0 - 0.5, T / 2.0 - 0.5) + Vector2(own.randf_range(-1, 1), own.randf_range(-1, 1))
+	for y in T:
+		for x in T:
+			var d := Vector2(x, y).distance_to(c0)
+			var c := wood if int(d / 2.5) % 2 == 0 else wood.darkened(0.11)
+			if d > T * 0.45:
+				c = bark
+			elif d > T * 0.41:
+				c = wood.darkened(0.25)
+			img.set_pixel(x, y, c)
+
+
+## Leaves: dark gaps behind, then overlapping leaves in two tones, each with a lit edge.
+static func _leaves(img: Image, shared: RandomNumberGenerator, own: RandomNumberGenerator, base: Color) -> void:
+	_tones(img, shared, own, base, 3, 0.05)
+	var n := 34
+	for i in n:
+		# The first few sit on the edges and are the same in every variant.
+		var rng := shared if i < 10 else own
+		var p := Vector2i(rng.randi_range(5, T - 7), rng.randi_range(5, T - 7))
+		if i < 10:
+			p = Vector2i(rng.randi_range(-2, 1), rng.randi_range(0, T - 1))
+			if i % 2 == 1:
+				p = Vector2i(p.y, p.x)
+		var c := base.lightened(0.12) if rng.randf() < 0.4 else base
+		for dy in 4:
+			for dx in 4:
+				if (dx == 0 or dx == 3) and (dy == 0 or dy == 3):
+					continue
+				var q := Vector2i(posmod(p.x + dx, T), posmod(p.y + dy, T))
+				var px := c
+				if dy == 0 or dx == 0:
+					px = c.lightened(0.12)
+				elif dy == 3 or dx == 3:
+					px = base.darkened(0.3)
+				img.set_pixelv(q, px)
+
+
+## Pine needles: neat slanting strokes over a dark ground.
+static func _needles(img: Image, shared: RandomNumberGenerator, own: RandomNumberGenerator) -> void:
+	var base := Color(0.17, 0.35, 0.25)
+	_tones(img, shared, own, base.darkened(0.12), 2, 0.04)
+	for i in 40:
+		var rng := shared if i < 10 else own
+		var p := Vector2i(rng.randi_range(3, T - 7), rng.randi_range(0, T - 7))
+		if i < 10:
+			p = Vector2i(rng.randi_range(-3, 0), rng.randi_range(0, T - 1))
+			if i % 2 == 1:
+				p = Vector2i(p.y, p.x)
+		var c := base.lightened(0.16) if rng.randf() < 0.4 else base.lightened(0.05)
+		for d in 5:
+			img.set_pixel(posmod(p.x + int(d / 2.0), T), posmod(p.y + d, T), c if d < 4 else base.darkened(0.3))

@@ -8,6 +8,9 @@
   "markers": [
     {"type": "chest", "id": "chest", "pos": [4, 13, 4], "loot": {"sapling": 4, "stone_bricks": 16, "glass": 8}},
     {"type": "note", "id": "note", "pos": [4, 13, 5], "title": "note.watchtower.title", "text": "note.watchtower.text"},
+    {"type": "repair", "id": "repair", "pos": [6, 13, 7], "done": "repair.watchtower.done", "box": [3, 12, 3, 7, 6, 7], "wall_from": 0, "wall_top": 1,
+      "open_floor": 4, "open_walls": 1, "roof": false, "lights": 2, "clear": 120, "words": {"walls": "repair.missing.lookout", "floor": "repair.missing.lookout_floor", "light": "repair.missing.lookout_light"},
+      "comment": "S5-34: the lookout: its wall closed (rows y 12 and 13), its floor whole but for the stair, two lights up there. The dark mist then keeps `clear` blocks away."},
     {"type": "npc_spot", "id": "keeper", "pos": [8, 0, 11], "npc": "wren_ellory",
       "comment": "route: each leg leaves at `leave` (hour) and walks `path` (local feet positions; y 1 = on the tower floor). Sleeps inside, keeps the door in the morning and evening, walks the grounds at midday.",
       "route": [

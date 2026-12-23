@@ -5,6 +5,8 @@ extends CanvasLayer
 ## (`on_break_started`). Nothing can be done in the world behind it. A parent can end the break early
 ## with the PIN, and approves the task (if one was set) with the PIN; each approval asks the host for
 ## the reward (RewardSync) until it arrives. When break time is off this does nothing at all.
+## S5-18: for a guest whose host has parent controls on, it shows what the host says (ParentSync) instead
+## of this PC's own settings. A task with unlock codes has a box for one.
 
 ## Keep the play time saved this often (seconds), so quitting does not reset it.
 const SAVE_EVERY := 30.0
@@ -15,12 +17,15 @@ const REWARD_ERRORS := {"no_space": "ui.break.reward_full", "too_many": "ui.brea
 ## Emitted when the screen shows or hides (the world holds the player still while it shows).
 signal showing_changed(on: bool)
 ## The Sunrise Lantern reached the pack (the world says so on screen).
-signal reward_arrived
+signal reward_arrived(item: String, count: int)
 ## It could not be given yet (the world shows `text`).
 signal reward_problem(text: String)
 
 var timer: BreakTime
 var rewards: RewardSync
+## Optional: the host's controls, for a guest.
+var remote: ParentSync
+var code_edit: LineEdit
 ## Callable() run when a break starts (the host saves the world).
 var on_break_started: Callable
 var phase := "play"
@@ -61,6 +66,14 @@ func _ready() -> void:
 	_title = _label(box, 34, Color(1.0, 0.86, 0.62))
 	_body = _label(box, 18, Color(0.92, 0.92, 0.95))
 	_clock = _label(box, 40, Color(1, 1, 1))
+	code_edit = LineEdit.new()
+	code_edit.max_length = BreakTime.MAX_CODE_LENGTH + 8
+	code_edit.placeholder_text = Strings.t("ui.break.code")
+	code_edit.custom_minimum_size = Vector2(260, 0)
+	code_edit.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	code_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	code_edit.text_submitted.connect(func(_t: String) -> void: press())
+	box.add_child(code_edit)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 8)
@@ -78,13 +91,49 @@ func _ready() -> void:
 	_note = _label(box, 16, Color(1.0, 0.8, 0.55))
 	if rewards != null:
 		rewards.reward_finished.connect(_on_reward)
+	if remote != null:
+		remote.state_changed.connect(_follow_host)
+		remote.entry_answered.connect(_on_answer)
+		remote.prize_given.connect(func(error: String, item: String, count: int) -> void:
+			if error == "":
+				reward_arrived.emit(item, count)
+			elif REWARD_ERRORS.has(error):
+				reward_problem.emit(Strings.t(REWARD_ERRORS[error])))
 	if timer != null:
-		phase = timer.phase()
+		phase = str(remote.state.phase) if governed() else timer.phase()
 		_show_phase()
 
 
+## True while the host's parent controls hold for this player.
+func governed() -> bool:
+	return remote != null and remote.governs()
+
+
+func _follow_host() -> void:
+	var now: String = str(remote.state.phase) if governed() else timer.phase()
+	if now != phase or phase == "task":
+		var note := _note.text if now == phase else ""
+		phase = now
+		_show_phase()
+		_note.text = note
+
+
+func _on_answer(result: String, locked: int) -> void:
+	_note.text = "" if result == "" else _wrong_text(locked)
+
+
+func _wrong_text(locked: int) -> String:
+	if locked > 0:
+		return Strings.t("ui.break.locked", {"seconds": locked})
+	return Strings.t("ui.break.wrong_code" if code_edit.visible else "ui.break.wrong_pin")
+
+
 func _process(delta: float) -> void:
-	if timer == null or not timer.enabled and timer.rewards_waiting == 0:
+	if governed():
+		if phase == "break":
+			_clock.text = clock_text(remote.break_left())
+		return
+	if timer == null or not timer.enabled and timer.rewards_waiting == 0 and phase == "play":
 		return
 	var was := phase
 	phase = timer.tick(delta)
@@ -121,20 +170,20 @@ func is_showing() -> bool:
 ## The button: a parent's PIN ends the break, or approves the task.
 func press() -> void:
 	var pin := pin_edit.text
+	var code := code_edit.text if code_edit.visible else ""
 	pin_edit.text = ""
+	code_edit.text = ""
+	if governed():
+		remote.submit(pin, code)
+		return
 	if timer.locked_for() > 0:
 		_note.text = Strings.t("ui.break.locked", {"seconds": timer.locked_for()})
 		return
-	var ok := false
-	if phase == "break":
-		ok = timer.end_break(pin)
-	elif phase == "task":
-		ok = timer.approve_task(pin)
-		if ok:
-			_reward_left = 0.0  # ask for it straight away
-	if not ok:
-		_note.text = Strings.t("ui.break.wrong_pin") if timer.locked_for() == 0 else Strings.t("ui.break.locked", {"seconds": timer.locked_for()})
+	if timer.enter(code if pin == "" else pin) != "":
+		_note.text = _wrong_text(timer.locked_for())
 		return
+	if phase == "task":
+		_reward_left = 0.0  # ask for it straight away
 	timer.save()
 	phase = timer.phase()
 	_show_phase()
@@ -159,29 +208,52 @@ func _show_phase() -> void:
 			_button.text = Strings.t("ui.break.end")
 		"task":
 			_title.text = Strings.t("ui.break.task_title")
-			_body.text = Strings.t("ui.break.task_body", {"task": timer.task})
+			var t := _task_shown()
+			_title.text = Strings.t("ui.break.task_title") if int(t.total) < 2 else Strings.t("ui.break.task_title_of", {"n": t.number, "total": t.total})
+			_body.text = Strings.t("ui.break.task_body_code" if t.codes else "ui.break.task_body", {"task": t.task})
+			if int(t.minutes) > 0:
+				_body.text += "\n" + Strings.t("ui.break.task_earns", {"time": ParentPanel.minutes_text(t.minutes)})
 			_clock.visible = false
 			_button.text = Strings.t("ui.break.approve")
+	code_edit.visible = phase == "task" and bool(_task_shown().codes)
 	if on:
 		for p in get_tree().get_nodes_in_group(&"ui_panel"):
-			if p.is_open():
+			if p.is_open() and not p is ParentWindow:
 				p.set_open(false)
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		pin_edit.grab_focus()
-	elif changed:
+		if not _parent_is_here():
+			(code_edit if code_edit.visible else pin_edit).grab_focus()
+	elif changed and not _parent_is_here():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if changed:
 		showing_changed.emit(on)
 
 
-## While showing, keys reach only the PIN box: nothing else in the world can be opened or used.
+## The task that is up: {task, number, total, minutes, codes: whether it has unlock codes}.
+func _task_shown() -> Dictionary:
+	var out := {"task": "", "number": 1, "total": 1, "minutes": 0, "codes": false}
+	if governed():
+		out.merge({"task": str(remote.state.get("task", "")), "number": JsonUtil.int_or(remote.state.get("number"), 1), "total": JsonUtil.int_or(remote.state.get("total"), 1),
+			"minutes": JsonUtil.int_or(remote.state.get("minutes"), 0), "codes": remote.state.get("codes") is bool and remote.state.codes}, true)
+	elif timer != null and timer.task_next < timer.tasks.size():
+		var t: Dictionary = timer.tasks[timer.task_next]
+		out.merge({"task": t.text, "number": timer.task_next + 1, "total": timer.tasks.size(), "minutes": t.minutes, "codes": not (t.codes as Array).is_empty()}, true)
+	return out
+
+
+## While showing, keys reach only the PIN and code boxes: nothing else in the world can be opened or used.
 func _input(event: InputEvent) -> void:
-	if not is_showing() or not event is InputEventKey:
+	if not is_showing() or not event is InputEventKey or _parent_is_here():
 		return
-	if not pin_edit.has_focus():
+	if not pin_edit.has_focus() and not code_edit.has_focus():
 		pin_edit.grab_focus()
 	if event.is_pressed() and (event as InputEventKey).keycode in [KEY_ESCAPE, KEY_TAB]:
 		get_viewport().set_input_as_handled()  # no menus, no focus hopping
+
+
+## True while the parent settings are open over this screen.
+func _parent_is_here() -> bool:
+	return is_inside_tree() and get_tree().get_nodes_in_group(&"ui_panel").any(func(p: Node) -> bool: return p is ParentWindow and p.is_open())
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -195,7 +267,7 @@ func _on_reward(error: String) -> void:
 		timer.reward_given()
 		timer.save()
 		_reward_left = 0.0
-		reward_arrived.emit()
+		reward_arrived.emit(str(rewards.last_prize.get("item", RewardSync.ITEM)), int(rewards.last_prize.get("count", 1)))
 	else:
 		_reward_left = 600.0 if error == "too_many" else 30.0  # try again later
 	if REWARD_ERRORS.has(error):

@@ -24,6 +24,8 @@ var found: Callable
 var hour: Callable
 ## Callable() -> Variant: where the camera is (a Vector3), or null if there is none yet.
 var eye: Callable
+## Optional Callable() -> float: 1 where the sun never reaches (the catacombs): lights burn there at every hour.
+var underground: Callable
 var chooser := LightChooser.new()
 ## How many of the pool may be used (GraphicsQuality: fewer on Low). -1: all of them.
 var limit := -1
@@ -80,6 +82,8 @@ func refresh() -> void:
 	if found.is_valid():
 		add_found(found.call())
 	var strength := data.strength_at(float(hour.call())) if hour.is_valid() else 0.0
+	if underground.is_valid():
+		strength = maxf(strength, float(underground.call()))
 	var at: Variant = eye.call() if eye.is_valid() else null
 	var pick: Array[Vector3i] = []
 	if strength > 0.0 and at is Vector3:

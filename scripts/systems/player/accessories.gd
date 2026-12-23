@@ -1,0 +1,67 @@
+class_name Accessories
+extends RefCounted
+## S5-19: the things a player can wear (data/accessories.json): what there is, where each is worn and the boxes
+## it is made of. They can only be won by finishing real-world tasks (RewardSync): they are not items, so they
+## can never be found, crafted, traded or dropped. Who owns what is in AccessoryStore.
+
+const PATH := "res://data/accessories.json"
+## One thing is worn in each.
+const SLOTS: Array[String] = ["head", "face", "neck", "back", "badge"]
+const BOX_NUMBERS := 9
+## How a prize message names an accessory rather than an item: "wear:<id>".
+const PRIZE_PREFIX := "wear:"
+
+static var _all: Dictionary = {}
+
+
+## Every accessory: id -> {id, slot, boxes: [{on, size, at, color}]}, in the file's order.
+static func all() -> Dictionary:
+	if _all.is_empty():
+		_all = read(JsonUtil.read_file(PATH))
+	return _all
+
+
+## The usable accessories in `raw` (the file's content).
+static func read(raw: Variant) -> Dictionary:
+	var out := {}
+	if not raw is Dictionary or not raw.get("accessories") is Array:
+		return out
+	for a: Variant in raw.accessories:
+		if not a is Dictionary or not a.get("id") is String or not a.get("slot") in SLOTS or not a.get("boxes") is Array:
+			continue
+		var boxes: Array = []
+		for b: Variant in a.boxes:
+			if not b is Array or (b as Array).size() != BOX_NUMBERS + 1 or not b[0] in ["head", "body"]:
+				continue
+			var n: Array = (b as Array).slice(1)
+			if n.all(func(v: Variant) -> bool: return v is float or v is int):
+				boxes.append({"on": b[0], "size": Vector3(n[0], n[1], n[2]), "at": Vector3(n[3], n[4], n[5]), "color": Color(n[6], n[7], n[8])})
+		if not boxes.is_empty():
+			out[a.id] = {"id": a.id, "slot": a.slot, "boxes": boxes}
+	return out
+
+
+static func name_of(id: String) -> String:
+	return Strings.t("wear.%s" % id)
+
+
+## The real accessories in `v`, each once.
+static func clean(v: Variant) -> Array[String]:
+	var out: Array[String] = []
+	if v is Array:
+		for id: Variant in v:
+			if id is String and all().has(id) and not out.has(id):
+				out.append(id)
+	return out
+
+
+## What can be worn together of `v`: real accessories, the last one of each slot.
+static func clean_worn(v: Variant) -> Array[String]:
+	var by_slot := {}
+	for id in clean(v):
+		by_slot[all()[id].slot] = id
+	var out: Array[String] = []
+	for slot in SLOTS:
+		if by_slot.has(slot):
+			out.append(by_slot[slot])
+	return out

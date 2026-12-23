@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "john_15_5",
+  "reference": "John 15:5",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "I am the vine. You are the branches. He who remains in me and I in him bears much fruit, for apart from me you can do nothing.",
+  "blanks": ["vine", "branches", "remains", "fruit", "apart", "nothing"],
+  "extra_words": ["root", "stones", "everything", "bread"]
+}

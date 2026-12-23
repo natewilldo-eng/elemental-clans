@@ -1,7 +1,7 @@
 class_name CompassBar
 extends CanvasLayer
 ## The compass bar across the top of the screen (S4-14): the directions, the landmarks this player has
-## found (CompassSync), a dot for each other player in their colour (with their name and distance when
+## found (CompassSync), a little house for their home (the bed they last slept in), a dot for each other player in their colour (with their name and distance when
 ## the dot is near the middle), and a "discovered" line when a landmark is found for the first time.
 ## It only reads; nothing here changes the game. Where things sit is CompassMath.offset_of.
 ##
@@ -21,6 +21,8 @@ const DIRECTIONS := [["dir.short.n", 0.0], ["dir.short.ne", 45.0], ["dir.short.e
 var sync: CompassSync
 ## The players' bodies, named by peer id (World.players).
 var players: Node
+## Optional: Callable() -> Array of Vector3: the jeeps found so far (S5-14).
+var jeeps_at: Callable
 ## Callable() -> Camera3D (or null).
 var camera: Callable
 var _draw_node: Control
@@ -32,7 +34,7 @@ func setup(p_sync: CompassSync, p_players: Node, p_camera: Callable) -> void:
 	sync = p_sync
 	players = p_players
 	camera = p_camera
-	layer = 5
+	layer = 3  # behind the screens you open (layer 5)
 	_draw_node = Control.new()
 	_draw_node.name = "Bar"
 	_draw_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -62,10 +64,10 @@ static func title(s: String) -> String:
 
 ## Shows "Discovered: <name>" under the bar for a few seconds.
 func show_discovered(id: String) -> void:
-	var l := Landmarks.by_id(sync.landmarks, id)
+	var l := Landmarks.find(sync.world_seed, sync.landmarks, id)
 	if l.is_empty():
 		return
-	_line.text = Strings.t("compass.discovered", {"name": title(Strings.t(l.name_key))})
+	_line.text = Strings.t("compass.discovered", {"name": title(Landmarks.name_of(sync.world_seed, l))})
 	_line.visible = true
 	_line.modulate.a = 1.0
 	_line_left = DISCOVERED_SECONDS
@@ -81,7 +83,7 @@ func _process(delta: float) -> void:
 		_draw_node.queue_redraw()
 
 
-## What the bar shows from `from` facing along `forward`: [{kind: "dir" | "landmark" | "player",
+## What the bar shows from `from` facing along `forward`: [{kind: "dir" | "landmark" | "home" | "player",
 ## at: -1..1, text: String, color: Color, near: bool (a player's dot near the middle)}].
 func marks(from: Vector3, forward: Vector3) -> Array:
 	var out: Array = []
@@ -96,7 +98,20 @@ func marks(from: Vector3, forward: Vector3) -> Array:
 		var c: Vector2 = l.center
 		var at := CompassMath.offset_of(from, forward, Vector3(c.x, from.y, c.y))
 		if at != INF:
-			out.append({"kind": "landmark", "at": at, "text": title(Strings.t(l.name_key)), "color": Color(1.0, 0.9, 0.6), "near": false})
+			out.append({"kind": "landmark", "at": at, "text": title(Landmarks.name_of(sync.world_seed, l)), "color": Color(1.0, 0.9, 0.6), "near": false})
+	if sync.home is Vector3:
+		var bed: Vector3 = sync.home
+		var at := CompassMath.offset_of(from, forward, bed)
+		if at != INF:
+			var near := absf(at) <= NAME_NEAR
+			out.append({"kind": "home", "at": at, "color": Color(0.65, 0.95, 0.7), "near": near,
+				"text": Strings.t("compass.home_far", {"distance": roundi(Vector2(bed.x - from.x, bed.z - from.z).length())}) if near else Strings.t("compass.home")})
+	for car: Vector3 in (jeeps_at.call() if jeeps_at.is_valid() else []):
+		var at := CompassMath.offset_of(from, forward, car)
+		if at != INF:
+			var near := absf(at) <= NAME_NEAR
+			out.append({"kind": "landmark", "at": at, "color": Color(0.75, 0.9, 1.0), "near": near,
+				"text": Strings.t("compass.jeep_far", {"distance": roundi(Vector2(car.x - from.x, car.z - from.z).length())}) if near else Strings.t("compass.jeep")})
 	if players != null:
 		for body: Node in players.get_children():
 			var peer := int(str(body.name)) if str(body.name).is_valid_int() else 0
@@ -135,8 +150,11 @@ func _draw_bar() -> void:
 			_draw_node.draw_line(Vector2(x, TOP + HEIGHT - 7), Vector2(x, TOP + HEIGHT - 2), Color(1, 1, 1, 0.35), 1.0)
 	var all := marks(c.global_position, forward)
 	# Names nearest the middle first; a name that would overlap one already drawn is left out (its
-	# diamond still shows).
-	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return absf(float(a.at)) < absf(float(b.at)))
+	# diamond still shows). Home comes before any of them.
+	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if (a.kind == "home") != (b.kind == "home"):
+			return a.kind == "home"
+		return absf(float(a.at)) < absf(float(b.at)))
 	var taken: Array[Rect2] = []
 	for m: Dictionary in all:
 		var x := mid + float(m.at) * WIDTH * 0.5
@@ -147,10 +165,13 @@ func _draw_bar() -> void:
 				var w := font.get_string_size(m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 				_draw_node.draw_string(font, Vector2(x - w * 0.5, TOP + 20), m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size,
 					Color(1, 1, 1, 0.9 * fade))
-			"landmark":
+			"landmark", "home":
 				var col: Color = m.color
 				col.a = fade
 				var pts := PackedVector2Array([Vector2(x, TOP + 3), Vector2(x + 4, TOP + 7), Vector2(x, TOP + 11), Vector2(x - 4, TOP + 7)])
+				if m.kind == "home":  # a roof on a wall
+					pts = PackedVector2Array([Vector2(x, TOP + 1), Vector2(x + 7, TOP + 7), Vector2(x + 4.5, TOP + 7), Vector2(x + 4.5, TOP + 12),
+						Vector2(x - 4.5, TOP + 12), Vector2(x - 4.5, TOP + 7), Vector2(x - 7, TOP + 7)])
 				_draw_node.draw_colored_polygon(pts, col)
 				var w := font.get_string_size(m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 				var box := Rect2(x - w * 0.5 - 4, TOP + HEIGHT, w + 8, 14)

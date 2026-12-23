@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "1_peter_5_7",
+  "reference": "1 Peter 5:7",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "Casting all your worries on him, because he cares for you.",
+  "blanks": ["worries", "cares"],
+  "extra_words": ["stones", "looks", "songs"]
+}

@@ -18,6 +18,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
   from gameplay code. Never send temperature/top_p/top_k (deprecated for current models).
 - Never commit secrets. The API key lives in config/secrets.cfg (git-ignored) or GEMINI_API_KEY.
 - Never change TerrainGenerator output casually: edits are stored on top of it. If you must, bump TerrainGenerator.VERSION and regenerate the golden values in tests/test_terrain.gd.
+- Terrain code runs on many threads: never read a `const` Array there (by index or in a `for`), it can give the wrong entry in Godot 4.4. Use a typed `static var`.
 - Every save file carries format_version. Add a migration step whenever a format changes.
 - Content (recipes, NPCs, quests) lives in data/ as JSON. Player-facing text goes in data/strings.json.
 - Log the source and license of every asset in ASSETS.md BEFORE committing it.
@@ -30,15 +31,16 @@ Read this before every task. Give each agent ONE ticket plus this file.
 - One system per module; communicate through signals and small interfaces.
 - Comment public interfaces. Every networked feature gets a test or a debug command.
 - Small commits. Each ticket has acceptance criteria; do not expand scope.
-- Run `./run_tests.sh` (set GODOT=/path/to/godot) before every commit. It must exit 0.
+- Run `./run_tests.sh` (set GODOT=/path/to/godot; JOBS=4 runs the same tests in parallel) before every commit. It must exit 0.
 
 ## Module map
 | Path | Purpose |
 |------|---------|
 | scripts/systems/pets/pet_state_machine.gd | Host-side pet logic: states, recovery, serialization |
 | scripts/systems/pets/pet_species.gd | Pet species from data/pets/*.json (look, size, speeds, biome, taming) |
-| scripts/world/pet_body.gd | A pet you see, built from its species; host physics, client smoothing |
-| scripts/systems/pets/wild_spawner.gd | Where wild creatures live, from the seed, by biome (pure functions) |
+| scripts/world/pet_body.gd | A pet in the world: host physics, client smoothing |
+| scripts/world/{pet_shape,pet_animator}.gd | S5-7: a creature's parts built from its species (shared meshes), and how they move: legs, tail, ears, wings, gaze, blinking, breathing. Only looks, worked out on each peer |
+| scripts/systems/pets/wild_spawner.gd | Where wild creatures live, from the seed, by biome (and height above the sea, S5-8) (pure functions) |
 | scripts/systems/pets/pet_trust.gd | Taming progress per creature and player (patience, return, fetch); saved |
 | scripts/systems/pets/pet_names.gd | Pet name rules and the family-friendly word filter (data/name_filter.json) |
 | scripts/ui/pets_panel.gd | P: your pets; follow, stay, go home, rename, give |
@@ -58,17 +60,44 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/world/waterfall_effects.gd | Mist and rushing sound at each waterfall (S4-8); where waterfalls go is TerrainGenerator.waterfalls |
 | scripts/systems/building/path_planner.gd | Worn paths, bridges and the old road (S4-9), from the seed; TerrainGenerator.height_at uses them |
 | scripts/systems/building/glades.gd | Enchanted groves (S4-10), from the seed: silver ring, flower clearing, stone; the taming bonus |
+| scripts/systems/building/regions.gd | S5-2 (terrain v6): places across the whole world, one to a 256-block square, from the seed; villages and lighthouses are only spots so far |
+| scripts/systems/building/coast.gd | S5-3 (terrain v6): the sea bed, beaches, rocky shores, cliffs, stacks and sea caves, from the seed; what each is made of |
+| scripts/systems/building/ruins.gd, data/structures/ruinwood | S5-4 (terrain v6): Ruinwood's old cities, from the seed: street grid, ruin pieces (turned, mirrored, mossy, vines) and the city hearts |
+| scripts/systems/building/wilds.gd | S5-5 (terrain v6): ponds, logs, boulders, tall grass, bushes, reeds and the vines on cliffs, from the seed |
+| scripts/systems/building/sky_islands.gd | S5-5 (terrain v6): floating rock near the Highlands, with its trees and springs |
+| scripts/systems/building/grottoes.gd, scripts/world/grotto_effects.gd | S5-11 (terrain v7): hidden grottoes in the sea cliffs, from the seed; their glow-worms and glow |
+| scripts/systems/building/catacombs.gd | S5-36 (terrain v9): the halls under Ruinwood's old cities, from the seed: stairwell, maze, lamps, sealed vault, walled-up room with messages only the Dawn Lens shows. Added to v8 worlds when opened, except where someone built (`closed_catacombs`) |
+| scripts/world/lighthouse_light.gd | S5-11: a relit lighthouse's sweeping beams (lit by a light block on its stand: StructureSync.lamps) |
+| scripts/systems/puzzles/light_beam.gd, scripts/networking/puzzle_sync.gd | S5-11: the mirror puzzles in the old city squares: how light goes, turning mirrors (host), saved as `puzzles` |
+| scripts/systems/building/villages.gd, data/structures/village | S5-12 (terrain v8): villages: levelled ground, pieces turned to face a square, everyone's daily route |
+| scripts/systems/npcs/village_people.gd, data/npcs/village/people.json | S5-12: who lives in a village, from templates and the seed (names, trades, looks, lines, places they know); never sent |
+| scripts/networking/homecoming.gd, data/npcs/returning/people.json | S5-32: people come back to places that players mend (the lighthouse, the old bridge, the library, the watchtower): host decides and saves (`folk`), the rest is from the seed, the clock and the blocks |
+| scripts/networking/travel_sync.gd, scripts/ui/travel_panel.gd | S5-35: T: going to another player or bringing them here: host decides, guests ask first (Y/N) |
+| scripts/networking/charm_sync.gd | S5-33: what the memory stones' keepsakes do while carried: quick saplings, a glow that keeps the mist off, easier trust |
+| scripts/systems/structures/repair_check.gd | S5-32: when a ruined building counts as repaired, in any style (the library, the watchtower's lookout): floor, walls, roof, lights |
+| scripts/systems/player/player_look.gd, scripts/ui/character_panel.gd | How a player looks (boy or girl, hair style, outfit, and colours for skin, hair, eyes, top, trousers, boots; S5-40): saved per player, checked by the host, chosen in the main menu |
+| scripts/world/{person_figure,player_body}.gd | The person that NPCs and players share, built of PetShape's bevelled boxes (S5-40: boys and girls, hair styles, outfits, blinking); a player's body as others see it, with its name |
+| scripts/systems/music/{music_maker,music_player}.gd, tools/make_music.gd, data/music | S5-22: Haven's own piano pieces: written in code, rendered once by the tool, played at random with long quiet between |
+| scripts/ui/verses_panel.gd | S5-23: V: the verses you have remembered, and how many of all |
+| scripts/networking/lan_games.gd | S5-25: finding games on the home network (the menu asks, hosts answer): UDP, name and count only |
+| scripts/systems/vehicles/jeep_paints.gd, data/jeep_paints.json | S5-38: paint for the jeeps: won by finishing tasks or remembering verses, kept per player (AccessoryStore), put on from the O window beside a mended jeep |
+| RepairCheck.square_missing, data/structures/ruinwood/heart.json ("repair") | S5-39: mending an old city square: paving, six columns, four lights; opens the wardens' chest, keeps the mist off, brings the street-wardens (Homecoming) |
+| scripts/systems/update/{game_update,update_finisher}.gd, scripts/networking/{update_server,update_client}.gd, scripts/ui/update_panel.gd, tools/sign_update.gd | S5-37: the packaged game updates itself from the host's PC: signed notes, a small TCP protocol that must never change, installing beside the old files. The private key (config/update_signing.key) is never committed. Bump GameUpdate.ENGINE when Haven.exe or the voxel library changes |
+| scripts/ui/{settings_panel,settings_window}.gd | S5-25: this player's settings, in the main menu and in a world (F2) with the way back to the menu |
+| scripts/world/far_places.gd | S5-2: notes, chests, mist and glow of far places, made as a player comes near |
 | scripts/systems/structures/{structure,structure_placer}.gd | Hand-built structures from data/structures (overlay, turning) and where each stands: tower, nook, landmarks (S4-11) |
 | scripts/world/glade_effects.gd | Each glade's dusk glow and night fireflies |
 | scripts/systems/lights/{block_light_data,light_chooser}.gd | S4-12: which blocks give light (data/lights.json), dusk and dawn fade, choosing the nearest for the few real lights |
 | scripts/world/block_lights.gd | The pool of real lights at night; light blocks from the generator (glowcaps, landmarks) and from edits |
 | scripts/systems/graphics/graphics_quality.gd | S4-13: Low / Medium / High (saved per player): shadows, SSAO, view distance, clouds, water waves, lantern lights |
+| scripts/systems/graphics/graphics_guard.gd | Notices a crashed graphics driver: saves, says so in a Windows message, closes (instead of a frozen picture and an endless log) |
 | scripts/world/sky.gdshader | S4-13: the sky (gradient, sun glow, stars, drifting clouds); DayNight sets it from data/day_night.json |
 | scripts/systems/compass/{landmarks,compass_math}.gd | S4-14: the places the compass can show (from the seed) and where things sit on the bar |
 | scripts/networking/compass_sync.gd | S4-14: host finds landmarks per player ID (saved as `discoveries`), the roster for player dots |
 | scripts/ui/compass_bar.gd | S4-14: the compass bar: directions, found places, other players as dots, "Discovered" |
 | scripts/systems/health/hearts.gd | S4-15: hearts rules: which falls cost what, refilling, the daze |
 | scripts/networking/health_sync.gd | S4-15: host keeps every player's hearts, the daze and waking at their bed (saved as `health`, with Peaceful) |
+| scripts/networking/place_sync.gd | Host remembers where each player left off (saved as `places`) and puts them back there on joining |
 | scripts/ui/hearts_bar.gd | S4-15: hearts over the hotbar, the hit flash (comfort: soft vignette), the daze fade |
 | scripts/systems/dangers/dark_mist.gd | S4-15: where and when the dark mist gathers (seed, hour, light blocks), how it slows you; never sent |
 | scripts/networking/mist_watch.gd | S4-15: host wears hearts down for players standing in the mist (not in Peaceful) |
@@ -76,20 +105,39 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/dangers/shadow_rules.gd, data/shadows.json | S4-15: gloomwisps: the numbers, where one may appear, what a swing reaches, the nudge |
 | scripts/networking/shadow_sync.gd | S4-15: host spawns gloomwisps near players in the dark, drifts them, nudges and hurts, drives them off; never pets |
 | scripts/world/shadow_view.gd | S4-15: gloomwisps as you see them (dark puffs, violet haze, pale eyes) and the swing at one |
+| scripts/systems/vehicles/{jeep_rules,jeep_motion}.gd, data/jeep.json | S5-14: the jeep's numbers, parts and where it was abandoned; how it drives over blocks and halts for anyone (host) |
+| scripts/networking/jeep_fleet.gd | S5-24: the world's four jeeps: each a JeepSync; nobody sits in two, none drives into another (saved as `jeeps`) |
+| scripts/networking/jeep_sync.gd | S5-14: host owns one jeep: parts, seats, the pet riding along, rescue; every peer draws it and seats the riders (saved as `jeep`) |
+| scripts/systems/wildlife/wildlife.gd | S5-9: birds, fish, butterflies and crabs: where, when and how they move, from the seed and the shared hour (pure functions; never sent) |
+| scripts/world/wildlife_view.gd | S5-9: draws the wildlife near the camera (a MultiMesh each; cells worked out on a worker thread) and scatters it from players |
+| scripts/systems/weather/weather.gd | S5-10: when it rains and when fog banks drift by, from the seed, day and hour (pure functions); what they do to the sky and fog |
+| scripts/world/weather_view.gd | S5-10: rain that stops at roofs, leaves and water, snow on the peaks, fog banks, the sound of rain; only looks |
+| scripts/world/light_shafts.gd | S5-10: shafts of light under the trees of a wood at golden hour, from the seed's trees (none at Low) |
+| scripts/world/place_sounds.gd | S5-10: waves by the sea, birdsong by day, wind in Ruinwood's leaves; made in code on a worker thread |
+| scripts/world/jeep_body.gd | S5-14: how the jeep looks and sounds, all made in code |
+| scripts/systems/building/plant_grower.gd | S5-6 (host): grass spreads onto bare dirt, hung vines grow down, picked berry bushes ripen; all as world edits |
 | scripts/systems/building/water_flow.gd | Flowing water (host): water runs into places opened next to it, as world edits of FLOWING_WATER; still water stays still |
 | scripts/systems/inventory/{item_registry,inventory,crafter}.gd | Items, host-authoritative inventory, atomic data-driven crafting |
 | scripts/util/json_util.gd | Shared JSON helpers (lenient ints, silent parse) |
 | scripts/util/step_up.gd | Walking up onto low things (beds now, slabs and stairs later) for players and pets |
 | scripts/systems/building/block_library.gd | Every block's look and shape; runs of ids for blocks that face a way (stairs, ladders, doors, fences, gates) |
 | scripts/systems/building/digging.gd | How long breaking takes (data/digging.json) and how pickaxes, axes and shovels speed it up |
+| scripts/systems/building/{block_textures,clean_tiles}.gd | The block atlas, drawn in code; clean_tiles has the terrain and building tiles in the clean style (S5-1), with edges that match between variants |
+| scripts/systems/building/biome_tint.gd, scripts/world/biome_tint_map.gd, data/biome_tints.json | S5-1: the colour of grass, moss and leaves by biome, from the seed; the map around the camera the block shader reads |
 | data/items.json, data/recipes.json | Item and recipe definitions (block_id links an item to a WorldEditLog block id) |
 | data/npcs/*.json | NPC personas, knowledge, and 24 fallback lines each |
 | data/verses/*.json | Memory stone verses (WEBBE, public domain): reference, exact text, level, blanks |
 | scripts/systems/memory/{memory_challenge,stone_placer}.gd | A verse and its blanks; where stones stand in the open (pure functions of the seed) |
+| scripts/systems/memory/memory_drill.gd | S5-41: learning verses by heart: each player's set of 6, whichever stone they stop at; 5 steps with fewer words left; what moves a verse on (pure functions, the same on host and guest) |
 | scripts/networking/memory_sync.gd | Memory stones: host checks answers, blooms, first-time charms (saved by player ID) |
 | scripts/networking/sleep_sync.gd | Beds and sleeping: host checks night, beds and who is in bed; skips to morning when all are |
-| scripts/ui/frame_counter.gd | F3 frame counter and /fps; how to measure is in docs/PERFORMANCE.md |
-| scripts/systems/break/break_time.gd | Break time set by a parent: PIN (hashed), play timer, break, task approval; user://parent.cfg only |
+| scripts/ui/frame_counter.gd | F3: where you are, and the frame counter (/fps); how to measure is in docs/PERFORMANCE.md |
+| scripts/systems/break/break_time.gd | Break time set by a parent: PIN (hashed), play timer, break, the list of tasks with their time and unlock codes (S5-18), guests' clocks; user://parent.cfg only |
 | scripts/ui/{break_screen,parent_panel}.gd | The break screen in the world; parent settings in the main menu |
-| scripts/networking/reward_sync.gd | Chore reward: the host gives a Sunrise Lantern (capped per day) |
+| scripts/networking/parent_sync.gd | S5-18: the host's parent controls for every guest: their clock, breaks, tasks, codes and prizes |
+| scripts/ui/parent_window.gd | S5-18: F4 while hosting: the parent settings and who is playing |
+| scripts/systems/player/{accessories,accessory_store}.gd, scripts/networking/accessory_sync.gd, scripts/ui/wardrobe_panel.gd, data/accessories.json | S5-19: things to wear, won only by finishing tasks: what there is, who owns what (host's PC, by player ID, not in a world), O to put them on |
+| scripts/ui/{host_screen,player_times}.gd | S5-20: the screen of a parent who hosts without playing (MultiplayerManager.keeping, World._setup_keeping), and the list of who is playing with its buttons |
+| scripts/networking/storage_sync.gd, scripts/ui/storage_screen.gd | S5-27: the players' chests: the host keeps what is in them (saved as `storage`); the screen, shared live |
+| scripts/networking/reward_sync.gd | Chore reward: the host gives a prize drawn from data/prizes.json (capped per day) |
 | tests/ | Headless tests; runner is tests/run_tests.gd |

@@ -23,6 +23,9 @@ const COLUMN_CACHE_MAX := 256
 var report_ids: Dictionary = {}
 var _found: Array = []  # [[cell, id], ...] placed since take_found() last ran
 var _found_mutex := Mutex.new()
+## Set when the world closes. Voxel Tools finishes every chunk it has queued before a world can go, and
+## after a long trip that is thousands: from then on they are left empty, so leaving does not hang.
+var closing := false
 
 
 func _init(p_seed: int = 0, p_overlay: EditOverlay = null) -> void:
@@ -37,6 +40,8 @@ func _get_used_channels_mask() -> int:
 
 func _generate_block(out_buffer: VoxelBuffer, origin: Vector3i, lod: int) -> void:
 	out_buffer.fill(TerrainGenerator.AIR, VoxelBuffer.CHANNEL_TYPE)
+	if closing:
+		return
 	if lod != 0:
 		return  # VoxelTerrain (blocky) only requests LOD 0
 	var size: Vector3i = out_buffer.get_size()
@@ -52,7 +57,7 @@ func _generate_block(out_buffer: VoxelBuffer, origin: Vector3i, lod: int) -> voi
 				var id := TerrainGenerator.block_in_column(col, x, origin.y + ly, z)
 				if id != TerrainGenerator.AIR:
 					out_buffer.set_voxel(id, lx, ly, lz, VoxelBuffer.CHANNEL_TYPE)
-					if (origin.y + ly >= int(col.h) or col.get("site") != null) and report_ids.has(id):
+					if (origin.y + ly >= int(col.h) or col.get("site") != null or col.has("deep")) and report_ids.has(id):
 						found.append([Vector3i(x, origin.y + ly, z), id])
 	if not found.is_empty():
 		_found_mutex.lock()

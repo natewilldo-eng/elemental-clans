@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_27_1",
+  "reference": "Psalm 27:1",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "The LORD is my light and my salvation. Whom shall I fear? The LORD is the strength of my life. Of whom shall I be afraid?",
+  "blanks": ["light", "salvation", "fear", "strength", "afraid"],
+  "extra_words": ["shadow", "anger", "tired", "road"]
+}

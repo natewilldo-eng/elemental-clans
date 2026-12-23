@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "_comment": "A pet species. Colours are #rrggbb. speeds are blocks per second (a walking player does 5). size scales the whole body. ears: pointed, floppy or round. tail: long, short or bushy. look.coats: more coats ({fur, chest, eyes optional}) besides the look's own (coat 0); wild ones get one from the seed. home_biome: meadow or grove. sleeps_in_beds: curls up in a cat bed near by when idle. taming.method: food (one treat), patience (stand still nearby, nothing in hand), return (say hello on different days) or fetch (throw a stick with E); taming.needs: seconds, days or games (optional); taming.treats are items the pet loves.",
+  "_comment": "A pet species. Colours are #rrggbb. speeds are blocks per second (a walking player does 5). size scales the whole body. ears: pointed, floppy or round. tail: long, short, bushy or puff. snout: short, long, narrow, soft or button. feet: paws, hooves or big. look.coats: more coats ({fur, chest, eyes optional}) besides the look's own (coat 0); wild ones get one from the seed. home_biome: meadow or grove. sleeps_in_beds: curls up in a cat bed near by when idle. taming.method: food (one treat), patience (stand still nearby, nothing in hand), return (say hello on different days) or fetch (throw a stick with E); taming.needs: seconds, days or games (optional); taming.treats are items the pet loves.",
   "id": "cat",
   "name_key": "pet.species.cat",
   "default_name_key": "pet.default_name",
@@ -13,6 +13,8 @@
     "chest": "#f5e0bd",
     "eyes": "#261f1a",
     "nose": "#e68c8c",
+    "snout": "short",
+    "feet": "paws",
     "ears": "pointed",
     "tail": "long",
     "coats": [

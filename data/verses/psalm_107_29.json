@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_107_29",
+  "reference": "Psalm 107:29",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "He makes the storm a calm, so that its waves are still.",
+  "blanks": ["storm", "calm", "waves"],
+  "extra_words": ["fire", "clouds", "loud"]
+}

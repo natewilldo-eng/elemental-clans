@@ -30,6 +30,19 @@ var highland_amount := 0.0
 ## S4-15: how much the camera is inside the dark mist (0..1), set by MistBanks: darker, thicker fog.
 var dark_mist_amount := 0.0
 var _highland_target := 0.0
+## S5-10: Optional: Callable() -> Vector2, how much the local player stands on the coast (x) and in
+## Ruinwood (y), 0..1 (TerrainGenerator.coast_weight, ruinwood_weight).
+var place_weights: Callable
+var coast_amount := 0.0
+var ruinwood_amount := 0.0
+var _place_target := Vector2.ZERO
+## S5-10: how hard it rains and how thick the fog bank round the camera is (0..1), set by WeatherView.
+var rain_amount := 0.0
+var fog_amount := 0.0
+## S5-10: the weather comes from the seed, unless the host has set it for everyone with /weather
+## (Weather.RAIN, FOG or CLEAR; "": as it comes; not saved).
+var world_seed := 0
+var weather_set := ""
 
 var _env: Environment
 var _sky: ProceduralSkyMaterial
@@ -44,6 +57,9 @@ var _since_grove_check := 0.0
 var _grove_target := 0.0
 
 static var _stars: ImageTexture
+## S5-36: optional Callable() -> bool: the camera is down in the catacombs; and how far that has faded in (0..1).
+var in_halls: Callable
+var underground := 0.0
 static var _clouds: NoiseTexture2D
 const SKY_SHADER := "res://scripts/world/sky.gdshader"
 
@@ -85,13 +101,33 @@ func _process(delta: float) -> void:
 	clock.advance(delta)
 	_cloud_drift += CLOUD_DRIFT * delta
 	_follow_grove(delta)
+	underground = move_toward(underground, 1.0 if in_halls.is_valid() and in_halls.call() else 0.0, delta / 1.2)
 	apply()
 	if is_host and not listeners.is_empty():
 		_since_sync += delta
 		if _since_sync >= clock.sync_seconds:
 			_since_sync = 0.0
 			for id: int in listeners:
-				_send(id, &"sync_hour", [clock.hour])
+				_send(id, &"sync_hour", _now())
+
+
+## S5-10: how much of `kind` (Weather.RAIN or FOG) there is now, everywhere alike.
+func weather_amount(kind: String) -> float:
+	if weather_set != "":
+		return 1.0 if weather_set == kind else 0.0
+	return Weather.amount(world_seed, kind, clock.day, clock.hour)
+
+
+## HOST. Sets the weather for everyone ("": as it comes).
+func set_weather(kind: String) -> void:
+	weather_set = kind
+	for id: int in listeners:
+		_send(id, &"sync_hour", _now())
+
+
+## What sync_hour sends: the hour, the day (the weather needs it) and the weather if the host set it.
+func _now() -> Array:
+	return [clock.hour, clock.day, weather_set]
 
 
 ## Moves grove_amount towards where the player stands (checked a few times a second).
@@ -104,9 +140,13 @@ func _follow_grove(delta: float) -> void:
 		_grove_target = clampf(grove_weight.call(), 0.0, 1.0)
 		if highland_weight.is_valid():
 			_highland_target = clampf(highland_weight.call(), 0.0, 1.0)
+		if place_weights.is_valid():
+			_place_target = (place_weights.call() as Vector2).clamp(Vector2.ZERO, Vector2.ONE)
 	var fade: float = clock.grove.get("fade_seconds", 3.0)
 	grove_amount = move_toward(grove_amount, _grove_target, delta / fade)
 	highland_amount = move_toward(highland_amount, _highland_target, delta / float(clock.highlands.get("fade_seconds", 4.0)))
+	coast_amount = move_toward(coast_amount, _place_target.x, delta / float(clock.coast.get("fade_seconds", 4.0)))
+	ruinwood_amount = move_toward(ruinwood_amount, _place_target.y, delta / float(clock.ruinwood.get("fade_seconds", 4.0)))
 
 
 ## The hour's look with the grove look blended in by `amount` (0..1): green, misty light. The
@@ -139,13 +179,50 @@ static func with_dark_mist(look: Dictionary, amount: float) -> Dictionary:
 	return out
 
 
+## S5-36: the look down in the catacombs, blended in by `amount`: no sun or moon, close dark air, and just enough
+## light to find the way.
+static func with_halls(look: Dictionary, amount: float) -> Dictionary:
+	if amount <= 0.0:
+		return look
+	var a := clampf(amount, 0.0, 1.0)
+	var out := look.duplicate()
+	out.sun_energy = float(look.sun_energy) * (1.0 - a)
+	out.moon_energy = float(look.moon_energy) * (1.0 - a)
+	out.ambient = lerpf(float(look.ambient), 0.16, a)
+	out.fog_color = (look.fog_color as Color).lerp(Color(0.03, 0.035, 0.045), a)
+	out.fog_density = lerpf(float(look.fog_density), 0.045, a)
+	return out
+
+
 ## The look at hour `h`, with the morning mist (open ground only), the Highlands and the grove
 ## blended in by how much the player stands in each.
-static func look_at(c: DayClock, h: float, grove: float, highland: float) -> Dictionary:
+static func look_at(c: DayClock, h: float, grove: float, highland: float, coast: float = 0.0, ruinwood: float = 0.0) -> Dictionary:
 	var look := c.sample(h)
-	look = with_mist(look, c.morning_mist, h, clampf(1.0 - grove - highland, 0.0, 1.0))
+	look = with_place(look, c.coast, coast)
+	look = with_place(look, c.ruinwood, ruinwood)
+	look = with_mist(look, c.morning_mist, h, clampf(1.0 - grove - highland - 0.6 * coast - 0.5 * ruinwood, 0.0, 1.0))
 	look = with_highlands(look, c.highlands, highland)
-	return with_grove(look, c.grove, grove)
+	return with_grove(look, c.grove, grove * (1.0 - ruinwood))
+
+
+## S5-10: the look with a place (DayClock.coast or ruinwood) blended in by `amount`: its fog, the tint of
+## its light and its sky. The sky keeps the hour's own colours at sunrise, sunset and night.
+static func with_place(look: Dictionary, place: Dictionary, amount: float) -> Dictionary:
+	if amount <= 0.0 or place.is_empty():
+		return look
+	var out := look.duplicate()
+	var a := clampf(amount, 0.0, 1.0)
+	var light := clampf(float(look.ambient), 0.15, 1.0)
+	var m: float = place.mix * a
+	var by_day := m * smoothstep(0.45, 0.95, light)
+	var fog: Color = (place.fog_color as Color) * light
+	fog.a = 1.0
+	out.fog_color = (look.fog_color as Color).lerp(fog, a * (0.45 + 0.45 * smoothstep(0.45, 0.95, light)))
+	out.fog_density = lerpf(float(look.fog_density), float(place.fog_density), a)
+	out.sun_color = (look.sun_color as Color).lerp((look.sun_color as Color) * (place.light_tint as Color), m)
+	out.sky_top = (look.sky_top as Color).lerp(place.sky, by_day)
+	out.sky_horizon = (look.sky_horizon as Color).lerp(fog, by_day)
+	return out
 
 
 ## How thick the morning mist is at hour `h` (0..1): rising from mist.from to mist.peak, gone by
@@ -190,8 +267,11 @@ static func with_highlands(look: Dictionary, hl: Dictionary, amount: float) -> D
 ## Draws the current hour: sun and moon direction and strength, sky colours, stars, fog, ambient.
 func apply() -> void:
 	PetBody.night = PetBody.night_from_hour(clock.hour)  # night-glowing creatures shine with it
-	var look := look_at(clock, clock.hour, grove_amount, highland_amount)
+	var look := look_at(clock, clock.hour, grove_amount, highland_amount, coast_amount, ruinwood_amount)
+	look = Weather.with_rain(look, rain_amount)
+	look = Weather.with_fog(look, fog_amount)
 	look = with_dark_mist(look, dark_mist_amount)
+	look = with_halls(look, underground)
 	var to_sun := DayClock.sun_direction(clock.hour)
 	if _sun != null:
 		_sun.light_color = look.sun_color
@@ -226,6 +306,7 @@ static func sky_shader_look(mat: ShaderMaterial, look: Dictionary, to_sun: Vecto
 	mat.set_shader_parameter("below", look.fog_color)
 	mat.set_shader_parameter("stars_amount", float(look.stars))
 	mat.set_shader_parameter("cloud_drift", drift)
+	mat.set_shader_parameter("cloud_cover", float(look.get("clouds", 0.45)))  # S5-10: rain clouds
 	var lit := Color.WHITE.lerp(sun, 0.45) if float(look.sun_energy) > 0.01 else Color.WHITE
 	var cloud := horizon.lerp(lit, smoothstep(0.2, 0.9, day))
 	mat.set_shader_parameter("cloud_color", cloud)
@@ -274,20 +355,24 @@ func set_hour(h: float) -> void:
 	apply()
 	hour_set.emit(clock.hour)
 	for id: int in listeners:
-		_send(id, &"sync_hour", [clock.hour])
+		_send(id, &"sync_hour", _now())
 
 
 ## HOST. A client asked for the time: remember it and answer. Returns the hour sent.
 func handle_request(sender: int) -> float:
 	listeners[sender] = true
-	_send(sender, &"sync_hour", [clock.hour])
+	_send(sender, &"sync_hour", _now())
 	return clock.hour
 
 
-## CLIENT. Takes the host's time.
-func receive_hour(h: Variant) -> void:
+## CLIENT. Takes the host's time, day and weather.
+func receive_hour(h: Variant, day: Variant = 0, weather: Variant = "") -> void:
 	if not (h is float or h is int):
 		return
+	if day is int and int(day) >= 0:
+		clock.day = day
+	if weather is String and weather in ["", Weather.RAIN, Weather.FOG, Weather.CLEAR]:
+		weather_set = weather
 	clock.hour = DayClock.wrap_hour(float(h))
 	apply()
 	hour_set.emit(clock.hour)
@@ -300,9 +385,9 @@ func request_hour() -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func sync_hour(h: Variant) -> void:
+func sync_hour(h: Variant, day: Variant, weather: Variant) -> void:
 	if not is_host:
-		receive_hour(h)
+		receive_hour(h, day, weather)
 
 
 ## "HH:MM" for an hour of the day, e.g. 18.5 -> "18:30".

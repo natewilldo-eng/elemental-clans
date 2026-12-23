@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "isaiah_41_10",
+  "reference": "Isaiah 41:10",
+  "translation": "WEBBE",
+  "level": 3,
+  "text": "Don’t you be afraid, for I am with you. Don’t be dismayed, for I am your God. I will strengthen you. Yes, I will help you. Yes, I will uphold you with the right hand of my righteousness.",
+  "blanks": ["afraid", "with", "dismayed", "strengthen", "help", "uphold", "hand", "righteousness"],
+  "extra_words": ["against", "asleep", "forget", "weaken"]
+}

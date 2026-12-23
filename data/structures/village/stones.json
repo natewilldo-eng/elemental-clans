@@ -1,0 +1,17 @@
+{
+  "format_version": 1,
+  "id": "village/stones",
+  "name": "landmark.village",
+  "comment": "S5-12 (terrain version 8): A mason's yard: rough stone, cut stone and a carved block. y = 0 is level with the ground. Villages (villages.gd) turns and mirrors it into place: its open side is +z. Changing anything here changes generated worlds.",
+  "overlay": true,
+  "size": [9, 3, 9],
+  "palette": {"B": "stone_bricks", "K": "carved_stone", "O": "worn_stone", "S": "stone", "T": "lantern", "t": "stone_slab"},
+  "markers": [
+    {"type": "work", "id": "work", "pos": [4, 1, 4]}
+  ],
+  "layers": [
+    [".........", ".........", "....O....", "....O....", "..OOOOO..", "....O....", "....O....", "....O....", "....O...."],
+    ["SS.....BB", "S.......B", ".........", "..K...K..", ".........", "........O", "t......TO", ".........", "........."],
+    ["S.......B", ".........", ".........", "......t..", ".........", ".........", ".........", ".........", "........."]
+  ]
+}

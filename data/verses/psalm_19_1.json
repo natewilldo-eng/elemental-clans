@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_19_1",
+  "reference": "Psalm 19:1",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "The heavens declare the glory of God. The expanse shows his handiwork.",
+  "blanks": ["heavens", "glory", "handiwork"],
+  "extra_words": ["oceans", "secrets", "footsteps"]
+}

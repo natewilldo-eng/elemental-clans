@@ -41,7 +41,7 @@ func test_every_new_block_has_an_id_a_shape_and_a_model() -> void:
 			assert_true(box.position.x >= 0.0 and box.position.y >= 0.0 and box.position.z >= 0.0
 				and box.end.x <= 1.0 and box.end.y <= 1.0 and box.end.z <= 1.0, "block %d stays in its cell" % id)
 	var library := BlockLibrary.build()
-	assert_eq(library.get_models().size(), BlockLibrary.FLOWING_WATER + 1, "one model per id, in order")
+	assert_eq(library.get_models().size(), BlockLibrary.LAST_ID + 1, "one model per id, in order")
 
 
 func test_runs_break_back_into_one_item_and_open_and_shut() -> void:

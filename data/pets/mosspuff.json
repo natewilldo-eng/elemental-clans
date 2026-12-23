@@ -14,6 +14,8 @@
     "chest": "#9ec472",
     "eyes": "#1b2216",
     "nose": "#6e5240",
+    "snout": "button",
+    "feet": "paws",
     "ears": "round",
     "tail": "puff",
     "glow": "#8fd65e",

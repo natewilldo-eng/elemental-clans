@@ -1,0 +1,18 @@
+{
+  "format_version": 1,
+  "id": "ruinwood/house",
+  "name": "landmark.city_heart",
+  "comment": "The shell of a small house: a doorway, a window, a stone bench by the wall. y = 0 is level with the ground around it; \".\" leaves what is there. Changing anything here changes generated worlds.",
+  "overlay": true,
+  "size": [10, 6, 9],
+  "palette": {"S": "city_stone", "C": "carved_stone", "s": "stone_slab", "D": "dirt", "F": "fern", "W": "water", "1": "stone_stairs", "2": "stone_stairs@1", "3": "stone_stairs@2", "4": "stone_stairs@3"},
+  "markers": [],
+  "layers": [
+    ["SSSSSSSSSS", "SS..SS.SSS", "S.SS.SS..S", "SS.SS..SSS", "SSS..SS.SS", "S..SS.SS.S", "SSS.SS..SS", "S.SS..SS.S", "SSSSSSSSSS"],
+    ["SSS.SSSSSS", "S........S", "S........S", "S........S", "S........S", "S.....ss.S", "S........S", "S........S", "SSSSSS.SSS"],
+    ["SSS.SSSSSS", "S........S", "S........S", "S........S", ".........S", "S........S", "S........S", "S........S", "SSSSSS.SS."],
+    ["SSS.SSSSSS", "S........S", "S........S", "S........S", "S........S", "S.........", "S.........", "S.........", "SSSSS...S."],
+    ["SSSSSSSSS.", "S.........", "S.........", "S.........", "S.........", "S.........", "S.........", "S.........", "S..S......"],
+    ["SSSSSS....", "S.........", "S.........", "S.........", "S.........", "S.........", "..........", "..........", ".........."]
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "format_version": 1,
+  "id": "village/highlands_home_a",
+  "name": "landmark.village",
+  "comment": "S5-12 (terrain version 8): Stone cottage. y = 0 is level with the ground. Villages (villages.gd) turns and mirrors it into place: its open side is +z. Changing anything here changes generated worlds.",
+  "overlay": true,
+  "size": [11, 8, 9],
+  "palette": {"3": "plank_stairs@2", "4": "plank_stairs@3", "B": "stone_bricks", "F": "wildflower", "G": "glass", "P": "planks", "S": "stone", "T": "lantern", "W": "workbench", "b": "bed", "h": "bed_head", "q": "grass_block", "s": "plank_slab"},
+  "markers": [
+    {"type": "way_in", "id": "0", "pos": [5, 1, 7]},
+    {"type": "way_in", "id": "1", "pos": [5, 1, 5]},
+    {"type": "rest", "id": "0", "pos": [4, 1, 3]},
+    {"type": "rest", "id": "1", "pos": [6, 1, 4]}
+  ],
+  "layers": [
+    ["...........", ".SSSSSSSSS.", ".SPPPPPPPS.", ".SPPPPPPPS.", ".SPPPPPPPS.", ".SPPPPPPPS.", ".SPPPPPPPS.", ".SSSSSSSSS.", "...q...q..."],
+    ["...........", ".BBBBBBBBB.", ".Bbh...B.B.", ".B.......B.", ".B......PB.", ".B.......B.", ".B......WB.", ".BBBB.BBBB.", "...F...F..."],
+    ["...........", ".BBBGBGBBB.", ".B.....B.B.", ".B.......B.", ".G......TG.", ".B.......B.", ".B.......B.", ".BBGB.BGBB.", "..........."],
+    ["33333333333", ".BBBBBBBBB.", ".B.....B.B.", ".B.......B.", ".B.......B.", ".B.......B.", ".B.......B.", ".BBBBBBBBB.", "44444444444"],
+    ["...........", "33333333333", ".B.....B.B.", ".B.......B.", ".B.......B.", ".B.......B.", ".B.......B.", "44444444444", "..........."],
+    ["...........", "...........", "3333333B333", ".B.......B.", ".B.......B.", ".B.......B.", "44444444444", "...........", "..........."],
+    ["...........", "...........", ".......B...", "33333333333", ".B.......B.", "44444444444", "...........", "...........", "..........."],
+    ["...........", "...........", ".......B...", "...........", "sssssssssss", "...........", "...........", "...........", "..........."]
+  ]
+}

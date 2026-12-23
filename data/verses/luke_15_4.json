@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "luke_15_4",
+  "reference": "Luke 15:4",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "Which of you men, if you had one hundred sheep and lost one of them, wouldn’t leave the ninety-nine in the wilderness and go after the one that was lost, until he found it?",
+  "blanks": ["hundred", "sheep", "lost", "wilderness", "found"],
+  "extra_words": ["thousand", "goats", "city", "sold"]
+}

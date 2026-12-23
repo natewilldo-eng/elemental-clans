@@ -39,7 +39,7 @@ var dialogue: DialogueService
 var is_host := true
 ## HOST: Callable(peer_id) -> Node3D (that player's body, or null).
 var player_for: Callable
-## HOST, optional: Callable() -> Dictionary {name, state} of the cat, for the NPC to mention.
+## HOST, optional: Callable(peer) -> Dictionary {name, state} of that player's own pet ({}: none), for the NPC to mention.
 var pet_info: Callable
 ## Optional Callable(peer_id, method: StringName, args: Array) used instead of RPCs (tests).
 var transport: Callable
@@ -56,6 +56,11 @@ var _face_key := ""
 var _face_at := Vector3.ZERO
 
 
+## Where every resident stands now.
+func positions() -> Array:
+	return residents.values().map(func(r: Dictionary) -> Vector3: return (r.body as Node3D).global_position)
+
+
 ## Places the residents of every structure in the world made from `world_seed`. `host_mode`: 1 host,
 ## 0 client, -1 from the peer. `npcs`: NPC definitions by id (default: data/npcs).
 func setup(world_seed: int, p_day_night: DayNight, p_dialogue: DialogueService, host_mode: int = -1, npcs: Dictionary = {}) -> void:
@@ -65,16 +70,44 @@ func setup(world_seed: int, p_day_night: DayNight, p_dialogue: DialogueService, 
 	var defs: Dictionary = npcs if not npcs.is_empty() else NPCLoader.load_all()
 	for p: StructurePlacer.Placement in StructurePlacer.placements(world_seed):
 		for m: Dictionary in p.structure.markers_of("npc_spot"):
-			var npc: Dictionary = defs.get(str(m.get("npc", "")), {})
-			var route := NpcRoute.from_marker(m, Vector3(p.origin) + Vector3(0.5, 0, 0.5))
-			if npc.is_empty() or route == null:
-				continue
-			var body := NpcBody.new()
-			body.name = str(npc.id).to_pascal_case()
-			body.setup(str(npc.id), str(npc.display_name))
-			add_child(body)
-			residents["%s:%s" % [p.id, str(m.id)]] = {"npc": npc, "route": route, "body": body}
+			_add(p, m, defs.get(str(m.get("npc", "")), {}))
 	_place_all(0.0)
+
+
+## S5-12: the people of a village (VillagePeople) move into it, as someone comes near (on every peer).
+func add_village(p: StructurePlacer.Placement, people: Array[Dictionary]) -> void:
+	for m: Dictionary in p.structure.markers_of("npc_spot"):
+		var i: int = m.get("villager", -1)
+		if i >= 0 and i < people.size() and not residents.has("%s:%s" % [p.id, str(m.id)]):
+			_add(p, m, people[i])
+	_place_all(0.0)
+
+
+## S5-32: `npc` lives at `key` and walks `route` from now on (Homecoming); one already there changes to this.
+func settle(key: String, npc: Dictionary, route: NpcRoute) -> void:
+	if route == null:
+		return
+	if residents.has(key):
+		residents[key].npc = npc
+		residents[key].route = route
+	else:
+		_add_body(key, npc, route)
+	_place_all(0.0)
+
+
+func _add(p: StructurePlacer.Placement, m: Dictionary, npc: Dictionary) -> void:
+	var route := NpcRoute.from_marker(m, Vector3(p.origin) + Vector3(0.5, 0, 0.5))
+	if npc.is_empty() or route == null:
+		return
+	_add_body("%s:%s" % [p.id, str(m.id)], npc, route)
+
+
+func _add_body(key: String, npc: Dictionary, route: NpcRoute) -> void:
+	var body := NpcBody.new()
+	body.name = str(npc.id).to_pascal_case()
+	body.setup(str(npc.id), str(npc.display_name), npc.get("look", {}), str(npc.role) if npc.has("look") else "")
+	add_child(body)
+	residents[key] = {"npc": npc, "route": route, "body": body}
 
 
 func _process(delta: float) -> void:
@@ -162,7 +195,7 @@ func handle_talk(sender: int, key: Variant) -> Dictionary:
 	var situation := "chat" if now - int(_last_talk.get(talk_key, -GREET_AFTER_MSEC)) < GREET_AFTER_MSEC else "greet"
 	_last_talk[talk_key] = now
 	_busy[sender] = true
-	var r: Dictionary = await dialogue.request_line(residents[key].npc, context_for(situation))
+	var r: Dictionary = await dialogue.request_line(residents[key].npc, context_for(sender, situation, str(residents[key].npc.get("location", LOCATION_TEXT))))
 	_busy.erase(sender)
 	last_source = str(r.source)
 	last_fallback_reason = str(r.fallback_reason)
@@ -180,11 +213,12 @@ func handle_talk(sender: int, key: Variant) -> Dictionary:
 	return out
 
 
-## HOST. What an NPC is told (DialogueContext trims it again): where it is, the time, the cat.
-func context_for(situation: String) -> Dictionary:
-	var ctx := {"situation": situation, "location": LOCATION_TEXT, "time_of_day": DayNight.format_hour(hour())}
+## HOST. What an NPC is told (DialogueContext trims it again): where it is, the time, and the pet of
+## the player at `peer`, who it talks to (never somebody else's).
+func context_for(peer: int, situation: String, location: String = LOCATION_TEXT) -> Dictionary:
+	var ctx := {"situation": situation, "location": location, "time_of_day": DayNight.format_hour(hour())}
 	if pet_info.is_valid():
-		var pet: Variant = pet_info.call()
+		var pet: Variant = pet_info.call(peer)
 		if pet is Dictionary and not (pet as Dictionary).is_empty():
 			ctx["pet"] = pet
 	return ctx

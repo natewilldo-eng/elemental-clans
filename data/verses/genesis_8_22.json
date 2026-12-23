@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "genesis_8_22",
+  "reference": "Genesis 8:22",
+  "translation": "WEBBE",
+  "level": 3,
+  "text": "While the earth remains, seed time and harvest, and cold and heat, and summer and winter, and day and night will not cease.",
+  "blanks": ["earth", "seed", "harvest", "cold", "summer", "winter", "night", "cease"],
+  "extra_words": ["wind", "storm", "spring", "begin"]
+}

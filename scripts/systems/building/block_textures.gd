@@ -11,7 +11,7 @@ extends RefCounted
 ## without seams.
 
 const TILE := 32
-const VARIANTS := 3
+const VARIANTS := 4
 
 ## Rows of the atlas.
 enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP, LEAVES, SAND, FLOWER,
@@ -35,10 +35,24 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# Spike 4: paths and the old road
 	PATH_TOP, ROAD,
 	# Spike 4: enchanted groves
-	SILVER_LEAVES }
-const TILE_COUNT := 52
+	SILVER_LEAVES,
+	# Spike 5: the coast
+	SEA_STONE, SHELL_SAND, BEACH_GRASS, DRIFTWOOD, DRIFTWOOD_ACROSS, DRIFTWOOD_END, SEA_GLASS, SEA_STONE_TOP,
+	# Spike 5: Ruinwood
+	CITY_STONE, MOSSY_CITY_STONE, CARVED_STONE, VINES,
+	# Spike 5: the wilds
+	TALL_GRASS, REEDS, BUSH, FALLEN_LOG, FALLEN_LOG_ACROSS, FLOWERING_VINES,
+	BERRY_BUSH, RIPE_BERRY_BUSH, WATER_LILY,
+	# Spike 5: the chest
+	CHEST_FRONT, CHEST_SIDE, CHEST_TOP }
+const TILE_COUNT := 76
+
+## S5-1: tiles whose green parts take the colour of the biome they grow in (BiomeTint).
+const TINTED: Array[int] = [Tile.GRASS_TOP, Tile.GRASS_SIDE, Tile.LEAVES, Tile.BIRCH_LEAVES, Tile.PINE_NEEDLES,
+	Tile.ELDER_LEAVES, Tile.MOSS_TOP, Tile.MOSS_SIDE, Tile.TALL_GRASS, Tile.BUSH, Tile.BERRY_BUSH, Tile.RIPE_BERRY_BUSH]
 
 static var _atlas: ImageTexture
+static var _mask: ImageTexture
 
 
 ## The atlas as a mipmapped texture (cached).
@@ -48,6 +62,23 @@ static func atlas() -> ImageTexture:
 		img.generate_mipmaps()
 		_atlas = ImageTexture.create_from_image(img)
 	return _atlas
+
+
+## S5-1: where the biome colour applies, laid out as the atlas: white on the green pixels of TINTED
+## tiles, black everywhere else (cached, mipmapped).
+static func tint_mask() -> ImageTexture:
+	if _mask == null:
+		var src := atlas().get_image()
+		var img := Image.create(TILE * VARIANTS, TILE * TILE_COUNT, false, Image.FORMAT_L8)
+		for row: int in TINTED:
+			for y in range(row * TILE, (row + 1) * TILE):
+				for x in range(TILE * VARIANTS):
+					var c := src.get_pixel(x, y)
+					if c.g > c.r and c.g > c.b:
+						img.set_pixel(x, y, Color.WHITE)
+		img.generate_mipmaps()
+		_mask = ImageTexture.create_from_image(img)
+	return _mask
 
 
 ## Atlas size in tiles, for VoxelBlockyModelCube.atlas_size_in_tiles.
@@ -70,28 +101,11 @@ static func make_tile(kind: int, variant: int) -> Image:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1000 + kind * 37 + variant * 7919
 	var img := Image.create(TILE, TILE, false, Image.FORMAT_RGBA8)
+	if CleanTiles.paint(img, kind, variant):  # S5-1: terrain and building blocks
+		return img
 	match kind:
-		Tile.GRASS_TOP:
-			_grass(img, rng)
-		Tile.GRASS_SIDE:
-			_dirt(img, rng)
-			_grass_fringe(img, rng)
-		Tile.DIRT:
-			_dirt(img, rng)
-		Tile.STONE:
-			_stone(img, rng)
-		Tile.PLANKS:
-			_planks(img, rng)
 		Tile.GLASS:
 			_glass(img, rng)
-		Tile.LOG_SIDE:
-			_bark(img, rng)
-		Tile.LOG_TOP:
-			_rings(img, rng)
-		Tile.LEAVES:
-			_leaves(img, rng)
-		Tile.SAND:
-			_sand(img, rng)
 		Tile.FLOWER:
 			_flower(img, rng)
 		Tile.WORKBENCH_TOP:
@@ -100,8 +114,6 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_workbench_side(img, rng)
 		Tile.SAPLING:
 			_sapling(img, rng)
-		Tile.STONE_BRICKS:
-			_stone_bricks(img, rng)
 		Tile.LANTERN:
 			_lantern(img, rng)
 		Tile.SUNRISE_LANTERN:
@@ -120,22 +132,10 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_kiln(img, rng, false)
 		Tile.KILN_TOP:
 			_kiln(img, rng, true)
-		Tile.SNOW_TOP:
-			_snow(img, rng)
-		Tile.SNOW_SIDE:
-			_stone(img, rng)
-			_snow_fringe(img, rng)
-		Tile.SKYSTONE:
-			_skystone(img, rng)
+		Tile.CHEST_FRONT, Tile.CHEST_SIDE, Tile.CHEST_TOP:
+			_chest(img, rng, kind)
 		Tile.WATERFALL:
 			_waterfall(img, rng)
-		Tile.PATH_TOP:
-			_packed_dirt(img, rng)
-		Tile.ROAD:
-			_worn_stone(img, rng)
-		Tile.SILVER_LEAVES:
-			_leaves_of(img, rng, Color(0.7, 0.78, 0.74))
-			_glints(img, rng)
 		Tile.DOOR_BOTTOM_MIRRORED:  # the handle on the other side, for doors hinged the other way
 			_door(img, rng, false)
 			img.flip_x()
@@ -149,29 +149,27 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_bed_side(img, rng)
 		Tile.BED_HEAD_TOP:
 			_pillow(img, rng)
-		Tile.BIRCH_SIDE:
-			_birch_bark(img, rng)
-		Tile.BIRCH_TOP:
-			_rings_of(img, rng, Color(0.86, 0.79, 0.6), Color(0.86, 0.84, 0.78))
-		Tile.BIRCH_LEAVES:
-			_leaves_of(img, rng, Color(0.45, 0.62, 0.27))
-		Tile.PINE_SIDE:
-			_pine_bark(img, rng)
-		Tile.PINE_NEEDLES:
-			_needles(img, rng)
-		Tile.ELDER_SIDE:
-			_elder_bark(img, rng)
-		Tile.ELDER_TOP:
-			_rings_of(img, rng, Color(0.55, 0.43, 0.29), Color(0.33, 0.31, 0.25))
-		Tile.ELDER_LEAVES:
-			_leaves_of(img, rng, Color(0.17, 0.38, 0.2))
-		Tile.MOSS_TOP:
-			_moss(img, rng)
-		Tile.MOSS_SIDE:
-			_dirt(img, rng)
-			_moss_fringe(img, rng)
 		Tile.FERN:
 			_fern(img, rng)
+		Tile.BEACH_GRASS:
+			_beach_grass(img, rng)
+		Tile.VINES:
+			_vines(img, rng)
+		Tile.FLOWERING_VINES:
+			_vines(img, rng)
+			_blossoms(img, rng)
+		Tile.TALL_GRASS:
+			_tall_grass(img, rng)
+		Tile.REEDS:
+			_reeds(img, rng)
+		Tile.BUSH:
+			_bush(img, rng)
+		Tile.BERRY_BUSH, Tile.RIPE_BERRY_BUSH:
+			rng.seed = 61000 + variant * 7919  # the same bush, picked or not
+			_bush(img, rng)
+			_berries(img, rng, kind == Tile.RIPE_BERRY_BUSH)
+		Tile.WATER_LILY:
+			_lily(img, rng, variant)
 		Tile.GLOWCAP:
 			_glowcap(img, rng)
 		Tile.BIRCH_SAPLING:
@@ -184,130 +182,6 @@ static func make_tile(kind: int, variant: int) -> Image:
 
 
 # --- Materials --------------------------------------------------------------------------------
-
-static func _grass(img: Image, rng: RandomNumberGenerator) -> void:
-	var base := Color(0.36, 0.62, 0.28)
-	var big := _noise_grid(rng, 4)
-	var fine := _noise_grid(rng, 8)
-	for y in range(TILE):
-		for x in range(TILE):
-			var n := (_sample(big, 4, x, y) - 0.5) * 0.16 + (_sample(fine, 8, x, y) - 0.5) * 0.08
-			var c := _shade(base, n)
-			var r := rng.randf()
-			if r < 0.12:
-				c = c.darkened(0.18)   # shadowed blades
-			elif r < 0.19:
-				c = c.lightened(0.14)  # sunlit tips
-			elif r < 0.195:
-				c = Color(0.86, 0.82, 0.45)  # a rare tiny flower speck
-			img.set_pixel(x, y, c)
-	for _blade in range(46):  # S4-13: short blades, a lit tip over a shadow
-		var bx := rng.randi_range(0, TILE - 1)
-		var by := rng.randi_range(0, TILE - 1)
-		img.set_pixel(bx, by, img.get_pixel(bx, by).lightened(0.16))
-		img.set_pixel(bx, (by + 1) % TILE, img.get_pixel(bx, (by + 1) % TILE).lightened(0.06))
-		img.set_pixel(bx, (by + 2) % TILE, img.get_pixel(bx, (by + 2) % TILE).darkened(0.16))
-
-
-static func _dirt(img: Image, rng: RandomNumberGenerator) -> void:
-	var base := Color(0.47, 0.33, 0.21)
-	var big := _noise_grid(rng, 4)
-	for y in range(TILE):
-		for x in range(TILE):
-			var n := (_sample(big, 4, x, y) - 0.5) * 0.14 + rng.randf_range(-0.04, 0.04)
-			img.set_pixel(x, y, _shade(base, n))
-	for i in range(22):  # pebbles and dark crumbs
-		var p := Vector2i(rng.randi_range(0, TILE - 1), rng.randi_range(0, TILE - 1))
-		var c := Color(0.6, 0.5, 0.4) if rng.randf() < 0.5 else Color(0.3, 0.2, 0.12)
-		img.set_pixelv(p, c)
-		if rng.randf() < 0.4:
-			img.set_pixel((p.x + 1) % TILE, p.y, c.darkened(0.1))
-
-
-static func _grass_fringe(img: Image, rng: RandomNumberGenerator) -> void:
-	# Grass hangs over the top of the dirt, ragged; depth wraps so neighbours line up.
-	var depth := _noise_grid(rng, 8)
-	for x in range(TILE):
-		var d := 4 + int(_sample(depth, 8, x, 0) * 6.0) + (1 if rng.randf() < 0.3 else 0)
-		for y in range(d):
-			var c := Color(0.36, 0.62, 0.28)
-			c = _shade(c, rng.randf_range(-0.06, 0.06))
-			if y == 0:
-				c = c.lightened(0.12)  # S4-13: the lit top edge
-			elif y == d - 1:
-				c = c.darkened(0.25)  # shadow line at the edge
-			img.set_pixel(x, y, c)
-
-
-static func _stone(img: Image, rng: RandomNumberGenerator) -> void:
-	var base := Color(0.52, 0.51, 0.49)  # a touch warm: plain grey reads blue under a blue sky
-	var big := _noise_grid(rng, 4)
-	var fine := _noise_grid(rng, 8)
-	for y in range(TILE):
-		for x in range(TILE):
-			var n := (_sample(big, 4, x, y) - 0.5) * 0.16 + (_sample(fine, 8, x, y) - 0.5) * 0.08 + rng.randf_range(-0.03, 0.03)
-			var c := _shade(base, n)
-			if rng.randf() < 0.03:
-				c = c.lightened(0.12)  # mineral flecks
-			img.set_pixel(x, y, c)
-	var cracked := {}
-	for _crack in range(2):  # thin hairline cracks, each pixel darkened once
-		var p := Vector2i(rng.randi_range(0, TILE - 1), rng.randi_range(0, TILE - 1))
-		for _step in range(rng.randi_range(5, 9)):
-			if not cracked.has(p):
-				cracked[p] = true
-				img.set_pixelv(p, img.get_pixelv(p).darkened(0.2))
-			p = Vector2i(posmod(p.x + rng.randi_range(-1, 1), TILE), posmod(p.y + 1, TILE))  # always moves on
-	for _chunk in range(3):  # S4-13: a few raised chunks, lit on top and shadowed below
-		var cx := rng.randi_range(0, TILE - 1)
-		var cy := rng.randi_range(0, TILE - 1)
-		var rx := rng.randi_range(3, 5)
-		var ry := rng.randi_range(2, 3)
-		for dy in range(-ry, ry + 1):
-			for dx in range(-rx, rx + 1):
-				var e := pow(dx / float(rx), 2) + pow(dy / float(ry), 2)
-				if e > 1.0:
-					continue
-				var q := Vector2i(posmod(cx + dx, TILE), posmod(cy + dy, TILE))
-				var k := img.get_pixelv(q)
-				if e > 0.45 and dy < 0:
-					k = k.lightened(0.18)
-				elif e > 0.45 and dy > 0:
-					k = k.darkened(0.22)
-				else:
-					k = k.lightened(0.06)
-				img.set_pixelv(q, k)
-
-
-static func _planks(img: Image, rng: RandomNumberGenerator) -> void:
-	var base := Color(0.72, 0.55, 0.33)
-	var board_h := 8  # four boards per tile
-	for board in range(4):
-		var tone := rng.randf_range(-0.07, 0.07)
-		var seam_x := rng.randi_range(0, TILE - 1)
-		var phase := rng.randf_range(0.0, TAU)
-		for y in range(board * board_h, (board + 1) * board_h):
-			for x in range(TILE):
-				var grain := sin(float(x) / TILE * TAU * 2.0 + phase + float(y) * 1.7) * 0.05
-				var c := _shade(base, tone + grain + rng.randf_range(-0.025, 0.025))
-				if y == (board + 1) * board_h - 1:
-					c = c.darkened(0.38)  # gap between boards
-				elif y == board * board_h:
-					c = c.lightened(0.08)  # S4-13: the board's top edge catches the light
-				elif x == seam_x:
-					c = c.darkened(0.3)   # end of a board
-				img.set_pixel(x, y, c)
-		if rng.randf() < 0.3:  # S4-13: a knot now and then
-			var kx := posmod(seam_x + rng.randi_range(5, TILE - 5), TILE)
-			var ky := board * board_h + 3
-			for dx in range(-1, 2):
-				img.set_pixel(posmod(kx + dx, TILE), ky, img.get_pixel(posmod(kx + dx, TILE), ky).darkened(0.22 if dx == 0 else 0.12))
-			img.set_pixel(kx, ky + 1, img.get_pixel(kx, ky + 1).darkened(0.1))
-		if rng.randf() < 0.7:  # nail heads near the seam
-			var ny := board * board_h + 4
-			img.set_pixel(posmod(seam_x - 2, TILE), ny, Color(0.25, 0.22, 0.2))
-			img.set_pixel(posmod(seam_x + 2, TILE), ny, Color(0.25, 0.22, 0.2))
-
 
 static func _glass(img: Image, rng: RandomNumberGenerator) -> void:
 	var pane := Color(0.75, 0.9, 0.95, 0.22)
@@ -323,63 +197,6 @@ static func _glass(img: Image, rng: RandomNumberGenerator) -> void:
 			var y := TILE - 6 - t - i * 2
 			if x > 0 and x < TILE - 1 and y > 0 and y < TILE - 1:
 				img.set_pixel(x, y, Color(1, 1, 1, 0.55))
-
-
-static func _bark(img: Image, rng: RandomNumberGenerator) -> void:
-	var base := Color(0.4, 0.29, 0.18)
-	var cols := _noise_grid(rng, 8)
-	for y in range(TILE):
-		for x in range(TILE):
-			# Vertical ridges: noise along x only, a little wobble along y.
-			var ridge := _sample(cols, 8, x, int(y / 8.0))
-			var n := (ridge - 0.5) * 0.18 + rng.randf_range(-0.03, 0.03)
-			var c := _shade(base, n)
-			if ridge < 0.25:
-				c = c.darkened(0.25)  # deep furrows
-			img.set_pixel(x, y, c)
-
-
-static func _rings(img: Image, rng: RandomNumberGenerator) -> void:
-	var wood := Color(0.7, 0.55, 0.34)
-	var bark := Color(0.4, 0.29, 0.18)
-	var c0 := Vector2(TILE / 2.0 - 0.5, TILE / 2.0 - 0.5) + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1))
-	for y in range(TILE):
-		for x in range(TILE):
-			var d := Vector2(x, y).distance_to(c0)
-			var c := wood
-			if x == 0 or y == 0 or x == TILE - 1 or y == TILE - 1 or d > TILE * 0.48:
-				c = _shade(bark, rng.randf_range(-0.04, 0.04))
-			else:
-				var ring := sin(d * 1.3 + rng.randf_range(-0.2, 0.2))
-				c = _shade(wood, ring * 0.06 + rng.randf_range(-0.02, 0.02))
-				if ring > 0.85:
-					c = c.darkened(0.12)
-			img.set_pixel(x, y, c)
-
-
-static func _leaves(img: Image, rng: RandomNumberGenerator) -> void:
-	var base := Color(0.24, 0.47, 0.2)
-	var big := _noise_grid(rng, 4)
-	for y in range(TILE):
-		for x in range(TILE):
-			var n := (_sample(big, 4, x, y) - 0.5) * 0.16
-			var c := _shade(base, n)
-			var r := rng.randf()
-			if r < 0.22:
-				c = c.darkened(0.32)   # gaps between leaves
-			elif r < 0.34:
-				c = c.lightened(0.16)  # leaves catching light
-			img.set_pixel(x, y, c)
-	_leaf_clusters(img, rng)
-
-
-static func _sand(img: Image, rng: RandomNumberGenerator) -> void:
-	var base := Color(0.84, 0.77, 0.56)
-	var big := _noise_grid(rng, 4)
-	for y in range(TILE):
-		for x in range(TILE):
-			var n := (_sample(big, 4, x, y) - 0.5) * 0.08 + rng.randf_range(-0.05, 0.05)
-			img.set_pixel(x, y, _shade(base, n))
 
 
 ## A small wildflower on a transparent background (drawn on crossed quads, cut out by alpha).
@@ -408,7 +225,7 @@ static func _flower(img: Image, rng: RandomNumberGenerator) -> void:
 
 ## Planks with a dark frame and a few worn tool marks across the middle.
 static func _workbench_top(img: Image, rng: RandomNumberGenerator) -> void:
-	_planks(img, rng)
+	CleanTiles._planks(img, rng)
 	var frame := Color(0.34, 0.23, 0.13)
 	for i in range(TILE):
 		for t in range(2):
@@ -431,7 +248,7 @@ static func _workbench_top(img: Image, rng: RandomNumberGenerator) -> void:
 
 ## Planks with a thick top edge and dark gaps between two legs.
 static func _workbench_side(img: Image, rng: RandomNumberGenerator) -> void:
-	_planks(img, rng)
+	CleanTiles._planks(img, rng)
 	var edge := Color(0.42, 0.29, 0.16)
 	var gap := Color(0.16, 0.11, 0.07)
 	for x in range(TILE):
@@ -466,37 +283,6 @@ static func _sapling(img: Image, rng: RandomNumberGenerator) -> void:
 					var p := clump + Vector2i(dx, dy)
 					if p.x >= 0 and p.x < TILE and p.y >= 0 and p.y < TILE:
 						img.set_pixelv(p, leaf.darkened(rng.randf_range(0.0, 0.25)) if dy > 0 else leaf.lightened(rng.randf_range(0.0, 0.15)))
-
-
-## Old dressed stone: four courses of offset bricks with sunken mortar, worn edges and a little moss.
-static func _stone_bricks(img: Image, rng: RandomNumberGenerator) -> void:
-	var base := Color(0.56, 0.54, 0.5)
-	var mortar := Color(0.36, 0.35, 0.32)
-	var big := _noise_grid(rng, 4)
-	var shades: Array[float] = []
-	for i in range(16):
-		shades.append(rng.randf_range(-0.06, 0.06))  # each brick a slightly different stone
-	for y in range(TILE):
-		var course := floori(y / 8.0)
-		var offset := 8 if course % 2 == 1 else 0
-		for x in range(TILE):
-			var bx := posmod(x + offset, TILE)
-			var brick := course * 2 + floori(bx / 16.0)
-			if y % 8 == 7 or bx % 16 == 15:
-				img.set_pixel(x, y, mortar.lightened(rng.randf_range(0.0, 0.06)))
-				continue
-			var n := (_sample(big, 4, x, y) - 0.5) * 0.12 + shades[brick] + rng.randf_range(-0.03, 0.03)
-			var c := _shade(base, n)
-			if y % 8 == 0 or bx % 16 == 0:
-				c = c.lightened(0.06)  # a worn, lit top and left edge
-			elif y % 8 == 6 or bx % 16 == 14:
-				c = c.darkened(0.08)
-			img.set_pixel(x, y, c)
-	for i in range(rng.randi_range(4, 9)):  # moss in the mortar lines
-		var y := floori(rng.randi_range(0, 3) * 8.0) + 7
-		var x := rng.randi_range(0, TILE - 1)
-		for dx in range(rng.randi_range(1, 4)):
-			img.set_pixel((x + dx) % TILE, y, Color(0.3, 0.45, 0.22).darkened(rng.randf_range(0.0, 0.2)))
 
 
 ## A lantern pane: a dark iron frame round warm, glowing glass.
@@ -578,7 +364,7 @@ static func _door(img: Image, rng: RandomNumberGenerator, upper: bool) -> void:
 
 ## S4-5: the kiln: stone bricks with a glowing arched mouth on its sides, and a chimney hole on top.
 static func _kiln(img: Image, rng: RandomNumberGenerator, top: bool) -> void:
-	_stone_bricks(img, rng)
+	CleanTiles._bricks(img, rng)
 	var soot := Color(0.12, 0.1, 0.1)
 	for y in range(TILE):
 		for x in range(TILE):
@@ -593,6 +379,30 @@ static func _kiln(img: Image, rng: RandomNumberGenerator, top: bool) -> void:
 					var heat := clampf(float(y - 12) / 16.0, 0.0, 1.0)
 					var c := soot.lerp(Color(1.0, 0.55, 0.15), heat * 0.85)
 					img.set_pixel(x, y, c.lightened(rng.randf_range(0.0, 0.1)))
+
+
+## S5-27: a chest: warm boards in a dark frame, a line where the lid closes, and a brass clasp on its front. (Its box
+## fills the rows below y 14, its lid those from 5 to 14.)
+static func _chest(img: Image, rng: RandomNumberGenerator, kind: int) -> void:
+	var wood := Color(0.67, 0.47, 0.27)
+	var frame := Color(0.42, 0.28, 0.16)
+	var brass := Color(0.86, 0.68, 0.32)
+	for y in range(TILE):
+		for x in range(TILE):
+			var c := wood.darkened(0.16 if (y if kind == Tile.CHEST_TOP else x) % 8 == 0 else 0.0)
+			var edge := x < 4 or x >= TILE - 4 or y >= TILE - 3
+			if kind == Tile.CHEST_TOP:
+				edge = edge or y < 4
+			else:
+				edge = edge or y < 7 or y == 14 or y == 15
+				if y == 13:
+					c = Color(0.16, 0.1, 0.06)  # the gap under the lid
+					edge = false
+			if edge:
+				c = frame
+			if kind == Tile.CHEST_FRONT and x >= 13 and x < 19 and y >= 10 and y < 19:
+				c = brass.darkened(0.35) if x == 13 or x == 18 or y == 18 or (y >= 14 and y < 17 and (x == 15 or x == 16)) else brass
+			img.set_pixel(x, y, c.lightened(rng.randf_range(0.0, 0.05)))
 
 
 ## S4-4: still water: see-through blue-green with soft lighter ripples.
@@ -664,7 +474,7 @@ static func _pillow(img: Image, rng: RandomNumberGenerator) -> void:
 
 ## The bed's side: the quilt hanging over a wooden frame.
 static func _bed_side(img: Image, rng: RandomNumberGenerator) -> void:
-	_planks(img, rng)
+	CleanTiles._planks(img, rng)
 	for y in range(0, 12):
 		for x in range(TILE):
 			var c := Color(0.42, 0.52, 0.72) if floori(x / 8.0) % 2 == 0 else Color(0.86, 0.8, 0.66)
@@ -674,134 +484,6 @@ static func _bed_side(img: Image, rng: RandomNumberGenerator) -> void:
 
 
 # --- Version 4 materials ------------------------------------------------------------------------
-
-## Pale birch bark with short dark horizontal marks.
-static func _birch_bark(img: Image, rng: RandomNumberGenerator) -> void:
-	var base := Color(0.86, 0.84, 0.78)
-	var big := _noise_grid(rng, 4)
-	for y in range(TILE):
-		for x in range(TILE):
-			img.set_pixel(x, y, _shade(base, (_sample(big, 4, x, y) - 0.5) * 0.08 + rng.randf_range(-0.03, 0.03)))
-	for i in 9:
-		var y := rng.randi_range(0, TILE - 1)
-		var x0 := rng.randi_range(0, TILE - 1)
-		var length := rng.randi_range(3, 7)
-		var dark := Color(0.2, 0.19, 0.17) if rng.randf() < 0.7 else Color(0.45, 0.42, 0.37)
-		for dx in length:
-			img.set_pixel((x0 + dx) % TILE, y, dark)
-			if rng.randf() < 0.3:
-				img.set_pixel((x0 + dx) % TILE, (y + 1) % TILE, dark.lightened(0.25))
-
-
-## Reddish-brown pine bark in plates with dark cracks between them.
-static func _pine_bark(img: Image, rng: RandomNumberGenerator) -> void:
-	var base := Color(0.45, 0.28, 0.18)
-	var plates := _noise_grid(rng, 4)
-	for y in range(TILE):
-		for x in range(TILE):
-			var p := _sample(plates, 4, x, y)
-			var c := _shade(base, (p - 0.5) * 0.14 + rng.randf_range(-0.03, 0.03))
-			if (x + int(y / 6.0) * 3) % 8 == 0 or y % 6 == 0 and rng.randf() < 0.6:
-				c = c.darkened(0.4)  # cracks between plates
-			img.set_pixel(x, y, c)
-
-
-## Old elderwood bark: dark, deeply ridged, with patches of moss.
-static func _elder_bark(img: Image, rng: RandomNumberGenerator) -> void:
-	var base := Color(0.33, 0.31, 0.25)
-	var cols := _noise_grid(rng, 8)
-	var moss := _noise_grid(rng, 4)
-	for y in range(TILE):
-		for x in range(TILE):
-			var ridge := _sample(cols, 8, x, int(y / 10.0))
-			var c := _shade(base, (ridge - 0.5) * 0.16 + rng.randf_range(-0.03, 0.03))
-			if ridge < 0.3:
-				c = c.darkened(0.35)
-			if _sample(moss, 4, x, y) > 0.68 and rng.randf() < 0.8:
-				c = Color(0.27, 0.42, 0.19).darkened(rng.randf_range(0.0, 0.25))
-			img.set_pixel(x, y, c)
-
-
-## Tree rings: `wood` inside, `bark` round the edge (as _rings, other colours).
-static func _rings_of(img: Image, rng: RandomNumberGenerator, wood: Color, bark: Color) -> void:
-	var c0 := Vector2(TILE / 2.0 - 0.5, TILE / 2.0 - 0.5) + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1))
-	for y in range(TILE):
-		for x in range(TILE):
-			var d := Vector2(x, y).distance_to(c0)
-			var c := wood
-			if x == 0 or y == 0 or x == TILE - 1 or y == TILE - 1 or d > TILE * 0.48:
-				c = _shade(bark, rng.randf_range(-0.04, 0.04))
-			else:
-				var ring := sin(d * 1.3 + rng.randf_range(-0.2, 0.2))
-				c = _shade(wood, ring * 0.06 + rng.randf_range(-0.02, 0.02))
-				if ring > 0.85:
-					c = c.darkened(0.12)
-			img.set_pixel(x, y, c)
-
-
-## S4-13: small clumps of leaves, lit on the upper left and shadowed on the lower right, so the
-## canopy reads as leaves rather than noise.
-static func _leaf_clusters(img: Image, rng: RandomNumberGenerator) -> void:
-	for _leaf in range(26):
-		var cx := rng.randi_range(0, TILE - 1)
-		var cy := rng.randi_range(0, TILE - 1)
-		for d: Vector2i in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)]:
-			var q := Vector2i(posmod(cx + d.x, TILE), posmod(cy + d.y, TILE))
-			var k := img.get_pixelv(q)
-			k = k.lightened(0.2) if d.x + d.y < 0 else (k.darkened(0.18) if d.x + d.y > 0 else k.lightened(0.1))
-			img.set_pixelv(q, k)
-
-## Leaves of colour `base` (as _leaves).
-static func _leaves_of(img: Image, rng: RandomNumberGenerator, base: Color) -> void:
-	var big := _noise_grid(rng, 4)
-	for y in range(TILE):
-		for x in range(TILE):
-			var c := _shade(base, (_sample(big, 4, x, y) - 0.5) * 0.16)
-			var r := rng.randf()
-			if r < 0.22:
-				c = c.darkened(0.32)
-			elif r < 0.34:
-				c = c.lightened(0.16)
-			img.set_pixel(x, y, c)
-	_leaf_clusters(img, rng)
-
-
-## Pine needles: dark blue-green with fine slanting streaks.
-static func _needles(img: Image, rng: RandomNumberGenerator) -> void:
-	var base := Color(0.16, 0.34, 0.24)
-	for y in range(TILE):
-		for x in range(TILE):
-			var c := _shade(base, rng.randf_range(-0.03, 0.03))
-			if (x + y * 2) % 5 == 0:
-				c = c.lightened(0.14)
-			elif rng.randf() < 0.22:
-				c = c.darkened(0.35)
-			img.set_pixel(x, y, c)
-
-
-## Soft grove moss with tiny lighter sprigs.
-static func _moss(img: Image, rng: RandomNumberGenerator) -> void:
-	var base := Color(0.27, 0.45, 0.2)
-	var big := _noise_grid(rng, 8)
-	for y in range(TILE):
-		for x in range(TILE):
-			var c := _shade(base, (_sample(big, 8, x, y) - 0.5) * 0.14 + rng.randf_range(-0.02, 0.02))
-			var r := rng.randf()
-			if r < 0.06:
-				c = c.lightened(0.22)
-			elif r < 0.12:
-				c = c.darkened(0.2)
-			img.set_pixel(x, y, c)
-
-
-## Moss hanging over the top edge of a dirt side.
-static func _moss_fringe(img: Image, rng: RandomNumberGenerator) -> void:
-	var base := Color(0.27, 0.45, 0.2)
-	for x in range(TILE):
-		var depth := 4 + int(rng.randf() * 5.0)
-		for y in range(depth):
-			img.set_pixel(x, y, _shade(base, rng.randf_range(-0.06, 0.04)))
-
 
 ## A fern on a transparent background: fronds arching out from the middle.
 static func _fern(img: Image, rng: RandomNumberGenerator) -> void:
@@ -819,6 +501,154 @@ static func _fern(img: Image, rng: RandomNumberGenerator) -> void:
 				var q := Vector2i(p + Vector2(cos(angle), sin(angle)) * d)
 				if q.x >= 0 and q.x < TILE and q.y >= 0 and q.y < TILE:
 					img.set_pixelv(q, green.darkened(0.25) if d == 0 else green.lightened(rng.randf_range(0.0, 0.15)))
+
+
+## S5-3: a tuft of tall, dry beach grass on a transparent background, bent by the sea wind.
+static func _beach_grass(img: Image, rng: RandomNumberGenerator) -> void:
+	img.fill(Color(0, 0, 0, 0))
+	for b in 8:
+		var root := 7.0 + b * 2.3 + rng.randf_range(-0.8, 0.8)
+		var tall := rng.randf_range(13.0, 25.0)
+		var lean := (root - 16.0) * 0.3 + rng.randf_range(0.0, 4.0)
+		var c := Color(0.66, 0.7, 0.4).lerp(Color(0.86, 0.78, 0.5), rng.randf())
+		for i in int(tall):
+			var t := i / tall
+			var x := int(root + lean * t * t)
+			for w in 2:  # two pixels wide, or the tips break up at a distance
+				if x + w >= 0 and x + w < TILE:
+					img.set_pixel(x + w, TILE - 1 - i, c.darkened(0.22 * (1.0 - t) + 0.1 * w))
+
+
+## S5-4: vines on a transparent background: strands running the height of the tile, so hanging blocks
+## join, with paired leaves.
+static func _vines(img: Image, rng: RandomNumberGenerator) -> void:
+	img.fill(Color(0, 0, 0, 0))
+	for s: int in [4, 11, 18, 26]:
+		var c := Color(0.27, 0.47, 0.2).lerp(Color(0.38, 0.56, 0.24), rng.randf())
+		var swing := rng.randf_range(1.0, 2.2)
+		var turn := float(rng.randi_range(0, 3))
+		for y in TILE:
+			var x := s + roundi(sin(TAU * y / TILE + turn) * swing)
+			img.set_pixel(clampi(x, 0, TILE - 1), y, c.darkened(0.35))
+			img.set_pixel(clampi(x + 1, 0, TILE - 1), y, c.darkened(0.25))
+			if y % 5 == int(turn):
+				for d: int in [-1, 1]:
+					for k in 3:
+						for w in 3 - k / 2:
+							var p := Vector2i(x + d * (k + 1) + (1 if d > 0 else 0), posmod(y + k + w - 1, TILE))
+							if p.x >= 0 and p.x < TILE:
+								img.set_pixelv(p, c.lightened(0.12) if w == 0 else c)
+
+
+## S5-5: small pale blossoms among the vines.
+static func _blossoms(img: Image, rng: RandomNumberGenerator) -> void:
+	var c: Color = [Color(0.96, 0.78, 0.86), Color(0.98, 0.95, 0.86), Color(0.78, 0.74, 0.96), Color(0.98, 0.84, 0.6)][rng.randi_range(0, 3)]
+	for i in 7:
+		var p := Vector2i(rng.randi_range(3, TILE - 4), rng.randi_range(3, TILE - 4))
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
+			img.set_pixelv(p + d, c if d.x == 0 or d.y == 0 else c.darkened(0.12))
+		img.set_pixelv(p, Color(0.95, 0.78, 0.3))
+
+
+## S5-5: a tuft of tall meadow grass, blades bending outward.
+static func _tall_grass(img: Image, rng: RandomNumberGenerator) -> void:
+	img.fill(Color(0, 0, 0, 0))
+	for b in 11:
+		var root := 5.0 + b * 2.1 + rng.randf_range(-0.8, 0.8)
+		var tall := rng.randf_range(11.0, 24.0)
+		var lean := (root - 16.0) * 0.45 + rng.randf_range(-2.0, 2.0)
+		var c := Color(0.42, 0.72, 0.32).lerp(Color(0.56, 0.86, 0.42), rng.randf())
+		for i in int(tall):
+			var t := i / tall
+			var x := int(root + lean * t * t)
+			for w in (2 if t < 0.8 else 1):
+				if x + w >= 0 and x + w < TILE:
+					img.set_pixel(x + w, TILE - 1 - i, c.darkened(0.18 * (1.0 - t) + 0.06 * w))
+
+
+## S5-5: reeds: straight stems, some with a brown seed head, and a few long leaves.
+static func _reeds(img: Image, rng: RandomNumberGenerator) -> void:
+	img.fill(Color(0, 0, 0, 0))
+	for b in 7:
+		var root := 4 + b * 4 + rng.randi_range(-1, 1)
+		var tall := rng.randi_range(18, 30)
+		var c := Color(0.42, 0.56, 0.28).lerp(Color(0.6, 0.66, 0.38), rng.randf())
+		for i in tall:
+			for w in 2:
+				var x := clampi(root + w + (b - 3) * i / 45, 0, TILE - 1)
+				img.set_pixel(x, TILE - 1 - i, c.darkened(0.25 * (1.0 - float(i) / tall) + 0.12 * w))
+		if b % 2 == 0:
+			for i in 7:
+				for w in range(-1, 3):
+					var hx := clampi(root + w + (b - 3) * tall / 45, 0, TILE - 1)
+					img.set_pixel(hx, clampi(TILE - tall + i, 0, TILE - 1), Color(0.42, 0.27, 0.16).lightened(0.12 if w == 0 else 0.0))
+
+
+## S5-5: a round leafy bush: overlapping clumps, lit from above.
+static func _bush(img: Image, rng: RandomNumberGenerator) -> void:
+	img.fill(Color(0, 0, 0, 0))
+	for i in 34:
+		var a := rng.randf_range(PI, TAU)
+		var r := sqrt(rng.randf())
+		var p := Vector2(16 + cos(a) * r * 11.0, 27 + sin(a) * r * 18.0)
+		var c := Color(0.22, 0.44, 0.18).lerp(Color(0.38, 0.62, 0.27), clampf((30.0 - p.y) / 24.0 + rng.randf_range(-0.15, 0.15), 0.0, 1.0))
+		for y in range(-3, 4):
+			for x in range(-3, 4):
+				var q := Vector2i(p) + Vector2i(x, y)
+				if x * x + y * y <= 10 and q.x >= 0 and q.x < TILE and q.y >= 0 and q.y < TILE:
+					img.set_pixelv(q, c.lightened(0.14) if y < -1 else (c.darkened(0.16) if y > 1 else c))
+
+
+## S5-6: berries over a bush already painted: ripe red ones, or a few small green ones still growing.
+static func _berries(img: Image, rng: RandomNumberGenerator, ripe: bool) -> void:
+	for i in 9 if ripe else 5:
+		var a := rng.randf_range(PI * 1.05, TAU - PI * 0.05)
+		var r := sqrt(rng.randf()) * 0.85
+		var p := Vector2i(16 + int(cos(a) * r * 11.0), 26 + int(sin(a) * r * 17.0))
+		if not ripe:
+			_dot(img, p, Color(0.56, 0.72, 0.34))
+			continue
+		var red := Color(0.78, 0.16, 0.2).lerp(Color(0.86, 0.28, 0.26), rng.randf())
+		for d: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(1, 2), Vector2i(2, 0), Vector2i(0, 2)]:
+			_dot(img, p + d, red.darkened(0.22) if d.y == 2 else red)
+		_dot(img, p, red.lightened(0.45))
+
+
+static func _dot(img: Image, p: Vector2i, c: Color) -> void:
+	if p.x >= 0 and p.x < TILE and p.y >= 0 and p.y < TILE:
+		img.set_pixelv(p, c)
+
+
+## S5-6: a water lily from above: one or two round pads with a notch, some with a pale pink flower.
+static func _lily(img: Image, rng: RandomNumberGenerator, variant: int) -> void:
+	img.fill(Color(0, 0, 0, 0))
+	var pads: Array[Vector3] = [Vector3(15, 16, 12)]  # x, y, radius
+	if variant % 2 == 1:
+		pads = [Vector3(11, 12, 9), Vector3(23, 23, 6.5)]
+	for pad in pads:
+		var notch := rng.randf_range(-PI, PI)
+		var green := Color(0.24, 0.5, 0.27).lerp(Color(0.33, 0.58, 0.3), rng.randf())
+		for y in TILE:
+			for x in TILE:
+				var d := Vector2(x + 0.5 - pad.x, y + 0.5 - pad.y)
+				if d.length() > pad.z or (absf(angle_difference(d.angle(), notch)) < 0.24 and d.length() > 1.5):
+					continue
+				var c := green
+				if d.length() > pad.z - 1.3:
+					c = green.darkened(0.2)
+				elif absf(sin(d.angle() * 4.0 - notch * 4.0)) < 0.13:
+					c = green.lightened(0.14)  # veins
+				img.set_pixel(x, y, c)
+	if variant < 2:
+		var at := Vector2(pads[0].x + 2.0, pads[0].y - 1.0)
+		for y in TILE:
+			for x in TILE:
+				var d := Vector2(x + 0.5, y + 0.5) - at
+				var petal := 4.2 + 1.5 * cos(d.angle() * 6.0)
+				if d.length() < 1.6:
+					img.set_pixel(x, y, Color(0.96, 0.82, 0.4))
+				elif d.length() < petal:
+					img.set_pixel(x, y, Color(0.97, 0.86, 0.91) if d.length() > 2.8 else Color(0.93, 0.7, 0.8))
 
 
 ## Small glowing mushrooms on a transparent background: dull stems, pale caps that glow (GLOW).
@@ -906,46 +736,6 @@ static func _sample(grid: PackedFloat32Array, cells: int, x: int, y: int) -> flo
 	return lerpf(top, bottom, ty)
 
 
-## Snow: nearly white with a cool blue tint and soft drifts.
-static func _snow(img: Image, rng: RandomNumberGenerator) -> void:
-	var base := Color(0.93, 0.95, 0.98)
-	var big := _noise_grid(rng, 4)
-	for y in range(TILE):
-		for x in range(TILE):
-			var n := (_sample(big, 4, x, y) - 0.5) * 0.06 + rng.randf_range(-0.02, 0.02)
-			var c := _shade(base, n)
-			if rng.randf() < 0.02:
-				c = Color(1, 1, 1)  # a sparkle
-			img.set_pixel(x, y, c)
-
-
-## Snow hanging over the top of a stone side, like the grass fringe.
-static func _snow_fringe(img: Image, rng: RandomNumberGenerator) -> void:
-	var depth := _noise_grid(rng, 8)
-	for x in range(TILE):
-		var d := 3 + int(_sample(depth, 8, x, 0) * 5.0) + (1 if rng.randf() < 0.3 else 0)
-		for y in range(d):
-			var c := _shade(Color(0.93, 0.95, 0.98), rng.randf_range(-0.03, 0.03))
-			if y == d - 1:
-				c = c.darkened(0.12)
-			img.set_pixel(x, y, c)
-
-
-## Skystone: pale stone threaded with sky-blue veins and a few bright specks.
-static func _skystone(img: Image, rng: RandomNumberGenerator) -> void:
-	_stone(img, rng)
-	var vein := _noise_grid(rng, 4)
-	for y in range(TILE):
-		for x in range(TILE):
-			var v := absf(_sample(vein, 4, x, y) - 0.5)
-			var c := img.get_pixel(x, y).lightened(0.12)
-			if v < 0.07:
-				c = Color(0.45, 0.72, 0.95).lerp(Color(0.75, 0.9, 1.0), rng.randf())
-			elif rng.randf() < 0.015:
-				c = Color(0.85, 0.95, 1.0)
-			img.set_pixel(x, y, c)
-
-
 ## Falling water: paler than still water, in long vertical streaks with flecks of white foam. Streaks
 ## run the full height so stacked blocks join into one curtain.
 static func _waterfall(img: Image, rng: RandomNumberGenerator) -> void:
@@ -964,57 +754,3 @@ static func _waterfall(img: Image, rng: RandomNumberGenerator) -> void:
 			img.set_pixel(x, y, c)
 
 
-## Packed dirt: a path's top, paler and smoother than dirt, with a few small pebbles.
-static func _packed_dirt(img: Image, rng: RandomNumberGenerator) -> void:
-	var base := Color(0.6, 0.47, 0.32)
-	var big := _noise_grid(rng, 4)
-	for y in range(TILE):
-		for x in range(TILE):
-			var n := (_sample(big, 4, x, y) - 0.5) * 0.08 + rng.randf_range(-0.03, 0.03)
-			var c := _shade(base, n)
-			if rng.randf() < 0.025:
-				c = Color(0.62, 0.6, 0.56)  # a pebble
-			img.set_pixel(x, y, c)
-
-
-## Worn stone: the old road's cobbles, rounded by long use, with dark joints and a little moss.
-static func _worn_stone(img: Image, rng: RandomNumberGenerator) -> void:
-	var base := Color(0.6, 0.58, 0.54)
-	var cells: Array[Vector2] = []
-	for i in range(7):
-		cells.append(Vector2(rng.randf_range(0, TILE), rng.randf_range(0, TILE)))
-	var tone: Array[float] = []
-	for i in range(cells.size()):
-		tone.append(rng.randf_range(-0.07, 0.07))
-	for y in range(TILE):
-		for x in range(TILE):
-			# The nearest and second-nearest cobble centre (wrapping, so tiles join up).
-			var d1 := INF
-			var d2 := INF
-			var k := 0
-			for i in range(cells.size()):
-				var dv := Vector2(x, y) - cells[i]
-				dv.x = fposmod(dv.x + TILE / 2.0, TILE) - TILE / 2.0
-				dv.y = fposmod(dv.y + TILE / 2.0, TILE) - TILE / 2.0
-				var d := dv.length()
-				if d < d1:
-					d2 = d1
-					d1 = d
-					k = i
-				elif d < d2:
-					d2 = d
-			var c := _shade(base, tone[k] + rng.randf_range(-0.02, 0.02))
-			if d2 - d1 < 1.2:
-				c = c.darkened(0.3)  # the joint between two cobbles
-				if rng.randf() < 0.3:
-					c = Color(0.32, 0.45, 0.24)  # moss in the cracks
-			img.set_pixel(x, y, c)
-
-
-## A few pale glints on silver leaves (where the light catches them).
-static func _glints(img: Image, rng: RandomNumberGenerator) -> void:
-	for i in range(10):
-		var x := rng.randi_range(0, TILE - 1)
-		var y := rng.randi_range(0, TILE - 1)
-		if img.get_pixel(x, y).a > 0.5:
-			img.set_pixel(x, y, Color(0.93, 0.96, 0.92))

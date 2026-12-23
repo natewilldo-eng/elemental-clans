@@ -14,7 +14,7 @@ const LOW := "low"
 const MEDIUM := "medium"
 const HIGH := "high"
 const LEVELS: Array[String] = [LOW, MEDIUM, HIGH]
-const DEFAULT := MEDIUM
+const DEFAULT := LOW  # (S5-28: safe on any PC; players with a stronger one turn it up)
 ## The menu's name for each level (keys in data/strings.json).
 const LABELS := {LOW: "ui.graphics.low", MEDIUM: "ui.graphics.medium", HIGH: "ui.graphics.high"}
 
@@ -27,14 +27,17 @@ const LABELS := {LOW: "ui.graphics.low", MEDIUM: "ui.graphics.medium", HIGH: "ui
 ##   clouds           clouds drift across the sky
 ##   water_waves      the water surface moves
 ##   lights           how many real lights lanterns may use (at most data/lights.json's pool)
+##   wildlife         how much of the birds, fish, butterflies and crabs is drawn (S5-9, 0 to 1)
+##   rain             raindrops for each block around you (S5-10)
+##   shafts           shafts of light for each tree in a wood at golden hour (S5-10)
 ##   radiance         the size of the sky reflection map
 const PRESETS := {
 	LOW: {"shadows": false, "shadow_distance": 0.0, "shadow_size": 1024, "ssao": false, "view_distance": 64,
-		"clouds": false, "water_waves": false, "lights": 6, "radiance": Sky.RADIANCE_SIZE_32},
+		"clouds": false, "water_waves": false, "lights": 6, "wildlife": 0.5, "rain": 1, "shafts": 0, "radiance": Sky.RADIANCE_SIZE_32},
 	MEDIUM: {"shadows": true, "shadow_distance": 80.0, "shadow_size": 2048, "ssao": false, "view_distance": 96,
-		"clouds": true, "water_waves": true, "lights": 12, "radiance": Sky.RADIANCE_SIZE_64},
+		"clouds": true, "water_waves": true, "lights": 12, "wildlife": 1.0, "rain": 2, "shafts": 1, "radiance": Sky.RADIANCE_SIZE_64},
 	HIGH: {"shadows": true, "shadow_distance": 140.0, "shadow_size": 4096, "ssao": true, "view_distance": 128,
-		"clouds": true, "water_waves": true, "lights": 16, "radiance": Sky.RADIANCE_SIZE_128},
+		"clouds": true, "water_waves": true, "lights": 16, "wildlife": 1.0, "rain": 3, "shafts": 2, "radiance": Sky.RADIANCE_SIZE_128},
 }
 
 
@@ -48,7 +51,7 @@ static func preset(level: Variant) -> Dictionary:
 	return PRESETS[checked(level)]
 
 
-## This player's saved level.
+## This player's level: the one they chose, or DEFAULT.
 static func current() -> String:
 	return checked(GameSettings.get_string(GameSettings.GRAPHICS_QUALITY))
 
@@ -61,7 +64,7 @@ static func save(level: String) -> void:
 
 ## Sets `level` on whichever renderer parts `to` has:
 ##   env: Environment, sun: DirectionalLight3D, moon: DirectionalLight3D, viewer: VoxelViewer,
-##   sky: Sky, sky_material: ShaderMaterial (Haven's sky), water: ShaderMaterial, lights: BlockLights
+##   sky: Sky, sky_material: ShaderMaterial (Haven's sky), water and surf: ShaderMaterial, lights: BlockLights
 static func apply(level: Variant, to: Dictionary) -> Dictionary:
 	var p := preset(level)
 	var sun: Variant = to.get("sun")
@@ -86,12 +89,22 @@ static func apply(level: Variant, to: Dictionary) -> Dictionary:
 	var sky_mat: Variant = to.get("sky_material")
 	if sky_mat is ShaderMaterial:
 		(sky_mat as ShaderMaterial).set_shader_parameter("clouds_on", p.clouds)
-	var water: Variant = to.get("water")
-	if water is ShaderMaterial:
-		(water as ShaderMaterial).set_shader_parameter("waves", 1.0 if p.water_waves else 0.0)
+	for key: String in ["water", "surf"]:
+		var water: Variant = to.get(key)
+		if water is ShaderMaterial:
+			(water as ShaderMaterial).set_shader_parameter("waves", 1.0 if p.water_waves else 0.0)
 	var lights: Variant = to.get("lights")
 	if lights is BlockLights:
 		(lights as BlockLights).limit = int(p.lights)
+	var wildlife: Variant = to.get("wildlife")
+	if wildlife is WildlifeView:
+		(wildlife as WildlifeView).amount = float(p.wildlife)
+	var weather: Variant = to.get("weather")
+	if weather is WeatherView:
+		(weather as WeatherView).drops = int(p.rain)
+	var shafts: Variant = to.get("shafts")
+	if shafts is LightShafts:
+		(shafts as LightShafts).per_tree = int(p.shafts)
 	if to.get("shadow_atlas", false):
 		RenderingServer.directional_shadow_atlas_set_size(int(p.shadow_size), true)
 	return p

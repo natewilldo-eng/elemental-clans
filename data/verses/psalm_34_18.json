@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_34_18",
+  "reference": "Psalm 34:18",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "The LORD is near to those who have a broken heart, and saves those who have a crushed spirit.",
+  "blanks": ["near", "broken", "heart", "saves", "spirit"],
+  "extra_words": ["far", "golden", "sends", "crown"]
+}

@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "hebrews_13_2",
+  "reference": "Hebrews 13:2",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "Don’t forget to show hospitality to strangers, for in doing so, some have entertained angels without knowing it.",
+  "blanks": ["forget", "hospitality", "strangers", "angels", "knowing"],
+  "extra_words": ["remember", "brothers", "kings", "asking"]
+}

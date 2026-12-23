@@ -23,6 +23,8 @@ signal nudged(impulse: Vector3)
 const SEND_SECONDS := 0.1
 ## Most gloomwisps at once in the whole world.
 const MAX_TOTAL := 12
+## In the catacombs one appears at least this far from a player.
+const HALLS_NEAR := 10.0
 
 ## One gloomwisp (host).
 class Wisp:
@@ -32,6 +34,9 @@ class Wisp:
 	## Seconds of fading left, or -1 while it is not fading.
 	var fading := -1.0
 	var hurt_wait := 0.0
+	## S5-36: the catacombs it haunts (their id), or "": it came out on the land. And the height it keeps there.
+	var halls := ""
+	var level := 0.0
 
 var rules: ShadowRules
 var mist: DarkMist
@@ -116,7 +121,7 @@ func _peaceful() -> bool:
 
 
 func _dazed(peer: int) -> bool:
-	return health != null and health.daze_left.has(peer)
+	return health != null and (health.daze_left.has(peer) or health.is_resting(peer))
 
 
 ## HOST. Brings a gloomwisp out of the dark at `pos`. Returns its id.
@@ -180,11 +185,28 @@ func spawn_point_near(at: Vector3) -> Vector3:
 	return Vector3.INF
 
 
+## HOST. S5-36: a dark spot in the halls `p` (Catacombs) for a new gloomwisp near a player at `at`, or Vector3.INF.
+func spawn_point_in(p: Dictionary, at: Vector3) -> Vector3:
+	var open: Array[Vector3i] = p.open
+	if open.is_empty() or not rules.in_the_dark(at, lights, ranges):
+		return Vector3.INF
+	for attempt in 12:
+		var spot := Vector3(open[rng.randi() % open.size()]) + Vector3(0.5, 1.3, 0.5)
+		var d := spot.distance_to(at)
+		if d >= HALLS_NEAR and d <= rules.num("spawn_far") and rules.in_the_dark(spot, lights, ranges):
+			return spot
+	return Vector3.INF
+
+
 ## HOST. Advances everything by `delta` seconds.
 func tick(delta: float) -> void:
 	var h := _hour()
 	var all: Dictionary = bodies.call() if bodies.is_valid() else {}
 	var night := DarkMist.night_amount(h)
+	var under := {}  # peer -> the halls they are down in, or {}
+	for peer: int in all:
+		var body: Node3D = all[peer]
+		under[peer] = Catacombs.at(world_seed, body.global_position) if body != null and is_instance_valid(body) else {}
 	# Fading, and reasons to fade.
 	for w: Wisp in wisps.values():
 		w.age += delta
@@ -193,7 +215,7 @@ func tick(delta: float) -> void:
 			if w.fading <= 0.0:
 				wisps.erase(w.id)
 			continue
-		if _peaceful() or night < 0.5 or w.age > rules.num("lifetime") \
+		if _peaceful() or (night < 0.5 and w.halls == "") or w.age > rules.num("lifetime") \
 				or DarkMist.light_clear(w.pos, lights, ranges, 0.01) <= 0.0:  # inside a light's reach
 			drive_off(w.id)
 	# Drift toward the nearest player (never a pet, never someone dazed), and nudge them.
@@ -206,14 +228,14 @@ func tick(delta: float) -> void:
 		var best_d := rules.num("follow_reach")
 		for peer: int in all:
 			var b: Node3D = all[peer]
-			if b == null or not is_instance_valid(b) or _dazed(peer):
+			if b == null or not is_instance_valid(b) or _dazed(peer) or str(under[peer].get("id", "")) != w.halls:
 				continue
 			var dd := b.global_position.distance_to(w.pos)
 			if dd < best_d:
 				best_d = dd
 				best = b
 				best_peer = peer
-		var target_y := _ground(w.pos.x, w.pos.z) + 1.3
+		var target_y := _ground(w.pos.x, w.pos.z) + 1.3 if w.halls == "" else w.level
 		if best != null:
 			var chest := best.global_position + Vector3(0, 1.1, 0)
 			if chest.distance_to(w.pos) <= rules.num("reach"):
@@ -228,11 +250,15 @@ func tick(delta: float) -> void:
 				target_y = maxf(target_y, chest.y - 0.2)
 		w.pos.y = move_toward(w.pos.y, target_y, delta * 3.0)
 	# New ones near players in the dark.
-	if _peaceful() or night < ShadowRules.DEEP_NIGHT:
+	if _peaceful():
 		_spawn_wait.clear()
 		return
 	for peer: int in all:
 		var b: Node3D = all[peer]
+		var halls: Dictionary = under[peer]
+		if halls.is_empty() and night < ShadowRules.DEEP_NIGHT:
+			_spawn_wait.erase(peer)
+			continue
 		if b == null or not is_instance_valid(b) or _dazed(peer):
 			continue
 		var wait := float(_spawn_wait.get(peer, rules.num("spawn_every"))) - delta
@@ -240,14 +266,16 @@ func tick(delta: float) -> void:
 			_spawn_wait[peer] = wait
 			continue
 		_spawn_wait[peer] = rules.num("spawn_every")
-		if near_count(b.global_position) >= int(rules.num("per_player")) or wisps.size() >= MAX_TOTAL:
+		if near_count(b.global_position) >= (int(rules.num("per_player")) if halls.is_empty() else 1) or wisps.size() >= MAX_TOTAL:
 			continue
 		var near_mist := mist != null and mist.density(b.global_position, h, lights, ranges) > 0.15
 		if rng.randf() >= rules.num("chance_near_mist" if near_mist else "chance"):
 			continue
-		var p := spawn_point_near(b.global_position)
+		var p := spawn_point_near(b.global_position) if halls.is_empty() else spawn_point_in(halls, b.global_position)
 		if p != Vector3.INF:
-			spawn(p)
+			var w: Wisp = wisps[spawn(p)]
+			w.halls = str(halls.get("id", ""))
+			w.level = p.y
 
 
 ## HOST. Gloomwisps (not fading) within follow_reach of `at`.

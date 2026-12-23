@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_8_3_4",
+  "reference": "Psalm 8:3–4",
+  "translation": "WEBBE",
+  "level": 3,
+  "text": "When I consider your heavens, the work of your fingers, the moon and the stars, which you have ordained, what is man, that you think of him? What is the son of man, that you care for him?",
+  "blanks": ["consider", "heavens", "fingers", "moon", "stars", "think", "care"],
+  "extra_words": ["forget", "clouds", "sun", "hands"]
+}

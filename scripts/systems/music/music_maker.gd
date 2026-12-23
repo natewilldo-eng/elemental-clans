@@ -1,0 +1,252 @@
+class_name MusicMaker
+extends RefCounted
+## S5-22: writes and plays Haven's own quiet music, all in code: short pieces for a soft, felted piano, in the
+## manner of classical piano miniatures, slow and a little worn, like an old recording. Every piece here is
+## original: a chord progression, a way of breaking the chords (FIGURES) and a melody worked out from the piece's
+## own number, so it is the same tune every time. X
+
+const RATE := 22050
+## The pieces: key (MIDI number of the home note), minor or not, seconds a beat, beats a bar, the left hand's
+## figure, the chords of its two halves (degrees of the scale, 0 the home chord; +10: with its seventh), and a
+## number the melody grows from.
+static var PIECES: Dictionary = {
+	"first_light": {"home": 60, "minor": false, "beat": 0.86, "bar": 4, "figure": "broken", "a": [0, 15, 3, 4, 0, 12, 13, 4], "b": [5, 2, 3, 0, 1, 15, 14, 14], "seed": 11},
+	"slow_river": {"home": 57, "minor": true, "beat": 0.8, "bar": 3, "figure": "waltz", "a": [0, 0, 3, 0, 5, 12, 14, 4], "b": [2, 6, 5, 2, 3, 0, 14, 14], "seed": 23},
+	"empty_chapel": {"home": 62, "minor": true, "beat": 1.05, "bar": 4, "figure": "chorale", "a": [0, 5, 2, 6, 3, 0, 14, 4], "b": [5, 6, 0, 13, 5, 2, 14, 14], "seed": 37},
+	"snow_letters": {"home": 65, "minor": false, "beat": 0.98, "bar": 3, "figure": "bells", "a": [10, 13, 10, 13, 10, 13, 15, 14], "b": [12, 15, 11, 14, 12, 15, 11, 14], "seed": 41},
+	"lamplight": {"home": 58, "minor": false, "beat": 0.92, "bar": 4, "figure": "rocking", "a": [10, 15, 11, 14, 12, 15, 11, 14], "b": [13, 14, 12, 15, 13, 12, 11, 14], "seed": 53},
+	"old_garden": {"home": 55, "minor": true, "beat": 0.74, "bar": 4, "figure": "broken", "a": [0, 6, 5, 4, 0, 3, 14, 0], "b": [2, 6, 3, 0, 5, 3, 14, 14], "seed": 67},
+}
+static var MAJOR: Array[int] = [0, 2, 4, 5, 7, 9, 11]
+static var MINOR: Array[int] = [0, 2, 3, 5, 7, 8, 10]
+
+
+## The notes of piece `id`: [[start (s), MIDI number, length (s), loudness 0..1], ...]. A-A'-B-A and a last chord.
+static func compose(id: String) -> Array:
+	var p: Dictionary = PIECES[id]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(p.seed) * 7919
+	var notes: Array = []
+	var bar_s := float(p.beat) * int(p.bar)
+	var tune_a := _tune(p, p.a, rng)
+	var tune_b := _tune(p, p.b, rng)
+	var t := 0.6
+	var parts := [[p.a, tune_a, false], [p.a, tune_a, true], [p.b, tune_b, false], [p.a, tune_a, true]]
+	for part_i in parts.size():
+		var part: Array = parts[part_i]
+		for i in (part[0] as Array).size():
+			# The end of the last half slows down.
+			var slow := 1.0 + (0.09 * maxi(0, i - 4) if part_i == parts.size() - 1 else 0.0)
+			_left(p, part[0][i], t, float(p.beat) * slow, notes, rng)
+			for n: Array in part[1][i]:
+				var at: float = t + float(n[0]) * float(p.beat) * slow
+				notes.append([at + rng.randf_range(0.0, 0.02), int(n[1]), float(n[2]) * float(p.beat) * slow * 1.1, 0.5 + rng.randf_range(-0.05, 0.06)])
+				if part[2] and rng.randf() < 0.22 and float(n[2]) >= 1.0:  # the second time, a softly added third below
+					notes.append([at + 0.03, _step_from(p, int(n[1]), -2), float(n[2]) * float(p.beat), 0.26])
+			t += bar_s * slow
+	for k in 4:  # the last chord, spread
+		notes.append([t + k * 0.13, int(p.home) - 12 + [0, 7, 12, 15 if p.minor else 16][k], 5.0, 0.4])
+	notes.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0] or (x[0] == y[0] and x[1] < y[1]))
+	return notes
+
+
+## The scale note `degree` steps above the home note (below for less than 0).
+static func _scale(p: Dictionary, degree: int) -> int:
+	var s := MINOR if p.minor else MAJOR
+	return int(p.home) + s[posmod(degree, 7)] + 12 * floori(degree / 7.0)
+
+
+static func _step_from(p: Dictionary, note: int, steps: int) -> int:
+	for d in range(-14, 22):
+		if _scale(p, d) == note:
+			return _scale(p, d + steps)
+	return note
+
+
+## The notes of chord `c`, in the octave below the home note. A minor key's fifth chord takes its leading note.
+static func _chord(p: Dictionary, c: int) -> Array[int]:
+	var root := c % 10
+	var out: Array[int] = []
+	for k: int in ([0, 2, 4, 6] if c >= 10 else [0, 2, 4]):
+		out.append(_scale(p, root + k) - 12)
+	if p.minor and root == 4:
+		out[1] += 1
+	return out
+
+
+## The left hand's bar over chord `c`.
+static func _left(p: Dictionary, c: int, t: float, beat: float, notes: Array, rng: RandomNumberGenerator) -> void:
+	var ch := _chord(p, c)
+	var bass := ch[0] - 12 if ch[0] > 45 else ch[0]
+	var bar := float(p.bar) * beat
+	var soft := func() -> float: return 0.24 + rng.randf_range(-0.03, 0.03)
+	notes.append([t, bass, bar * 1.05, 0.36])
+	match str(p.figure):
+		"broken":
+			var order: Array[int] = [2, 1, 0, 1, 2, 1, 0]
+			for k in int(p.bar) * 2 - 1:
+				notes.append([t + (k + 1) * beat * 0.5, ch[order[(k + 1) % order.size()]], beat * 1.4, soft.call()])
+		"waltz":
+			for b: int in [1, 2]:
+				for k in ch.size():
+					notes.append([t + b * beat + k * 0.015, ch[k], beat * 0.9, soft.call() * 0.85])
+		"chorale":
+			for b: int in [0, 2]:
+				for k in range(1, ch.size()):
+					notes.append([t + b * beat + k * 0.02, ch[k], beat * 2.0, soft.call()])
+		"bells":
+			for k in int(p.bar):
+				notes.append([t + (k + 0.5) * beat, ch[(k * 2 + 1) % ch.size()] + (12 if k == 1 else 0), beat * 2.0, soft.call()])
+		"rocking":
+			for b in int(p.bar):
+				notes.append([t + (b + 0.5) * beat, ch[1 if b % 2 == 0 else 2], beat * 1.2, soft.call()])
+				if b % 2 == 1:
+					notes.append([t + (b + 0.5) * beat + 0.02, ch[-1], beat * 1.2, soft.call() * 0.8])
+
+
+## A melody over `chords`: for each bar, [[beat, MIDI number, beats long], ...]. It walks by step from one
+## chord note to the next, breathes, and says its first two bars again a little changed: that is what makes it a tune.
+static func _tune(p: Dictionary, chords: Array, rng: RandomNumberGenerator) -> Array:
+	var bars: Array = []
+	var rhythms: Array = [[0.0, 2.0, 3.0], [0.0, 1.5, 2.0], [0.0, 1.0, 2.0], [0.0, 2.0]] if int(p.bar) == 4 else [[0.0, 2.0], [0.0, 1.0, 2.0], [0.0, 1.5, 2.0], [0.0]]
+	var motif: Array = [rhythms[rng.randi() % rhythms.size()], rhythms[rng.randi() % rhythms.size()]]
+	var turns: Array[int] = []
+	for k in 6:
+		turns.append([-2, -1, -1, 1, 1, 2][rng.randi() % 6])
+	var at := 4 + rng.randi() % 4  # a scale step above home
+	for i in chords.size():
+		var root := int(chords[i]) % 10
+		var rhythm: Array = motif[i % 2] if i % 4 != 3 else [0.0]  # every fourth bar rests on one note
+		var bar: Array = []
+		for k in rhythm.size():
+			if k == 0:
+				at = _nearest_chord_step(at, root)
+			else:
+				at += turns[(i % 2) * 3 + k - 1]
+				if at > 11 or at < 1:
+					at = clampi(at, 2, 10)
+				if k == rhythm.size() - 1 and rhythm.size() > 2:
+					at = _nearest_chord_step(at, root)
+			var until: float = rhythm[k + 1] if k + 1 < rhythm.size() else float(p.bar)
+			var note := _scale(p, at)
+			if p.minor and root == 4 and posmod(at, 7) == 6:
+				note += 1  # (the leading note, as in the chord under it)
+			bar.append([rhythm[k], note, until - float(rhythm[k])])
+		bars.append(bar)
+	return bars
+
+
+## The step nearest `at` that belongs to the chord on `root`.
+static func _nearest_chord_step(at: int, root: int) -> int:
+	for d: int in [0, 1, -1, 2, -2, 3]:
+		if posmod(at + d - root, 7) in [0, 2, 4]:
+			return at + d
+	return at
+
+
+# --- The piano ------------------------------------------------------------------------------------------
+
+## How long piece `id` lasts, with its last notes dying away.
+static func seconds(id: String) -> float:
+	var notes := compose(id)
+	return float(notes[-1][0]) + 7.5
+
+
+## Piece `id` as sound: soft hammers, a warm room, a slow drift of the pitch and a breath of tape hiss.
+static func make(id: String) -> AudioStreamWAV:
+	var notes := compose(id)
+	var n := int((float(notes[-1][0]) + 7.5) * RATE)
+	var dry := PackedFloat32Array()
+	dry.resize(n)
+	var tones := {}  # the same key is struck again and again: work each out once
+	for note: Array in notes:
+		var pitch := int(note[1])
+		if not tones.has(pitch):
+			tones[pitch] = _tone(pitch)
+		var tone: PackedFloat32Array = tones[pitch]
+		var from := int(float(note[0]) * RATE)
+		var held := int((float(note[2]) + 0.35) * RATE)
+		var fade := int(0.5 * RATE)
+		var loud := float(note[3])
+		for i in mini(mini(tone.size(), held + fade), n - from):
+			dry[from + i] += tone[i] * loud * (1.0 if i < held else 1.0 - float(i - held) / fade)
+	return _finish(dry, int(PIECES[id].seed))
+
+
+## One struck key: a few partials, the high ones gone first, and the soft thump of a felted hammer.
+static func _tone(pitch: int) -> PackedFloat32Array:
+	var f := 440.0 * pow(2.0, (pitch - 69) / 12.0)
+	var long := clampf(4.6 - (pitch - 45) * 0.045, 1.8, 4.8)
+	var out := PackedFloat32Array()
+	out.resize(int(long * RATE))
+	var partials: Array[float] = [1.0, 0.42, 0.17, 0.08, 0.035]
+	for h in partials.size():
+		var fh := f * (h + 1) * (1.0 + 0.0004 * (h + 1) * (h + 1))
+		if fh > RATE * 0.4:
+			break
+		# A turning point instead of sin() for every sample: many times faster.
+		var w := TAU * fh / RATE
+		var step := Vector2(cos(w), sin(w)) * exp(-(1.0 + h * 1.25) / (long * 0.36) / RATE)
+		var v := Vector2(partials[h], 0.0)
+		for i in out.size():
+			out[i] += v.y
+			v = Vector2(v.x * step.x - v.y * step.y, v.x * step.y + v.y * step.x)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = pitch
+	var soft := 0.0
+	var attack := int(0.012 * RATE)
+	for i in mini(out.size(), int(0.06 * RATE)):
+		soft = lerpf(soft, rng.randf_range(-1.0, 1.0), 0.09)
+		if i < attack:
+			out[i] *= float(i) / attack
+		out[i] += soft * 0.16 * (1.0 - float(i) / (0.06 * RATE))
+	var tail := int(0.3 * RATE)
+	for i in tail:
+		out[out.size() - 1 - i] *= float(i) / tail
+	return out
+
+
+## The room round the piano, the wear of the tape, and an even loudness.
+static func _finish(dry: PackedFloat32Array, p_seed: int) -> AudioStreamWAV:
+	var n := dry.size()
+	var wet := PackedFloat32Array()
+	wet.resize(n)
+	for delay: float in [0.0683, 0.0797, 0.0931]:  # a small, soft room: three echoes that feed themselves
+		var line := PackedFloat32Array()
+		var size := int(delay * RATE)
+		line.resize(size)
+		var low := 0.0
+		var k := 0
+		for i in n:
+			var back := line[k]
+			low += (back - low) * 0.42
+			line[k] = dry[i] + low * 0.8
+			wet[i] += back
+			k = k + 1 if k + 1 < size else 0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = p_seed
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var tone := 0.0
+	var hiss := 0.0
+	var peak := 0.001
+	for i in n:
+		# The tape runs a hair fast and slow: read from a place that drifts.
+		var from := clampf(i - 30.0 - 14.0 * sin(TAU * 0.43 * i / RATE) - 5.0 * sin(TAU * 1.7 * i / RATE), 0.0, n - 2.0)
+		var j := int(from)
+		var x := lerpf(dry[j] + wet[j] * 0.17, dry[j + 1] + wet[j + 1] * 0.17, from - j)
+		tone += (x - tone) * 0.5
+		out[i] = tone
+		peak = maxf(peak, absf(tone))
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var gone := int(4.0 * RATE)
+	for i in n:
+		hiss = lerpf(hiss, rng.randf_range(-1.0, 1.0), 0.35)
+		var edge := minf(minf(i / (0.5 * RATE), 1.0), float(n - 1 - i) / gone)
+		data.encode_s16(i * 2, int(clampf((out[i] / peak * 0.72 + hiss * 0.0035) * minf(edge, 1.0), -1.0, 1.0) * 32767.0))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = RATE
+	wav.data = data
+	return wav

@@ -39,11 +39,30 @@ extends Node
 ## 22: terrain version 5 (the water block, 83).
 ## 23: v5 lakes, rivers and shores (S4-5; v5 is still being built, so its ground changes) and the kiln
 ## (block 84).
-const PROTOCOL_VERSION := 32
+## 35: the jeep (S5-14: req_jeep, req_jeep_use, req_jeep_drive, req_jeep_leave, jeep_state, jeep_pose, jeep_out, jeep_event).
+## 36: new creatures (S5-8: a guest without their files could not draw them; pet_event fetch_gift, thrown_wet).
+## 37: weather (S5-10: sync_hour also carries the day and the weather the host set).
+## 38: the host's parent controls (S5-18: req_parent_state, parent_state, req_break_entry, break_entry_result,
+## parent_prize; reward_result also says what the prize was).
+## 39: terrain version 7 and the light puzzles (S5-11: req_puzzles, req_turn, puzzle_state).
+## 40: how players look (hello carries `look`; players_shown), terrain version 8 (S5-12: villages), more memory
+## stones and each player's progress (S5-23: memory_progress), several jeeps (S5-24: JeepFleet/Jeep0..3).
+## 41: accessories (S5-19: players_shown carries what is worn; req_accessories, req_wear, accessories_owned).
+## 42: players sync `held_still` (on a break); jeep_stands.
+## 43: chests (S5-27: blocks 133-136; req_storage_open, req_storage_move, req_storage_send, req_storage_close,
+## storage_now, storage_shut).
+## 44: every player gets every treasure chest once (S5-30: chest_result says who found it first; chest_state is this
+## player's own; chest_opened is gone).
+## 45: people come back to mended places (S5-32: folk_here).
+## 46: charms have powers (S5-33: lamps_now); going to other players (S5-35: TravelSync).
+## 47: terrain version 9 and the catacombs (S5-36: welcome says which city squares have none);
+## jeep paint (S5-38: req_jeep_paint; jeep_state and accessories_owned carry paint); a look is nine numbers (S5-40);
+## learning verses (S5-41: req_memory_answer, memory_result and memory_progress carry more).
+const PROTOCOL_VERSION := 47
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.
-const TERRAIN_VERSION := 5
+const TERRAIN_VERSION := 9
 const DEFAULT_PORT := 7777
 const DEFAULT_WORLD_SEED := 12345
 const MAX_CLIENTS := 8
@@ -55,6 +74,11 @@ const REJECT_GRACE_SEC := 0.5
 ## A client that has not been welcomed by the host within this time gives up (ENet alone takes
 ## about 30 s to notice an address where nobody is hosting).
 const CONNECT_TIMEOUT_SEC := 10.0
+## Opening a world can keep a slow PC from answering for a while: nobody is dropped for being silent for less than this
+## (ENet alone may give up after 5 s), and a long frame counts as no more than LONGEST_FRAME towards giving up.
+const SILENT_MSEC := 25000
+const SILENT_MOST_MSEC := 40000
+const LONGEST_FRAME := 0.25
 
 const MENU_SCENE := "res://scenes/ui/main_menu.tscn"
 const WORLD_SCENE := "res://scenes/world/world.tscn"
@@ -69,6 +93,8 @@ signal connection_failed(message: String)
 signal world_seed_received(world_seed: int)
 ## Client: the host disconnected.
 signal host_left
+## Every peer: who is in the game, or how someone looks, changed (`people`).
+signal people_changed
 
 ## Seed every peer generates terrain from. The host sets it; clients receive it in `welcome`.
 var world_seed: int = DEFAULT_WORLD_SEED
@@ -78,8 +104,18 @@ var terrain_version: int = TerrainGenerator.VERSION
 ## Host: peer_id -> {"name": String, "id": String} for every peer that passed `hello` (the host
 ## itself is 1). "id" is the player ID (GameSettings.local_player_id() of their copy of the game).
 var players: Dictionary = {}
+## Host: true while this PC keeps the world open without a player of its own (S5-20): `players` holds only the
+## guests then.
+var keeping := false
 ## Our own display name, sent in `hello`.
 var display_name: String = ""
+## Host: who has won which accessories (S5-19), from accessories_path. Null while not hosting.
+var accessories: AccessoryStore
+var accessories_path := "user://accessories.json"
+## Every peer: peer_id -> {name, look: Array[int] (PlayerLook), wear: Array[String] (Accessories)} of everyone in the game, from the host.
+var people: Dictionary = {}
+var _lan: LanGames
+var _updates: UpdateServer
 ## Our own player ID, sent in `hello` (GameSettings.local_player_id()).
 var player_id: String = ""
 ## Shown by the main menu the next time it opens, then cleared.
@@ -96,7 +132,7 @@ var join_address: String = ""
 var join_port: int = 0
 
 var _hello_timers: Dictionary = {}
-var _connect_timer: Timer = null
+var _connect_left := 0.0  # client: seconds until giving up; 0 while not connecting
 
 
 func _ready() -> void:
@@ -105,6 +141,22 @@ func _ready() -> void:
 	multiplayer.connected_to_server.connect(_on_connected_to_server)
 	multiplayer.connection_failed.connect(_on_connection_failed)
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
+	add_child(GraphicsGuard.new())  # (here, as this is there in the menu and in a world)
+
+
+func _process(delta: float) -> void:
+	if _connect_left > 0.0:
+		_connect_left -= minf(delta, LONGEST_FRAME)
+		if _connect_left <= 0.0:
+			_on_connection_failed()
+
+
+## Gives `peer` time to answer (SILENT_MSEC).
+func _be_patient_with(peer: int) -> void:
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var p: ENetPacketPeer = enet.get_peer(peer) if enet != null else null
+	if p != null:
+		p.set_timeout(32, SILENT_MSEC, SILENT_MOST_MSEC)
 
 
 ## Closing the game says goodbye, so the others remove our player at once instead of after the
@@ -120,14 +172,18 @@ func is_online() -> bool:
 
 
 ## Starts hosting on `port` and loads the world. `save` is a successful WorldSave.load() result to
-## continue from (its seed wins over `p_seed`), or {} for a new world. Returns OK or the ENet error.
-func host(port: int = DEFAULT_PORT, p_name: String = "", p_seed: int = DEFAULT_WORLD_SEED, save: Dictionary = {}) -> Error:
+## continue from (its seed wins over `p_seed`), or {} for a new world. `p_keeping`: without playing. Returns OK or the ENet error.
+func host(port: int = DEFAULT_PORT, p_name: String = "", p_seed: int = DEFAULT_WORLD_SEED, save: Dictionary = {},
+		p_keeping: bool = false) -> Error:
 	leave()
 	if not save.is_empty():
 		p_seed = save.log.world_seed
-	terrain_version = WorldSave.terrain_version_of(save.envelope) if not save.is_empty() else TerrainGenerator.VERSION
-	if not TerrainGenerator.use_version(terrain_version):
+	if save.is_empty():
+		Catacombs.close([])
+		TerrainGenerator.use_version(TerrainGenerator.VERSION)
+	elif not WorldSave.use_terrain_of(save):
 		return ERR_INVALID_DATA  # WorldSave.load() already refuses such saves
+	terrain_version = TerrainGenerator.version
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_server(port, MAX_CLIENTS)
 	if err != OK:
@@ -136,8 +192,22 @@ func host(port: int = DEFAULT_PORT, p_name: String = "", p_seed: int = DEFAULT_W
 	world_seed = p_seed
 	display_name = clean_name(p_name)
 	player_id = GameSettings.local_player_id()
-	players = {1: {"name": display_name, "id": player_id}}
+	accessories = AccessoryStore.open(accessories_path)
+	keeping = p_keeping
+	players = {} if keeping else {1: {"name": display_name, "id": player_id, "look": PlayerLook.saved()}}
+	tell_people()
 	loaded_save = save
+	_lan = LanGames.new()  # (answers copies on the home network that look for games: S5-25)
+	_lan.name = "LanGames"
+	var game_id := "%08x" % randi()
+	_lan.about = func() -> Dictionary:
+		return {"id": game_id, "name": display_name, "players": players.size(), "max": MAX_CLIENTS + (0 if keeping else 1), "port": port, "protocol": PROTOCOL_VERSION}
+	add_child(_lan)
+	_updates = UpdateServer.new()  # (hands the package to guests with an older one: S5-37)
+	_updates.name = "UpdateServer"
+	_updates.offer = GameUpdate.offer(PROTOCOL_VERSION)
+	add_child(_updates)
+	_updates.open(port)
 	get_tree().change_scene_to_file.call_deferred(WORLD_SCENE)
 	return OK
 
@@ -155,12 +225,7 @@ func join(address: String, port: int = DEFAULT_PORT, p_name: String = "") -> Err
 	join_port = port
 	display_name = clean_name(p_name)
 	player_id = GameSettings.local_player_id()
-	_connect_timer = Timer.new()
-	_connect_timer.one_shot = true
-	_connect_timer.wait_time = CONNECT_TIMEOUT_SEC
-	_connect_timer.timeout.connect(_on_connection_failed)
-	add_child(_connect_timer)
-	_connect_timer.start()
+	_connect_left = CONNECT_TIMEOUT_SEC
 	get_tree().change_scene_to_file.call_deferred(WORLD_SCENE)
 	return OK
 
@@ -170,13 +235,20 @@ func leave() -> void:
 	for t in _hello_timers.values():
 		(t as Timer).queue_free()
 	_hello_timers.clear()
-	if _connect_timer != null:
-		_connect_timer.queue_free()
-		_connect_timer = null
+	_connect_left = 0.0
 	if is_online():
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	if _lan != null:
+		_lan.free()
+		_lan = null
+	if _updates != null:
+		_updates.free()
+		_updates = null
 	players.clear()
+	people.clear()
+	keeping = false
+	accessories = null
 	welcomed = false
 
 
@@ -238,7 +310,10 @@ func hello(protocol_version: Variant, who: Variant) -> void:
 	# the protocol check refuses it with a readable message before the shape matters.)
 	var info: Dictionary = who if who is Dictionary else {}
 	var p_id: Variant = info.get("id")
+	_let_go_of_lost(p_id, id)
 	var in_use: Array = players.values().map(func(p: Dictionary) -> String: return str(p.get("id", "")))
+	if keeping:
+		in_use.append(player_id)  # (what this PC's own player has in the world is kept for them)
 	var refusal := check_hello(protocol_version, p_id, in_use)
 	if not refusal.is_empty():
 		print("MultiplayerManager: refused peer %d (%s)" % [id, refusal.key])
@@ -246,10 +321,58 @@ func hello(protocol_version: Variant, who: Variant) -> void:
 		get_tree().create_timer(REJECT_GRACE_SEC).timeout.connect(_kick.bind(id))
 		return
 	var n := clean_name(str(info.get("name")) if info.get("name") is String else "")
-	players[id] = {"name": n, "id": p_id}
-	welcome.rpc_id(id, PROTOCOL_VERSION, world_seed, terrain_version)
+	players[id] = {"name": n, "id": p_id, "look": PlayerLook.clean(info.get("look"), p_id)}
+	welcome.rpc_id(id, PROTOCOL_VERSION, world_seed, terrain_version, Catacombs.closed.keys())
 	print("MultiplayerManager: %s joined as peer %d" % [n, id])
 	peer_joined.emit(id, n)
+	tell_people()
+
+
+## HOST. `p_id` says hello from peer `id`. If they are still in the game from the same PC, that game has crashed or
+## lost its connection (which takes up to half a minute to notice): it is let go of, so they can come straight back.
+func _let_go_of_lost(p_id: Variant, id: int) -> void:
+	var old: int = peer_with_id(p_id) if p_id is String else 0
+	if old > 1 and address_of(old) != "" and address_of(old) == address_of(id):
+		print("MultiplayerManager: peer %d is back as peer %d" % [old, id])
+		_kick(old)
+		_on_peer_disconnected(old)  # (nothing happens if that already did)
+
+
+## HOST. The network address of `peer`, or "".
+func address_of(peer: int) -> String:
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var p: ENetPacketPeer = enet.get_peer(peer) if enet != null else null
+	return p.get_remote_address() if p != null else ""
+
+
+## HOST. Tells everyone in the game who is in it and how they look.
+func tell_people() -> void:
+	var all := {}
+	for peer: int in players:
+		all[peer] = [str(players[peer].name), players[peer].get("look", []),
+			Array(accessories.worn(id_of(peer))) if accessories != null else []]
+	take_people(all)
+	for peer: int in players:
+		if peer != 1 and multiplayer.get_peers().has(peer):
+			players_shown.rpc_id(peer, all)
+
+
+## Takes `all` ({peer: [name, look, worn accessories]}) as who is in the game.
+func take_people(all: Variant) -> void:
+	people = {}
+	if all is Dictionary:
+		for peer: Variant in all:
+			var p: Variant = all[peer]
+			if peer is int and p is Array and (p as Array).size() >= 2 and p[0] is String:
+				people[peer] = {"name": clean_name(p[0]), "look": PlayerLook.clean(p[1], str(peer)),
+					"wear": Accessories.clean_worn(p[2] if (p as Array).size() > 2 else [])}
+	people_changed.emit()
+
+
+## H -> C. Who is in the game and how they look, when someone joins or leaves.
+@rpc("authority", "call_remote", "reliable")
+func players_shown(all: Variant) -> void:
+	take_people(all)
 
 
 ## Client-side check of a `welcome`. Returns "" to go ahead, or the player-facing message.
@@ -263,18 +386,17 @@ static func check_welcome(host_protocol: Variant, p_terrain: Variant) -> String:
 
 ## H -> C. The host accepted our hello. `p_terrain` is the world's terrain version.
 @rpc("authority", "call_remote", "reliable")
-func welcome(host_protocol: int, p_seed: int, p_terrain: int) -> void:
+func welcome(host_protocol: int, p_seed: int, p_terrain: int, p_closed: Array = []) -> void:
 	var problem := check_welcome(host_protocol, p_terrain)
 	if problem != "":
 		_fail(problem)
 		return
 	terrain_version = p_terrain
+	Catacombs.close(p_closed)
 	TerrainGenerator.use_version(p_terrain)
 	world_seed = p_seed
 	welcomed = true
-	if _connect_timer != null:
-		_connect_timer.queue_free()
-		_connect_timer = null
+	_connect_left = 0.0
 	world_seed_received.emit(p_seed)
 
 
@@ -291,7 +413,10 @@ func rejected(key: String, params: Dictionary) -> void:
 
 func _on_peer_connected(id: int) -> void:
 	if not multiplayer.is_server():
+		if id == 1:  # (guests hear of each other too, but are only connected to the host)
+			_be_patient_with(1)
 		return
+	_be_patient_with(id)
 	var timer := Timer.new()
 	timer.one_shot = true
 	timer.wait_time = HELLO_TIMEOUT_SEC
@@ -310,10 +435,11 @@ func _on_peer_disconnected(id: int) -> void:
 	if players.erase(id):
 		print("MultiplayerManager: peer %d left" % id)
 		peer_left.emit(id)
+		tell_people()
 
 
 func _on_connected_to_server() -> void:
-	hello.rpc_id(1, PROTOCOL_VERSION, {"name": display_name, "id": player_id})
+	hello.rpc_id(1, PROTOCOL_VERSION, {"name": display_name, "id": player_id, "look": PlayerLook.saved()})
 
 
 func _on_connection_failed() -> void:

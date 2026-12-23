@@ -1,0 +1,14 @@
+{
+  "format_version": 1,
+  "id": "grotto",
+  "name": "landmark.grotto",
+  "comment": "S5-11: the chest and note on the ledge of a hidden grotto (Grottoes.things_of). Only its markers are used: the grotto itself is carved by Grottoes.",
+  "embedded": true,
+  "size": [3, 1, 1],
+  "palette": {},
+  "layers": [["..."]],
+  "markers": [
+    {"type": "chest", "id": "chest", "pos": [0, 0, 0], "loot": {"sea_glass": 8, "glowcap": 6, "skystone": 4}},
+    {"type": "note", "id": "note", "pos": [2, 0, 0], "title": "note.grotto.title", "text": "note.grotto.text"}
+  ]
+}

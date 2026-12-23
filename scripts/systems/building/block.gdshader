@@ -8,7 +8,17 @@ shader_type spatial;
 render_mode cull_back;
 
 uniform sampler2D atlas : source_color, filter_nearest_mipmap_anisotropic, repeat_disable;
-uniform int variants = 3;
+uniform int variants = 4;
+const float SHARPER = 0.6;
+#ifdef TINT
+// S5-1: grass, moss and leaves take their biome's colour. `tint_mask` says which pixels of the atlas,
+// `tint_map` (BiomeTintMap) holds the colour by world x, z, halved so that 0.5 is "as painted".
+uniform sampler2D tint_mask : filter_nearest_mipmap, repeat_disable;
+uniform sampler2D tint_map : filter_linear, repeat_disable;
+uniform vec2 tint_origin;
+uniform vec2 tint_scale = vec2(8.0, 96.0); // blocks per pixel, pixels across
+uniform float tint_amount = 0.0;
+#endif
 #ifdef GLOW
 uniform float glow = 2.4;
 #endif
@@ -36,9 +46,24 @@ void fragment() {
 #ifdef WATER
 	column = 0.0; // one calm tile: neighbouring water cells that differ look like a checkerboard
 #endif
-	vec2 uv = UV + vec2(column / float(variants), 0.0);
-	vec4 tex = texture(atlas, uv);
+	// S5-1: keep the whole sampled footprint inside this face's tile, or a thin line of the next tile in
+	// the atlas shows along block edges.
+	vec2 tiles = vec2(textureSize(atlas, 0)) / 32.0;
+	vec2 in_tile = UV * tiles;
+	vec2 spread = min(fwidth(in_tile) * 0.5 + 0.002, vec2(0.5));
+	vec2 tile = floor(in_tile);
+	vec2 uv = (tile + clamp(in_tile - tile, spread, 1.0 - spread)) / tiles + vec2(column / float(variants), 0.0);
+	// The variant jumps from one block to the next, so `uv` has no true slope at block edges: taken from
+	// it, the mip level there is far too blurred (a tan line, the average of the whole atlas).
+	// Scaled down for a slightly sharper mip level: the pixel tiles look soft otherwise (Direct3D 12 most of all).
+	vec2 dx = dFdx(UV) * SHARPER;
+	vec2 dy = dFdy(UV) * SHARPER;
+	vec4 tex = textureGrad(atlas, uv, dx, dy);
 	ALBEDO = tex.rgb * COLOR.rgb;
+#ifdef TINT
+	vec2 at = ((world_pos.xz - tint_origin) / tint_scale.x + 0.5) / tint_scale.y;
+	ALBEDO *= mix(vec3(1.0), texture(tint_map, at).rgb * 2.0, textureGrad(tint_mask, uv, dx, dy).r * tint_amount);
+#endif
 	ROUGHNESS = 0.95;
 #ifdef SEE_THROUGH
 	ALPHA = tex.a; // glass only: BlockLibrary compiles a copy with SEE_THROUGH defined
@@ -60,6 +85,16 @@ void fragment() {
 		// Light catching the tops of the ripples.
 		float crest = sin(p.x * 1.3 + t * 1.1) * 0.6 + sin((p.x + p.y) * 2.3 - t * 1.7) * 0.4 + sin(p.y * 1.1 - t * 0.9) * 0.6;
 		ALBEDO += vec3(0.06, 0.09, 0.11) * smoothstep(0.9, 1.5, crest) * waves;
+#ifdef SURF
+		// S5-3: the sea breaking on a beach: a lace of foam that swells and draws back.
+		vec2 q = p + vec2(sin(p.y * 0.9 + t * 0.5), sin(p.x * 0.8 - t * 0.45)) * 0.45;
+		float lace = abs(sin(q.x * 3.1 + sin(q.y * 2.3)) + sin(q.y * 3.4 + sin(q.x * 1.9 + 1.0)));
+		float swell = 0.62 + 0.3 * sin(t * 0.8 + (p.x + p.y) * 0.12);
+		float foam = 1.0 - smoothstep(swell * 0.75, swell, lace);
+		ALBEDO = mix(ALBEDO, vec3(0.95, 0.98, 1.0), foam * 0.7);
+		ALPHA = mix(ALPHA, 0.9, foam);
+		ROUGHNESS = mix(ROUGHNESS, 0.8, foam);
+#endif
 	}
 #endif
 #ifdef CUTOUT

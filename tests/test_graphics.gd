@@ -32,18 +32,18 @@ func test_each_level_says_everything_and_low_is_lightest() -> void:
 	assert_eq(med.view_distance, 96, "Medium is today's view")
 	assert_eq(GraphicsQuality.checked("ultra"), GraphicsQuality.DEFAULT)
 	assert_eq(GraphicsQuality.checked(3), GraphicsQuality.DEFAULT)
-	assert_eq(GraphicsQuality.preset("nonsense"), med)
+	assert_eq(GraphicsQuality.preset("nonsense"), low)
 
 
 func test_the_level_is_saved_per_player() -> void:
 	_with_settings(func() -> void:
-		assert_eq(GraphicsQuality.current(), GraphicsQuality.MEDIUM, "Medium until chosen")
+		assert_eq(GraphicsQuality.current(), GraphicsQuality.LOW, "Low until chosen")
 		GraphicsQuality.save(GraphicsQuality.LOW)
 		assert_eq(GraphicsQuality.current(), GraphicsQuality.LOW)
 		GraphicsQuality.save("ultra")
 		assert_eq(GraphicsQuality.current(), GraphicsQuality.LOW, "not a level: ignored")
 		GameSettings.set_value(GameSettings.GRAPHICS_QUALITY, 7)
-		assert_eq(GraphicsQuality.current(), GraphicsQuality.MEDIUM, "unreadable: the default"))
+		assert_eq(GraphicsQuality.current(), GraphicsQuality.LOW, "unreadable: the default"))
 
 
 func test_the_quality_setting_reaches_the_renderer() -> void:
@@ -106,6 +106,7 @@ func test_the_menu_offers_the_three_levels() -> void:
 		GraphicsQuality.save(GraphicsQuality.HIGH)
 		var menu: Node = load("res://scenes/ui/main_menu.tscn").instantiate()
 		host.add_child(menu)
+		menu.open_settings()
 		var pick := menu.find_child("GraphicsQuality", true, false) as OptionButton
 		assert_true(pick != null, "a Graphics choice in the menu")
 		assert_eq(pick.item_count, 3)

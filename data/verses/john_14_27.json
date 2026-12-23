@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "john_14_27",
+  "reference": "John 14:27",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "Peace I leave with you. My peace I give to you; not as the world gives, I give to you. Don’t let your heart be troubled, neither let it be fearful.",
+  "blanks": ["Peace", "leave", "world", "heart", "troubled", "fearful"],
+  "extra_words": ["Gold", "take", "joyful", "house"]
+}

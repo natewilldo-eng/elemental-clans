@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "lamentations_3_22_23",
+  "reference": "Lamentations 3:22–23",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "It is because of the LORD’s loving kindnesses that we are not consumed, because his mercies don’t fail. They are new every morning. Great is your faithfulness.",
+  "blanks": ["mercies", "fail", "new", "morning", "faithfulness"],
+  "extra_words": ["evening", "old", "begin", "sadness"]
+}

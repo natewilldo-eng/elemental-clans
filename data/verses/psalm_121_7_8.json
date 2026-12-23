@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_121_7_8",
+  "reference": "Psalm 121:7–8",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "The LORD will keep you from all evil. He will keep your soul. The LORD will keep your going out and your coming in, from this time forward, and forever more.",
+  "blanks": ["keep", "evil", "soul", "going", "coming", "forever"],
+  "extra_words": ["lose", "shoes", "never", "running"]
+}

@@ -17,6 +17,13 @@ const LEVELS := [1, 2, 3]
 ## The keepsake a verse of each level gives, unless its file names its own "charm".
 const LEVEL_CHARMS := {1: "sprout_charm", 2: "lamp_charm", 3: "star_charm"}
 
+## The most gaps in a round. A longer verse asked whole comes in pieces of a few words each.
+const MOST_GAPS := 20
+## S5-41: the share of the words that is gone in each step of learning a verse, and at most how many. (The
+## first step has the gaps from the verse's file.)
+const GONE := [0.0, 0.4, 0.6, 0.8, 1.0]
+const GONE_MOST := [0, 10, 14, 18, 0]
+
 static var _all: Array = []
 
 var id := ""
@@ -48,6 +55,14 @@ static func all() -> Array:
 				if c != null:
 					_all.append(c)
 	return _all
+
+
+## The loaded verse `verse_id`, or null.
+static func find(verse_id: String) -> MemoryChallenge:
+	for c: MemoryChallenge in all():
+		if c.id == verse_id:
+			return c
+	return null
 
 
 ## Builds a verse from parsed JSON, or null if a field is missing, the level is not 1..3, or a
@@ -126,6 +141,121 @@ func parts() -> Array[Dictionary]:
 	return _parts
 
 
+## S5-41: the same for step `step` of learning it (0 .. MemoryDrill.STEPS - 1): more words gone each time, the
+## earlier ones among them, and in the last step every one of them.
+func parts_at(step: int) -> Array[Dictionary]:
+	if step <= 0:
+		return _parts
+	var units := _units()
+	var gone := {}
+	if step >= GONE.size() - 1:
+		for i in units.size():
+			gone[i] = true
+		return _cut(units, gone, ceili(units.size() / float(MOST_GAPS)))
+	var others: Array = []
+	for i in units.size():
+		if units[i].blank:
+			gone[i] = true
+		else:
+			others.append(i)
+	others.sort_custom(func(a: int, b: int) -> bool: return hash([id, a]) < hash([id, b]))
+	var want := mini(ceili(units.size() * float(GONE[step])), int(GONE_MOST[step]))
+	want = clampi(want, gone.size() + step, maxi(units.size() - 1, gone.size()))
+	for i: int in others.slice(0, want - gone.size()):
+		gone[i] = true
+	return _cut(units, gone, 1)
+
+
+## The words to fill in among `some_parts`, in order.
+static func answers_in(some_parts: Array[Dictionary]) -> Array[String]:
+	var out: Array[String] = []
+	for p in some_parts:
+		if p.blank:
+			out.append(p.text)
+	return out
+
+
+## Which of `words` are not the ones in `right` (their places). Case and spaces around them do not matter.
+static func wrong_places(words: Array, right: Array[String]) -> Array[int]:
+	var out: Array[int] = []
+	for i in right.size():
+		if i >= words.size() or not words[i] is String or str(words[i]).strip_edges().to_lower() != right[i].to_lower():
+			out.append(i)
+	return out
+
+
+## The word buttons for filling the gaps `places` of `right`: those words and a few that are wrong there, in
+## an order fixed by `shuffle_seed`.
+func choices_for(places: Array[int], right: Array[String], shuffle_seed: int) -> Array[String]:
+	var out: Array[String] = []
+	for i in places:
+		if not out.has(right[i]):
+			out.append(right[i])
+	var spare: Array[String] = []
+	var in_pieces := false
+	for w in right:
+		in_pieces = in_pieces or (w.contains(" ") and not _blanks.has(w))
+	if not in_pieces:  # (a single word would stand out among pieces)
+		spare.append_array(_extra)
+	for w in right:
+		spare.append(w)
+	var most := maxi(out.size() + 3, 5)
+	for w in spare:
+		if out.size() >= most:
+			break
+		if not out.has(w):
+			out.append(w)
+	_shuffle(out, shuffle_seed)
+	return out
+
+
+## Every word of the text in order: {from, to, blank (one of the file's)}.
+func _units() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var at := 0
+	for p in _parts:
+		var piece: String = p.text
+		if p.blank:
+			out.append({"from": at, "to": at + piece.length(), "blank": true})
+		else:
+			var start := -1
+			for i in piece.length() + 1:
+				var letter := i < piece.length() and _is_letter(piece[i])
+				if letter and start < 0:
+					start = i
+				elif not letter and start >= 0:
+					var to := i
+					while start < to and piece[start] in ["’", "'"]:  # (quotation marks, not part of a word)
+						start += 1
+					while to > start and piece[to - 1] in ["’", "'"]:
+						to -= 1
+					if to > start:
+						out.append({"from": at + start, "to": at + to, "blank": false})
+					start = -1
+		at += piece.length()
+	return out
+
+
+## The text with the units `gone` as gaps, `together` neighbours in each.
+func _cut(units: Array[Dictionary], gone: Dictionary, together: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var at := 0
+	var i := 0
+	while i < units.size():
+		if not gone.has(i):
+			i += 1
+			continue
+		var last := mini(i + together, units.size()) - 1
+		if units[i].from > at:
+			out.append({"text": text.substr(at, units[i].from - at), "blank": false})
+		out.append({"text": text.substr(units[i].from, units[last].to - units[i].from), "blank": true})
+		at = units[last].to
+		i = last + 1
+	if at < text.length():
+		out.append({"text": text.substr(at), "blank": false})
+	return out
+
+
 ## The verse as it reads.
 func full_text() -> String:
 	return text
@@ -142,6 +272,11 @@ func choices(shuffle_seed: int) -> Array[String]:
 	for w: String in _blanks + _extra:
 		if not out.has(w):
 			out.append(w)
+	_shuffle(out, shuffle_seed)
+	return out
+
+
+static func _shuffle(out: Array[String], shuffle_seed: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = shuffle_seed
 	for i in range(out.size() - 1, 0, -1):
@@ -149,14 +284,8 @@ func choices(shuffle_seed: int) -> Array[String]:
 		var t := out[i]
 		out[i] = out[j]
 		out[j] = t
-	return out
 
 
 ## True if `words` are the answers in order. Case and surrounding spaces are ignored.
 func check(words: Variant) -> bool:
-	if not words is Array or words.size() != _blanks.size():
-		return false
-	for i in _blanks.size():
-		if not words[i] is String or str(words[i]).strip_edges().to_lower() != _blanks[i].to_lower():
-			return false
-	return true
+	return words is Array and words.size() == _blanks.size() and wrong_places(words, _blanks).is_empty()

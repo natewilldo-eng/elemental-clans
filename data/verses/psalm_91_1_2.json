@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_91_1_2",
+  "reference": "Psalm 91:1–2",
+  "translation": "WEBBE",
+  "level": 3,
+  "text": "He who dwells in the secret place of the Most High will rest in the shadow of the Almighty. I will say of the LORD, “He is my refuge and my fortress; my God, in whom I trust.”",
+  "blanks": ["dwells", "secret", "rest", "shadow", "say", "refuge", "fortress", "trust"],
+  "extra_words": ["walks", "open", "garden", "doubt"]
+}

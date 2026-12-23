@@ -206,3 +206,36 @@ func test_the_bar_shows_found_places_and_other_players() -> void:
 	bar.free()
 	players.free()
 	s.free()
+
+
+func test_home_is_the_bed_you_last_slept_in() -> void:
+	var sent: Array = []
+	var s := _sync({1: {"name": "Host", "id": ALICE}, 7: {"name": "Bo", "id": BOB}}, sent)
+	var homes := {}
+	s.home_for = func(peer: int) -> Variant: return homes.get(peer)
+	s.check_homes()
+	assert_eq(sent, [], "nobody has slept yet: nothing to say")
+	homes.merge({1: Vector3(0.5, 31, -39.5), 7: Vector3(4.5, 30, 9.5)})
+	s.check_homes()
+	s.check_homes()
+	assert_eq(sent, [[7, &"compass_home", [Vector3(4.5, 30, 9.5)]]], "Bo is told of their own bed, once")
+	assert_eq(s.home, Vector3(0.5, 31, -39.5))
+	s.handle_request(7)
+	sent.clear()
+	s.check_homes()
+	assert_eq(sent.size(), 1, "told again when they come back")
+	var bar := CompassBar.new()
+	bar.setup(s, null, Callable())
+	var home := func(forward: Vector3) -> Array:
+		return bar.marks(Vector3(0.5, 30, 0.5), forward).filter(func(m: Dictionary) -> bool: return m.kind == "home")
+	assert_eq(home.call(Vector3(0, 0, -1))[0].text, "Home, 40 blocks", "ahead: how far")
+	assert_eq(home.call(Vector3(1, 0, -1))[0].text, "Home", "to the side: just the name")
+	assert_eq(home.call(Vector3(0, 0, 1)), [], "behind you")
+	homes.erase(1)
+	s.check_homes()
+	assert_eq(s.home, null, "the bed is broken: no home")
+	assert_eq(home.call(Vector3(0, 0, -1)), [])
+	s.receive_home("nonsense")
+	assert_eq(s.home, null)
+	bar.free()
+	s.free()

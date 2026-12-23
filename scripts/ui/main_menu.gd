@@ -10,6 +10,7 @@ extends Control
 ##   --name=NAME       display name
 ##   --world=NAME      save file to use (user://worlds/NAME.json; default "world")
 ##   --continue        continue the saved world straight away
+##   --keep            keep the saved world (or a new one) open without playing (S5-20)
 ##   --player-id=ID    play as this player ID instead of the saved one (two copies on one PC
 ##                     share the saved ID, and a host refuses the same player twice)
 
@@ -17,12 +18,16 @@ var _name_edit: LineEdit
 var _address_edit: LineEdit
 var _port_edit: LineEdit
 var _message: Label
+var _games_box: VBoxContainer
+var lan: LanGames
 var _continue_button: Button
 var _host_button: Button
 ## True after a first click on Host Game while a save exists.
 var _confirm_new := false
 ## True when the name came from `--name=` (testing two copies on one PC): it is not saved then.
 var _name_from_cmdline := false
+## Asking the host for a newer game, while that lasts (S5-37).
+var updates: UpdateClient
 
 
 func _ready() -> void:
@@ -33,6 +38,7 @@ func _ready() -> void:
 		elif a.begins_with("--player-id="):
 			GameSettings.override_id = a.trim_prefix("--player-id=")
 	_build()
+	_after_update()
 	_message.text = MultiplayerManager.menu_message
 	MultiplayerManager.menu_message = ""
 	_run_command_line.call_deferred(OS.get_cmdline_user_args())
@@ -70,6 +76,12 @@ func _build() -> void:
 	_name_edit = _field(box, "ui.player_name", remembered if not remembered.is_empty() else Strings.t("ui.default_player_name"))
 	_name_edit.max_length = MultiplayerManager.MAX_NAME_LENGTH
 
+	var character := Button.new()
+	character.name = "Character"
+	character.text = Strings.t("ui.look.button")
+	character.pressed.connect(open_character)
+	box.add_child(character)
+
 	_continue_button = Button.new()
 	_continue_button.text = Strings.t("ui.continue")
 	_continue_button.disabled = not WorldSaver.has_save(MultiplayerManager.world_name)
@@ -80,21 +92,41 @@ func _build() -> void:
 	_host_button.text = Strings.t("ui.host_game")
 	_host_button.pressed.connect(_on_host_pressed)
 	box.add_child(_host_button)
+	var keep := Button.new()
+	keep.name = "Keep"
+	keep.text = Strings.t("ui.menu.keep")
+	keep.tooltip_text = Strings.t("ui.menu.keep_tip")
+	keep.pressed.connect(_on_keep_pressed)
+	box.add_child(keep)
+	# What friends type to join this PC once it hosts (nothing without a network).
+	var here := lan_addresses(IP.get_local_addresses())
+	if not here.is_empty():
+		var lan := Label.new()
+		lan.name = "LanAddress"
+		lan.text = Strings.t("ui.lan_address", {"address": Strings.t("ui.lan_or").join(here)})
+		lan.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lan.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lan.add_theme_font_size_override("font_size", 13)
+		lan.modulate = Color(1, 1, 1, 0.75)
+		box.add_child(lan)
 
-	_address_edit = _field(box, "ui.address", "127.0.0.1")
-	_port_edit = _field(box, "ui.port", str(MultiplayerManager.DEFAULT_PORT))
+	var where := HBoxContainer.new()
+	where.add_theme_constant_override("separation", 10)
+	box.add_child(where)
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	where.add_child(left)
+	var right := VBoxContainer.new()
+	right.custom_minimum_size = Vector2(90, 0)
+	where.add_child(right)
+	_address_edit = _field(left, "ui.address", "127.0.0.1")
+	_port_edit = _field(right, "ui.port", str(MultiplayerManager.DEFAULT_PORT))
 
 	var join_button := Button.new()
 	join_button.text = Strings.t("ui.join_game")
 	join_button.pressed.connect(_on_join_pressed)
 	box.add_child(join_button)
 
-	# Optional layers can be turned off per player (saved in user://settings.cfg).
-	var stones := CheckBox.new()
-	stones.text = Strings.t("ui.menu.show_memory_stones")
-	stones.button_pressed = GameSettings.get_bool(GameSettings.SHOW_MEMORY_STONES)
-	stones.toggled.connect(func(on: bool) -> void: GameSettings.set_value(GameSettings.SHOW_MEMORY_STONES, on))
-	box.add_child(stones)
 	# S4-15: Peaceful, for new worlds (a world keeps the setting it was made with).
 	var peaceful := CheckBox.new()
 	peaceful.name = "Peaceful"
@@ -104,62 +136,117 @@ func _build() -> void:
 	peaceful.toggled.connect(func(on: bool) -> void: GameSettings.set_value(GameSettings.PEACEFUL_NEW_WORLDS, on))
 	box.add_child(peaceful)
 
-	# Comfort view (S3-18): less camera motion, and the field of view (saved per player).
-	var comfort := CheckBox.new()
-	comfort.name = "ComfortView"
-	comfort.text = Strings.t("ui.menu.comfort_view")
-	comfort.tooltip_text = Strings.t("ui.menu.comfort_view_tip")
-	comfort.button_pressed = GameSettings.get_bool(GameSettings.COMFORT_VIEW)
-	comfort.toggled.connect(func(on: bool) -> void: GameSettings.set_value(GameSettings.COMFORT_VIEW, on))
-	box.add_child(comfort)
-	var fov_row := HBoxContainer.new()
-	var fov_label := Label.new()
-	fov_label.custom_minimum_size = Vector2(170, 0)
-	fov_row.add_child(fov_label)
-	var fov := HSlider.new()
-	fov.name = "FieldOfView"
-	fov.min_value = GameSettings.FOV_MIN
-	fov.max_value = GameSettings.FOV_MAX
-	fov.step = 5.0
-	fov.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	fov.value = GameSettings.get_float(GameSettings.FIELD_OF_VIEW, GameSettings.FOV_MIN, GameSettings.FOV_MAX)
-	fov_label.text = Strings.t("ui.menu.field_of_view", {"degrees": int(fov.value)})
-	fov.value_changed.connect(func(v: float) -> void:
-		fov_label.text = Strings.t("ui.menu.field_of_view", {"degrees": int(v)})
-		GameSettings.set_value(GameSettings.FIELD_OF_VIEW, v))
-	fov_row.add_child(fov)
-	box.add_child(fov_row)
-	# Graphics quality (S4-13): Low, Medium or High (saved per player).
-	var gfx_row := HBoxContainer.new()
-	var gfx_label := Label.new()
-	gfx_label.custom_minimum_size = Vector2(170, 0)
-	gfx_label.text = Strings.t("ui.menu.graphics")
-	gfx_row.add_child(gfx_label)
-	var gfx := OptionButton.new()
-	gfx.name = "GraphicsQuality"
-	gfx.tooltip_text = Strings.t("ui.menu.graphics_tip")
-	gfx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for level: String in GraphicsQuality.LEVELS:
-		gfx.add_item(Strings.t(GraphicsQuality.LABELS[level]))
-	gfx.selected = GraphicsQuality.LEVELS.find(GraphicsQuality.current())
-	gfx.item_selected.connect(func(i: int) -> void: GraphicsQuality.save(GraphicsQuality.LEVELS[i]))
-	gfx_row.add_child(gfx)
-	box.add_child(gfx_row)
+	var both := HBoxContainer.new()
+	both.add_theme_constant_override("separation", 10)
+	box.add_child(both)
+	var settings := Button.new()
+	settings.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	settings.name = "Settings"
+	settings.text = Strings.t("ui.menu.settings")
+	settings.pressed.connect(open_settings)
+	both.add_child(settings)
 
 	# Break time (S3-15): optional, set by a parent with a PIN.
 	var parent_button := Button.new()
 	parent_button.text = Strings.t("ui.parent.button")
 	parent_button.pressed.connect(open_parent_settings)
-	box.add_child(parent_button)
+	parent_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	both.add_child(parent_button)
 
 	var quit_button := Button.new()
 	quit_button.text = Strings.t("ui.quit")
 	quit_button.pressed.connect(func() -> void: get_tree().quit())
 	box.add_child(quit_button)
+	_build_games()
+
+
+## The games being hosted on the home network (S5-25), beside the menu: click one to join it.
+func _build_games() -> void:
+	var panel := PanelContainer.new()
+	panel.name = "Games"
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	panel.position.x -= 24
+	panel.custom_minimum_size = Vector2(300, 0)
+	var look := StyleBoxFlat.new()
+	look.bg_color = Color(0.15, 0.18, 0.23)
+	look.set_corner_radius_all(8)
+	look.set_content_margin_all(14)
+	panel.add_theme_stylebox_override("panel", look)
+	add_child(panel)
+	_games_box = VBoxContainer.new()
+	_games_box.add_theme_constant_override("separation", 8)
+	panel.add_child(_games_box)
+	lan = LanGames.new()
+	lan.name = "LanGames"
+	lan.found_changed.connect(show_games)
+	add_child(lan)
+	show_games()
+
+
+## Shows `lan.games` as they are now.
+func show_games() -> void:
+	for c in _games_box.get_children():
+		_games_box.remove_child(c)
+		c.queue_free()
+	var title := Label.new()
+	title.text = Strings.t("ui.lan.title")
+	_games_box.add_child(title)
+	if lan.games.is_empty():
+		var none := Label.new()
+		none.text = Strings.t("ui.lan.none")
+		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		none.add_theme_font_size_override("font_size", 13)
+		none.modulate = Color(1, 1, 1, 0.65)
+		_games_box.add_child(none)
+	for key: String in lan.games:
+		var g: Dictionary = lan.games[key]
+		var b := Button.new()
+		b.clip_text = true
+		b.text = Strings.t("ui.lan.game", {"name": g.name, "count": g.players})
+		if int(g.protocol) != MultiplayerManager.PROTOCOL_VERSION:
+			b.text = Strings.t("ui.lan.other_version", {"name": g.name})
+			b.disabled = GameUpdate.build() == 0  # (a package can ask the host for its version)
+		elif int(g.players) >= int(g.max):
+			b.text = Strings.t("ui.lan.full", {"name": g.name})
+			b.disabled = true
+		b.pressed.connect(join_game.bind(str(g.address), int(g.port)))
+		_games_box.add_child(b)
+
+
+## Joins the game at `address` (a click in the list).
+func join_game(address: String, port: int) -> void:
+	_address_edit.text = address
+	_port_edit.text = str(port)
+	_on_join_pressed()
+
+
+## Opens this player's settings over the menu.
+func open_settings() -> void:
+	var panel := SettingsPanel.new()
+	var shade := _over(panel)
+	panel.closed.connect(shade.queue_free)
+
+
+## Opens "Your character" over the menu.
+func open_character() -> void:
+	var panel := CharacterPanel.new()
+	panel.name = "CharacterPanel"
+	var shade := _over(panel)
+	panel.closed.connect(shade.queue_free)
 
 
 ## Opens the parent settings over the menu (S3-15).
 func open_parent_settings() -> void:
+	var panel := ParentPanel.new()
+	panel.name = "ParentPanel"
+	var shade := _over(panel)
+	panel.closed.connect(shade.queue_free)
+
+
+## Puts `panel` in the middle of the screen with the menu darkened behind it. Returns what to free after.
+func _over(panel: Control) -> Control:
 	var shade := ColorRect.new()
 	shade.color = Color(0, 0, 0, 0.6)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -167,10 +254,13 @@ func open_parent_settings() -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.add_child(center)
-	var panel := ParentPanel.new()
-	panel.name = "ParentPanel"
+	var solid := StyleBoxFlat.new()  # (or the menu shows through it)
+	solid.bg_color = Color(0.15, 0.18, 0.23)
+	solid.set_corner_radius_all(8)
+	solid.set_content_margin_all(16)
+	panel.add_theme_stylebox_override("panel", solid)
 	center.add_child(panel)
-	panel.closed.connect(shade.queue_free)
+	return shade
 
 
 func _field(parent: Node, label_key: String, value: String) -> LineEdit:
@@ -181,6 +271,22 @@ func _field(parent: Node, label_key: String, value: String) -> LineEdit:
 	edit.text = value
 	parent.add_child(edit)
 	return edit
+
+
+## The home-network addresses among `all` (IPv4, the private ranges), the likeliest first; two at most.
+static func lan_addresses(all: PackedStringArray) -> PackedStringArray:
+	var ranked: Array = [[], [], []]
+	for a in all:
+		var parts := a.split(".")
+		if parts.size() != 4:
+			continue
+		if a.begins_with("192.168."):
+			ranked[0].append(a)
+		elif a.begins_with("10."):
+			ranked[1].append(a)
+		elif parts[0] == "172" and parts[1].to_int() >= 16 and parts[1].to_int() <= 31:
+			ranked[2].append(a)
+	return PackedStringArray((ranked[0] + ranked[1] + ranked[2]).slice(0, 2))
 
 
 ## Parses the port field. Returns -1 if it is not a whole number from 1 to 65535.
@@ -199,7 +305,15 @@ static func load_error_message(error: String) -> String:
 	return Strings.t(key) if Strings.has(key) else Strings.t("save.load_failed", {"error": error})
 
 
-func _on_continue_pressed() -> void:
+## Keeps this PC's world open for others, without playing in it (S5-20): the saved one, or a new one if there is none.
+func _on_keep_pressed() -> void:
+	if WorldSaver.has_save(MultiplayerManager.world_name):
+		_on_continue_pressed(true)
+	else:
+		_on_host_pressed(true, true)
+
+
+func _on_continue_pressed(keeping: bool = false) -> void:
 	var port := parse_port(_port_edit.text)
 	if port < 0:
 		_message.text = Strings.t("net.bad_port")
@@ -209,12 +323,12 @@ func _on_continue_pressed() -> void:
 		_message.text = load_error_message(str(save.error))
 		return
 	_remember_name()
-	if MultiplayerManager.host(port, _name_edit.text, 0, save) != OK:
+	if MultiplayerManager.host(port, _name_edit.text, 0, save, keeping) != OK:
 		_message.text = Strings.t("net.host_failed", {"port": port})
 
 
 ## Hosts a new world. `confirmed` skips the "replace your saved world?" step.
-func _on_host_pressed(confirmed: bool = false) -> void:
+func _on_host_pressed(confirmed: bool = false, keeping: bool = false) -> void:
 	var port := parse_port(_port_edit.text)
 	if port < 0:
 		_message.text = Strings.t("net.bad_port")
@@ -225,7 +339,7 @@ func _on_host_pressed(confirmed: bool = false) -> void:
 		_message.text = Strings.t("save.new_world_warning")
 		return
 	_remember_name()
-	if MultiplayerManager.host(port, _name_edit.text) != OK:
+	if MultiplayerManager.host(port, _name_edit.text, MultiplayerManager.DEFAULT_WORLD_SEED, {}, keeping) != OK:
 		_message.text = Strings.t("net.host_failed", {"port": port})
 
 
@@ -239,6 +353,78 @@ func _on_join_pressed() -> void:
 		_message.text = Strings.t("net.bad_address")
 		return
 	_remember_name()
+	if GameUpdate.build() == 0:
+		_join_now(address, port)
+		return
+	# S5-37: first ask whether the host has a newer game to hand on.
+	if updates != null:
+		return  # (already asking)
+	_message.text = Strings.t("update.asking")
+	updates = UpdateClient.new()
+	updates.name = "UpdateClient"
+	updates.key = GameUpdate.public_key()
+	updates.dir = GameUpdate.folder()
+	add_child(updates)
+	updates.answered.connect(func(m: Dictionary) -> void:
+		var what := GameUpdate.advice(m, GameUpdate.build())
+		if what == "update":
+			_message.text = ""
+			_offer_update(m, address, port)
+			return
+		_forget_updates()
+		if what == "zip" and int(m.protocol) != MultiplayerManager.PROTOCOL_VERSION:
+			_message.text = Strings.t("update.needs_zip")
+			return
+		_join_now(address, port))
+	updates.ask(address, port)
+
+
+func _forget_updates() -> void:
+	if updates != null:
+		updates.queue_free()
+		updates = null
+
+
+## Offers the host's newer game `m`; then fetches it and starts again with it, or joins as it is.
+func _offer_update(m: Dictionary, address: String, port: int) -> void:
+	var panel := UpdatePanel.new()
+	panel.name = "UpdatePanel"
+	var shade := _over(panel)
+	updates.progress.connect(panel.show_progress)
+	updates.fetched.connect(func(ok: bool) -> void:
+		if not ok:
+			panel.show_failed()
+			return
+		panel.show_restarting()
+		var args := GameUpdate.restart_args(GameUpdate.folder(), int(m.build), address, port, _name_edit.text.strip_escapes(),
+			RenderingServer.get_current_rendering_driver_name(), OS.get_cmdline_user_args())
+		if OS.create_process(OS.get_executable_path(), args) > 0:
+			get_tree().quit()
+		else:
+			panel.show_failed())
+	panel.wanted.connect(updates.fetch)
+	panel.refused.connect(func() -> void:
+		shade.queue_free()
+		_forget_updates()
+		if int(m.protocol) == MultiplayerManager.PROTOCOL_VERSION:
+			_join_now(address, port)
+		else:
+			_message.text = Strings.t("update.needed"))
+
+
+## Started from a fresh update: once it has run a moment, it takes the old one's place. Else: clears up after one.
+func _after_update() -> void:
+	var mine := GameUpdate.build()
+	if mine == 0 or MultiplayerManager.has_meta("update_seen"):
+		return
+	MultiplayerManager.set_meta("update_seen", true)
+	if "--updated=%d" % mine in OS.get_cmdline_user_args():
+		MultiplayerManager.add_child(UpdateFinisher.new())
+	else:
+		GameUpdate.tidy(GameUpdate.folder(), mine)
+
+
+func _join_now(address: String, port: int) -> void:
 	if MultiplayerManager.join(address, port, _name_edit.text) != OK:
 		_message.text = Strings.t("net.join_failed", {"address": address, "port": port})
 		return
@@ -258,6 +444,8 @@ func _run_command_line(args: PackedStringArray) -> void:
 			action = "host"
 		elif a == "--continue":
 			action = "continue"
+		elif a == "--keep":
+			action = "keep"
 		elif a.begins_with("--join="):
 			action = "join"
 			_address_edit.text = a.trim_prefix("--join=")
@@ -273,4 +461,5 @@ func _run_command_line(args: PackedStringArray) -> void:
 	match action:
 		"host": _on_host_pressed(true)  # a deliberate flag: no confirmation step
 		"continue": _on_continue_pressed()
+		"keep": _on_keep_pressed()
 		_: _on_join_pressed()

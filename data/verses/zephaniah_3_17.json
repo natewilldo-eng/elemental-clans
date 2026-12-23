@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "zephaniah_3_17",
+  "reference": "Zephaniah 3:17",
+  "translation": "WEBBE",
+  "level": 3,
+  "text": "The LORD, your God, is amongst you, a mighty one who will save. He will rejoice over you with joy. He will calm you in his love. He will rejoice over you with singing.",
+  "blanks": ["amongst", "mighty", "save", "rejoice", "joy", "calm", "love", "singing"],
+  "extra_words": ["beyond", "weary", "wake", "weeping"]
+}

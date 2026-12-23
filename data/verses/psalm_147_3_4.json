@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_147_3_4",
+  "reference": "Psalm 147:3–4",
+  "translation": "WEBBE",
+  "level": 3,
+  "text": "He heals the broken in heart, and binds up their wounds. He counts the number of the stars. He calls them all by their names.",
+  "blanks": ["heals", "broken", "heart", "binds", "wounds", "counts", "stars", "names"],
+  "extra_words": ["leaves", "gates", "clouds", "forgets"]
+}

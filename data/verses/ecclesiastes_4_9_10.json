@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "ecclesiastes_4_9_10",
+  "reference": "Ecclesiastes 4:9–10",
+  "translation": "WEBBE",
+  "level": 3,
+  "text": "Two are better than one, because they have a good reward for their labour. For if they fall, the one will lift up his fellow; but woe to him who is alone when he falls, and doesn’t have another to lift him up.",
+  "blanks": ["Two", "better", "reward", "labour", "fall", "lift", "alone", "another"],
+  "extra_words": ["Ten", "slower", "hide", "supper"]
+}

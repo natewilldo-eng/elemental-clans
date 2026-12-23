@@ -78,7 +78,7 @@ func _host(guest_at: Vector3, dialogue: DialogueService) -> Dictionary:
 	host.add_child(body)
 	var s := NpcSync.new()
 	s.player_for = func(id: int) -> Node3D: return body if id == 2 else null
-	s.pet_info = func() -> Dictionary: return {"name": "Biscuit", "state": "following"}
+	s.pet_info = func(peer: int) -> Dictionary: return {"name": "Biscuit", "state": "following"} if peer == 2 else {}
 	host.add_child(s)
 	var sent: Array = []
 	s.transport = func(peer: int, method: StringName, args: Array) -> void: sent.append([peer, method, args])
@@ -135,7 +135,8 @@ func test_lines_come_from_the_ai_and_fall_back_cleanly() -> void:
 	assert_true(r.line in s.residents[KEY].npc.fallback_lines.chat)
 	assert_eq(s.last_fallback_reason, "HTTP 503")
 	assert_eq(ai.calls, 3, "one try plus one retry")
-	var ctx := s.context_for("chat")
+	assert_false(s.context_for(1, "chat").has("pet"), "nobody hears about another player's pet")
+	var ctx := s.context_for(2, "chat")
 	assert_eq(ctx.location, NpcSync.LOCATION_TEXT)
 	assert_eq(ctx.pet, {"name": "Biscuit", "state": "following"})
 	assert_eq(DialogueContext.sanitize(ctx).keys().size(), 4, "everything sent survives the allow-list")

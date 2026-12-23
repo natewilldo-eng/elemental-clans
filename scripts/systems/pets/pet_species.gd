@@ -8,12 +8,15 @@ extends RefCounted
 ## (tests check every species file has none).
 
 const DIR := "res://data/pets"
-const EARS := ["pointed", "floppy", "round", "long", "horns"]
-const TAILS := ["long", "short", "bushy", "puff"]
-const BUILDS := ["slim", "round", "compact", "sturdy"]
-const GAITS := ["trot", "hop", "waddle"]
+const EARS := ["pointed", "floppy", "round", "long", "horns", "crest", "feelers"]
+const TAILS := ["long", "short", "bushy", "puff", "rudder", "fan"]
+const BUILDS := ["slim", "round", "compact", "sturdy", "sleek", "bird", "moth"]
+const SNOUTS := ["short", "long", "narrow", "soft", "button", "whiskers", "beak", "fuzzy"]
+const FEET := ["paws", "hooves", "big", "webbed"]
+const GAITS := ["trot", "hop", "waddle", "fly", "flutter"]
+const WINGS := ["", "feather", "moth"]
 const FOLLOW_STYLES := ["beside", "ahead"]
-const BIOMES := ["meadow", "grove", "highlands"]
+const BIOMES := ["meadow", "grove", "highlands", "coast", "ruinwood"]
 const TAMING := ["food", "patience", "return", "fetch"]
 const NEEDS := {"food": 1.0, "patience": 20.0, "return": 3.0, "fetch": 3.0}
 const TEMPERAMENTS := ["curious", "shy", "playful", "calm"]
@@ -40,6 +43,20 @@ var temperament := "curious"
 ## Body proportions (PetBody.BUILDS) and how it moves: "trot", "hop" (bounds along) or "waddle".
 var build := "slim"
 var gait := "trot"
+## S5-7: the face and the feet (PetShape): a cat's "short" snout, a dog's "long", a goat's "narrow", a
+## hopper's "soft" or a moss puff's "button"; "paws", "hooves" or "big" hind feet.
+var snout := "short"
+var feet := "paws"
+## S5-8: "feather" or "moth" wings, or none. With wings it drifts down from any height unhurt.
+var wings := ""
+## At home in the water: it follows its person across, quicker than others, and fetches from it.
+var swims := false
+## Wild: lives only on ground this many blocks or more above the sea (a sea bird on its cliffs).
+var high_ground := 0
+## Wild: lives only this many blocks above the sea or lower (a shore creature on its beach).
+var low_ground := 999
+## What it brings its thrower from the water after a good game of fetch, or "".
+var gift := ""
 ## Glows softly at night, in glow_color.
 var glows := false
 var glow_color := Color("#a6e07a")
@@ -126,13 +143,20 @@ static func from_dict(raw: Variant, expected_id: String = "") -> PetSpecies:
 	# Optional (S3-8): a file without them is a cat-like walker.
 	if look.has("build"):
 		s.build = s._choice(look, "build", BUILDS, s.build)
+	if look.has("snout"):
+		s.snout = s._choice(look, "snout", SNOUTS, s.snout)
+	if look.has("feet"):
+		s.feet = s._choice(look, "feet", FEET, s.feet)
+	if look.has("wings"):
+		s.wings = s._choice(look, "wings", WINGS, s.wings)
+	s.swims = _yes(d, "swims")
 	if d.has("gait"):
 		s.gait = s._choice(d, "gait", GAITS, s.gait)
 	if d.has("follow_style"):
 		s.follow_style = s._choice(d, "follow_style", FOLLOW_STYLES, s.follow_style)
 	if look.has("horn"):
 		s.horn_color = s._color(look, "horn", s.horn_color)
-	s.mane = look.get("mane", false) == true
+	s.mane = _yes(look, "mane")
 	if look.has("glow"):
 		s.glows = true
 		s.glow_color = s._color(look, "glow", s.glow_color)
@@ -141,13 +165,19 @@ static func from_dict(raw: Variant, expected_id: String = "") -> PetSpecies:
 		s.wild_weight = s._number(wild, "weight", 1.0, 0.1, 10.0)
 	if wild.has("pack"):
 		s.pack = int(s._number(wild, "pack", 1.0, 1.0, WildSpawner.PACK_MAX))
-	s.drawn_to_light = wild.get("drawn_to_light") == true
-	s.sleeps_in_beds = d.get("sleeps_in_beds") == true
+	if wild.has("high_ground"):
+		s.high_ground = int(s._number(wild, "high_ground", 0.0, 0.0, 60.0))
+	if wild.has("low_ground"):
+		s.low_ground = int(s._number(wild, "low_ground", 999.0, 0.0, 999.0))
+	s.drawn_to_light = _yes(wild, "drawn_to_light")
+	s.sleeps_in_beds = _yes(d, "sleeps_in_beds")
 	var taming: Dictionary = d.get("taming") if d.get("taming") is Dictionary else {}
 	s.taming_method = s._choice(taming, "method", TAMING, s.taming_method)
 	s.taming_needs = NEEDS[s.taming_method]
 	if taming.has("needs"):
 		s.taming_needs = s._number(taming, "needs", s.taming_needs, 1.0, 600.0)
+	if taming.get("gift") is String:
+		s.gift = taming.gift
 	var t: Variant = taming.get("treats")
 	if t is Array:
 		s.treats.clear()
@@ -164,6 +194,12 @@ func coat(index: int) -> Dictionary:
 	if coats.is_empty():
 		return {"fur": fur, "chest": chest, "eyes": eyes}
 	return coats[index] if index >= 0 and index < coats.size() else coats[0]
+
+
+## Only a real `true` counts.
+static func _yes(d: Dictionary, field: String) -> bool:
+	var v: Variant = d.get(field)
+	return v is bool and v
 
 
 func _text(d: Dictionary, field: String, fallback: String) -> String:

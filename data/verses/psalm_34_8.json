@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_34_8",
+  "reference": "Psalm 34:8",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "Oh taste and see that the LORD is good. Blessed is the man who takes refuge in him.",
+  "blanks": ["taste", "good", "refuge"],
+  "extra_words": ["hear", "flight", "far"]
+}

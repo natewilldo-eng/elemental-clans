@@ -7,7 +7,7 @@ extends RefCounted
 ## It gathers at night only (thin at dusk, gone after dawn), in banks (a noise pattern of the seed),
 ## never near the spawn meadow and more of it the further out you go. It never comes within the reach
 ## of a light block (a lantern or torch: its S4-12 range, plus CLEAR_EDGE), so lighting a path or a
-## camp makes it safe.
+## camp makes it safe. A Lamp Charm somebody carries keeps it back too (S5-33, `lamps`).
 
 ## No mist this close to the spawn (blocks from the meadow at 0, 0).
 const SAFE_RADIUS := 80.0
@@ -34,10 +34,19 @@ const SLOWEST := 0.7
 ## Seconds in the mist per half heart lost.
 const HURT_SECONDS := 6.0
 
+## How far a carried Lamp Charm keeps the mist back (blocks), before CLEAR_EDGE.
+const LAMP_RANGE := 3.0
+
+## Where Lamp Charms are being carried now (CharmSync keeps this up to date on every peer).
+var lamps: Array[Vector3] = []
 var noise := FastNoiseLite.new()
 
 
+var _seed := 0
+
+
 func _init(world_seed: int) -> void:
+	_seed = world_seed
 	noise.seed = world_seed ^ 0x6d157
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	noise.frequency = FREQUENCY
@@ -74,13 +83,17 @@ func bank_at(x: float, z: float) -> float:
 ## How far light keeps the mist back from `pos`: 0 inside a light's range, rising to 1 CLEAR_EDGE
 ## blocks past it (or `edge`). `lights`: the light blocks (BlockLights.chooser); `ranges`: block id -> range.
 static func light_clear(pos: Vector3, lights: LightChooser, ranges: Dictionary, edge: float = CLEAR_EDGE) -> float:
-	if lights == null or lights.count == 0:
+	if lights == null:
 		return 1.0
+	var out := 1.0
+	for b: Vector3i in lights.beacons:
+		out = minf(out, clampf((Vector2(b.x + 0.5 - pos.x, b.z + 0.5 - pos.z).length() - float(lights.beacons[b])) / edge, 0.0, 1.0))
+	if lights.count == 0 or out <= 0.0:
+		return out
 	var reach := 0.0
 	for id: int in ranges:
 		reach = maxf(reach, float(ranges[id]))
 	reach += edge
-	var out := 1.0
 	var lo := LightChooser.tile_of(Vector3i(floori(pos.x - reach), 0, floori(pos.z - reach)))
 	var hi := LightChooser.tile_of(Vector3i(floori(pos.x + reach), 0, floori(pos.z + reach)))
 	for tz in range(lo.y, hi.y + 1):
@@ -103,8 +116,12 @@ func density(pos: Vector3, hour: float, lights: LightChooser = null, ranges: Dic
 	if n <= 0.0:
 		return 0.0
 	var b := bank_at(pos.x, pos.z) * n
-	if b <= 0.0:
+	if b <= 0.0 or not Catacombs.at(_seed, pos).is_empty():  # (it lies on the land, not in the halls under it)
 		return 0.0
+	for l in lamps:
+		b *= clampf((l.distance_to(pos) - LAMP_RANGE) / CLEAR_EDGE, 0.0, 1.0)
+		if b <= 0.0:
+			return 0.0
 	return b * light_clear(pos, lights, ranges)
 
 

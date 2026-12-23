@@ -179,6 +179,23 @@ func test_sleepers_get_up_at_dawn_if_others_stayed_up() -> void:
 	_free(w)
 
 
+func test_the_night_does_not_wait_for_a_player_on_a_break() -> void:
+	var w := _world([1, 2])
+	var s: SleepSync = w.s
+	var a := Vector3i(3, 40, 3)
+	_bed(w, a, 1)
+	w.dn.clock.hour = 2.0
+	var on := {"break": false}
+	s.resting = func(peer: int) -> bool: return peer == 2 and on.break
+	assert_false(s.handle_sleep(1, a).morning)
+	s.tick(0.1)
+	assert_near(w.dn.clock.hour, 2.0, 0.001, "the other one is up")
+	on.break = true
+	s.tick(0.1)
+	assert_near(w.dn.clock.hour, w.dn.clock.wake_hour, 0.001, "their break began: morning")
+	_free(w)
+
+
 func test_a_bed_is_two_blocks_placed_and_broken_together() -> void:
 	var reg := ItemRegistry.load_file()
 	var c := BuildingController.new()

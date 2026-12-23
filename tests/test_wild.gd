@@ -26,6 +26,14 @@ func test_same_seed_same_creatures_in_the_same_places() -> void:
 		assert_near(s.pos.y, TerrainGenerator.height_at(SEED, floori(s.pos.x), floori(s.pos.z)) + 1.05, 0.001, "on the ground")
 
 
+func test_remembered_regions_give_the_same_creatures() -> void:
+	var species := WildSpawner.by_biome(PetSpecies.load_all())
+	var known := {}
+	for at in [Vector3.ZERO, Vector3(60, 0, -40), Vector3(300, 0, 300), Vector3.ZERO]:
+		assert_eq(WildSpawner.spots_near(SEED, at, 80.0, species, known), WildSpawner.spots_near(SEED, at, 80.0, species))
+	assert_true(known.size() > 0)
+
+
 func test_creatures_only_live_in_their_own_biome() -> void:
 	var meadow := 0
 	var grove := 0
@@ -43,12 +51,12 @@ func test_creatures_only_live_in_their_own_biome() -> void:
 		assert_eq(s.biome, "meadow")
 
 
-func test_enough_creatures_for_every_player_to_tame_three() -> void:
-	# Eight players (the most a world takes) times three pets, all within a walk of the spawn.
+func test_enough_creatures_for_every_player_to_tame_five() -> void:
+	# Eight players (the most a world takes) times five pets, all within a walk of the spawn.
 	var species := WildSpawner.by_biome(PetSpecies.load_all())
 	for world_seed in [SEED, 777, 1, 2, 3]:
 		var n := WildSpawner.spots_near(world_seed, Vector3.ZERO, 160.0, species).size()
-		assert_true(n >= MultiplayerManager.MAX_CLIENTS * 3, "seed %d: %d creatures near the spawn" % [world_seed, n])
+		assert_true(n >= MultiplayerManager.MAX_CLIENTS * PetSync.MAX_OWNED, "seed %d: %d creatures near the spawn" % [world_seed, n])
 
 
 func test_wild_brain_is_shy_wanders_near_home_and_goes_home() -> void:
@@ -153,7 +161,7 @@ func test_wild_creatures_are_shy_until_tamed_then_a_saved_pet() -> void:
 	# Far away it is not faded out, and its spot never fills again.
 	var r: Array = s.update_wild([Vector3(5000, 30, 5000)])
 	assert_true(s.pets.has(w.id), "a tamed pet is never removed")
-	var env := WorldSaver.make_envelope(h.c.edit_log, null, [], s.to_save())
+	var env := WorldSaver.make_envelope(h.c.edit_log, null, {}, s.to_save())
 	var key := w.id
 	_free(h)
 	var back := WorldSaver.pets_from(WorldSave.migrate(JSON.parse_string(JSON.stringify(env))).envelope, 0.0)
@@ -169,6 +177,77 @@ func test_wild_creatures_are_shy_until_tamed_then_a_saved_pet() -> void:
 	s2.update_wild([Vector3.ZERO])
 	assert_false(s2.pet(key).wild, "its spot does not make a second wild one")
 	_free(h2)
+
+
+func test_a_released_pet_lives_in_the_wild_again_and_remembers_its_name() -> void:
+	var h := _host(Vector3(0, 30, 0))
+	var s: PetSync = h.s
+	s.update_wild([Vector3.ZERO])
+	var p: PetSync.Pet = s.pets.values().filter(func(q: PetSync.Pet) -> bool: return q.wild)[0]
+	var key := p.id
+	var species := p.species.id
+	var coat := p.coat
+	assert_eq(s._tame(p, 2), "claimed")
+	assert_eq(s.handle_command(2, key, "rename", "Juniper"), "renamed")
+	assert_eq(s.handle_command(1, key, "release"), "not_yours")
+	p.brain.machine.state = PetStateMachine.State.INJURED
+	assert_eq(s.handle_command(2, key, "release"), "away", "not while it is hurt")
+	p.brain.machine.state = PetStateMachine.State.FOLLOWING
+	assert_eq(s.handle_command(2, key, "release"), "released")
+	assert_eq(s.owned_count(2), 0, "room for another")
+	assert_false(s.pets.has(key))
+	assert_true(h.sent.any(func(m: Array) -> bool: return m[1] == &"pet_removed" and m[2] == [key]), "guests are told")
+	assert_eq(s.handle_command(2, key, "release"), "no_pet", "only once")
+	# Saved, and back at its spot for whoever comes by.
+	var saved: Variant = JSON.parse_string(JSON.stringify(s.freed))
+	s.load_freed(saved)
+	s.update_wild([Vector3.ZERO])
+	var again: PetSync.Pet = s.pets.get(key)
+	assert_true(again != null and again.wild, "it lives there again")
+	assert_eq([again.species.id, again.coat], [species, coat], "the same creature")
+	assert_eq(again.owner_name, "")
+	assert_eq(s._tame(again, 2), "claimed")
+	assert_eq(again.pet_name, "Juniper", "it remembers its name")
+	assert_eq(s.freed, {})
+	s.load_freed({key: 5, "bad": "Pip", 3: "Pip"})
+	assert_eq(s.freed, {}, "nonsense is skipped")
+	s.load_freed("x")
+	_free(h)
+
+
+func test_biscuit_released_waits_in_the_meadow_for_a_new_friend() -> void:
+	var h := _host(Vector3(200, 30, 0))
+	var s: PetSync = h.s
+	var cat := s.first
+	assert_eq(s._tame(cat, 2), "claimed")
+	cat.body.global_position = Vector3(200, 30, 2)
+	assert_eq(s.handle_command(2, cat.id, "release"), "released_meadow")
+	assert_true(s.pets.has(cat.id) and not cat.is_owned() and not cat.wild, "still a pet, nobody's")
+	assert_true(cat.body.global_position.distance_to(HOME) < 8.0, "in the meadow")
+	assert_true(cat.brain.sitting)
+	assert_eq(s.to_save().size(), 1, "saved")
+	assert_eq(s.owned_count(2), 0)
+	assert_eq(s._tame(cat, 2), "claimed", "and can be befriended again")
+	_free(h)
+
+
+func test_releasing_is_asked_twice() -> void:
+	var h := _host(Vector3(0, 30, 0))
+	var s: PetSync = h.s
+	s._tame(s.first, 2)
+	var panel := PetsPanel.new()
+	panel.setup(s)
+	host.add_child(panel)
+	panel.open_release(s.first.id)
+	assert_true(panel._release_box.visible)
+	assert_true(s.first.is_owned(), "nothing happens before a yes")
+	var buttons := panel._release_box.find_children("*", "Button", true, false)
+	assert_eq(buttons.size(), 2)
+	(buttons[0] as Button).pressed.emit()
+	assert_false(panel._release_box.visible)
+	assert_true(s.first.is_owned(), "kept")
+	panel.free()
+	_free(h)
 
 
 func test_format_6_saves_migrate() -> void:

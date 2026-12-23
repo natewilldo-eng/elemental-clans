@@ -1,0 +1,32 @@
+{
+  "format_version": 1,
+  "_comment": "The skerrel: a small crested sea bird that nests on high ground above the sea. It walks about, flies when it hurries, and drifts down from any height. Won over by patience. look.wings: feather or moth. wild.high_ground: blocks above the sea it lives at, at least. See cat.json for the other fields.",
+  "id": "skerrel",
+  "name_key": "pet.species.skerrel",
+  "default_name_key": "pet.default_name.skerrel",
+  "home_biome": "coast",
+  "size": 0.9,
+  "speeds": {"walk": 5.0, "run": 10.0},
+  "jump_velocity": 11.0,
+  "look": {
+    "build": "bird",
+    "fur": "#8fa9bd",
+    "chest": "#f7f6f1",
+    "eyes": "#1c1a18",
+    "nose": "#e8a53c",
+    "horn": "#3d5468",
+    "snout": "beak",
+    "feet": "webbed",
+    "ears": "crest",
+    "tail": "fan",
+    "wings": "feather",
+    "coats": [
+      {"fur": "#c9b9a4", "chest": "#fbf7ee"},
+      {"fur": "#5d6b78", "chest": "#e6e9ea"}
+    ]
+  },
+  "gait": "fly",
+  "temperament": "curious",
+  "taming": {"method": "patience", "needs": 20, "treats": ["berries"]},
+  "wild": {"weight": 1.5, "high_ground": 4}
+}

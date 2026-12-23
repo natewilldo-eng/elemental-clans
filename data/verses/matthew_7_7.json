@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "matthew_7_7",
+  "reference": "Matthew 7:7",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "Ask, and it will be given you. Seek, and you will find. Knock, and it will be opened for you.",
+  "blanks": ["Ask", "given", "Seek", "find", "Knock", "opened"],
+  "extra_words": ["Wait", "lose", "closed", "Call"]
+}

@@ -8,6 +8,7 @@ extends RefCounted
 ##            BlockLibrary.RUNS).
 ##   overlay  true: the structure stands over the natural ground instead of on a flattened site: "." keeps
 ##            what the terrain has there (water, a river bank) and "_" (always in the palette) carves air.
+##            "water" is still water.
 ##   layers   layers[y][z] is a string of size.x characters, from the floor (y = 0) up
 ##   markers  [{type, id, pos: [x, y, z], ...}] spots the game uses: "note", "chest", "npc_spot",
 ##            "memory_stone", "inscription". Extra keys (loot, title, text, wall) belong to the marker's type.
@@ -102,6 +103,10 @@ static func from_dict(d: Dictionary, registry: ItemRegistry) -> Structure:
 ## The block a palette entry places: an item's block, or with "@k" the k-th of its run. -1 if none.
 static func _palette_block(entry: String, registry: ItemRegistry) -> int:
 	var parts := entry.split("@")
+	if entry == "bed_head":
+		return BlockLibrary.BED_HEAD  # (no item: the other half of a bed)
+	if entry == "water":
+		return TerrainGenerator.WATER  # (no item: a fountain's basin)
 	var block := registry.block_id(parts[0])
 	if block < 0 or parts.size() == 1:
 		return block
@@ -137,13 +142,37 @@ func turned() -> Structure:
 	return s
 
 
+## This structure seen in a mirror: x runs the other way (S5-4). Blocks and markers' places only.
+func mirrored() -> Structure:
+	var s := Structure.new()
+	s.id = id
+	s.name_key = name_key
+	s.size = size
+	s.embedded = embedded
+	s.overlay = overlay
+	for p: Vector3i in blocks:
+		var b := int(blocks[p])
+		var start := BlockLibrary.run_start(b)
+		if int(BlockLibrary.RUNS.get(start, 1)) == 4 and b - start < 2:
+			b = start + 1 - (b - start)  # what faced +x faces -x
+		s.blocks[Vector3i(size.x - 1 - p.x, p.y, p.z)] = b
+	for p: Vector3i in carve:
+		s.carve[Vector3i(size.x - 1 - p.x, p.y, p.z)] = true
+	for m in markers:
+		var copy: Dictionary = m.duplicate(true)
+		var pos: Vector3i = m.pos
+		copy["pos"] = Vector3i(size.x - 1 - pos.x, pos.y, pos.z)
+		s.markers.append(copy)
+	return s
+
+
 ## Block `id` with its x and z swapped: a stair, ladder or door facing +x faces +z and so on; a fence
 ## or gate along x runs along z.
 static func turned_block(id: int) -> int:
 	var start := BlockLibrary.run_start(id)
 	match int(BlockLibrary.RUNS.get(start, 1)):
 		4:
-			return start + [2, 3, 0, 1][id - start]
+			return start + ((id - start) ^ 2)  # +x <-> +z, -x <-> -z
 		2:
 			return start + 1 - (id - start)
 	return id

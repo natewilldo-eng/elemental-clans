@@ -137,7 +137,7 @@ func test_late_joiner_gets_the_hosts_time() -> void:
 	client.clock.hour = 8.0
 	client.receive_hour(server.handle_request(42))
 	assert_near(client.clock.hour, 17.25)
-	assert_eq(sent, [[42, &"sync_hour", [17.25]]])
+	assert_eq(sent, [[42, &"sync_hour", [17.25, 0, ""]]])
 	assert_true(server.listeners.has(42))
 	server.free()
 	client.free()

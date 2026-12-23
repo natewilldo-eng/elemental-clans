@@ -1,0 +1,17 @@
+{
+  "format_version": 1,
+  "_comment": "S5-38: paint for the jeeps, won only by finishing real-world tasks (data/prizes.json, \"paint\"). color: hex. verses: a player who has remembered this many verses at memory stones wins a paint they do not have yet. Names: data/strings.json, paint.<id>. New ones go anywhere; never rename an id (players own them, and jeeps are saved with them).",
+  "verses": [10, 20, 30, 40, 50, 60, 70, 80, 90, 100],
+  "paints": [
+    {"id": "sky", "color": "#5f9fd0"},
+    {"id": "sunset", "color": "#e07f3f"},
+    {"id": "poppy", "color": "#c5423b"},
+    {"id": "sunflower", "color": "#e5b93c"},
+    {"id": "lavender", "color": "#9a7fc2"},
+    {"id": "rose", "color": "#de8aa5"},
+    {"id": "teal", "color": "#2f8f8c"},
+    {"id": "midnight", "color": "#2f3d66"},
+    {"id": "cloud", "color": "#e9ebe6"},
+    {"id": "copper", "color": "#a8623d"}
+  ]
+}

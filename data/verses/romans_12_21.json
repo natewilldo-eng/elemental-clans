@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "romans_12_21",
+  "reference": "Romans 12:21",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "Don’t be overcome by evil, but overcome evil with good.",
+  "blanks": ["overcome", "evil", "good"],
+  "extra_words": ["asleep", "gold", "anger"]
+}

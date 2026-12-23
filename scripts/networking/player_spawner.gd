@@ -14,7 +14,11 @@ func _ready() -> void:
 	add_spawnable_scene(PLAYER_SCENE)
 	if not multiplayer.is_server():
 		return
-	spawn_player(multiplayer.get_unique_id())  # the host (or the single player) itself
+	if not MultiplayerManager.keeping:
+		spawn_player(multiplayer.get_unique_id())  # the host (or the single player) itself
+	for id: int in MultiplayerManager.players:  # guests who were quicker than this world
+		if id != multiplayer.get_unique_id():
+			spawn_player(id)
 	MultiplayerManager.peer_joined.connect(func(id: int, _n: String) -> void: spawn_player(id))
 	MultiplayerManager.peer_left.connect(despawn_player)
 

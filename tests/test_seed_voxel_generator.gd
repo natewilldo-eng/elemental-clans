@@ -56,3 +56,13 @@ func test_block_library_indices_are_block_ids() -> void:
 	assert_eq(items.item_for_block(TerrainGenerator.GRASS), "grass_block")
 	assert_eq(items.item_for_block(TerrainGenerator.DIRT), "dirt")
 	assert_eq(items.item_for_block(TerrainGenerator.STONE), "stone")
+
+
+func test_a_closing_world_skips_the_chunks_still_queued() -> void:
+	var g := SeedVoxelGenerator.new(12345)
+	var buffer := VoxelBuffer.new()
+	buffer.create(16, 16, 16)
+	g.closing = true
+	g.generate_block(buffer, Vector3i(0, 0, 0), 0)
+	assert_true(g._columns.is_empty(), "no terrain is worked out")
+	assert_eq(buffer.get_voxel(8, 1, 8, VoxelBuffer.CHANNEL_TYPE), TerrainGenerator.AIR)

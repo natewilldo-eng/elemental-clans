@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_136_1",
+  "reference": "Psalm 136:1",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "Give thanks to the LORD, for he is good, for his loving kindness endures forever.",
+  "blanks": ["thanks", "good", "forever"],
+  "extra_words": ["gifts", "strong", "sometimes"]
+}

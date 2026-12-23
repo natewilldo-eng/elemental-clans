@@ -10,10 +10,16 @@ extends CanvasLayer
 
 ## The player chose to lie down in the bed at `cell` (just before asking the host).
 signal bed_chosen(cell: Vector3i)
+## The player opens the chest (BlockLibrary.CHEST) at `cell`.
+signal chest_chosen(cell: Vector3i)
 ## E was pressed with nothing to interact with in view (the world opens the inventory).
 signal nothing_in_view
 
 const MESSAGE_SECONDS := 5.0
+## The page of a note or book: over the hearts (6), under the break screen (30). Books have longer texts.
+const PAGE_LAYER := 7
+const NOTE_WIDTH := 460.0
+const BOOK_WIDTH := 680.0
 ## How far away a door or gate can be opened.
 const DOOR_REACH := 5.0
 
@@ -23,6 +29,10 @@ var _npc: NpcSync
 var _memory: MemorySync
 ## Callable() -> String: the item in the selected hotbar slot (a treat is given to the cat). Optional.
 var held_item: Callable
+## Optional: the mirrors of the old cities' light puzzles (S5-11): E or a right click turns one.
+var puzzles: PuzzleSync
+## Optional: the jeeps (S5-14): put parts in, get in, get out.
+var jeep: JeepFleet
 ## Optional: beds you look at can be slept in (S3-11).
 var sleep: SleepSync
 ## Optional: doors and gates you look at open and shut (S4-2).
@@ -77,14 +87,17 @@ func _ready() -> void:
 	column.add_child(_note_title)
 	_note_text = Label.new()
 	_note_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_note_text.custom_minimum_size = Vector2(460, 0)
+	_note_text.custom_minimum_size = Vector2(NOTE_WIDTH, 0)
 	_note_text.add_theme_color_override("font_color", Color(0.2, 0.15, 0.1))
 	column.add_child(_note_text)
 	var hint := Label.new()
 	hint.text = Strings.t("ui.note.close_hint")
 	hint.add_theme_color_override("font_color", Color(0.35, 0.28, 0.2, 0.8))
 	column.add_child(hint)
-	add_child(_note)
+	var above := CanvasLayer.new()  # (over the hotbar, the hearts and the key hints)
+	above.layer = PAGE_LAYER
+	above.add_child(_note)
+	add_child(above)
 
 	_sync.chest_finished.connect(_on_chest_finished)
 	if _pet != null:
@@ -102,12 +115,23 @@ func _process(delta: float) -> void:
 	var eye := _camera.global_position
 	var forward := -_camera.global_basis.z
 	_target = _pet.spot_in_view(eye, forward, _blocked) if _pet != null else {}
+	if jeep != null:
+		if jeep.riding():
+			_target = {"type": "jeep_out", "key": "jeep", "driving": jeep.driving()}
+		elif _target.is_empty():
+			_target = jeep.spot_in_view(eye, forward, _blocked)
 	if _target.is_empty() and _npc != null:
 		_target = _npc.spot_in_view(eye, forward, _blocked)
 	if _target.is_empty() and _memory != null:
 		_target = _memory.spot_in_view(eye, forward, _blocked)
+	if _target.is_empty() and puzzles != null:
+		_target = puzzles.spot_in_view(eye, forward, _blocked)
 	if _target.is_empty():
 		_target = _sync.spot_in_view(eye, forward, _blocked)
+		if _target.get("type") == "chest" and _sync.is_sealed(_target.key):
+			_target = _target.merged({"sealed": true})
+		elif _target.get("type") == "lamp":
+			_target = _target.merged({"held": _held_light() >= 0})
 	if _target.is_empty() and sleep != null and _voxel_tool != null:
 		_target = bed_in_view(eye, forward)
 	if _target.is_empty() and building != null and _voxel_tool != null:
@@ -145,12 +169,16 @@ func bed_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 
 
 ## The door or gate the camera points at within DOOR_REACH, as a spot {type "door", key, cell, gate,
-## open}, or {}.
+## open}; or a bush with ripe berries (S5-6), {type "berries", key, cell}; or a chest of the players' own (S5-27), {type "storage", key, cell}; or {}.
 func door_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 	var hit := _voxel_tool.raycast(eye, forward, DOOR_REACH)
 	if hit == null:
 		return {}
 	var id := building.block_at(hit.position)
+	if id == TerrainGenerator.RIPE_BERRY_BUSH:
+		return {"type": "berries", "key": "berries", "cell": hit.position}
+	if BlockLibrary.is_chest(id):
+		return {"type": "storage", "key": "storage", "cell": hit.position}
 	if BlockLibrary.toggled(id) < 0:
 		return {}
 	return {"type": "door", "key": "door", "cell": hit.position, "gate": BlockLibrary.is_gate(id),
@@ -170,10 +198,30 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 	if spot.type == "door":
 		var what := "gate" if spot.get("gate", false) else "door"
 		return Strings.t("ui.interact.%s_%s" % ["close" if spot.get("open", false) else "open", what])
+	if spot.type == "jeep_out":
+		return Strings.t("ui.interact.jeep_out_driver" if spot.get("driving", false) else "ui.interact.jeep_out")
+	if spot.type == "jeep":
+		if not spot.get("mended", false):
+			return Strings.t("ui.interact.jeep_mend", {"missing": str(spot.get("missing_text", ""))})
+		return Strings.t("ui.interact.jeep_full" if spot.get("full", false) else "ui.interact.jeep_in")
+	if spot.type == "storage":
+		return Strings.t("ui.interact.open_chest")
+	if spot.type == "berries":
+		return Strings.t("ui.interact.berries")
+	if spot.type == "mirror":
+		return Strings.t("ui.interact.mirror_done" if spot.get("solved", false) else "ui.interact.mirror")
+	if spot.type == "lamp":
+		if spot.marker.get("small", false):
+			return Strings.t("ui.interact.small_lamp_light" if spot.get("held", false) else "ui.interact.small_lamp_dark")
+		return Strings.t("ui.interact.lamp_light" if spot.get("held", false) else "ui.interact.lamp_dark")
+	if spot.get("sealed", false):
+		return Strings.t("ui.interact.chest_wardens" if str(spot.marker.get("lock")).ends_with("/repair") else "ui.interact.chest_sealed")
 	if spot.type == "npc":
 		return Strings.t("ui.interact.talk", {"name": str(spot.get("name", ""))})
 	if spot.type == "memory_stone":
 		return Strings.t("ui.interact.memory_stone")
+	if spot.type == "book":
+		return Strings.t("ui.interact.book", {"title": Strings.t(str(spot.marker.title))})
 	if spot.type == "note":
 		return Strings.t("ui.interact.read")
 	if spot.type == "inscription":
@@ -212,7 +260,18 @@ func _holding() -> String:
 	return str(held_item.call()) if held_item.is_valid() else ""
 
 
+## The block id of the light being held, or -1.
+func _held_light() -> int:
+	var id := _sync.building.registry.block_id(_holding()) if _sync.building != null else -1
+	return id if id >= 0 and _sync.light_data != null and _sync.light_data.gives_light(id) else -1
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and not _note.visible \
+			and _target.get("type", "") in ["mirror", "lamp"] and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		interact(_target)
+		get_viewport().set_input_as_handled()
+		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	if _note.visible and (event.physical_keycode == KEY_E or event.keycode == KEY_ESCAPE):
@@ -231,17 +290,29 @@ func _unhandled_input(event: InputEvent) -> void:
 func interact(spot: Dictionary) -> void:
 	if spot.type == "cat":
 		_pet.request_interact(_holding(), str(spot.key))
+	elif spot.type == "jeep" or spot.type == "jeep_out":
+		jeep.request_use()
 	elif spot.type == "npc":
 		_npc.request_talk(spot.key, _camera.global_position)
 	elif spot.type == "memory_stone":
 		_memory.open_stone(spot.key)
+	elif spot.type == "mirror":
+		puzzles.request_turn(spot.key, spot.index)
+	elif spot.type == "lamp":
+		if _held_light() >= 0:
+			_sync.building.request_edit(spot.cell, _held_light(), _camera.global_position)
+		else:
+			show_message(Strings.t("ui.interact.small_lamp_dark" if spot.marker.get("small", false) else "ui.interact.lamp_dark"))
+	elif spot.type == "storage":
+		chest_chosen.emit(spot.cell)
 	elif spot.type == "bed":
 		use_bed(spot.cell)
-	elif spot.type == "door":
+	elif spot.type == "door" or spot.type == "berries":
 		building.request_toggle(spot.cell, _camera.global_position)
-	elif spot.type == "note" or spot.type == "inscription":
+	elif spot.type in ["note", "inscription", "book"]:
 		_note_title.text = Strings.t(str(spot.marker.get("title", "")))
-		_note_text.text = Strings.t(str(spot.marker.get("text", "")))
+		_note_text.text = _sync.note_text(spot)
+		_note_text.custom_minimum_size.x = BOOK_WIDTH if spot.type == "book" else NOTE_WIDTH
 		_note.visible = true
 	elif not _sync.opened.has(spot.key):
 		_sync.request_open(spot.key)
@@ -252,13 +323,13 @@ func is_reading() -> bool:
 	return _note.visible
 
 
-func _on_chest_finished(key: String, error: String, items: Dictionary) -> void:
+func _on_chest_finished(key: String, error: String, items: Dictionary, first: String) -> void:
 	if error == "":
 		var reg := _sync.building.registry
 		var parts := PackedStringArray()
 		for item: String in items:
 			parts.append("%d %s" % [int(items[item]), reg.display_name(item)])
-		show_message(Strings.t("ui.chest.found", {"items": ", ".join(parts)}))
+		show_message(Strings.t("ui.chest.found" if first == "" else "ui.chest.found_after", {"items": ", ".join(parts), "name": first}))
 		_found_key = key
 	else:
 		show_message(Strings.t(CHEST_ERROR_KEYS.get(error, "chest.error.unknown")))
@@ -267,6 +338,7 @@ func _on_chest_finished(key: String, error: String, items: Dictionary) -> void:
 ## Message for each StructureSync chest error code.
 const CHEST_ERROR_KEYS := {
 	"opened": "chest.error.opened",
+	"sealed": "chest.error.sealed",
 	"too_far": "chest.error.too_far",
 	"no_space": "chest.error.no_space",
 	"unknown": "chest.error.unknown",

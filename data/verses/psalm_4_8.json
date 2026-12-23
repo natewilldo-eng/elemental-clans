@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_4_8",
+  "reference": "Psalm 4:8",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "In peace I will both lay myself down and sleep, for you alone, LORD, make me live in safety.",
+  "blanks": ["peace", "sleep", "safety"],
+  "extra_words": ["hurry", "walk", "castle"]
+}

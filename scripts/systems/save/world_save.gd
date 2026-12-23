@@ -3,7 +3,7 @@ extends RefCounted
 ## Versioned, crash-safe world saves.
 ##
 ## Envelope: {format_version, terrain_version, saved_unix, world: <WorldEditLog.to_dict()>, pets: [<pet dicts>],
-##            structures: {opened_chests: [<chest keys>]}}
+##            structures: {treasure: {<chest key>: {first: <name>, by: [<player IDs>]}}}}
 ##
 ## terrain_version is the terrain version that made the ground under the saved edits. Edits are stored
 ## on top of generated terrain, so the world is always built with that same version (the game keeps
@@ -16,13 +16,13 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 11
+const FORMAT_VERSION := 20
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
 
-## `opened_chests`: keys of the structure chests already emptied (StructureSync).
-static func build_envelope(log: WorldEditLog, pets: Array = [], opened_chests: Array = []) -> Dictionary:
+## `treasure`: who has emptied which structure chest (StructureSync.to_save).
+static func build_envelope(log: WorldEditLog, pets: Array = [], treasure: Dictionary = {}) -> Dictionary:
 	var pet_dicts: Array = []
 	for p in pets:
 		pet_dicts.append(p.to_dict() if p is PetStateMachine else p)
@@ -32,7 +32,8 @@ static func build_envelope(log: WorldEditLog, pets: Array = [], opened_chests: A
 		"saved_unix": int(Time.get_unix_time_from_system()),
 		"world": log.to_dict(),
 		"pets": pet_dicts,
-		"structures": {"opened_chests": opened_chests.duplicate()},
+		"structures": {"treasure": treasure.duplicate(true)},
+		"closed_catacombs": Catacombs.closed.keys(),  # city squares with no halls under them in this world (S5-36)
 	}
 
 
@@ -110,7 +111,58 @@ static func migrate(env: Dictionary) -> Dictionary:
 		if not data.get("health") is Dictionary:
 			data["health"] = {"peaceful": false, "beds": {}}
 		data["format_version"] = 11
-	# if v < 12: ...future migration steps go here, in order...
+	if v < 12:
+		# v11 -> v12: where each player left off (PlaceSync). Older worlds: everyone starts at the spawn.
+		if not data.get("places") is Dictionary:
+			data["places"] = {}
+		data["format_version"] = 12
+	if v < 13:
+		# v12 -> v13: the jeep (S5-14). Older worlds: it still stands where it was abandoned (JeepRules.home).
+		if not data.get("jeep") is Dictionary:
+			data["jeep"] = {}
+		data["format_version"] = 13
+	if v < 14:
+		# v13 -> v14: the light puzzles in the old cities (S5-11). Older worlds: nobody has touched one.
+		if not data.get("puzzles") is Dictionary:
+			data["puzzles"] = {}
+		data["format_version"] = 14
+	if v < 15:
+		# v14 -> v15: several jeeps (S5-24). The one there was is the first; the others stand where they were abandoned.
+		data["jeeps"] = [data.get("jeep", {})]
+		data.erase("jeep")
+		data["format_version"] = 15
+	if v < 16:
+		# v15 -> v16: what is in the players' chests (S5-27). Older worlds have none.
+		if not data.get("storage") is Array:
+			data["storage"] = []
+		data["format_version"] = 16
+	if v < 17:
+		# v16 -> v17: every player gets every chest once (S5-30). Older worlds kept only which chests were empty,
+		# not who had them, so those can be opened once more by everyone.
+		# And the names of pets that were released (S5-31): none yet.
+		data["structures"] = {"treasure": {}}
+		data["freed"] = {}
+		data["format_version"] = 17
+	if v < 18:
+		# v17 -> v18: people who came back to mended places (S5-32). Older worlds: nobody yet. What is mended
+		# already is noticed as soon as the world opens.
+		data["folk"] = {}
+		data["format_version"] = 18
+	if v < 19:
+		# v18 -> v19: which city squares have no halls under them (S5-36). with_catacombs() works it out for a world
+		# whose terrain has none yet.
+		data["closed_catacombs"] = []
+		data["format_version"] = 19
+	if v < 20:
+		# v19 -> v20: verses are learned by heart, a set at a time (S5-41). What was remembered before stays so.
+		var by_player := {}
+		if data.get("memory") is Dictionary:
+			for pid: Variant in data["memory"]:
+				if data["memory"][pid] is Array:
+					by_player[pid] = {"known": data["memory"][pid], "learning": []}
+		data["memory"] = by_player
+		data["format_version"] = 20
+	# if v < 21: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 
@@ -180,6 +232,22 @@ static func terrain_check(envelope: Dictionary, newest: int = TerrainGenerator.V
 ## The terrain version a loaded, checked envelope was made with.
 static func terrain_version_of(envelope: Dictionary) -> int:
 	return WorldEditLog.int_or(envelope.get("terrain_version"), TerrainGenerator.VERSION)
+
+
+## S5-36: gives the world in `save` (a successful load()) the catacombs if its terrain is version 8: version 9 only
+## adds to it. Squares where someone has built or dug in the way keep the ground they have. Sets
+## TerrainGenerator.version and Catacombs.closed for the world. Returns false if its terrain cannot be built.
+static func use_terrain_of(save: Dictionary) -> bool:
+	var env: Dictionary = save.envelope
+	if terrain_version_of(env) == 8 and TerrainGenerator.use_version(9):
+		var log: WorldEditLog = save.log
+		var changed: Array = []
+		for key: Variant in log.chunk_keys():
+			changed.append_array(log.chunk_edits(key).keys())
+		env["closed_catacombs"] = Catacombs.closed_by(log.world_seed, changed)
+		env["terrain_version"] = 9
+	Catacombs.close(env.get("closed_catacombs"))
+	return TerrainGenerator.use_version(terrain_version_of(env))
 
 
 ## Rebuilds pets from a loaded envelope and lets them "live" through the time the game was closed.

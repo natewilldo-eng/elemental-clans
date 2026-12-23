@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_133_1",
+  "reference": "Psalm 133:1",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "See how good and how pleasant it is for brothers to live together in unity!",
+  "blanks": ["pleasant", "brothers", "unity"],
+  "extra_words": ["difficult", "strangers", "silence"]
+}

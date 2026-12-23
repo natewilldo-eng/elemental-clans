@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "luke_12_6_7",
+  "reference": "Luke 12:6–7",
+  "translation": "WEBBE",
+  "level": 3,
+  "text": "Aren’t five sparrows sold for two assaria coins? Not one of them is forgotten by God. But the very hairs of your head are all counted. Therefore don’t be afraid. You are of more value than many sparrows.",
+  "blanks": ["five", "sparrows", "coins", "forgotten", "hairs", "counted", "afraid", "value"],
+  "extra_words": ["seven", "ravens", "feathers", "remembered"]
+}

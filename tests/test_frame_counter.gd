@@ -53,3 +53,12 @@ func test_f3_shows_and_hides_and_fps_command_answers() -> void:
 	assert_true("fps now" in console.run("/fps"), "/fps reports")
 	console.free()
 	fc.free()
+
+
+func test_it_shows_where_you_are() -> void:
+	TerrainGenerator.use_version(TerrainGenerator.VERSION)
+	var text := FrameCounter.place_text({"pos": Vector3(-0.5, 31.05, 12.9), "forward": Vector3(1, 0, 0), "seed": 12345})
+	assert_eq(text, "X -1   Y 31   Z 12\nFacing east\nSunlit Meadows", "the block your feet are in, west of 0 too")
+	for b: String in FrameCounter.BIOME_KEYS:
+		assert_true(Strings.has(FrameCounter.BIOME_KEYS[b]), b)
+	assert_eq(FrameCounter.place_text({}), "", "no player yet")

@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "luke_6_31",
+  "reference": "Luke 6:31",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "As you would like people to do to you, do exactly so to them.",
+  "blanks": ["people", "exactly"],
+  "extra_words": ["animals", "never", "almost"]
+}

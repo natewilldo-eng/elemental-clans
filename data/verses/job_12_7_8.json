@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "job_12_7_8",
+  "reference": "Job 12:7–8",
+  "translation": "WEBBE",
+  "level": 3,
+  "text": "But ask the animals now, and they will teach you; the birds of the sky, and they will tell you. Or speak to the earth, and it will teach you. The fish of the sea will declare to you.",
+  "blanks": ["ask", "animals", "teach", "birds", "tell", "speak", "fish", "declare"],
+  "extra_words": ["trees", "follow", "stars", "hide"]
+}

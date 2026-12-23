@@ -14,6 +14,8 @@
     "chest": "#fbf8f1",
     "eyes": "#2b2117",
     "nose": "#7a5f55",
+    "snout": "narrow",
+    "feet": "hooves",
     "ears": "horns",
     "horn": "#cbb98f",
     "mane": true,

@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "john_13_34",
+  "reference": "John 13:34",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "A new commandment I give to you, that you love one another. Just as I have loved you, you also love one another.",
+  "blanks": ["new", "commandment", "love", "another", "loved"],
+  "extra_words": ["old", "promise", "teach", "nobody"]
+}

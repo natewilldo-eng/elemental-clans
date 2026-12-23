@@ -65,11 +65,12 @@ func _cleanup() -> void:
 	offline.clear()
 
 
-## The host breaks `n` grass blocks in a row along x = start.. (each is a new edit).
+## The host digs out `n` dirt blocks in a row along x = start.., under the turf (so no plant on it comes
+## loose too: each is one new edit).
 func _host_edits(n: int, start: int = 0) -> void:
 	for i in n:
 		var x := start + i
-		var top := Vector3i(x, TerrainGenerator.height_at(SEED, x, 7), 7)
+		var top := Vector3i(x, TerrainGenerator.height_at(SEED, x, 7) - 2, 7)
 		assert_true(host_sync.building.request_edit(top, TerrainGenerator.AIR).ok)
 
 

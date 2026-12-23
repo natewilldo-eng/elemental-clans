@@ -133,6 +133,49 @@ func move(from: int, to: int) -> bool:
 	return true
 
 
+## Moves slot `from` of this onto slot `to` of `other` (a chest and a pack), as move() does within one: into an empty
+## slot, onto the same item as far as it fits, or swapping. False (and nothing changes) if it cannot.
+func move_to(from: int, other: Inventory, to: int) -> bool:
+	if other == self:
+		return move(from, to)
+	if from < 0 or to < 0 or from >= _slots.size() or to >= other._slots.size() or (_slots[from] as Dictionary).is_empty():
+		return false
+	var a: Dictionary = _slots[from]
+	var b: Dictionary = other._slots[to]
+	if not b.is_empty() and b["item"] == a["item"]:
+		var put := mini(registry.max_stack(a["item"]) - int(b["count"]), int(a["count"]))
+		if put <= 0:
+			return false
+		b["count"] = int(b["count"]) + put
+		a["count"] = int(a["count"]) - put
+		if int(a["count"]) == 0:
+			_slots[from] = {}
+	else:
+		_slots[from] = b
+		other._slots[to] = a
+	changed.emit()
+	other.changed.emit()
+	return true
+
+
+## Sends the whole stack in slot `from` over to `other`, wherever it fits there; what does not fit stays.
+## False if none of it did.
+func send_to(from: int, other: Inventory) -> bool:
+	var s := slot(from)
+	if s.is_empty() or other == self:
+		return false
+	var left := other.add(s["item"], int(s["count"]))
+	if left == int(s["count"]):
+		return false
+	_slots[from] = {} if left == 0 else {"item": s["item"], "count": left}
+	changed.emit()
+	return true
+
+
+func is_empty() -> bool:
+	return _slots.all(func(s: Dictionary) -> bool: return s.is_empty())
+
+
 func to_dict() -> Dictionary:
 	var slots: Array = []
 	for s in _slots:

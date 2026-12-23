@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_19_14",
+  "reference": "Psalm 19:14",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "Let the words of my mouth and the meditation of my heart be acceptable in your sight, LORD, my rock, and my redeemer.",
+  "blanks": ["words", "mouth", "heart", "sight", "rock"],
+  "extra_words": ["songs", "hands", "shield", "house"]
+}

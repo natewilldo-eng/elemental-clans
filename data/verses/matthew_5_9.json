@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "matthew_5_9",
+  "reference": "Matthew 5:9",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "Blessed are the peacemakers, for they shall be called children of God.",
+  "blanks": ["peacemakers", "called", "children"],
+  "extra_words": ["kings", "sent", "soldiers"]
+}

@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "galatians_6_9",
+  "reference": "Galatians 6:9",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "Let’s not be weary in doing good, for we will reap in due season if we don’t give up.",
+  "blanks": ["weary", "good", "reap", "season", "give"],
+  "extra_words": ["happy", "sow", "year", "harm"]
+}

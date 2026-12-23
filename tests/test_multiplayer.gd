@@ -132,6 +132,24 @@ func _player(peer_name: String) -> CharacterBody3D:
 	return p
 
 
+func test_the_menu_fits_and_shows_the_home_network_address() -> void:
+	assert_eq(Menu.lan_addresses(PackedStringArray(["127.0.0.1", "fe80::1", "172.20.0.1", "10.0.0.4", "192.168.1.7", "169.254.3.3"])),
+		PackedStringArray(["192.168.1.7", "10.0.0.4"]), "the likeliest first, two at most")
+	assert_eq(Menu.lan_addresses(PackedStringArray(["127.0.0.1", "172.40.0.1", "8.8.8.8"])).size(), 0)
+	var menu: Control = load("res://scenes/ui/main_menu.tscn").instantiate()
+	host.add_child(menu)
+	menu.open_settings()
+	menu.open_character()
+	await host.get_tree().process_frame
+	assert_true(menu.find_child("Games", true, false) != null)
+	var room := Vector2(1152, 648)  # the window the game opens in
+	var column := (menu.find_child("Character", true, false) as Control).get_parent() as Control
+	for c: Control in [column, menu.find_child("SettingsPanel", true, false), menu.find_child("CharacterPanel", true, false)]:
+		var needs := c.get_combined_minimum_size()
+		assert_true(needs.x <= room.x and needs.y <= room.y, "%s needs %s" % [c.name, needs])
+	menu.free()
+
+
 func test_own_player_is_local() -> void:
 	# Offline the unique id is 1, like the host.
 	var p := _player("1")
@@ -147,7 +165,7 @@ func test_other_players_are_remote_copies() -> void:
 	assert_eq(p.get_multiplayer_authority(), 987654)
 	assert_false(p.is_local())
 	assert_false(p.is_physics_processing(), "remote copies do not simulate")
-	assert_false(p.get_node("Head/Camera3D").current)
+	assert_true(p.get_node_or_null("Head/Camera3D") == null, "no camera: we never see through their eyes")
 	assert_true(p.get_node("Body").visible)
 	await host.get_tree().process_frame
 	assert_false(p.has_node("VoxelViewer"), "remote copies do not load terrain")

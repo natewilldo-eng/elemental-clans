@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_46_10",
+  "reference": "Psalm 46:10",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "“Be still, and know that I am God. I will be exalted amongst the nations. I will be exalted on the earth.”",
+  "blanks": ["still", "know", "exalted", "nations", "earth"],
+  "extra_words": ["quick", "guess", "forests", "sea"]
+}

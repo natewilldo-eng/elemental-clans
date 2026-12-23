@@ -55,6 +55,8 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _catnip()
 		"clover":
 			return _clover()
+		"berries":
+			return _berries()
 		"breeze_fan":
 			return _fan()
 		"dawn_lens":
@@ -115,20 +117,26 @@ static func _face(img: Image, tile: Image, origin: Vector2, a: Vector2, b: Vecto
 
 ## S4-2: pictures for slabs, stairs, ladders, torches, fences, gates and doors.
 static func _building_block(block: int, tiles: Array[int]) -> Image:
+	if BlockLibrary.SLABS.has(block):
+		return box_picture(tiles, Vector3(1, 0.5, 1))
+	if BlockLibrary.STAIRS.has(BlockLibrary.run_start(block)):
+		var img := box_picture(tiles, Vector3(1, 0.5, 1))
+		var step := box_picture(tiles, Vector3(0.5, 1, 0.5))  # the higher half, at the back
+		for y in SIZE:
+			for x in SIZE:
+				var c := step.get_pixel(x, y)
+				var to := Vector2i(x + 5, y - 13)
+				if c.a > 0.0 and to.x < SIZE and to.y >= 0:
+					img.set_pixelv(to, c)
+		return img
 	match BlockLibrary.run_start(block):
-		BlockLibrary.PLANK_SLAB, BlockLibrary.STONE_SLAB:
-			return box_picture(tiles, Vector3(1, 0.5, 1))
-		BlockLibrary.PLANK_STAIRS, BlockLibrary.STONE_STAIRS:
-			var img := box_picture(tiles, Vector3(1, 0.5, 1))
-			var step := box_picture(tiles, Vector3(0.5, 1, 0.5))  # the higher half, at the back
-			for y in SIZE:
-				for x in SIZE:
-					var c := step.get_pixel(x, y)
-					var to := Vector2i(x + 5, y - 13)
-					if c.a > 0.0 and to.x < SIZE and to.y >= 0:
-						img.set_pixelv(to, c)
-			return img
-		BlockLibrary.LADDER, BlockLibrary.TORCH:
+		BlockLibrary.CHEST:
+			return box_picture(tiles, Vector3(0.9, 0.85, 0.9))
+		TerrainGenerator.DRIFTWOOD, TerrainGenerator.FALLEN_LOG:
+			return box_picture(tiles, Vector3(1, 0.7, 1))
+		TerrainGenerator.SEA_GLASS:
+			return box_picture(tiles, Vector3(0.6, 0.35, 0.6))
+		BlockLibrary.LADDER, BlockLibrary.TORCH, TerrainGenerator.VINES, TerrainGenerator.FLOWERING_VINES:
 			return flat_tile(tiles[VoxelBlockyModel.SIDE_NEGATIVE_Z])
 		BlockLibrary.DOOR:
 			var door := _blank()
@@ -218,6 +226,19 @@ static func _catnip() -> Image:
 
 
 ## A sprig of three-leaf clover with a pink-white flower head.
+static func _berries() -> Image:
+	var img := _blank()
+	for b: Vector2 in [Vector2(17, 29), Vector2(31, 28), Vector2(24, 36)]:
+		_line(img, b, Vector2(26, 11), 1.1, Color(0.3, 0.5, 0.22))
+	for b: Vector2 in [Vector2(17, 29), Vector2(31, 28), Vector2(24, 36)]:
+		_disc(img, b, 7.4, Color(0.5, 0.08, 0.12))
+		_disc(img, b, 6.2, Color(0.8, 0.18, 0.2))
+		_disc(img, b + Vector2(-2, -2), 1.7, Color(0.98, 0.7, 0.68))
+	_disc(img, Vector2(31, 12), 4.5, Color(0.36, 0.62, 0.3))
+	_disc(img, Vector2(36, 10), 3.0, Color(0.36, 0.62, 0.3))
+	return img
+
+
 static func _clover() -> Image:
 	var img := _blank()
 	_line(img, Vector2(22, 44), Vector2(25, 16), 1.6, Color(0.3, 0.5, 0.22))

@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "matthew_6_28_29",
+  "reference": "Matthew 6:28–29",
+  "translation": "WEBBE",
+  "level": 3,
+  "text": "Why are you anxious about clothing? Consider the lilies of the field, how they grow. They don’t toil, neither do they spin, yet I tell you that even Solomon in all his glory was not dressed like one of these.",
+  "blanks": ["anxious", "clothing", "lilies", "field", "grow", "toil", "spin", "glory", "dressed"],
+  "extra_words": ["roses", "sing", "food", "happy"]
+}

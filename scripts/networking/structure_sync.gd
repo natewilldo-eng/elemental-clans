@@ -4,13 +4,14 @@ extends Node3D
 ## carvings (inscriptions) that are faint until the Dawn Lens makes them glow (markers in
 ## data/structures/*.json). Every peer shows them; the HOST decides about chests.
 ##
-##   C -> H   req_open_chest(key)            host checks the chest is full and the player is next to it
-##   H -> C   chest_result(key, error, items) to the player who asked ("" and the loot on success)
-##   H -> all chest_opened(key)              the chest is empty now: show it open
-##   H -> C   chest_state(keys)              every emptied chest, sent to a player who joins
+##   C -> H   req_open_chest(key)            host checks this player has not had it yet and is next to it
+##   H -> C   chest_result(key, error, items, first) to the player who asked ("" and the loot on success;
+##            `first`: the name of whoever found it before them, or "")
+##   H -> C   chest_state(keys)              the chests this player has emptied, when they join
 ##
-## A chest gives its loot once per world, to whoever opens it first, and stays open (saved through
-## WorldSaver.opened_chests). Notes need no network: everyone reads the same text from data/strings.json.
+## Finding something never uses it up for anyone else (S5-30): every player gets the whole loot of every chest
+## once, and sees it open or closed by their own finds (saved by player ID through WorldSaver.treasure). A
+## chest's puzzle, once solved, is solved for everyone. Notes need no network: everyone reads the same text from data/strings.json.
 ## Chest and note keys are "<structure id>/<marker id>", e.g. "watchtower/chest".
 ##
 ## Ruins players can finish (S4-11, "rebuild" markers: the old stone bridge): every peer watches the
@@ -19,23 +20,44 @@ extends Node3D
 ## or saved: whether it is rebuilt is read from the world itself, so a player who joins later, or a
 ## loaded save, finds the note there too (without the celebration).
 
+## The great lamps of lighthouses (S5-11, "lamp" markers): a light block (a lantern, a torch) standing in the
+## lamp's cell lights it, and it shines all night (LighthouseLight) until someone takes that away. As with
+## ruins, that is read from the world's blocks, so it is saved and shared with nothing extra.
+## A chest with a "lock" (S5-11) opens only once `unlocked` says so.
+
 ## Emitted on the asking peer when an open request is answered. `error` is "" on success, else one
 ## of opened | too_far | no_space | unknown | no_player | malformed.
-signal chest_finished(key: String, error: String, items: Dictionary)
-## Emitted on every peer when a chest becomes empty (or is loaded empty).
+## `first` names whoever found it before this player ("": nobody did).
+signal chest_finished(key: String, error: String, items: Dictionary, first: String)
+## Emitted when the local player has emptied a chest (or it is loaded so).
 signal chest_changed(key: String)
 ## Emitted on every peer when light makes a carving glow.
 signal inscription_revealed(key: String)
 ## Emitted on every peer when the last missing block of a ruin is placed (live edits only).
 signal rebuilt(key: String)
+## Emitted on every peer when a building has been repaired (live edits only, once a session).
+signal repaired(key: String)
+## Emitted on every peer when a building becomes repaired or stops being so, and when one that is repaired
+## already is found.
+signal repair_changed(key: String)
+## Emitted on every peer when a lighthouse's lamp is lit or goes dark (`live`: just now, not from a save).
+signal lamp_changed(key: String, lit: bool, live: bool)
 
 ## How close (blocks from the chest's centre) a player must be; the host allows a little more for lag.
 const REACH := 4.0
 const HOST_REACH_SLACK := 1.5
+## Most players remembered for one chest.
+const MAX_FINDERS := 256
+## In a world opened without a player ID (straight from the editor), who the local player is.
+const NO_ID := "local"
 ## A faint carving can only be made out from this close; a glowing one from REACH.
 const FAINT_REACH := 2.2
 ## How long a carving glows after light reaches it.
 const REVEAL_SECONDS := 90.0
+## Books stand side by side: you have to look this close (blocks) to the middle of one.
+const BOOK_SIZE := 0.27
+## A building somebody is working on is looked at again this often.
+const REPAIR_SECONDS := 1.0
 
 var building: BuildingController
 var is_host := true
@@ -45,19 +67,43 @@ var player_for: Callable
 var transport: Callable
 ## Every note and chest: key -> {key, type, marker (from the data), center: Vector3 (world space)}.
 var spots: Dictionary = {}
-## Emptied chests: key -> true.
+## The chests the local player has emptied: key -> true.
 var opened: Dictionary = {}
+## HOST. Who has had each chest: key -> {first: String (a name), by: Array of player IDs}.
+var finders: Dictionary = {}
 ## Glowing carvings: key -> seconds left.
 var revealed: Dictionary = {}
-## Ruins to finish: key -> {key, marker, cells: Array[Vector3i] (world), done: bool, note_cell: Vector3i}.
+## Ruins to finish: key -> {key, marker, cells: Array[Vector3i] (world), done: bool, note_cell: Vector3i,
+## kind (the structure's own id), along_x (false: it stands turned)}.
 var rebuilds: Dictionary = {}
 
+## Buildings to repair in any style (S5-32, "repair" markers): key -> {key, marker, kind, along_x, origin, size,
+## cell: Vector3i (the marker's), missing: Array[String] (RepairCheck.PARTS), done: bool, changes: int (goes up
+## with every look at it), ground: the generated blocks seen so far}. Read from the blocks, like ruins.
+var repairs: Dictionary = {}
+## Lighthouse lamps: key -> {key, marker, cell: Vector3i, lit: bool, kind, along_x}.
+var lamps: Dictionary = {}
+## Which blocks give light. Unset: no lamp can be lit.
+var light_data: BlockLightData
+## Callable() -> float: the hour of day, for the lamps' beams.
+var hour: Callable
+## Callable(lock: String) -> bool: whether the puzzle a chest is sealed by is solved.
+var unlocked: Callable
+
+## True: what was generated in a square is worked out on a worker thread, and the square looked at once that is there (it
+## takes up to a second or two, which would be felt by whoever walks up to it). False: at once (tests).
+var in_background := false
+var _jobs: Dictionary = {}  # key of a repair -> {task, stop, ground}: being worked out
+var _to_check: Dictionary = {}  # keys of repairs somebody has built at since they were last looked at
+var _since_repairs := 0.0
+var _lamp_lights: Dictionary = {}  # key -> LighthouseLight
 var _lids: Dictionary = {}  # key -> Node3D (the chest's lid)
 var _glows: Dictionary = {}  # key -> [material, OmniLight3D] of a carving
 var _pending_opened: Array = []  # chest_state that arrived before setup()
 var _rebuild_cells: Dictionary = {}  # world cell -> the key of the ruin it belongs to
 var _rebuild_notes: Dictionary = {}  # key -> the note node shown once rebuilt
 var _celebrated: Dictionary = {}  # keys celebrated this session (once each, even if unbuilt and rebuilt)
+var _placed: Dictionary = {}  # structure ids whose notes and chests are built
 
 
 ## Finds the structures of the world made from `world_seed` and builds their notes and chests.
@@ -66,25 +112,18 @@ func setup(world_seed: int, p_building: BuildingController, host_mode: int = -1)
 	building = p_building
 	is_host = multiplayer.is_server() if host_mode < 0 else host_mode == 1
 	for p: StructurePlacer.Placement in StructurePlacer.placements(world_seed):
-		for m in p.structure.markers:
-			if m.type == "rebuild":
-				_add_rebuild(p, m)
-				continue
-			if not m.type in ["chest", "note", "inscription"]:
-				continue
-			var key := "%s/%s" % [p.id, str(m.get("id", ""))]
-			var cell := p.to_world(m.pos)
-			if m.type == "inscription":
-				var wall := _wall_dir(m)
-				spots[key] = {"key": key, "type": m.type, "marker": m, "center": Vector3(cell) + Vector3(0.5, 0.7, 0.5) + Vector3(wall) * 0.48}
-				add_child(_make_inscription(key, cell, wall))
-				continue
-			spots[key] = {"key": key, "type": m.type, "marker": m, "center": Vector3(cell) + Vector3(0.5, 0.25, 0.5)}
-			add_child(_make_chest(key, cell) if m.type == "chest" else _make_note(cell))
+		add_placement(p)
 	for key: String in rebuilds:
 		_check_rebuild(key, false)
-	if building != null and not rebuilds.is_empty():
+	if building != null:
 		building.block_changed.connect(func(pos: Vector3i, _old: int, _new: int) -> void:
+			for key: String in lamps:
+				if lamps[key].cell == pos:
+					_check_lamp(key, true)
+			for key: String in repairs:
+				var r: Dictionary = repairs[key]
+				if AABB(r.origin, r.size + Vector3i(0, RepairCheck.ROOF_REACH, 0)).has_point(pos):
+					_to_check[key] = true
 			if _rebuild_cells.has(pos):
 				_check_rebuild(_rebuild_cells[pos], true))
 	load_opened(_pending_opened)
@@ -92,7 +131,60 @@ func setup(world_seed: int, p_building: BuildingController, host_mode: int = -1)
 	if is_host:
 		var mm := get_node_or_null("/root/MultiplayerManager")
 		if mm != null:
-			mm.peer_joined.connect(func(id: int, _n: String) -> void: _send(id, &"chest_state", [opened_keys()]))
+			mm.peer_joined.connect(func(id: int, _n: String) -> void: _send(id, &"chest_state", [keys_of(_player_id(id))]))
+
+
+## Builds the notes, chests and carvings of structure `p` (once: again does nothing). setup() adds those
+## near spawn; FarPlaces adds those of the wider world (S5-2) when a player comes near, on every peer.
+## A chest this player has already emptied (from a save, or the host) is shown open.
+func add_placement(p: StructurePlacer.Placement) -> void:
+	if _placed.has(p.id):
+		return
+	_placed[p.id] = true
+	for m in p.structure.markers:
+		if m.type == "rebuild":
+			_add_rebuild(p, m)
+			continue
+		if m.type == "repair":
+			var building_key := "%s/%s" % [p.id, str(m.get("id", ""))]
+			var part_only := m.get("box") is Array and (m.box as Array).size() == 6  # (only this part of it: corner, size)
+			repairs[building_key] = {"key": building_key, "marker": m, "kind": p.structure.id,
+				"origin": p.to_world(Vector3i(int(m.box[0]), int(m.box[1]), int(m.box[2]))) if part_only else p.origin,
+				"size": Vector3i(int(m.box[3]), int(m.box[4]), int(m.box[5])) if part_only else p.structure.size,
+				"along_x": p.structure.size.x >= p.structure.size.z, "cell": p.to_world(m.pos), "missing": RepairCheck.PARTS.duplicate(), "done": false, "changes": 0, "ground": {}}
+			if m.get("what") == "square":
+				repairs[building_key].missing = RepairCheck.SQUARE_PARTS.duplicate()
+				if in_background and building != null:
+					_look_in_background(building_key)
+					continue
+			_check_repair(building_key, false)
+			continue
+		if m.type == "lamp":
+			var lamp := "%s/%s" % [p.id, str(m.get("id", ""))]
+			var at := p.to_world(m.pos)
+			lamps[lamp] = {"key": lamp, "marker": m, "cell": at, "lit": false,
+				"kind": p.structure.id, "along_x": p.structure.size.x >= p.structure.size.z}
+			if m.get("small", false):
+				lamps[lamp]["small"] = true  # (an old lamp stand in the catacombs: no beams)
+			spots[lamp] = {"key": lamp, "type": "lamp", "marker": m, "cell": at, "center": Vector3(at) + Vector3(0.5, 0.3, 0.5)}
+			_check_lamp(lamp, false)
+			continue
+		if not m.type in ["chest", "note", "inscription"]:
+			continue
+		var key := "%s/%s" % [p.id, str(m.get("id", ""))]
+		var cell := p.to_world(m.pos)
+		if m.has("lock"):
+			m = m.duplicate()
+			m["lock"] = "%s/%s" % [p.id, str(m.lock)]  # (this place's own puzzle)
+		if m.type == "inscription":
+			var wall := _wall_dir(m)
+			spots[key] = {"key": key, "type": m.type, "marker": m, "center": Vector3(cell) + Vector3(0.5, 0.7, 0.5) + Vector3(wall) * 0.48}
+			add_child(_make_inscription(key, cell, wall))
+			continue
+		spots[key] = {"key": key, "type": m.type, "marker": m, "center": Vector3(cell) + Vector3(0.5, 0.25, 0.5)}
+		add_child(_make_chest(key, cell) if m.type == "chest" else _make_note(cell))
+		if opened.has(key):
+			_show_open(key)
 
 
 ## The note, chest or carving the camera is pointing at within REACH (a faint carving: FAINT_REACH),
@@ -102,11 +194,15 @@ func spot_in_view(from: Vector3, forward: Vector3, blocked: Callable = Callable(
 	var best := {}
 	var best_d := INF
 	for key: String in spots:
+		if spots[key].type == "lamp" and lamps[key].lit:
+			continue  # (burning: there is nothing left to do)
+		if spots[key].marker.get("hidden", false) and not revealed.has(key):
+			continue  # (S5-36: only the Dawn Lens shows it)
 		var center: Vector3 = spots[key].center
 		var v := center - from
 		var d := v.dot(forward)
 		var reach := FAINT_REACH if spots[key].type == "inscription" and not revealed.has(key) else REACH
-		if d < 0.0 or d > reach or (v - forward * d).length() > 0.6 or d >= best_d:
+		if d < 0.0 or d > reach or (v - forward * d).length() > (BOOK_SIZE if spots[key].type == "book" else 0.6) or d >= best_d:
 			continue
 		if blocked.is_valid() and blocked.call(from, center - forward * 0.1):
 			continue
@@ -119,52 +215,143 @@ func spot_in_view(from: Vector3, forward: Vector3, blocked: Callable = Callable(
 func request_open(key: String) -> void:
 	if is_host:
 		var r := handle_open(BuildingController.LOCAL_PLAYER_ID, key)
-		chest_finished.emit(key, str(r.error), r.items)
+		receive_result(key, str(r.error), r.items, str(r.first))
 	else:
 		_send(1, &"req_open_chest", [key])
 
 
-## HOST. Opens chest `key` for `sender` if it is still full, they stand next to it and their pack
-## has room for everything in it. Returns {ok, error, items}.
+## HOST. Opens chest `key` for `sender` if they have not had it yet, they stand next to it and their pack
+## has room for everything in it. Returns {ok, error, items, first}.
 func handle_open(sender: int, key: Variant) -> Dictionary:
 	if building == null or not key is String:
-		return {"ok": false, "error": "malformed", "items": {}}
+		return _refused("malformed")
 	var spot: Dictionary = spots.get(key, {})
 	if spot.is_empty() or spot.type != "chest":
-		return {"ok": false, "error": "unknown", "items": {}}
-	if opened.has(key):
-		return {"ok": false, "error": "opened", "items": {}}
+		return _refused("unknown")
+	var pid := _player_id(sender)
+	if pid == "":
+		return _refused("no_player")
+	var who: Dictionary = finders.get(key, {"first": "", "by": []})
+	var by: Array = who.by
+	if by.has(pid) or by.size() >= MAX_FINDERS:
+		return _refused("opened")
+	if is_sealed(key):
+		return _refused("sealed")
 	var body: Node3D = player_for.call(sender) if player_for.is_valid() else null
 	var inv: Inventory = building.inventories.get(sender)
 	if body == null or inv == null:
-		return {"ok": false, "error": "no_player", "items": {}}
+		return _refused("no_player")
 	# Measured from the player's chest height, so standing beside it or on the block above counts.
 	if (body.global_position + Vector3(0, 1, 0)).distance_to(spot.center) > REACH + HOST_REACH_SLACK:
-		return {"ok": false, "error": "too_far", "items": {}}
+		return _refused("too_far")
 	var loot := _loot(spot.marker)
 	var sim := inv.duplicate_inventory()
 	for item: String in loot:
 		if sim.add(item, int(loot[item])) > 0:
-			return {"ok": false, "error": "no_space", "items": {}}
+			return _refused("no_space")
 	for item: String in loot:
 		inv.add(item, int(loot[item]))
-	_mark_opened(key)
-	for id in _clients():
-		_send(id, &"chest_opened", [key])
-	return {"ok": true, "error": "", "items": loot}
+	var first := str(who.first)  # (before this player: "" for the finder themself)
+	if by.is_empty():
+		who.first = _player_name(sender)
+	by.append(pid)
+	finders[key] = who
+	return {"ok": true, "error": "", "items": loot, "first": first}
 
 
-## Keys of every emptied chest, sorted (saved with the world).
+static func _refused(error: String) -> Dictionary:
+	return {"ok": false, "error": error, "items": {}, "first": ""}
+
+
+## On the peer that asked: the host's answer.
+func receive_result(key: String, error: String, items: Dictionary, first: String) -> void:
+	if error == "" or error == "opened":
+		_mark_opened(key)
+	chest_finished.emit(key, error, items, first)
+
+
+## True if chest `key` waits for its puzzle to be solved.
+func is_sealed(key: String) -> bool:
+	var lock: Variant = spots[key].marker.get("lock") if spots.has(key) else null
+	if lock is String and (lock as String).ends_with("/lamps"):  # S5-36: the catacombs' vault: every lamp must burn
+		return lamps_dark((lock as String).trim_suffix("lamps")) > 0
+	if lock is String and (lock as String).ends_with("/repair"):  # S5-39: the street-wardens' chest: the square has to be whole
+		return not repairs.get(lock, {}).get("done", false)
+	return lock is String and not (unlocked.is_valid() and unlocked.call(lock))
+
+
+## How many of the lamps whose keys begin with `prefix` ("<place>/<structure>/") do not burn.
+func lamps_dark(prefix: String) -> int:
+	return lamps.keys().filter(func(k: String) -> bool: return k.begins_with(prefix) and not lamps[k].lit).size()
+
+
+## Looks again at lamp `key`: a light block in its cell lights it.
+func _check_lamp(key: String, live: bool) -> void:
+	var lamp: Dictionary = lamps[key]
+	var lit: bool = building != null and light_data != null and light_data.gives_light(building.block_at(lamp.cell))
+	if lit == lamp.lit:
+		return
+	lamp.lit = lit
+	if lamp.has("small"):
+		if lit and live:
+			celebrate(self, Vector3(lamp.cell) + Vector3(0.5, 0.6, 0.5))
+	elif lit:
+		var light := LighthouseLight.new()
+		light.hour = hour
+		light.position = Vector3(lamp.cell) + Vector3(0.5, 0.6, 0.5)
+		add_child(light)
+		_lamp_lights[key] = light
+		if live:
+			celebrate(self, light.position)
+	elif _lamp_lights.has(key):
+		(_lamp_lights[key] as Node).queue_free()
+		_lamp_lights.erase(key)
+	lamp_changed.emit(key, lit, live)
+
+
+## HOST. The chests the player with ID `pid` has emptied, sorted.
+func keys_of(pid: String) -> Array:
+	var keys := finders.keys().filter(func(k: String) -> bool: return (finders[k].by as Array).has(pid))
+	keys.sort()
+	return keys
+
+
+## HOST. Who has had what, for the save.
+func to_save() -> Dictionary:
+	return finders.duplicate(true)
+
+
+## HOST. Takes to_save()'s data, skipping anything malformed, and shows the local player's chests open.
+func load_saved(d: Variant) -> void:
+	finders = {}
+	if d is Dictionary:
+		for key: Variant in d:
+			var who: Variant = d[key]
+			# (A far place's chest may not be built yet: it is remembered, and shown open once it is.)
+			if not key is String or not (spots.has(key) or Regions.is_place_key(key)) or not who is Dictionary \
+					or not (who as Dictionary).get("by") is Array:
+				continue
+			var by: Array = []
+			for pid: Variant in who["by"]:
+				if pid is String and (GameSettings.is_valid_id(pid) or pid == NO_ID) and not by.has(pid) and by.size() < MAX_FINDERS:
+					by.append(pid)
+			if not by.is_empty():
+				finders[key] = {"first": str(who.get("first", "")).left(MultiplayerManager.MAX_NAME_LENGTH), "by": by}
+	load_opened(keys_of(_player_id(BuildingController.LOCAL_PLAYER_ID)))
+
+
+## Keys of the chests the local player has emptied, sorted.
 func opened_keys() -> Array:
 	var keys := opened.keys()
 	keys.sort()
 	return keys
 
 
-## Marks chests from a save (or the host's chest_state) as emptied.
+## Marks chests as emptied by the local player (from the save, or the host's chest_state).
 func load_opened(keys: Array) -> void:
 	for k: Variant in keys:
-		if k is String and spots.has(k):
+		# (A far place's chest may not be built yet: it is remembered, and shown open once it is.)
+		if k is String and (spots.has(k) or Regions.is_place_key(k)):
 			_mark_opened(k)
 
 
@@ -183,7 +370,36 @@ func reveal_near(origin: Vector3, light_range: float) -> Array:
 	return out
 
 
+func _look_in_background(key: String) -> void:
+	var job := {"stop": false, "ground": {}}
+	var cells := RepairCheck.square_cells(repairs[key].origin, repairs[key].marker)
+	var generated: Callable = building.edit_log.terrain_getter
+	job["task"] = WorkerThreadPool.add_task(func() -> void:
+		for at in cells:
+			if job.stop:
+				return
+			job.ground[at] = generated.call(at), false, "an old square")
+	_jobs[key] = job
+
+
+func _exit_tree() -> void:
+	for key: String in _jobs:
+		_jobs[key].stop = true
+		WorkerThreadPool.wait_for_task_completion(_jobs[key].task)
+	_jobs.clear()
+
+
 func _process(delta: float) -> void:
+	for key: String in _jobs.keys():
+		if WorkerThreadPool.is_task_completed(_jobs[key].task):
+			WorkerThreadPool.wait_for_task_completion(_jobs[key].task)
+			repairs[key].ground = _jobs[key].ground
+			_jobs.erase(key)
+			_check_repair(key, false)
+	_since_repairs += delta
+	if _since_repairs >= REPAIR_SECONDS:
+		_since_repairs = 0.0
+		check_repairs()
 	for key: String in revealed.keys():
 		revealed[key] -= delta
 		if revealed[key] <= 0.0:
@@ -200,6 +416,81 @@ static func is_rebuilt(cells: Array, block_at: Callable) -> bool:
 		if not BuildingController.is_solid(int(block_at.call(c))):
 			return false
 	return not cells.is_empty()
+
+
+## Looks again at the buildings somebody has built at since the last time.
+func check_repairs() -> void:
+	for key: String in _to_check.keys():
+		_check_repair(key, true)
+	_to_check.clear()
+
+
+func _check_repair(key: String, live: bool) -> void:
+	if building == null or _jobs.has(key):  # (it is looked at when the job is done)
+		return
+	var r: Dictionary = repairs[key]
+	var ground: Dictionary = r.ground
+	var block_at := func(at: Vector3i) -> int:
+		var id := building.edit_log.get_block(at)
+		if id != WorldEditLog.NO_EDIT:
+			return id
+		if not ground.has(at):  # (working out the generated block is slow, and it never changes)
+			ground[at] = building.block_at(at)
+		return ground[at]
+	var is_light := func(id: int) -> bool: return light_data != null and light_data.gives_light(id)
+	if r.marker.get("what") == "square":
+		r.missing = RepairCheck.square_missing(r.origin, r.marker, block_at, _placed_around(r.origin, r.size), is_light)
+	else:
+		r.missing = RepairCheck.missing(r.origin, r.size, r.marker, block_at, is_light)
+	r.changes += 1
+	var was: bool = r.done
+	r.done = (r.missing as Array).is_empty()
+	if r.done != was:  # (also for one a player comes near that was mended before)
+		repair_changed.emit(key)
+	if r.done and not was and live and not _celebrated.has(key):
+		_celebrated[key] = true
+		celebrate(self, Vector3(r.cell) + Vector3(0.5, 0.5, 0.5))
+		repaired.emit(key)
+
+
+## What players changed in and around the box at `origin` of `size`: {Vector3i: block id}.
+func _placed_around(origin: Vector3i, size: Vector3i) -> Dictionary:
+	var out := {}
+	var from := Vector3i((Vector3(origin) / WorldEditLog.CHUNK_SIZE).floor())
+	var to := Vector3i((Vector3(origin + size) / WorldEditLog.CHUNK_SIZE).floor())
+	for x in range(from.x, to.x + 1):
+		for y in range(from.y, to.y + 1):
+			for z in range(from.z, to.z + 1):
+				out.merge(building.edit_log.chunk_edits(Vector3i(x, y, z)))
+	return out
+
+
+## The books that can be read at `place` from now on: [{id, center: Vector3, title, text (string keys)}] (S5-32).
+func set_books(place: String, books: Array[Dictionary]) -> void:
+	for key: String in spots.keys():
+		if spots[key].type == "book" and spots[key].place == place:
+			spots.erase(key)
+	for b: Dictionary in books:
+		spots[b.id] = {"key": b.id, "type": "book", "place": place, "marker": {"title": b.title, "text": b.text}, "center": b.center}
+
+
+## The text of note `spot`. In a building that needs repairing, what is still missing is pencilled underneath.
+func note_text(spot: Dictionary) -> String:
+	var text := Strings.t(str(spot.marker.get("text", "")))
+	if spot.type != "note":
+		return text
+	for key: String in repairs:
+		if str(spot.key).get_base_dir() != key.get_base_dir() or repairs[key].done or spot.marker.get("mends") == false:
+			continue
+		var parts := PackedStringArray()
+		for part: String in repairs[key].missing:
+			var part_key := "repair.missing." + part
+			var words: Variant = repairs[key].marker.get("words")
+			if words is Dictionary and words.has(part):
+				part_key = str(words[part])
+			parts.append(Strings.t(part_key))
+		text += "\n\n" + Strings.t("repair.missing", {"parts": ", ".join(parts)})
+	return text
 
 
 ## Where ruin `key` is (the middle of its cells), for effects and the /rebuild command.
@@ -220,7 +511,8 @@ func _add_rebuild(p: StructurePlacer.Placement, m: Dictionary) -> void:
 			var cell := p.to_world(Vector3i(JsonUtil.int_or(c[0], 0), JsonUtil.int_or(c[1], 0), JsonUtil.int_or(c[2], 0)))
 			cells.append(cell)
 			_rebuild_cells[cell] = key
-	rebuilds[key] = {"key": key, "marker": m, "cells": cells, "done": false, "note_cell": p.to_world(m.pos)}
+	rebuilds[key] = {"key": key, "marker": m, "cells": cells, "done": false, "note_cell": p.to_world(m.pos),
+		"kind": p.structure.id, "along_x": p.structure.size.x >= p.structure.size.z}
 
 
 ## Looks again at ruin `key`. Rebuilt: its note appears (and, when `live`, the celebration plays the
@@ -239,7 +531,7 @@ func _check_rebuild(key: String, live: bool) -> void:
 		add_child(note)
 		if live and not _celebrated.has(key):
 			_celebrated[key] = true
-			_celebrate(rebuild_center(key))
+			celebrate(self, rebuild_center(key))
 			rebuilt.emit(key)
 	else:
 		spots.erase(key)
@@ -248,11 +540,11 @@ func _check_rebuild(key: String, live: bool) -> void:
 			_rebuild_notes.erase(key)
 
 
-## A chime and golden sparkles rising along the mended stretch.
-func _celebrate(at: Vector3) -> void:
+## A chime and golden sparkles rising at `at`, under node `on`.
+static func celebrate(on: Node, at: Vector3) -> void:
 	var root := Node3D.new()
 	root.position = at + Vector3(0, 0.8, 0)
-	add_child(root)
+	on.add_child(root)
 	var p := CPUParticles3D.new()
 	p.one_shot = true
 	p.amount = 90
@@ -281,8 +573,8 @@ func _celebrate(at: Vector3) -> void:
 	root.add_child(sound)
 	if sound.is_inside_tree():
 		sound.play()
-	if is_inside_tree():
-		get_tree().create_timer(3.5).timeout.connect(root.queue_free)
+	if on.is_inside_tree():
+		on.get_tree().create_timer(3.5).timeout.connect(root.queue_free)
 	else:
 		root.queue_free()
 
@@ -298,22 +590,13 @@ func req_open_chest(key: Variant) -> void:
 	if mm == null or not mm.players.has(sender):
 		return
 	var r := handle_open(sender, key)
-	_send(sender, &"chest_result", [str(key), str(r.error), r.items])
+	_send(sender, &"chest_result", [str(key), str(r.error), r.items, str(r.first)])
 
 
 ## H -> C.
 @rpc("authority", "call_remote", "reliable")
-func chest_result(key: String, error: String, items: Dictionary) -> void:
-	chest_finished.emit(key, error, items)
-
-
-## H -> all clients.
-@rpc("authority", "call_remote", "reliable")
-func chest_opened(key: String) -> void:
-	if building == null:
-		_pending_opened.append(key)
-	else:
-		_mark_opened(key)
+func chest_result(key: String, error: String, items: Dictionary, first: String) -> void:
+	receive_result(key, error, items, first)
 
 
 ## H -> C, on join.
@@ -331,10 +614,14 @@ func _mark_opened(key: String) -> void:
 	if opened.has(key):
 		return
 	opened[key] = true
+	_show_open(key)
+	chest_changed.emit(key)
+
+
+func _show_open(key: String) -> void:
 	var lid: Node3D = _lids.get(key)
 	if lid != null:
 		lid.rotation.x = -1.9  # tipped back on its hinge
-	chest_changed.emit(key)
 
 
 static func _loot(marker: Dictionary) -> Dictionary:
@@ -348,14 +635,19 @@ static func _loot(marker: Dictionary) -> Dictionary:
 	return out
 
 
-func _clients() -> Array:
+## HOST. The ID of the player `peer`, or "".
+func _player_id(peer: int) -> String:
+	var id := str(_player(peer).get("id", ""))
+	return NO_ID if id == "" and peer == BuildingController.LOCAL_PLAYER_ID else id
+
+
+func _player_name(peer: int) -> String:
+	return str(_player(peer).get("name", ""))
+
+
+func _player(peer: int) -> Dictionary:
 	var mm := get_node_or_null("/root/MultiplayerManager")
-	var out: Array = []
-	if mm != null:
-		for id: int in mm.players:
-			if id != multiplayer.get_unique_id():
-				out.append(id)
-	return out
+	return mm.players.get(peer, {}) if mm != null else {}
 
 
 func _send(peer: int, method: StringName, args: Array) -> void:
@@ -447,7 +739,8 @@ func _make_inscription(key: String, cell: Vector3i, wall: Vector3i) -> Node3D:
 	glow.light_energy = 0.0
 	glow.position = Vector3(0, 0, 0.4)
 	root.add_child(glow)
-	_glows[key] = [mat, glow]
+	_glows[key] = [mat, glow, root]
+	root.visible = not spots[key].marker.get("hidden", false)
 	return root
 
 
@@ -457,6 +750,8 @@ func _set_glow(key: String, amount: float) -> void:
 		return
 	(g[0] as StandardMaterial3D).emission_energy_multiplier = 2.5 * amount
 	(g[1] as OmniLight3D).light_energy = 1.2 * amount
+	if spots[key].marker.get("hidden", false):
+		(g[2] as Node3D).visible = amount > 0.0
 
 
 static func _box(size: Vector3, mat: Material) -> MeshInstance3D:

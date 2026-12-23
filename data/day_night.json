@@ -14,6 +14,9 @@
   "grove": {"fog_color": "#6f9a66", "fog_density": 0.014, "light_tint": "#f4dc9a", "mix": 0.45, "fade_seconds": 3.0},
   "_highlands_comment": "S4-13: in the Highlands the air is crisp and clear: thinner fog (fog_density is how thin), cool light. Scaled by how far into the Highlands you stand.",
   "highlands": {"fog_color": "#d4e2f2", "fog_density": 0.0016, "light_tint": "#f2f6ff", "mix": 0.3, "fade_seconds": 4.0},
+  "_coast_comment": "S5-10: by the sea the air is bright and salt-blue; in Ruinwood green-gold and hazy. sky: the colour high up. mix: how strongly the sky and light take the tint (by day).",
+  "coast": {"fog_color": "#cde8f4", "sky": "#2f8fe0", "fog_density": 0.0028, "light_tint": "#fffdf4", "mix": 0.45, "fade_seconds": 4.0},
+  "ruinwood": {"fog_color": "#b4bd7c", "sky": "#7fae9c", "fog_density": 0.011, "light_tint": "#f6e6a0", "mix": 0.5, "fade_seconds": 4.0},
   "_mist_comment": "S4-13: on open ground (not the grove, not the Highlands) mornings are misty: the mist thickens from `from` to `peak` and is gone by `gone` (hours).",
   "morning_mist": {"fog_color": "#e2e6ea", "fog_density": 0.02, "from": 4.8, "peak": 6.4, "gone": 9.0},
   "keys": [

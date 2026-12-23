@@ -25,8 +25,13 @@ const BRIDGE_RUIN := "bridge_ruin"
 ## The same bridge, longer: tried only where no river near spawn is narrow enough for the first.
 const BRIDGE_RUIN_LONG := "bridge_ruin_long"
 const SHRINE := "shrine"
+## S5-11 (terrain version 7): the lighthouse ruin. One stands by the first sea; Regions has the others.
+const LIGHTHOUSE := "lighthouse"
+## Its lowest layers are a footing set this deep, and its ground may vary by at most this much.
+const LIGHTHOUSE_FOOTING := 3
+const LIGHTHOUSE_ROUGH := 2
 ## How far from spawn the library may stand (tried nearest first, LANDMARK_ANGLES directions each).
-const LIBRARY_RINGS: Array[int] = [100, 115, 130, 145, 160]
+static var LIBRARY_RINGS: Array[int] = [100, 115, 130, 145, 160]
 const LANDMARK_ANGLES := 24
 ## How far from spawn the bridge may stand, and the step between the rings tried.
 const BRIDGE_NEAREST := 90
@@ -42,7 +47,7 @@ const SHRINE_BELOW_SNOW := 4
 ## How uneven the shrine's ground may be: its floor is cut in halfway between the highest and lowest.
 const SHRINE_ROUGHNESS := 8
 ## Distances from the world origin tried, nearest first.
-const RINGS: Array[int] = [34, 40, 46, 52]
+static var RINGS: Array[int] = [34, 40, 46, 52]
 ## The ground across a site may vary by at most this much before it is flattened.
 const MAX_ROUGHNESS := 2
 const TREE_MARGIN := 3
@@ -77,7 +82,15 @@ static var _structures: Dictionary = {}  # id -> Structure
 static var _mutex := Mutex.new()
 
 
-## Every structure in the world made from `world_seed`.
+## Not const: a const list read by several threads at once can give the wrong entry (Godot 4.4), and the
+## terrain is made on many threads.
+static var BRIDGES: Array[String] = [BRIDGE_RUIN, BRIDGE_RUIN_LONG]
+static var THIRDS: Array[int] = [0, 1, 2]
+static var BOTH_WAYS: Array[int] = [-1, 1]
+
+
+## Every structure near spawn in the world made from `world_seed` (before version 6: every one there is).
+## Those further out belong to Regions; at_column() and near() know about both.
 static func placements(world_seed: int) -> Array:
 	_mutex.lock()
 	var by_seed: Dictionary = _placements.get_or_add(TerrainGenerator.version, {})
@@ -94,12 +107,18 @@ static func at_column(world_seed: int, x: int, z: int) -> Placement:
 	for p: Placement in placements(world_seed):
 		if p.covers(x, z):
 			return p
+	for p: Placement in Regions.structures_at(world_seed, x, z):  # v6: far from spawn
+		if p.covers(x, z):
+			return p
 	return null
 
 
 ## True if column x, z is within `margin` blocks of a structure's site.
 static func near(world_seed: int, x: int, z: int, margin: int) -> bool:
 	for p: Placement in placements(world_seed):
+		if p.covers(x, z, margin):
+			return true
+	for p: Placement in Regions.structures_at(world_seed, x, z):
 		if p.covers(x, z, margin):
 			return true
 	return false
@@ -181,7 +200,7 @@ static func _add_landmarks(world_seed: int, out: Array) -> void:
 		var at: Variant = _library_site(world_seed, library.size, out)
 		if at != null:
 			out.append(_placement(LIBRARY, library, at))
-	for id: String in [BRIDGE_RUIN, BRIDGE_RUIN_LONG]:
+	for id: String in BRIDGES:
 		var bridge := structure(id)
 		var b := _bridge_site(world_seed, bridge, out) if bridge != null else {}
 		if not b.is_empty():
@@ -192,6 +211,72 @@ static func _add_landmarks(world_seed: int, out: Array) -> void:
 		var at: Variant = _shrine_site(world_seed, shrine.size, out)
 		if at != null:
 			out.append(_placement(SHRINE, shrine, at))
+	var light := first_lighthouse(world_seed)
+	var tower := structure(LIGHTHOUSE) if light != Vector3i.ZERO else null
+	if tower != null:
+		out.append(_placement(LIGHTHOUSE, tower, lighthouse_origin(Vector2i(light.x, light.z), light.y)))
+
+
+## Level with what floor a lighthouse would stand with its middle at `c` (the highest ground under it), or
+## -1 if the ground there is too uneven or low, or a cave runs under it.
+static func lighthouse_floor(world_seed: int, c: Vector2i) -> int:
+	var lo := 1 << 30
+	var hi := -(1 << 30)
+	for dz in range(-6, 7):
+		for dx in range(-6, 7):
+			if dx * dx + dz * dz > 38:
+				continue
+			var h := Coast._solid(world_seed, c.x + dx, c.y + dz)  # (the finished ground asks for places like this one)
+			lo = mini(lo, h)
+			hi = maxi(hi, h)
+			if hi - lo > LIGHTHOUSE_ROUGH or lo <= TerrainGenerator.SEA_LEVEL + 1:
+				return -1
+	for cave: Dictionary in Coast.caves_near(world_seed, Vector2(c), 44.0):
+		if minf(Vector2(c).distance_to(cave.mouth), Vector2(c).distance_to(Vector2(cave.back))) < 16.0:
+			return -1
+	return hi if Grottoes.near(world_seed, Vector2(c), 24.0).is_empty() else -1
+
+
+static func lighthouse_origin(c: Vector2i, floor_y: int) -> Vector3i:
+	return Vector3i(c.x - 6, floor_y - LIGHTHOUSE_FOOTING + 1, c.y - 6)
+
+
+static var _lighthouses: Dictionary = {}  # Vector2i(version, seed) -> Vector3i
+
+
+## Where the lighthouse by the first sea has its middle (x, z) and its floor (y); ZERO before version 7 or if
+## no headland there would hold one. On the high ground between the rocky shore and the cliffs if it can be.
+static func first_lighthouse(world_seed: int) -> Vector3i:
+	if TerrainGenerator.version < 7:
+		return Vector3i.ZERO
+	var key := Vector2i(TerrainGenerator.version, world_seed)
+	_mutex.lock()
+	var known: Variant = _lighthouses.get(key)
+	_mutex.unlock()
+	if known != null:
+		return known
+	var made := Vector3i.ZERO
+	var sea := TerrainGenerator.first_sea_center(world_seed)
+	for i in 400:
+		var turn := 0.24 + 0.02 * float((i / 4 + 1) / 2) * (1.0 if (i / 4) % 2 == 0 else -1.0)
+		var on := Coast.first_shore(world_seed, turn)
+		# (first_shore is only about where the shore is: walk to the waterline, then back onto the land.)
+		var inland := (on - sea).normalized()
+		for k in 6:
+			on += inland * clampf(TerrainGenerator.out_to_sea(world_seed, roundi(on.x), roundi(on.y)), -12.0, 12.0)
+		var c := Vector2i((on + inland * (10.0 + 4.0 * (i % 4))).round())
+		var s := TerrainGenerator.out_to_sea(world_seed, c.x, c.y)
+		if s > -8.0 or s < -30.0:
+			continue
+		var y := lighthouse_floor(world_seed, c)
+		if y < 0 or i < 300 and y < TerrainGenerator.SEA_LEVEL + 7:
+			continue
+		made = Vector3i(c.x, y, c.y)
+		break
+	_mutex.lock()
+	_lighthouses[key] = made
+	_mutex.unlock()
+	return made
 
 
 static func _placement(id: String, s: Structure, origin: Vector3i) -> Placement:
@@ -254,8 +339,8 @@ static func _library_site(world_seed: int, size: Vector3i, taken: Array) -> Vari
 ## middles of its sides and its middle): a quick first look.
 static func _sampled_range(world_seed: int, o: Vector2i, size: Vector2i) -> Vector2i:
 	var r := Vector2i(1 << 30, -(1 << 30))
-	for fz: int in [0, 1, 2]:
-		for fx: int in [0, 1, 2]:
+	for fz: int in THIRDS:
+		for fx: int in THIRDS:
 			var x := o.x + (size.x - 1) * fx / 2
 			var z := o.y + (size.y - 1) * fz / 2
 			var h := TerrainGenerator.height_before_paths(world_seed, x, z)
@@ -279,7 +364,9 @@ static func _bridge_site(world_seed: int, bridge: Structure, taken: Array) -> Di
 			if TerrainGenerator.height_before_paths(world_seed, c.x, c.y) >= TerrainGenerator.SEA_LEVEL:
 				continue
 			if Vector2(c).distance_to(lake) < TerrainGenerator.FIRST_LAKE_RADIUS + 15.0 or _crowded(taken, Vector2(c)) \
-					or TerrainGenerator.highland_weight(world_seed, c.x, c.y) > 0.2:
+					or TerrainGenerator.highland_weight(world_seed, c.x, c.y) > 0.2 \
+					or TerrainGenerator.coast_weight(world_seed, c.x, c.y) > 0.0 \
+					or TerrainGenerator.ruinwood_weight(world_seed, c.x, c.y) > 0.0:
 				continue
 			var across := PathPlanner.river_normal(world_seed, Vector2(c))
 			if maxf(absf(across.x), absf(across.y)) < 0.85:
@@ -326,7 +413,7 @@ static func _bridge_fits(world_seed: int, o: Vector2i, size: Vector3i, along_x: 
 ## ends), or null if it is wider than the bridge can span (2 * most - 3, `most` being half its length).
 static func _river_middle(world_seed: int, c: Vector2i, step: Vector2i, most: int) -> Variant:
 	var ends: Array[int] = []
-	for dir: int in [-1, 1]:
+	for dir: int in BOTH_WAYS:
 		var k := 0
 		while TerrainGenerator.height_before_paths(world_seed, c.x + step.x * (k + dir), c.y + step.y * (k + dir)) < TerrainGenerator.SEA_LEVEL:
 			k += dir

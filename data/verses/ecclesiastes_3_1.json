@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "ecclesiastes_3_1",
+  "reference": "Ecclesiastes 3:1",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "For everything there is a season, and a time for every purpose under heaven:",
+  "blanks": ["season", "time", "purpose"],
+  "extra_words": ["song", "colour", "mountain"]
+}

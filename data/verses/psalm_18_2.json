@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_18_2",
+  "reference": "Psalm 18:2",
+  "translation": "WEBBE",
+  "level": 3,
+  "text": "The LORD is my rock, my fortress, and my deliverer; my God, my rock, in whom I take refuge; my shield, and the horn of my salvation, my high tower.",
+  "blanks": ["rock", "fortress", "deliverer", "refuge", "shield", "horn", "tower"],
+  "extra_words": ["river", "bridge", "sword", "helper"]
+}

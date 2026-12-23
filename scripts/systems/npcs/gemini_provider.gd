@@ -30,7 +30,10 @@ var api_key: String = ""
 var model: String = DEFAULT_MODEL
 var endpoint: String = DEFAULT_ENDPOINT
 ## Generous because some models spend part of the budget on internal reasoning.
-var max_output_tokens: int = 512
+## Counts the model's thinking too: too low cuts the line off (the reply is then not valid JSON).
+var max_output_tokens: int = 2048
+## How long the model thinks before it answers: "low" is the least gemini-3.8-flash can do. "" leaves it out.
+var thinking_level: String = "low"
 var timeout_seconds: float = 8.0
 var transport: Callable
 
@@ -84,17 +87,21 @@ func build_request(npc: Dictionary, context: Dictionary, player_text: String) ->
 	for category in ["HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH", "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT"]:
 		safety.append({"category": category, "threshold": "BLOCK_MEDIUM_AND_ABOVE"})
 
+	var config := {
+		"responseMimeType": "application/json",
+		"responseSchema": _response_schema(),
+		"maxOutputTokens": max_output_tokens,
+	}
+	if thinking_level != "" and not model.begins_with("gemini-2"):  # (the 2.5 models do not know it)
+		config["thinkingConfig"] = {"thinkingLevel": thinking_level}
+
 	return {
 		"url": "%s/models/%s:generateContent" % [endpoint, model],
 		"headers": PackedStringArray(["Content-Type: application/json", "x-goog-api-key: " + api_key]),
 		"body": {
 			"systemInstruction": {"parts": [{"text": system_text}]},
 			"contents": [{"role": "user", "parts": [{"text": user_text}]}],
-			"generationConfig": {
-				"responseMimeType": "application/json",
-				"responseSchema": _response_schema(),
-				"maxOutputTokens": max_output_tokens,
-			},
+			"generationConfig": config,
 			"safetySettings": safety,
 		},
 	}

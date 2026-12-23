@@ -90,6 +90,8 @@ const FLY_SPEED := 8.0
 const FLY_CEILING := 160.0
 ## How far below the player to look for ground before gravity is allowed to start.
 const GROUND_PROBE := 64.0
+## Inside solid blocks this long: lifted out.
+const BURIED_SECONDS := 0.4
 
 ## Key bindings, registered at startup so the input map lives next to the code that uses it.
 const ACTIONS := {
@@ -138,7 +140,12 @@ var sleeping := false:
 	set(v):
 		sleeping = v
 		_lay_body(v)
+## S5-14: true while sitting in the jeep: JeepSync moves this player, who only looks about (and steers).
+var riding := false
+## True on every peer while this player has a seat in the jeep (JeepSync): the body sits (PlayerBody).
+var seated := false
 ## True while the break screen is up (S3-15): no walking, jumping or looking about.
+## Synced to every peer: the host lets nothing hurt them meanwhile, and nobody waits for them to go to bed.
 var held_still := false
 ## S4-15: true while dazed after running out of hearts: no walking or jumping.
 var dazed := false
@@ -150,6 +157,7 @@ signal wants_to_get_up
 ## Every landing, with how fast the player was falling (m/s, down). S4-15: high falls cost hearts.
 signal landed(fall_speed: float)
 
+var _buried := 0.0      # seconds with the feet and head inside solid blocks
 var _fall_speed := 0.0  # downward speed in the last airborne frame
 var _was_on_floor := true
 var _dip := 0.0         # how far the camera is pushed down by a landing
@@ -250,6 +258,36 @@ func stand_up() -> void:
 		head.rotation.x = 0.0
 
 
+## S5-14: sits in the jeep, which faces `yaw`. Looking about stays free.
+func start_riding(yaw: float) -> void:
+	riding = true
+	rotation.y = yaw
+	velocity = Vector3.ZERO
+	push_velocity = Vector3.ZERO
+	gliding = false
+	floating_down = false
+	stagger = 0.0
+
+
+## Gets out of the jeep, standing at `at`.
+func stop_riding(at: Vector3) -> void:
+	riding = false
+	global_position = at
+	velocity = Vector3.ZERO
+	_fall_speed = 0.0
+	_was_on_floor = true
+	waiting_for_ground = true  # (never through land that has not loaded yet)
+
+
+## What the driver presses: [throttle (-1..1, 1 forwards), steer (-1..1, 1 right), brake (Space)]. Nothing
+## while typing, on the break screen or with a screen open.
+func drive_keys() -> Array:
+	if held_still or dazed or get_viewport().gui_get_focus_owner() != null or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return [0.0, 0.0, false]
+	var v := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	return [-signf(v.y) if absf(v.y) > 0.1 else 0.0, signf(v.x) if absf(v.x) > 0.1 else 0.0, Input.is_action_pressed("jump")]
+
+
 ## The host started (`seconds` > 0) or ended (0) this player's updraft. Ending it in the air lets
 ## them drift down gently.
 func set_updraft(seconds: float) -> void:
@@ -319,9 +357,11 @@ func _ready() -> void:
 		return
 	ensure_input_actions()
 	apply_view_settings()
+	collision_mask |= JeepBody.LAYER  # bumps into the jeep
 	# Walking down onto something half a block lower keeps the feet on it instead of a tiny fall.
 	floor_snap_length = STEP_HEIGHT
 	$Body.visible = false  # the camera sits inside it
+	_camera.current = true
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -330,15 +370,22 @@ func is_local() -> bool:
 	return is_multiplayer_authority()
 
 
-## Strips what only the controlling peer needs and gives the body a per-player colour.
+## Strips what only the controlling peer needs and dresses the body as its player chose.
 func _become_remote() -> void:
 	set_process_unhandled_input(false)
 	set_physics_process(false)
-	$Head/Camera3D.current = false
+	$Head/Camera3D.free()  # (only switched off, the engine could give us yet another player's view instead of our own)
+	_camera = null
 	$VoxelViewer.queue_free()
-	var mat: StandardMaterial3D = $Body.get_surface_override_material(0).duplicate()
-	mat.albedo_color = Color.from_hsv(float(absi(hash(name)) % 360) / 360.0, 0.55, 0.9)
-	$Body.set_surface_override_material(0, mat)
+	_dress()
+	MultiplayerManager.people_changed.connect(_dress)
+
+
+## Shows this player's name and look, once the host has told us (MultiplayerManager.people).
+func _dress() -> void:
+	var who: Dictionary = MultiplayerManager.people.get(get_multiplayer_authority(), {})
+	if not who.is_empty():
+		($Body as PlayerBody).show_as(who.name, who.look, who.wear)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -349,8 +396,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		head.rotation.x = clampf(head.rotation.x - event.relative.y * MOUSE_SENSITIVITY, -PI / 2 + 0.01, PI / 2 - 0.01)
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	elif grabs_mouse(event) and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## True for a click that takes the mouse back into the game. Never the wheel: open screens stop clicks,
+## but wheel turns pass through them, and scrolling the recipe book must not grab the mouse.
+static func grabs_mouse(event: InputEvent) -> bool:
+	return event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]
 
 
 ## A gust nudges the player: `impulse` along the ground fades as they slide, its upward part lifts them.
@@ -364,6 +417,7 @@ func push(impulse: Vector3) -> void:
 ## ground as at startup.
 func respawn(at: Variant = null) -> void:
 	sleeping = false
+	riding = false
 	global_position = at if at is Vector3 else spawn_point
 	rotation.y = spawn_yaw
 	if head != null:
@@ -386,10 +440,19 @@ func check_out_of_world() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	if riding:  # (JeepSync moves them)
+		velocity = Vector3.ZERO
+		_fall_speed = 0.0
+		_camera.fov = move_toward(_camera.fov, base_fov, delta * 40.0)
+		head.position.y = _head_height
+		_show_underwater(false)
+		return
 	if check_out_of_world():
 		return
 	if waiting_for_ground:
 		waiting_for_ground = not _ground_below()
+		return
+	if _lift_out_of_the_earth(delta):
 		return
 
 	# Typing in a text field (e.g. the debug console) must not walk or jump.
@@ -464,7 +527,8 @@ func _physics_process(delta: float) -> void:
 		_fall_speed = 0.0  # landing in water never hurts
 	climbing = not flying and on_ladder()
 	if climbing:
-		var up := not typing and (Input.is_action_pressed("jump") or input.y < -0.1)
+		# (Vines are climbed only by walking into their wall, so walking along under them stays a walk.)
+		var up := not typing and (Input.is_action_pressed("jump") or (input.y < -0.1 and (_on_ladder_block or is_on_wall())))
 		velocity.y = CLIMB_SPEED if up else maxf(velocity.y - gravity * delta, -LADDER_SLIDE_SPEED)
 	velocity.x = dir.x * speed + push_velocity.x
 	velocity.z = dir.z * speed + push_velocity.z
@@ -583,14 +647,22 @@ func _show_underwater(under: bool) -> void:
 	_tint.visible = under
 
 
-## True if a ladder is where the player's feet or chest are.
+var _on_ladder_block := false  # what on_ladder() last found was a ladder, not vines
+
+
+## True if a ladder or vines (S5-6) are where the player's feet or chest are.
 func on_ladder() -> bool:
+	_on_ladder_block = false
 	if not block_at.is_valid():
 		return false
+	var vines := false
 	for h in [0.2, 1.2]:
-		if BlockLibrary.is_ladder(int(block_at.call(Vector3i((global_position + Vector3(0, h, 0)).floor())))):
+		var id := int(block_at.call(Vector3i((global_position + Vector3(0, h, 0)).floor())))
+		if BlockLibrary.is_ladder(id):
+			_on_ladder_block = true
 			return true
-	return false
+		vines = vines or BlockLibrary.is_vine(id)
+	return vines
 
 
 ## True if there is something to stand on straight below the feet within `distance`.
@@ -601,8 +673,56 @@ func _ground_within(distance: float) -> bool:
 	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
+## (From a little above the feet: someone standing is often a hair under the surface, and a ray that
+## starts there never meets it.)
+## Only land counts. The jeep, a pet that has just caught up and another player are all there before the
+## ground has loaded; and so may be land further down, under blocks that have not.
 func _ground_below() -> bool:
-	var from := global_position
-	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * GROUND_PROBE)
-	query.exclude = [get_rid()]
-	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+	var from := global_position + Vector3.UP * 0.2
+	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * (GROUND_PROBE + 0.2))
+	query.collision_mask &= ~(JeepBody.LAYER | PetBody.PET_LAYER)
+	var passed: Array[RID] = [get_rid()]
+	for i in 8:
+		query.exclude = passed
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		if hit.is_empty():
+			return false
+		if hit.collider is CharacterBody3D:
+			passed.append(hit.rid)
+			continue
+		if block_at.is_valid():
+			for y in range(floori(from.y), floori(float(hit.position.y) + 0.1), -1):
+				if _is_earth(Vector3i(floori(from.x), y, floori(from.z))):
+					return false
+		return true
+	return false
+
+
+## True for a whole, solid block (as the world has it, loaded or not).
+func _is_earth(cell: Vector3i) -> bool:
+	var id: int = block_at.call(cell)
+	return not BlockLibrary.walk_through(id) and BlockLibrary.boxes(id).is_empty()
+
+
+## Nobody stays inside the earth: with solid blocks at both feet and head for BURIED_SECONDS, the player is put in
+## the first gap above. Returns true if it did.
+func _lift_out_of_the_earth(delta: float) -> bool:
+	if not block_at.is_valid() or sleeping or not _is_earth(_cell_at(0.3)) or not _is_earth(_cell_at(1.4)):
+		_buried = 0.0
+		return false
+	_buried += delta
+	if _buried < BURIED_SECONDS:
+		return false
+	_buried = 0.0
+	var at := _cell_at(0.3)
+	for i in 400:
+		if not _is_earth(at) and not _is_earth(at + Vector3i.UP):
+			respawn(Vector3(global_position.x, at.y + 0.05, global_position.z))
+			return true
+		at += Vector3i.UP
+	respawn()
+	return true
+
+
+func _cell_at(height: float) -> Vector3i:
+	return Vector3i((global_position + Vector3.UP * height).floor())

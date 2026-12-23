@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "proverbs_3_5_6",
+  "reference": "Proverbs 3:5–6",
+  "translation": "WEBBE",
+  "level": 3,
+  "text": "Trust in the LORD with all your heart, and don’t lean on your own understanding. In all your ways acknowledge him, and he will make your paths straight.",
+  "blanks": ["Trust", "heart", "lean", "understanding", "ways", "acknowledge", "paths", "straight"],
+  "extra_words": ["Hide", "sleep", "steep", "stand"]
+}

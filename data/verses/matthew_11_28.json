@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "matthew_11_28",
+  "reference": "Matthew 11:28",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "Come to me, all you who labour and are heavily burdened, and I will give you rest.",
+  "blanks": ["Come", "burdened", "rest"],
+  "extra_words": ["Go", "gold", "asleep"]
+}

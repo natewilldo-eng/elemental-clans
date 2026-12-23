@@ -1,0 +1,17 @@
+{
+  "format_version": 1,
+  "id": "village/hives",
+  "name": "landmark.village",
+  "comment": "S5-12 (terrain version 8): Beehives on stands among wildflowers. y = 0 is level with the ground. Villages (villages.gd) turns and mirrors it into place: its open side is +z. Changing anything here changes generated worlds.",
+  "overlay": true,
+  "size": [9, 3, 9],
+  "palette": {"F": "wildflower", "L": "log", "P": "planks", "q": "grass_block"},
+  "markers": [
+    {"type": "work", "id": "work", "pos": [4, 1, 4]}
+  ],
+  "layers": [
+    [".qqq.qqq.", "q.qq..q.q", "qq.qqq.qq", "qqq..qq.q", ".qqq.qqq.", "q.qq..q.q", "qq.q.q.qq", "qqq..qq.q", "........."],
+    [".FFF.FFF.", "FPFFP.FPF", "FF.FFF.FF", "FFF..FF.F", ".FFF.FFF.", "FPFF..FPF", "FF.F.F.FF", "FFF..FF.F", "........."],
+    [".........", ".L..L..L.", ".........", ".........", ".........", ".L.....L.", ".........", ".........", "........."]
+  ]
+}

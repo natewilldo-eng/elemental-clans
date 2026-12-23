@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "psalm_150_6",
+  "reference": "Psalm 150:6",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "Let everything that has breath praise the LORD! Praise the LORD!",
+  "blanks": ["everything", "breath", "praise"],
+  "extra_words": ["nothing", "feathers", "follow"]
+}

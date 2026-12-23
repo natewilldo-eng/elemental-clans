@@ -2,7 +2,7 @@ class_name PetsPanel
 extends CanvasLayer
 ## Press P to open your Pets panel (P or Esc closes it). It lists the pets you look after (at most
 ## PetSync.MAX_OWNED) with their name, species and state, and lets you tell each one to follow, stay
-## or go home, rename it, or give it to another player. It also opens by itself to name a pet you just
+## or go home, rename it, give it to another player, or release it (asked twice). It also opens by itself to name a pet you just
 ## tamed, and to show a pet another player offers you. Every command goes to the host
 ## (PetSync.request_command), which checks it.
 
@@ -16,6 +16,7 @@ var _name_box: HBoxContainer
 var _name_label: Label
 var _name_edit: LineEdit
 var _give_box: VBoxContainer
+var _release_box: VBoxContainer
 var _offer_box: HBoxContainer
 var _offer_label: Label
 var _naming_id := ""
@@ -88,6 +89,9 @@ func _ready() -> void:
 	_give_box = VBoxContainer.new()
 	_give_box.visible = false
 	column.add_child(_give_box)
+	_release_box = VBoxContainer.new()
+	_release_box.visible = false
+	column.add_child(_release_box)
 
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override("separation", 6)
@@ -119,6 +123,7 @@ func set_open(open: bool) -> void:
 	else:
 		_name_box.visible = false
 		_give_box.visible = false
+		_release_box.visible = false
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -130,6 +135,7 @@ func open_naming(id: String) -> void:
 	set_open(true)
 	_naming_id = id
 	_give_box.visible = false
+	_release_box.visible = false
 	_name_label.text = Strings.t("ui.pets.name_prompt")
 	_name_edit.text = p.pet_name
 	_name_box.visible = true
@@ -161,7 +167,7 @@ func refresh() -> void:
 	var mine := my_pets()
 	var key := ";".join(mine.map(func(p: PetSync.Pet) -> String:
 		return "%s|%s|%s|%s" % [p.id, p.pet_name, p.state, p.sitting]))
-	_count.text = Strings.t("ui.pets.count", {"count": mine.size()})
+	_count.text = Strings.t("ui.pets.count", {"count": mine.size(), "max": PetSync.MAX_OWNED})
 	if key == _shown:
 		return
 	_shown = key
@@ -199,7 +205,35 @@ func _make_row(p: PetSync.Pet) -> Control:
 	row.add_child(_button("ui.pets.home", func() -> void: _sync.request_command(id, "home")))
 	row.add_child(_button("ui.pets.rename", func() -> void: open_naming(id)))
 	row.add_child(_button("ui.pets.give", func() -> void: _open_give(id)))
+	row.add_child(_button("ui.pets.release", func() -> void: open_release(id)))
 	return row
+
+
+## Asks whether to really release pet `id`, saying where it will be.
+func open_release(id: String) -> void:
+	var p: PetSync.Pet = _sync.pet(id)
+	if p == null:
+		return
+	_name_box.visible = false
+	_give_box.visible = false
+	for c in _release_box.get_children():
+		c.free()
+	var label := Label.new()
+	# (Pets won over in the wild keep their spot's key as their ID, on every peer.)
+	label.text = Strings.t("ui.pets.release_ask" if WildSpawner.is_valid_key(id) else "ui.pets.release_ask_meadow", {"name": p.pet_name})
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size = Vector2(520, 0)
+	_release_box.add_child(label)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 10)
+	_release_box.add_child(line)
+	var keep := _button("ui.pets.release_no", func() -> void: _release_box.visible = false)
+	keep.text = Strings.t("ui.pets.release_no", {"name": p.pet_name})
+	line.add_child(keep)
+	line.add_child(_button("ui.pets.release_yes", func() -> void:
+		_sync.request_command(id, "release")
+		_release_box.visible = false))
+	_release_box.visible = true
 
 
 func _open_give(id: String) -> void:
@@ -207,6 +241,7 @@ func _open_give(id: String) -> void:
 	if p == null:
 		return
 	_name_box.visible = false
+	_release_box.visible = false
 	for c in _give_box.get_children():
 		c.queue_free()
 	var label := Label.new()

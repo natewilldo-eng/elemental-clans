@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "proverbs_16_3",
+  "reference": "Proverbs 16:3",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "Commit your deeds to the LORD, and your plans shall succeed.",
+  "blanks": ["deeds", "plans", "succeed"],
+  "extra_words": ["shoes", "dreams", "wander"]
+}

@@ -1,0 +1,10 @@
+{
+  "_comment": "S5-1: what the green of grass, moss and leaves is multiplied by in each biome (red, green, blue; 1 is as painted, at most 2). 'dry' and 'lush' patches wander through every biome.",
+  "meadow": [1.0, 1.0, 1.0],
+  "grove": [0.72, 0.86, 0.82],
+  "highlands": [1.12, 0.86, 1.4],
+  "coast": [1.22, 1.02, 0.86],
+  "ruinwood": [0.9, 0.84, 0.7],
+  "dry": [1.24, 1.05, 0.82],
+  "lush": [0.84, 1.0, 1.04]
+}

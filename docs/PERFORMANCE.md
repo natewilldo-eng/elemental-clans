@@ -4,7 +4,7 @@ How fast Haven runs, so Spike 4's mountains, lights and graphics pass (S4-7, S4-
 they can afford. Measure with the frame counter (S4-0).
 
 ## How to measure
-- **F3** shows the counter in the top right: fps now, the average and the slowest frame over the
+- **F3** shows the counter in the top right: where you are (block coordinates, facing, biome), fps now, the average and the slowest frame over the
   last 5 seconds, draw calls, objects drawn (mostly terrain chunks) and terrain still being built.
 - **/fps** prints the same numbers as one line (and to the log).
 - Wait until "0 still building" before reading the numbers: while terrain loads, frames are slower.
@@ -98,3 +98,29 @@ Low turns off shadows, clouds and water waves, shortens the view to 64 blocks an
 lights; it more than halves the draw calls. On this laptop the window is small enough that Medium is
 as fast as Low; Low is for slower PCs and bigger screens. High (SSAO, longer shadows, a 128-block
 view) stays above 80 fps here but is not the default.
+
+## After S5-1, clean textures and biome colours (2026-12-21)
+Same laptop and window, uncapped, noon, world 12345, measured over 2 seconds once nothing was still
+building; the Godot editor and another copy of the game were open. The block shader reads two more
+textures (the tint mask and the biome map).
+
+| Spot | Uncapped average |
+|------|------------------|
+| Spawn meadow | 169 fps (171-178 with the biome map switched off) |
+| Ancient Grove | 141 fps (132-139 with it off, some of those still loading) |
+
+## After S5-9, wildlife (2026-12-22)
+Same laptop and window, uncapped, 11:00, world 12345, 300 frames each, switched off and on in turn.
+
+| Spot | Wildlife off | Wildlife on | Slowest frame (on) | In view |
+|------|--------------|-------------|--------------------|---------|
+| Meadow by the watchtower | 145-147 fps | 131-133 fps | 26 ms | 12 butterflies, 14 birds |
+| Beach | 160-161 fps | 134-136 fps | 28 ms | 23 crabs, 22 fish, 2 butterflies |
+
+## After S5-10, weather (2026-12-22)
+Same laptop and window, uncapped, meadow, 13:00. The laptop itself swung between 104 and 141 fps in clear weather, so the parts
+were switched off in turn: drawing the drops makes no measurable difference, the script takes about 0.5 ms a frame while it rains.
+Rain gave 95-177 fps over the runs against 104-141 clear; the slowest frame stayed under 33 ms (fog: 32 ms).
+
+Light shafts (Medium, 17:00, switched off and on in turn): grove 108-126 fps with, 113-126 without; Ruinwood 107-125 with,
+118-123 without. No difference beyond the noise.
