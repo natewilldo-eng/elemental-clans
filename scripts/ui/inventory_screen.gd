@@ -149,7 +149,7 @@ func _ready() -> void:
 	open_hint.text = Strings.t("ui.craft.open_hint")
 	open_hint.modulate = Color(1, 1, 1, 0.7)
 	open_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	open_hint.position += Vector2(16, -100)  # above the hotbar
+	open_hint.position += Vector2(16, -128)  # above the hotbar and the name of what is held
 	add_child(open_hint)
 
 

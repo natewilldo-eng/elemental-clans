@@ -17,6 +17,8 @@ const STATION_BLOCKS := {BlockLibrary.WORKBENCH: "workbench", BlockLibrary.KILN:
 ## Emitted on the asking peer when a craft finished (host: at once; client: when the host answers).
 ## `error` is "" on success, else a Crafter.can_craft() code, or "too_fast" / "no_player".
 signal craft_finished(recipe_id: String, error: String)
+## HOST. The player at `peer` has made `outputs` ({item: count}).
+signal crafted(peer: int, outputs: Dictionary)
 
 const STATION_RADIUS := 4
 const MAX_CRAFTS_PER_SEC := 10
@@ -61,7 +63,10 @@ func handle_craft(sender: int, recipe_id: Variant) -> Dictionary:
 	var body: Node3D = player_for.call(sender) if player_for.is_valid() else null
 	if inv == null or body == null:
 		return {"ok": false, "error": "no_player", "outputs": {}}
-	return crafter.craft(inv, recipe_id, stations_near(building, body.global_position))
+	var r := crafter.craft(inv, recipe_id, stations_near(building, body.global_position))
+	if r.ok:
+		crafted.emit(sender, r.outputs)
+	return r
 
 
 ## Stations within STATION_RADIUS blocks of `where` (e.g. ["workbench", "kiln"]). Stations only exist

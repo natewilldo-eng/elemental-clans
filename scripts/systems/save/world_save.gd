@@ -16,7 +16,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 20
+const FORMAT_VERSION := 21
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -162,7 +162,12 @@ static func migrate(env: Dictionary) -> Dictionary:
 					by_player[pid] = {"known": data["memory"][pid], "learning": []}
 		data["memory"] = by_player
 		data["format_version"] = 20
-	# if v < 21: ...future migration steps go here, in order...
+	if v < 21:
+		# v20 -> v21: the progress booklets (S6-1). Older worlds: begun as soon as the world opens, from what each
+		# player has found, tamed and learned already.
+		data["booklets"] = {}
+		data["format_version"] = 21
+	# if v < 22: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 

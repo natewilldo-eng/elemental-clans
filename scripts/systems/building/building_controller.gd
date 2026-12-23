@@ -23,6 +23,8 @@ signal edit_applied(delta: Dictionary)
 signal block_changed(pos: Vector3i, old_id: int, new_id: int)
 ## Emitted when an edit is refused. `error` is a WorldEditLog code or "no_item".
 signal edit_rejected(error: String)
+## HOST. Player `player_id` has broken (`new_id` AIR) or placed a block themselves, with what `old_id` was.
+signal player_edited(player_id: int, old_id: int, new_id: int)
 
 ## Peer id of the local player. The ENet host is always peer 1.
 const LOCAL_PLAYER_ID := 1
@@ -191,6 +193,7 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 		if popped.ok:
 			_give_drops(inv, above_id, above, int(popped.delta.seq))
 			apply_delta(popped.delta)
+	player_edited.emit(player_id, old_id, block_id)
 	return result
 
 
