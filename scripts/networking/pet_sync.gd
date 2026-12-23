@@ -107,6 +107,13 @@ const STILL_SECONDS := 3.0
 const STILL_MOVE := 0.6
 const BED_LOOK_SECONDS := 0.5
 const BED_CALLED_WAIT := 20.0
+## S6-8: a pet house. While its person is within HOUSE_NEAR blocks of a player's bed (they are home), a pet settles in
+## a free bed of its own up to HOUSE_PETS from that bed, instead of following them about indoors. It comes back
+## when they go further than HOUSE_LEAVE, or call it; called, it stays with them until they next come home.
+const HOUSE_NEAR := 16.0
+const HOUSE_LEAVE := 22.0
+const HOUSE_PETS := 26.0
+const HOUSE_HIGH := 12
 
 
 ## One pet. On clients `brain` is null and the rest is what the host last sent.
@@ -149,6 +156,9 @@ class Pet:
 	var still_from: Variant = null
 	var still_for := 0.0
 	var bed_look_left := 0.0
+	## HOST. S6-8: the players' bed (Vector3i) of the home it has settled at, or null; called away from there.
+	var house: Variant = null
+	var called_away := false
 	## HOST. S6-5: how well it is looked after (null for wild creatures).
 	var care: PetCare
 
@@ -187,6 +197,9 @@ var trust := PetTrust.new()
 var day_now: Callable
 ## HOST. Pet ID -> {to: peer, from: peer, owner_id}: pets offered to another player, not yet answered.
 var offers: Dictionary = {}
+## HOST. S6-8: every bed for pets and for players: Vector3i -> true.
+var _pet_beds: Dictionary = {}
+var _player_beds: Dictionary = {}
 ## HOST. S3-14: cat bed block (Vector3i) -> the ID of the pet lying in it (one pet per bed).
 var bed_claims: Dictionary = {}
 ## Callable() -> String: the item the local player holds ("" for nothing), and Callable() -> Node3D:
@@ -278,6 +291,7 @@ func setup(p_building: BuildingController, p_spawn_home: Vector3, terrain: Voxel
 		for key in building.edit_log.chunk_keys():
 			var edits: Dictionary = building.edit_log.chunk_edits(key)
 			for pos: Vector3i in edits:
+				_note_bed(pos, int(edits[pos]))
 				if int(edits[pos]) in [BlockLibrary.LANTERN, BlockLibrary.SUNRISE_LANTERN]:
 					_lanterns[pos] = true
 		building.edit_applied.connect(_on_edit)
@@ -1069,7 +1083,7 @@ func _trust_id(peer: int) -> String:
 ## picks a free cat bed near by; it gets up when its person walks off, when it is not well, or when
 ## the bed is broken. (Being called is leave_bed, from the command.)
 func _bed_step(p: Pet, leader_body: Node3D, delta: float) -> void:
-	if p.wild or not p.species.sleeps_in_beds:
+	if p.wild:
 		return
 	var leader: Variant = leader_body.global_position if leader_body != null else null
 	if leader is Vector3:
@@ -1080,17 +1094,29 @@ func _bed_step(p: Pet, leader_body: Node3D, delta: float) -> void:
 			p.still_for = 0.0
 	var well := p.brain.machine.state == PetStateMachine.State.FOLLOWING
 	if p.bed is Vector3i:
-		var walked_off := not p.brain.sitting and (not leader is Vector3 or _flat(leader, bed_spot(p.bed)) > BED_LEAVE_DISTANCE)
-		if not well or walked_off or building.block_at(p.bed) != BlockLibrary.CAT_BED:
+		var walked_off: bool = not p.brain.sitting and (not leader is Vector3 \
+			or (_house_near(leader, HOUSE_LEAVE) == null if p.house is Vector3i else _flat(leader, bed_spot(p.bed)) > BED_LEAVE_DISTANCE))
+		if not well or walked_off or not suits(p.species, building.block_at(p.bed)):
 			leave_bed(p)
 		return
 	p.bed_look_left -= delta
+	var house: Variant = _house_near(leader, HOUSE_LEAVE if p.called_away else HOUSE_NEAR) if leader is Vector3 else null
+	if house == null:
+		p.called_away = false
 	if not well or p.bed_look_left > 0.0:
 		return
+	if house is Vector3i and not p.brain.sitting and not p.called_away and not p.brain.is_fetching():
+		var own: Variant = _bed_at_home(house, p)
+		if own is Vector3i:
+			p.house = house
+			p.bed = own
+			bed_claims[own] = p.id
+			p.brain.bed_spot = bed_spot(own)
+			return
 	if not (p.brain.sitting or (leader is Vector3 and p.still_for >= STILL_SECONDS)):
 		return
 	p.bed_look_left = BED_LOOK_SECONDS
-	var cell: Variant = free_bed_near(p.body.global_position, null if p.brain.sitting else leader)
+	var cell: Variant = free_bed_near(p.body.global_position, null if p.brain.sitting else leader, p.species)
 	if cell is Vector3i:
 		p.bed = cell
 		bed_claims[cell] = p.id
@@ -1103,6 +1129,9 @@ func leave_bed(p: Pet, called: bool = false) -> void:
 	if p.bed is Vector3i and bed_claims.get(p.bed) == p.id:
 		bed_claims.erase(p.bed)
 	p.bed = null
+	p.house = null
+	if called:
+		p.called_away = true
 	if p.brain != null:
 		p.brain.bed_spot = null
 	p.still_for = 0.0
@@ -1110,9 +1139,52 @@ func leave_bed(p: Pet, called: bool = false) -> void:
 		p.bed_look_left = BED_CALLED_WAIT
 
 
+## HOST. The players' bed nearest `at` within `reach` blocks, or null.
+func _house_near(at: Vector3, reach: float) -> Variant:
+	var best: Variant = null
+	for cell: Vector3i in _player_beds:
+		var d := _flat(at, Vector3(cell) + Vector3(0.5, 0, 0.5))
+		if d <= reach and absf(at.y - cell.y) <= HOUSE_HIGH:
+			reach = d
+			best = cell
+	return best
+
+
+## HOST. The free bed for `p` nearest to it at the home of the players' bed `house`, or null.
+func _bed_at_home(house: Vector3i, p: Pet) -> Variant:
+	var best: Variant = null
+	var best_d := INF
+	for cell: Vector3i in _pet_beds:
+		if bed_claims.has(cell) or absi(cell.y - house.y) > HOUSE_HIGH or _flat(Vector3(cell), Vector3(house)) > HOUSE_PETS \
+				or not suits(p.species, building.block_at(cell)):
+			continue
+		var d := p.body.global_position.distance_to(bed_spot(cell))
+		if d < best_d:
+			best_d = d
+			best = cell
+	return best
+
+
+func _note_bed(pos: Vector3i, id: int) -> void:
+	if id in [BlockLibrary.CAT_BED, BlockLibrary.PET_BED]:
+		_pet_beds[pos] = true
+	else:
+		_pet_beds.erase(pos)
+	if id == BlockLibrary.BED:
+		_player_beds[pos] = true
+	else:
+		_player_beds.erase(pos)
+
+
+## True if a pet of `species` (null: a cat) sleeps in block `id`: cats in cat beds, every kind in a pet bed (S6-8).
+static func suits(species: PetSpecies, id: int) -> bool:
+	return id == BlockLibrary.PET_BED or (id == BlockLibrary.CAT_BED and (species == null or species.sleeps_in_beds))
+
+
 ## HOST. The nearest cat bed within BED_REACH of `from` that no pet has chosen, or null. With
 ## `person` (a position), only beds within BED_LEAVE_DISTANCE of them, so the cat would stay in it.
-func free_bed_near(from: Vector3, person: Variant = null) -> Variant:
+## `species`: only beds that kind of pet sleeps in (null: a cat).
+func free_bed_near(from: Vector3, person: Variant = null, species: PetSpecies = null) -> Variant:
 	var best: Variant = null
 	var best_d := INF
 	var c := Vector3i(from.floor())
@@ -1121,7 +1193,7 @@ func free_bed_near(from: Vector3, person: Variant = null) -> Variant:
 		for z in range(c.z - r, c.z + r + 1):
 			for y in range(c.y - 3, c.y + 4):
 				var cell := Vector3i(x, y, z)
-				if building.edit_log.get_block(cell) != BlockLibrary.CAT_BED or bed_claims.has(cell):
+				if bed_claims.has(cell) or not suits(species, building.edit_log.get_block(cell)):
 					continue
 				var spot := bed_spot(cell)
 				var d := from.distance_to(spot)
@@ -1146,7 +1218,7 @@ func find_home() -> Vector3:
 	for key in building.edit_log.chunk_keys():
 		var edits: Dictionary = building.edit_log.chunk_edits(key)
 		for pos: Vector3i in edits:
-			if int(edits[pos]) == BlockLibrary.CAT_BED:
+			if int(edits[pos]) in [BlockLibrary.CAT_BED, BlockLibrary.PET_BED]:
 				var d := Vector3(pos).distance_to(spawn_home)
 				if d < best_d:
 					best_d = d
@@ -1509,8 +1581,9 @@ func _on_edit(delta: Dictionary) -> void:
 		_lanterns[pos] = true
 	else:
 		_lanterns.erase(pos)
+	_note_bed(pos, int(delta.id))
 	for p: Pet in pets.values():
-		if int(delta.id) == BlockLibrary.CAT_BED:
+		if int(delta.id) in [BlockLibrary.CAT_BED, BlockLibrary.PET_BED]:
 			p.brain.home = bed_spot(pos)  # the newest bed is home
 		elif p.brain.home == bed_spot(pos):
 			p.brain.home = find_home()  # its bed is gone: the next one, or the meadow

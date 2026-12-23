@@ -19,6 +19,8 @@ signal bed_used(cell: Vector3i)
 signal chest_used(cell: Vector3i)
 ## Emitted when the player right-clicks holding an elemental tool (the world asks ElementSync).
 signal tool_used(item: String)
+## S6-8: a right click on a chair or a sign.
+signal furniture_used(cell: Vector3i)
 ## Emitted when the tool in the player's hand has just worn out (S6-2).
 signal tool_worn_out(item: String)
 
@@ -140,6 +142,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and holding_tool() \
 			and not (has_target and (_voxel_tool.get_voxel(target) in [BlockLibrary.WORKBENCH, BlockLibrary.KILN, BlockLibrary.BED, BlockLibrary.BED_HEAD] \
 				or BlockLibrary.is_chest(_voxel_tool.get_voxel(target)) \
+				or BlockLibrary.is_chair(_voxel_tool.get_voxel(target)) or BlockLibrary.is_sign(_voxel_tool.get_voxel(target)) \
 				or BlockLibrary.usable(_voxel_tool.get_voxel(target)))):
 		tool_used.emit(selected_item())  # tools work anywhere, even pointing at the sky
 		get_viewport().set_input_as_handled()
@@ -162,6 +165,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				bed_used.emit(target)
 			elif BlockLibrary.is_chest(id):
 				chest_used.emit(target)
+			elif BlockLibrary.is_chair(id) or BlockLibrary.is_sign(id):
+				furniture_used.emit(target)
 			elif BlockLibrary.usable(id):  # a door or gate opens and shuts (S4-2), berries are picked (S5-6), like E
 				controller.request_toggle(target, camera.global_position)
 			else:

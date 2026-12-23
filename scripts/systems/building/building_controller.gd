@@ -118,6 +118,8 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 	var facing := bed_direction(player_pos, pos)
 	if block_id != TerrainGenerator.AIR:
 		block_id = BlockLibrary.placed(block_id, facing)
+	if BlockLibrary.run_start(block_id) == BlockLibrary.SIGN and is_solid(block_at(pos + facing)):
+		block_id += BlockLibrary.WALL_SIGN - BlockLibrary.SIGN  # S6-8: it hangs on the wall behind it
 	var pair: Variant = null  # S4-2: the door beside this one, if it must swap its hinge to make a pair
 	if BlockLibrary.run_start(block_id) == BlockLibrary.DOOR:
 		var hinge := door_hinge_choice(pos, block_id)
@@ -208,7 +210,7 @@ static func is_solid(id: int) -> bool:
 	if BlockLibrary.walk_through(id):
 		return false
 	var start := BlockLibrary.run_start(id)
-	if BlockLibrary.STAIRS.has(start) or BlockLibrary.SLABS.has(id):
+	if BlockLibrary.STAIRS.has(start) or BlockLibrary.SLABS.has(id) or id == BlockLibrary.TABLE:
 		return true
 	return BlockLibrary.boxes(id).is_empty()
 

@@ -76,6 +76,8 @@ var trails: Callable
 var folk: Callable
 ## Returns StorageSync.to_save() (S5-27), saved as "storage".
 var storage: Callable
+## Returns SignSync.to_save() (S6-8), saved as "signs".
+var signs: Callable
 
 ## Returns BookletSync.to_save() (S6-1), saved as "booklets".
 var booklets: Callable
@@ -245,6 +247,8 @@ func save_now() -> Dictionary:
 		extras["folk"] = folk.call()
 	if storage.is_valid():
 		extras["storage"] = storage.call()
+	if signs.is_valid():
+		extras["signs"] = signs.call()
 	if booklets.is_valid():
 		extras["booklets"] = booklets.call()
 	var r := WorldSave.save(path, make_envelope(building.edit_log, inventory,

@@ -11,6 +11,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-4 | Scavenger trails (the first part of S5-17) | Built |
 | S6-5 | Caring for pets, and closer pets | Built |
 | S6-6 | More characters: a man, beards, a hoodie, a fluffy coat, two prizes to wear | Built |
+| S6-8 | Furniture, signs, pet beds and a pet house | Built |
 | S6-7 | A second performance review | Planned, after the depth work (S6-5 and what follows it) |
 
 Later: an overgrown maze and more puzzles (the rest of S5-17), and the lists at the end of docs/SPIKE4_PLAN.md and docs/SPIKE5_PLAN.md.
@@ -93,6 +94,19 @@ what players mend; furniture, signs and a use for skystone; fairer starting leve
 - Two ready-made characters in "Your character", one button each; everything can be changed from there (`PlayerLook.READY`).
 - To win by finishing tasks: a bunny hat and sunglasses (`data/accessories.json`).
 - A look is now ten numbers (protocol 50); looks saved before keep what was chosen, without a beard.
+
+### S6-8: Furniture, signs, pet beds and a pet house (2026-12-23)
+
+- **Furniture:** chair, armchair, table, bookshelf, three rugs, and a skystone lamp that gives light (a use for skystone). Chairs and
+  shelves face whoever places them; torches stand on tables.
+- **Sitting:** E or a right click on a chair, E or the jump key to get up. One to a chair, seen by everybody (`SeatSync`).
+- **Signs:** on a post, or on the wall behind them. E writes one line of up to 60 letters; the host refuses unkind words (the pet name
+  filter). Anybody may write on any sign. Saved as `signs`.
+- **Pet beds** for every kind of pet (cat beds stay for cats), and **a pet house** (asked for the same day: the pets crowded the
+  house). While their person is within 16 blocks of a player's bed, pets settle in free beds up to 26 blocks from it, one each. They
+  come back when their person goes further than 22 blocks, or calls them (Follow); called, they stay until the next time home.
+
+Save version 24, protocol 52, blocks 139 to 164.
 
 ### S6-7: A second performance review (planned, 2026-12-23)
 

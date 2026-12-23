@@ -12,6 +12,8 @@ extends CanvasLayer
 signal bed_chosen(cell: Vector3i)
 ## The player opens the chest (BlockLibrary.CHEST) at `cell`.
 signal chest_chosen(cell: Vector3i)
+## The player writes on the sign at `cell` (S6-8).
+signal sign_chosen(cell: Vector3i)
 ## The player here has opened a note, a carving or a book (StructureSync.spots).
 signal note_opened(key: String)
 ## E was pressed with nothing to interact with in view (the world opens the inventory).
@@ -29,6 +31,8 @@ var _sync: StructureSync
 var _pet: PetSync
 ## S6-5: caring for pets (null: none).
 var care: PetCareSync
+## S6-8: chairs to sit on (null: none).
+var chairs: SeatSync
 var _npc: NpcSync
 var _memory: MemorySync
 ## Callable() -> String: the item in the selected hotbar slot (a treat is given to the cat). Optional.
@@ -124,6 +128,8 @@ func _process(delta: float) -> void:
 			_target = {"type": "jeep_out", "key": "jeep", "driving": jeep.driving()}
 		elif _target.is_empty():
 			_target = jeep.spot_in_view(eye, forward, _blocked)
+	if chairs != null and chairs.sitting():
+		_target = {"type": "chair_up", "key": "chair"}
 	if _target.is_empty() and _npc != null:
 		_target = _npc.spot_in_view(eye, forward, _blocked)
 	if _target.is_empty() and _memory != null:
@@ -194,6 +200,10 @@ func door_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 		return {"type": "berries", "key": "berries", "cell": hit.position}
 	if id == BlockLibrary.PET_BOWL or id == BlockLibrary.PET_BOWL_FULL:
 		return {"type": "bowl", "key": "bowl", "cell": hit.position, "full": id == BlockLibrary.PET_BOWL_FULL}
+	if BlockLibrary.is_chair(id):
+		return {"type": "chair", "key": "chair", "cell": hit.position, "taken": chairs != null and hit.position in chairs.seats.values()}
+	if BlockLibrary.is_sign(id):
+		return {"type": "sign", "key": "sign", "cell": hit.position}
 	if BlockLibrary.is_chest(id):
 		return {"type": "storage", "key": "storage", "cell": hit.position}
 	if BlockLibrary.toggled(id) < 0:
@@ -223,6 +233,12 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 		return Strings.t("ui.interact.jeep_full" if spot.get("full", false) else "ui.interact.jeep_in")
 	if spot.type == "storage":
 		return Strings.t("ui.interact.open_chest")
+	if spot.type == "chair":
+		return Strings.t("ui.interact.chair_taken" if spot.get("taken", false) else "ui.interact.chair")
+	if spot.type == "chair_up":
+		return Strings.t("ui.interact.chair_up")
+	if spot.type == "sign":
+		return Strings.t("ui.interact.sign")
 	if spot.type == "bowl":
 		return Strings.t("ui.interact.bowl_full" if spot.get("full", false) else ("ui.interact.bowl_fill" if spot.get("held", false) else "ui.interact.bowl_empty"))
 	if spot.type == "berries":
@@ -329,6 +345,13 @@ func interact(spot: Dictionary) -> void:
 			_sync.building.request_edit(spot.cell, _held_light(), _camera.global_position)
 		else:
 			show_message(Strings.t("ui.interact.small_lamp_dark" if spot.marker.get("small", false) else "ui.interact.lamp_dark"))
+	elif spot.type == "chair":
+		if chairs != null:
+			chairs.request_sit(spot.cell)
+	elif spot.type == "chair_up":
+		chairs.request_rise()
+	elif spot.type == "sign":
+		sign_chosen.emit(spot.cell)
 	elif spot.type == "bowl":
 		if care != null and not spot.full and PetCare.is_food(_holding()):
 			care.request_fill(spot.cell, _holding())

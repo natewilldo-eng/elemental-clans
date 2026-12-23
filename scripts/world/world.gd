@@ -37,6 +37,8 @@ var puzzles: PuzzleSync
 var trails: TrailSync
 var _ai_transport: GeminiHttpTransport
 var storage: StorageSync
+var chairs: SeatSync
+var signs: SignSync
 ## Host only: grows planted saplings into trees.
 var grower: SaplingGrower
 ## Host only: spreads grass, grows vines down and ripens berries (S5-6).
@@ -156,6 +158,20 @@ func _ready() -> void:
 	storage.player_for = edit_sync.player_for
 	storage.allow = func(peer: int) -> bool: return edit_sync.allow_rate(peer, Time.get_ticks_msec())
 	add_child(storage)
+	chairs = SeatSync.new()
+	chairs.name = "SeatSync"  # same path on every peer: its RPCs depend on it
+	chairs.player_for = edit_sync.player_for
+	chairs.local_player = func() -> Variant: return local_player
+	chairs.bodies = _player_bodies
+	chairs.busy = func(peer: int) -> bool:
+		var b := players.get_node_or_null(str(peer)) as PlayerController
+		return b == null or b.sleeping or (jeeps != null and jeeps.is_riding(peer))
+	add_child(chairs)
+	signs = SignSync.new()
+	signs.name = "SignSync"  # same path on every peer: its RPCs depend on it
+	signs.player_for = edit_sync.player_for
+	signs.allow = storage.allow
+	add_child(signs)
 	pet_sync = PetSync.new()
 	pet_sync.name = "PetSync"
 	pet_sync.player_for = edit_sync.player_for
@@ -271,6 +287,8 @@ func _start(p_seed: int) -> void:
 	structures.unlocked = puzzles.is_solved
 	structures.setup(world_seed, building, 1 if edit_sync.is_host else 0)
 	storage.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("storage") if not save.is_empty() else null)
+	chairs.setup(building, 1 if edit_sync.is_host else 0)
+	signs.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("signs") if not save.is_empty() else null)
 	puzzles.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("puzzles") if not save.is_empty() else null)
 	memory.setup(world_seed, building, 1 if edit_sync.is_host else 0, GameSettings.get_bool(GameSettings.SHOW_MEMORY_STONES), true)
 	if not save.is_empty():
@@ -537,6 +555,7 @@ func _start(p_seed: int) -> void:
 		saver.puzzles = puzzles.to_save
 		saver.trails = trails.to_save
 		saver.storage = storage.to_save
+		saver.signs = signs.to_save
 		saver.booklets = booklet.to_save
 		saver.saplings = grower.to_save
 		add_child(saver)
@@ -907,6 +926,18 @@ func _setup_local_player() -> void:
 	p.landed.connect(health.report_fall)
 	prompt.held_item = interactor.selected_item
 	prompt.care = pet_care
+	prompt.chairs = chairs
+	var sign_panel := SignPanel.new()
+	sign_panel.name = "SignPanel"
+	sign_panel.setup(signs)
+	add_child(sign_panel)
+	prompt.sign_chosen.connect(sign_panel.write_on)
+	interactor.furniture_used.connect(func(cell: Vector3i) -> void:
+		if BlockLibrary.is_sign(building.block_at(cell)):
+			sign_panel.write_on(cell)
+		else:
+			chairs.request_sit(cell))
+	signs.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(SignSync.ERRORS[why])))
 	prompt.nothing_in_view.connect(func() -> void: screen.set_open(true))  # E opens the inventory (S3-12)
 	add_child(prompt)
 	var pets_panel := PetsPanel.new()

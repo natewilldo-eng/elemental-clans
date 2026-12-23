@@ -144,6 +144,10 @@ var sleeping := false:
 var riding := false
 ## True on every peer while this player has a seat in the jeep (JeepSync): the body sits (PlayerBody).
 var seated := false
+## S6-8: true on every peer while this player sits on a chair (SeatSync), which keeps them there like the jeep does.
+var on_chair := false
+## How much lower the eyes are on a chair.
+const CHAIR_DIP := 0.4
 ## True while the break screen is up (S3-15): no walking, jumping or looking about.
 ## Synced to every peer: the host lets nothing hurt them meanwhile, and nobody waits for them to go to bed.
 var held_still := false
@@ -444,7 +448,7 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		_fall_speed = 0.0
 		_camera.fov = move_toward(_camera.fov, base_fov, delta * 40.0)
-		head.position.y = _head_height
+		head.position.y = _head_height - (CHAIR_DIP if on_chair else 0.0)
 		_show_underwater(false)
 		return
 	if check_out_of_world():

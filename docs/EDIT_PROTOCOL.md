@@ -94,6 +94,10 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | H -> C | `lamps_now` | peers | CharmSync (S5-33, protocol 46): who carries a Lamp Charm. Sent when it changes and on joining. |
 | H -> C | `folk_here` | keys, came | Homecoming (S5-32, protocol 45): every mended place ("lighthouse/lamp", "bridge_ruin/deck") somebody has come back to; `came`: the one just now, or "". Sent on joining and at each arrival. Who they are and where they stand follow from the seed and the clock. |
 | H -> C | `storage_now`, `storage_shut` | cell, contents; why | What is in the chest, to everyone looking in it, at each change; it shut (too far, gone). |
+| C -> H | `req_sit`, `req_rise`, `req_seats` | cell; (none); (none) | SeatSync (S6-8, protocol 52): sit on the chair there (the host checks reach and that it is free); get up; who sits? |
+| H -> C | `seats_now` | [[peer, cell], ...] | Everyone who sits, at each change. |
+| C -> H | `req_sign_write`, `req_signs` | cell, text; (none) | SignSync (S6-8): write on the sign there ("" wipes it; the host tidies the text and checks reach and kind words); all signs, please. |
+| H -> C | `signs_now`, `sign_now`, `sign_refused` | [[cell, text], ...]; cell, text; why | What signs say. |
 | C -> H | `req_pet_care`, `req_fill_bowl`, `req_pet_cares` | id, what, item; x, y, z, item; (none) | PetCareSync (S6-5, protocol 51): feed, brush, stroke, ball, dress or undress (item: the slot); food into a bowl; tell me how every pet is. The host checks reach, the item, and who owns the pet for dressing. |
 | H -> C | `pet_care`, `care_event`, `ball_thrown` | id, shown; id, kind, player, item; id, from, to | How a pet is (food, company, coat in fifths, its wish, bond level, neck, head) when that changes; something to say and show; a ball to draw. |
 | C -> H | `req_trails`, `req_read` | (none); id, note | TrailSync (S6-4, protocol 49): tell me how far the trails have been followed; I have read the newest note of one (the host checks reach). |

@@ -150,3 +150,48 @@ func test_a_cat_told_to_stay_keeps_its_bed_and_a_busy_person_gets_no_nap() -> vo
 	_steps(w, p, 1)
 	assert_eq(p.bed, null, "hurt: it lies where it is (and the bed is free)")
 	_free(w)
+
+
+# --- S6-8: pet beds and a pet house ---
+
+func test_every_kind_of_pet_sleeps_in_a_pet_bed() -> void:
+	for id: String in PetSpecies.load_all():
+		assert_true(PetSync.suits(PetSync.species_for(id), BlockLibrary.PET_BED), id)
+		assert_eq(PetSync.suits(PetSync.species_for(id), BlockLibrary.CAT_BED), id == "cat", id)
+
+
+func test_pets_settle_in_their_own_house_while_their_person_is_home() -> void:
+	var w := _world()
+	var one := _cat(w, 1.5)
+	var two := _cat(w, -1.5)
+	var far := _bed(w, 12, 0)
+	var walk := func(to: Vector3) -> void:  # always on the move, so nobody naps because their person stands still
+		for i in 4:
+			w.person.global_position = to + Vector3(0, 0, i)
+			_steps(w, one, 1)
+			_steps(w, two, 1)
+	walk.call(_ground(0, 0))
+	assert_eq(one.bed, null, "no home here: it follows")
+	var home := Vector3i(_ground(0, 2))
+	assert_true(w.c.world_edit(home, BlockLibrary.BED).ok)
+	walk.call(_ground(0, 0))
+	assert_eq([one.bed, two.bed], [far, null], "one bed, one pet: the other stays with its person")
+	assert_eq(one.brain.decide(PetSync.bed_spot(far), [w.person.global_position], 0.1, w.person.global_position).pose, "curl")
+	var second := _bed(w, 12, 2)
+	walk.call(_ground(0, 0))
+	assert_eq(two.bed, second)
+	walk.call(_ground(-14, 0))
+	assert_eq(one.bed, far, "in the garden: they stay put")
+	assert_eq(w.s.handle_command(A, one.id, "follow"), "follow")
+	for i in 10:
+		walk.call(_ground(0, 0))
+	assert_eq(one.bed, null, "called: it stays with its person")
+	walk.call(_ground(-40, 0))
+	assert_eq(two.bed, null, "they set off: it comes along")
+	walk.call(_ground(0, 0))
+	walk.call(_ground(0, 0))
+	assert_eq([one.bed != null, two.bed != null], [true, true], "home again: both settle")
+	assert_true(w.c.world_edit(home, TerrainGenerator.AIR).ok)
+	walk.call(_ground(0, 0))
+	assert_eq([one.bed, two.bed], [null, null], "no home, no pet house")
+	_free(w)

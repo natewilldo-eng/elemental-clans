@@ -103,7 +103,7 @@ func step(delta: float) -> void:
 		var peer := pets.leader_peer_of(p)
 		var person: Node3D = pets.player_for.call(peer) if pets.player_for.is_valid() else null
 		var riding: bool = pets.rides.is_valid() and pets.rides.call(p.id) != null
-		var apart := not riding and (person == null or person.global_position.distance_to(p.body.global_position) > NEAR)
+		var apart: bool = not riding and p.bed == null and (person == null or person.global_position.distance_to(p.body.global_position) > NEAR)
 		var wet := 1.0
 		if p.brain.in_water and not p.species.swims:
 			wet = float(PetCare.data().get("swim", 1.0))

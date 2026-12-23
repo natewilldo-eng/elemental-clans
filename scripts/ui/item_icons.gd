@@ -91,6 +91,40 @@ static func box_picture(tiles: Array[int], size: Vector3) -> Image:
 	return img
 
 
+## S6-8: a block made of several boxes (BlockLibrary.boxes), seen as box_picture does: from the front left, above.
+static func boxes_picture(parts: Array[AABB], tiles: Array[int]) -> Image:
+	var img := _blank()
+	var a := Vector2(20, 11)    # one cell along x
+	var b := Vector2(-20, 11)   # along z (towards you)
+	var up := Vector2(0, -22)
+	var origin := Vector2(SIZE / 2.0, SIZE / 2.0 - 11.0 + 11.0)
+	var at := func(p: Vector3) -> Vector2: return origin + a * (p.x - 0.5) + b * (p.z - 0.5) + up * (p.y - 0.5)
+	var order := parts.duplicate()
+	order.sort_custom(func(p: AABB, q: AABB) -> bool:
+		var pc := p.get_center()
+		var qc := q.get_center()
+		return pc.x + pc.z + pc.y * 1.5 < qc.x + qc.z + qc.y * 1.5)
+	var top := BlockTextures.make_tile(tiles[VoxelBlockyModel.SIDE_POSITIVE_Y], 0)
+	var left := BlockTextures.make_tile(tiles[VoxelBlockyModel.SIDE_POSITIVE_Z], 0)
+	var right := BlockTextures.make_tile(tiles[VoxelBlockyModel.SIDE_POSITIVE_X], 0)
+	for box: AABB in order:
+		var s := box.size
+		var o := box.position
+		_face(img, _crop(top, o.x, o.z, s.x, s.z), at.call(o + Vector3(0, s.y, 0)), a * s.x, b * s.z, TOP_SHADE)
+		_face(img, _crop(left, o.x, 1.0 - o.y - s.y, s.x, s.y), at.call(o + Vector3(0, s.y, s.z)), a * s.x, -up * s.y, LEFT_SHADE)
+		_face(img, _crop(right, o.z, 1.0 - o.y - s.y, s.z, s.y), at.call(o + s), -b * s.z, -up * s.y, RIGHT_SHADE)
+	return img
+
+
+## The part of `tile` from (x, y), w by h (all 0 to 1), stretched back to a whole tile.
+static func _crop(tile: Image, x: float, y: float, w: float, h: float) -> Image:
+	var n := BlockTextures.TILE
+	var from := Vector2i(clampi(int(x * n), 0, n - 1), clampi(int(y * n), 0, n - 1))
+	var out := tile.get_region(Rect2i(from, Vector2i(clampi(roundi(w * n), 1, n - from.x), clampi(roundi(h * n), 1, n - from.y))))
+	out.resize(n, n, Image.INTERPOLATE_NEAREST)
+	return out
+
+
 ## Atlas row `tile` as a flat picture, scaled up to SIZE.
 static func flat_tile(tile: int) -> Image:
 	var img := BlockTextures.make_tile(tile, 0)
@@ -134,6 +168,14 @@ static func _building_block(block: int, tiles: Array[int]) -> Image:
 					img.set_pixelv(to, c)
 		return img
 	match BlockLibrary.run_start(block):
+		BlockLibrary.CHAIR, BlockLibrary.ARMCHAIR, BlockLibrary.TABLE, BlockLibrary.SKYSTONE_LAMP, BlockLibrary.SIGN:
+			return boxes_picture(BlockLibrary.boxes(BlockLibrary.run_start(block) + (3 if BlockLibrary.RUNS.has(BlockLibrary.run_start(block)) else 0)), tiles)
+		BlockLibrary.BOOKSHELF:
+			return flat_tile(BlockTextures.Tile.BOOKS)
+		BlockLibrary.PET_BED:
+			return box_picture(tiles, Vector3(1, 0.3, 1))
+		BlockLibrary.RUG_RED, BlockLibrary.RUG_VIOLET, BlockLibrary.RUG_GREEN:
+			return box_picture(tiles, Vector3(1, 0.06, 1))
 		BlockLibrary.PET_BOWL, BlockLibrary.PET_BOWL_FULL:
 			return box_picture(tiles, Vector3(0.9, 0.4, 0.9))
 		BlockLibrary.CHEST:

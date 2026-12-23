@@ -46,7 +46,7 @@ func _process(delta: float) -> void:
 	figure.walking = _speed > WALKING and not p.sleeping and not p.gliding
 	figure.pace = clampf(_speed / PlayerController.WALK_SPEED, 0.6, 1.7) * 1.5
 	figure.arms_up = p.gliding
-	figure.sitting = p.seated
-	figure.position.y = -MIDDLE - (0.35 if p.seated else 0.0)
+	figure.sitting = p.seated or p.on_chair
+	figure.position.y = -MIDDLE - (0.35 if figure.sitting else 0.0)
 	figure.look_up(p.head.rotation.x if p.head != null and not p.sleeping else 0.0)
 	_tag.visible = not p.sleeping

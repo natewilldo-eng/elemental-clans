@@ -65,8 +65,22 @@ const CHEST := 133              # 133-136
 ## S6-5: a bowl for pets, empty and with food in it (PetCareSync).
 const PET_BOWL := 137
 const PET_BOWL_FULL := 138
+## S6-8: furniture. A chair and an armchair (SeatSync) have their back, a shelf its wall, towards DIRS[i].
+const CHAIR := 139              # 139-142
+const ARMCHAIR := 143           # 143-146
+const TABLE := 147
+const BOOKSHELF := 148          # 148-151
+const RUG_RED := 152
+const RUG_VIOLET := 153
+const RUG_GREEN := 154
+const SKYSTONE_LAMP := 155
+## Signs (SignSync): on a post, or hung on the wall towards DIRS[i]. Read from the other side.
+const SIGN := 156               # 156-159
+const WALL_SIGN := 160          # 160-163
+## A bed any kind of pet sleeps in (CAT_BED is for cats).
+const PET_BED := 164
 ## The last block id there is (the next new block takes the one after it).
-const LAST_ID := 138
+const LAST_ID := 164
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE}
@@ -79,7 +93,8 @@ static var DIRS: Array[Vector3i] = [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vecto
 const RUNS := {PLANK_STAIRS: 4, STONE_STAIRS: 4, LADDER: 4, FENCE: 2, GATE: 2, GATE_OPEN: 2, DOOR: 4,
 	DOOR_TOP: 4, DOOR_OPEN: 4, DOOR_OPEN_TOP: 4, DOOR_MIRRORED: 4, DOOR_MIRRORED_TOP: 4,
 	DOOR_MIRRORED_OPEN: 4, DOOR_MIRRORED_OPEN_TOP: 4, TerrainGenerator.DRIFTWOOD: 2, TerrainGenerator.VINES: 4, TerrainGenerator.FALLEN_LOG: 2,
-	TerrainGenerator.FLOWERING_VINES: 4, SEA_STAIRS: 4, CITY_STAIRS: 4, MOSSY_CITY_STAIRS: 4, CHEST: 4}
+	TerrainGenerator.FLOWERING_VINES: 4, SEA_STAIRS: 4, CITY_STAIRS: 4, MOSSY_CITY_STAIRS: 4, CHEST: 4,
+	CHAIR: 4, ARMCHAIR: 4, BOOKSHELF: 4, SIGN: 4, WALL_SIGN: 4}
 ## How thick a door is.
 const DOOR_THICKNESS := 0.125
 ## How thick a ladder is.
@@ -168,6 +183,15 @@ const COLORS := {
 	129: Color(0.5, 0.55, 0.39), 130: Color(0.5, 0.55, 0.39), 131: Color(0.5, 0.55, 0.39), 132: Color(0.5, 0.55, 0.39),
 	133: Color(0.66, 0.47, 0.27), 134: Color(0.66, 0.47, 0.27), 135: Color(0.66, 0.47, 0.27), 136: Color(0.66, 0.47, 0.27),
 	PET_BOWL: Color(0.36, 0.55, 0.72), PET_BOWL_FULL: Color(0.36, 0.55, 0.72),
+	139: Color(0.72, 0.55, 0.34), 140: Color(0.72, 0.55, 0.34), 141: Color(0.72, 0.55, 0.34), 142: Color(0.72, 0.55, 0.34),
+	143: Color(0.33, 0.5, 0.46), 144: Color(0.33, 0.5, 0.46), 145: Color(0.33, 0.5, 0.46), 146: Color(0.33, 0.5, 0.46),
+	TABLE: Color(0.72, 0.55, 0.34),
+	148: Color(0.6, 0.42, 0.26), 149: Color(0.6, 0.42, 0.26), 150: Color(0.6, 0.42, 0.26), 151: Color(0.6, 0.42, 0.26),
+	RUG_RED: Color(0.7, 0.26, 0.24), RUG_VIOLET: Color(0.52, 0.4, 0.68), RUG_GREEN: Color(0.36, 0.54, 0.32),
+	SKYSTONE_LAMP: Color(0.66, 0.82, 0.9),
+	156: Color(0.76, 0.6, 0.38), 157: Color(0.76, 0.6, 0.38), 158: Color(0.76, 0.6, 0.38), 159: Color(0.76, 0.6, 0.38),
+	160: Color(0.76, 0.6, 0.38), 161: Color(0.76, 0.6, 0.38), 162: Color(0.76, 0.6, 0.38), 163: Color(0.76, 0.6, 0.38),
+	PET_BED: Color(0.36, 0.5, 0.72),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -189,6 +213,10 @@ const SMALL := {
 	SUNRISE_LANTERN: AABB(Vector3(0.28, 0.0, 0.28), Vector3(0.44, 0.62, 0.44)),
 	PET_BOWL: AABB(Vector3(0.25, 0.0, 0.25), Vector3(0.5, 0.18, 0.5)),
 	PET_BOWL_FULL: AABB(Vector3(0.25, 0.0, 0.25), Vector3(0.5, 0.18, 0.5)),
+	RUG_RED: AABB(Vector3.ZERO, Vector3(1.0, 0.04, 1.0)),
+	RUG_VIOLET: AABB(Vector3.ZERO, Vector3(1.0, 0.04, 1.0)),
+	RUG_GREEN: AABB(Vector3.ZERO, Vector3(1.0, 0.04, 1.0)),
+	PET_BED: AABB(Vector3.ZERO, Vector3(1.0, 0.3, 1.0)),
 	TerrainGenerator.SEA_GLASS: AABB(Vector3(0.3, 0.0, 0.34), Vector3(0.4, 0.22, 0.32)),
 }
 ## Blocks a plant can be placed on.
@@ -244,6 +272,8 @@ static func item_block(id: int) -> int:
 		return DOOR
 	if start == GATE_OPEN:
 		return GATE
+	if start == WALL_SIGN:
+		return SIGN
 	return start
 
 
@@ -255,7 +285,7 @@ static func placed(block: int, dir: Vector3i) -> int:
 	if STAIRS.has(block):
 		return block + i
 	match block:
-		LADDER, DOOR, CHEST, TerrainGenerator.VINES, TerrainGenerator.FLOWERING_VINES:
+		LADDER, DOOR, CHEST, CHAIR, ARMCHAIR, BOOKSHELF, SIGN, TerrainGenerator.VINES, TerrainGenerator.FLOWERING_VINES:
 			return block + i
 		TerrainGenerator.DRIFTWOOD, TerrainGenerator.FALLEN_LOG:
 			return block + (0 if dir.x != 0 else 1)  # lies the way the player looks
@@ -295,6 +325,16 @@ static func is_ladder(id: int) -> bool:
 ## True for a chest facing any way.
 static func is_chest(id: int) -> bool:
 	return run_start(id) == CHEST
+
+
+## True for a chair or armchair facing any way (S6-8, SeatSync).
+static func is_chair(id: int) -> bool:
+	return run_start(id) in [CHAIR, ARMCHAIR]
+
+
+## True for a sign, on a post or a wall (S6-8, SignSync).
+static func is_sign(id: int) -> bool:
+	return run_start(id) in [SIGN, WALL_SIGN]
 
 
 ## True if a right click or E on block `id` does something to it: a door or gate opens or shuts, ripe
@@ -396,6 +436,40 @@ static func boxes(id: int) -> Array[AABB]:
 		CHEST:  # the box, and its lid a little wider
 			out.append(AABB(Vector3(0.0625, 0, 0.0625), Vector3(0.875, 0.5625, 0.875)))
 			out.append(AABB(Vector3(0.03125, 0.5625, 0.03125), Vector3(0.9375, 0.28125, 0.9375)))
+		CHAIR, ARMCHAIR:
+			var soft := start == ARMCHAIR
+			var back: Vector3i = DIRS[way]
+			if soft:
+				out.append(AABB(Vector3(0.06, 0.0, 0.06), Vector3(0.88, 0.45, 0.88)))
+			else:
+				out.append(AABB(Vector3(0.12, 0.4, 0.12), Vector3(0.76, 0.1, 0.76)))
+				for corner: Vector2 in [Vector2(0.14, 0.14), Vector2(0.76, 0.14), Vector2(0.14, 0.76), Vector2(0.76, 0.76)]:
+					out.append(AABB(Vector3(corner.x, 0.0, corner.y), Vector3(0.1, 0.4, 0.1)))
+			var b := edge_box(back, 0.22 if soft else 0.1)
+			var in_by := 0.06 if soft else 0.12
+			var across := Vector3(in_by, 0, 0) if back.x == 0 else Vector3(0, 0, in_by)
+			out.append(AABB(b.position + across - Vector3(back) * in_by + Vector3(0, 0.45 if soft else 0.5, 0),
+				Vector3(b.size.x, 0.55 if soft else 0.5, b.size.z) - across * 2.0))
+			if soft:  # its arms
+				for side: float in [0.06, 0.78]:
+					out.append(AABB(Vector3(0.06, 0.45, side), Vector3(0.88, 0.2, 0.16)) if back.z == 0 else AABB(Vector3(side, 0.45, 0.06), Vector3(0.16, 0.2, 0.88)))
+		TABLE:
+			out.append(AABB(Vector3(0.0, 0.85, 0.0), Vector3(1.0, 0.15, 1.0)))
+			for corner: Vector2 in [Vector2(0.06, 0.06), Vector2(0.82, 0.06), Vector2(0.06, 0.82), Vector2(0.82, 0.82)]:
+				out.append(AABB(Vector3(corner.x, 0.0, corner.y), Vector3(0.12, 0.85, 0.12)))
+		BOOKSHELF:
+			out.append(edge_box(DIRS[way], 0.4375))
+		SKYSTONE_LAMP:
+			out.append(AABB(Vector3(0.3, 0.0, 0.3), Vector3(0.4, 0.08, 0.4)))
+			out.append(AABB(Vector3(0.45, 0.08, 0.45), Vector3(0.1, 0.5, 0.1)))
+			out.append(AABB(Vector3(0.24, 0.5625, 0.24), Vector3(0.52, 0.4375, 0.52)))
+		SIGN:
+			out.append(AABB(Vector3(0.4375, 0.0, 0.4375), Vector3(0.125, 0.45, 0.125)))
+			out.append(AABB(Vector3(0.45, 0.4, 0.03), Vector3(0.1, 0.56, 0.94)) if DIRS[way].x != 0 else AABB(Vector3(0.03, 0.4, 0.45), Vector3(0.94, 0.56, 0.1)))
+		WALL_SIGN:
+			var w := edge_box(DIRS[way], 0.08)
+			var trim := Vector3(0.03, 0, 0) if DIRS[way].x == 0 else Vector3(0, 0, 0.03)
+			out.append(AABB(w.position + trim + Vector3(0, 0.22, 0), Vector3(w.size.x, 0.56, w.size.z) - trim * 2.0))
 		TORCH:
 			out.append(AABB(Vector3(0.4375, 0, 0.4375), Vector3(0.125, 0.625, 0.125)))
 		FENCE:
@@ -547,7 +621,7 @@ static func shaped_model(id: int, opaque: Material, cutout: Material, glow: Mate
 	var m := VoxelBlockyModelMesh.new()
 	var parts := boxes(id)
 	m.mesh = boxes_mesh(parts, tiles_for(id))
-	m.set_material_override(0, glow if id == TORCH else (cutout if is_ladder(id) or is_vine(id) else opaque))
+	m.set_material_override(0, glow if id == TORCH or id == SKYSTONE_LAMP else (cutout if is_ladder(id) or is_vine(id) else opaque))
 	m.collision_aabbs = parts
 	m.culls_neighbors = false
 	if id == TORCH or is_vine(id):
@@ -898,7 +972,28 @@ static func tiles_for(id: int) -> Array[int]:
 			var fronts: Array[int] = [VoxelBlockyModel.SIDE_NEGATIVE_X, VoxelBlockyModel.SIDE_POSITIVE_X, VoxelBlockyModel.SIDE_NEGATIVE_Z, VoxelBlockyModel.SIDE_POSITIVE_Z]
 			c[fronts[way_of(id)]] = BlockTextures.Tile.CHEST_FRONT
 			return c
-		FENCE, GATE, GATE_OPEN:
+		BOOKSHELF:
+			var b: Array[int] = all.call(BlockTextures.Tile.PLANKS)
+			var fronts: Array[int] = [VoxelBlockyModel.SIDE_NEGATIVE_X, VoxelBlockyModel.SIDE_POSITIVE_X, VoxelBlockyModel.SIDE_NEGATIVE_Z, VoxelBlockyModel.SIDE_POSITIVE_Z]
+			b[fronts[way_of(id)]] = BlockTextures.Tile.BOOKS
+			return b
+		ARMCHAIR:
+			return all.call(BlockTextures.Tile.FABRIC)
+		SKYSTONE_LAMP:
+			return all.call(BlockTextures.Tile.LAMP)
+		SIGN, WALL_SIGN:
+			return all.call(BlockTextures.Tile.SIGN)
+		RUG_RED:
+			return all.call(BlockTextures.Tile.RUG_RED)
+		RUG_VIOLET:
+			return all.call(BlockTextures.Tile.RUG_VIOLET)
+		RUG_GREEN:
+			return all.call(BlockTextures.Tile.RUG_GREEN)
+		PET_BED:
+			var c: Array[int] = all.call(BlockTextures.Tile.CAT_BED_SIDE)
+			c[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.PET_BED_TOP
+			return c
+		FENCE, GATE, GATE_OPEN, CHAIR, TABLE:
 			return all.call(BlockTextures.Tile.PLANKS)
 		LADDER:
 			return all.call(BlockTextures.Tile.LADDER)

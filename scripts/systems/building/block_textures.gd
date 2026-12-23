@@ -46,8 +46,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# Spike 5: the chest
 	CHEST_FRONT, CHEST_SIDE, CHEST_TOP,
 	# Spike 6: a bowl for pets
-	BOWL_SIDE, BOWL_TOP, BOWL_FULL }
-const TILE_COUNT := 79
+	BOWL_SIDE, BOWL_TOP, BOWL_FULL,
+	# Spike 6: furniture
+	FABRIC, BOOKS, RUG_RED, RUG_VIOLET, RUG_GREEN, LAMP, SIGN, PET_BED_TOP }
+const TILE_COUNT := 87
 
 ## S5-1: tiles whose green parts take the colour of the biome they grow in (BiomeTint).
 const TINTED: Array[int] = [Tile.GRASS_TOP, Tile.GRASS_SIDE, Tile.LEAVES, Tile.BIRCH_LEAVES, Tile.PINE_NEEDLES,
@@ -134,6 +136,14 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_kiln(img, rng, false)
 		Tile.KILN_TOP:
 			_kiln(img, rng, true)
+		Tile.FABRIC, Tile.BOOKS, Tile.LAMP, Tile.SIGN, Tile.PET_BED_TOP:
+			_furniture(img, rng, kind)
+		Tile.RUG_RED:
+			_rug(img, rng, Color(0.7, 0.24, 0.22))
+		Tile.RUG_VIOLET:
+			_rug(img, rng, Color(0.5, 0.38, 0.68))
+		Tile.RUG_GREEN:
+			_rug(img, rng, Color(0.33, 0.52, 0.3))
 		Tile.BOWL_SIDE, Tile.BOWL_TOP, Tile.BOWL_FULL:
 			_bowl(img, rng, kind)
 		Tile.CHEST_FRONT, Tile.CHEST_SIDE, Tile.CHEST_TOP:
@@ -407,6 +417,69 @@ static func _chest(img: Image, rng: RandomNumberGenerator, kind: int) -> void:
 			if kind == Tile.CHEST_FRONT and x >= 13 and x < 19 and y >= 10 and y < 19:
 				c = brass.darkened(0.35) if x == 13 or x == 18 or y == 18 or (y >= 14 and y < 17 and (x == 15 or x == 16)) else brass
 			img.set_pixel(x, y, c.lightened(rng.randf_range(0.0, 0.05)))
+
+
+## S6-8: a woven rug: a pale band near the edge, diamonds in the middle.
+static func _rug(img: Image, rng: RandomNumberGenerator, dye: Color) -> void:
+	var pale := Color(0.93, 0.87, 0.72)
+	for y in range(TILE):
+		for x in range(TILE):
+			var edge := mini(mini(x, y), mini(TILE - 1 - x, TILE - 1 - y))
+			var d := absi(x * 2 - (TILE - 1)) / 2 + absi(y * 2 - (TILE - 1)) / 2
+			var c := dye
+			if edge < 2:
+				c = dye.darkened(0.3)
+			elif edge == 4 or edge == 5 or d == 8 or d == 9:
+				c = pale
+			elif d < 5:
+				c = dye.lightened(0.3)
+			img.set_pixel(x, y, c.darkened(0.05 if (x + y) % 2 == 0 else 0.0).lightened(rng.randf_range(0.0, 0.03)))
+
+
+## S6-8: the other furniture. Each picture is cropped to the box it is on, so what sits low on a block is low here.
+static func _furniture(img: Image, rng: RandomNumberGenerator, kind: int) -> void:
+	var books: Array[Color] = [Color(0.66, 0.24, 0.2), Color(0.24, 0.4, 0.58), Color(0.86, 0.72, 0.4), Color(0.3, 0.5, 0.32), Color(0.5, 0.34, 0.56), Color(0.78, 0.48, 0.24)]
+	var heights: Array[int] = []
+	var colors: Array[int] = []
+	for i in 32:
+		heights.append(rng.randi_range(0, 3))
+		colors.append(rng.randi() % books.size())
+	for y in range(TILE):
+		for x in range(TILE):
+			var c := Color(0.33, 0.5, 0.46)
+			match kind:
+				Tile.FABRIC:
+					c = c.darkened(0.08 if (x + y * 2) % 4 == 0 else 0.0)
+					if x % 16 == 8 and y % 16 == 8:
+						c = c.darkened(0.3)  # a button
+				Tile.BOOKS:
+					var row := y % 10
+					var n := x / 3
+					c = Color(0.55, 0.38, 0.22)
+					if x < 2 or x >= TILE - 2 or y >= 30 or row == 0:
+						pass  # the case and its boards
+					elif row <= heights[n + (y / 10) * 10]:
+						c = Color(0.22, 0.15, 0.1)
+					else:
+						c = books[colors[n + (y / 10) * 10]].darkened(0.22 if x % 3 == 0 else 0.0)
+						if row == 6:
+							c = c.lightened(0.35)
+				Tile.LAMP:
+					c = Color(0.35, 0.38, 0.44)  # the stand
+					if y < 14:
+						c = Color(0.82, 0.96, 1.0) if x > 9 and x < 22 else Color(0.66, 0.86, 0.96)
+						if y < 2 or y > 11:
+							c = Color(0.35, 0.38, 0.44)
+				Tile.SIGN:
+					c = Color(0.79, 0.63, 0.4).darkened(0.07 if y % 8 == 7 else 0.0)
+				Tile.PET_BED_TOP:
+					c = Color(0.34, 0.48, 0.72).lightened(0.12 if Vector2(x - 15.5, y - 15.5).length() < 9.0 else 0.0)
+					if mini(mini(x, y), mini(TILE - 1 - x, TILE - 1 - y)) < 4:
+						c = Color(0.78, 0.62, 0.38).darkened(0.2 if (x + y) % 4 < 2 else 0.0)
+					for toe: Vector3 in [Vector3(16, 19, 3.6), Vector3(11, 14, 1.8), Vector3(14.5, 11.5, 1.8), Vector3(18, 11.5, 1.8), Vector3(21.5, 14, 1.8)]:
+						if Vector2(x + 0.5, y + 0.5).distance_to(Vector2(toe.x, toe.y)) < toe.z:
+							c = Color(0.93, 0.92, 0.86)
+			img.set_pixel(x, y, c.lightened(rng.randf_range(0.0, 0.03)))
 
 
 ## S6-5: a glazed blue bowl with a paw on its side, empty or full of food.
