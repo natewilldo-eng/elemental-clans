@@ -430,6 +430,14 @@ func _start(p_seed: int) -> void:
 			return _player_bodies().values().filter(func(b: Variant) -> bool: return is_instance_valid(b)).map(func(b: Node3D) -> Vector3: return b.global_position)
 		tree_faller.setup(building, true)
 		add_child(tree_faller)
+	else:
+		tree_faller = TreeFaller.new()  # (a guest only asks it which logs an axe brings down)
+		tree_faller.name = "TreeFaller"
+		tree_faller.building = building
+		tree_faller.set_process(false)
+		add_child(tree_faller)
+	building.trunk_over = tree_faller.trunk_over
+	if edit_sync.is_host:
 		# Flowing water: water runs into places dug or opened next to it (as ordinary world edits).
 		water_flow = WaterFlow.new()
 		water_flow.name = "WaterFlow"

@@ -21,6 +21,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-15 | Trees do not hang in the air once their trunk is cut (asked for 2026-12-23) | Built |
 | S6-16 | Two carols in the Christmas season (asked for 2026-12-23) | Built |
 | S6-17 | Fairer starting levels for new players (asked for 2026-12-23) | Built |
+| S6-21 | New jobs for tools: axe, shovel, sickle, builder's hammer | Built |
 | S6-20 | Skystone tools | Built |
 | S6-19 | Handing things to another player (asked for 2026-12-23) | Built |
 | S6-18 | Tools in the hand, swinging (asked for 2026-12-23) | Built |
@@ -199,6 +200,16 @@ Someone new to a well-played world used to start at about level 7, because all t
 them at once. Now their booklet shows those things, but experience and badges come only from what happens after they first come
 (`before_*` in the record; `Booklet.earned`). What the group does from then on still counts for everybody. Booklets begun earlier keep
 all they have: levels never go down. Save version 28.
+
+### S6-21: New jobs for tools (2026-12-23)
+
+- **Axe:** cutting a trunk brings down all the logs of that tree over the cut, into the pack, wearing the axe for each; every log
+  adds 30% to the time (`BuildingController.LOG_SHARE`). Only real trees (TreeFaller.trunk_over): not walls of logs, nor a tree
+  somebody built onto. What does not fit in the pack stays. By hand, or with another tool, it is one log at a time as before.
+- **Shovel:** right click makes grass or dirt a path, and a path dirt again (grass grows back over that).
+- **Sickle** (new): cutting grass takes all the grasses within 2 blocks; cutting a flower takes the flowers. Never bushes or saplings.
+- **Builder's hammer** (new): right click turns stairs, doors, gates, fences, chests, signs, chairs and shelves a quarter round.
+- All of it is done by the host (`host_edit`, `host_work`); what comes along is the world's edits, so it is quiet.
 
 ### S6-20: Skystone tools (2026-12-23)
 

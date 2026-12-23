@@ -237,6 +237,35 @@ func trees_at(pos: Vector3i) -> Array[Dictionary]:
 	return out
 
 
+## S6-21, on every peer: the trunk blocks of the tree at `pos` that come down when its trunk is cut there with an axe, the
+## highest first. None if the trunk is still held beside `pos` (a giant's is two wide), or somebody built onto the tree.
+func trunk_over(pos: Vector3i) -> Array[Vector3i]:
+	var out: Array[Vector3i] = []
+	if not is_trunk(building.block_at(pos)):
+		return out
+	for one in trees_at(pos):
+		if not _is_own(one, pos):
+			continue
+		var held := false
+		for cell: Vector3i in one.cells:
+			if one.cells[cell] != one.trunk or cell == pos or cell.y < pos.y or not _is_own(one, cell):
+				continue
+			if cell.y == pos.y:
+				held = true
+				break
+			out.append(cell)
+		if held:
+			out.clear()
+			continue
+		for cell: Vector3i in one.cells:
+			if _built_beside(cell):
+				out.clear()
+				return out
+		break
+	out.sort_custom(func(a: Vector3i, b: Vector3i) -> bool: return a.y > b.y)
+	return out
+
+
 static func is_trunk(id: int) -> bool:
 	return id == TerrainGenerator.LOG or id == TerrainGenerator.BIRCH_LOG or id == TerrainGenerator.PINE_LOG or id == TerrainGenerator.ELDER_LOG
 

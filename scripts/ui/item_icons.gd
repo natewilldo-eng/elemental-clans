@@ -53,7 +53,7 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _charcoal()
 		"baubles":
 			return _baubles()
-		"wood_pickaxe", "wood_axe", "wood_shovel", "stone_pickaxe", "stone_axe", "stone_shovel", "skystone_pickaxe", "skystone_axe", "skystone_shovel":
+		"wood_pickaxe", "wood_axe", "wood_shovel", "stone_pickaxe", "stone_axe", "stone_shovel", "skystone_pickaxe", "skystone_axe", "skystone_shovel", "sickle", "builders_hammer":
 			return _dig_tool(registry.dig_kind(item), HeldTool.head_color(item))
 		"catnip":
 			return _catnip()
@@ -293,6 +293,16 @@ static func _dig_tool(kind: String, head: Color) -> Image:
 			_line(img, t - d * 5.5 + n * 13.6, t - d * 14.4 + n * 11.8, 0.7, head.lightened(0.4))
 			_poly(img, PackedVector2Array([t - d * 7.0, t - d * 2.0, t - d * 3.0 - n * 4.0, t - d * 6.0 - n * 4.0]), edge)  # the back
 			_line(img, t + d * 1.5, t - d * 9.0, 1.6, Color(0.3, 0.19, 0.1))  # the handle through the head
+		"sickle":
+			for wide: Array in [[3.0, edge], [1.7, head]]:
+				for k in 8:
+					var a := -0.2 - k * 0.36
+					var b := a - 0.36
+					_line(img, Vector2(25, 16) + Vector2(cos(a), sin(a)) * 11.0, Vector2(25, 16) + Vector2(cos(b), sin(b)) * 11.0, float(wide[0]) - k * 0.18, wide[1])
+		"hammer":
+			_line(img, Vector2(26, 7), Vector2(42, 20), 6.0, edge)
+			_line(img, Vector2(26, 7), Vector2(42, 20), 4.8, head)
+			_line(img, Vector2(31, 11), Vector2(37, 16), 4.8, Color(0.62, 0.44, 0.25))
 		_:
 			_line(img, Vector2(32, 16), Vector2(40, 8), 5.0, edge)  # the spade
 			_line(img, Vector2(32, 16), Vector2(40, 8), 3.6, head)

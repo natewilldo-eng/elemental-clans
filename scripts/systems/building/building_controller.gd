@@ -56,6 +56,16 @@ var keep_block: Callable
 var clock: Callable = func() -> int: return Time.get_ticks_msec()
 ## The host accepts a break after this share of the time it should take (network lag, frame timing).
 const DIG_SLACK := 0.7
+## S6-21, on every peer. Callable(pos) -> Array[Vector3i]: the trunk blocks that come down when the one at `pos` is cut with an
+## axe, the highest first (TreeFaller.trunk_over).
+var trunk_over: Callable
+## CLIENT. Callable(cell, slot): asks the host for host_work.
+var send_work: Callable
+## Each log that comes down with the one being cut adds this share of its time.
+const LOG_SHARE := 0.3
+## What a sickle takes all around, and how far (blocks to each side; one up and down).
+const GRASSES := [TerrainGenerator.TALL_GRASS, TerrainGenerator.BEACH_GRASS, TerrainGenerator.FERN, TerrainGenerator.REEDS]
+const SICKLE_REACH := 2
 var _last_break: Dictionary = {}  # player_id -> msec of their last accepted break
 var edit_log: WorldEditLog
 var overlay := EditOverlay.new()
@@ -171,10 +181,12 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 	if kept != "":
 		return {"ok": false, "error": kept}
 	var old_id := block_at(pos)
+	var felled: Array[Vector3i] = []
 	if BlockLibrary.is_water(old_id) and block_id == TerrainGenerator.AIR:
 		return {"ok": false, "error": "not_breakable"}  # S4-4: water cannot be dug out (yet)
 	if block_id == TerrainGenerator.AIR and digging != null and player_id != WORLD_ID and old_id != TerrainGenerator.AIR:
-		var secs := digging.best_seconds(old_id, inv) if held < 0 else digging.slot_seconds(old_id, inv, held)
+		felled = felled_with(pos, inv, held)
+		var secs := digging.best_seconds(old_id, inv) if held < 0 else digging.slot_seconds(old_id, inv, held) * (1.0 + LOG_SHARE * felled.size())
 		var need := int(secs * DIG_SLACK * 1000.0)
 		var now: int = clock.call()
 		if _last_break.has(player_id) and now - int(_last_break[player_id]) < need:
@@ -226,7 +238,18 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 		if gone.ok:
 			_give_drops(inv, other_id, partner, int(gone.delta.seq))
 			apply_delta(gone.delta)
-	# A plant standing on this block loses its footing.
+	_lose_footing(player_id, pos, block_id, inv)
+	player_edited.emit(player_id, old_id, block_id)
+	if not felled.is_empty():
+		_take_all(felled, inv, held, true)
+	elif block_id == TerrainGenerator.AIR and player_id != WORLD_ID and registry.dig_kind(inv.working_item(held)) == "sickle":
+		inv.wear(held, TerrainGenerator.roll(int(result.delta.seq), pos.z, pos.x * 7919 + pos.y))
+		_take_all(cut_around(pos, old_id), inv, held, false)
+	return result
+
+
+## A plant or torch standing on `pos`, where `block_id` is now, goes if it cannot stay on that.
+func _lose_footing(player_id: int, pos: Vector3i, block_id: int, inv: Inventory) -> void:
 	var above := pos + Vector3i.UP
 	var above_id := block_at(above)
 	if (above_id in BlockLibrary.PLANTS and not BlockLibrary.can_grow(above_id, block_id)) \
@@ -235,7 +258,104 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 		if popped.ok:
 			_give_drops(inv, above_id, above, int(popped.delta.seq))
 			apply_delta(popped.delta)
-	player_edited.emit(player_id, old_id, block_id)
+
+
+## S6-21. The trunk blocks that come down with the one at `pos` if it is cut with what is in slot `held` of `inv`: with an
+## axe that still works, all of that tree over the cut.
+func felled_with(pos: Vector3i, inv: Inventory, held: int) -> Array[Vector3i]:
+	var none: Array[Vector3i] = []
+	if inv == null or held < 0 or not trunk_over.is_valid() or not TreeFaller.is_trunk(block_at(pos)) or registry.dig_kind(inv.working_item(held)) != "axe":
+		return none
+	return trunk_over.call(pos)
+
+
+## What a sickle takes along when it cuts `id` at `pos`: all the grasses around, or all the flowers of that kind.
+func cut_around(pos: Vector3i, id: int) -> Array[Vector3i]:
+	var out: Array[Vector3i] = []
+	var kinds: Array = GRASSES if id in GRASSES else [id] if id == TerrainGenerator.FLOWER else []
+	if kinds.is_empty():
+		return out
+	for dy: int in [1, 0, -1]:
+		for dx in range(-SICKLE_REACH, SICKLE_REACH + 1):
+			for dz in range(-SICKLE_REACH, SICKLE_REACH + 1):
+				var cell := pos + Vector3i(dx, dy, dz)
+				if cell != pos and block_at(cell) in kinds:
+					out.append(cell)
+	return out
+
+
+## HOST. Takes all the blocks at `cells` into `inv` at once, as far as they fit; the rest stay. `wears`: each wears the tool in
+## slot `held`. These are the world's edits, so they are quiet.
+func _take_all(cells: Array[Vector3i], inv: Inventory, held: int, wears: bool) -> void:
+	var got := {}
+	var worn := 0
+	var chance := Enchantments.wear_chance(inv.enchantments(held))
+	for cell in cells:
+		var item := registry.item_for_block(BlockLibrary.item_block(block_at(cell)))
+		if item == "" or not inv.can_add(item, int(got.get(item, 0)) + 1):
+			break
+		var r := world_edit(cell, TerrainGenerator.AIR)
+		if not r.ok:
+			continue
+		got[item] = int(got.get(item, 0)) + 1
+		var roll := TerrainGenerator.roll(int(r.delta.seq), cell.x, cell.y * 7919 + cell.z)
+		var bonus := registry.bonus_drop(item)
+		if not bonus.is_empty() and roll < float(bonus.chance):
+			got[bonus.item] = int(got.get(bonus.item, 0)) + 1
+		if wears and roll < chance:
+			worn += 1
+	for item: String in got:
+		inv.add(item, int(got[item]))
+	if worn > 0:
+		inv.wear(held, 0.0, worn)
+
+
+## S6-21. True if a right click with `item` does something to block `id`: a shovel treads a path (or loosens one again), a
+## builder's hammer turns what faces a way.
+func workable(id: int, item: String) -> bool:
+	match registry.dig_kind(item):
+		"shovel":
+			return id in BlockLibrary.SOIL or id == TerrainGenerator.PATH
+		"hammer":
+			return BlockLibrary.turned(id) >= 0
+	return false
+
+
+## The local player uses the tool in slot `held` on the block at `cell` (workable). A client asks the host.
+func request_work(cell: Vector3i, held: int, eye: Variant = null) -> Dictionary:
+	if send_work.is_valid():
+		send_work.call(cell, held)
+		return {"ok": false, "error": "sent", "pending": true}
+	var result := host_work(LOCAL_PLAYER_ID, cell, eye, inventory, held)
+	if not result.ok:
+		edit_rejected.emit(result.error)
+	return result
+
+
+## HOST. `player_id` uses the tool in slot `held` of `inv` on the block at `cell`.
+func host_work(player_id: int, cell: Vector3i, eye: Variant, inv: Inventory, held: int) -> Dictionary:
+	if inv == null:
+		return {"ok": false, "error": "no_inventory"}
+	var id := block_at(cell)
+	if not workable(id, inv.working_item(held)):
+		return {"ok": false, "error": "no_use"}
+	var now := BlockLibrary.turned(id)
+	if now < 0:
+		now = TerrainGenerator.DIRT if id == TerrainGenerator.PATH else TerrainGenerator.PATH
+		if not BlockLibrary.walk_through(block_at(cell + Vector3i.UP)) or BlockLibrary.is_water(block_at(cell + Vector3i.UP)):
+			return {"ok": false, "error": "no_room"}
+	var partner: Variant = partner_of(cell)
+	var result := edit_log.request_edit(player_id, cell, now, eye)
+	if not result.ok:
+		return result
+	apply_delta(result.delta)
+	if partner != null:  # both halves of a door
+		var other := edit_log.request_edit(player_id, partner, BlockLibrary.turned(block_at(partner)), null)
+		if other.ok:
+			apply_delta(other.delta)
+	inv.wear(held, TerrainGenerator.roll(int(result.delta.seq), cell.z, cell.x * 7919 + cell.y))
+	if registry.dig_kind(str(inv.slot(held).get("item", ""))) == "shovel":
+		_lose_footing(player_id, cell, now, inv)
 	return result
 
 

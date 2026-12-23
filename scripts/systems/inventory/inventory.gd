@@ -125,10 +125,10 @@ func add_enchanted(item: String, ench: Dictionary) -> bool:
 	return false
 
 
-## The tool in slot `i` has been used once. `roll` (0..1): whether that wears it, if its enchantments make it last.
-func wear(i: int, roll: float = 0.0) -> void:
+## The tool in slot `i` has been used (`times`). `roll` (0..1): whether that wears it, if its enchantments make it last.
+func wear(i: int, roll: float = 0.0, times: int = 1) -> void:
 	if uses_left(i) > 0 and roll < Enchantments.wear_chance(enchantments(i)):
-		_slots[i]["wear"] = int(_slots[i].get("wear", 0)) + 1
+		_slots[i]["wear"] = mini(int(_slots[i].get("wear", 0)) + times, registry.uses(_slots[i].item))
 		changed.emit()
 
 

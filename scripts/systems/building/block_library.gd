@@ -273,6 +273,19 @@ static func way_of(id: int) -> int:
 	return id - run_start(id)
 
 
+## S6-21: what block `id` becomes when a builder's hammer turns it a quarter round, or -1 if it does not turn. (What hangs on a
+## wall stays as it hangs.)
+static func turned(id: int) -> int:
+	var start := run_start(id)
+	if not (STAIRS.has(start) or start in [FENCE, GATE, CHEST, CHAIR, ARMCHAIR, BOOKSHELF, SIGN, TerrainGenerator.DRIFTWOOD, TerrainGenerator.FALLEN_LOG,
+			DOOR, DOOR_TOP, DOOR_OPEN, DOOR_OPEN_TOP, DOOR_MIRRORED, DOOR_MIRRORED_TOP, DOOR_MIRRORED_OPEN, DOOR_MIRRORED_OPEN_TOP]):
+		return -1
+	if int(RUNS[start]) == 2:
+		return start + 1 - way_of(id)
+	var d: Vector3i = DIRS[way_of(id)]
+	return start + DIRS.find(Vector3i(-d.z, 0, d.x))
+
+
 ## The block whose item breaking `id` gives back: every way a stair, ladder, fence, gate or door
 ## faces, open or shut, is the same item. -1: nothing (a door's upper half; the lower half gives it).
 static func item_block(id: int) -> int:

@@ -50,6 +50,8 @@
     {"id": "skystone_pickaxe", "station": "workbench", "inputs": {"skystone": 3, "stick": 2}, "outputs": {"skystone_pickaxe": 1}},
     {"id": "skystone_axe",     "station": "workbench", "inputs": {"skystone": 3, "stick": 2}, "outputs": {"skystone_axe": 1}},
     {"id": "skystone_shovel",  "station": "workbench", "inputs": {"skystone": 1, "stick": 2}, "outputs": {"skystone_shovel": 1}},
+    {"id": "sickle",           "station": "workbench", "inputs": {"stone": 2, "stick": 1},    "outputs": {"sickle": 1}},
+    {"id": "builders_hammer",  "station": "workbench", "inputs": {"stone": 2, "planks": 1, "stick": 2}, "outputs": {"builders_hammer": 1}},
     {"id": "catnip",           "station": "hand",      "inputs": {"wildflower": 2},           "outputs": {"catnip": 1}},
     {"id": "chair",            "station": "workbench", "inputs": {"planks": 2, "stick": 2},    "outputs": {"chair": 1}},
     {"id": "armchair",         "station": "workbench", "inputs": {"planks": 2, "tall_grass": 8}, "outputs": {"armchair": 1}},

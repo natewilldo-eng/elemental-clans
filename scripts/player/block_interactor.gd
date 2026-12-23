@@ -63,6 +63,8 @@ var dig_held := 0.0
 ## S6-18: how far through a swing the hand is while digging, 0..1 (a blow lands at 1); -1 when not.
 var swing := -1.0
 var _blows := 0
+var _dig_slot := -1  # the slot `_felled` was worked out for
+var _felled := 0  # how many logs come down with the one being cut (S6-21)
 var _since_break := 1.0
 var _hand := [-1, "", -1]  # the slot held, what is in it, its uses left
 var _cracks: DigCracks
@@ -153,6 +155,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and _in_jeep():
 		pass
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
+			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and has_target and controller.workable(_voxel_tool.get_voxel(target), selected_item()):
+		controller.request_work(target, selected, camera.global_position)  # S6-21
+		tapped.emit()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and (holding_tool() or holding_pack()) \
 			and not (has_target and (_voxel_tool.get_voxel(target) in [BlockLibrary.WORKBENCH, BlockLibrary.KILN, BlockLibrary.BED, BlockLibrary.BED_HEAD] \
 				or BlockLibrary.is_chest(_voxel_tool.get_voxel(target)) \
@@ -205,9 +212,13 @@ func dig_step(delta: float) -> void:
 		return
 	if target != dig_cell:
 		dig_cell = target
+		_dig_slot = -1
 		dig_held = 0.0
 		_blows = 0
-	var need := digging.slot_seconds(_voxel_tool.get_voxel(target), inventory, selected)
+	if _dig_slot != selected:
+		_dig_slot = selected
+		_felled = controller.felled_with(target, inventory, selected).size()
+	var need := digging.slot_seconds(_voxel_tool.get_voxel(target), inventory, selected) * (1.0 + BuildingController.LOG_SHARE * _felled)
 	dig_held += delta
 	if dig_held >= need and _since_break >= MIN_BREAK_GAP:
 		controller.request_edit(target, TerrainGenerator.AIR, camera.global_position, selected)

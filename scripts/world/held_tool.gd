@@ -99,10 +99,10 @@ void fragment() {
 
 ## What a tool's head is made of, by its colour: wood, stone or skystone (S6-20).
 static func head_color(p_item: String) -> Color:
-	return SKY if p_item.begins_with("skystone") else ROCK if p_item.begins_with("stone") else PALE
+	return SKY if p_item.begins_with("skystone") else ROCK if p_item.begins_with("stone") or p_item in ["sickle", "builders_hammer"] else PALE
 
 
-## The boxes `p_item` is made of. `kind`: "pick", "axe", "shovel", or "" for a stick.
+## The boxes `p_item` is made of. `kind`: one of Digging.KINDS, or "" for a stick.
 static func boxes(p_item: String, kind: String) -> Array:
 	var head := head_color(p_item)
 	var cord := GOLD if head == SKY else CORD
@@ -123,6 +123,16 @@ static func boxes(p_item: String, kind: String) -> Array:
 				out.append(PetShape.box(Vector3(0.066, 0.075, 0.17), Vector3(0, 0.555, side * 0.125), head, Vector3(side * 0.16, 0, 0)))
 				out.append(PetShape.box(Vector3(0.052, 0.058, 0.15), Vector3(0, 0.522, side * 0.25), head, Vector3(side * 0.36, 0, 0)))
 				out.append(PetShape.box(Vector3(0.032, 0.036, 0.09), Vector3(0, 0.478, side * 0.345), light, Vector3(side * 0.52, 0, 0)))
+		"sickle":
+			for k in 7:  # a curve, from the top of the handle forward and round
+				var a := -0.5 + k * 0.42
+				var thin := 1.0 - k * 0.1
+				out.append(PetShape.box(Vector3(0.03 * thin + 0.01, 0.055 * thin + 0.012, 0.1), Vector3(0, 0.6 + 0.19 * sin(a + 0.5), -0.03 - 0.2 * (1.0 - cos(a + 0.5))), head if k < 5 else light, Vector3(PI / 2.0 - a - 0.5, 0, 0)))
+		"hammer":
+			out.append(PetShape.box(Vector3(0.12, 0.13, 0.2), Vector3(0, 0.56, 0), WOOD.lightened(0.12)))
+			for side: float in [-1.0, 1.0]:
+				out.append(PetShape.box(Vector3(0.145, 0.155, 0.075), Vector3(0, 0.56, side * 0.125), head))
+				out.append(PetShape.box(Vector3(0.125, 0.135, 0.02), Vector3(0, 0.56, side * 0.17), light))
 		"axe":
 			out.append(PetShape.box(Vector3(0.085, 0.15, 0.1), Vector3(0, 0.52, 0), dark))
 			out.append(PetShape.box(Vector3(0.07, 0.11, 0.07), Vector3(0, 0.52, 0.075), dark.darkened(0.1)))  # the back

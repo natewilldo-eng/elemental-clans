@@ -77,6 +77,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/networking/charm_sync.gd | S5-33: what the memory stones' keepsakes do while carried: quick saplings, a glow that keeps the mist off, easier trust |
 | scripts/systems/structures/repair_check.gd | S5-32: when a ruined building counts as repaired, in any style (the library, the watchtower's lookout): floor, walls, roof, lights |
 | scripts/systems/player/player_look.gd, scripts/ui/character_panel.gd | How a player looks (boy, girl or man, hair style, beard, outfit, and colours for skin, hair, eyes, top, trousers, boots; S5-40): saved per player, checked by the host, chosen in the main menu |
+| BuildingController.{felled_with,cut_around,host_work}, TreeFaller.trunk_over, BlockLibrary.turned | S6-21: what an axe, a sickle, a shovel and a builder's hammer do besides breaking faster |
 | scripts/world/held_tool.gd, scripts/player/hand_view.gd | S6-18: tools as shapes, held by the figures others see and by the player's own arm in front of the camera; swings in time with digging (BlockInteractor.swing, struck) |
 | scripts/world/{person_figure,player_body}.gd | The person that NPCs and players share, built of PetShape's bevelled boxes (S5-40: boys and girls, hair styles, outfits, blinking); a player's body as others see it, with its name |
 | scripts/systems/music/{music_maker,music_player}.gd, tools/make_music.gd, data/music | S5-22: Haven's own piano pieces: written in code, rendered once by the tool, played at random with long quiet between |
