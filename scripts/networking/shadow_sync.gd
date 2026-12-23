@@ -205,6 +205,8 @@ func spawn_point_in(p: Dictionary, at: Vector3) -> Vector3:
 
 ## HOST. Advances everything by `delta` seconds.
 func tick(delta: float) -> void:
+	if health != null:
+		rules.over = Difficulty.wisps(health.level)
 	var h := _hour()
 	var all: Dictionary = bodies.call() if bodies.is_valid() else {}
 	var night := DarkMist.night_amount(h)

@@ -38,13 +38,13 @@ static func fall_points(fall_speed: float) -> int:
 
 ## Points after `seconds` more of refilling, given how long it has been since the last harm
 ## (`since_hurt`, before these seconds) and the fraction of a point already built up (`carry`).
-## Returns [points, carry].
-static func refill(points: int, since_hurt: float, seconds: float, carry: float) -> Array:
+## `speed`: times as fast (Difficulty). Returns [points, carry].
+static func refill(points: int, since_hurt: float, seconds: float, carry: float, speed: float = 1.0) -> Array:
 	if points >= MAX or points <= 0:
 		return [clampi(points, 0, MAX), 0.0]
 	var useful := minf(seconds, since_hurt + seconds - REFILL_DELAY)
 	if useful <= 0.0:
 		return [points, carry]
-	carry += useful / REFILL_SECONDS
+	carry += useful / REFILL_SECONDS * speed
 	var whole := int(floor(carry))
 	return [mini(points + whole, MAX), carry - whole if points + whole < MAX else 0.0]

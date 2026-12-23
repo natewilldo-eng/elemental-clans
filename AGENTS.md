@@ -102,6 +102,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/networking/compass_sync.gd | S4-14: host finds landmarks per player ID (saved as `discoveries`), the roster for player dots |
 | scripts/ui/compass_bar.gd | S4-14: the compass bar: directions, found places, other players as dots, "Discovered" |
 | scripts/systems/health/hearts.gd | S4-15: hearts rules: which falls cost what, refilling, the daze |
+| scripts/systems/dangers/difficulty.gd, data/difficulty.json | S6-22: how hard the dangers are: Peaceful, Gentle, Normal, Bold (HealthSync.level, saved in `health`); F2 for whoever hosts |
 | scripts/networking/health_sync.gd | S4-15: host keeps every player's hearts, the daze and waking at their bed (saved as `health`, with Peaceful) |
 | scripts/networking/place_sync.gd | Host remembers where each player left off (saved as `places`) and puts them back there on joining |
 | scripts/ui/hearts_bar.gd | S4-15: hearts over the hotbar, the hit flash (comfort: soft vignette), the daze fade |

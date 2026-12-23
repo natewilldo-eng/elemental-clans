@@ -163,7 +163,7 @@ func test_beds_and_peaceful_are_saved() -> void:
 	assert_false(back.load_saved(null))
 	var m := WorldSave.migrate({"format_version": 10, "saved_unix": 0, "world": {}})
 	assert_true(m.ok)
-	assert_eq(m.envelope.health, {"peaceful": false, "beds": {}}, "older worlds: dangers on, no beds yet")
+	assert_eq(m.envelope.health, {"peaceful": false, "beds": {}, "level": "normal"}, "older worlds: dangers on, no beds yet")
 	h.free()
 	back.free()
 

@@ -20,6 +20,8 @@ const DEEP_NIGHT := 0.9
 
 ## The numbers (DEFAULTS, overridden by the data file).
 var d: Dictionary = DEFAULTS.duplicate()
+## S6-22: those the world's difficulty changes (Difficulty.wisps).
+var over: Dictionary = {}
 
 
 static func load_file(path: String = PATH) -> ShadowRules:
@@ -40,7 +42,7 @@ static func from_dict(src: Variant) -> ShadowRules:
 
 
 func num(key: String) -> float:
-	return float(d[key])
+	return float(over.get(key, d[key]))
 
 
 ## True if a gloomwisp may appear at `pos` (and is not too close to light) at `hour`. `beds`: the beds

@@ -14,6 +14,9 @@ signal switch_pressed
 ## True in a world: with a way back to the main menu.
 var in_world := false
 var guest := false
+## S6-22: how hard the dangers of the world are, for whoever hosts it ("": not shown), and the choice of another.
+var difficulty := ""
+signal difficulty_chosen(level: String)
 
 
 func _ready() -> void:
@@ -59,6 +62,14 @@ func _ready() -> void:
 	_tick(box, "ComfortView", "ui.menu.comfort_view", GameSettings.COMFORT_VIEW).tooltip_text = Strings.t("ui.menu.comfort_view_tip")
 	_tick(box, "FirstSteps", "ui.menu.first_steps", GameSettings.SHOW_FIRST_STEPS).tooltip_text = Strings.t("ui.menu.first_steps_tip")
 	_tick(box, "MemoryStones", "ui.menu.show_memory_stones", GameSettings.SHOW_MEMORY_STONES)
+	if difficulty != "":
+		var hard := HBoxContainer.new()
+		var hard_label := Label.new()
+		hard_label.custom_minimum_size = Vector2(170, 0)
+		hard_label.text = Strings.t("difficulty.this_world")
+		hard.add_child(hard_label)
+		hard.add_child(Difficulty.button(difficulty, func(level: String) -> void: difficulty_chosen.emit(level)))
+		box.add_child(hard)
 	var done := Button.new()
 	done.name = "Done"
 	done.text = Strings.t("ui.look.done")

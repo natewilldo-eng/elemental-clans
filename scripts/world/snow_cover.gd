@@ -56,7 +56,7 @@ func setup(p_materials: Array[ShaderMaterial]) -> void:
 
 ## What block `id` is to falling snow.
 static func kind_of(id: int) -> int:
-	if BlockLibrary.is_water(id):
+	if BlockLibrary.is_water(id) or id == TerrainGenerator.PATH:  # (paths are kept clear, S6-21)
 		return WATER
 	if id == TerrainGenerator.AIR or BlockLibrary.is_leaves(id) or not BuildingController.is_solid(id):
 		return THROUGH

@@ -349,13 +349,13 @@ func _start(p_seed: int) -> void:
 	if not save.is_empty():
 		compass.load_saved(save.envelope.get("discoveries"))
 	add_child(compass)
-	# S4-15: hearts. A new world is Peaceful if this player chose that in the menu; a saved one keeps its own.
+	# S4-15: hearts. A new world is as hard as this player chose in the menu (S6-22); a saved one keeps its own.
 	health = HealthSync.new()
 	health.name = "HealthSync"  # same path on every peer: its RPCs depend on it
-	var peaceful := GameSettings.get_bool(GameSettings.PEACEFUL_NEW_WORLDS)
+	health.level = Difficulty.for_new_world()
 	if not save.is_empty():
-		peaceful = health.load_saved(save.envelope.get("health"))
-	health.setup(1 if edit_sync.is_host else 0, peaceful)
+		health.load_saved(save.envelope.get("health"))
+	health.setup(1 if edit_sync.is_host else 0, health.level == Difficulty.PEACEFUL)
 	health.resting = _is_resting
 	health.bed_check = func(c: Vector3i) -> bool: return sleep.bed_foot(c) != null
 	sleep.went_to_bed.connect(health.remember_bed)
@@ -1083,6 +1083,11 @@ func _setup_local_player() -> void:
 	settings.blocked = func() -> bool: return p.held_still
 	settings.changed.connect(_setting_changed)
 	settings.guest = not edit_sync.is_host
+	if edit_sync.is_host:
+		settings.difficulty = func() -> String: return health.level
+		settings.difficulty_chosen.connect(func(level: String) -> void:
+			health.set_level(level)
+			prompt.show_message(Strings.t("difficulty.changed", {"level": Difficulty.name_of(level)})))
 	settings.switch_pressed.connect(func() -> void: (get_node("CharacterSwitch") as CharacterSwitch).set_open(true))
 	characters.message.connect(prompt.show_message)
 	settings.leave_pressed.connect(func() -> void: MultiplayerManager.return_to_menu())  # (a host's world is saved on the way out)

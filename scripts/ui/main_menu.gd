@@ -127,14 +127,13 @@ func _build() -> void:
 	join_button.pressed.connect(_on_join_pressed)
 	box.add_child(join_button)
 
-	# S4-15: Peaceful, for new worlds (a world keeps the setting it was made with).
-	var peaceful := CheckBox.new()
-	peaceful.name = "Peaceful"
-	peaceful.text = Strings.t("ui.menu.peaceful")
-	peaceful.tooltip_text = Strings.t("ui.menu.peaceful_tip")
-	peaceful.button_pressed = GameSettings.get_bool(GameSettings.PEACEFUL_NEW_WORLDS)
-	peaceful.toggled.connect(func(on: bool) -> void: GameSettings.set_value(GameSettings.PEACEFUL_NEW_WORLDS, on))
-	box.add_child(peaceful)
+	# S6-22: how hard the dangers of a new world are (a world keeps its own; F2 changes it there).
+	var hard := HBoxContainer.new()
+	var hard_label := Label.new()
+	hard_label.text = Strings.t("difficulty.new_world")
+	hard.add_child(hard_label)
+	hard.add_child(Difficulty.button(Difficulty.for_new_world(), func(level: String) -> void: GameSettings.set_value(GameSettings.DIFFICULTY_NEW_WORLDS, level)))
+	box.add_child(hard)
 
 	var both := HBoxContainer.new()
 	both.add_theme_constant_override("separation", 10)

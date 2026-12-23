@@ -31,6 +31,8 @@ const MAX_PLAYERS_SAVED := 256
 var is_host := true
 ## The world is Peaceful: nothing takes hearts (saved with the world).
 var peaceful := false
+## HOST. S6-22: how hard the dangers are (Difficulty.LEVELS; saved with the world).
+var level := Difficulty.NORMAL
 ## This peer's own points (shown by HeartsBar).
 var points := Hearts.MAX
 ## True on this peer while its player is dazed.
@@ -68,6 +70,18 @@ func setup(host_mode: int = -1, p_peaceful: bool = false) -> void:
 		is_host = not multiplayer.has_multiplayer_peer() or multiplayer.is_server()
 	if is_host:
 		peaceful = p_peaceful
+		if peaceful != (level == Difficulty.PEACEFUL):
+			level = Difficulty.PEACEFUL if peaceful else Difficulty.NORMAL
+
+
+## HOST. Makes the dangers as hard as `p_level` from now on, and tells everyone.
+func set_level(p_level: String) -> void:
+	if not is_host or not p_level in Difficulty.LEVELS:
+		return
+	level = p_level
+	peaceful = level == Difficulty.PEACEFUL
+	for peer: int in hearts:
+		_tell(peer, &"health_now", [hearts[peer], "level", peaceful])
 
 
 func _ready() -> void:
@@ -130,7 +144,7 @@ func hurt(peer: int, amount: int, cause: String) -> int:
 func handle_fall(sender: int, speed: Variant) -> int:
 	if not (speed is float or speed is int):
 		return 0
-	return hurt(sender, Hearts.fall_points(float(speed)), "fall")
+	return hurt(sender, Difficulty.fall_points(level, Hearts.fall_points(float(speed))), "fall")
 
 
 ## HOST. `peer` lay down in the bed whose foot is `foot`: they will wake there.
@@ -168,7 +182,7 @@ func tick(delta: float) -> void:
 			continue
 		var p: int = hearts[peer]
 		if p < Hearts.MAX:
-			var r := Hearts.refill(p, float(since_hurt[peer]), delta, float(carry[peer]))
+			var r := Hearts.refill(p, float(since_hurt[peer]), delta, float(carry[peer]), Difficulty.refill(level))
 			carry[peer] = r[1]
 			if int(r[0]) != p:
 				hearts[peer] = int(r[0])
@@ -176,13 +190,13 @@ func tick(delta: float) -> void:
 		since_hurt[peer] = minf(float(since_hurt[peer]) + delta, 999.0)
 
 
-## HOST. {"peaceful": bool, "beds": {player ID: [x, y, z]}}, saved as "health".
+## HOST. {"peaceful": bool, "level": String, "beds": {player ID: [x, y, z]}}, saved as "health".
 func to_save() -> Dictionary:
 	var b := {}
 	for pid: String in beds:
 		var c: Vector3i = beds[pid]
 		b[pid] = [c.x, c.y, c.z]
-	return {"peaceful": peaceful, "beds": b}
+	return {"peaceful": peaceful, "level": level, "beds": b}
 
 
 ## HOST. Loads to_save()'s data, skipping anything malformed. Returns the saved Peaceful setting
@@ -199,7 +213,10 @@ func load_saved(d: Variant) -> bool:
 					and (c as Array).all(func(v: Variant) -> bool: return v is float or v is int):
 				beds[pid] = Vector3i(int(c[0]), int(c[1]), int(c[2]))
 	var p: Variant = (d as Dictionary).get("peaceful")
-	return p is bool and p
+	level = Difficulty.clean((d as Dictionary).get("level"))
+	if p is bool and p:
+		level = Difficulty.PEACEFUL
+	return level == Difficulty.PEACEFUL
 
 
 # --- Every peer ---------------------------------------------------------------------------------

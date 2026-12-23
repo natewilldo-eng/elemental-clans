@@ -21,6 +21,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-15 | Trees do not hang in the air once their trunk is cut (asked for 2026-12-23) | Built |
 | S6-16 | Two carols in the Christmas season (asked for 2026-12-23) | Built |
 | S6-17 | Fairer starting levels for new players (asked for 2026-12-23) | Built |
+| S6-22 | How hard the dangers are | Built |
 | S6-21 | New jobs for tools: axe, shovel, sickle, builder's hammer | Built |
 | S6-20 | Skystone tools | Built |
 | S6-19 | Handing things to another player (asked for 2026-12-23) | Built |
@@ -200,6 +201,12 @@ Someone new to a well-played world used to start at about level 7, because all t
 them at once. Now their booklet shows those things, but experience and badges come only from what happens after they first come
 (`before_*` in the record; `Booklet.earned`). What the group does from then on still counts for everybody. Booklets begun earlier keep
 all they have: levels never go down. Save version 28.
+
+### S6-22: How hard the dangers are (2026-12-23)
+
+Peaceful, Gentle, Normal or Bold (`Difficulty`, data/difficulty.json) instead of only Peaceful or not. It changes what falls and the
+mist cost, how fast hearts come back, and how many gloomwisps come and how fast. Chosen for new worlds in the menu; whoever hosts
+can change it in the world at any time (F2). Saved with the world (format 29); older worlds are Normal, or Peaceful if they were.
 
 ### S6-21: New jobs for tools (2026-12-23)
 

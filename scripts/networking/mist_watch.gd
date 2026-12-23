@@ -1,7 +1,7 @@
 class_name MistWatch
 extends Node
 ## HOST (S4-15): standing in the dark mist slowly wears hearts down, half a heart every
-## DarkMist.HURT_SECONDS. Nothing in a Peaceful world. Hearts go through HealthSync, so the usual
+## DarkMist.HURT_SECONDS (or as Difficulty has it). Nothing in a Peaceful world. Hearts go through HealthSync, so the usual
 ## messages tell the player; the mist itself is worked out on every peer (DarkMist) and never sent.
 
 ## How often (seconds) the host looks where everyone stands.
@@ -50,8 +50,8 @@ func check(elapsed: float) -> Array:
 			exposure[peer] = maxf(float(exposure.get(peer, 0.0)) - elapsed, 0.0)
 			continue
 		var t := float(exposure.get(peer, 0.0)) + elapsed
-		if t >= DarkMist.HURT_SECONDS:
-			t -= DarkMist.HURT_SECONDS
+		if t >= Difficulty.mist_seconds(health.level):
+			t -= Difficulty.mist_seconds(health.level)
 			if health.hurt(peer, 1, "mist") > 0:
 				hurt.append(peer)
 		exposure[peer] = t

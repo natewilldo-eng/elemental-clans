@@ -19,6 +19,8 @@ const GRAPHICS_QUALITY := "graphics_quality"
 const PEACEFUL_NEW_WORLDS := "peaceful_new_worlds"
 ## S5-22: how loud the music is, 0 (off)..1.
 const MUSIC_VOLUME := "music_volume"
+## S6-22: how hard the dangers of new worlds are (Difficulty.LEVELS); "" if never chosen.
+const DIFFICULTY_NEW_WORLDS := "difficulty_new_worlds"
 ## S6-14: how far this player is with the first steps (FirstSteps), and whether they are shown.
 const FIRST_STEPS := "first_steps"
 const SHOW_FIRST_STEPS := "show_first_steps"
