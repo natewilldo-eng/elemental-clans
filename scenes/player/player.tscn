@@ -27,6 +27,12 @@ properties/4/replication_mode = 2
 properties/5/path = NodePath(".:held_still")
 properties/5/spawn = true
 properties/5/replication_mode = 2
+properties/6/path = NodePath(".:held")
+properties/6/spawn = true
+properties/6/replication_mode = 2
+properties/7/path = NodePath(".:digging")
+properties/7/spawn = true
+properties/7/replication_mode = 2
 
 [node name="Player" type="CharacterBody3D"]
 script = ExtResource("1_ctrl")

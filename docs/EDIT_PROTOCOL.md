@@ -101,6 +101,8 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | H -> C | `christmas_now`, `present_now`, `christmas_told` | on, {cell: label}; cell, {items, to, words, names}; what, params | At each change and on asking; one's own present; a message. |
 | C -> H | `req_villages`, `req_give` | (none); resident key, favor number | VillageSync (S6-9, protocol 53): which favors are asked; hand over what one asks for (the host checks reach, the number and both packs). |
 | H -> C | `villages_now`, `give_refused` | {village id: [favor number, asked now]}; why | At each change. What the favor is follows from the seed. |
+| C -> H | `req_hand` | to, slot, item, whole | GiveSync (S6-19, protocol 56): hand one of what is in my slot, or the whole stack, to player `to`. The host checks that both play, are near each other, and that `item` is still in the slot, then moves it in one step; what does not fit stays. |
+| H -> C | `handed`, `not_handed` | peer, item, n, giving; why | To both players: what changed hands. To the giver: why not (`too_far`, `no_space`, `changed`). |
 | C -> H | `req_sit`, `req_rise`, `req_seats` | cell; (none); (none) | SeatSync (S6-8, protocol 52): sit on the chair there (the host checks reach and that it is free); get up; who sits? |
 | H -> C | `seats_now` | [[peer, cell], ...] | Everyone who sits, at each change. |
 | C -> H | `req_sign_write`, `req_signs` | cell, text; (none) | SignSync (S6-8): write on the sign there ("" wipes it; the host tidies the text and checks reach and kind words); all signs, please. |

@@ -37,6 +37,13 @@ var care: PetCareSync
 var chairs: SeatSync
 ## S6-9: the favors of village people (null: none).
 var villages: VillageSync
+## S6-19: handing things to other players (null: nobody else).
+var giving: GiveSync
+## Callable() -> int: the hotbar slot that is selected. Needed for `giving`.
+var held_slot: Callable
+## Callable(peer) -> String: a player's name. Needed for `giving`.
+var name_of: Callable
+var _person := 0  # the player in view while something is held, or 0
 ## The pack of the player here (null: unknown).
 var pack: Inventory
 var _npc: NpcSync
@@ -153,6 +160,7 @@ func _process(delta: float) -> void:
 	if _target.is_empty() and building != null and _voxel_tool != null:
 		_target = door_in_view(eye, forward)
 	_prompt.visible = not _target.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	_person = person_in_view(eye, forward)
 	if _prompt.visible and _target.type == "bowl":
 		_target["held"] = PetCare.is_food(_holding())
 	if waits_for_message(_target, _found_key, _message.visible):
@@ -169,6 +177,28 @@ func _process(delta: float) -> void:
 					else Strings.t("ui.interact.favor", {"items": villages.items_text(f), "have": have}))
 		if p != null and care != null and not p.wild:
 			_prompt.text += "   " + Strings.t("ui.interact.pet_stroke")
+	if _person != 0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_prompt.text = (_prompt.text + "\n" if _prompt.visible else "") + give_text()
+		_prompt.visible = true
+
+
+## The player that R would hand something to (0: none). Pets and village people in view come first, R is theirs.
+func person_in_view(eye: Vector3, forward: Vector3) -> int:
+	if giving == null or _holding() == "" or _target.get("type", "") in ["cat", "npc", "jeep_out"]:
+		return 0
+	return giving.player_in_view(eye, forward, _blocked)
+
+
+func give_text() -> String:
+	var what := {"name": str(name_of.call(_person)), "item": _sync.building.registry.display_name(_holding())}
+	var many := pack != null and held_slot.is_valid() and int(pack.slot(held_slot.call()).get("count", 0)) > 1
+	return Strings.t("ui.interact.hand_many" if many else "ui.interact.hand", what)
+
+
+## Says what changed hands.
+func show_given(peer: int, item: String, n: int, gave: bool) -> void:
+	show_message(Strings.t("give.gave" if gave else "give.got", {"name": str(name_of.call(peer)), "count": n,
+		"item": _sync.building.registry.display_name(item)}))
 
 
 ## What the prompt says for pet `p` when E would feed, brush, dress or play with it (S6-5).
@@ -335,6 +365,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.physical_keycode == KEY_R and _target.get("type") == "npc" and villages != null and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		villages.request_give(str(_target.key))  # S6-9
+		get_viewport().set_input_as_handled()
+	elif event.physical_keycode == KEY_R and _person != 0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		giving.request_hand(_person, held_slot.call(), _holding(), event.shift_pressed)  # S6-19
 		get_viewport().set_input_as_handled()
 	elif event.physical_keycode == KEY_E and not _target.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		interact(_target)

@@ -1,0 +1,146 @@
+class_name HeldTool
+extends Node3D
+## S6-18: something held in a hand, built in code: the pickaxes, axes, shovels and sticks from soft-edged boxes (PetShape),
+## everything else as its picture. The hand is at the origin, the handle goes up (+Y) and the working side looks forward
+## (-Z). Used by the player's own view (HandView) and by the body others see (PersonFigure).
+
+## What marks an enchanted tool in what is sent to others: "stone_axe*".
+const ENCHANTED := "*"
+const GLOW := Color(0.62, 0.42, 1.0)
+const WOOD := Color(0.56, 0.39, 0.22)
+const PALE := Color(0.76, 0.59, 0.36)
+const ROCK := Color(0.56, 0.57, 0.6)
+const CORD := Color(0.82, 0.72, 0.52)
+
+static var _registry: ItemRegistry
+static var _meshes: Dictionary = {}  # item -> ArrayMesh
+static var _mat: StandardMaterial3D
+static var _glow: ShaderMaterial
+
+## What it shows: an item's id, "" for an empty hand.
+var item := ""
+
+
+## The word for `p_item` that is sent to other players.
+static func word(p_item: String, enchanted: bool) -> String:
+	return p_item + ENCHANTED if enchanted and p_item != "" else p_item
+
+
+## Shows what `p_word` (from word()) names. Words come from the network: an unknown item is an empty hand.
+func show_word(p_word: String) -> void:
+	for c in get_children():
+		c.free()
+	item = p_word.trim_suffix(ENCHANTED)
+	if _registry == null:
+		_registry = ItemRegistry.load_file()
+	if not _registry.has_item(item):
+		item = ""
+		return
+	if has_shape(item):
+		var m := MeshInstance3D.new()
+		m.mesh = _mesh_of(item)
+		m.material_override = _material()
+		if p_word.ends_with(ENCHANTED):
+			m.material_overlay = _shine()
+		add_child(m)
+		return
+	var s := Sprite3D.new()
+	s.texture = ItemIcons.icon_for(item, _registry)
+	s.pixel_size = 0.0085
+	s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	s.shaded = true
+	s.double_sided = true
+	s.position = Vector3(0, 0.12, -0.06)
+	s.rotation.y = -0.5
+	add_child(s)
+
+
+## True for what has a shape of its own: tools that dig, and the stick.
+static func has_shape(p_item: String) -> bool:
+	return p_item == "stick" or _registry != null and _registry.dig_kind(p_item) != ""
+
+
+static func _mesh_of(p_item: String) -> ArrayMesh:
+	if not _meshes.has(p_item):
+		_meshes[p_item] = PetShape.mesh(boxes(p_item, _registry.dig_kind(p_item)))
+	return _meshes[p_item]
+
+
+static func _material() -> StandardMaterial3D:
+	if _mat == null:
+		_mat = StandardMaterial3D.new()
+		_mat.vertex_color_use_as_albedo = true
+		_mat.vertex_color_is_srgb = true
+		_mat.roughness = 0.85
+	return _mat
+
+
+## A soft violet shine that wanders over an enchanted tool.
+static func _shine() -> ShaderMaterial:
+	if _glow == null:
+		var sh := Shader.new()
+		sh.code = "shader_type spatial;
+render_mode unshaded, blend_add, shadows_disabled;
+uniform vec3 glow : source_color;
+varying vec3 at;
+void vertex() { at = VERTEX; }
+void fragment() {
+	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
+	float band = pow(0.5 + 0.5 * sin(at.y * 9.0 + at.z * 6.0 - TIME * 1.8), 6.0);
+	ALBEDO = glow * (0.02 + edge * 0.28 + band * 0.22);
+}"
+		_glow = ShaderMaterial.new()
+		_glow.shader = sh
+		_glow.set_shader_parameter("glow", GLOW)
+	return _glow
+
+
+## The boxes `p_item` is made of. `kind`: "pick", "axe", "shovel", or "" for a stick.
+static func boxes(p_item: String, kind: String) -> Array:
+	var stone := p_item.begins_with("stone")
+	var head := ROCK if stone else PALE
+	var dark := head.darkened(0.22)
+	var light := head.lightened(0.3)
+	if kind == "":
+		return [PetShape.box(Vector3(0.045, 0.36, 0.045), Vector3(0, 0.08, 0), WOOD), PetShape.box(Vector3(0.04, 0.3, 0.04), Vector3(0.012, 0.39, 0), WOOD.lightened(0.06), Vector3(0, 0, -0.09)),
+			PetShape.box(Vector3(0.025, 0.12, 0.025), Vector3(-0.045, 0.3, 0), WOOD.darkened(0.1), Vector3(0, 0, 0.75))]
+	var out := [
+		PetShape.box(Vector3(0.05, 0.36, 0.058), Vector3(0, 0.04, 0), WOOD.darkened(0.08)),
+		PetShape.box(Vector3(0.046, 0.42, 0.054), Vector3(0, 0.39, -0.004), WOOD),
+		PetShape.box(Vector3(0.06, 0.05, 0.07), Vector3(0, -0.14, 0), WOOD.darkened(0.3)),  # the knob at its end
+		PetShape.box(Vector3(0.056, 0.022, 0.064), Vector3(0, 0.12, 0), CORD), PetShape.box(Vector3(0.056, 0.022, 0.064), Vector3(0, 0.155, 0), CORD)]
+	match kind:
+		"pick":
+			out.append(PetShape.box(Vector3(0.09, 0.1, 0.13), Vector3(0, 0.56, 0), dark))
+			for side: float in [-1.0, 1.0]:
+				out.append(PetShape.box(Vector3(0.066, 0.075, 0.17), Vector3(0, 0.555, side * 0.125), head, Vector3(side * 0.16, 0, 0)))
+				out.append(PetShape.box(Vector3(0.052, 0.058, 0.15), Vector3(0, 0.522, side * 0.25), head, Vector3(side * 0.36, 0, 0)))
+				out.append(PetShape.box(Vector3(0.032, 0.036, 0.09), Vector3(0, 0.478, side * 0.345), light, Vector3(side * 0.52, 0, 0)))
+		"axe":
+			out.append(PetShape.box(Vector3(0.085, 0.15, 0.1), Vector3(0, 0.52, 0), dark))
+			out.append(PetShape.box(Vector3(0.07, 0.11, 0.07), Vector3(0, 0.52, 0.075), dark.darkened(0.1)))  # the back
+			out.append(PetShape.box(Vector3(0.056, 0.15, 0.16), Vector3(0, 0.52, -0.11), head))
+			for side: float in [-1.0, 1.0]:  # it flares out to the edge
+				out.append(PetShape.box(Vector3(0.046, 0.1, 0.2), Vector3(0, 0.515 + side * 0.062, -0.115), head, Vector3(side * 0.42, 0, 0)))
+				out.append(PetShape.box(Vector3(0.026, 0.13, 0.036), Vector3(0, 0.51 + side * 0.09, -0.212), light, Vector3(side * 0.2, 0, 0)))
+			out.append(PetShape.box(Vector3(0.028, 0.12, 0.036), Vector3(0, 0.51, -0.222), light))  # the edge
+		_:
+			out.append(PetShape.box(Vector3(0.15, 0.04, 0.05), Vector3(0, -0.16, 0), WOOD.darkened(0.2)))  # a grip across the end
+			out.append(PetShape.box(Vector3(0.07, 0.12, 0.075), Vector3(0, 0.56, 0), dark))
+			out.append(PetShape.box(Vector3(0.2, 0.05, 0.05), Vector3(0, 0.625, 0), dark))  # where the foot goes
+			out.append(PetShape.box(Vector3(0.19, 0.17, 0.034), Vector3(0, 0.72, -0.006), head))
+			out.append(PetShape.box(Vector3(0.14, 0.07, 0.03), Vector3(0, 0.83, -0.012), head.lightened(0.08)))
+			out.append(PetShape.box(Vector3(0.075, 0.04, 0.026), Vector3(0, 0.875, -0.016), light))
+	if stone:  # tied on
+		out.append(PetShape.box(Vector3(0.1, 0.028, 0.07), Vector3(0, 0.47, 0), CORD))
+		out.append(PetShape.box(Vector3(0.095, 0.024, 0.068), Vector3(0, 0.435, 0), CORD.darkened(0.1)))
+	return out
+
+
+## How a tool turns during one swing, `at` 0..1: 0 is where the last blow landed, it is raised, and lands again at 1.
+## The result goes from -1 (landed) to 1 (raised).
+static func swing(at: float) -> float:
+	if at < 0.55:
+		return lerpf(-1.0, 1.0, smoothstep(0.0, 0.55, at))
+	var down := (at - 0.55) / 0.45
+	return lerpf(1.0, -1.0, down * down)

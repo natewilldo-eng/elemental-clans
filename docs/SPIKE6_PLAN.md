@@ -21,6 +21,8 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-15 | Trees do not hang in the air once their trunk is cut (asked for 2026-12-23) | Built |
 | S6-16 | Two carols in the Christmas season (asked for 2026-12-23) | Built |
 | S6-17 | Fairer starting levels for new players (asked for 2026-12-23) | Built |
+| S6-19 | Handing things to another player (asked for 2026-12-23) | Built |
+| S6-18 | Tools in the hand, swinging (asked for 2026-12-23) | Built |
 | S6-7 | A second performance review | Done for the stutters (docs/PERFORMANCE.md); Medium, rain, catacombs and a host with guests not measured yet |
 
 Later: an overgrown maze and more puzzles (the rest of S5-17), and the lists at the end of docs/SPIKE4_PLAN.md and docs/SPIKE5_PLAN.md.
@@ -196,6 +198,23 @@ Someone new to a well-played world used to start at about level 7, because all t
 them at once. Now their booklet shows those things, but experience and badges come only from what happens after they first come
 (`before_*` in the record; `Booklet.earned`). What the group does from then on still counts for everybody. Booklets begun earlier keep
 all they have: levels never go down. Save version 28.
+
+### S6-19: Handing things over (2026-12-23)
+
+Look at a player within 4 blocks while holding something: **R** gives them one, **Shift+R** the whole stack. Both are told. The
+host moves it in one step (`GiveSync`, `Inventory.hand_to`): what does not fit stays with the giver, and tools keep their wear
+and enchantments. Pets and village people in view keep R for themselves.
+
+### S6-18: Tools in the hand (2026-12-23)
+
+The first of three steps for the tools (then: a skystone tier; then new jobs for axe and shovel, a sickle and a builder's hammer).
+- Pickaxes, axes, shovels and sticks are shapes built in code (`HeldTool`), wood and stone apart; other things show their picture.
+- Your own arm, in your own sleeve, holds it in front of the camera (`HandView`). It swings in whole swings, so that the last blow
+  lands as the block breaks, and each blow knocks out chips, crumbs or (a pickaxe on stone) sparks, with a soft knock.
+- Everyone else sees it in your character's hand, and sees you swing. Enchanted tools shine violet.
+- Found on the way: bursts of bits (blocks breaking, landing dust, gusts, gloomwisps) started at the middle of the world, because
+  they were placed after they were added. They show where they belong now.
+- `held` and `digging` go with the player's other synced state (protocol 56). In comfort view the hand does not sway while walking.
 
 ### S6-7: A second performance review (2026-12-23)
 

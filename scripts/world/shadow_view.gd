@@ -138,6 +138,7 @@ func _motes(at: Vector3) -> void:
 	mat.albedo_color = Color(0.95, 0.93, 0.8)
 	m.material = mat
 	p.mesh = m
+	p.position = at  # before it is added: that is when the particles start
 	add_child(p)
 	p.global_position = at
 	p.emitting = true

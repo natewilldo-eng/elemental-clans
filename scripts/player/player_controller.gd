@@ -151,6 +151,10 @@ const CHAIR_DIP := 0.4
 ## True while the break screen is up (S3-15): no walking, jumping or looking about.
 ## Synced to every peer: the host lets nothing hurt them meanwhile, and nobody waits for them to go to bed.
 var held_still := false
+## S6-18: what is in this player's hand (HeldTool.word), and whether they are swinging it. Synced to every peer (player.tscn),
+## which shows it on their body.
+var held := ""
+var digging := false
 ## S4-15: true while dazed after running out of hearts: no walking or jumping.
 var dazed := false
 ## S4-15: walking speed scale in the dark mist (DarkMist.speed_scale); 1 outside it.

@@ -28,6 +28,13 @@ signal festive_used(cell: Vector3i)
 ## Emitted when the tool in the player's hand has just worn out (S6-2).
 signal tool_worn_out(item: String)
 
+## S6-18: a blow landed on the block being dug (not the last one: that breaks it); and something was done with one move of
+## the hand (placed, picked).
+signal struck(cell: Vector3i, id: int)
+signal tapped
+
+## About how long one swing takes while digging (seconds).
+const SWING_SECONDS := 0.36
 const REACH := 6.0
 ## The player's collision capsule, from player.tscn (feet at the body origin).
 const BODY_RADIUS := 0.35
@@ -53,6 +60,9 @@ var breaking := false
 ## The cell being broken and how far along it is (seconds held).
 var dig_cell := Vector3i(0, -10000, 0)
 var dig_held := 0.0
+## S6-18: how far through a swing the hand is while digging, 0..1 (a blow lands at 1); -1 when not.
+var swing := -1.0
+var _blows := 0
 var _since_break := 1.0
 var _hand := [-1, "", -1]  # the slot held, what is in it, its uses left
 var _cracks: DigCracks
@@ -196,18 +206,37 @@ func dig_step(delta: float) -> void:
 	if target != dig_cell:
 		dig_cell = target
 		dig_held = 0.0
+		_blows = 0
 	var need := digging.slot_seconds(_voxel_tool.get_voxel(target), inventory, selected)
 	dig_held += delta
 	if dig_held >= need and _since_break >= MIN_BREAK_GAP:
 		controller.request_edit(target, TerrainGenerator.AIR, camera.global_position, selected)
 		_since_break = 0.0
 		dig_held = 0.0
+		_blows = 0
+		if need < SWING_SECONDS * 0.5:
+			tapped.emit()
 		_cracks.show_progress(target, 0.0)
 		return
 	_cracks.show_progress(target, dig_held / need if need > 0.0 else 0.0)
+	if need < SWING_SECONDS * 0.5:
+		swing = -1.0
+		return
+	var turns := minf(dig_held / need, 1.0) * swings_for(need)
+	swing = turns - floorf(turns)
+	if int(turns) > _blows and int(turns) < swings_for(need):
+		_blows = int(turns)
+		struck.emit(target, _voxel_tool.get_voxel(target))
+
+
+## How many swings a block that takes `need` seconds gets: whole ones, so that the last lands as it breaks.
+static func swings_for(need: float) -> int:
+	return maxi(roundi(need / SWING_SECONDS), 1)
 
 
 func _stop_digging() -> void:
+	swing = -1.0
+	_blows = 0
 	dig_held = 0.0
 	dig_cell = Vector3i(0, -10000, 0)
 	if _cracks != null:
@@ -250,6 +279,7 @@ func place_selected() -> void:
 	if block_id < 0:
 		return
 	controller.request_edit(place_cell, block_id, camera.global_position)
+	tapped.emit()
 
 
 ## S5-6: holding water lilies and looking at water, lays one on it (aiming looks past water, so this

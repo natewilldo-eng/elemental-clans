@@ -52,21 +52,24 @@ func play(pos: Vector3i, old_id: int, new_id: int, quiet: bool = false) -> bool:
 	return true
 
 
-## One-shot cloud of small cubes of `color` at `at`, freed when done.
-static func burst(parent: Node, at: Vector3, color: Color, amount: int, speed: float, size: float) -> CPUParticles3D:
+## One-shot cloud of small cubes of `color` at `at`, freed when done. `spread`: how far from `at` they start.
+## `bright`: they shine by themselves (sparks).
+static func burst(parent: Node, at: Vector3, color: Color, amount: int, speed: float, size: float, spread: float = 0.35, bright: bool = false) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	var cube := BoxMesh.new()
 	cube.size = Vector3.ONE * size
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
+	if bright:
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	cube.material = mat
 	p.mesh = cube
 	p.amount = amount
 	p.one_shot = true
 	p.explosiveness = 1.0
-	p.lifetime = 0.7
+	p.lifetime = 0.35 if bright else 0.7
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	p.emission_box_extents = Vector3.ONE * 0.35
+	p.emission_box_extents = Vector3.ONE * spread
 	p.direction = Vector3.UP
 	p.spread = 70.0
 	p.initial_velocity_min = speed * 0.5
@@ -75,6 +78,7 @@ static func burst(parent: Node, at: Vector3, color: Color, amount: int, speed: f
 	p.scale_amount_min = 0.6
 	p.scale_amount_max = 1.2
 	p.top_level = true
+	p.position = at  # before it is added: that is when the particles start
 	parent.add_child(p)
 	p.global_position = at
 	p.emitting = true

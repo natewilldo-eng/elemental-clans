@@ -38,6 +38,7 @@ var trails: TrailSync
 var _ai_transport: GeminiHttpTransport
 var storage: StorageSync
 var chairs: SeatSync
+var giving: GiveSync
 var signs: SignSync
 ## Host only: grows planted saplings into trees.
 var grower: SaplingGrower
@@ -175,6 +176,11 @@ func _ready() -> void:
 		var b := players.get_node_or_null(str(peer)) as PlayerController
 		return b == null or b.sleeping or (jeeps != null and jeeps.is_riding(peer))
 	add_child(chairs)
+	giving = GiveSync.new()
+	giving.name = "GiveSync"  # same path on every peer: its RPCs depend on it
+	giving.player_for = edit_sync.player_for
+	giving.bodies = _player_bodies
+	add_child(giving)
 	signs = SignSync.new()
 	signs.name = "SignSync"  # same path on every peer: its RPCs depend on it
 	signs.player_for = edit_sync.player_for
@@ -316,6 +322,7 @@ func _start(p_seed: int) -> void:
 	structures.setup(world_seed, building, 1 if edit_sync.is_host else 0)
 	storage.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("storage") if not save.is_empty() else null)
 	chairs.setup(building, 1 if edit_sync.is_host else 0)
+	giving.setup(building, 1 if edit_sync.is_host else 0)
 	signs.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("signs") if not save.is_empty() else null)
 	puzzles.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("puzzles") if not save.is_empty() else null)
 	memory.setup(world_seed, building, 1 if edit_sync.is_host else 0, GameSettings.get_bool(GameSettings.SHOW_MEMORY_STONES), true)
@@ -946,6 +953,10 @@ func _setup_local_player() -> void:
 	interactor.setup(building, terrain, p.get_node("Head/Camera3D"), p, my_inventory)
 	interactor.digging = building.digging
 	p.add_child(interactor)
+	var hand := HandView.new()  # S6-18
+	hand.name = "HandView"
+	hand.setup(p, interactor)
+	p.get_node("Head/Camera3D").add_child(hand)
 	var hotbar := Hotbar.new()
 	hotbar.setup(interactor, my_inventory, registry)
 	add_child(hotbar)
@@ -991,6 +1002,14 @@ func _setup_local_player() -> void:
 	prompt.held_item = interactor.selected_item
 	prompt.care = pet_care
 	prompt.chairs = chairs
+	prompt.giving = giving
+	prompt.held_slot = func() -> int: return interactor.selected
+	prompt.name_of = func(peer: int) -> String: return str(MultiplayerManager.people.get(peer, {}).get("name", Strings.t("give.someone")))
+	giving.gave.connect(prompt.show_given)
+	giving.gave.connect(func(_peer: int, _item: String, _n: int, mine: bool) -> void:
+		if mine:
+			hand.swing_once())
+	giving.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(GiveSync.ERRORS[why])))
 	prompt.villages = villages
 	prompt.pack = my_inventory
 	villages.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(VillageSync.REFUSED[why])))

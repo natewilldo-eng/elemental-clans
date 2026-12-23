@@ -23,6 +23,8 @@ var walking := false
 var sitting := false
 ## True while hanging from a kite (arms up).
 var arms_up := false
+## S6-18: true while swinging what is in the right hand.
+var swinging := false
 ## How fast the legs go (1 at a walk).
 var pace := 1.0
 ## What it was last built from.
@@ -36,6 +38,10 @@ var _skirt: Node3D
 var _anim := 0.0
 var _swing := 0.0
 var _to_blink := 1.0
+var _held: HeldTool
+var _held_word := ""
+var _swing_at := 0.0
+var _reach := 0.0  # how far the right arm is out in front (radians)
 
 static var _mat: StandardMaterial3D
 
@@ -70,6 +76,11 @@ func build(p_look: Dictionary, wear: Array[String] = []) -> void:
 		add_child(shoulder)
 		shoulder.add_child(_part(_arm(look, girl, outfit, side)))
 		_arms.append(shoulder)
+	_held = HeldTool.new()  # in the right hand, the handle pointing forward
+	_held.position = Vector3(0, -0.6, 0)
+	_held.rotation.x = -PI / 2.0
+	_arms[1].add_child(_held)
+	_held.show_word(_held_word)
 	_head = Node3D.new()
 	_head.position = Vector3(0, 1.6, 0)
 	add_child(_head)
@@ -92,6 +103,22 @@ func look_up(pitch: float) -> void:
 		_head.rotation.x = clampf(pitch, -0.9, 0.9)
 
 
+## Puts what `word` (HeldTool.word) names in the right hand; "" for nothing.
+func hold(word: String) -> void:
+	if word != _held_word:
+		_held_word = word
+		if _held != null:
+			_held.show_word(word)
+
+
+## The angle of the right arm while it holds or swings something; its other movements are added to it.
+func _reach_now(delta: float) -> float:
+	_swing_at = fmod(_swing_at + delta / BlockInteractor.SWING_SECONDS, 1.0) if swinging else 0.0
+	var want := 1.15 + HeldTool.swing(_swing_at) * 0.75 if swinging else (0.5 if _held != null and _held.item != "" else 0.0)
+	_reach = lerpf(_reach, want, 1.0 - exp(-delta * (30.0 if swinging else 10.0)))
+	return _reach
+
+
 func _process(delta: float) -> void:
 	_anim += delta * 7.0 * pace
 	_swing = move_toward(_swing, 0.5 if walking and not sitting else 0.0, delta * 4.0)  # (it settles, never snaps)
@@ -99,6 +126,9 @@ func _process(delta: float) -> void:
 		var swing := sin(_anim + i * PI) * _swing
 		_legs[i].rotation.x = PI * 0.45 if sitting else swing
 		_arms[i].rotation.x = PI * 0.95 if arms_up else (0.7 if sitting else -swing * 0.8)
+	if _arms.size() > 1 and not arms_up:
+		var reach := _reach_now(delta)
+		_arms[1].rotation.x = _arms[1].rotation.x * (1.0 - minf(reach, 0.8)) + reach
 	if _skirt != null:  # it gives a little with each step, and lies over the knees of someone sitting
 		_skirt.scale = Vector3(1.0, 0.5, 1.7) if sitting else Vector3(1.0, 1.0, 1.0 + absf(sin(_anim)) * _swing * 0.35)
 		_skirt.position.z = -0.14 if sitting else 0.0
@@ -236,6 +266,20 @@ static func _arm(l: Dictionary, girl: bool, outfit: String, side: float) -> Arra
 	out.append(_soft(Vector3(w * 0.85, 0.12, 0.125), Vector3(0, -0.6, 0), skin))
 	out.append(_soft(Vector3(0.035, 0.075, 0.045), Vector3(side * -w * 0.42, -0.585, -0.06), skin))  # thumb
 	return out
+
+
+## S6-18: the right hand and sleeve as the player sees their own: the hand at the origin, the arm down from it (HandView).
+static func forearm(l: Dictionary) -> MeshInstance3D:
+	var girl: bool = l.get("figure") == "girl"
+	var w := 0.13 if girl else 0.15
+	var skin: Color = l.skin
+	var top: Color = l.tunic
+	var bare: bool = l.get("outfit") == "dress"
+	return _part([
+		_soft(Vector3(w, 0.16, w), Vector3(0, -0.02, 0), skin, Vector3.ZERO, 0.03),
+		_soft(Vector3(0.05, 0.12, 0.06), Vector3(-w * 0.52, 0.0, -0.03), skin.darkened(0.05), Vector3(0.3, 0, 0.2), 0.02),  # thumb
+		_soft(Vector3(w + 0.03, 0.06, w + 0.03), Vector3(0, -0.13, 0), skin if bare else top.lightened(0.22), Vector3.ZERO, 0.02),
+		_soft(Vector3(w + 0.01, 1.3, w + 0.01), Vector3(0, -0.8, 0), skin if bare else top, Vector3.ZERO, 0.03)])
 
 
 static func _face(l: Dictionary, girl: bool) -> Array:

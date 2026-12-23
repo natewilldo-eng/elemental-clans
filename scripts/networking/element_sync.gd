@@ -271,6 +271,7 @@ func air_gust(origin: Vector3, forward: Vector3) -> void:
 	mat.albedo_color = Color(1, 1, 1, 0.55)
 	mesh.material = mat
 	p.mesh = mesh
+	p.position = origin + forward * 0.8 - Vector3(0, 0.3, 0)  # before it is added: that is when the particles start
 	add_child(p)
 	p.global_position = origin + forward * 0.8 - Vector3(0, 0.3, 0)
 	p.emitting = true

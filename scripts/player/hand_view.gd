@@ -1,0 +1,143 @@
+class_name HandView
+extends Node3D
+## S6-18: the player's own arm and what it holds, in front of the camera. While digging it swings in time with it
+## (BlockInteractor.swing), so that the last blow lands as the block breaks; each blow knocks chips, crumbs or sparks out of
+## the block. It also tells this player's PlayerController what it holds and whether it swings, for the others.
+##
+## All of it is small and close to the eye, which looks the same as larger and further away but never reaches into a wall.
+
+const SCALE := 0.34
+const PLACE := Vector3(0.5, -0.4, -0.76)
+## The elbow, out of sight below on the right: the arm always comes from there.
+const ELBOW := Vector3(0.72, -1.25, 0.1)
+## How the tool leans at rest, and how far a swing turns it from there each way (radians).
+const LEAN := Vector3(-0.32, 0.42, -0.1)
+const RAISE := 0.62
+const STRIKE := 0.72
+## One swing when nothing is being dug (seconds).
+const ONE_SWING := 0.3
+const CHIPS := 9
+
+var player: PlayerController
+var interactor: BlockInteractor
+var tool := HeldTool.new()
+var _arm := Node3D.new()
+var _word := "?"
+var _single := -1.0  # 0..1 through one swing, or -1
+var _turn := 0.0     # where the swing is: 1 raised, -1 landed, 0 at rest
+var _up := 0.0       # 0..1: how far a newly taken thing has come into view
+var _bob := 0.0
+
+
+func setup(p: PlayerController, p_interactor: BlockInteractor) -> void:
+	player = p
+	interactor = p_interactor
+	interactor.struck.connect(_on_struck)
+	interactor.tapped.connect(swing_once)
+
+
+func _ready() -> void:
+	scale = Vector3.ONE * SCALE
+	add_child(tool)
+	add_child(_arm)
+	_dress()
+	MultiplayerManager.people_changed.connect(_dress)
+
+
+## The sleeve and hand of the look this player chose.
+func _dress() -> void:
+	for c in _arm.get_children():
+		c.free()
+	var id := multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
+	var who: Dictionary = MultiplayerManager.people.get(id, {})
+	var look: Array[int] = PlayerLook.for_id(str(id))
+	if who.has("look"):
+		look.assign(who.look)
+	var c := PlayerLook.colors(look)
+	_arm.add_child(PersonFigure.forearm(c))
+	_plain(_arm)
+
+
+## No shadows from what only this player sees.
+func _plain(n: Node) -> void:
+	for c in n.get_children():
+		if c is GeometryInstance3D:
+			(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_plain(c)
+
+
+## One swing: something was placed, a plant picked, a gloomwisp driven off.
+func swing_once() -> void:
+	if _single < 0.0 or _single > 0.6:
+		_single = 0.35  # (from nearly raised: it answers at once)
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		swing_once()
+
+
+func _process(delta: float) -> void:
+	if player == null or interactor == null:
+		return
+	visible = not (player.sleeping or player.riding or player.gliding or player.dazed or player.held_still)
+	var item := interactor.selected_item()
+	var word := HeldTool.word(item, not interactor.inventory.enchantments(interactor.selected).is_empty() if interactor.inventory != null else false)
+	if word != _word:
+		_word = word
+		tool.show_word(word)
+		_plain(tool)
+		_up = 0.0
+		player.held = word if tool.item != "" else ""
+	_up = move_toward(_up, 1.0, delta * 5.0)
+	if _single >= 0.0:
+		_single += delta / ONE_SWING
+		if _single >= 1.0:
+			_single = -1.0
+	var at := interactor.swing if interactor.swing >= 0.0 else _single
+	player.digging = at >= 0.0 and visible
+	var want := HeldTool.swing(at) if at >= 0.0 else 0.0
+	_turn = lerpf(_turn, want, 1.0 - exp(-delta * (38.0 if at >= 0.0 else 12.0)))
+	pose(_turn, smoothstep(0.0, 1.0, _up), _walk_bob(delta))
+
+
+## Puts the arm where it belongs: `turn` as in HeldTool.swing, `up` 0..1 into view, `bob` for walking.
+func pose(turn: float, up: float, bob: Vector3) -> void:
+	var raised := maxf(turn, 0.0)
+	var landed := maxf(-turn, 0.0)
+	var hand := PLACE + Vector3(0, (up - 1.0) * 0.5, 0) + bob + Vector3(0.02, 0.02, -0.14) * raised + Vector3(-0.3, 0.06, -0.14) * landed
+	position = hand * SCALE
+	var lean := LEAN if HeldTool.has_shape(tool.item) else Vector3(0.0, 0.25, 0.0)
+	rotation = Vector3(lean.x + raised * RAISE - landed * STRIKE, lean.y, lean.z + landed * 0.18)
+	var up_arm := (hand - ELBOW).normalized()
+	var side := up_arm.cross(Vector3.BACK).normalized()
+	_arm.basis = Basis.from_euler(rotation).inverse() * Basis(side, up_arm, side.cross(up_arm))
+
+
+## The arm sways a little with each step (not in comfort view).
+func _walk_bob(delta: float) -> Vector3:
+	var speed := Vector2(player.velocity.x, player.velocity.z).length()
+	if player.comfort or not player.is_on_floor() or speed < 0.5:
+		_bob = move_toward(_bob, roundf(_bob / PI) * PI, delta * 6.0)
+	else:
+		_bob += delta * minf(speed, 8.0) * 1.5
+	return Vector3(sin(_bob) * 0.018, -absf(sin(_bob)) * 0.022, 0.0)
+
+
+## A blow landed on block `id` in `cell`: chips of wood, crumbs of earth, or sparks from stone, and a soft knock.
+func _on_struck(cell: Vector3i, id: int) -> void:
+	var eye := interactor.camera.global_position
+	var ahead := -interactor.camera.global_basis.z
+	var hit: Variant = AABB(Vector3(cell), Vector3.ONE).grow(0.02).intersects_segment(eye, eye + ahead * (BlockInteractor.REACH + 1.0))
+	var at: Vector3 = hit if hit is Vector3 else Vector3(cell) + Vector3.ONE * 0.5
+	var color: Color = BlockLibrary.COLORS.get(id, Color(0.6, 0.6, 0.6))
+	color.a = 1.0
+	var kind: String = interactor.digging.entry(id)[1] if interactor.digging != null else ""
+	var world := interactor.controller
+	var out := (Vector3.UP * 0.6 - ahead).normalized()  # back towards whoever struck
+	at -= ahead * 0.08
+	BlockEffects.burst(world, at, color.lightened(0.25), CHIPS, 2.6, 0.065, 0.05).direction = out
+	if kind == "pick" and interactor.digging.fits(id, interactor.selected_item()):
+		BlockEffects.burst(world, at, Color(1.0, 0.82, 0.4), 7, 4.0, 0.03, 0.03, true).direction = out
+	var like: int = {"pick": TerrainGenerator.STONE, "axe": BlockLibrary.PLANKS}.get(kind, TerrainGenerator.DIRT)
+	BlockEffects.sound(world, at, BlockSfx.stream("place", like), -13.0)

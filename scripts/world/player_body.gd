@@ -48,5 +48,7 @@ func _process(delta: float) -> void:
 	figure.arms_up = p.gliding
 	figure.sitting = p.seated or p.on_chair
 	figure.position.y = -MIDDLE - (0.35 if figure.sitting else 0.0)
+	figure.hold(p.held if not p.sleeping and not p.seated and not p.gliding else "")
+	figure.swinging = p.digging
 	figure.look_up(p.head.rotation.x if p.head != null and not p.sleeping else 0.0)
 	_tag.visible = not p.sleeping

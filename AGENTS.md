@@ -77,6 +77,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/networking/charm_sync.gd | S5-33: what the memory stones' keepsakes do while carried: quick saplings, a glow that keeps the mist off, easier trust |
 | scripts/systems/structures/repair_check.gd | S5-32: when a ruined building counts as repaired, in any style (the library, the watchtower's lookout): floor, walls, roof, lights |
 | scripts/systems/player/player_look.gd, scripts/ui/character_panel.gd | How a player looks (boy, girl or man, hair style, beard, outfit, and colours for skin, hair, eyes, top, trousers, boots; S5-40): saved per player, checked by the host, chosen in the main menu |
+| scripts/world/held_tool.gd, scripts/player/hand_view.gd | S6-18: tools as shapes, held by the figures others see and by the player's own arm in front of the camera; swings in time with digging (BlockInteractor.swing, struck) |
 | scripts/world/{person_figure,player_body}.gd | The person that NPCs and players share, built of PetShape's bevelled boxes (S5-40: boys and girls, hair styles, outfits, blinking); a player's body as others see it, with its name |
 | scripts/systems/music/{music_maker,music_player}.gd, tools/make_music.gd, data/music | S5-22: Haven's own piano pieces: written in code, rendered once by the tool, played at random with long quiet between |
 | scripts/ui/verses_panel.gd | S5-23: V: the verses you have remembered, and how many of all |
@@ -145,6 +146,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/ui/{host_screen,player_times}.gd | S5-20: the screen of a parent who hosts without playing (MultiplayerManager.keeping, World._setup_keeping), and the list of who is playing with its buttons |
 | scripts/networking/storage_sync.gd, scripts/ui/storage_screen.gd | S5-27: the players' chests: the host keeps what is in them (saved as `storage`); the screen, shared live |
 | scripts/systems/npcs/favors.gd, scripts/networking/village_sync.gd, data/favors.json | S6-9: villages: favors (from the seed and how many were done), news of mended places, thanks, and what the square gains; host decides and saves (`villages`) |
+| scripts/networking/give_sync.gd | S6-19: R hands what you hold to the player you look at: the host moves it between the inventories |
 | scripts/networking/seat_sync.gd | S6-8: sitting on chairs: the host keeps who sits where; everyone sees it |
 | scripts/networking/sign_sync.gd, scripts/ui/sign_panel.gd | S6-8: signs: the host keeps and checks the words (saved as `signs`); each peer draws those near; the window to write in |
 | scripts/systems/season/{christmas,festive_shapes}.gd, scripts/networking/christmas_sync.gd, scripts/ui/present_panel.gd, data/christmas.json | S6-10: the Christmas season (1 December to 5 January by the host's calendar): how its blocks look; the host putting it up and taking it down, trees, presents (saved as `christmas`), dressed villages; recipes with a `season` |

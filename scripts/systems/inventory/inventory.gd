@@ -216,6 +216,31 @@ func remove(item: String, amount: int) -> bool:
 	return true
 
 
+## S6-19: hands one of what is in slot `i` (`whole`: all of it) to `other`. Returns how many went; what does not fit stays.
+## A tool goes as it is, with its wear and its enchantments.
+func hand_to(other: Inventory, i: int, whole: bool) -> int:
+	var s := slot(i)
+	if s.is_empty() or other == null or other == self:
+		return 0
+	var n := int(s.count) if whole else 1
+	if registry.max_stack(s.item) == 1:
+		var free := other._slots.find({})
+		if free < 0:
+			return 0
+		other._slots[free] = s.duplicate(true)
+		_slots[i] = {}
+		other.changed.emit()
+		changed.emit()
+		return 1
+	n -= other.add(s.item, n)
+	if n > 0:
+		_slots[i]["count"] = int(s.count) - n
+		if int(_slots[i].count) <= 0:
+			_slots[i] = {}
+		changed.emit()
+	return n
+
+
 ## Moves slot `from` onto slot `to`: into an empty slot, onto a stack of the same item (as much as
 ## fits; the rest stays behind), or swapping with a different item. Returns false (and changes
 ## nothing) if either index is out of range, `from` is empty, or they are the same slot.
