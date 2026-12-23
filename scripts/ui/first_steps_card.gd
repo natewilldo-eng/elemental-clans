@@ -81,9 +81,13 @@ func _process(delta: float) -> void:
 		if _last.is_finite() and at.distance_to(_last) < 3.0:  # (not being put somewhere)
 			_walked += Vector2(at.x - _last.x, at.z - _last.z).length()
 		_last = at
+	visible = true
+	if _card.size.y > _card.get_combined_minimum_size().y:  # (the words know their height only once they are laid out)
+		_card.reset_size()
 	for p in get_tree().get_nodes_in_group(&"ui_panel"):
 		if p.is_open():
 			_opened[str(p.name)] = true
+			visible = false  # (it would show through the panel)
 	_pause -= delta
 	_since += delta
 	if _since >= CHECK_SECONDS and _pause <= 0.0:

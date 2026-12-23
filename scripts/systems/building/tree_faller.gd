@@ -170,7 +170,9 @@ static func _key(one: Dictionary) -> Vector4i:
 ## `seconds` pass: takes away up to BLOCKS_PER_STEP loose blocks of the trees whose time has come. Returns how many went.
 func advance(seconds: float) -> int:
 	var count := 0
-	for key: Vector4i in falling.keys():
+	var keys := falling.keys()
+	keys.reverse()  # the tree somebody just cut before those that have hung there since before
+	for key: Vector4i in keys:
 		var one: Dictionary = falling[key]
 		one.left = float(one.left) - seconds
 		if float(one.left) > 0.0 or count >= BLOCKS_PER_STEP:

@@ -20,8 +20,14 @@ var quiet := 0.0
 ## 0..1, from the setting.
 var volume := 0.5
 
+## S6-16: it is the Christmas season: every other piece is a carol, beginning with one.
+var christmas := false
+
+var _carol_next := true
+var _carols: Array[String] = []
 var _bag: Array[String] = []
 var _last := ""
+var _last_carol := ""
 var _level := 0.0
 var _stopping := false
 var _player := AudioStreamPlayer.new()
@@ -44,8 +50,25 @@ static func pieces() -> Array[String]:
 	return out
 
 
+## The carols (MusicMaker.CAROLS), heard only in the Christmas season.
+static func carols() -> Array[String]:
+	var out: Array[String] = []
+	for id: String in MusicMaker.CAROLS:
+		out.append(id)
+	return out
+
+
 ## The next piece: all of them once in a random order before any comes again, and never the same twice running.
 func pick() -> String:
+	if christmas:
+		_carol_next = not _carol_next
+		if not _carol_next:
+			if _carols.is_empty():
+				_carols = carols()
+				if _carols[-1] == _last_carol or (_last_carol == "" and _rng.randf() < 0.5):
+					_carols.reverse()  # (in turn, from either)
+			_last_carol = _carols.pop_back()
+			return _last_carol
 	if _bag.is_empty():
 		_bag = pieces()
 		for i in range(_bag.size() - 1, 0, -1):

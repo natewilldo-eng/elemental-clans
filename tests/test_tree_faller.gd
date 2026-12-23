@@ -185,6 +185,23 @@ func test_grown_trees_go_too_also_from_a_saved_world() -> void:
 	c.free()
 
 
+func test_the_tree_just_cut_goes_first() -> void:
+	var c := _controller()
+	var f := _faller(c)
+	var two := _wild("oak", 2)
+	for t in two:
+		_cut(c, t, int(t.base), int(t.base) + int(t.height))
+		f.look(100)
+	var before := _own_cells(c, two[0]).size()
+	var newer := _own_cells(c, two[1]).size()
+	for i in ceili((TreeFaller.BARE_SECONDS + 1.0) / 0.15):
+		f.advance(0.15)
+	assert_eq(_own_cells(c, two[0]).size(), before, "the older one waits")
+	assert_true(_own_cells(c, two[1]).size() < newer - 12, "the one just cut goes")
+	f.free()
+	c.free()
+
+
 func test_a_saved_world_is_looked_through_aside() -> void:
 	var c := _controller()
 	var t := _wild("oak", 1)[0]

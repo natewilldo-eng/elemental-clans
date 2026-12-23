@@ -765,6 +765,7 @@ func _setup_mist() -> void:
 	add_child(place_sounds)
 	music = MusicPlayer.new()
 	music.name = "Music"
+	music.christmas = christmas.on
 	add_child(music)
 	if edit_sync.is_host:
 		mist_watch = MistWatch.new()
@@ -1395,6 +1396,8 @@ func _on_christmas(on: bool) -> void:
 		snow.on = on
 	if weather != null:
 		weather.christmas = on
+	if music != null:
+		music.christmas = on
 
 
 ## S6-10. Host: /christmas on makes it Christmas now, /christmas auto goes by the calendar again.

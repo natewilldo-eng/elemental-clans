@@ -5,10 +5,10 @@ const FILE := "user://test_music.cfg"
 
 
 func test_every_piece_is_made_and_fits_its_notes() -> void:
-	for id in MusicPlayer.pieces():
+	for id in MusicPlayer.pieces() + MusicPlayer.carols():
 		var notes := MusicMaker.compose(id)
 		assert_eq(notes, MusicMaker.compose(id), id + ": the same tune every time")
-		assert_true(notes.size() > 150)
+		assert_true(notes.size() > 120, "%s: %d notes" % [id, notes.size()])
 		for n: Array in notes:
 			if n[1] < 28 or n[1] > 91 or n[2] <= 0.0 or n[3] <= 0.0 or n[3] > 0.7:
 				assert_true(false, "%s: odd note %s" % [id, n])
@@ -17,7 +17,7 @@ func test_every_piece_is_made_and_fits_its_notes() -> void:
 		assert_true(sound != null, id + " has been rendered (tools/make_music.gd)")
 		if sound != null:
 			assert_near(sound.get_length(), MusicMaker.seconds(id), 0.2, id + ": rendered from these notes")
-			assert_true(sound.get_length() > 60.0 and sound.get_length() < 240.0)
+			assert_true(sound.get_length() > 50.0 and sound.get_length() < 240.0, "%s: %.0f s" % [id, sound.get_length()])
 
 
 func test_the_notes_sound_together() -> void:
@@ -30,6 +30,31 @@ func test_the_notes_sound_together() -> void:
 			for i in bars.size():
 				var chord: Array = MusicMaker._chord(p, p[half][i]).map(func(n: int) -> int: return n % 12)
 				assert_true(int(bars[i][0][1]) % 12 in chord, "%s %s bar %d" % [id, half, i + 1])
+
+
+func test_the_carols_are_whole_and_only_for_christmas() -> void:
+	for id in MusicPlayer.carols():
+		var p: Dictionary = MusicMaker.CAROLS[id]
+		assert_eq(p.bars.size(), p.chords.size(), id)
+		for i in p.bars.size():
+			var beats := 0.0
+			for n: Array in p.bars[i]:
+				beats += float(n[1])
+			assert_near(beats, float(p.bar), 0.001, "%s bar %d is full" % [id, i + 1])
+			var first: Array = MusicMaker._chord(p, p.chords[i][0]).map(func(n: int) -> int: return n % 12)
+			assert_true(MusicMaker._scale(p, int(p.bars[i][0][0])) % 12 in first, "%s bar %d: its first note belongs to its chord" % [id, i + 1])
+	var m := MusicPlayer.new()
+	for i in 20:
+		assert_false(m.pick() in MusicPlayer.carols(), "not in the rest of the year")
+	m.christmas = true
+	var got: Array = range(8).map(func(_i: int) -> String: return m.pick())
+	for i in 8:
+		assert_eq(got[i] in MusicPlayer.carols(), i % 2 == 0, "every other piece")
+	assert_true(got[0] != got[2] and got[2] != got[4], "in turn")
+	m.christmas = false
+	assert_false(m.pick() in MusicPlayer.carols())
+	m._player.free()
+	m.free()
 
 
 func test_all_pieces_come_before_any_comes_again() -> void:

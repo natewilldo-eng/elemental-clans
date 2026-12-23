@@ -17,12 +17,35 @@ static var PIECES: Dictionary = {
 	"lamplight": {"home": 58, "minor": false, "beat": 0.92, "bar": 4, "figure": "rocking", "a": [10, 15, 11, 14, 12, 15, 11, 14], "b": [13, 14, 12, 15, 13, 12, 11, 14], "seed": 53},
 	"old_garden": {"home": 55, "minor": true, "beat": 0.74, "bar": 4, "figure": "broken", "a": [0, 6, 5, 4, 0, 3, 14, 0], "b": [2, 6, 3, 0, 5, 3, 14, 14], "seed": 67},
 }
+## S6-16: carols for the Christmas season, old enough to belong to everybody (ASSETS.md). `bars`: the tune, each note [the
+## step above home (7: the octave), beats long]; `chords`: under each bar, one or more evenly spread (as above).
+static var CAROLS: Dictionary = {
+	"silent_night": {"home": 58, "minor": false, "beat": 0.74, "bar": 3, "seed": 71,
+		"bars": [[[4, 1.5], [5, 0.5], [4, 1]], [[2, 3]], [[4, 1.5], [5, 0.5], [4, 1]], [[2, 3]],
+			[[8, 2], [8, 1]], [[6, 3]], [[7, 2], [7, 1]], [[4, 3]],
+			[[5, 2], [5, 1]], [[7, 1.5], [6, 0.5], [5, 1]], [[4, 1.5], [5, 0.5], [4, 1]], [[2, 3]],
+			[[5, 2], [5, 1]], [[7, 1.5], [6, 0.5], [5, 1]], [[4, 1.5], [5, 0.5], [4, 1]], [[2, 3]],
+			[[8, 2], [8, 1]], [[10, 1.5], [8, 0.5], [6, 1]], [[7, 3]], [[9, 3]],
+			[[7, 1], [4, 1], [2, 1]], [[4, 1.5], [3, 0.5], [1, 1]], [[0, 3]], [[0, 3]]],
+		"chords": [[0], [0], [0], [0], [14], [14], [0], [0], [3], [3], [0], [0], [3], [3], [0], [0], [14], [14], [0], [0], [0], [14], [0], [0]]},
+	"joy_to_the_world": {"home": 62, "minor": false, "beat": 0.66, "bar": 2, "seed": 73,
+		"bars": [[[7, 1], [6, 0.75], [5, 0.25]], [[4, 1.5], [3, 0.5]], [[2, 1], [1, 1]], [[0, 1.5], [4, 0.5]],
+			[[5, 1.5], [5, 0.5]], [[6, 1.5], [6, 0.5]], [[7, 1.5], [7, 0.5]],
+			[[7, 0.5], [6, 0.5], [5, 0.5], [4, 0.5]], [[4, 0.75], [3, 0.25], [2, 0.5], [7, 0.5]],
+			[[7, 0.5], [6, 0.5], [5, 0.5], [4, 0.5]], [[4, 0.75], [3, 0.25], [2, 0.5], [2, 0.5]],
+			[[2, 0.5], [2, 0.5], [2, 0.5], [2, 0.25], [3, 0.25]], [[4, 1.5], [3, 0.25], [2, 0.25]],
+			[[1, 0.5], [1, 0.5], [1, 0.5], [1, 0.25], [2, 0.25]], [[3, 1.5], [2, 0.25], [1, 0.25]],
+			[[0, 0.5], [7, 1], [5, 0.5]], [[4, 0.75], [3, 0.25], [2, 0.5], [3, 0.5]], [[2, 1], [1, 1]], [[0, 2]]],
+		"chords": [[0], [0], [0, 4], [0], [3], [4], [0], [0], [0], [0], [0], [0], [0], [4], [14], [0, 3], [0], [0, 14], [0]]},
+}
 static var MAJOR: Array[int] = [0, 2, 4, 5, 7, 9, 11]
 static var MINOR: Array[int] = [0, 2, 3, 5, 7, 8, 10]
 
 
 ## The notes of piece `id`: [[start (s), MIDI number, length (s), loudness 0..1], ...]. A-A'-B-A and a last chord.
 static func compose(id: String) -> Array:
+	if CAROLS.has(id):
+		return _carol(id)
 	var p: Dictionary = PIECES[id]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(p.seed) * 7919
@@ -46,6 +69,43 @@ static func compose(id: String) -> Array:
 			t += bar_s * slow
 	for k in 4:  # the last chord, spread
 		notes.append([t + k * 0.13, int(p.home) - 12 + [0, 7, 12, 15 if p.minor else 16][k], 5.0, 0.4])
+	notes.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0] or (x[0] == y[0] and x[1] < y[1]))
+	return notes
+
+
+## The notes of carol `id`, as compose() gives them: the tune twice, the second time with a soft voice under it.
+static func _carol(id: String) -> Array:
+	var p: Dictionary = CAROLS[id]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(p.seed) * 7919
+	var notes: Array = []
+	var t := 0.6
+	for time in 2:
+		for i in (p.bars as Array).size():
+			var left: int = (p.bars as Array).size() - i
+			var beat := float(p.beat) * (1.0 + (0.08 * maxi(0, 5 - left) if time == 1 else 0.0))  # it slows at the end
+			var chords: Array = p.chords[i]
+			var part := float(p.bar) / chords.size()
+			for k in chords.size():
+				var ch := _chord(p, chords[k])
+				var at := t + k * part * beat
+				notes.append([at, ch[0] - 12 if ch[0] > 45 else ch[0], part * beat * 1.1, 0.34])
+				for half in range(1, roundi(part * 2.0)):  # the chord, broken in halves of a beat
+					notes.append([at + half * 0.5 * beat, ch[[1, 2, 1, 2, 1][half - 1]], beat * 1.2, 0.2 + rng.randf_range(-0.03, 0.03)])
+			var on := t
+			for n: Array in p.bars[i]:
+				var long := float(n[1]) * beat
+				var soft := rng.randf_range(0.0, 0.015)
+				notes.append([on + soft, _scale(p, int(n[0])), long * 1.1, 0.52 + rng.randf_range(-0.04, 0.05)])
+				if time == 1 and float(n[1]) >= 1.0:  # the nearest note of the chord a third or more under it
+					var under := int(n[0]) - 2
+					while posmod(under - int(chords[mini(chords.size() - 1, int((on - t) / beat / part + 0.01))]) % 10, 7) not in [0, 2, 4]:
+						under -= 1
+					notes.append([on + 0.03, _scale(p, under), long, 0.27])
+				on += long
+			t += float(p.bar) * beat
+	for k in 4:
+		notes.append([t + k * 0.13, int(p.home) - 12 + [0, 7, 12, 16][k], 5.0, 0.36])
 	notes.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0] or (x[0] == y[0] and x[1] < y[1]))
 	return notes
 
@@ -170,7 +230,7 @@ static func make(id: String) -> AudioStreamWAV:
 		var loud := float(note[3])
 		for i in mini(mini(tone.size(), held + fade), n - from):
 			dry[from + i] += tone[i] * loud * (1.0 if i < held else 1.0 - float(i - held) / fade)
-	return _finish(dry, int(PIECES[id].seed))
+	return _finish(dry, int((CAROLS if CAROLS.has(id) else PIECES)[id].seed))
 
 
 ## One struck key: a few partials, the high ones gone first, and the soft thump of a felted hammer.

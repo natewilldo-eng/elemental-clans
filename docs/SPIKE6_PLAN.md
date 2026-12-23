@@ -19,6 +19,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-13 | Packs to wear, for more room (asked for 2026-12-23) | Built |
 | S6-14 | A gentler first hour: one menu, and first steps (asked for 2026-12-23) | Built |
 | S6-15 | Trees do not hang in the air once their trunk is cut (asked for 2026-12-23) | Built |
+| S6-16 | Two carols in the Christmas season (asked for 2026-12-23) | Built |
 | S6-7 | A second performance review | Planned, after the depth work (S6-5 and what follows it) |
 
 Later: an overgrown maze and more puzzles (the rest of S5-17), and the lists at the end of docs/SPIKE4_PLAN.md and docs/SPIKE5_PLAN.md.
