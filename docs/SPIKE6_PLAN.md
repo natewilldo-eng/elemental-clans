@@ -12,6 +12,8 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-5 | Caring for pets, and closer pets | Built |
 | S6-6 | More characters: a man, beards, a hoodie, a fluffy coat, two prizes to wear | Built |
 | S6-8 | Furniture, signs, pet beds and a pet house | Built |
+| S6-9 | Villages that take notice; gates that swing the right way | Built |
+| S6-10 | A Christmas update: snow, trees to decorate, decorations (asked for 2026-12-23; next) | Planned |
 | S6-7 | A second performance review | Planned, after the depth work (S6-5 and what follows it) |
 
 Later: an overgrown maze and more puzzles (the rest of S5-17), and the lists at the end of docs/SPIKE4_PLAN.md and docs/SPIKE5_PLAN.md.
@@ -107,6 +109,20 @@ what players mend; furniture, signs and a use for skystone; fairer starting leve
   come back when their person goes further than 22 blocks, or calls them (Follow); called, they stay until the next time home.
 
 Save version 24, protocol 52, blocks 139 to 164.
+
+### S6-9: Villages that take notice (2026-12-23)
+
+- **News:** village people speak of what players have mended (library, bridge, watchtower, lighthouse, city square) within 900 blocks.
+  The AI is told as well (`recent_builds`), never a player's name.
+- **Favors:** one villager at a time hopes for something small and has a "!" over their head. E: they ask; R: hand it over, and they give
+  something back. All or nothing. The next favor comes 0.4 days later, from somebody else. Nothing runs out, nothing must be done.
+- **The square** grows prettier at 1, 3, 6 and 10 points (favors, and up to two pieces of news): a sign of thanks with the helpers'
+  names, flowers, a stall, skystone lamps. Only where no player has built, once each; a sign players rewrite is left alone.
+- Booklet: `favors` (20 experience each) and two secret badges.
+- **Gates** (asked for the same day): an open gate hangs on the end beside a solid block (or else a fence; a pair opens from the middle)
+  and swings away from whoever opens it, unless that side is blocked. Blocks 165 to 172; gates left open in older worlds still shut.
+
+Save version 25, protocol 53. Data: `data/favors.json`.
 
 ### S6-7: A second performance review (planned, 2026-12-23)
 

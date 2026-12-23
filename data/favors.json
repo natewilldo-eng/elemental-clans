@@ -1,0 +1,75 @@
+{
+  "format_version": 1,
+  "comment": "S6-9: what village people ask for (Favors, VillageSync). favors: by where somebody works (Villages.work_of): the item and how many (and how people say that), how they ask and how they give thanks ({name}: the helper, {village}, {items}). gifts: what they give back, one picked from the seed. news: what they say of places players have mended, by kind (Booklet.kind_of). Player names only go into these lines, never to the AI.",
+  "favors": {
+    "garden": [
+      {"item": "berries", "count": 6, "words": "six handfuls of berries", "ask": "The birds had my berries before I did. If you come by {items}, I would be glad of them.", "thanks": "Look at those! Half for the pot, half for whoever knocks. Thank you, {name}."},
+      {"item": "clover", "count": 4, "words": "four sprigs of clover", "ask": "I want clover between the rows; the soil likes it. Could you find me {items}?", "thanks": "Just right. The whole garden will feel this by spring. Thank you, {name}."},
+      {"item": "fern", "count": 4, "words": "four ferns", "ask": "There is a shady corner here where nothing wants to grow. Ferns might. Would you bring me {items}?", "thanks": "They look at home already. Thank you, {name}."},
+      {"item": "wood_shovel", "count": 1, "words": "a new wooden shovel", "ask": "My shovel has gone where all old shovels go. I would be so pleased with {items}.", "thanks": "Oh, that has a good weight to it. Thank you, {name}. The beans thank you as well."}
+    ],
+    "hives": [
+      {"item": "wildflower", "count": 5, "words": "five wildflowers", "ask": "The bees fly a long way for flowers. If I had {items} to plant, they could stay nearer home.", "thanks": "Listen, they have found them already. Thank you, {name}!"},
+      {"item": "clover", "count": 5, "words": "five sprigs of clover", "ask": "Clover honey is the best there is, and I am out of clover. Could you bring {items}?", "thanks": "I told the bees your name this minute, {name}. They were very interested."},
+      {"item": "planks", "count": 8, "words": "eight planks", "ask": "We have more bees than hives. With {items} I could build them another.", "thanks": "A new house for ten thousand. Not many can say they helped with that, {name}."}
+    ],
+    "yard": [
+      {"item": "log", "count": 6, "words": "six good logs", "ask": "Somebody's roof wants a new beam, and my yard is empty. Could you spare {items}?", "thanks": "Straight grain, too. That roof will outlast the lot of us. Thank you, {name}."},
+      {"item": "stick", "count": 10, "words": "ten sticks", "ask": "I am making something small for the children, and I need {items}. Do not tell them.", "thanks": "Perfect! Not a word to the children, {name}."},
+      {"item": "stone_axe", "count": 1, "words": "a stone axe", "ask": "My good axe has cracked right through. I could do with {items}, if you can make one.", "thanks": "Now that is an axe. Thank you, {name}. I will plant two trees for every one."}
+    ],
+    "racks": [
+      {"item": "reeds", "count": 6, "words": "six bundles of reeds", "ask": "I weave baskets when the sea is rough, and I have run out of reeds. Would you bring me {items}?", "thanks": "Those will hold a fine catch. Thank you, {name}."},
+      {"item": "stick", "count": 8, "words": "eight sticks", "ask": "The wind took half my drying rack. With {items} I could put it right.", "thanks": "Up it goes again. Thank you, {name}. Mind your head."},
+      {"item": "lantern", "count": 1, "words": "a lantern", "ask": "Somebody ought to stand on the shore with a light when the fog comes. I have the somebody. I need {items}.", "thanks": "Then nobody will miss the way home tonight. Thank you, {name}."}
+    ],
+    "stones": [
+      {"item": "stone", "count": 10, "words": "ten stones", "ask": "There is a gap in the old wall, and the wind has found it. Could you bring me {items}?", "thanks": "Every one of those will fit somewhere. Thank you, {name}."},
+      {"item": "stone_pickaxe", "count": 1, "words": "a stone pickaxe", "ask": "I have worn my pickaxe down to a spoon. I would be grateful for {items}.", "thanks": "Ha! The rocks will be sorry to see this. Thank you, {name}."},
+      {"item": "moss", "count": 4, "words": "four patches of moss", "ask": "New stone looks lonely beside old stone. I think {items} would help them get along.", "thanks": "There. You can hardly tell which came first. Thank you, {name}."}
+    ],
+    "square": [
+      {"item": "charcoal", "count": 4, "words": "four lumps of charcoal", "ask": "The oven has gone cold, and there is bread to bake. Could you find me {items}?", "thanks": "Warm by supper! Thank you, {name}. Come back when you smell it."},
+      {"item": "torch", "count": 6, "words": "six torches", "ask": "The path to the well is dark in the evening, and the little ones run. With {items} I could see to it.", "thanks": "Now it is only the space between lamps. Thank you, {name}."},
+      {"item": "tall_grass", "count": 8, "words": "eight armfuls of tall grass", "ask": "I want to stuff a mattress for a guest who is coming a long way. Would you bring me {items}?", "thanks": "Soft as anything. They will sleep well, and that is your doing, {name}."}
+    ]
+  },
+  "gifts": [
+    {"item": "pet_biscuit", "count": 4}, {"item": "sunrise_lantern", "count": 1}, {"item": "armchair", "count": 1}, {"item": "violet_rug", "count": 2},
+    {"item": "berry_bush", "count": 2}, {"item": "bookshelf", "count": 1}, {"item": "skystone_lamp", "count": 1}, {"item": "daisy_crown", "count": 1},
+    {"item": "green_rug", "count": 2}, {"item": "pet_scarf", "count": 1}, {"item": "catnip", "count": 3}, {"item": "leaf_hat", "count": 1}
+  ],
+  "point": [
+    "If you have a moment, look in on {who}, our {role}. They were hoping for a hand with something.",
+    "{who} was asking after somebody kind this morning. You will know them by their trade: they are our {role}."
+  ],
+  "waiting": ["No hurry about it, but I am still hoping for {items}."],
+  "friend": [
+    "{name}! I was just telling somebody about you. It is good to see you in {village}.",
+    "There you are again, {name}. We still talk about your kindness.",
+    "Ah, {name}! {village} is a little brighter for your help, and I do mean the lamps as well."
+  ],
+  "news": {
+    "library": {"place": "the old library", "told": "travelers mended the old library, and it is full of books again", "lines": [
+      "Did you hear? The old library is whole again. I should like to read there on a wet day.",
+      "Somebody mended the old library! My grandmother learned her letters in that room."]},
+    "bridge_ruin": {"place": "the old bridge", "told": "travelers rebuilt the old bridge", "lines": [
+      "They say the old bridge stands again. My feet have been itching ever since.",
+      "The bridge is mended! We used to have cousins on the other side. I suppose we do again."]},
+    "watchtower": {"place": "the old watchtower", "told": "travelers mended the old watchtower, and it is manned again", "lines": [
+      "There is a watch in the old tower again. I slept better for hearing it.",
+      "Someone mended the watchtower. It is good to think of a person up there, looking out for people they have never met."]},
+    "lighthouse": {"place": "the lighthouse", "told": "travelers lit a dark lighthouse again", "lines": [
+      "The lighthouse is lit again! On a clear night you can almost feel it go past.",
+      "A light is burning on the coast again. Somebody climbed all those stairs for people they will never meet."]},
+    "ruinwood/heart": {"place": "the old city square", "told": "travelers mended a square in one of the old cities of Ruinwood", "lines": [
+      "They have mended a square in the old city. Columns standing, lamps lit. I never thought I would hear it.",
+      "Folk are sweeping the streets of the old city again. It only wanted somebody to begin."]}
+  },
+  "stages": [
+    {"at": 1, "what": "sign"},
+    {"at": 3, "what": "flowers"},
+    {"at": 6, "what": "stall"},
+    {"at": 10, "what": "lamps"}
+  ]
+}

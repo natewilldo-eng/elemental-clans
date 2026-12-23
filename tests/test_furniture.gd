@@ -147,4 +147,4 @@ func test_signs_are_kind_short_shared_and_saved() -> void:
 
 func test_older_worlds_open_without_signs() -> void:
 	var r := WorldSave.migrate({"format_version": 23})
-	assert_eq([r.envelope.format_version, r.envelope.signs], [WorldSave.FORMAT_VERSION, []])
+	assert_eq([r.envelope.format_version, r.envelope.signs, r.envelope.villages], [WorldSave.FORMAT_VERSION, [], {}])

@@ -176,4 +176,6 @@ func test_the_people_of_the_world_look_like_their_names() -> void:
 		assert_true(b.outfit != "dress")
 		beards += int(b.beard)
 	assert_true(beards in range(8, 35), str(beards))
+	for k in 20:
+		assert_eq(VillagePeople.with_figure({}, "Rowan", 1, c, k).figure, "boy", "Rowan is a man")
 	assert_eq(VillagePeople.with_figure({}, "Rowan", 1, c, 4), VillagePeople.with_figure({}, "Rowan", 1, c, 4), "the same on every PC")

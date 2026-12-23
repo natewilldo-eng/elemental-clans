@@ -267,6 +267,8 @@ func host_toggle(player_id: int, cell: Vector3i, eye: Variant) -> Dictionary:
 	var flip := BlockLibrary.toggled(block_at(cell))
 	if flip < 0:
 		return {"ok": false, "error": "not_a_door"}
+	if BlockLibrary.run_start(flip) == BlockLibrary.GATE_SWUNG:
+		flip = gate_swing(cell, eye)
 	var partner: Variant = partner_of(cell)
 	var result := edit_log.request_edit(player_id, cell, flip, eye)
 	if not result.ok:
@@ -277,6 +279,31 @@ func host_toggle(player_id: int, cell: Vector3i, eye: Variant) -> Dictionary:
 		if other.ok:
 			apply_delta(other.delta)
 	return result
+
+
+## S6-9. How the shut gate at `cell` opens for somebody whose eye is at `eye` (or null): the open block. It hangs on
+## the end beside something that stays put (best a solid block, or else a fence; never another gate, so a pair opens from the
+## middle), and swings away from them, unless something is in its way on that side only.
+func gate_swing(cell: Vector3i, eye: Variant) -> int:
+	var axis := BlockLibrary.way_of(block_at(cell))
+	var along := Vector3i(1, 0, 0) if axis == 0 else Vector3i(0, 0, 1)
+	var over := Vector3i(0, 0, 1) if axis == 0 else Vector3i(1, 0, 0)
+	var high := _holds_gate(cell + along) > _holds_gate(cell - along)
+	var up := true
+	if eye is Vector3:
+		up = ((eye as Vector3) - Vector3(cell) - Vector3(0.5, 0.5, 0.5)).dot(Vector3(over)) <= 0.0
+	var away := over if up else -over
+	if not BlockLibrary.walk_through(block_at(cell + away)) and BlockLibrary.walk_through(block_at(cell - away)):
+		up = not up
+	return BlockLibrary.GATE_SWUNG + axis * 4 + (2 if high else 0) + (1 if up else 0)
+
+
+## How well a gate hangs on what is at `cell`.
+func _holds_gate(cell: Vector3i) -> int:
+	var id := block_at(cell)
+	if is_solid(id):
+		return 2
+	return 1 if BlockLibrary.run_start(id) == BlockLibrary.FENCE else 0
 
 
 ## HOST. S5-6: `player_id` picks the berries at `cell`: they go in their pack and the bush stays, to

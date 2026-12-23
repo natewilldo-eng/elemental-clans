@@ -53,7 +53,9 @@ func test_runs_break_back_into_one_item_and_open_and_shut() -> void:
 		assert_eq(BlockLibrary.toggled(BlockLibrary.toggled(BlockLibrary.DOOR + i)), BlockLibrary.DOOR + i)
 		assert_true(BlockLibrary.is_open(BlockLibrary.toggled(BlockLibrary.DOOR + i)))
 	assert_eq(BlockLibrary.item_block(BlockLibrary.GATE_OPEN + 1), BlockLibrary.GATE)
-	assert_eq(BlockLibrary.toggled(BlockLibrary.GATE + 1), BlockLibrary.GATE_OPEN + 1)
+	assert_eq(BlockLibrary.toggled(BlockLibrary.GATE_OPEN + 1), BlockLibrary.GATE + 1, "one left open in an older world shuts")
+	for i in 8:
+		assert_eq([BlockLibrary.toggled(BlockLibrary.GATE_SWUNG + i), BlockLibrary.item_block(BlockLibrary.GATE_SWUNG + i)], [BlockLibrary.GATE + (0 if i < 4 else 1), BlockLibrary.GATE])
 	assert_eq(BlockLibrary.toggled(BlockLibrary.PLANKS), -1, "planks do not open")
 	assert_eq(BlockLibrary.item_block(BlockLibrary.PLANKS), BlockLibrary.PLANKS)
 
@@ -155,7 +157,8 @@ func test_doors_and_gates_open_and_shut_both_halves() -> void:
 	var gate := cell + Vector3i(3, 0, 0)
 	assert_true(c.host_edit(1, gate, BlockLibrary.GATE, _eye(gate, north), c.inventory).ok)
 	assert_true(c.host_toggle(1, gate, null).ok)
-	assert_eq(c.block_at(gate), BlockLibrary.GATE_OPEN)
+	assert_true(BlockLibrary.is_gate(c.block_at(gate)) and BlockLibrary.is_open(c.block_at(gate)))
+	var opened := c.block_at(gate)
 	assert_eq(c.host_toggle(1, gate + Vector3i(0, 5, 0), null).error, "not_a_door")
 	assert_eq(c.host_toggle(1, gate, Vector3(gate) + Vector3(40, 0, 0)).error, "out_of_reach")
 	# A client only asks.
@@ -163,7 +166,41 @@ func test_doors_and_gates_open_and_shut_both_halves() -> void:
 	c.send_toggle = func(at: Vector3i) -> void: sent.append(at)
 	assert_true(c.request_toggle(gate).get("pending", false))
 	assert_eq(sent, [gate])
-	assert_eq(c.block_at(gate), BlockLibrary.GATE_OPEN, "unchanged until the host answers")
+	assert_eq(c.block_at(gate), opened, "unchanged until the host answers")
+	c.free()
+
+
+func test_gates_swing_away_from_you_on_the_end_that_holds_them() -> void:
+	var c := _controller({})
+	var cell := Vector3i(40, TerrainGenerator.height_at(SEED, 40, 40) + 12, 40)  # in the air: nothing near
+	for axis in 2:
+		var along := Vector3i(1, 0, 0) if axis == 0 else Vector3i(0, 0, 1)
+		var over := Vector3i(0, 0, 1) if axis == 0 else Vector3i(1, 0, 0)
+		for side: int in [-1, 1]:
+			for from: int in [-1, 1]:
+				var eye := Vector3(cell) + Vector3(0.5, 1.2, 0.5) + Vector3(over) * from * 2.0
+				for d in BlockLibrary.DIRS:
+					c.world_edit(cell + d, TerrainGenerator.AIR)
+				c.world_edit(cell, BlockLibrary.GATE + axis)
+				c.world_edit(cell + along * side, BlockLibrary.STONE_BRICKS)
+				c.world_edit(cell - along * side, BlockLibrary.FENCE + axis)
+				assert_true(c.host_toggle(1, cell, eye).ok)
+				var way := BlockLibrary.way_of(c.block_at(cell))
+				assert_eq(BlockLibrary.gate_swing_dir(way), over * -from, "away from whoever opens it")
+				for box in BlockLibrary.swung_gate(way):
+					assert_true((box.get_center() - Vector3(0.5, 0.5, 0.5)).dot(Vector3(along)) * side > 0.4, "it hangs on the wall, not the fence")
+				for box in BlockLibrary.boxes(c.block_at(cell)):
+					assert_true(AABB(Vector3.ZERO, Vector3.ONE).grow(0.001).encloses(box) and box.has_volume())
+				assert_true(c.host_toggle(1, cell, eye).ok)
+				assert_eq(c.block_at(cell), BlockLibrary.GATE + axis, "shut again")
+				# A pair of gates opens from the middle, and one that cannot swing away comes towards you.
+				c.world_edit(cell + along * side, BlockLibrary.GATE + axis)
+				c.world_edit(cell - over * from, BlockLibrary.STONE_BRICKS)
+				assert_true(c.host_toggle(1, cell, eye).ok)
+				way = BlockLibrary.way_of(c.block_at(cell))
+				assert_eq(BlockLibrary.gate_swing_dir(way), over * from)
+				assert_true((BlockLibrary.swung_gate(way)[0].get_center() - Vector3(0.5, 0.5, 0.5)).dot(Vector3(along)) * side < -0.4, "on the fence, not the other gate")
+				c.world_edit(cell - over * from, TerrainGenerator.AIR)
 	c.free()
 
 

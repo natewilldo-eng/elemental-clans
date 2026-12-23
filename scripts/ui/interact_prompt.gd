@@ -33,6 +33,10 @@ var _pet: PetSync
 var care: PetCareSync
 ## S6-8: chairs to sit on (null: none).
 var chairs: SeatSync
+## S6-9: the favors of village people (null: none).
+var villages: VillageSync
+## The pack of the player here (null: unknown).
+var pack: Inventory
 var _npc: NpcSync
 var _memory: MemorySync
 ## Callable() -> String: the item in the selected hotbar slot (a treat is given to the cat). Optional.
@@ -155,6 +159,12 @@ func _process(delta: float) -> void:
 		var p: PetSync.Pet = _pet.pet(_target.key) if _target.type == "cat" else null
 		_prompt.text = care_text(p, _holding()) if p != null and care != null and care.action_for(p, _holding()) != "" else cat_prompt_text(p.state, p.sitting, p.pet_name, p.owner_name, _holding(), p.species.treats, p.wild, p.species.taming_method) if p != null \
 			else prompt_text(_target, _sync.opened.has(_target.key) or _sync.revealed.has(_target.key))
+		if _target.type == "npc" and villages != null:
+			var f := villages.favor_at(_target.key)
+			if not f.is_empty():
+				var have := pack.count(f.item) if pack != null else 0
+				_prompt.text += "\n" + (Strings.t("ui.interact.favor_give", {"items": villages.items_text(f)}) if have >= f.count \
+					else Strings.t("ui.interact.favor", {"items": villages.items_text(f), "have": have}))
 		if p != null and care != null and not p.wild:
 			_prompt.text += "   " + Strings.t("ui.interact.pet_stroke")
 
@@ -314,6 +324,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.physical_keycode == KEY_R and _target.get("type") == "cat" and care != null and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		care.request(str(_target.key), "stroke")  # S6-5
+		get_viewport().set_input_as_handled()
+	elif event.physical_keycode == KEY_R and _target.get("type") == "npc" and villages != null and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		villages.request_give(str(_target.key))  # S6-9
 		get_viewport().set_input_as_handled()
 	elif event.physical_keycode == KEY_E and not _target.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		interact(_target)

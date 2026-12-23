@@ -5,7 +5,7 @@
   "titles": [1, 3, 6, 10, 15, 20, 30, 40],
   "xp": {
     "places": 15, "kinds": 15, "friends": 30, "verses": 25, "chests": 15, "mended": 50, "mends": 0,
-    "puzzles": 40, "folk": 30, "trails": 60, "made": 4, "wisps": 4, "enchanted": 5, "dug": 0.1, "placed": 0.1
+    "puzzles": 40, "folk": 30, "trails": 60, "favors": 20, "made": 4, "wisps": 4, "enchanted": 5, "dug": 0.1, "placed": 0.1
   },
   "badge_xp": 25,
   "aliases": {"bridge_ruin_long": "bridge_ruin"},
@@ -43,6 +43,8 @@
     {"id": "spellwright", "fact": "enchanted", "at": 1},
     {"id": "grand_spellwright", "fact": "enchanted", "at": 10},
     {"id": "trail_follower", "fact": "trails", "at": 1, "secret": true},
-    {"id": "trail_master", "fact": "trails", "at": 5, "secret": true}
+    {"id": "trail_master", "fact": "trails", "at": 5, "secret": true},
+    {"id": "good_neighbor", "fact": "favors", "at": 1, "secret": true},
+    {"id": "village_friend", "fact": "favors", "at": 10, "secret": true}
   ]
 }

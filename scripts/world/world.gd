@@ -52,6 +52,7 @@ var jeeps: JeepFleet
 ## NPCs who live at structures, and talking to them.
 var npc_sync: NpcSync
 var homecoming: Homecoming
+var villages: VillageSync
 ## S5-33: what the memory stones' keepsakes do.
 ## S5-35: going to another player, or bringing them here.
 var travel: TravelSync
@@ -189,6 +190,12 @@ func _ready() -> void:
 	homecoming = Homecoming.new()
 	homecoming.name = "Homecoming"
 	add_child(homecoming)
+	villages = VillageSync.new()
+	villages.name = "VillageSync"  # same path on every peer: its RPCs depend on it
+	villages.player_for = edit_sync.player_for
+	villages.allow = storage.allow
+	villages.signs = signs
+	add_child(villages)
 	charms = CharmSync.new()
 	charms.name = "CharmSync"
 	add_child(charms)
@@ -448,6 +455,7 @@ func _start(p_seed: int) -> void:
 		far.structures = structures
 		far.puzzles = puzzles
 		far.npcs = npc_sync
+		far.villages = villages
 		far.hour = func() -> float: return day_night.clock.hour
 		far.bodies = _player_bodies
 		add_child(far)
@@ -457,6 +465,11 @@ func _start(p_seed: int) -> void:
 	_setup_mist()
 	sleep.setup(building, day_night, 1 if edit_sync.is_host else 0)
 	npc_sync.setup(world_seed, day_night, make_dialogue() if edit_sync.is_host else null, 1 if edit_sync.is_host else 0)
+	villages.now = func() -> float: return day_night.clock.day + day_night.clock.hour / 24.0
+	villages.places = homecoming.places
+	villages.id_for = booklet._id_of
+	villages.name_for = pet_sync._player_name
+	villages.setup(world_seed, building, npc_sync, 1 if edit_sync.is_host else 0, save.envelope.get("villages") if not save.is_empty() else null)
 	charms.bodies = _player_bodies
 	charms.night = func() -> float: return maxf(block_lights.data.strength_at(day_night.clock.hour), day_night.underground) if block_lights != null else 0.0
 	charms.setup(building, dark_mist, 1 if edit_sync.is_host else 0)
@@ -475,6 +488,7 @@ func _start(p_seed: int) -> void:
 		craft_sync.crafted.connect(func(peer: int, outputs: Dictionary) -> void:
 			for item: String in outputs:
 				booklet.note(peer, "made", item))
+		villages.helped.connect(func(peer: int, id: String, _gift: Dictionary) -> void: booklet.note(peer, "favors", id))
 		shadows.driven_off.connect(func(peer: int) -> void: booklet.count(peer, "wisps"))
 	# S4-0: F3 frame counter and /fps (host and guest).
 	var frames := FrameCounter.new()
@@ -556,6 +570,7 @@ func _start(p_seed: int) -> void:
 		saver.trails = trails.to_save
 		saver.storage = storage.to_save
 		saver.signs = signs.to_save
+		saver.villages = villages.to_save
 		saver.booklets = booklet.to_save
 		saver.saplings = grower.to_save
 		add_child(saver)
@@ -927,6 +942,9 @@ func _setup_local_player() -> void:
 	prompt.held_item = interactor.selected_item
 	prompt.care = pet_care
 	prompt.chairs = chairs
+	prompt.villages = villages
+	prompt.pack = my_inventory
+	villages.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(VillageSync.REFUSED[why])))
 	var sign_panel := SignPanel.new()
 	sign_panel.name = "SignPanel"
 	sign_panel.setup(signs)

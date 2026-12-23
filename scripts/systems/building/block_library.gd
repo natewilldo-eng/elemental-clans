@@ -35,7 +35,7 @@ const LADDER := 40        # 40-43, on the wall towards DIRS[i]
 const TORCH := 44
 const FENCE := 45         # 45 rails along x, 46 rails along z
 const GATE := 47          # 47-48 closed, by axis like FENCE
-const GATE_OPEN := 49     # 49-50 open, swung to the side
+const GATE_OPEN := 49     # 49-50 open, the way gates opened before S6-9 (older worlds may have some standing open)
 const DOOR := 51          # 51-54 the lower half, closed on the side towards DIRS[i]
 const DOOR_TOP := 55      # 55-58 its upper half
 const DOOR_OPEN := 59     # 59-62 lower half, open (swung onto the hinge side)
@@ -80,7 +80,10 @@ const WALL_SIGN := 160          # 160-163
 ## A bed any kind of pet sleeps in (CAT_BED is for cats).
 const PET_BED := 164
 ## The last block id there is (the next new block takes the one after it).
-const LAST_ID := 164
+## S6-9: an open gate, hinged on one of its ends and swung out of the way: axis (as GATE) * 4 + 2 if hinged on the
+## high end (else the low one) + 1 if swung to the high side of its line (else the low one). BuildingController.gate_swing.
+const GATE_SWUNG := 165   # 165-172
+const LAST_ID := 172
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE}
@@ -94,7 +97,7 @@ const RUNS := {PLANK_STAIRS: 4, STONE_STAIRS: 4, LADDER: 4, FENCE: 2, GATE: 2, G
 	DOOR_TOP: 4, DOOR_OPEN: 4, DOOR_OPEN_TOP: 4, DOOR_MIRRORED: 4, DOOR_MIRRORED_TOP: 4,
 	DOOR_MIRRORED_OPEN: 4, DOOR_MIRRORED_OPEN_TOP: 4, TerrainGenerator.DRIFTWOOD: 2, TerrainGenerator.VINES: 4, TerrainGenerator.FALLEN_LOG: 2,
 	TerrainGenerator.FLOWERING_VINES: 4, SEA_STAIRS: 4, CITY_STAIRS: 4, MOSSY_CITY_STAIRS: 4, CHEST: 4,
-	CHAIR: 4, ARMCHAIR: 4, BOOKSHELF: 4, SIGN: 4, WALL_SIGN: 4}
+	CHAIR: 4, ARMCHAIR: 4, BOOKSHELF: 4, SIGN: 4, WALL_SIGN: 4, GATE_SWUNG: 8}
 ## How thick a door is.
 const DOOR_THICKNESS := 0.125
 ## How thick a ladder is.
@@ -192,6 +195,8 @@ const COLORS := {
 	156: Color(0.76, 0.6, 0.38), 157: Color(0.76, 0.6, 0.38), 158: Color(0.76, 0.6, 0.38), 159: Color(0.76, 0.6, 0.38),
 	160: Color(0.76, 0.6, 0.38), 161: Color(0.76, 0.6, 0.38), 162: Color(0.76, 0.6, 0.38), 163: Color(0.76, 0.6, 0.38),
 	PET_BED: Color(0.36, 0.5, 0.72),
+	165: Color(0.62, 0.45, 0.27), 166: Color(0.62, 0.45, 0.27), 167: Color(0.62, 0.45, 0.27), 168: Color(0.62, 0.45, 0.27),
+	169: Color(0.62, 0.45, 0.27), 170: Color(0.62, 0.45, 0.27), 171: Color(0.62, 0.45, 0.27), 172: Color(0.62, 0.45, 0.27),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -270,7 +275,7 @@ static func item_block(id: int) -> int:
 		return -1
 	if start in [DOOR_OPEN, DOOR_MIRRORED, DOOR_MIRRORED_OPEN]:
 		return DOOR
-	if start == GATE_OPEN:
+	if start == GATE_OPEN or start == GATE_SWUNG:
 		return GATE
 	if start == WALL_SIGN:
 		return SIGN
@@ -314,7 +319,7 @@ static func is_door_top(id: int) -> bool:
 
 ## True for a gate, open or shut.
 static func is_gate(id: int) -> bool:
-	return run_start(id) in [GATE, GATE_OPEN]
+	return run_start(id) in [GATE, GATE_OPEN, GATE_SWUNG]
 
 
 ## True for a ladder facing any way.
@@ -350,11 +355,12 @@ static func is_vine(id: int) -> bool:
 
 ## True if `id` is an open door half or an open gate.
 static func is_open(id: int) -> bool:
-	return run_start(id) in [DOOR_OPEN, DOOR_OPEN_TOP, DOOR_MIRRORED_OPEN, DOOR_MIRRORED_OPEN_TOP, GATE_OPEN]
+	return run_start(id) in [DOOR_OPEN, DOOR_OPEN_TOP, DOOR_MIRRORED_OPEN, DOOR_MIRRORED_OPEN_TOP, GATE_OPEN, GATE_SWUNG]
 
 
 ## The same door half or gate, opened if shut and shut if open (facing the same way); -1 if `id`
 ## opens no way.
+@warning_ignore("integer_division")
 static func toggled(id: int) -> int:
 	var start := run_start(id)
 	var way := id - start
@@ -367,8 +373,9 @@ static func toggled(id: int) -> int:
 		DOOR_MIRRORED_TOP: return DOOR_MIRRORED_OPEN_TOP + way
 		DOOR_MIRRORED_OPEN: return DOOR_MIRRORED + way
 		DOOR_MIRRORED_OPEN_TOP: return DOOR_MIRRORED_TOP + way
-		GATE: return GATE_OPEN + way
+		GATE: return GATE_SWUNG + way * 4  # (which end and side: BuildingController.gate_swing)
 		GATE_OPEN: return GATE + way
+		GATE_SWUNG: return GATE + way / 4
 	return -1
 
 
@@ -484,6 +491,11 @@ static func boxes(id: int) -> Array[AABB]:
 			for y in [0.15, 0.45, 0.75]:
 				out.append(_rail(1 - way, y, 0.0, 0.15))
 			out.append_array(_stiles(1 - way, 0.0))
+		GATE_SWUNG:  # the half of it that is still in this cell (the whole of it: swung_gate_mesh)
+			for box in swung_gate(way):
+				var here := box.intersection(edge_box(gate_swing_dir(way), 0.5))
+				if here.has_volume():
+					out.append(here)
 		DOOR, DOOR_TOP, DOOR_MIRRORED, DOOR_MIRRORED_TOP:
 			out.append(edge_box(DIRS[way], DOOR_THICKNESS))
 		DOOR_OPEN, DOOR_OPEN_TOP, DOOR_MIRRORED_OPEN, DOOR_MIRRORED_OPEN_TOP:
@@ -497,6 +509,31 @@ static func _rail(axis: int, y: float, across: float, h: float) -> AABB:
 	if axis == 0:
 		return AABB(Vector3(0, y, across), Vector3(1, h, 0.125))
 	return AABB(Vector3(across, y, 0), Vector3(0.125, h, 1))
+
+
+## S6-9. The way the open gate GATE_SWUNG + `way` points from its hinge.
+static func gate_swing_dir(way: int) -> Vector3i:
+	var by := 1 if way % 2 == 1 else -1
+	return Vector3i(0, 0, by) if way < 4 else Vector3i(by, 0, 0)
+
+
+## The boxes of the open gate GATE_SWUNG + `way`: from its hinge, in the middle of the cell, into the cell beside it.
+static func swung_gate(way: int) -> Array[AABB]:
+	var out: Array[AABB] = []
+	for box in _gate_across(way):
+		out.append(AABB(box.position + Vector3(gate_swing_dir(way)) * 0.5, box.size))
+	return out
+
+
+## The same, before it is moved half a cell along: right across the cell, at the end it hangs on.
+static func _gate_across(way: int) -> Array[AABB]:
+	var axis := 1 if way < 4 else 0
+	var across := 0.875 if way % 4 >= 2 else 0.0
+	var out: Array[AABB] = []
+	for y: float in [0.15, 0.45, 0.75]:
+		out.append(_rail(axis, y, across, 0.15))
+	out.append_array(_stiles(axis, across))
+	return out
 
 
 ## The two upright ends of a gate along axis `axis`.
@@ -621,6 +658,11 @@ static func shaped_model(id: int, opaque: Material, cutout: Material, glow: Mate
 	var m := VoxelBlockyModelMesh.new()
 	var parts := boxes(id)
 	m.mesh = boxes_mesh(parts, tiles_for(id))
+	if run_start(id) == GATE_SWUNG:  # (drawn whole, though half of it is over the next cell)
+		var way := way_of(id)
+		var moved := SurfaceTool.new()
+		moved.append_from(boxes_mesh(_gate_across(way), tiles_for(id)), 0, Transform3D(Basis.IDENTITY, Vector3(gate_swing_dir(way)) * 0.5))
+		m.mesh = moved.commit()
 	m.set_material_override(0, glow if id == TORCH or id == SKYSTONE_LAMP else (cutout if is_ladder(id) or is_vine(id) else opaque))
 	m.collision_aabbs = parts
 	m.culls_neighbors = false
@@ -993,7 +1035,7 @@ static func tiles_for(id: int) -> Array[int]:
 			var c: Array[int] = all.call(BlockTextures.Tile.CAT_BED_SIDE)
 			c[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.PET_BED_TOP
 			return c
-		FENCE, GATE, GATE_OPEN, CHAIR, TABLE:
+		FENCE, GATE, GATE_OPEN, GATE_SWUNG, CHAIR, TABLE:
 			return all.call(BlockTextures.Tile.PLANKS)
 		LADDER:
 			return all.call(BlockTextures.Tile.LADDER)

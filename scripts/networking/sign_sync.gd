@@ -84,11 +84,16 @@ func handle_write(peer: int, cell: Variant, text: Variant) -> String:
 		else:
 			_send(peer, &"sign_refused", [why])
 		return why
+	write(cell, clean)
+	return ""
+
+
+## HOST. Puts `clean` (tidy, kind words) on the sign at `cell`, for everyone.
+func write(cell: Vector3i, clean: String) -> void:
 	_put(cell, clean)
 	for other: int in building.inventories:
 		if other != BuildingController.LOCAL_PLAYER_ID:
 			_send(other, &"sign_now", [cell, clean])
-	return ""
 
 
 func _put(cell: Vector3i, text: String) -> void:

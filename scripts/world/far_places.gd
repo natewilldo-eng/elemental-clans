@@ -13,6 +13,8 @@ var world_seed := 0
 var structures: StructureSync
 var puzzles: PuzzleSync
 var npcs: NpcSync
+## S6-9: favors and news (null: none).
+var villages: VillageSync
 ## The light blocks (BlockLights.chooser): the dark mist and gloomwisps keep out of every village (S5-12).
 var lights: LightChooser
 ## Callable() -> float: the hour of day now.
@@ -51,7 +53,10 @@ func wake_near(pos: Vector3) -> void:
 			structures.add_placement(s)
 		if p.kind == Regions.VILLAGE and not (p.structures as Array).is_empty():
 			if npcs != null:
-				npcs.add_village(p.structures[0], VillagePeople.people(world_seed, p))
+				var people := VillagePeople.people(world_seed, p)
+				npcs.add_village(p.structures[0], people)
+				if villages != null:
+					villages.wake(p, people)
 			keep_out[Vector3i(p.center.x, p.floor, p.center.y)] = Villages.PEACE
 			if lights != null:
 				lights.beacons.merge(keep_out)

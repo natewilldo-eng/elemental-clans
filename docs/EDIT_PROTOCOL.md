@@ -94,6 +94,8 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | H -> C | `lamps_now` | peers | CharmSync (S5-33, protocol 46): who carries a Lamp Charm. Sent when it changes and on joining. |
 | H -> C | `folk_here` | keys, came | Homecoming (S5-32, protocol 45): every mended place ("lighthouse/lamp", "bridge_ruin/deck") somebody has come back to; `came`: the one just now, or "". Sent on joining and at each arrival. Who they are and where they stand follow from the seed and the clock. |
 | H -> C | `storage_now`, `storage_shut` | cell, contents; why | What is in the chest, to everyone looking in it, at each change; it shut (too far, gone). |
+| C -> H | `req_villages`, `req_give` | (none); resident key, favor number | VillageSync (S6-9, protocol 53): which favors are asked; hand over what one asks for (the host checks reach, the number and both packs). |
+| H -> C | `villages_now`, `give_refused` | {village id: [favor number, asked now]}; why | At each change. What the favor is follows from the seed. |
 | C -> H | `req_sit`, `req_rise`, `req_seats` | cell; (none); (none) | SeatSync (S6-8, protocol 52): sit on the chair there (the host checks reach and that it is free); get up; who sits? |
 | H -> C | `seats_now` | [[peer, cell], ...] | Everyone who sits, at each change. |
 | C -> H | `req_sign_write`, `req_signs` | cell, text; (none) | SignSync (S6-8): write on the sign there ("" wipes it; the host tidies the text and checks reach and kind words); all signs, please. |

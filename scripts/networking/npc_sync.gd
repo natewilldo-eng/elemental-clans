@@ -41,6 +41,10 @@ var is_host := true
 var player_for: Callable
 ## HOST, optional: Callable(peer) -> Dictionary {name, state} of that player's own pet ({}: none), for the NPC to mention.
 var pet_info: Callable
+## HOST, optional (S6-9): Callable(peer, key, situation) -> String: a line of the village's own instead of the usual ("": none).
+var say_instead: Callable
+## HOST, optional (S6-9): Callable(key) -> Array[String]: what players have mended, as far as that NPC has heard.
+var news_for: Callable
 ## Optional Callable(peer_id, method: StringName, args: Array) used instead of RPCs (tests).
 var transport: Callable
 ## Where the last line the host made came from ("ai" or "scripted") and why it fell back (debug).
@@ -194,23 +198,36 @@ func handle_talk(sender: int, key: Variant) -> Dictionary:
 	var talk_key := "%d/%s" % [sender, key]
 	var situation := "chat" if now - int(_last_talk.get(talk_key, -GREET_AFTER_MSEC)) < GREET_AFTER_MSEC else "greet"
 	_last_talk[talk_key] = now
-	_busy[sender] = true
-	var r: Dictionary = await dialogue.request_line(residents[key].npc, context_for(sender, situation, str(residents[key].npc.get("location", LOCATION_TEXT))))
-	_busy.erase(sender)
+	var own: String = say_instead.call(sender, key, situation) if say_instead.is_valid() else ""
+	var r := {"line": own, "emotion": str(residents[key].npc.get("default_emotion", "warm")), "source": "village", "fallback_reason": ""}
+	if own == "":
+		var ctx := context_for(sender, situation, str(residents[key].npc.get("location", LOCATION_TEXT)))
+		if news_for.is_valid():
+			var news: Array[String] = news_for.call(key)
+			if not news.is_empty():
+				ctx["recent_builds"] = news
+		_busy[sender] = true
+		r = await dialogue.request_line(residents[key].npc, ctx)
+		_busy.erase(sender)
 	last_source = str(r.source)
 	last_fallback_reason = str(r.fallback_reason)
 	if not residents.has(key):
 		out.error = "unknown_npc"  # the world closed meanwhile
 		return out
-	if sender == BuildingController.LOCAL_PLAYER_ID:
-		line_received.emit(key, display_name(key), str(r.line))
-	else:
-		_send(sender, &"npc_line", [key, str(r.line), str(r.emotion)])
+	say(sender, key, str(r.line), str(r.emotion))
 	out.ok = true
 	out.line = r.line
 	out.emotion = r.emotion
 	out.source = r.source
 	return out
+
+
+## HOST. Resident `key` says `line` to the player at `peer`.
+func say(peer: int, key: String, line: String, emotion: String = "warm") -> void:
+	if peer == BuildingController.LOCAL_PLAYER_ID:
+		line_received.emit(key, display_name(key), line)
+	else:
+		_send(peer, &"npc_line", [key, line, emotion])
 
 
 ## HOST. What an NPC is told (DialogueContext trims it again): where it is, the time, and the pet of

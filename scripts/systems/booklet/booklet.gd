@@ -9,7 +9,7 @@ extends RefCounted
 ## Experience, badges and the level are never saved: they are worked out from the record, so they always agree with
 ## it, and nothing (being dazed, losing things) can take them away.
 
-const SETS: Array[String] = ["places", "kinds", "friends", "verses", "chests", "mended", "mends", "puzzles", "folk", "made", "trails"]
+const SETS: Array[String] = ["places", "kinds", "friends", "verses", "chests", "mended", "mends", "puzzles", "folk", "made", "trails", "favors"]
 const COUNTS: Array[String] = ["dug", "placed", "wisps", "enchanted"]
 ## Numbers kept beside them that are worth nothing (S6-3): points spent on enchantments, and how many times of
 ## enchanting in a row have not brought the gift.

@@ -15,6 +15,20 @@ const TURN_SPEED := 6.0
 
 ## The way it should face (flat); it turns towards it smoothly.
 var facing := Vector3.BACK
+## S6-9: they are hoping for a hand with something: a mark over their head.
+var asking := false:
+	set(on):
+		asking = on
+		if on and _mark == null:
+			_mark = name_tag("!", 2.62)
+			_mark.pixel_size = 0.008
+			_mark.modulate = Color(1.0, 0.82, 0.3)
+			_mark.visibility_range_end = 40.0
+			add_child(_mark)
+		if _mark != null:
+			_mark.visible = on
+
+var _mark: Label3D
 
 
 ## Builds the figure for NPC `npc_id`, labelled `display_name` (and `role` under it). `own_look`: its colours, if
