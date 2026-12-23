@@ -7,6 +7,8 @@ extends RefCounted
 const RAIN := "rain"
 const FOG := "fog"
 const CLEAR := "clear"
+## S6-24: some showers are storms (WeatherEvents): as much of one as it rains.
+const STORM := "storm"
 ## How many days in a hundred have a shower, and fog banks (a day may have both, never at once).
 const RAIN_DAYS := 0.38
 const FOG_DAYS := 0.3
@@ -44,6 +46,8 @@ static func of_day(world_seed: int, day: int) -> Array:
 
 ## How much of `kind` there is on `day` at `hour`: 0 to 1, coming on and clearing gently.
 static func amount(world_seed: int, kind: String, day: int, hour: float) -> float:
+	if kind == STORM:
+		return amount(world_seed, RAIN, day, hour) if WeatherEvents.is_storm(world_seed, day) else 0.0
 	for w: Dictionary in of_day(world_seed, day):
 		if w.kind == kind:
 			return smoothstep(0.0, RAMP, minf(hour - float(w.from), float(w.until) - hour))

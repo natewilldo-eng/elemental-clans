@@ -21,6 +21,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-15 | Trees do not hang in the air once their trunk is cut (asked for 2026-12-23) | Built |
 | S6-16 | Two carols in the Christmas season (asked for 2026-12-23) | Built |
 | S6-17 | Fairer starting levels for new players (asked for 2026-12-23) | Built |
+| S6-24 | Storms, rainbows and falling stars | Built |
 | S6-23 | More that only the Dawn Lens shows | Built |
 | S6-22 | How hard the dangers are | Built |
 | S6-21 | New jobs for tools: axe, shovel, sickle, builder's hammer | Built |
@@ -28,6 +29,8 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-19 | Handing things to another player (asked for 2026-12-23) | Built |
 | S6-18 | Tools in the hand, swinging (asked for 2026-12-23) | Built |
 | S6-7 | A second performance review | Done for the stutters (docs/PERFORMANCE.md); Medium, rain, catacombs and a host with guests not measured yet |
+
+Seasonal packs have a plan of their own: docs/SEASONS_PLAN.md.
 
 Later: an overgrown maze and more puzzles (the rest of S5-17), and the lists at the end of docs/SPIKE4_PLAN.md and docs/SPIKE5_PLAN.md.
 
@@ -202,6 +205,14 @@ Someone new to a well-played world used to start at about level 7, because all t
 them at once. Now their booklet shows those things, but experience and badges come only from what happens after they first come
 (`before_*` in the record; `Booklet.earned`). What the group does from then on still counts for everybody. Booklets begun earlier keep
 all they have: levels never go down. Save version 28.
+
+### S6-24: Storms, rainbows and falling stars (2026-12-23)
+
+From the seed, day and hour like the weather itself (`WeatherEvents`), so nothing is sent or saved. Four showers in ten are storms:
+darker, with lightning far off and thunder; it never strikes anything, and comfort view has no flashes. A rainbow stands when a
+shower clears by day. On about one clear night in five stars fall, and one lands 60 to 150 blocks from the first meadow, with a
+column of light over it until the next noon: every player may take from it once (as from a chest). In the Christmas season it
+snows instead, so there are no storms or rainbows then. `/weather storm` for the host.
 
 ### S6-23: More that only the Dawn Lens shows (2026-12-23)
 

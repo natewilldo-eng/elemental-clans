@@ -46,6 +46,8 @@ signal lamp_changed(key: String, lit: bool, live: bool)
 
 ## How close (blocks from the chest's centre) a player must be; the host allows a little more for lag.
 const REACH := 4.0
+## S6-24: the keys of fallen stars begin so (WeatherEventsView).
+const STAR_KEYS := "fallen_star/"
 const HOST_REACH_SLACK := 1.5
 ## Most players remembered for one chest.
 const MAX_FINDERS := 256
@@ -371,7 +373,7 @@ func opened_keys() -> Array:
 func load_opened(keys: Array) -> void:
 	for k: Variant in keys:
 		# (A far place's chest may not be built yet: it is remembered, and shown open once it is.)
-		if k is String and (spots.has(k) or Regions.is_place_key(k)):
+		if k is String and (spots.has(k) or Regions.is_place_key(k) or (k as String).begins_with(STAR_KEYS)):
 			_mark_opened(k)
 
 

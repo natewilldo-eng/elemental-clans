@@ -309,6 +309,8 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 		return Strings.t("ui.interact.read")
 	if spot.type == "inscription":
 		return Strings.t("ui.interact.read_carving") if is_open else Strings.t("ui.interact.read_faint")
+	if spot.marker.get("star", false):
+		return Strings.t("ui.interact.fallen_star")
 	return Strings.t("ui.interact.chest_empty") if is_open else Strings.t("ui.interact.open_chest")
 
 
@@ -470,9 +472,28 @@ func show_message(text: String) -> void:
 func _blocked(from: Vector3, to: Vector3) -> bool:
 	if _voxel_tool == null:
 		return false
-	var dist := from.distance_to(to)
-	var hit := _voxel_tool.raycast(from, (to - from) / dist, dist)
-	return hit != null
+	return hidden_by_blocks(from, to, _voxel_tool.raycast, func(c: Vector3i) -> int: return _voxel_tool.get_voxel(c))
+
+
+## True if something solid stands between `from` and `to`: grass, flowers and the like hide nothing (S6-24).
+## `cast`: as VoxelTool.raycast; `block`: Callable(Vector3i) -> int.
+static func hidden_by_blocks(from: Vector3, to: Vector3, cast: Callable, block: Callable) -> bool:
+	var way := from.direction_to(to)
+	for i in 12:
+		var dist := from.distance_to(to)
+		if dist < 0.02 or way.dot(to - from) <= 0.0:
+			return false
+		var hit: Variant = cast.call(from, way, dist)
+		if hit == null:
+			return false
+		if BuildingController.is_solid(int(block.call(hit.position))):
+			return true
+		from += way * float(hit.distance)
+		for n in 40:  # out at the other side of it
+			if n > 0 and Vector3i(from.floor()) != hit.position:
+				break
+			from += way * 0.05
+	return true
 
 
 func _centered_label(below_center: float) -> Label:

@@ -20,6 +20,12 @@ uniform vec2 cloud_drift = vec2(0.0);
 // The sun's glow: strongest when the sun is low (sunrise and sunset).
 uniform vec3 glow_color : source_color = vec3(1.0, 0.6, 0.3);
 uniform float glow_amount = 0.0;
+// S6-24: a rainbow round `bow_dir` (away from the sun), and a falling star between two directions.
+uniform vec3 bow_dir = vec3(0.0, -0.2, 1.0);
+uniform float bow_amount = 0.0;
+uniform vec3 streak_tail = vec3(0.0, 1.0, 0.0);
+uniform vec3 streak_head = vec3(0.0, 1.0, 0.0);
+uniform float streak_amount = 0.0;
 
 vec3 disc(vec3 dir, vec3 light_dir, vec3 color, float energy, float size) {
 	float c = dot(dir, light_dir);
@@ -63,6 +69,20 @@ void sky() {
 			c *= smoothstep(0.02, 0.22, up);
 			vec3 lit = mix(cloud_shade, cloud_color, smoothstep(0.45, 0.95, n));
 			col = mix(col, lit, c * 0.92);
+		}
+		if (bow_amount > 0.0 && up > -0.02) {
+			float across = (acos(clamp(dot(dir, bow_dir), -1.0, 1.0)) - 0.70) / 0.085;  // 0 violet (inside) .. 1 red
+			if (across > 0.0 && across < 1.0) {
+				vec3 hue = clamp(abs(mod((1.0 - smoothstep(0.1, 0.9, across)) * 4.7 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+				float band = smoothstep(0.0, 0.25, across) * (1.0 - smoothstep(0.85, 1.0, across));
+				col = mix(col, hue, band * bow_amount * 0.42 * smoothstep(-0.02, 0.12, up));
+			}
+		}
+		if (streak_amount > 0.0) {
+			vec3 along = streak_head - streak_tail;
+			float t = clamp(dot(dir - streak_tail, along) / max(dot(along, along), 0.000001), 0.0, 1.0);
+			float off = length(dir - streak_tail - along * t);
+			col += vec3(0.85, 0.93, 1.0) * streak_amount * t * t * (1.0 - smoothstep(0.0012, 0.0045, off)) * 1.6;
 		}
 	}
 	COLOR = col;

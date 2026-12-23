@@ -39,6 +39,10 @@ var _place_target := Vector2.ZERO
 ## S5-10: how hard it rains and how thick the fog bank round the camera is (0..1), set by WeatherView.
 var rain_amount := 0.0
 var fog_amount := 0.0
+## S6-24, set by WeatherEventsView: how much of a storm it is, the light of lightning, and the rainbow (0..1 each).
+var storm_amount := 0.0
+var flash := 0.0
+var rainbow := 0.0
 ## S5-10: the weather comes from the seed, unless the host has set it for everyone with /weather
 ## (Weather.RAIN, FOG or CLEAR; "": as it comes; not saved).
 var world_seed := 0
@@ -114,7 +118,7 @@ func _process(delta: float) -> void:
 ## S5-10: how much of `kind` (Weather.RAIN or FOG) there is now, everywhere alike.
 func weather_amount(kind: String) -> float:
 	if weather_set != "":
-		return 1.0 if weather_set == kind else 0.0
+		return 1.0 if weather_set == kind or (weather_set == Weather.STORM and kind == Weather.RAIN) else 0.0
 	return Weather.amount(world_seed, kind, clock.day, clock.hour)
 
 
@@ -269,7 +273,9 @@ func apply() -> void:
 	PetBody.night = PetBody.night_from_hour(clock.hour)  # night-glowing creatures shine with it
 	var look := look_at(clock, clock.hour, grove_amount, highland_amount, coast_amount, ruinwood_amount)
 	look = Weather.with_rain(look, rain_amount)
+	look = WeatherEvents.with_storm(look, storm_amount)
 	look = Weather.with_fog(look, fog_amount)
+	look = WeatherEvents.with_flash(look, flash)
 	look = with_dark_mist(look, dark_mist_amount)
 	look = with_halls(look, underground)
 	var to_sun := DayClock.sun_direction(clock.hour)
@@ -289,10 +295,20 @@ func apply() -> void:
 		_sky.sky_cover_modulate = Color(1, 1, 1, look.stars)
 	if _sky_shader != null:
 		sky_shader_look(_sky_shader, look, to_sun, _cloud_drift)
+		_sky_shader.set_shader_parameter("bow_amount", rainbow)
+		_sky_shader.set_shader_parameter("bow_dir", Vector3(-to_sun.x, -0.12, -to_sun.z).normalized())
 	if _env != null:
 		_env.fog_light_color = look.fog_color
 		_env.fog_density = look.fog_density
 		_env.ambient_light_energy = look.ambient
+
+
+## S6-24: a falling star, from `tail` to `head` (directions), this bright (0: none).
+func show_streak(tail: Vector3, head: Vector3, bright: float) -> void:
+	if _sky_shader != null:
+		_sky_shader.set_shader_parameter("streak_tail", tail)
+		_sky_shader.set_shader_parameter("streak_head", head)
+		_sky_shader.set_shader_parameter("streak_amount", bright)
 
 
 ## Sets Haven's sky shader (S4-13) for `look` (an hour's look), the sun's direction and how far the
@@ -371,7 +387,7 @@ func receive_hour(h: Variant, day: Variant = 0, weather: Variant = "") -> void:
 		return
 	if day is int and int(day) >= 0:
 		clock.day = day
-	if weather is String and weather in ["", Weather.RAIN, Weather.FOG, Weather.CLEAR]:
+	if weather is String and weather in ["", Weather.RAIN, Weather.FOG, Weather.CLEAR, Weather.STORM]:
 		weather_set = weather
 	clock.hour = DayClock.wrap_hour(float(h))
 	apply()

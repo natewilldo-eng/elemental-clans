@@ -83,6 +83,8 @@ var dark_mist: DarkMist
 var mist_banks: MistBanks
 var wildlife: WildlifeView
 var weather: WeatherView
+## S6-24: storms, rainbows and falling stars.
+var weather_events: WeatherEventsView
 var light_shafts: LightShafts
 var place_sounds: PlaceSounds
 var music: MusicPlayer
@@ -678,7 +680,7 @@ func _setup_keeping() -> void:
 func _known_of(peer: int, pid: String) -> Dictionary:
 	var written: Array = booklet.records[pid].sets.places if booklet.records.has(pid) else []
 	var out := {"places": [], "kinds": [], "mended": [], "mends": [], "friends": [],
-		"verses": memory.remembered.get(pid, []), "chests": structures.keys_of(pid),
+		"verses": memory.remembered.get(pid, []), "chests": structures.keys_of(pid).filter(func(k: String) -> bool: return not k.begins_with(StructureSync.STAR_KEYS)),
 		"trails": structures.keys_of(pid).filter(func(k: String) -> bool: return Trails.is_id(k.get_slice("/", 0))),
 		"dawn": structures.keys_of(pid).filter(func(k: String) -> bool: return k.ends_with("/dawn")).map(func(k: String) -> String: return k.get_base_dir().get_file()),
 		"puzzles": puzzles.states.keys().filter(puzzles.is_solved), "folk": homecoming.here.keys()}
@@ -777,6 +779,16 @@ func _setup_mist() -> void:
 		return _player_bodies().values().filter(func(b: Variant) -> bool: return b is CollisionObject3D).map(func(b: CollisionObject3D) -> RID: return b.get_rid())
 	weather.christmas = christmas.on
 	add_child(weather)
+	weather_events = WeatherEventsView.new()
+	weather_events.name = "WeatherEvents"
+	weather_events.world_seed = world_seed
+	weather_events.day_night = day_night
+	weather_events.structures = structures
+	weather_events.building = building
+	weather_events.camera = wildlife.camera
+	weather_events.comfort = GameSettings.get_bool(GameSettings.COMFORT_VIEW)
+	weather_events.christmas = christmas.on
+	add_child(weather_events)
 	# S5-10: shafts of light in the woods, and what each place sounds like.
 	light_shafts = LightShafts.new()
 	light_shafts.name = "LightShafts"
@@ -849,6 +861,7 @@ func _setting_changed(key: String) -> void:
 		GameSettings.COMFORT_VIEW, GameSettings.FIELD_OF_VIEW:
 			if local_player != null:
 				local_player.apply_view_settings()
+			weather_events.comfort = GameSettings.get_bool(GameSettings.COMFORT_VIEW)
 
 
 func apply_graphics(level: String) -> void:
@@ -1178,6 +1191,8 @@ func _setup_local_player() -> void:
 	# rest a few seconds (the veil darkens), then it is morning.
 	prompt.jeep = jeeps
 	jeeps.message.connect(prompt.show_message)
+	if weather_events != null:
+		weather_events.message.connect(prompt.show_message)
 	prompt.sleep = sleep
 	prompt.building = building
 	var sleep_view := _make_sleep_view()
@@ -1444,6 +1459,8 @@ func _on_christmas(on: bool) -> void:
 		snow.on = on
 	if weather != null:
 		weather.christmas = on
+	if weather_events != null:
+		weather_events.christmas = on
 	if music != null:
 		music.christmas = on
 
@@ -1463,7 +1480,7 @@ func _debug_weather(args: PackedStringArray) -> String:
 	if args.size() > 0:
 		if not edit_sync.is_host:
 			return Strings.t("debug.host_only")
-		if not args[0] in [Weather.RAIN, Weather.FOG, Weather.CLEAR, "auto"]:
+		if not args[0] in [Weather.RAIN, Weather.STORM, Weather.FOG, Weather.CLEAR, "auto"]:
 			return Strings.t("debug.weather_usage")
 		day_night.set_weather("" if args[0] == "auto" else args[0])
 	var clock := day_night.clock
