@@ -82,6 +82,8 @@ var signs: Callable
 var villages: Callable
 ## Returns ChristmasSync.to_save() (S6-10), saved as "christmas".
 var christmas: Callable
+## Returns CharacterSync.to_save() (S6-11), saved as "characters".
+var characters: Callable
 
 ## Returns BookletSync.to_save() (S6-1), saved as "booklets".
 var booklets: Callable
@@ -257,6 +259,8 @@ func save_now() -> Dictionary:
 		extras["villages"] = villages.call()
 	if christmas.is_valid():
 		extras["christmas"] = christmas.call()
+	if characters.is_valid():
+		extras["characters"] = characters.call()
 	if booklets.is_valid():
 		extras["booklets"] = booklets.call()
 	var r := WorldSave.save(path, make_envelope(building.edit_log, inventory,

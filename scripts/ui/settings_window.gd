@@ -4,9 +4,12 @@ extends CanvasLayer
 
 signal changed(key: String)
 signal leave_pressed
+signal switch_pressed
 
 ## Optional: Callable() -> bool: true while it may not open (the break screen is up).
 var blocked: Callable
+## This player is a guest in the world (S6-11).
+var guest := false
 var panel: SettingsPanel
 var _root: ColorRect
 
@@ -41,6 +44,8 @@ func set_open(on: bool) -> void:
 		_root.add_child(center)
 		panel = SettingsPanel.new()
 		panel.in_world = true
+		panel.guest = guest
+		panel.switch_pressed.connect(switch_pressed.emit)
 		panel.changed.connect(changed.emit)
 		panel.leave_pressed.connect(leave_pressed.emit)
 		panel.closed.connect(set_open.bind(false))

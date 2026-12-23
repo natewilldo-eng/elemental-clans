@@ -188,6 +188,9 @@ static func migrate(env: Dictionary) -> Dictionary:
 		# v25 -> v26: Christmas (S6-10): presents, and what is put up in villages. Older worlds have none.
 		if not data.get("christmas") is Dictionary:
 			data["christmas"] = {}
+		# And who has played here (S6-11): written down from now on.
+		if not data.get("characters") is Dictionary:
+			data["characters"] = {}
 		data["format_version"] = 26
 	# if v < 27: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}

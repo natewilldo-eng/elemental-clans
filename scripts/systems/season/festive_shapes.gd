@@ -25,10 +25,10 @@ const WHITE := Color(0.95, 0.96, 0.99)
 const BARK := Color(0.38, 0.25, 0.15)
 const COAL := Color(0.12, 0.12, 0.14)
 const CARROT := Color(0.93, 0.5, 0.16)
-const WARM := Color(1.0, 0.86, 0.5)
-const PINK := Color(1.0, 0.45, 0.4)
-const MINT := Color(0.45, 0.95, 0.6)
-const SKY := Color(0.5, 0.75, 1.0)
+const WARM := Color(1.0, 0.76, 0.3)
+const PINK := Color(1.0, 0.25, 0.22)
+const MINT := Color(0.2, 0.85, 0.35)
+const SKY := Color(0.25, 0.5, 1.0)
 # (Not const: read by index.)
 static var PALETTE: Array[Color] = [GREEN, LEAF, RED, GOLD, BLUE, WHITE, BARK, COAL, CARROT, WARM, PINK, MINT, SKY]
 static var _materials: Array[StandardMaterial3D] = []
@@ -81,8 +81,9 @@ static func parts(id: int) -> Array:
 		SNOWMAN:
 			return _snowman()
 		STAR:
-			return [[_mid(0.5, 0.0, 0.5, 0.05, 0.12, 0.05), BARK, false], [_mid(0.5, 0.1, 0.5, 0.11, 0.62, 0.11), GOLD, true],
-				[_mid(0.5, 0.38, 0.5, 0.5, 0.11, 0.11), GOLD, true], [_mid(0.5, 0.38, 0.5, 0.11, 0.11, 0.5), GOLD, true]]
+			return [[_mid(0.5, 0.0, 0.5, 0.05, 0.12, 0.05), BARK, false], [_mid(0.5, 0.1, 0.5, 0.1, 0.6, 0.1), GOLD, true],
+				[_mid(0.5, 0.35, 0.5, 0.6, 0.1, 0.1), GOLD, true], [_mid(0.5, 0.35, 0.5, 0.1, 0.1, 0.6), GOLD, true],
+				[_mid(0.5, 0.27, 0.5, 0.26, 0.26, 0.26), GOLD, true]]
 	return _present([RED, LEAF, BLUE][id - PRESENT_RED], WHITE if id == PRESENT_GREEN else GOLD)
 
 
@@ -113,6 +114,7 @@ static func _tree(bits: int) -> Array:
 		out.append([_mid(0.5, y, 0.5, 0.09, 0.34, 0.09), GOLD, true])
 		out.append([_mid(0.5, y + 0.13, 0.5, 0.34, 0.09, 0.09), GOLD, true])
 		out.append([_mid(0.5, y + 0.13, 0.5, 0.09, 0.09, 0.34), GOLD, true])
+		out.append([_mid(0.5, y + 0.075, 0.5, 0.2, 0.2, 0.2), GOLD, true])
 	return out
 
 
@@ -263,6 +265,6 @@ static func _material(glows: bool) -> StandardMaterial3D:
 				mat.emission_texture = tex
 				mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 				mat.emission = Color.WHITE
-				mat.emission_energy_multiplier = 1.6
+				mat.emission_energy_multiplier = 0.8
 			_materials.append(mat)
 	return _materials[1 if glows else 0]

@@ -54,6 +54,7 @@ var npc_sync: NpcSync
 var homecoming: Homecoming
 var villages: VillageSync
 var christmas: ChristmasSync
+var characters: CharacterSync
 var snow: SnowCover
 ## S5-33: what the memory stones' keepsakes do.
 ## S5-35: going to another player, or bringing them here.
@@ -203,6 +204,9 @@ func _ready() -> void:
 	christmas.player_for = edit_sync.player_for
 	christmas.allow = storage.allow
 	add_child(christmas)
+	characters = CharacterSync.new()
+	characters.name = "CharacterSync"  # same path on every peer: its RPCs depend on it
+	add_child(characters)
 	charms = CharmSync.new()
 	charms.name = "CharmSync"
 	add_child(charms)
@@ -485,6 +489,7 @@ func _start(p_seed: int) -> void:
 
 	booklet.setup(1 if edit_sync.is_host else 0)
 	enchant.setup(building, booklet, world_seed, 1 if edit_sync.is_host else 0)
+	_setup_characters(save)
 	christmas.id_for = booklet._id_of
 	christmas.name_for = pet_sync._player_name
 	christmas.pack_of = func(id: String) -> Inventory:
@@ -588,6 +593,7 @@ func _start(p_seed: int) -> void:
 		saver.signs = signs.to_save
 		saver.villages = villages.to_save
 		saver.christmas = christmas.to_save
+		saver.characters = characters.to_save
 		saver.booklets = booklet.to_save
 		saver.saplings = grower.to_save
 		add_child(saver)
@@ -843,9 +849,8 @@ func _start_terrain() -> void:
 	snow = SnowCover.new()  # S6-10
 	snow.name = "SnowCover"
 	snow.camera = func() -> Camera3D: return get_viewport().get_camera_3d()
-	snow.block_at = building.block_at
-	snow.ignore = func() -> Array:
-		return _player_bodies().values().filter(func(b: Variant) -> bool: return b is CollisionObject3D).map(func(b: CollisionObject3D) -> RID: return b.get_rid())
+	snow.tool = terrain.get_voxel_tool()
+	snow.tool.channel = VoxelBuffer.CHANNEL_TYPE
 	snow.setup(BlockLibrary.last_materials)
 	snow.on = christmas.on
 	building.block_changed.connect(func(cell: Vector3i, _old: int, _new: int) -> void: snow.changed(cell))
@@ -1034,6 +1039,9 @@ func _setup_local_player() -> void:
 	settings.name = "SettingsWindow"
 	settings.blocked = func() -> bool: return p.held_still
 	settings.changed.connect(_setting_changed)
+	settings.guest = not edit_sync.is_host
+	settings.switch_pressed.connect(func() -> void: (get_node("CharacterSwitch") as CharacterSwitch).set_open(true))
+	characters.message.connect(prompt.show_message)
 	settings.leave_pressed.connect(func() -> void: MultiplayerManager.return_to_menu())  # (a host's world is saved on the way out)
 	add_child(settings)
 	memory.paint_won.connect(func(ids: Array[String]) -> void:
@@ -1318,6 +1326,35 @@ func _debug_drop_next(args: PackedStringArray) -> String:
 
 
 ## /time shows the time of day; /time HOUR (host only, 0-24, e.g. 18.5) sets it for everyone.
+## S6-11: playing on as yourself from another computer.
+func _setup_characters(save: Dictionary) -> void:
+	characters.setup(1 if edit_sync.is_host else 0, save.envelope.get("characters") if not save.is_empty() else null)
+	var mm := get_node_or_null("/root/MultiplayerManager")
+	if mm == null:
+		return
+	if edit_sync.is_host:
+		characters.players = func() -> Dictionary: return mm.players
+		characters.own_id = mm.player_id
+		characters.remembered = func() -> Dictionary:
+			var out := christmas.people.duplicate()
+			for t: Dictionary in villages.towns.values():
+				out.merge(t.helpers, true)
+			for p: PetSync.Pet in pet_sync.pets.values():
+				if p.owner_id != "" and p.owner_name != "":
+					out[p.owner_id] = p.owner_name
+			return out
+		mm.peer_joined.connect(func(_id: int, _n: String) -> void: characters.note_players())
+		characters.note_players()
+	else:
+		characters.switched.connect(func(p_name: String) -> void:  # (deferred: this comes from the connection itself)
+			mm.join.call_deferred(mm.join_address, mm.join_port, p_name))
+	var switch := CharacterSwitch.new()
+	switch.name = "CharacterSwitch"
+	switch.setup(characters)
+	switch.busy = func() -> bool: return travel != null and not travel.asking.is_empty()
+	add_child(switch)
+
+
 ## S6-10: the season has begun or ended (or is known now): the snow, and what can be made.
 func _on_christmas(on: bool) -> void:
 	craft_sync.crafter.season = Christmas.NAME if on else ""

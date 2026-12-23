@@ -8,9 +8,12 @@ signal changed(key: String)
 signal closed
 ## "Save and leave" was pressed (only in a world).
 signal leave_pressed
+## "I have played here on another computer" was pressed (only for a guest in a world, S6-11).
+signal switch_pressed
 
 ## True in a world: with a way back to the main menu.
 var in_world := false
+var guest := false
 
 
 func _ready() -> void:
@@ -60,6 +63,12 @@ func _ready() -> void:
 	done.text = Strings.t("ui.look.done")
 	done.pressed.connect(func() -> void: closed.emit())
 	box.add_child(done)
+	if in_world and guest:
+		var switch := Button.new()
+		switch.name = "Switch"
+		switch.text = Strings.t("ui.settings.switch")
+		switch.pressed.connect(func() -> void: switch_pressed.emit())
+		box.add_child(switch)
 	if in_world:
 		var leave := Button.new()
 		leave.name = "Leave"

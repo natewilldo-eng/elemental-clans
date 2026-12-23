@@ -86,7 +86,7 @@ void fragment() {
 			cover = step(top - 0.02, ceil(inside.y)) * step(edge, fract(inside.y)) * step(snow_sea, inside.y) * near;
 #endif
 		}
-		ALBEDO = mix(ALBEDO, vec3(0.9, 0.93, 0.98) * (0.96 + 0.04 * grain) * COLOR.rgb, cover * snow_amount);
+		ALBEDO = mix(ALBEDO, vec3(0.66, 0.72, 0.82) * (0.93 + 0.07 * grain) * COLOR.rgb, cover * snow_amount);
 	}
 #endif
 	ROUGHNESS = 0.95;
