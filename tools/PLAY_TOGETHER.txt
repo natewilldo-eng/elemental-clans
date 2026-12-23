@@ -1,5 +1,5 @@
 HAVEN - PLAYING TOGETHER ON YOUR HOME NETWORK
-Test version {VERSION}. Everyone needs this same version.
+Test version {VERSION}. Everyone needs the same version.
 
 PUT IT ON EACH PC
 1. Copy the zip to the PC (a USB stick or a shared folder is fine).
@@ -29,6 +29,12 @@ EVERYONE ELSE JOINS
    If it does not show up: type the address the host's main menu shows (like
    192.168.1.20) in "Host address", leave the port at 7777, choose Join Game.
 4. "Your character" is where you choose how you look. Do it before you join.
+
+WHEN THERE IS A NEWER VERSION
+Join as always. If the host has a newer Haven, the game offers to fetch it: choose
+Update and join. It downloads from the host's PC, starts again and joins by itself.
+Your saves and settings stay. (If it says it needs the new zip, the host can share
+that one, like the first time.)
 
 IF JOINING DOES NOT WORK
 - Is the host already in the world, not still at the menu?

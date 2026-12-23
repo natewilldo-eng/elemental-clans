@@ -26,6 +26,8 @@ var _host_button: Button
 var _confirm_new := false
 ## True when the name came from `--name=` (testing two copies on one PC): it is not saved then.
 var _name_from_cmdline := false
+## Asking the host for a newer game, while that lasts (S5-37).
+var updates: UpdateClient
 
 
 func _ready() -> void:
@@ -36,6 +38,7 @@ func _ready() -> void:
 		elif a.begins_with("--player-id="):
 			GameSettings.override_id = a.trim_prefix("--player-id=")
 	_build()
+	_after_update()
 	_message.text = MultiplayerManager.menu_message
 	MultiplayerManager.menu_message = ""
 	_run_command_line.call_deferred(OS.get_cmdline_user_args())
@@ -204,7 +207,7 @@ func show_games() -> void:
 		b.text = Strings.t("ui.lan.game", {"name": g.name, "count": g.players})
 		if int(g.protocol) != MultiplayerManager.PROTOCOL_VERSION:
 			b.text = Strings.t("ui.lan.other_version", {"name": g.name})
-			b.disabled = true
+			b.disabled = GameUpdate.build() == 0  # (a package can ask the host for its version)
 		elif int(g.players) >= int(g.max):
 			b.text = Strings.t("ui.lan.full", {"name": g.name})
 			b.disabled = true
@@ -350,6 +353,78 @@ func _on_join_pressed() -> void:
 		_message.text = Strings.t("net.bad_address")
 		return
 	_remember_name()
+	if GameUpdate.build() == 0:
+		_join_now(address, port)
+		return
+	# S5-37: first ask whether the host has a newer game to hand on.
+	if updates != null:
+		return  # (already asking)
+	_message.text = Strings.t("update.asking")
+	updates = UpdateClient.new()
+	updates.name = "UpdateClient"
+	updates.key = GameUpdate.public_key()
+	updates.dir = GameUpdate.folder()
+	add_child(updates)
+	updates.answered.connect(func(m: Dictionary) -> void:
+		var what := GameUpdate.advice(m, GameUpdate.build())
+		if what == "update":
+			_message.text = ""
+			_offer_update(m, address, port)
+			return
+		_forget_updates()
+		if what == "zip" and int(m.protocol) != MultiplayerManager.PROTOCOL_VERSION:
+			_message.text = Strings.t("update.needs_zip")
+			return
+		_join_now(address, port))
+	updates.ask(address, port)
+
+
+func _forget_updates() -> void:
+	if updates != null:
+		updates.queue_free()
+		updates = null
+
+
+## Offers the host's newer game `m`; then fetches it and starts again with it, or joins as it is.
+func _offer_update(m: Dictionary, address: String, port: int) -> void:
+	var panel := UpdatePanel.new()
+	panel.name = "UpdatePanel"
+	var shade := _over(panel)
+	updates.progress.connect(panel.show_progress)
+	updates.fetched.connect(func(ok: bool) -> void:
+		if not ok:
+			panel.show_failed()
+			return
+		panel.show_restarting()
+		var args := GameUpdate.restart_args(GameUpdate.folder(), int(m.build), address, port, _name_edit.text.strip_escapes(),
+			RenderingServer.get_current_rendering_driver_name(), OS.get_cmdline_user_args())
+		if OS.create_process(OS.get_executable_path(), args) > 0:
+			get_tree().quit()
+		else:
+			panel.show_failed())
+	panel.wanted.connect(updates.fetch)
+	panel.refused.connect(func() -> void:
+		shade.queue_free()
+		_forget_updates()
+		if int(m.protocol) == MultiplayerManager.PROTOCOL_VERSION:
+			_join_now(address, port)
+		else:
+			_message.text = Strings.t("update.needed"))
+
+
+## Started from a fresh update: once it has run a moment, it takes the old one's place. Else: clears up after one.
+func _after_update() -> void:
+	var mine := GameUpdate.build()
+	if mine == 0 or MultiplayerManager.has_meta("update_seen"):
+		return
+	MultiplayerManager.set_meta("update_seen", true)
+	if "--updated=%d" % mine in OS.get_cmdline_user_args():
+		MultiplayerManager.add_child(UpdateFinisher.new())
+	else:
+		GameUpdate.tidy(GameUpdate.folder(), mine)
+
+
+func _join_now(address: String, port: int) -> void:
 	if MultiplayerManager.join(address, port, _name_edit.text) != OK:
 		_message.text = Strings.t("net.join_failed", {"address": address, "port": port})
 		return

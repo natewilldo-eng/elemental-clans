@@ -129,3 +129,10 @@ All messages below are RPCs on the **reliable, ordered** channel.
 - Two copies on one PC: run the game with `-- --host` in one and `-- --join=127.0.0.1` in the other
   (also `--port=N`, `--name=NAME`). From a shell:
   `godot --path . -- --host --name=Ana` and `godot --path . -- --join=127.0.0.1 --name=Ben`.
+
+## Updates (S5-37)
+
+Not part of the game's RPCs, because it has to work between different versions: a TCP connection to the game's port
+number. The guest sends `HAVEN-UPDATE ASK` (one line) and gets the signed note as one line (empty: nothing), or
+`HAVEN-UPDATE GET` and gets the bytes of Haven.pck. See `UpdateServer`, `UpdateClient` and `GameUpdate`. Never change
+this: packages already out there speak it.

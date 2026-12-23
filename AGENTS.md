@@ -80,6 +80,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/music/{music_maker,music_player}.gd, tools/make_music.gd, data/music | S5-22: Haven's own piano pieces: written in code, rendered once by the tool, played at random with long quiet between |
 | scripts/ui/verses_panel.gd | S5-23: V: the verses you have remembered, and how many of all |
 | scripts/networking/lan_games.gd | S5-25: finding games on the home network (the menu asks, hosts answer): UDP, name and count only |
+| scripts/systems/update/{game_update,update_finisher}.gd, scripts/networking/{update_server,update_client}.gd, scripts/ui/update_panel.gd, tools/sign_update.gd | S5-37: the packaged game updates itself from the host's PC: signed notes, a small TCP protocol that must never change, installing beside the old files. The private key (config/update_signing.key) is never committed. Bump GameUpdate.ENGINE when Haven.exe or the voxel library changes |
 | scripts/ui/{settings_panel,settings_window}.gd | S5-25: this player's settings, in the main menu and in a world (F2) with the way back to the menu |
 | scripts/world/far_places.gd | S5-2: notes, chests, mist and glow of far places, made as a player comes near |
 | scripts/systems/structures/{structure,structure_placer}.gd | Hand-built structures from data/structures (overlay, turning) and where each stands: tower, nook, landmarks (S4-11) |

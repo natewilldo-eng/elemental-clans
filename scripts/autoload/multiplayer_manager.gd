@@ -113,6 +113,7 @@ var accessories_path := "user://accessories.json"
 ## Every peer: peer_id -> {name, look: Array[int] (PlayerLook), wear: Array[String] (Accessories)} of everyone in the game, from the host.
 var people: Dictionary = {}
 var _lan: LanGames
+var _updates: UpdateServer
 ## Our own player ID, sent in `hello` (GameSettings.local_player_id()).
 var player_id: String = ""
 ## Shown by the main menu the next time it opens, then cleared.
@@ -200,6 +201,11 @@ func host(port: int = DEFAULT_PORT, p_name: String = "", p_seed: int = DEFAULT_W
 	_lan.about = func() -> Dictionary:
 		return {"id": game_id, "name": display_name, "players": players.size(), "max": MAX_CLIENTS + (0 if keeping else 1), "port": port, "protocol": PROTOCOL_VERSION}
 	add_child(_lan)
+	_updates = UpdateServer.new()  # (hands the package to guests with an older one: S5-37)
+	_updates.name = "UpdateServer"
+	_updates.offer = GameUpdate.offer(PROTOCOL_VERSION)
+	add_child(_updates)
+	_updates.open(port)
 	get_tree().change_scene_to_file.call_deferred(WORLD_SCENE)
 	return OK
 
@@ -234,6 +240,9 @@ func leave() -> void:
 	if _lan != null:
 		_lan.free()
 		_lan = null
+	if _updates != null:
+		_updates.free()
+		_updates = null
 	players.clear()
 	people.clear()
 	keeping = false

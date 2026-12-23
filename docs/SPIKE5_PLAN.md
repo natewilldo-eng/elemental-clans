@@ -534,3 +534,16 @@ bridge the players then rebuild together. Gentle: floods never wreck what a fami
 - The land is version 8 plus the halls and nothing else (tested block for block), so a version 8 world is given
   them when it is opened. A square where someone has built or dug in the way keeps its ground: its id goes in
   `closed_catacombs` (save format 19) and guests get the list in `welcome` (protocol 47). Older worlds stay as they are.
+
+### S5-37: Updates from the host's PC (2026-12-22)
+
+- A packaged game asks the host, before joining, whether it has a newer one. "Update and join" fetches Haven.pck
+  (about 7 MB), starts the game again from it and joins by itself. "Not now" joins as before if the versions fit.
+- Only a note signed with the maker's private key is taken, only for a newer build, and the file must match it.
+  The key is made once (`tools/sign_update.gd --make-key`), git-ignored, and never in a package.
+- The new files go beside the old ones and take their place only once the new game has reached its menu. The one
+  before stays as Haven.old.pck.
+- Who hands it on: a copy run from the project gives what is in `build/updates` (`tools/make_package.sh` puts it
+  there; copy it into the project folder that hosts), a packaged copy gives its own files. Both only if they fit
+  the host's own protocol.
+- A new Haven.exe or voxel library still needs a new zip: `GameUpdate.ENGINE` says so.

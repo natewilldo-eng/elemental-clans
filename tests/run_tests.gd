@@ -26,9 +26,7 @@ func _shard(files: Array) -> Array:
 func _initialize() -> void:
 	# Let the tree finish starting so tests can add Nodes (e.g. HTTPRequest) to `root`.
 	await process_frame
-	# Every game script, in one fixed order. Left to the test files, the order differs from part to part, and in some
-	# orders Godot 4.4 cannot take scripts that refer to each other apart again: it crashed while closing, after the
-	# last test.
+	# Every game script, in one fixed order, so that all parts start alike.
 	for c: Dictionary in ProjectSettings.get_global_class_list():
 		load(c.path)
 	var watch = load("res://tests/script_error_watch.gd").from_cmdline()
@@ -88,4 +86,16 @@ func _initialize() -> void:
 
 	print("")
 	print("%d tests, %d passed, %d failed, %d skipped" % [total, total - failed - skipped, failed, skipped])
+	_take_scripts_apart()
 	quit(1 if failed > 0 else 0)
+
+
+## The game's scripts refer to each other in circles, and in some load orders Godot 4.4 crashes while closing because
+## it cannot free those. So each is emptied first, which lets go of the others. The totals are out by now, and
+## a crash while closing still fails the run (run_tests.sh looks at the exit code). A script that is still in use (an
+## autoload's) stays as it is: Godot says so in one line.
+func _take_scripts_apart() -> void:
+	for c: Dictionary in ProjectSettings.get_global_class_list():
+		var script: GDScript = load(c.path)
+		script.source_code = "extends RefCounted\n"
+		script.reload(false)
