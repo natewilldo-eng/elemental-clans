@@ -16,7 +16,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 19
+const FORMAT_VERSION := 20
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -153,7 +153,16 @@ static func migrate(env: Dictionary) -> Dictionary:
 		# whose terrain has none yet.
 		data["closed_catacombs"] = []
 		data["format_version"] = 19
-	# if v < 20: ...future migration steps go here, in order...
+	if v < 20:
+		# v19 -> v20: verses are learned by heart, a set at a time (S5-41). What was remembered before stays so.
+		var by_player := {}
+		if data.get("memory") is Dictionary:
+			for pid: Variant in data["memory"]:
+				if data["memory"][pid] is Array:
+					by_player[pid] = {"known": data["memory"][pid], "learning": []}
+		data["memory"] = by_player
+		data["format_version"] = 20
+	# if v < 21: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 

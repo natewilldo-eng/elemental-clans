@@ -209,7 +209,7 @@ func test_the_panel_reads_then_recalls() -> void:
 	c.transport = func(peer: int, method: StringName, args: Array) -> void: sent.append([peer, method, args])
 	c.setup(SEED, h.c, 0)
 	c.request_answer(KEY, ["a"])
-	assert_eq(sent, [[1, &"req_memory_answer", [KEY, ["a"]]]])
+	assert_eq(sent, [[1, &"req_memory_answer", [KEY, ["a"], false]]])
 	var blooms: Array = []
 	c.bloomed.connect(func(k: String, p: String) -> void: blooms.append([k, p]))
 	c.memory_bloom(KEY, "Host")
@@ -252,7 +252,8 @@ func test_each_player_sees_their_own_progress() -> void:
 	s.transport = func(peer: int, method: StringName, args: Array) -> void: sent.append([peer, method, args])
 	h.body.global_position = s.spots[KEY].center
 	assert_true(s.handle_answer(2, KEY, s.spots[KEY].challenge.answers(), 0).charm != "")
-	assert_true(sent.has([2, &"memory_progress", [["john_1_5"]]]), str(sent))
+	assert_eq(sent[-1][1], &"memory_bloom")
+	assert_eq([sent[0][1], sent[0][2][0], sent[0][2][1][-1]], [&"memory_progress", [], {"id": "john_1_5", "step": 1, "charm": true}], "met, not known yet")
 	assert_eq(s.my_verses(), [], "the host has remembered none yet")
 	# The guest's copy.
 	var g := MemorySync.new()
@@ -262,13 +263,15 @@ func test_each_player_sees_their_own_progress() -> void:
 	panel.setup(g)
 	host.add_child(panel)
 	panel.set_open(true)
-	g.memory_progress(["john_1_5", "not_a_verse", 4, "john_1_5"])
+	g.memory_progress(["john_1_5", "not_a_verse", 4, "john_1_5"], [{"id": "john_3_16", "step": 2, "charm": true}, {"id": "john_1_5"}, 7])
+	assert_eq(g.my_learning(), [{"id": "john_3_16", "step": 2, "charm": true}], "real ones, and none they know")
 	assert_eq(g.my_verses(), ["john_1_5"])
 	assert_eq((panel.find_child("Count", true, false) as Label).text, Strings.t("ui.verses.count", {"count": 1, "total": MemoryChallenge.all().size()}))
 	var texts := panel.find_child("List", true, false).get_children().map(func(l: Label) -> String: return l.text)
 	assert_true(texts.has(MemoryChallenge.load_id("john_1_5").full_text()) and texts[-1].contains("Psalm 23"))
-	g.memory_progress("odd")
-	assert_eq(g.my_verses(), [])
+	assert_true(texts.has("John 3:16   (Step 3 of 5)"), str(texts.slice(0, 5)))
+	g.memory_progress("odd", null)
+	assert_eq([g.my_verses(), g.my_learning()], [[], []])
 	panel.set_open(false)
 	panel.free()
 	g.free()
@@ -292,6 +295,143 @@ func test_stones_found_in_the_background_are_the_same_ones() -> void:
 	_free(h)
 
 
+## Someone who answers what stone `key` asks of player `pid` (peer 2), right.
+func _answer(s: MemorySync, pid: String, key: String, now: int, helped := false) -> Dictionary:
+	var asked := s._round_for(pid, key)
+	return s.handle_answer(2, key, MemoryChallenge.answers_in(asked.challenge.parts_at(asked.step)), now, helped)
+
+
+func test_each_step_takes_more_words_away_until_all_are_gone() -> void:
+	for c: MemoryChallenge in MemoryChallenge.all():
+		var before := 0
+		var gone_before: Array = []
+		for step in MemoryDrill.STEPS:
+			var parts := c.parts_at(step)
+			assert_eq("".join(parts.map(func(p: Dictionary) -> String: return p.text)), c.full_text(), "%s step %d reads the same" % [c.id, step])
+			var right := MemoryChallenge.answers_in(parts)
+			assert_true(right.size() <= MemoryChallenge.MOST_GAPS and right.size() <= 32, "%s: %d gaps" % [c.id, right.size()])
+			var letters := 0
+			for w in right:
+				letters += w.length()
+			assert_true(letters >= before, "%s step %d: more is gone" % [c.id, step])
+			before = letters
+			if step < MemoryDrill.STEPS - 1:
+				for w: String in gone_before:
+					assert_true(right.has(w), "%s step %d: '%s' is still gone" % [c.id, step, w])
+				gone_before = Array(right)
+			assert_eq(parts, c.parts_at(step), "the same gaps for host and guest")
+			for i in range(0, right.size(), MemoryPanel.AT_ONCE):
+				var places: Array[int] = []
+				places.assign(range(i, mini(i + MemoryPanel.AT_ONCE, right.size())))
+				var offered := c.choices_for(places, right, 3)
+				for p in places:
+					assert_true(offered.has(right[p]))
+				assert_true(offered.size() >= 3, "%s step %d: a real choice: %s" % [c.id, step, offered])
+		assert_eq(c.parts_at(0), c.parts(), "it starts with the file's gaps")
+		for p in c.parts_at(MemoryDrill.STEPS - 1):
+			for ch: String in p.text:
+				assert_true(p.blank or not MemoryChallenge._is_letter(ch) or ch in ["’", "'"], "%s: nothing left to read: '%s'" % [c.id, p.text])
+
+
+func test_six_verses_come_round_until_they_are_known() -> void:
+	var h := _host(Vector3.ZERO)
+	var s: MemorySync = h.s
+	h.c.inventories[2] = Inventory.new(h.c.registry)
+	s.player_id_for = func(peer: int) -> String: return "gwen-id" if peer == 2 else ""
+	h.body.global_position = s.spots[KEY].center
+	var asked: Array = []
+	var charms := 0
+	var now := 0
+	for i in MemoryDrill.SET_SIZE * MemoryDrill.STEPS:
+		var r := s._round_for("gwen-id", KEY)
+		asked.append(r.id)
+		assert_eq(r.step, i / MemoryDrill.SET_SIZE, "all six before any comes again")
+		now += 5000
+		var done := _answer(s, "gwen-id", KEY, now)
+		assert_true(done.correct and done.more.moved, str(done))
+		charms += int(done.charm != "")
+	assert_eq(asked[0], "john_1_5", "this stone's own verse first")
+	assert_eq(asked.slice(0, 6), asked.slice(24, 30))
+	for id: String in asked.slice(0, 6):
+		assert_eq(MemoryChallenge.find(id).level, 1, "easy ones to start with")
+	assert_eq([charms, s.remembered["gwen-id"]], [6, asked.slice(0, 6)], "a keepsake each, and all six known")
+	var next := s._round_for("gwen-id", KEY)
+	assert_true(not asked.has(next.id) and next.step == 0 and next.learning.size() == 6, "new ones take their places")
+	# Kept after a save, and the same for the guest's own copy.
+	_answer(s, "gwen-id", KEY, now + 5000)
+	var s2 := MemorySync.new()
+	s2.load_saved(JSON.parse_string(JSON.stringify(s.to_save())))
+	assert_eq([s2.remembered, s2.learning], [s.remembered, s.learning])
+	s2.is_host = false
+	s2.spots = s.spots
+	s2.memory_progress(s.remembered["gwen-id"], s.learning["gwen-id"])
+	for key: String in s.spots.keys().slice(0, 20):
+		var a := s._round_for("gwen-id", key)
+		var b := s2.my_round(key)
+		assert_eq([a.id, a.step], [b.id, b.step], "host and guest ask the same")
+	s2.free()
+	# Someone who knows them all is asked for the stone's own, whole; nothing breaks.
+	s.remembered["gwen-id"] = MemoryChallenge.all().map(func(c: MemoryChallenge) -> String: return c.id)
+	var all_known := _answer(s, "gwen-id", KEY, now + 10000)
+	assert_eq([all_known.correct, all_known.charm, all_known.more.step], [true, "", MemoryDrill.STEPS])
+	_free(h)
+
+
+func test_looking_or_many_slips_repeat_the_step() -> void:
+	assert_true(MemoryDrill.moves_on(0, 3, 0, true), "reading is part of the first steps")
+	assert_false(MemoryDrill.moves_on(2, 8, 0, true), "later on it is not")
+	assert_true(MemoryDrill.moves_on(3, 12, 2, false), "a slip or two in a long one is fine")
+	assert_false(MemoryDrill.moves_on(3, 12, 3, false))
+	var h := _host(Vector3.ZERO)
+	var s: MemorySync = h.s
+	h.c.inventories[2] = Inventory.new(h.c.registry)
+	s.player_id_for = func(peer: int) -> String: return "gwen-id" if peer == 2 else ""
+	h.body.global_position = s.spots[KEY].center
+	var wrong: Dictionary = s.handle_answer(2, KEY, ["light", "x", "y"], 0)
+	assert_eq([wrong.correct, wrong.more.wrong], [false, [1, 2]], "which ones to try again")
+	var fixed := _answer(s, "gwen-id", KEY, 5000)
+	assert_eq([fixed.correct, fixed.more.moved, fixed.more.step, fixed.charm != ""], [true, false, 0, true], "flowers and keepsake all the same")
+	assert_eq(s.learning["gwen-id"][-1].id, "john_1_5", "the others come before it is asked again")
+	_free(h)
+
+
+func test_the_panel_keeps_the_right_words_and_hides_the_verse_later() -> void:
+	var h := _host(Vector3.ZERO)
+	var s: MemorySync = h.s
+	s.player_for = func(_id: int) -> Node3D: return h.body
+	s.player_id_for = func(_peer: int) -> String: return "host-id"
+	h.body.global_position = s.spots[KEY].center
+	var long := MemoryChallenge.find("psalm_23_1_4")
+	s.learning["host-id"] = [{"id": long.id, "step": MemoryDrill.STEPS - 1, "charm": true}]
+	s.remembered["host-id"] = MemoryChallenge.all().map(func(c: MemoryChallenge) -> String: return c.id).filter(func(id: String) -> bool: return id != long.id)
+	var panel := MemoryPanel.new()
+	panel.setup(s)
+	host.add_child(panel)
+	var mode := Input.mouse_mode
+	s.open_stone(KEY)
+	var right := MemoryChallenge.answers_in(long.parts_at(MemoryDrill.STEPS - 1))
+	assert_false(panel._text.text.contains("shepherd"), "nothing to read first")
+	assert_eq(panel.recall_text().count(MemoryPanel.BLANK), right.size())
+	for i in right.size():
+		var offered := panel._words.get_children().map(func(b: Button) -> String: return b.text)
+		assert_true(offered.has(right[i]) and offered.size() <= MemoryPanel.AT_ONCE + 5, "gap %d: %s" % [i, offered])
+		if i == 8:  # (one step back over the edge of a group, and on again)
+			panel.undo()
+			assert_true(panel._words.get_children().any(func(b: Button) -> bool: return b.text == right[7]))
+			panel.pick(right[7])
+		panel.pick(right[i] if i != 3 else "sheep")
+	assert_eq(panel.recall_text().count(MemoryPanel.BLANK), 1, "only the wrong one is open again")
+	s._last_try.clear()
+	panel.pick(right[3])
+	assert_true(s.has_remembered("host-id", long.id), "one slip in a long one: known")
+	assert_eq(panel._text.text, long.full_text())
+	assert_true(panel._hint.text.contains(Strings.t("ui.memory.mastered")))
+	panel.set_open(false)
+	panel.free()
+	Input.mouse_mode = mode
+	_free(h)
+
+
 func test_a_charm_the_first_time_only_and_kept_after_saving() -> void:
 	var h := _host(Vector3.ZERO)
 	var s: MemorySync = h.s
@@ -299,58 +439,52 @@ func test_a_charm_the_first_time_only_and_kept_after_saving() -> void:
 	var bag := Inventory.new(reg)
 	h.c.inventories[2] = bag
 	s.player_id_for = func(peer: int) -> String: return "gwen-id" if peer == 2 else ""
-	var by_level := {}
-	for key: String in s.spots:
-		var c: MemoryChallenge = s.spots[key].challenge
-		if not by_level.has(c.level) and c.charm == "":
-			by_level[c.level] = key
+	h.body.global_position = s.spots[KEY].center
 	var now := 0
-	for level in [1, 2, 3]:
-		var key: String = by_level[level]
-		var c: MemoryChallenge = s.spots[key].challenge
-		h.body.global_position = s.spots[key].center
+	for id: String in ["john_1_5", "isaiah_40_31"] + MemoryChallenge.all().filter(func(c: MemoryChallenge) -> bool: return c.level > 1 and c.charm == "").map(func(c: MemoryChallenge) -> String: return c.id).slice(0, 4):
+		var c := MemoryChallenge.find(id)
+		var had := bag.count(c.charm_item())
+		# (She knows all the others, so this is the only one she is asked for.)
+		s.remembered["gwen-id"] = MemoryChallenge.all().map(func(o: MemoryChallenge) -> String: return o.id).filter(func(o: String) -> bool: return o != id)
+		s.learning["gwen-id"] = []
 		now += 5000
-		var wrong: Dictionary = s.handle_answer(2, key, ["x"], now)
-		assert_eq(wrong.charm, "", "no charm for wrong words")
+		assert_eq(s.handle_answer(2, KEY, ["x"], now).charm, "", "no charm for wrong words")
 		now += 5000
-		var r: Dictionary = s.handle_answer(2, key, c.answers(), now)
-		assert_eq(r.charm, MemoryChallenge.LEVEL_CHARMS[level])
-		assert_eq(bag.count(r.charm), 1)
+		assert_eq(_answer(s, "gwen-id", KEY, now).charm, c.charm_item())
+		assert_eq(bag.count(c.charm_item()), had + 1)
 		now += 5000
-		var again: Dictionary = s.handle_answer(2, key, c.answers(), now)
-		assert_true(again.correct, "remembering it again still blooms")
-		assert_eq(again.charm, "", "but the charm comes only once")
-		# The same verse at another stone counts as remembered too.
-		for other: String in s.stones_with(c.id):
-			if other != key:
-				h.body.global_position = s.spots[other].center
-				now += 5000
-				assert_eq(s.handle_answer(2, other, c.answers(), now).charm, "")
-				break
-		assert_eq(bag.count(r.charm), 1)
-	# Isaiah 40:31 ("wings like eagles") gives the Updraft Charm.
-	var isaiah: String = s.stones_with("isaiah_40_31")[0]
-	h.body.global_position = s.spots[isaiah].center
-	assert_eq(s.handle_answer(2, isaiah, s.spots[isaiah].challenge.answers(), now + 5000).charm, "updraft_charm")
-	# Kept after a save.
-	var saved: Variant = JSON.parse_string(JSON.stringify(s.to_save()))
+		var again := _answer(s, "gwen-id", KEY, now)
+		assert_eq([again.correct, again.charm], [true, ""], "but the charm comes only once")
+	assert_eq(MemoryChallenge.find("isaiah_40_31").charm_item(), "updraft_charm", "\"wings like eagles\"")
+	assert_true(bag.count("updraft_charm") == 1)
+	# Its stone starts it for someone new, whatever its level.
+	assert_eq(MemoryDrill.round_at([], [], "isaiah_40_31").id, "isaiah_40_31")
 	var s2 := MemorySync.new()
-	s2.load_saved(saved)
-	assert_true(s2.has_remembered("gwen-id", "isaiah_40_31"))
-	assert_eq((s2.remembered["gwen-id"] as Array).size(), 4)
-	s2.load_saved({"x": ["not_a_verse", 3, "john_1_5", "john_1_5"], 5: ["john_1_5"], "y": "nope"})
-	assert_eq(s2.remembered, {"x": ["john_1_5"]}, "unknown and malformed entries are dropped")
+	s2.load_saved({"x": {"known": ["not_a_verse", 3, "john_1_5", "john_1_5"], "learning": "odd"}, 5: {"known": []}, "y": "nope", "z": ["john_1_5"]})
+	assert_eq([s2.remembered, s2.learning], [{"x": ["john_1_5"]}, {"x": []}], "unknown and malformed entries are dropped")
 	s2.free()
-	# A full bag: no charm yet, and the verse is not marked, so it can be had next time.
+	# A full bag: it can be practised, but it is done only once there is room for its keepsake.
 	var full := Inventory.new(reg)
 	for i in full.slot_count():
 		full.add("planks", 64)
 	h.c.inventories[2] = full
 	s.player_id_for = func(_peer: int) -> String: return "ben-id"
-	h.body.global_position = s.spots[KEY].center
-	assert_eq(s.handle_answer(2, KEY, s.spots[KEY].challenge.answers(), now + 20000).charm, "")
-	assert_false(s.has_remembered("ben-id", "john_1_5"))
+	s.learning["ben-id"] = [{"id": "john_1_5", "step": MemoryDrill.STEPS - 1, "charm": false}]
+	var held := _answer(s, "ben-id", KEY, now + 20000)
+	assert_eq([held.correct, held.charm, held.more.moved, s.has_remembered("ben-id", "john_1_5")], [true, "", false, false])
+	h.c.inventories[2] = bag
+	s.learning["ben-id"] = [{"id": "john_1_5", "step": MemoryDrill.STEPS - 1, "charm": false}]
+	assert_true(_answer(s, "ben-id", KEY, now + 40000).charm != "" and s.has_remembered("ben-id", "john_1_5"))
 	_free(h)
+
+
+func test_verses_remembered_before_stay_remembered() -> void:
+	var r := WorldSave.migrate({"format_version": 19, "world": {}, "pets": [], "memory": {"gwen-id": ["john_1_5", "john_3_16"], "odd": 4}})
+	assert_true(r.ok)
+	var s := MemorySync.new()
+	s.load_saved(r.envelope.memory)
+	assert_eq(s.remembered, {"gwen-id": ["john_1_5", "john_3_16"]})
+	s.free()
 
 
 func test_old_saves_gain_an_empty_memory() -> void:

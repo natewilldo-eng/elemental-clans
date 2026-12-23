@@ -572,3 +572,12 @@ five outfits (shirt, tunic, overalls, jacket, dress) and an eye colour besides t
 outfit goes with either. Colours chosen before are kept. Villagers, Wren and everyone who moves back in look like this
 too, with names to match. The boxes are now stretched from one pattern by the engine, which made building a person
 (and every creature and jeep) about six times as fast, with the very same shapes.
+
+### S5-41: Learning the verses by heart (2026-12-22)
+
+Each player has a set of six verses that keeps coming back: any memory stone shows the one they practised longest ago.
+A verse takes five right answers, with more of its words gone each time: twice with the whole verse to read first, then
+without, and at last every word from memory (a long verse in pieces of a few words). Wrong words are marked and tried
+again; after many slips, or after looking at the verse again, the same step comes once more. A verse known from memory
+joins the player's list and a new one takes its place, easy ones first. Its keepsake comes the first time, as before;
+jeep paint counts the verses known. What was remembered before stays remembered (save version 20). V shows the set.

@@ -1,7 +1,7 @@
 class_name VersesPanel
 extends CanvasLayer
 ## S5-23: press V to see the verses you have remembered at the memory stones (V or Esc closes it): how many of
-## them all, each one in full to read again, and the references still out there. The host keeps the list
+## them all, the ones you are learning (S5-41) and how far each is, each one in full to read again, and the references still out there. The host keeps the list
 ## (MemorySync.remembered) and tells each player their own.
 
 var _sync: MemorySync
@@ -90,10 +90,20 @@ func refresh() -> void:
 		if n > mine.size() and n <= all.size():
 			_list.add_child(_label(Strings.t("ui.verses.paint", {"count": n}), 14, Color(1, 1, 1, 0.75)))
 			break
+	var set_now := _sync.my_learning()
+	if not set_now.is_empty():
+		_list.add_child(_label(Strings.t("ui.verses.learning"), 17, Color(0.92, 0.88, 0.75)))
+		for e: Dictionary in set_now:
+			var c := MemoryChallenge.find(e.id)
+			_list.add_child(_label("%s   (%s)" % [c.reference, MemoryPanel.far_text(e.step)], 16, Color(1.0, 0.94, 0.7)))
+			_list.add_child(_label(c.full_text(), 15, Color(0.95, 0.95, 0.9, 0.85)))
+	if not mine.is_empty():
+		_list.add_child(_label(Strings.t("ui.verses.known"), 17, Color(0.92, 0.88, 0.75)))
 	var left := PackedStringArray()
 	for c: MemoryChallenge in all:
 		if not mine.has(c.id):
-			left.append(c.reference)
+			if not set_now.any(func(e: Dictionary) -> bool: return e.id == c.id):
+				left.append(c.reference)
 			continue
 		_list.add_child(_label(c.reference, 17, Color(1.0, 0.94, 0.7)))
 		_list.add_child(_label(c.full_text(), 16, Color(0.95, 0.95, 0.9)))

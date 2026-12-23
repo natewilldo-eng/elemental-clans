@@ -1,14 +1,17 @@
 class_name MemorySync
 extends Node3D
 ## Memory stones (S2-8, S3-10): the "memory_stone" markers in data/structures/*.json (each names a
-## verse) and the small stones in the meadow and the grove (StonePlacer), each with a Bible verse from
+## verse of its own) and the small stones in the meadow and the grove (StonePlacer), each with a Bible verse from
 ## data/verses/ (MemoryChallenge). Read the stone, then pick its missing words; get them right and
 ## flowers bloom around it for everyone. The first time a player remembers a verse they get its
-## charm, a keepsake (saved by player ID). Entirely optional: nothing is lost for skipping or getting
+## charm, a keepsake (saved by player ID). S5-41: what a stone asks is up to MemoryDrill: a set of verses for
+## each player that keeps coming back with fewer words left, until they know it. Entirely optional: nothing is lost for skipping or getting
 ## it wrong, and each player can hide every stone (GameSettings).
 ##
-##   C -> H   req_memory_answer(key, words)    host checks the player is near and the words
-##   H -> C   memory_result(key, error, right, charm) to the player who asked (charm: the item given, or "")
+##   C -> H   req_memory_answer(key, words, helped)   host checks the player is near and the words
+##   H -> C   memory_result(key, error, right, charm, more) to the player who asked (charm: the item given, or
+##            ""; more: see last_answer)
+##   H -> C   memory_progress(verses, learning)    which they know, and the set they are learning
 ##   H -> C   memory_paint(ids)    S5-38: paints for the jeep, won by remembering enough verses
 ##   H -> all memory_bloom(key, player)        sparkles at the stone (the flowers come as edits)
 ##
@@ -53,8 +56,13 @@ var transport: Callable
 var spots: Dictionary = {}
 ## False when this player hides the stones: they are not drawn and cannot be used.
 var stones_visible := true
-## HOST. Which verses each player has remembered: player ID -> [verse IDs] (saved; see to_save()).
+## HOST. Which verses each player has remembered (knows from memory): player ID -> [verse IDs] (saved; see to_save()).
 var remembered: Dictionary = {}
+## HOST. S5-41. The set each player is learning: player ID -> as MemoryDrill has it (saved).
+var learning: Dictionary = {}
+## What else there is to say about the answer in answer_finished: {step: how far that verse is now (STEPS: known;
+## -1: not kept), moved: whether it went a step on, wrong: [places of the wrong words]}.
+var last_answer: Dictionary = {}
 ## HOST. Callable(peer) -> String: that player's ID (tests). Otherwise MultiplayerManager.players.
 var player_id_for: Callable
 
@@ -64,11 +72,14 @@ var _rng := RandomNumberGenerator.new()
 
 ## CLIENT. The verses this player has remembered, from the host.
 var _mine: Array = []
+## CLIENT. The set they are learning, from the host.
+var _my_set: Array = []
 var _task := -1
 var _job: Dictionary = {}
 var _to_add: Array = []  # stones found, not yet in the world
 var _nodes: Dictionary = {}  # key -> Node3D
 var _last_try: Dictionary = {}  # peer -> msec
+var _slips: Dictionary = {}  # peer -> {id, wrong: how many words were wrong at their first try this round}
 
 
 ## Finds the memory stones of the world made from `world_seed`: the structures' stones and the ones
@@ -139,18 +150,44 @@ func my_verses() -> Array:
 	return remembered.get(_player_id(BuildingController.LOCAL_PLAYER_ID), []) if is_host else _mine
 
 
+## The set of verses the player at this PC is learning (MemoryDrill).
+func my_learning() -> Array:
+	return MemoryDrill.clean(learning.get(_player_id(BuildingController.LOCAL_PLAYER_ID), []) if is_host else _my_set, my_verses())
+
+
+## What stone `key` asks of the player at this PC: {challenge, step} (step -1: nothing is kept, as nobody knows
+## who they are).
+func my_round(key: String) -> Dictionary:
+	if is_host:
+		return _round_for(_player_id(BuildingController.LOCAL_PLAYER_ID), key)
+	return _round(_my_set, _mine, key)
+
+
+func _round_for(pid: String, key: String) -> Dictionary:
+	if pid == "":
+		return {"challenge": spots[key].challenge, "step": -1, "learning": []}
+	return _round(learning.get(pid, []), remembered.get(pid, []), key)
+
+
+func _round(set_now: Array, known: Array, key: String) -> Dictionary:
+	var r := MemoryDrill.round_at(set_now, known, (spots[key].challenge as MemoryChallenge).id)
+	r["challenge"] = MemoryChallenge.find(r.id)
+	return r
+
+
 ## CLIENT. Asks the host for this player's list (once in the world).
 func request_progress() -> void:
 	if not is_host:
 		_send(1, &"req_memory_progress", [])
 
 
-## HOST. Tells `peer` which verses they have remembered.
+## HOST. Tells `peer` which verses they have remembered, and which they are learning.
 func send_progress(peer: int) -> void:
 	if peer == BuildingController.LOCAL_PLAYER_ID:
 		progress_changed.emit()
 	else:
-		_send(peer, &"memory_progress", [(remembered.get(_player_id(peer), []) as Array).duplicate()])
+		var pid := _player_id(peer)
+		_send(peer, &"memory_progress", [(remembered.get(pid, []) as Array).duplicate(), (learning.get(pid, []) as Array).duplicate(true)])
 
 
 ## HOST. Gives `peer` the paints they have earned by now and not had yet: when they remember a verse, and when they
@@ -169,14 +206,18 @@ func give_paints(peer: int) -> void:
 		_send(peer, &"memory_paint", [Array(won)])
 
 
-## HOST. What to save: {player ID: [verse IDs]}.
+## HOST. What to save: {player ID: {known: [verse IDs], learning: their set (MemoryDrill)}}.
 func to_save() -> Dictionary:
-	return remembered.duplicate(true)
+	var out := {}
+	for pid: String in remembered.keys() + learning.keys():
+		out[pid] = {"known": (remembered.get(pid, []) as Array).duplicate(), "learning": (learning.get(pid, []) as Array).duplicate(true)}
+	return out
 
 
 ## HOST. Restores to_save() output, skipping anything malformed or unknown.
 func load_saved(d: Variant) -> void:
 	remembered = {}
+	learning = {}
 	if not d is Dictionary:
 		return
 	var known := {}
@@ -185,13 +226,14 @@ func load_saved(d: Variant) -> void:
 	for pid: Variant in d:
 		if remembered.size() >= MAX_PLAYERS_SAVED:
 			break
-		if not pid is String or pid == "" or not d[pid] is Array:
+		if not pid is String or pid == "" or not d[pid] is Dictionary or not d[pid].get("known") is Array:
 			continue
 		var list: Array = []
-		for v: Variant in d[pid]:
+		for v: Variant in d[pid].known:
 			if v is String and known.has(v) and not list.has(v):
 				list.append(v)
 		remembered[pid] = list
+		learning[pid] = MemoryDrill.clean(d[pid].get("learning"), list)
 
 
 ## Shows or hides every stone for this player.
@@ -227,20 +269,22 @@ func open_stone(key: String) -> void:
 		stone_opened.emit(key)
 
 
-## The local player offers `words` for stone `key`. The answer arrives as answer_finished.
-func request_answer(key: String, words: Array) -> void:
+## The local player offers `words` for stone `key` (`helped`: they looked at the verse again first). The answer
+## arrives as answer_finished.
+func request_answer(key: String, words: Array, helped: bool = false) -> void:
 	if is_host:
-		var r := handle_answer(BuildingController.LOCAL_PLAYER_ID, key, words)
+		var r := handle_answer(BuildingController.LOCAL_PLAYER_ID, key, words, -1, helped)
+		last_answer = r.more
 		answer_finished.emit(key, str(r.error), bool(r.correct), str(r.charm))
 	else:
-		_send(1, &"req_memory_answer", [key, words])
+		_send(1, &"req_memory_answer", [key, words, helped])
 
 
-## HOST. Checks `sender`'s `words` for stone `key`. Right words make flowers bloom around it, and
-## the first time this player remembers the verse they get its charm. Returns {ok, error, correct,
-## flowers (how many grew), charm (the item given, or "")}.
-func handle_answer(sender: int, key: Variant, words: Variant, now_msec: int = -1) -> Dictionary:
-	var out := {"ok": false, "error": "", "correct": false, "flowers": 0, "charm": ""}
+## HOST. Checks `sender`'s `words` for what stone `key` asks of them. Right words make flowers bloom around it
+## and bring the verse a step on (MemoryDrill), and the first time they get its charm. Returns {ok, error,
+## correct, flowers (how many grew), charm (the item given, or ""), more (see last_answer)}.
+func handle_answer(sender: int, key: Variant, words: Variant, now_msec: int = -1, helped: bool = false) -> Dictionary:
+	var out := {"ok": false, "error": "", "correct": false, "flowers": 0, "charm": "", "more": {"step": -1, "moved": false, "wrong": []}}
 	if not key is String or not words is Array or (words as Array).size() > 32:
 		out.error = "malformed"
 		return out
@@ -261,13 +305,24 @@ func handle_answer(sender: int, key: Variant, words: Variant, now_msec: int = -1
 		return out
 	_last_try[sender] = now
 	out.ok = true
-	out.correct = (spot.challenge as MemoryChallenge).check(words)
+	var pid := _player_id(sender)
+	var now_asked := _round_for(pid, key)
+	var c: MemoryChallenge = now_asked.challenge
+	var right := MemoryChallenge.answers_in(c.parts_at(now_asked.step))
+	var wrong := MemoryChallenge.wrong_places(words, right)
+	out.correct = wrong.is_empty() and (words as Array).size() == right.size()
+	out.more.wrong = Array(wrong)
+	if _slips.get(sender, {}).get("id") != c.id:
+		_slips[sender] = {"id": c.id, "wrong": wrong.size()}
+	if pid != "":
+		learning[pid] = now_asked.learning
+		if out.correct:
+			var moves := MemoryDrill.moves_on(now_asked.step, right.size(), _slips[sender].wrong, helped)
+			out.charm = _practised(sender, pid, moves, out.more)
+		send_progress(sender)
 	if out.correct:
+		_slips.erase(sender)
 		out.flowers = bloom(key)
-		out.charm = _give_charm(sender, spot.challenge)
-		if out.charm != "":
-			send_progress(sender)
-			give_paints(sender)
 		var who := _player_name(sender)
 		bloomed.emit(key, who)
 		for id in _clients():
@@ -314,20 +369,21 @@ func bloom_cells(stone: Vector3i) -> Array[Vector3i]:
 
 ## C -> H.
 @rpc("any_peer", "call_remote", "reliable")
-func req_memory_answer(key: Variant, words: Variant) -> void:
+func req_memory_answer(key: Variant, words: Variant, helped: Variant) -> void:
 	if not is_host:
 		return
 	var sender := multiplayer.get_remote_sender_id()
 	var mm := get_node_or_null("/root/MultiplayerManager")
 	if mm == null or not mm.players.has(sender):
 		return
-	var r := handle_answer(sender, key, words)
-	_send(sender, &"memory_result", [str(key), str(r.error), bool(r.correct), str(r.charm)])
+	var r := handle_answer(sender, key, words, -1, helped is bool and helped)
+	_send(sender, &"memory_result", [str(key), str(r.error), bool(r.correct), str(r.charm), r.more])
 
 
 ## H -> C.
 @rpc("authority", "call_remote", "reliable")
-func memory_result(key: String, error: String, correct: bool, charm: String) -> void:
+func memory_result(key: String, error: String, correct: bool, charm: String, more: Dictionary) -> void:
+	last_answer = more
 	answer_finished.emit(key, error, correct, charm)
 
 
@@ -341,12 +397,13 @@ func req_memory_progress() -> void:
 
 ## H -> C.
 @rpc("authority", "call_remote", "reliable")
-func memory_progress(verses: Variant) -> void:
+func memory_progress(verses: Variant, set_now: Variant) -> void:
 	_mine = []
 	if verses is Array:
 		for v: Variant in verses:
-			if v is String and MemoryChallenge.load_id(v) != null and not _mine.has(v):
+			if v is String and MemoryChallenge.find(v) != null and not _mine.has(v):
 				_mine.append(v)
+	_my_set = MemoryDrill.clean(set_now, _mine)
 	progress_changed.emit()
 
 
@@ -370,20 +427,33 @@ func _ready() -> void:
 	bloomed.connect(func(key: String, _p: String) -> void: _sparkle(key))
 
 
-## HOST. The first time `sender` remembers `c`, they get its charm (if it fits in their bag: if not,
-## they can have it next time). Returns the item given, or "".
-func _give_charm(sender: int, c: MemoryChallenge) -> String:
-	var pid := _player_id(sender)
-	var item := c.charm_item()
-	if pid == "" or item == "" or has_remembered(pid, c.id) or building == null:
+## HOST. `sender` (player ID `pid`) got the first verse of their set right: it goes to the back of the set, a step
+## on if it `moves`, and after the last step it is theirs. Its charm comes the first time there is room for it in
+## their bag, and a verse is not done before that. Fills in `more`; returns the charm given, or "".
+func _practised(sender: int, pid: String, moves: bool, more: Dictionary) -> String:
+	var set_now: Array = learning[pid]
+	if set_now.is_empty():  # (they know them all)
+		more.step = MemoryDrill.STEPS
 		return ""
-	var inv: Inventory = building.inventories.get(sender)
-	if inv == null or not inv.can_add(item, 1):
-		return ""
-	inv.add(item, 1)
+	var e: Dictionary = set_now.pop_front()
+	var item := "" if e.charm else MemoryChallenge.find(e.id).charm_item()
+	var inv: Inventory = building.inventories.get(sender) if building != null else null
+	if item != "" and inv != null and inv.can_add(item, 1):
+		inv.add(item, 1)
+		e.charm = true
+	else:
+		item = ""
+	var last := int(e.step) == MemoryDrill.STEPS - 1
+	more.moved = moves and (e.charm or not last)
+	more.step = int(e.step) + (1 if more.moved else 0)
+	if more.step < MemoryDrill.STEPS:
+		e.step = more.step
+		set_now.append(e)
+		return item
 	if not remembered.has(pid):
 		remembered[pid] = []
-	(remembered[pid] as Array).append(c.id)
+	(remembered[pid] as Array).append(e.id)
+	give_paints(sender)
 	return item
 
 

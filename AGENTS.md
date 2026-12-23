@@ -128,6 +128,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | data/npcs/*.json | NPC personas, knowledge, and 24 fallback lines each |
 | data/verses/*.json | Memory stone verses (WEBBE, public domain): reference, exact text, level, blanks |
 | scripts/systems/memory/{memory_challenge,stone_placer}.gd | A verse and its blanks; where stones stand in the open (pure functions of the seed) |
+| scripts/systems/memory/memory_drill.gd | S5-41: learning verses by heart: each player's set of 6, whichever stone they stop at; 5 steps with fewer words left; what moves a verse on (pure functions, the same on host and guest) |
 | scripts/networking/memory_sync.gd | Memory stones: host checks answers, blooms, first-time charms (saved by player ID) |
 | scripts/networking/sleep_sync.gd | Beds and sleeping: host checks night, beds and who is in bed; skips to morning when all are |
 | scripts/ui/frame_counter.gd | F3: where you are, and the frame counter (/fps); how to measure is in docs/PERFORMANCE.md |
