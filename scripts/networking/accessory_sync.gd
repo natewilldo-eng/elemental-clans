@@ -5,7 +5,7 @@ extends Node
 ##
 ##   C -> H   req_accessories()            my world is ready: what is mine?
 ##   C -> H   req_wear(id, on)             put one on, or take it off
-##   H -> C   accessories_owned(owned, worn)   that player's own list, when it changes
+##   H -> C   accessories_owned(owned, worn, paints)   that player's own lists, when they change
 ## The world adds this node (named "AccessorySync") from its first frame and calls attach() later.
 
 ## This player's own list changed (`mine`, `worn`).
@@ -17,6 +17,8 @@ var store: AccessoryStore
 ## This player's own, from the host.
 var mine: Array[String] = []
 var worn: Array[String] = []
+## S5-38: the paints for the jeep this player has won.
+var paints: Array[String] = []
 ## Callable(peer) -> String: that player's ID ("" if they are not in the game).
 var player_id_for: Callable
 ## HOST. Callable(peer): tells everyone how that player is dressed now.
@@ -57,9 +59,9 @@ func tell(peer: int) -> void:
 	if store == null or who == "":
 		return
 	if peer == BuildingController.LOCAL_PLAYER_ID:
-		_take(store.owned(who), store.worn(who))
+		_take(store.owned(who), store.worn(who), store.paints(who))
 	else:
-		_send(peer, &"accessories_owned", [Array(store.owned(who)), Array(store.worn(who))])
+		_send(peer, &"accessories_owned", [Array(store.owned(who)), Array(store.worn(who)), Array(store.paints(who))])
 	if show_everyone.is_valid():
 		show_everyone.call(peer)
 
@@ -79,14 +81,15 @@ func req_wear(id: Variant, on: Variant) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func accessories_owned(owned: Variant, p_worn: Variant) -> void:
-	_take(Accessories.clean(owned), Accessories.clean_worn(p_worn))
+func accessories_owned(owned: Variant, p_worn: Variant, p_paints: Variant) -> void:
+	_take(Accessories.clean(owned), Accessories.clean_worn(p_worn), JeepPaints.clean_list(p_paints))
 
 
 # --- Internals ---
 
-func _take(owned: Array[String], p_worn: Array[String]) -> void:
+func _take(owned: Array[String], p_worn: Array[String], p_paints: Array[String]) -> void:
 	mine = owned
+	paints = p_paints
 	worn = p_worn
 	changed.emit()
 

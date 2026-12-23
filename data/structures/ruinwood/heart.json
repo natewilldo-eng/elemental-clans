@@ -9,13 +9,17 @@
   "markers": [
     {"type": "chest", "id": "chest", "pos": [6, 1, 4], "loot": {"carved_stone": 6, "elder_sapling": 2, "lantern": 2}},
     {"type": "note", "id": "note", "pos": [14, 1, 14], "title": "note.city_heart.title", "text": "note.city_heart.text"},
+    {"type": "repair", "id": "repair", "what": "square", "pos": [10, 1, 10], "size": 21, "radius": 9.5, "open_floor": 0, "stairs": [9, 15, 3, 5],
+      "columns": [[2, 7], [18, 7], [2, 13], [18, 13], [7, 18], [13, 18]], "column_height": 4, "lights": 4, "reach": 8, "clear": 40, "done": "repair.square.done",
+      "words": {"paving": "repair.missing.paving", "columns": "repair.missing.columns", "light": "repair.missing.square_light"}},
+    {"type": "chest", "id": "wardens_chest", "lock": "repair", "pos": [16, 1, 7], "loot": {"sunrise_lantern": 1, "carved_stone": 16, "flowering_vines": 8, "sea_glass": 8, "star_charm": 1}},
     {"type": "beam", "id": "light", "pos": [10, 1, 0], "dir": [0, 0, 1]},
     {"type": "mirror", "id": "mirror1", "puzzle": "light", "pos": [10, 1, 5], "step": 2},
     {"type": "mirror", "id": "mirror2", "puzzle": "light", "pos": [15, 1, 5], "step": 0},
     {"type": "mirror", "id": "mirror3", "puzzle": "light", "pos": [15, 1, 15], "step": 2},
     {"type": "light_stone", "id": "stone", "puzzle": "light", "pos": [5, 1, 15]},
     {"type": "chest", "id": "light_chest", "lock": "light", "pos": [5, 1, 17], "loot": {"skystone": 8, "sunrise_lantern": 1, "flowering_vines": 6}},
-    {"type": "note", "id": "light_note", "pos": [12, 1, 4], "title": "note.light.title", "text": "note.light.text"}
+    {"type": "note", "id": "light_note", "pos": [12, 1, 4], "title": "note.light.title", "text": "note.light.text", "mends": false}
   ],
   "layers": [
     [".......SSSS.SS.......", ".....SSSSSSSSSSS.....", "....SSSSSSSSSSSSS....", "...SSSSSCCCCCSSSSS...", "..SSSSCCSSSSSCCSSSS..", ".SSSSCCSSSSSSSCCSS.S.", ".SSSCCSSSSSSSSSCCSSS.", "SSSSCSSSSSSSSSSSC.SSS", "SSSCSSSSSSSSSSSSSCS.S", "SS.CSSSSSSSSSSSSSCSSS", "SSSCSSSSSSSSSSSSSCSSS", ".SSCSSSSSSSSSSSSSCSSS", "SSSCSSSSSSSSSSSSSCSSS", "S.SSCSSSSSSSSSSSCSSSS", ".SSSCCSSSSSSSSSCCSSS.", ".SSSSCCSSSSSSSCCSSSS.", "..SSSSCCSSSSSCCSSS...", "...SSSSSCCCCCSSSSS...", "....SS.SSSSSSSSSS....", ".....SSS.SSSSSSS.....", ".......SSSSSS........"],

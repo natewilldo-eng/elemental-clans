@@ -28,6 +28,7 @@ var _beam: SpotLight3D
 var _sound: AudioStreamPlayer3D
 var _box: AnimatableBody3D
 var _shown_parts: Variant = null
+var _shown_paint := ""
 var _spin := 0.0
 
 static var _hum: AudioStreamWAV
@@ -68,10 +69,11 @@ func _ready() -> void:
 	add_child(_sound)
 
 
-## Shows what has been put in so far.
-func show_mended(rules: JeepRules, parts: Dictionary) -> void:
-	if _shown_parts != null and _shown_parts == parts:
+## Shows what has been put in so far, and once it is mended its `paint` (S5-38: JeepPaints).
+func show_mended(rules: JeepRules, parts: Dictionary, paint: String) -> void:
+	if _shown_parts != null and _shown_parts == parts and _shown_paint == paint:
 		return
+	_shown_paint = paint
 	_shown_parts = parts.duplicate()
 	if _frame != null:
 		_frame.free()
@@ -79,7 +81,7 @@ func show_mended(rules: JeepRules, parts: Dictionary) -> void:
 	_frame = Node3D.new()
 	add_child(_frame)
 	var done := rules.is_mended(parts)
-	_frame.add_child(_mesh(PetShape.mesh(_car(rules, parts, done)), _paint(), true))
+	_frame.add_child(_mesh(PetShape.mesh(_car(rules, parts, done, JeepPaints.color_of(paint, GREEN))), _paint(), true))
 	var on := 4 if done else 2 + mini(_share(rules, parts, "log", 2), 2)
 	for i in 4:
 		if i >= on:  # stones stand where a wheel is missing
@@ -113,8 +115,8 @@ static func _share(rules: JeepRules, parts: Dictionary, item: String, steps: int
 	return steps if all <= 0 else floori(float(int(parts.get(item, 0)) * steps) / all)
 
 
-static func _car(rules: JeepRules, parts: Dictionary, done: bool) -> Array:
-	var paint := GREEN if done else GREEN.lerp(Color("#7b6a4d"), 0.4)
+static func _car(rules: JeepRules, parts: Dictionary, done: bool, color: Color) -> Array:
+	var paint := color if done else GREEN.lerp(Color("#7b6a4d"), 0.4)
 	var out := [
 		PetShape.box(Vector3(1.5, 0.22, 2.9), Vector3(0, 0.46, 0), DARK),                     # frame
 		PetShape.box(Vector3(1.56, 0.36, 1.0), Vector3(0, 0.76, -0.98), paint),               # bonnet

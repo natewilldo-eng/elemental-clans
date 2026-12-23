@@ -86,6 +86,10 @@ func refresh() -> void:
 	_count.text = Strings.t("ui.verses.count", {"count": mine.size(), "total": all.size()})
 	_bar.max_value = all.size()
 	_bar.value = mine.size()
+	for n in JeepPaints.verse_steps():
+		if n > mine.size() and n <= all.size():
+			_list.add_child(_label(Strings.t("ui.verses.paint", {"count": n}), 14, Color(1, 1, 1, 0.75)))
+			break
 	var left := PackedStringArray()
 	for c: MemoryChallenge in all:
 		if not mine.has(c.id):

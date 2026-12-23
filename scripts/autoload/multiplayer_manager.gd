@@ -55,7 +55,8 @@ extends Node
 ## player's own; chest_opened is gone).
 ## 45: people come back to mended places (S5-32: folk_here).
 ## 46: charms have powers (S5-33: lamps_now); going to other players (S5-35: TravelSync).
-## 47: terrain version 9 and the catacombs (S5-36: welcome says which city squares have none).
+## 47: terrain version 9 and the catacombs (S5-36: welcome says which city squares have none);
+## jeep paint (S5-38: req_jeep_paint; jeep_state and accessories_owned carry paint).
 const PROTOCOL_VERSION := 47
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also

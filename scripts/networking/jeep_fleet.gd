@@ -127,6 +127,18 @@ func nearest(at: Vector3) -> JeepSync:
 	return best
 
 
+## The mended jeep `at` is beside (for painting), the nearest if there are several, or null.
+func paintable(at: Vector3) -> JeepSync:
+	var best: JeepSync = null
+	var best_d := JeepSync.REACH
+	for j in jeeps:
+		var d := at.distance_to(j.shown.pos)
+		if j.known and j.is_mended() and d <= best_d:
+			best = j
+			best_d = d
+	return best
+
+
 ## HOST. Saved as "jeeps".
 func to_save() -> Array:
 	return jeeps.map(func(j: JeepSync) -> Dictionary: return j.to_save())

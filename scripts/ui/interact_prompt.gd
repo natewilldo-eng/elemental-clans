@@ -215,7 +215,7 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 			return Strings.t("ui.interact.small_lamp_light" if spot.get("held", false) else "ui.interact.small_lamp_dark")
 		return Strings.t("ui.interact.lamp_light" if spot.get("held", false) else "ui.interact.lamp_dark")
 	if spot.get("sealed", false):
-		return Strings.t("ui.interact.chest_sealed")
+		return Strings.t("ui.interact.chest_wardens" if str(spot.marker.get("lock")).ends_with("/repair") else "ui.interact.chest_sealed")
 	if spot.type == "npc":
 		return Strings.t("ui.interact.talk", {"name": str(spot.get("name", ""))})
 	if spot.type == "memory_stone":

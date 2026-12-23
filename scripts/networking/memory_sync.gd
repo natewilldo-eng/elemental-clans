@@ -9,6 +9,7 @@ extends Node3D
 ##
 ##   C -> H   req_memory_answer(key, words)    host checks the player is near and the words
 ##   H -> C   memory_result(key, error, right, charm) to the player who asked (charm: the item given, or "")
+##   H -> C   memory_paint(ids)    S5-38: paints for the jeep, won by remembering enough verses
 ##   H -> all memory_bloom(key, player)        sparkles at the stone (the flowers come as edits)
 ##
 ## The flowers are ordinary world edits made by the host (BuildingController.world_edit), so they
@@ -23,6 +24,10 @@ signal stone_opened(key: String)
 signal answer_finished(key: String, error: String, correct: bool, charm: String)
 ## S5-23: the list of verses this player has remembered changed (my_verses()).
 signal progress_changed
+## S5-38: this player won paints for the jeep (ids) by remembering verses.
+signal paint_won(ids: Array[String])
+## HOST. `peer` won paints: they are in `accessories` already.
+signal paints_given(peer: int)
 ## On every peer: someone remembered stone `key`'s words.
 signal bloomed(key: String, player: String)
 
@@ -52,6 +57,10 @@ var stones_visible := true
 var remembered: Dictionary = {}
 ## HOST. Callable(peer) -> String: that player's ID (tests). Otherwise MultiplayerManager.players.
 var player_id_for: Callable
+
+## HOST. Where won paints are kept. Null: none are given.
+var accessories: AccessoryStore
+var _rng := RandomNumberGenerator.new()
 
 ## CLIENT. The verses this player has remembered, from the host.
 var _mine: Array = []
@@ -142,6 +151,22 @@ func send_progress(peer: int) -> void:
 		progress_changed.emit()
 	else:
 		_send(peer, &"memory_progress", [(remembered.get(_player_id(peer), []) as Array).duplicate()])
+
+
+## HOST. Gives `peer` the paints they have earned by now and not had yet: when they remember a verse, and when they
+## join (they may have remembered many before there was paint).
+func give_paints(peer: int) -> void:
+	if accessories == null:
+		return
+	var id := _player_id(peer)
+	var won := accessories.give_for_verses(id, JeepPaints.won_by_verses((remembered.get(id, []) as Array).size()), _rng)
+	if won.is_empty():
+		return
+	paints_given.emit(peer)
+	if peer == BuildingController.LOCAL_PLAYER_ID:
+		paint_won.emit(won)
+	else:
+		_send(peer, &"memory_paint", [Array(won)])
 
 
 ## HOST. What to save: {player ID: [verse IDs]}.
@@ -242,6 +267,7 @@ func handle_answer(sender: int, key: Variant, words: Variant, now_msec: int = -1
 		out.charm = _give_charm(sender, spot.challenge)
 		if out.charm != "":
 			send_progress(sender)
+			give_paints(sender)
 		var who := _player_name(sender)
 		bloomed.emit(key, who)
 		for id in _clients():
@@ -310,6 +336,7 @@ func memory_result(key: String, error: String, correct: bool, charm: String) -> 
 func req_memory_progress() -> void:
 	if is_host:
 		send_progress(multiplayer.get_remote_sender_id())
+		give_paints(multiplayer.get_remote_sender_id())
 
 
 ## H -> C.
@@ -321,6 +348,14 @@ func memory_progress(verses: Variant) -> void:
 			if v is String and MemoryChallenge.load_id(v) != null and not _mine.has(v):
 				_mine.append(v)
 	progress_changed.emit()
+
+
+## H -> C.
+@rpc("authority", "call_remote", "reliable")
+func memory_paint(ids: Variant) -> void:
+	var won := JeepPaints.clean_list(ids)
+	if not won.is_empty():
+		paint_won.emit(won)
 
 
 ## H -> all clients.

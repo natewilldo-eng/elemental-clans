@@ -46,6 +46,7 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | C -> H | `req_memory_answer` | key, words | MemorySync: the words a player picked for a memory stone (key "<structure>/<marker>", e.g. "watchtower/stone"). The host checks the player is within 5.5 blocks and tries at most every 1.5 s, then checks the words. |
 | C -> H / H -> C | `req_memory_progress` / `memory_progress` | none / [verse IDs] | S5-23: which verses this player has remembered: asked for on entering the world, and sent again when one is added. |
 | H -> C | `memory_result` | key, error, correct | The answer, to that player only. Wrong words cost nothing. |
+| H -> C | `memory_paint` | [paint ids] | S5-38: paints for the jeep, won by remembering enough verses (data/jeep_paints.json, `verses`). |
 | H -> all | `memory_bloom` | key, player | Right words: sparkles at the stone. The flowers themselves arrive as ordinary edits (player id 0), so they are saved and reach late joiners. |
 | C -> H | `req_compass` | - | CompassSync (S4-14): sent once the peer's world is ready. The host answers with `compass_known` and the roster, and sends it roster updates from then on. |
 | H -> C | `compass_known` | ids | The landmarks this player (by player ID) has found before in this world. |
@@ -66,7 +67,8 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | C -> H | `req_jeep_use` | - | E at the jeep or in it: put in missing parts from the inventory, get in, or get out. The host checks reach, the inventory and the seats. |
 | C -> H | `req_jeep_drive` | throttle, steer, brake | The driver's keys, 20 a second (unreliable). Ignored from anyone else; let go after half a second of silence. |
 | C -> H | `req_jeep_leave` | - | This player was taken elsewhere (woke in their bed): their seat is free. |
-| H -> all | `jeep_state` | parts, found, driver, passenger, pet | Whenever any of it changes, and to late joiners. |
+| C -> H | `req_jeep_paint` | paint id, or "" for its own green | S5-38 (protocol 47): paint this mended jeep. The host checks that the player has won that paint and stands beside it. |
+| H -> all | `jeep_state` | parts, found, driver, passenger, pet, paint | Whenever any of it changes, and to late joiners. |
 | H -> all | `jeep_pose` | position, yaw, pitch, roll, speed | 20 a second while it moves (unreliable). `jeep_stands` (protocol 42) says the same, but is sure to arrive: once when it stops, and to late joiners. |
 | H -> C | `jeep_out` | position | They are out of the jeep, standing there. |
 | H -> C | `jeep_event` | kind, params | A message for the player (JeepSync.EVENTS). |
@@ -82,7 +84,7 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | (UDP 7778-7780) | `HAVEN?` / {haven, id, name, players, max, port, protocol} | | S5-25, LanGames: outside the game's own connection: the main menu asks the home network which games there are; a host answers. |
 | H -> C | `players_shown` | {peer: [name, look, worn]} | MultiplayerManager (protocol 40): who is in the game and how they look, when someone joins or leaves. `look` is five numbers, places in PlayerLook.COLORS; each player sends their own in `hello` and the host checks it. `worn` (protocol 41): ids of the accessories they have on, from the host's own list. |
 | C -> H | `req_accessories`, `req_wear` | (none); id, on | AccessorySync (S5-19, protocol 41): my world is ready; put an accessory on or take it off (the host checks it is theirs). |
-| H -> C | `accessories_owned` | owned, worn | That player's own accessories, when they change. They are won only as task prizes: `reward_result` and `parent_prize` then name `wear:<id>`. |
+| H -> C | `accessories_owned` | owned, worn, paints (S5-38) | That player's own accessories, when they change. They are won only as task prizes: `reward_result` and `parent_prize` then name `wear:<id>`, or `paint:<id>` for a jeep paint. |
 | C -> H | `req_storage_open`, `req_storage_move`, `req_storage_send`, `req_storage_close` | cell; from, to; from; (none) | StorageSync (S5-27, protocol 43): look in a chest; move a slot (0-35 the pack, 36-62 the chest); send a stack across; done. The host checks reach and rate each time. |
 | C -> H | `req_travel` / `answer` | to, kind / from, yes | TravelSync (S5-35, protocol 46): go to a player ("go") or bring them here ("bring"); who is asked says yes or no. The host's own player does not ask. |
 | H -> C | `asked` / `go_to` / `told` | from, name, kind / at, yaw / key, name | TravelSync: somebody asks you (0: no more); stand there now; what became of it. |

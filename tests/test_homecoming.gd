@@ -365,7 +365,7 @@ func test_the_people_are_whole_and_on_brand() -> void:
 	var text := JSON.stringify(Homecoming.data()).to_lower()
 	for w: String in load("res://tests/test_dialogue.gd").FORBIDDEN_IP_WORDS:
 		assert_false(text.contains(w), "'%s'" % w)
-	for kind: String in ["lighthouse", "bridge_ruin", "library", "watchtower"]:
+	for kind: String in ["lighthouse", "bridge_ruin", "library", "watchtower", "ruinwood/heart"]:
 		var t := Homecoming.template(kind)
 		assert_true(Strings.has(str(t.came)))
 		for mended in [true, false]:
@@ -391,3 +391,111 @@ func test_nonsense_is_skipped_and_older_saves_migrate() -> void:
 	assert_eq(h.here, {"bridge_ruin/deck": true}, "remembered until the world is ready")
 	h.free()
 	assert_eq(WorldSave.migrate({"format_version": 17}).envelope.get("folk"), {})
+
+
+## An old city square (S5-39), made known near its peers as FarPlaces does.
+func _square(c: BuildingController, a: Dictionary) -> String:
+	var s: StructureSync = a.s
+	var h: Dictionary = Ruins.hearts_near(SEED, TerrainGenerator.first_ruinwood_center(SEED), 500.0)[0]
+	var p := Ruins.heart_placement(SEED, h)
+	s.add_placement(p)
+	return "%s/repair" % p.id
+
+
+## Mends it as a player might: any blocks in the holes, wooden posts on the stumps, torches where they like.
+func _mend_square(c: BuildingController, r: Dictionary) -> void:
+	for z in 21:
+		for x in 21:
+			var at: Vector3i = r.origin + Vector3i(x, 0, z)
+			var id := c.block_at(at)
+			if Vector2(x - 10, z - 10).length() <= 9.5 and not (x in [9, 10, 11] and z >= 15 and z < 20) and (BlockLibrary.walk_through(id) or id in BlockLibrary.SOIL):
+				if id != 0:
+					c.world_edit(at, 0)
+				c.world_edit(at, BlockLibrary.PLANKS)
+	for post: Array in r.marker.columns:
+		for y in range(1, 5):
+			var at: Vector3i = r.origin + Vector3i(int(post[0]), y, int(post[1]))
+			if BlockLibrary.walk_through(c.block_at(at)):
+				c.world_edit(at, BlockLibrary.PLANKS)
+	for lamp: Vector3i in [Vector3i(3, 1, 5), Vector3i(17, 1, 5), Vector3i(4, 1, 15), Vector3i(16, 1, 15)]:
+		c.world_edit(r.origin + lamp, BlockLibrary.LANTERN)
+
+
+func test_a_mended_square_opens_the_chest_and_brings_the_wardens() -> void:
+	var c := _controller()
+	var time := [1.0]
+	var a := _peer(c, 1, time)
+	var s: StructureSync = a.s
+	var key := _square(c, a)
+	var place := key.get_base_dir()
+	var r: Dictionary = s.repairs[key]
+	var chest := place + "/wardens_chest"
+	assert_eq(r.missing, RepairCheck.SQUARE_PARTS, "an old square needs everything")
+	assert_true(s.is_sealed(chest))
+	var note := s.note_text(s.spots[place + "/note"])
+	assert_true(note.contains(Strings.t("repair.missing.columns")) and note.contains(Strings.t("repair.missing.paving")))
+	assert_false(s.note_text(s.spots[place + "/light_note"]).contains("Pencilled"), "the note about the light has its own puzzle")
+	var changed: Array = []
+	s.repair_changed.connect(func(k: String) -> void: changed.append([k, s.repairs[k].done]))
+	_mend_square(c, r)
+	s.check_repairs()
+	assert_eq(r.missing, [] as Array[String])
+	assert_eq(changed, [[key, true]])
+	assert_false(s.is_sealed(chest), "the wardens' chest opens")
+	a.h.tick()
+	time[0] = 3.0
+	a.h.tick()
+	a.h.refresh()
+	for i in 2:
+		assert_eq(a.n.residents["%s:%d" % [key, i]].npc.role, "street-warden")
+		assert_true(a.n.residents["%s:%d" % [key, i]].route.legs.size() >= 3, "on their rounds, not standing about")
+	# Somebody who comes near later finds it mended, and hears of it for the mist.
+	var later := _peer(c, 1, time)
+	var heard: Array = []
+	later.s.repair_changed.connect(func(k: String) -> void: heard.append(k))
+	assert_eq(_square(c, later), key)
+	assert_eq(heard, [key])
+	# In the game what was generated there is worked out on a worker thread: the same is found, a little later.
+	var quiet := _peer(c, 1, time)
+	quiet.s.in_background = true
+	_square(c, quiet)
+	quiet.s.check_repairs()
+	assert_false(quiet.s.repairs[key].done, "not known yet")
+	for i in 600:
+		if quiet.s.repairs[key].done:
+			break
+		await host.get_tree().process_frame
+	assert_eq(quiet.s.repairs[key].missing, [] as Array[String])
+	_free(quiet)
+	# A light out: the wardens stay, the chest waits, and the note says what is wrong.
+	c.world_edit(r.origin + Vector3i(3, 1, 5), 0)
+	s.check_repairs()
+	a.h.refresh()
+	assert_eq(r.missing, ["light"] as Array[String])
+	assert_true(s.is_sealed(chest) and a.n.residents.has(key + ":0"))
+	assert_true(s.note_text(s.spots[place + "/note"]).contains(Strings.t("repair.missing.square_light")))
+	_free(a)
+	_free(later)
+	c.free()
+
+
+func test_the_wardens_rounds_are_clear_of_everything_in_the_square() -> void:
+	var s := StructurePlacer.structure(Ruins.HEART)
+	var t := Homecoming.template(Ruins.HEART)
+	var things: Array = s.markers.filter(func(m: Dictionary) -> bool: return m.type in ["chest", "note", "mirror", "light_stone"]).map(func(m: Dictionary) -> Vector3i: return m.pos)
+	for m: Dictionary in s.markers:
+		if m.type in ["chest", "note"]:
+			assert_eq(s.block_at(m.pos), 0, "%s stands in the open" % m.id)
+	for person: Dictionary in t.people:
+		var paths: Array = (person.route as Array).map(func(leg: Dictionary) -> Array: return leg.path)
+		for at: Array in person.spots:
+			paths.append([at, at])
+		for path: Array in paths:
+			for i in range(1, path.size()):
+				var from := Vector3(path[i - 1][0], path[i - 1][1], path[i - 1][2])
+				var to := Vector3(path[i][0], path[i][1], path[i][2])
+				for k in 21:
+					var cell := Vector3i((from.lerp(to, k / 20.0) + Vector3(10.5, 1, 10.5)).floor())
+					assert_eq(s.block_at(cell), 0, "%s is free" % cell)
+					assert_false(things.has(cell), "nothing stands at %s" % cell)
+					assert_false(cell.x in [9, 10, 11] and cell.z >= 15, "nobody falls down the stairs at %s" % cell)

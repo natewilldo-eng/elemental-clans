@@ -356,13 +356,13 @@ func test_guests_draw_what_the_host_sends() -> void:
 	w.j.handle_request(7)
 	for m: Array in sent.duplicate():
 		if m[1] == &"jeep_state":
-			g.receive_state(m[2][0], m[2][1], m[2][2], m[2][3], m[2][4])
+			g.receive_state(m[2][0], m[2][1], m[2][2], m[2][3], m[2][4], m[2][5])
 		elif m[1] == &"jeep_pose" or m[1] == &"jeep_stands":
 			g.receive_pose(m[2][0], m[2][1], m[2][2], m[2][3], m[2][4])
 	assert_true(g.known)
 	assert_eq(g.shown.pos, w.j.motion.pos)
 	g.receive_pose(Vector3.INF, 0.0, 0.0, 0.0, 0.0)
-	g.receive_state("x", 1, 2, 3, 4)
+	g.receive_state("x", 1, 2, 3, 4, 5)
 	assert_eq(g._net.pos, w.j.motion.pos, "nonsense changes nothing")
 	var spot := g.spot_in_view(Vector3(-2.5, 11.5, 0.5), Vector3(1, -0.3, 0).normalized())
 	assert_eq([spot.get("type"), spot.get("mended")], ["jeep", false])
@@ -376,9 +376,9 @@ func test_the_model_shows_what_is_missing() -> void:
 	var r := JeepRules.load_file()
 	var b := JeepBody.new()
 	host.add_child(b)
-	b.show_mended(r, {})
+	b.show_mended(r, {}, "")
 	assert_eq([b.wheels.size(), b._lamps], [2, null])
-	b.show_mended(r, r.parts)
+	b.show_mended(r, r.parts, "")
 	assert_eq(b.wheels.size(), 4)
 	assert_true(b._lamps != null)
 	b.show_at({"pos": Vector3(1, 2, 3), "yaw": 0.5, "pitch": 0.0, "roll": 0.0, "speed": 5.0}, 0.1, true, 22.0)

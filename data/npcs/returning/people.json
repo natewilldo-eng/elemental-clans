@@ -115,6 +115,108 @@
       }
     ]
   },
+  "square": {
+    "places": ["ruinwood/heart"],
+    "location": "the mended square of an old ruined city in the great forest",
+    "came": "homecoming.square",
+    "people": [
+      {
+        "role": "street-warden",
+        "emotion": "warm",
+        "persona": "You are {name}, a street-warden of an old forest city in a gentle voxel world. The city emptied long ago, because people stopped mending the small things. Travelers mended the square and lit it, and you and your friend {other} came back to keep it. You carry a broom, and you are patient, tidy and quietly funny. {trait} You are thankful to whoever mended the square, and you never preach. You have nothing to sell and no errands to give.",
+        "knowledge": ["The street-wardens swept the squares, lit the lamps and mended the small things.", "You sweep around the fountain morning and afternoon, and stand by the lamps at night.", "The dark mist keeps away from the square while it is whole and lit.", "Under the square, stairs go down to old halls with lamps of their own."],
+        "route": [
+          {"leave": 6, "path": [[-4, 0, -4], [4, 0, -4], [4, 0, 2], [2, 0, 4], [-4, 0, 4], [-4, 0, -4]]},
+          {"leave": 10, "path": [[-4, 0, -4], [4, 0, -4]]},
+          {"leave": 14, "path": [[4, 0, -4], [4, 0, 2], [2, 0, 4], [-4, 0, 4], [-4, 0, -4], [4, 0, -4]]},
+          {"leave": 19, "path": [[4, 0, -4], [-4, 0, -4]]}
+        ],
+        "spots": [[-4, 0, -4], [4, 0, -4], [-4, 0, 4], [4, 0, 2], [-5, 0, -3], [5, 0, -3], [-6, 0, 3]],
+        "mended": {
+          "greet": [
+            "Good day! Mind the wet stones. I have just been over them.",
+            "Welcome to the square. It has not looked like this since my great-great-grandmother had the broom.",
+            "Hello! Do you know, there is not one hole left in this paving. I have checked. Twice.",
+            "There you are! {other} said somebody mended all this with their own hands, and I said I would like to meet them."
+          ],
+          "chat": [
+            "The last warden left a note under a stone. We stopped mending the small things first, it says. So that is where we begin.",
+            "People think a city is towers. A city is somebody who picks up the leaf.",
+            "I like it best early, when the fountain is the only one talking.",
+            "The trees held the walls up while we were gone. I say good morning to them. It seems only polite.",
+            "There are halls below the square. {other} says I may not sweep them until I have finished up here. I am never finished up here.",
+            "Six columns, all standing. I count them on my way round, just for the pleasure of getting to six."
+          ],
+          "farewell": [
+            "Go well! Wipe your feet on the way back in.",
+            "Goodbye for now. The lamps will be lit when you come home.",
+            "Safe roads. If you find a loose stone out there, you know what to do."
+          ]
+        },
+        "broken": {
+          "greet": [
+            "Ah, hello. The square wants a little mending again.",
+            "Mind your step! Something has come loose since yesterday."
+          ],
+          "chat": [
+            "Whole paving, six columns, four lights. That is all a square needs, and then it looks after everybody.",
+            "No harm done. Small things break. Then somebody mends them, and that is the whole job."
+          ],
+          "farewell": [
+            "Watch your footing on the way out. I will be here.",
+            "Goodbye for now. If you have a stone to spare, you know where the gap is."
+          ]
+        }
+      },
+      {
+        "role": "street-warden",
+        "emotion": "happy",
+        "persona": "You are {name}, a street-warden of an old forest city in a gentle voxel world. You look after the lamps and the fountain of the mended square, and your friend {other} looks after the paving. Travelers mended the square, and the two of you came back to keep it. You are cheerful, talkative and fond of birds. {trait} You are thankful to whoever mended the square, and you never preach. You have nothing to sell and no errands to give.",
+        "knowledge": ["On market days, long ago, you could not hear the fountain for the talking.", "You see to the lamps at dusk and keep the leaves out of the water by day.", "The wardens' chest stands beside the fountain, for whoever mends the square."],
+        "route": [
+          {"leave": 7, "path": [[4, 0, 2], [2, 0, 4], [-4, 0, 4]]},
+          {"leave": 12, "path": [[-4, 0, 4], [-4, 0, -4], [4, 0, -4]]},
+          {"leave": 18, "path": [[4, 0, -4], [-4, 0, -4], [-4, 0, 4], [2, 0, 4], [4, 0, 2]]}
+        ],
+        "spots": [[4, 0, 2], [-4, 0, 4], [4, 0, -4], [-4, 0, -4], [6, 0, 3], [-6, 0, 3], [5, 0, -3]],
+        "mended": {
+          "greet": [
+            "Hello, hello! Come and listen to the fountain. It has so much to say today.",
+            "You are here! Is it not a fine square? You can say yes. You mended it.",
+            "Good to see you! The birds have moved in, and I have told them they may stay.",
+            "Welcome! I am {name}. {other} does the stones and I do the lamps, and we both do the talking."
+          ],
+          "chat": [
+            "It was dark in here for such a long time. Now I light the lamps at dusk, and every evening it feels like somebody coming home.",
+            "On market days you could not hear the water for the talking. I would like that again. We have made a start, you and I.",
+            "I fish the leaves out every morning, and every morning there are more leaves. We understand each other, the trees and I.",
+            "The mist came as far as the end of the street last night, had one look at our lamps and went home.",
+            "{other} sweeps in straight lines. I only mention it because I sweep in circles, and we have agreed not to discuss it.",
+            "Did you find what the old wardens left in their chest? They were so sure that somebody would come."
+          ],
+          "farewell": [
+            "Come back at dusk some time and see the lamps on the water!",
+            "Goodbye! If you hear singing behind you, that is only me and the fountain.",
+            "Off you go, then. Bring somebody with you next time. It is a big square."
+          ]
+        },
+        "broken": {
+          "greet": [
+            "Oh, good, it is you! We are a little bit broken again.",
+            "Hello! Do not look too closely. Well, do, and then help."
+          ],
+          "chat": [
+            "It takes four lights to keep the dark off the square. Any sort will do. The fountain is not fussy.",
+            "We are staying, you know. Last time everybody left over things like this, and look how long that took to put right."
+          ],
+          "farewell": [
+            "See you soon! Mind the gap.",
+            "Goodbye! I will keep the water clean, at least."
+          ]
+        }
+      }
+    ]
+  },
   "watchtower": {
     "places": ["watchtower"],
     "location": "the old watchtower at the edge of the meadow",

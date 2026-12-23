@@ -38,7 +38,8 @@ const SEATS := [Vector3(-0.4, 0.42, 0.2), Vector3(0.4, 0.42, 0.2)]
 const PET_SEAT := Vector3(0.0, 0.86, 1.02)
 const USES_PER_SECOND := 4.0
 const EVENTS := {"found": "jeep.found", "parts": "jeep.parts", "nothing": "jeep.nothing", "mended": "jeep.mended",
-	"full": "jeep.full", "drive": "jeep.drive", "ride": "jeep.ride", "rescued": "jeep.rescued", "water": "jeep.water"}
+	"full": "jeep.full", "drive": "jeep.drive", "ride": "jeep.ride", "rescued": "jeep.rescued", "water": "jeep.water",
+	"painted": "jeep.painted"}
 
 var is_host := true
 ## The other jeeps, or null if this is the only one (tests).
@@ -53,6 +54,8 @@ var min_y := -64.0
 # What every peer knows.
 var parts: Dictionary = {}
 var found := false
+## S5-38: the paint it wears once mended (JeepPaints), "" for its own green.
+var paint := ""
 ## Peer ids: [driver, passenger], 0 for nobody.
 var seats: Array[int] = [0, 0]
 ## The id of the pet riding along, or "".
@@ -67,6 +70,8 @@ var bodies: Callable
 ## HOST. Callable(peer) -> Node3D.
 var player_for: Callable
 var pets: PetSync
+## HOST. Callable(peer, paint: String) -> bool: whether that player has won that paint. Unset: only the plain green.
+var has_paint: Callable
 ## Callable() -> PlayerController: this peer's player, or null.
 var local_player: Callable
 ## HOST. Callable() -> Array of Vector3: others to stop for (villagers).
@@ -120,7 +125,7 @@ func _ready() -> void:
 	_body = JeepBody.new()
 	_body.name = "JeepBody"
 	add_child(_body)
-	_body.show_mended(rules, parts)
+	_body.show_mended(rules, parts, paint)
 	_body.visible = known
 	var mm := get_node_or_null("/root/MultiplayerManager")
 	if is_host and mm != null:
@@ -312,8 +317,7 @@ func handle_use(peer: int, now_msec: int = -1) -> String:
 		return "out"
 	if fleet != null and fleet.is_riding(peer):
 		return ""  # (one seat each)
-	var body: Node3D = player_for.call(peer) if player_for.is_valid() else null
-	if body == null or body.global_position.distance_to(motion.pos + Vector3(0, 0.5, 0)) > REACH + 1.5:
+	if not can_reach(peer):
 		return ""
 	if not is_mended():
 		return _mend(peer)
@@ -330,6 +334,32 @@ func handle_use(peer: int, now_msec: int = -1) -> String:
 	_state_changed()
 	_tell(peer, "drive" if seat == 0 else "ride")
 	return "drive" if seat == 0 else "ride"
+
+
+## The local player paints it.
+func request_paint(id: String) -> void:
+	if is_host:
+		handle_paint(local_peer, id)
+	else:
+		_send(1, &"req_jeep_paint", [id])
+
+
+## HOST. `peer` wants it in paint `id` ("" for its own green). True if it is now.
+func handle_paint(peer: int, id: Variant) -> bool:
+	if not id is String or (id != "" and JeepPaints.clean(id) == "") or id == paint or not is_mended() or not can_reach(peer):
+		return false
+	if id != "" and not (has_paint.is_valid() and has_paint.call(peer, id)):
+		return false
+	paint = id
+	_state_changed()
+	_tell(peer, "painted")
+	return true
+
+
+## HOST. True if `peer` stands beside it or sits in it.
+func can_reach(peer: int) -> bool:
+	var body: Node3D = player_for.call(peer) if player_for.is_valid() else null
+	return body != null and body.global_position.distance_to(motion.pos + Vector3(0, 0.5, 0)) <= REACH + 1.5
 
 
 func _mend(peer: int) -> String:
@@ -408,7 +438,7 @@ func pet_seat(id: String) -> Variant:
 
 
 func _state() -> Array:
-	return [parts, found, seats[0], seats[1], pet_id]
+	return [parts, found, seats[0], seats[1], pet_id, paint]
 
 
 func _state_changed() -> void:
@@ -424,7 +454,7 @@ func handle_request(sender: int) -> void:
 
 ## HOST. Saved as "jeep".
 func to_save() -> Dictionary:
-	return {"parts": parts.duplicate(), "found": found, "pos": [motion.pos.x, motion.pos.y, motion.pos.z], "yaw": motion.yaw}
+	return {"parts": parts.duplicate(), "found": found, "paint": paint, "pos": [motion.pos.x, motion.pos.y, motion.pos.z], "yaw": motion.yaw}
 
 
 ## HOST. Takes to_save()'s data. False (and nothing changes) if it has no usable place.
@@ -439,6 +469,7 @@ func load_saved(d: Variant) -> bool:
 		return false
 	parts = rules.clean_parts(d.get("parts"))
 	found = d.get("found") == true
+	paint = JeepPaints.clean(d.get("paint"))
 	motion.place(Vector3(c[0], c[1], c[2]), float(y))
 	return true
 
@@ -540,20 +571,21 @@ func list_items(items: Variant) -> String:
 	return ", ".join(out)
 
 
-func receive_state(p_parts: Variant, p_found: Variant, driver: Variant, passenger: Variant, p_pet: Variant) -> void:
+func receive_state(p_parts: Variant, p_found: Variant, driver: Variant, passenger: Variant, p_pet: Variant, p_paint: Variant) -> void:
 	if not (p_found is bool and driver is int and passenger is int and p_pet is String):
 		return
 	parts = rules.clean_parts(p_parts)
 	found = p_found
 	seats = [driver, passenger]
 	pet_id = p_pet
+	paint = JeepPaints.clean(p_paint)
 	_refresh()
 
 
 ## What follows from a new state, on every peer.
 func _refresh() -> void:
 	if _body != null:
-		_body.show_mended(rules, parts)
+		_body.show_mended(rules, parts, paint)
 	var me: PlayerController = local_player.call() if local_player.is_valid() else null
 	if me != null and riding() and not me.riding:
 		me.start_riding(shown.yaw)
@@ -622,6 +654,12 @@ func req_jeep_use() -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
+func req_jeep_paint(id: Variant) -> void:
+	if is_host:
+		handle_paint(multiplayer.get_remote_sender_id(), id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
 func req_jeep_leave() -> void:
 	if is_host:
 		leave(multiplayer.get_remote_sender_id())
@@ -634,8 +672,8 @@ func req_jeep_drive(throttle: Variant, steer: Variant, brake: Variant) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func jeep_state(p_parts: Variant, p_found: Variant, driver: Variant, passenger: Variant, p_pet: Variant) -> void:
-	receive_state(p_parts, p_found, driver, passenger, p_pet)
+func jeep_state(p_parts: Variant, p_found: Variant, driver: Variant, passenger: Variant, p_pet: Variant, p_paint: Variant) -> void:
+	receive_state(p_parts, p_found, driver, passenger, p_pet, p_paint)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")

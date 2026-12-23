@@ -1,8 +1,9 @@
 {
   "format_version": 1,
-  "_comment": "S5-18: prizes for finished real-world tasks. The host draws one at random; a bigger weight comes up more often. accessory: true is something to wear that the player does not have yet (data/accessories.json); once they have them all, one of the items instead. item: an id from data/items.json.",
+  "_comment": "S5-18: prizes for finished real-world tasks. The host draws one at random; a bigger weight comes up more often. accessory: true is something to wear that the player does not have yet (data/accessories.json); once they have them all, one of the items instead. paint: true is the same with a colour for the jeep (data/jeep_paints.json). item: an id from data/items.json.",
   "prizes": [
     {"accessory": true, "weight": 20},
+    {"paint": true, "weight": 8},
     {"item": "sunrise_lantern", "count": 1, "weight": 5},
     {"item": "lantern", "count": 3, "weight": 3},
     {"item": "sea_glass", "count": 8, "weight": 3},

@@ -547,3 +547,19 @@ bridge the players then rebuild together. Gentle: floods never wreck what a fami
   there; copy it into the project folder that hosts), a packaged copy gives its own files. Both only if they fit
   the host's own protocol.
 - A new Haven.exe or voxel library still needs a new zip: `GameUpdate.ENGINE` says so.
+
+
+### S5-38: Paint for the jeep (2026-12-22)
+
+Ten colours (`data/jeep_paints.json`). Each is won once: as a prize for a real-world task, or for remembering verses at
+memory stones (the first at 10, then one every 10; verses remembered before count). A paint is kept by player on
+the host's PC, like the things to wear, and never runs out. Beside a mended jeep, O shows the colours won; a click paints
+it, for everyone to see. The jeep's own green is always there. Saved with the jeep (`paint`).
+
+### S5-39: Mending an old city square (2026-12-22)
+
+A square is mended when its paving has no holes (the way down to the catacombs does not count), its six columns stand four
+blocks tall and four lights burn on it, all in any style. The note there lists what is missing. Then the street-wardens'
+chest opens (once for each player), the dark mist keeps 40 blocks away, and one of the next mornings two street-wardens
+move in. Nothing generated changes, so it works in worlds that exist already. What was generated in a square is worked
+out on a worker thread: on the main one it held up whoever walked up to it for up to two seconds.

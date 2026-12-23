@@ -2,9 +2,14 @@ class_name WardrobePanel
 extends CanvasLayer
 ## S5-19: press O for what you wear (O or Esc closes it): your character, and every accessory you have won by
 ## finishing tasks to put on or take off. The ones still to win are only counted, so each is a surprise.
+## S5-38: the colours won for the jeep are here too: standing beside a mended one, a click paints it.
+
+## Callable() -> JeepSync: the mended jeep this player stands beside, or null.
+var jeep_beside: Callable
 
 var _sync: AccessorySync
 var _root: ColorRect
+var _shown_jeep: Array = []  # [the jeep beside us or null, its paint] as shown
 var _count: Label
 var _list: VBoxContainer
 var _figure := PersonFigure.new()
@@ -99,9 +104,44 @@ func refresh() -> void:
 			b.toggled.connect(func(on: bool) -> void: _sync.request_wear(id, on), CONNECT_DEFERRED)
 			_list.add_child(b)
 
+	_shown_jeep = _jeep_now()
+	if not _sync.paints.is_empty():
+		_show_paints()
+
+
+## The colours for the jeep: its own green, and those won.
+func _show_paints() -> void:
+	var jeep: JeepSync = _shown_jeep[0]
+	_list.add_child(VersesPanel._label(Strings.t("ui.paint.title"), 14, Color(1, 1, 1, 0.6)))
+	var row := HFlowContainer.new()
+	row.name = "Paints"
+	_list.add_child(row)
+	for id: String in [""] + Array(_sync.paints):
+		var b := Button.new()
+		b.name = "Paint" + id.to_pascal_case()
+		b.custom_minimum_size = Vector2(34, 34)
+		b.focus_mode = Control.FOCUS_NONE
+		b.tooltip_text = JeepPaints.name_of(id)
+		b.disabled = jeep == null
+		var look := CharacterPanel._swatch(JeepPaints.color_of(id, JeepBody.GREEN), jeep != null and jeep.paint == id)
+		for state: String in ["normal", "hover", "pressed", "disabled"]:
+			b.add_theme_stylebox_override(state, look)
+		b.pressed.connect(func() -> void: jeep.request_paint(id), CONNECT_DEFERRED)
+		row.add_child(b)
+	var hint := VersesPanel._label(Strings.t("ui.paint.far" if jeep == null else "ui.paint.near"), 14, Color(1.0, 0.94, 0.7))
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_list.add_child(hint)
+
+
+func _jeep_now() -> Array:
+	var jeep: JeepSync = jeep_beside.call() if jeep_beside.is_valid() else null
+	return [jeep, jeep.paint if jeep != null else ""]
+
 
 func _process(delta: float) -> void:
 	if is_open():
+		if _jeep_now() != _shown_jeep:
+			refresh()
 		_figure.rotation.y = fposmod(_figure.rotation.y + delta * 0.7, TAU)
 
 

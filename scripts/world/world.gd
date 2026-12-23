@@ -131,6 +131,7 @@ func _ready() -> void:
 	parent_sync.name = "ParentSync"
 	add_child(parent_sync)
 	structures = StructureSync.new()
+	structures.in_background = true
 	structures.name = "StructureSync"
 	structures.player_for = edit_sync.player_for
 	add_child(structures)
@@ -238,6 +239,8 @@ func _start(p_seed: int) -> void:
 		accessory_sync.show_everyone = func(_peer: int) -> void: mm.tell_people()
 		reward_sync.accessories = mm.accessories
 		reward_sync.accessory_won.connect(accessory_sync.tell)
+		memory.accessories = mm.accessories
+		memory.paints_given.connect(accessory_sync.tell)
 		accessory_sync.attach(mm.accessories, 1 if edit_sync.is_host else 0)
 	# S5-11: a light block in a lighthouse's lamp lights it; chests sealed by a light puzzle.
 	structures.light_data = BlockLightData.load_file(registry)
@@ -303,9 +306,12 @@ func _start(p_seed: int) -> void:
 	jeeps.give(&"bodies", _player_bodies)
 	jeeps.give(&"player_for", edit_sync.player_for)
 	jeeps.give(&"pets", pet_sync)
-	jeeps.give(&"local_player", func() -> PlayerController: return local_player as PlayerController)
+	jeeps.give(&"local_player", func() -> PlayerController: return local_player as PlayerController if is_instance_valid(local_player) else null)
 	jeeps.give(&"bystanders", npc_sync.positions)
 	jeeps.give(&"hour", func() -> float: return day_night.clock.hour if day_night != null else 12.0)
+	jeeps.give(&"has_paint", func(peer: int, id: String) -> bool:
+		var game := get_node_or_null("/root/MultiplayerManager")
+		return game != null and game.accessories != null and game.accessories.paints(game.id_of(peer)).has(id))
 	pet_sync.rides = jeeps.pet_seat
 	pet_sync.is_riding = jeeps.is_riding
 	add_child(jeeps)
@@ -845,6 +851,7 @@ func _setup_local_player() -> void:
 	var wardrobe := WardrobePanel.new()
 	wardrobe.name = "WardrobePanel"
 	wardrobe.setup(accessory_sync)
+	wardrobe.jeep_beside = func() -> JeepSync: return jeeps.paintable(p.global_position)
 	add_child(wardrobe)
 	# S5-25: F2: this player's settings, which take effect at once, and the way back to the main menu.
 	var settings := SettingsWindow.new()
@@ -853,7 +860,11 @@ func _setup_local_player() -> void:
 	settings.changed.connect(_setting_changed)
 	settings.leave_pressed.connect(func() -> void: MultiplayerManager.return_to_menu())  # (a host's world is saved on the way out)
 	add_child(settings)
+	memory.paint_won.connect(func(ids: Array[String]) -> void:
+		prompt.show_message(Strings.t("memory.paint", {"item": ", ".join(ids.map(JeepPaints.name_of))})))
 	memory.request_progress()  # (a guest's own list, from the host)
+	if memory.is_host:
+		memory.give_paints(BuildingController.LOCAL_PLAYER_ID)
 	pet_sync.local_hand = interactor.selected_item
 	pet_sync.local_body = func() -> Node3D: return p
 	var speech := DialogueBox.new()
@@ -978,6 +989,9 @@ func _setup_local_player() -> void:
 	break_screen.reward_arrived.connect(func(item: String, count: int) -> void:
 		if item.begins_with(Accessories.PRIZE_PREFIX):
 			prompt.show_message(Strings.t("ui.break.reward_wear", {"item": Accessories.name_of(item.trim_prefix(Accessories.PRIZE_PREFIX))}))
+			return
+		if item.begins_with(JeepPaints.PRIZE_PREFIX):
+			prompt.show_message(Strings.t("ui.break.reward_paint", {"item": JeepPaints.name_of(item.trim_prefix(JeepPaints.PRIZE_PREFIX))}))
 			return
 		prompt.show_message(Strings.t("ui.break.reward", {"count": count, "item": building.registry.display_name(item)})))
 	break_screen.reward_problem.connect(prompt.show_message)

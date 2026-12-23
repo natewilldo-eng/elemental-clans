@@ -37,7 +37,8 @@ signal inscription_revealed(key: String)
 signal rebuilt(key: String)
 ## Emitted on every peer when a building has been repaired (live edits only, once a session).
 signal repaired(key: String)
-## Emitted on every peer when a building becomes repaired or stops being so (live edits only).
+## Emitted on every peer when a building becomes repaired or stops being so, and when one that is repaired
+## already is found.
 signal repair_changed(key: String)
 ## Emitted on every peer when a lighthouse's lamp is lit or goes dark (`live`: just now, not from a save).
 signal lamp_changed(key: String, lit: bool, live: bool)
@@ -89,6 +90,10 @@ var hour: Callable
 ## Callable(lock: String) -> bool: whether the puzzle a chest is sealed by is solved.
 var unlocked: Callable
 
+## True: what was generated in a square is worked out on a worker thread, and the square looked at once that is there (it
+## takes up to a second or two, which would be felt by whoever walks up to it). False: at once (tests).
+var in_background := false
+var _jobs: Dictionary = {}  # key of a repair -> {task, stop, ground}: being worked out
 var _to_check: Dictionary = {}  # keys of repairs somebody has built at since they were last looked at
 var _since_repairs := 0.0
 var _lamp_lights: Dictionary = {}  # key -> LighthouseLight
@@ -147,6 +152,11 @@ func add_placement(p: StructurePlacer.Placement) -> void:
 				"origin": p.to_world(Vector3i(int(m.box[0]), int(m.box[1]), int(m.box[2]))) if part_only else p.origin,
 				"size": Vector3i(int(m.box[3]), int(m.box[4]), int(m.box[5])) if part_only else p.structure.size,
 				"along_x": p.structure.size.x >= p.structure.size.z, "cell": p.to_world(m.pos), "missing": RepairCheck.PARTS.duplicate(), "done": false, "changes": 0, "ground": {}}
+			if m.get("what") == "square":
+				repairs[building_key].missing = RepairCheck.SQUARE_PARTS.duplicate()
+				if in_background and building != null:
+					_look_in_background(building_key)
+					continue
 			_check_repair(building_key, false)
 			continue
 		if m.type == "lamp":
@@ -265,6 +275,8 @@ func is_sealed(key: String) -> bool:
 	var lock: Variant = spots[key].marker.get("lock") if spots.has(key) else null
 	if lock is String and (lock as String).ends_with("/lamps"):  # S5-36: the catacombs' vault: every lamp must burn
 		return lamps_dark((lock as String).trim_suffix("lamps")) > 0
+	if lock is String and (lock as String).ends_with("/repair"):  # S5-39: the street-wardens' chest: the square has to be whole
+		return not repairs.get(lock, {}).get("done", false)
 	return lock is String and not (unlocked.is_valid() and unlocked.call(lock))
 
 
@@ -358,7 +370,32 @@ func reveal_near(origin: Vector3, light_range: float) -> Array:
 	return out
 
 
+func _look_in_background(key: String) -> void:
+	var job := {"stop": false, "ground": {}}
+	var cells := RepairCheck.square_cells(repairs[key].origin, repairs[key].marker)
+	var generated: Callable = building.edit_log.terrain_getter
+	job["task"] = WorkerThreadPool.add_task(func() -> void:
+		for at in cells:
+			if job.stop:
+				return
+			job.ground[at] = generated.call(at), false, "an old square")
+	_jobs[key] = job
+
+
+func _exit_tree() -> void:
+	for key: String in _jobs:
+		_jobs[key].stop = true
+		WorkerThreadPool.wait_for_task_completion(_jobs[key].task)
+	_jobs.clear()
+
+
 func _process(delta: float) -> void:
+	for key: String in _jobs.keys():
+		if WorkerThreadPool.is_task_completed(_jobs[key].task):
+			WorkerThreadPool.wait_for_task_completion(_jobs[key].task)
+			repairs[key].ground = _jobs[key].ground
+			_jobs.erase(key)
+			_check_repair(key, false)
 	_since_repairs += delta
 	if _since_repairs >= REPAIR_SECONDS:
 		_since_repairs = 0.0
@@ -389,28 +426,43 @@ func check_repairs() -> void:
 
 
 func _check_repair(key: String, live: bool) -> void:
-	if building == null:
+	if building == null or _jobs.has(key):  # (it is looked at when the job is done)
 		return
 	var r: Dictionary = repairs[key]
 	var ground: Dictionary = r.ground
-	r.missing = RepairCheck.missing(r.origin, r.size, r.marker,
-		func(at: Vector3i) -> int:
-			var id := building.edit_log.get_block(at)
-			if id != WorldEditLog.NO_EDIT:
-				return id
-			if not ground.has(at):  # (working out the generated block is slow, and it never changes)
-				ground[at] = building.block_at(at)
-			return ground[at],
-		func(id: int) -> bool: return light_data != null and light_data.gives_light(id))
+	var block_at := func(at: Vector3i) -> int:
+		var id := building.edit_log.get_block(at)
+		if id != WorldEditLog.NO_EDIT:
+			return id
+		if not ground.has(at):  # (working out the generated block is slow, and it never changes)
+			ground[at] = building.block_at(at)
+		return ground[at]
+	var is_light := func(id: int) -> bool: return light_data != null and light_data.gives_light(id)
+	if r.marker.get("what") == "square":
+		r.missing = RepairCheck.square_missing(r.origin, r.marker, block_at, _placed_around(r.origin, r.size), is_light)
+	else:
+		r.missing = RepairCheck.missing(r.origin, r.size, r.marker, block_at, is_light)
 	r.changes += 1
 	var was: bool = r.done
 	r.done = (r.missing as Array).is_empty()
-	if live and r.done != was:
+	if r.done != was:  # (also for one a player comes near that was mended before)
 		repair_changed.emit(key)
 	if r.done and not was and live and not _celebrated.has(key):
 		_celebrated[key] = true
 		celebrate(self, Vector3(r.cell) + Vector3(0.5, 0.5, 0.5))
 		repaired.emit(key)
+
+
+## What players changed in and around the box at `origin` of `size`: {Vector3i: block id}.
+func _placed_around(origin: Vector3i, size: Vector3i) -> Dictionary:
+	var out := {}
+	var from := Vector3i((Vector3(origin) / WorldEditLog.CHUNK_SIZE).floor())
+	var to := Vector3i((Vector3(origin + size) / WorldEditLog.CHUNK_SIZE).floor())
+	for x in range(from.x, to.x + 1):
+		for y in range(from.y, to.y + 1):
+			for z in range(from.z, to.z + 1):
+				out.merge(building.edit_log.chunk_edits(Vector3i(x, y, z)))
+	return out
 
 
 ## The books that can be read at `place` from now on: [{id, center: Vector3, title, text (string keys)}] (S5-32).
@@ -428,7 +480,7 @@ func note_text(spot: Dictionary) -> String:
 	if spot.type != "note":
 		return text
 	for key: String in repairs:
-		if str(spot.key).get_slice("/", 0) != key.get_slice("/", 0) or repairs[key].done:
+		if str(spot.key).get_base_dir() != key.get_base_dir() or repairs[key].done or spot.marker.get("mends") == false:
 			continue
 		var parts := PackedStringArray()
 		for part: String in repairs[key].missing:

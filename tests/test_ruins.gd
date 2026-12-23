@@ -219,6 +219,8 @@ func test_a_city_heart_is_level_open_and_holds_water() -> void:
 				assert_eq(T.block_at(s, c.x + 1, level + 1, c.y + 1), T.WATER, "seed %d: %s: the fountain has water" % [s, h.id])
 				var p := Ruins.heart_placement(s, h)
 				for m: Dictionary in p.structure.markers:
+					if m.type == "repair":
+						continue  # (nothing stands there: it only says where the middle of the square is)
 					var at: Vector3i = p.origin + (m.pos as Vector3i)
 					assert_eq(T.block_at(s, at.x, at.y, at.z), T.AIR, "seed %d: %s: room for the %s" % [s, h.id, m.type])
 					assert_true(BlockLibrary.walk_through(T.block_at(s, at.x, at.y - 1, at.z)) == false, "on the ground")

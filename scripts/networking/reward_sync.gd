@@ -4,6 +4,7 @@ extends Node
 ## earns a prize, drawn at random by the host from data/prizes.json (S5-18); the Sunrise Lantern among
 ## them is found nowhere else. The host keeps every inventory, so the player only asks and the host gives
 ## it. (S5-19: one of the prizes is an accessory to wear that this player does not have yet: AccessoryStore.)
+## (S5-38: another is a paint for the jeep: JeepPaints, kept there too.)
 ## (Under the host's own parent controls ParentSync calls give_prize itself.)
 ##
 ##   C -> H   req_reward()          host adds a prize to that player's pack
@@ -15,13 +16,15 @@ extends Node
 
 ## Emitted on the asking peer when the host answered (host: at once). `error` is "" on success.
 signal reward_finished(error: String)
-## HOST. `peer` won an accessory (it is in `accessories` already).
+## HOST. `peer` won an accessory or a paint (it is in `accessories` already).
 signal accessory_won(peer: int)
 
 const ITEM := "sunrise_lantern"
 const MAX_PER_DAY := 10
 ## The `item` of the prize that is an accessory; which one is chosen when it is given.
 const ACCESSORY := "accessory"
+## The `item` of the prize that is a paint for the jeep; which one is chosen when it is given.
+const PAINT := "paint"
 const PRIZES_PATH := "res://data/prizes.json"
 
 var building: BuildingController
@@ -37,7 +40,7 @@ var today: Callable
 var accessories: AccessoryStore
 ## [{item, count, weight}] to draw from (loaded in attach).
 var prizes: Array = []
-## What the last reward_finished without an error was: {item, count}; item "wear:<id>" for an accessory.
+## What the last reward_finished without an error was: {item, count}; item "wear:<id>" for an accessory, "paint:<id>" for a paint.
 var last_prize: Dictionary = {}
 var rng := RandomNumberGenerator.new()
 
@@ -60,21 +63,24 @@ static func read_prizes(raw: Variant, registry: ItemRegistry) -> Array:
 		for p: Variant in raw.prizes:
 			if not p is Dictionary:
 				continue
-			var is_accessory: bool = p.get("accessory") is bool and p.accessory
-			if not is_accessory and (not p.get("item") is String or not registry.has_item(p.item)):
+			var own := ""
+			for kind: String in [ACCESSORY, PAINT]:
+				if p.get(kind) is bool and p[kind]:
+					own = kind
+			if own == "" and (not p.get("item") is String or not registry.has_item(p.item)):
 				continue
 			var weight: Variant = p.get("weight", 1)
 			if (weight is float or weight is int) and float(weight) > 0.0:
-				if is_accessory:
-					out.append({"item": ACCESSORY, "count": 1, "weight": float(weight)})
+				if own != "":
+					out.append({"item": own, "count": 1, "weight": float(weight)})
 					continue
 				out.append({"item": p.item, "count": clampi(JsonUtil.int_or(p.get("count"), 1), 1, registry.max_stack(p.item)), "weight": float(weight)})
 	return out if not out.is_empty() else [{"item": ITEM, "count": 1, "weight": 1.0}]
 
 
-## One of the prizes, by weight (`items_only`: never the accessory).
+## One of the prizes, by weight (`items_only`: never an accessory or a paint).
 func draw(items_only: bool = false) -> Dictionary:
-	var from := prizes.filter(func(p: Dictionary) -> bool: return not items_only or p.item != ACCESSORY)
+	var from := prizes.filter(func(p: Dictionary) -> bool: return not items_only or not p.item in [ACCESSORY, PAINT])
 	if from.is_empty():
 		return {"item": ITEM, "count": 1, "weight": 1.0}
 	var all := 0.0
@@ -139,6 +145,15 @@ func give_prize(peer: int) -> String:
 				accessory_won.emit(peer)
 				return ""
 			prize = draw(true)  # they have them all
+		elif prize.item == PAINT:
+			var paints: Array[String] = []
+			if accessories != null:
+				paints = accessories.missing_paints(id)
+			if not paints.is_empty() and accessories.give_paint(id, paints[rng.randi() % paints.size()]):
+				last_prize = {"item": JeepPaints.PRIZE_PREFIX + accessories.paints(id)[-1], "count": 1}
+				accessory_won.emit(peer)
+				return ""
+			prize = draw(true)
 	if inv.duplicate_inventory().add(prize.item, prize.count) > 0:
 		_drawn[id] = prize
 		return "no_space"
