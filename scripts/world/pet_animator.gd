@@ -33,6 +33,12 @@ var shins: Array[MeshInstance3D] = []  # turn at the knee
 var tail: Array[MeshInstance3D] = []   # each hangs from the one before
 var wings: Array[MeshInstance3D] = []  # left, right (, hind left, hind right)
 var _fly := 0.0        # 0 on the ground, 1 in the air: eases in and out
+## S6-5: it lacks something: head low and tail still. And what it wears, and the mud on its coat (made when needed).
+var low := false
+var _low := 0.0
+var _worn: Array[MeshInstance3D] = [null, null]
+var _worn_ids := ["", ""]
+var _mud: MeshInstance3D
 ## Its own fur material, used while it glows (else it shares one with every creature).
 var glow: StandardMaterial3D
 
@@ -164,6 +170,49 @@ func _part(m: Mesh, parent: Node3D, at: Vector3) -> MeshInstance3D:
 	return p
 
 
+## Puts on `neck` and `head` (item ids from data/pet_care.json, "" for nothing).
+func wear(neck: String, on_head: String) -> void:
+	var ids := [neck, on_head]
+	for i in 2:
+		if ids[i] == _worn_ids[i]:
+			continue
+		_worn_ids[i] = ids[i]
+		if _worn[i] != null:
+			_parts.erase(_worn[i])
+			_worn[i].queue_free()
+			_worn[i] = null
+		if PetCare.wear_slot(ids[i]) != PetCare.SLOTS[i]:
+			continue
+		var s: Vector3 = _b.body
+		var h: Vector3 = _b.head
+		var unit := Vector3(s.x * 0.56, s.x * 0.56, s.z * 0.3) if i == 0 else Vector3(h.x, h.x, maxf(h.z, h.x * 0.85))
+		var boxes: Array = []
+		for b: Array in PetCare.data().wear[ids[i]].boxes:
+			boxes.append(PetShape.box(Vector3(b[0], b[1], b[2]) * unit, Vector3(b[3], b[4], b[5]) * unit, Color(b[6], b[7], b[8])))
+		var part := _part(PetShape.mesh(boxes), body if i == 0 else head, Vector3(0, s.y * 0.52, -s.z * 0.45) if i == 0 else Vector3(0, h.y / 2.0, 0.0))
+		if i == 0:
+			part.rotation.x = -0.35  # (as the neck leans)
+		if _glowing:
+			part.material_override = glow
+		_worn[i] = part
+
+
+## Dabs of mud on its coat, or none.
+func set_muddy(on: bool) -> void:
+	if on and _mud == null:
+		var s: Vector3 = _b.body
+		var mud := Color(0.36, 0.25, 0.16)
+		var boxes: Array = []
+		for at: Vector3 in [Vector3(0.52, -0.1, 0.25), Vector3(0.52, 0.2, -0.2), Vector3(-0.52, 0.05, 0.05), Vector3(-0.52, -0.25, -0.3), Vector3(0.15, 0.52, 0.2), Vector3(-0.2, 0.5, -0.1), Vector3(-0.1, 0.05, 0.52)]:
+			var flat := Vector3(0.05, s.y * 0.3, s.z * 0.2) if absf(at.x) > 0.5 else (Vector3(s.x * 0.3, 0.05, s.z * 0.16) if at.y > 0.4 else Vector3(s.x * 0.35, s.y * 0.3, 0.05))
+			boxes.append(PetShape.box(flat, at * s, mud.lightened(0.1 if at.z > 0.0 else 0.0)))
+		_mud = _part(PetShape.mesh(boxes), body, Vector3.ZERO)
+		if _glowing:
+			_mud.material_override = glow
+	if _mud != null:
+		_mud.visible = on
+
+
 ## It is pleased (a treat, a new friend): two little hops and a quick wag. Not if it is resting.
 func be_happy() -> void:
 	_happy_left = HAPPY_SECONDS
@@ -197,6 +246,7 @@ func animate(delta: float, pose: String, speed: float, wet: bool, watched: Varia
 	if _was_wet and not wet and does.stance == "stand":
 		_shake_left = SHAKE_SECONDS
 	_was_wet = wet
+	_low = move_toward(_low, 1.0 if low and _happy_left <= 0.0 else 0.0, delta)
 	var settle := clampf(SETTLE * delta, 0.0, 1.0) if _started else 1.0
 	_started = true
 	for s: String in _stance:
@@ -314,6 +364,8 @@ func _move_tail(move: String, sit: float, curl: float) -> void:
 		quick = 6.0
 		wide = 0.14
 	wide *= 1.0 - 0.85 * curl
+	wide *= 1.0 - 0.8 * _low
+	rest = lerpf(rest, 0.5, _low)  # (hanging)
 	var wrap := maxf(sit, curl)
 	var at: Vector3 = _b.tail_at - Vector3(0, 0.02, 0.035)  # (set into the rump)
 	at = at.lerp(Vector3(0.05, 0.05, at.z * 0.85), wrap)
@@ -332,6 +384,7 @@ func _move_head(does: Dictionary, sit: float, curl: float, down: float, breath: 
 	var at: Vector3 = _b.head_at
 	at += Vector3(0, 0.14, 0.07) * sit + Vector3(0, -0.06, 0) * down + Vector3(0.06, -0.05, 0.0) * curl
 	at.y += breath * 0.3 + sin(_step * 2.0) * 0.008 * _stride
+	at += Vector3(0, -0.05, -0.02) * _low * (1.0 - down)
 	head.position = at
 	# It looks at whoever is near, most of the time, and about it otherwise.
 	var want := Vector2(sin(_time * 0.6) * 0.35, sin(_time * 0.37) * 0.08) if does.looks and _stride < 0.5 else Vector2.ZERO
@@ -341,7 +394,7 @@ func _move_head(does: Dictionary, sit: float, curl: float, down: float, breath: 
 			want = (seen as Vector2) * (0.5 if _stride > 0.5 else 1.0)
 	want = want.lerp(Vector2(0.5, -0.15), curl)
 	_gaze = _gaze.lerp(want, clampf(5.0 * delta, 0.0, 1.0))
-	head.rotation = Vector3(_gaze.y, _gaze.x, shake * 0.35)
+	head.rotation = Vector3(_gaze.y - 0.32 * _low * (1.0 - down), _gaze.x, shake * 0.35)
 	for i in ears.size():
 		# A flick now and then, each ear in its own time; swept back at a run, flapping when it shakes.
 		var twitch := maxf(sin(_time * 1.9 + i * 2.2) - 0.86, 0.0) * 7.0 * sin(_time * 26.0) * 0.3

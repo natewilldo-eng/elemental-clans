@@ -264,6 +264,19 @@ func handle_open(sender: int, key: Variant) -> Dictionary:
 	return {"ok": true, "error": "", "items": loot, "first": first}
 
 
+## HOST. S6-5: the open chests player `peer` has not had yet, for a pet to notice: [{key, at}].
+func chests_left(peer: int) -> Array:
+	var pid := _player_id(peer)
+	var out: Array = []
+	for key: String in spots:
+		var spot: Dictionary = spots[key]
+		if spot.type != "chest" or spot.marker.get("hidden", false) or is_sealed(key):
+			continue
+		if not ((finders.get(key, {"by": []}) as Dictionary).by as Array).has(pid):
+			out.append({"key": key, "at": spot.center})
+	return out
+
+
 static func _refused(error: String) -> Dictionary:
 	return {"ok": false, "error": error, "items": {}, "first": ""}
 

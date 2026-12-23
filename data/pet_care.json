@@ -1,0 +1,24 @@
+{
+  "format_version": 1,
+  "_comment": "S6-5: caring for pets (PetCare). minutes: how many minutes of play a need takes to go from full to empty (food; company while its person is about, and while they are not; coat). Only time its person is in the world counts. foods: what any pet eats and how much of its food it fills (0 to 1); 'favourite' is for its species' own favourites (taming.treats, or \"favourite\" in data/pets). finds: what a good friend digs up near home, by its home biome. wear: what a pet can wear: slot (neck or head), and boxes [size x y z, middle x y z, colour r g b], measured in necks (neck: from the middle of the collar) or heads (head: from the top of the head). A pet faces -z. Every one is an item with the same id (data/items.json).",
+  "minutes": {"food": 60, "company": 150, "company_apart": 60, "coat": 90},
+  "rain": 4.0,
+  "swim": 3.0,
+  "favourite": 0.7,
+  "foods": {"pet_biscuit": 0.8, "berries": 0.45, "clover": 0.35},
+  "finds": {
+    "meadow": ["wildflower", "clover", "berries", "stick"],
+    "grove": ["glowcap", "berries", "fern", "stick"],
+    "highlands": ["skystone", "clover", "stick"],
+    "coast": ["sea_glass", "driftwood", "shell_sand"],
+    "ruinwood": ["vines", "carved_stone", "berries"]
+  },
+  "wear": {
+    "red_collar": {"slot": "neck", "boxes": [[1.32, 0.34, 1.32, 0, 0, 0, 0.8, 0.2, 0.2], [0.3, 0.34, 0.16, 0, -0.26, -0.7, 0.95, 0.77, 0.3]]},
+    "bell_collar": {"slot": "neck", "boxes": [[1.32, 0.34, 1.32, 0, 0, 0, 0.27, 0.46, 0.8], [0.4, 0.4, 0.36, 0, -0.32, -0.74, 0.72, 0.86, 0.95], [0.14, 0.1, 0.1, 0, -0.5, -0.84, 0.2, 0.25, 0.35]]},
+    "pet_scarf": {"slot": "neck", "boxes": [[1.5, 0.6, 1.5, 0, 0, 0, 0.32, 0.58, 0.36], [0.44, 1.0, 0.2, 0.3, -0.62, -0.72, 0.32, 0.58, 0.36], [0.45, 0.16, 0.22, 0.3, -1.0, -0.72, 0.95, 0.88, 0.62], [1.52, 0.14, 1.52, 0, 0.14, 0, 0.95, 0.88, 0.62]]},
+    "daisy_crown": {"slot": "head", "boxes": [[0.8, 0.1, 0.8, 0, 0.02, 0, 0.36, 0.6, 0.3], [0.24, 0.2, 0.14, 0, 0.08, -0.4, 0.98, 0.97, 0.92], [0.09, 0.09, 0.08, 0, 0.08, -0.47, 0.97, 0.78, 0.25], [0.2, 0.18, 0.14, -0.3, 0.07, -0.34, 0.95, 0.66, 0.76], [0.2, 0.18, 0.14, 0.3, 0.07, -0.34, 0.95, 0.66, 0.76], [0.14, 0.18, 0.2, -0.4, 0.07, 0.1, 0.98, 0.97, 0.92], [0.14, 0.18, 0.2, 0.4, 0.07, 0.1, 0.98, 0.97, 0.92]]},
+    "leaf_hat": {"slot": "head", "boxes": [[0.72, 0.12, 0.72, 0, 0.05, 0, 0.27, 0.5, 0.24], [0.5, 0.22, 0.5, 0, 0.2, 0, 0.36, 0.62, 0.3], [0.26, 0.22, 0.26, 0, 0.4, 0, 0.45, 0.72, 0.36], [0.07, 0.2, 0.07, 0.03, 0.58, 0, 0.5, 0.35, 0.2]]},
+    "straw_bonnet": {"slot": "head", "boxes": [[1.08, 0.07, 1.08, 0, 0.05, 0, 0.92, 0.79, 0.45], [0.6, 0.3, 0.6, 0, 0.2, 0, 0.95, 0.83, 0.52], [0.63, 0.1, 0.63, 0, 0.12, 0, 0.5, 0.36, 0.68]]}
+  }
+}

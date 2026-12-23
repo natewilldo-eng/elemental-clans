@@ -27,6 +27,8 @@ const DOOR_REACH := 5.0
 
 var _sync: StructureSync
 var _pet: PetSync
+## S6-5: caring for pets (null: none).
+var care: PetCareSync
 var _npc: NpcSync
 var _memory: MemorySync
 ## Callable() -> String: the item in the selected hotbar slot (a treat is given to the cat). Optional.
@@ -139,12 +141,23 @@ func _process(delta: float) -> void:
 	if _target.is_empty() and building != null and _voxel_tool != null:
 		_target = door_in_view(eye, forward)
 	_prompt.visible = not _target.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if _prompt.visible and _target.type == "bowl":
+		_target["held"] = PetCare.is_food(_holding())
 	if waits_for_message(_target, _found_key, _message.visible):
 		_prompt.visible = false
 	if _prompt.visible:
 		var p: PetSync.Pet = _pet.pet(_target.key) if _target.type == "cat" else null
-		_prompt.text = cat_prompt_text(p.state, p.sitting, p.pet_name, p.owner_name, _holding(), p.species.treats, p.wild, p.species.taming_method) if p != null \
+		_prompt.text = care_text(p, _holding()) if p != null and care != null and care.action_for(p, _holding()) != "" else cat_prompt_text(p.state, p.sitting, p.pet_name, p.owner_name, _holding(), p.species.treats, p.wild, p.species.taming_method) if p != null \
 			else prompt_text(_target, _sync.opened.has(_target.key) or _sync.revealed.has(_target.key))
+		if p != null and care != null and not p.wild:
+			_prompt.text += "   " + Strings.t("ui.interact.pet_stroke")
+
+
+## What the prompt says for pet `p` when E would feed, brush, dress or play with it (S6-5).
+func care_text(p: PetSync.Pet, held: String) -> String:
+	var line := Strings.t({"feed": "ui.interact.pet_feed", "brush": "ui.interact.pet_brush", "ball": "ui.interact.pet_ball",
+		"dress": "ui.interact.pet_dress"}[care.action_for(p, held)], {"name": p.pet_name, "item": _sync.building.registry.display_name(held)})
+	return line
 
 
 ## Lie down in the bed at `cell` (E or a right click on it), or say it is not night yet.
@@ -179,6 +192,8 @@ func door_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 	var id := building.block_at(hit.position)
 	if id == TerrainGenerator.RIPE_BERRY_BUSH:
 		return {"type": "berries", "key": "berries", "cell": hit.position}
+	if id == BlockLibrary.PET_BOWL or id == BlockLibrary.PET_BOWL_FULL:
+		return {"type": "bowl", "key": "bowl", "cell": hit.position, "full": id == BlockLibrary.PET_BOWL_FULL}
 	if BlockLibrary.is_chest(id):
 		return {"type": "storage", "key": "storage", "cell": hit.position}
 	if BlockLibrary.toggled(id) < 0:
@@ -208,6 +223,8 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 		return Strings.t("ui.interact.jeep_full" if spot.get("full", false) else "ui.interact.jeep_in")
 	if spot.type == "storage":
 		return Strings.t("ui.interact.open_chest")
+	if spot.type == "bowl":
+		return Strings.t("ui.interact.bowl_full" if spot.get("full", false) else ("ui.interact.bowl_fill" if spot.get("held", false) else "ui.interact.bowl_empty"))
 	if spot.type == "berries":
 		return Strings.t("ui.interact.berries")
 	if spot.type == "mirror":
@@ -279,6 +296,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _note.visible and (event.physical_keycode == KEY_E or event.keycode == KEY_ESCAPE):
 		_note.visible = false
 		get_viewport().set_input_as_handled()
+	elif event.physical_keycode == KEY_R and _target.get("type") == "cat" and care != null and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		care.request(str(_target.key), "stroke")  # S6-5
+		get_viewport().set_input_as_handled()
 	elif event.physical_keycode == KEY_E and not _target.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		interact(_target)
 		get_viewport().set_input_as_handled()
@@ -291,7 +311,11 @@ func _unhandled_input(event: InputEvent) -> void:
 ## (read) or a chest (open).
 func interact(spot: Dictionary) -> void:
 	if spot.type == "cat":
-		_pet.request_interact(_holding(), str(spot.key))
+		var what := care.action_for(_pet.pet(str(spot.key)), _holding()) if care != null else ""
+		if what != "":
+			care.request(str(spot.key), what, _holding())
+		else:
+			_pet.request_interact(_holding(), str(spot.key))
 	elif spot.type == "jeep" or spot.type == "jeep_out":
 		jeep.request_use()
 	elif spot.type == "npc":
@@ -305,6 +329,9 @@ func interact(spot: Dictionary) -> void:
 			_sync.building.request_edit(spot.cell, _held_light(), _camera.global_position)
 		else:
 			show_message(Strings.t("ui.interact.small_lamp_dark" if spot.marker.get("small", false) else "ui.interact.lamp_dark"))
+	elif spot.type == "bowl":
+		if care != null and not spot.full and PetCare.is_food(_holding()):
+			care.request_fill(spot.cell, _holding())
 	elif spot.type == "storage":
 		chest_chosen.emit(spot.cell)
 	elif spot.type == "bed":

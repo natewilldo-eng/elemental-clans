@@ -45,6 +45,7 @@ var plants: PlantGrower
 var structures: StructureSync
 ## The world's cat (host-owned).
 var pet_sync: PetSync
+var pet_care: PetCareSync
 var jeeps: JeepFleet
 ## NPCs who live at structures, and talking to them.
 var npc_sync: NpcSync
@@ -161,6 +162,9 @@ func _ready() -> void:
 	pet_sync.player_positions = func() -> Array:
 		return players.get_children().map(func(n: Node) -> Vector3: return (n as Node3D).global_position)
 	add_child(pet_sync)
+	pet_care = PetCareSync.new()
+	pet_care.name = "PetCareSync"  # same path on every peer: its RPCs depend on it
+	add_child(pet_care)
 	npc_sync = NpcSync.new()
 	npc_sync.name = "NpcSync"
 	npc_sync.player_for = edit_sync.player_for
@@ -319,6 +323,9 @@ func _start(p_seed: int) -> void:
 			me.rotation.y = yaw)
 	add_child(places)
 	pet_sync.setup(building, meadow, terrain, 1 if edit_sync.is_host else 0, saved_pets)
+	pet_care.raining = func() -> bool: return day_night != null and Weather.amount(world_seed, Weather.RAIN, day_night.clock.day, day_night.clock.hour) > 0.3
+	pet_care.hidden_things = structures.chests_left
+	pet_care.setup(pet_sync, building, 1 if edit_sync.is_host else 0)
 	# S5-14, S5-24: the jeeps, waiting in the old cities.
 	jeeps = JeepFleet.new()
 	jeeps.name = "JeepFleet"  # same path on every peer: their RPCs depend on it
@@ -899,11 +906,13 @@ func _setup_local_player() -> void:
 				me.respawn(at))
 	p.landed.connect(health.report_fall)
 	prompt.held_item = interactor.selected_item
+	prompt.care = pet_care
 	prompt.nothing_in_view.connect(func() -> void: screen.set_open(true))  # E opens the inventory (S3-12)
 	add_child(prompt)
 	var pets_panel := PetsPanel.new()
 	pets_panel.name = "PetsPanel"
 	pets_panel.setup(pet_sync)
+	pets_panel.care = pet_care
 	add_child(pets_panel)
 	var verses_panel := VersesPanel.new()
 	verses_panel.name = "VersesPanel"

@@ -78,6 +78,10 @@ var home := Vector3.ZERO
 var sitting := false
 ## S3-14: where it lies in the cat bed it has chosen (PetSync picks it and lets it go), or null.
 var bed_spot: Variant = null
+## S6-5: somewhere it goes for a moment of its own accord (a bowl of food; PetCareSync), or null.
+var errand: Variant = null
+const ERRAND_FOR := 12.0
+var _errand_for := 0.0
 ## "beside" (keeps near the player it follows) or "ahead" (trots on ahead of them and checks back
 ## now and then: a dog). PetSpecies.follow_style.
 var follow_style := "beside"
@@ -184,6 +188,16 @@ func decide(pos: Vector3, players: Array, dt: float, leader: Variant = null) -> 
 			out.pose = "lie"
 			_reset_follow()
 			return out
+	if _fetch_to is Vector3 and wild_home == null:  # S6-5: a game with its people
+		return _decide_fetch(pos, dt, out, leader)
+	if errand is Vector3 and wild_home == null:
+		_errand_for += dt
+		if _errand_for < ERRAND_FOR:
+			_reset_follow()
+			if _flat_distance(pos, errand) > 0.6:
+				out.merge({"pose": "walk", "target": errand, "speed": walk_speed}, true)
+			return out
+		errand = null  # (it cannot get there)
 	if bed_spot is Vector3:
 		return _decide_bed(pos, dt, out)
 	_bed_walk_for = 0.0
@@ -452,6 +466,16 @@ func start_fetch(at: Vector3, wet := false) -> void:
 	_back_for = 0.0
 	_fetch_back = false
 	_fetch_for = 0.0
+
+
+## Where the stick or ball it is after landed (zero if none).
+func fetch_target() -> Vector3:
+	return _fetch_to if _fetch_to is Vector3 else Vector3.ZERO
+
+
+func start_errand(at: Vector3) -> void:
+	errand = at
+	_errand_for = 0.0
 
 
 func stop_fetch() -> void:

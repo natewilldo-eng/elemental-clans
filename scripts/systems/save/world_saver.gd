@@ -135,6 +135,8 @@ static func _pet_entry(d: Dictionary, machine: PetStateMachine) -> Dictionary:
 	var coat: Variant = d.get("coat")
 	if (coat is float or coat is int) and is_finite(float(coat)):
 		out["coat"] = clampi(int(coat), 0, 64)
+	if d.get("care") is Dictionary:
+		out["care"] = d.care
 	var p: Variant = d.get("pos")
 	if p is Array and (p as Array).size() == 3 and (p as Array).all(func(v: Variant) -> bool: return v is float or v is int):
 		var v := Vector3(float(p[0]), float(p[1]), float(p[2]))

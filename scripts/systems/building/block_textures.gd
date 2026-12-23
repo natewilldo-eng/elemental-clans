@@ -44,8 +44,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	TALL_GRASS, REEDS, BUSH, FALLEN_LOG, FALLEN_LOG_ACROSS, FLOWERING_VINES,
 	BERRY_BUSH, RIPE_BERRY_BUSH, WATER_LILY,
 	# Spike 5: the chest
-	CHEST_FRONT, CHEST_SIDE, CHEST_TOP }
-const TILE_COUNT := 76
+	CHEST_FRONT, CHEST_SIDE, CHEST_TOP,
+	# Spike 6: a bowl for pets
+	BOWL_SIDE, BOWL_TOP, BOWL_FULL }
+const TILE_COUNT := 79
 
 ## S5-1: tiles whose green parts take the colour of the biome they grow in (BiomeTint).
 const TINTED: Array[int] = [Tile.GRASS_TOP, Tile.GRASS_SIDE, Tile.LEAVES, Tile.BIRCH_LEAVES, Tile.PINE_NEEDLES,
@@ -132,6 +134,8 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_kiln(img, rng, false)
 		Tile.KILN_TOP:
 			_kiln(img, rng, true)
+		Tile.BOWL_SIDE, Tile.BOWL_TOP, Tile.BOWL_FULL:
+			_bowl(img, rng, kind)
 		Tile.CHEST_FRONT, Tile.CHEST_SIDE, Tile.CHEST_TOP:
 			_chest(img, rng, kind)
 		Tile.WATERFALL:
@@ -403,6 +407,28 @@ static func _chest(img: Image, rng: RandomNumberGenerator, kind: int) -> void:
 			if kind == Tile.CHEST_FRONT and x >= 13 and x < 19 and y >= 10 and y < 19:
 				c = brass.darkened(0.35) if x == 13 or x == 18 or y == 18 or (y >= 14 and y < 17 and (x == 15 or x == 16)) else brass
 			img.set_pixel(x, y, c.lightened(rng.randf_range(0.0, 0.05)))
+
+
+## S6-5: a glazed blue bowl with a paw on its side, empty or full of food.
+static func _bowl(img: Image, rng: RandomNumberGenerator, kind: int) -> void:
+	var glaze := Color(0.33, 0.53, 0.72)
+	for y in range(TILE):
+		for x in range(TILE):
+			var c := glaze
+			if kind == Tile.BOWL_SIDE:
+				c = glaze.lightened(0.25) if y < 7 else (glaze.darkened(0.2) if y > 26 else glaze)
+				for toe: Vector3 in [Vector3(16, 20, 4.4), Vector3(10, 14, 2.2), Vector3(14, 11, 2.2), Vector3(18, 11, 2.2), Vector3(22, 14, 2.2)]:
+					if Vector2(x + 0.5, y + 0.5).distance_to(Vector2(toe.x, toe.y)) < toe.z:
+						c = Color(0.95, 0.94, 0.88)
+			else:
+				var edge := mini(mini(x, y), mini(TILE - 1 - x, TILE - 1 - y))
+				if edge < 5:
+					c = glaze.lightened(0.25)
+				elif kind == Tile.BOWL_TOP:
+					c = glaze.darkened(0.45 if edge < 8 else 0.3)
+				else:
+					c = [Color(0.66, 0.42, 0.22), Color(0.76, 0.52, 0.29), Color(0.55, 0.34, 0.18)][(x / 4 * 7 + y / 4 * 5) % 3]
+			img.set_pixel(x, y, c.lightened(rng.randf_range(0.0, 0.04)))
 
 
 ## S4-4: still water: see-through blue-green with soft lighter ripples.

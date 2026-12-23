@@ -9,6 +9,8 @@ extends CanvasLayer
 const REFRESH_SECONDS := 0.5
 
 var _sync: PetSync
+## S6-5: how each pet is looked after (null: not shown).
+var care: PetCareSync
 var _root: Control
 var _rows: VBoxContainer
 var _count: Label
@@ -166,7 +168,7 @@ func refresh() -> void:
 		return
 	var mine := my_pets()
 	var key := ";".join(mine.map(func(p: PetSync.Pet) -> String:
-		return "%s|%s|%s|%s" % [p.id, p.pet_name, p.state, p.sitting]))
+		return "%s|%s|%s|%s|%s" % [p.id, p.pet_name, p.state, p.sitting, care.shown.get(p.id, []) if care != null else []]))
 	_count.text = Strings.t("ui.pets.count", {"count": mine.size(), "max": PetSync.MAX_OWNED})
 	if key == _shown:
 		return
@@ -181,6 +183,8 @@ func refresh() -> void:
 		_rows.add_child(none)
 	for p: PetSync.Pet in mine:
 		_rows.add_child(_make_row(p))
+		if care != null and care.shown.has(p.id):
+			_rows.add_child(_make_care(p, care.shown[p.id]))
 
 
 ## The words for a pet's state on its row.
@@ -207,6 +211,47 @@ func _make_row(p: PetSync.Pet) -> Control:
 	row.add_child(_button("ui.pets.give", func() -> void: _open_give(id)))
 	row.add_child(_button("ui.pets.release", func() -> void: open_release(id)))
 	return row
+
+
+## S6-5: under a pet's row: how it is (three bars), how close you are, and what it wears, to take off.
+func _make_care(p: PetSync.Pet, shown: Array) -> Control:
+	var line := HBoxContainer.new()
+	line.name = "Care_" + p.id
+	line.add_theme_constant_override("separation", 8)
+	for i in 3:
+		var label := Label.new()
+		label.text = Strings.t(["ui.pets.food", "ui.pets.company", "ui.pets.coat"][i])
+		label.modulate = Color(1, 1, 1, 0.8)
+		line.add_child(label)
+		var bar := ProgressBar.new()
+		bar.max_value = 5
+		bar.value = int(shown[i])
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(56, 12)
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = Color(0.45, 0.72, 0.4) if int(shown[i]) > 2 else Color(0.92, 0.66, 0.3)
+		fill.set_corner_radius_all(4)
+		bar.add_theme_stylebox_override("fill", fill)
+		line.add_child(bar)
+	var bond := Label.new()
+	bond.text = _bond_name(int(shown[4]))
+	bond.modulate = Color(1.0, 0.86, 0.6)
+	line.add_child(bond)
+	var id := p.id
+	for i in 2:
+		if shown[5 + i] == "":
+			continue
+		var slot: String = PetCare.SLOTS[i]
+		var off := _button("ui.pets.take_off", func() -> void: care.request(id, "undress", slot))
+		off.text = Strings.t("ui.pets.take_off", {"item": care.building.registry.display_name(shown[5 + i])})
+		line.add_child(off)
+	return line
+
+
+static func _bond_name(level: int) -> String:
+	var key := "ui.pets.bond.%d" % level
+	return Strings.t(key)
 
 
 ## Asks whether to really release pet `id`, saying where it will be.

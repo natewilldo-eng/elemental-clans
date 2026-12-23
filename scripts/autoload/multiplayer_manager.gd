@@ -58,7 +58,9 @@ extends Node
 ## 47: terrain version 9 and the catacombs (S5-36: welcome says which city squares have none);
 ## jeep paint (S5-38: req_jeep_paint; jeep_state and accessories_owned carry paint); a look is nine numbers (S5-40);
 ## learning verses (S5-41: req_memory_answer, memory_result and memory_progress carry more).
-const PROTOCOL_VERSION := 50
+## 50: looks are ten numbers (S6-6).
+## 51: caring for pets (S6-5: PetCareSync, blocks 137 and 138).
+const PROTOCOL_VERSION := 51
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.

@@ -48,6 +48,16 @@
     {"id": "stone_axe",        "station": "workbench", "inputs": {"stone": 3, "stick": 2},    "outputs": {"stone_axe": 1}},
     {"id": "stone_shovel",     "station": "workbench", "inputs": {"stone": 1, "stick": 2},    "outputs": {"stone_shovel": 1}},
     {"id": "catnip",           "station": "hand",      "inputs": {"wildflower": 2},           "outputs": {"catnip": 1}},
+    {"id": "pet_biscuit",      "station": "hand",      "inputs": {"berries": 2, "tall_grass": 1}, "outputs": {"pet_biscuit": 4}},
+    {"id": "pet_brush",        "station": "workbench", "inputs": {"planks": 1, "tall_grass": 3},  "outputs": {"pet_brush": 1}},
+    {"id": "play_ball",        "station": "hand",      "inputs": {"tall_grass": 4, "leaves": 2},  "outputs": {"play_ball": 1}},
+    {"id": "pet_bowl",         "station": "workbench", "inputs": {"stone": 3},                    "outputs": {"pet_bowl": 1}},
+    {"id": "red_collar",       "station": "workbench", "inputs": {"tall_grass": 3, "berries": 3}, "outputs": {"red_collar": 1}},
+    {"id": "bell_collar",      "station": "workbench", "inputs": {"tall_grass": 3, "skystone": 1}, "outputs": {"bell_collar": 1}},
+    {"id": "pet_scarf",        "station": "workbench", "inputs": {"tall_grass": 6, "clover": 2},  "outputs": {"pet_scarf": 1}},
+    {"id": "daisy_crown",      "station": "hand",      "inputs": {"wildflower": 4, "clover": 1},  "outputs": {"daisy_crown": 1}},
+    {"id": "leaf_hat",         "station": "hand",      "inputs": {"leaves": 5, "stick": 1},       "outputs": {"leaf_hat": 1}},
+    {"id": "straw_bonnet",     "station": "workbench", "inputs": {"tall_grass": 8, "wildflower": 1}, "outputs": {"straw_bonnet": 1}},
     {"id": "breeze_fan",       "station": "workbench", "inputs": {"stick": 2, "leaves": 4},  "outputs": {"breeze_fan": 1}},
     {"id": "dawn_lens",        "station": "workbench", "inputs": {"glass": 2, "stick": 1, "wildflower": 1}, "outputs": {"dawn_lens": 1}}
   ]

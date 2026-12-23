@@ -62,8 +62,11 @@ const CITY_STAIRS := 125        # 125-128
 const MOSSY_CITY_STAIRS := 129  # 129-132
 ## S5-27: a chest to keep things in (StorageSync), its front towards whoever placed it: the player looked towards DIRS[i].
 const CHEST := 133              # 133-136
+## S6-5: a bowl for pets, empty and with food in it (PetCareSync).
+const PET_BOWL := 137
+const PET_BOWL_FULL := 138
 ## The last block id there is (the next new block takes the one after it).
-const LAST_ID := 136
+const LAST_ID := 138
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE}
@@ -164,6 +167,7 @@ const COLORS := {
 	125: Color(0.63, 0.6, 0.53), 126: Color(0.63, 0.6, 0.53), 127: Color(0.63, 0.6, 0.53), 128: Color(0.63, 0.6, 0.53),
 	129: Color(0.5, 0.55, 0.39), 130: Color(0.5, 0.55, 0.39), 131: Color(0.5, 0.55, 0.39), 132: Color(0.5, 0.55, 0.39),
 	133: Color(0.66, 0.47, 0.27), 134: Color(0.66, 0.47, 0.27), 135: Color(0.66, 0.47, 0.27), 136: Color(0.66, 0.47, 0.27),
+	PET_BOWL: Color(0.36, 0.55, 0.72), PET_BOWL_FULL: Color(0.36, 0.55, 0.72),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -183,6 +187,8 @@ const SMALL := {
 	BED: AABB(Vector3(0.0, 0.0, 0.0), Vector3(1.0, 0.5, 1.0)),
 	BED_HEAD: AABB(Vector3(0.0, 0.0, 0.0), Vector3(1.0, 0.5, 1.0)),
 	SUNRISE_LANTERN: AABB(Vector3(0.28, 0.0, 0.28), Vector3(0.44, 0.62, 0.44)),
+	PET_BOWL: AABB(Vector3(0.25, 0.0, 0.25), Vector3(0.5, 0.18, 0.5)),
+	PET_BOWL_FULL: AABB(Vector3(0.25, 0.0, 0.25), Vector3(0.5, 0.18, 0.5)),
 	TerrainGenerator.SEA_GLASS: AABB(Vector3(0.3, 0.0, 0.34), Vector3(0.4, 0.22, 0.32)),
 }
 ## Blocks a plant can be placed on.
@@ -229,6 +235,8 @@ static func way_of(id: int) -> int:
 static func item_block(id: int) -> int:
 	if id == TerrainGenerator.RIPE_BERRY_BUSH:
 		return TerrainGenerator.BERRY_BUSH  # (its berries come too: BuildingController)
+	if id == PET_BOWL_FULL:
+		return PET_BOWL
 	var start := run_start(id)
 	if start in [DOOR_TOP, DOOR_OPEN_TOP, DOOR_MIRRORED_TOP, DOOR_MIRRORED_OPEN_TOP]:
 		return -1
@@ -776,6 +784,10 @@ static func tiles_for(id: int) -> Array[int]:
 			n[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.LOG_TOP  # a dark wooden cap
 			n[VoxelBlockyModel.SIDE_NEGATIVE_Y] = BlockTextures.Tile.LOG_TOP
 			return n
+		PET_BOWL, PET_BOWL_FULL:
+			var w: Array[int] = all.call(BlockTextures.Tile.BOWL_SIDE)
+			w[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.BOWL_FULL if id == PET_BOWL_FULL else BlockTextures.Tile.BOWL_TOP
+			return w
 		CAT_BED:
 			var c: Array[int] = all.call(BlockTextures.Tile.CAT_BED_SIDE)
 			c[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.CAT_BED_TOP

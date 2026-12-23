@@ -59,6 +59,9 @@ signal message(text: String)
 signal name_wanted(id: String)
 ## Another player offers the local player their pet `id`.
 signal offer_received(id: String, from_name: String)
+## HOST. S6-5, for PetCareSync: `peer` gave their or another's pet a treat; a game with a ball ended well.
+signal treated(p: Pet, peer: int, item: String)
+signal played(p: Pet, peer: int)
 
 const POSE_HZ := 10.0
 ## Pets further than this (blocks, along the ground) from a player send that player no poses.
@@ -146,6 +149,8 @@ class Pet:
 	var still_from: Variant = null
 	var still_for := 0.0
 	var bed_look_left := 0.0
+	## HOST. S6-5: how well it is looked after (null for wild creatures).
+	var care: PetCare
 
 	func is_owned() -> bool:
 		return owner_id != "" or owner_name != ""
@@ -157,6 +162,8 @@ var pets: Dictionary = {}
 ## Callable(peer) -> bool: that player rides, so their other pets wait where they are.
 var rides: Callable
 var is_riding: Callable
+## S6-5 (PetCareSync). HOST. Callable(pet, peer) -> bool: takes off what it wears before it is released (false: no room).
+var undress: Callable
 var building: BuildingController
 var is_host := true
 ## HOST: Callable() -> Array of every player's position (Vector3).
@@ -324,7 +331,7 @@ func _physics_process(delta: float) -> void:
 			p.body.move_step(p.brain.decide(p.body.global_position, [], delta, null), delta)
 			_sync_state(p)
 			continue
-		var leader_peer := p.fetch_peer if p.wild and p.fetch_peer != 0 else leader_peer_of(p)
+		var leader_peer := p.fetch_peer if p.fetch_peer != 0 else leader_peer_of(p)
 		var leader_body: Node3D = player_for.call(leader_peer) if player_for.is_valid() else null
 		if p.waiting and leader_body != null:
 			p.back_for += delta
@@ -658,7 +665,10 @@ func _give_treat(p: Pet, sender: int, item: String) -> String:
 	inv.remove(item, 1)
 	p.brain.machine.heal(PetBrain.COMFORT_HEAL)
 	if not p.is_owned():
-		return _tame(p, sender)
+		var won := _tame(p, sender)
+		treated.emit(p, sender, item)
+		return won
+	treated.emit(p, sender, item)
 	_sync_state(p, true)
 	_event_all(p, "treat", _player_name(sender))
 	return "treat"
@@ -677,6 +687,7 @@ func _tame(p: Pet, sender: int) -> String:
 	p.leader_id = sender
 	if p.wild:
 		p.wild = false
+		p.care = PetCare.new()
 		p.brain.wild_home = null
 		p.brain.stop_fetch()
 		p.fetch_peer = 0
@@ -710,6 +721,31 @@ func _throw_stick(p: Pet, sender: int) -> String:
 	p.fetch_peer = sender
 	_event_to(sender, p, "thrown_wet" if p.fetch_wet else "thrown")
 	return "thrown"
+
+
+## HOST. S6-5: `sender` throws a ball for pet `p` (anybody's): it fetches it as a wild one does a stick. False if it is
+## already after one, or not up to it.
+func throw_ball(p: Pet, sender: int) -> bool:
+	if p.wild or p.brain.is_fetching() or p.brain.machine.state != PetStateMachine.State.FOLLOWING:
+		return false
+	var thrower: Node3D = player_for.call(sender)
+	leave_bed(p, true)
+	p.brain.errand = null
+	p.brain.start_fetch(_throw_to(p, thrower), false)
+	p.fetch_peer = sender
+	return true
+
+
+## Where something thrown past `p` by `thrower` lands: on ground it can stand on, nearer if need be.
+func _throw_to(p: Pet, thrower: Node3D) -> Vector3:
+	var dir := (p.body.global_position - thrower.global_position) * Vector3(1, 0, 1)
+	dir = dir.normalized() if dir.length() > 0.01 else Vector3(0, 0, -1)
+	for turn: float in [0.0, 0.7, -0.7, 1.5, -1.5]:
+		for far: float in [FETCH_THROW, 4.5, 2.5]:
+			var to := p.body.global_position + dir.rotated(Vector3.UP, turn) * far
+			if p.body.stands_at(to) and not p.body.water_at(to):
+				return to
+	return p.body.global_position
 
 
 ## HOST. `sender` (with nothing in hand, says their game) has been standing near patient creatures:
@@ -858,6 +894,8 @@ func release(p: Pet, sender: int) -> String:
 	if p.brain.machine.state != PetStateMachine.State.FOLLOWING or (rides.is_valid() and rides.call(p.id) != null):
 		_event_to(sender, p, "release_wait")
 		return "away"
+	if undress.is_valid() and not undress.call(p, sender):
+		return "no_room"  # (PetCareSync said so)
 	offers.erase(p.id)
 	leave_bed(p)
 	var who := _player_name(sender)
@@ -937,6 +975,10 @@ func taming_needs(p: Pet, peer: int = 0) -> float:
 func _on_fetch_done(p: Pet, good: bool) -> void:
 	var peer := p.fetch_peer
 	p.fetch_peer = 0
+	if not p.wild:
+		if good and peer != 0:
+			played.emit(p, peer)
+		return
 	if not good or not p.wild or peer == 0 or player_for.is_valid() and player_for.call(peer) == null:
 		return
 	var inv: Inventory = building.inventories.get(peer)
@@ -1137,6 +1179,8 @@ func to_save() -> Array:
 		d["owner_id"] = p.owner_id
 		d["wild_key"] = p.wild_key
 		d["coat"] = p.coat
+		if p.care != null:
+			d["care"] = p.care.to_dict()
 		out.append(d)
 	return out
 
@@ -1342,6 +1386,7 @@ func _add_host_pet(d: Dictionary) -> Pet:
 	p.brain.follow_style = p.species.follow_style
 	p.brain.swims = p.species.swims
 	p.brain.sitting = bool(d.get("sitting", false))
+	p.care = PetCare.from_dict(d.get("care"))
 	p.owner_name = str(d.get("owner", "")).left(MAX_OWNER_NAME)
 	p.owner_id = str(d.get("owner_id", ""))
 	p.brain.home = find_home()

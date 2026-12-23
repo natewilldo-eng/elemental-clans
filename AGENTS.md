@@ -43,6 +43,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/pets/wild_spawner.gd | Where wild creatures live, from the seed, by biome (and height above the sea, S5-8) (pure functions) |
 | scripts/systems/pets/pet_trust.gd | Taming progress per creature and player (patience, return, fetch); saved |
 | scripts/systems/pets/pet_names.gd | Pet name rules and the family-friendly word filter (data/name_filter.json) |
+| scripts/systems/pets/pet_care.gd, scripts/networking/pet_care_sync.gd, scripts/world/pet_extras.gd, data/pet_care.json | S6-5: caring for pets: food, company and coat, the bond, what they wear (pure rules, saved with the pet as `care`); the host doing it, bowls, finds; the bubble, hearts and ball seen around a pet |
 | scripts/ui/pets_panel.gd | P: your pets; follow, stay, go home, rename, give |
 | scripts/systems/npcs/dialogue_service.gd | The only entry point for NPC lines (retry + fallback + limits) |
 | scripts/systems/npcs/npc_dialogue_provider.gd | Provider interface |

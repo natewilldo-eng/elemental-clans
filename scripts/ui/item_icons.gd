@@ -57,12 +57,16 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _clover()
 		"berries":
 			return _berries()
+		"pet_biscuit", "pet_brush", "play_ball":
+			return _pet_thing(item)
 		"breeze_fan":
 			return _fan()
 		"dawn_lens":
 			return _lens()
 		"sprout_charm", "lamp_charm", "star_charm", "updraft_charm":
 			return _charm(item)
+	if PetCare.wear_slot(item) != "":
+		return _pet_wear(item)
 	return _unknown()
 
 
@@ -130,6 +134,8 @@ static func _building_block(block: int, tiles: Array[int]) -> Image:
 					img.set_pixelv(to, c)
 		return img
 	match BlockLibrary.run_start(block):
+		BlockLibrary.PET_BOWL, BlockLibrary.PET_BOWL_FULL:
+			return box_picture(tiles, Vector3(0.9, 0.4, 0.9))
 		BlockLibrary.CHEST:
 			return box_picture(tiles, Vector3(0.9, 0.85, 0.9))
 		TerrainGenerator.DRIFTWOOD, TerrainGenerator.FALLEN_LOG:
@@ -305,6 +311,67 @@ static func _charm(item: String) -> Image:
 				_line(img, c + Vector2(x, -6), c + Vector2(x - 2.5, -3), 1.2, Color(0.65, 0.85, 1.0))
 				_line(img, c + Vector2(x, -6), c + Vector2(x + 2.5, -3), 1.2, Color(0.65, 0.85, 1.0))
 	return img
+
+
+## S6-5: a biscuit shaped like a bone, a brush, a ball.
+static func _pet_thing(item: String) -> Image:
+	var img := _blank()
+	match item:
+		"pet_biscuit":
+			for pass_n in 2:
+				var c := Color(0.5, 0.31, 0.15) if pass_n == 0 else Color(0.84, 0.62, 0.35)
+				var more := 1.4 if pass_n == 0 else 0.0
+				_line(img, Vector2(15, 32), Vector2(33, 16), 4.4 + more, c)
+				for at: Vector2 in [Vector2(11, 29), Vector2(17, 37), Vector2(31, 11), Vector2(37, 19)]:
+					_disc(img, at, 5.4 + more, c)
+		"pet_brush":
+			_line(img, Vector2(10, 40), Vector2(22, 28), 3.4, Color(0.42, 0.27, 0.15))
+			for i in 7:
+				var at := Vector2(20, 24) + Vector2(2.6, -2.6) * i
+				_line(img, at, at + Vector2(7, 7), 1.2, Color(0.93, 0.88, 0.72))
+			_line(img, Vector2(20, 27), Vector2(37, 10), 4.4, Color(0.42, 0.27, 0.15))
+			_line(img, Vector2(20, 27), Vector2(37, 10), 3.0, Color(0.66, 0.45, 0.26))
+		_:
+			_disc(img, Vector2(24, 24), 15.0, Color(0.55, 0.17, 0.14))
+			_disc(img, Vector2(24, 24), 13.6, Color(0.88, 0.34, 0.26))
+			_line(img, Vector2(12, 28), Vector2(36, 20), 2.6, Color(0.97, 0.9, 0.7))
+			_disc(img, Vector2(19, 17), 2.6, Color(1.0, 0.75, 0.66))
+	return img
+
+
+## S6-5: something for a pet to wear, drawn from its own boxes (data/pet_care.json) seen from the front.
+static func _pet_wear(item: String) -> Image:
+	var img := _blank()
+	var boxes: Array = (PetCare.data().wear[item].boxes as Array).duplicate()
+	boxes.sort_custom(func(a: Array, b: Array) -> bool: return float(a[5]) - float(a[2]) / 2.0 > float(b[5]) - float(b[2]) / 2.0)
+	var lo := Vector2.INF
+	var hi := -Vector2.INF
+	for b: Array in boxes:
+		lo = lo.min(Vector2(b[3] - b[0] / 2.0, -b[4] - b[1] / 2.0))
+		hi = hi.max(Vector2(b[3] + b[0] / 2.0, -b[4] + b[1] / 2.0))
+	var grow := 38.0 / maxf(hi.x - lo.x, hi.y - lo.y)
+	var middle := (lo + hi) / 2.0
+	for b: Array in boxes:
+		var from := (Vector2(b[3] - b[0] / 2.0, -b[4] - b[1] / 2.0) - middle) * grow + Vector2(24, 24)
+		var to := (Vector2(b[3] + b[0] / 2.0, -b[4] + b[1] / 2.0) - middle) * grow + Vector2(24, 24)
+		var c := Color(b[6], b[7], b[8])
+		for y in range(maxi(int(from.y), 0), mini(ceili(to.y), SIZE)):
+			for x in range(maxi(int(from.x), 0), mini(ceili(to.x), SIZE)):
+				var rim := x <= int(from.x) or y >= ceili(to.y) - 1 or x >= ceili(to.x) - 1
+				img.set_pixel(x, y, c.darkened(0.3) if rim else (c.lightened(0.12) if y <= int(from.y) + 1 else c))
+	return img
+
+
+## S6-5: a heart (company), for the bubble over a pet.
+static func heart() -> Texture2D:
+	if not _cache.has("*heart"):
+		var img := _blank()
+		_disc(img, Vector2(16, 18), 8.5, Color(0.92, 0.32, 0.4))
+		_disc(img, Vector2(32, 18), 8.5, Color(0.92, 0.32, 0.4))
+		_poly(img, PackedVector2Array([Vector2(8, 21), Vector2(40, 21), Vector2(24, 41)]), Color(0.92, 0.32, 0.4))
+		_disc(img, Vector2(14, 15), 2.6, Color(1.0, 0.75, 0.78))
+		_cache["*heart"] = ImageTexture.create_from_image(img)
+	return _cache["*heart"]
 
 
 static func _unknown() -> Image:

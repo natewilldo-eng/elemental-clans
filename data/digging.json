@@ -54,6 +54,7 @@
     "ladder":        [0.4, "axe"],
     "bed":           [0.6, "axe"],
     "cat_bed":       [0.4, ""],
+    "pet_bowl":      [0.3, ""],
     "leaves":        [0.25, ""],
     "birch_leaves":  [0.25, ""],
     "pine_needles":  [0.25, ""],

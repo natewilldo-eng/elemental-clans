@@ -38,6 +38,8 @@ var pose := "idle"
 var _voxel_tool: VoxelTool
 ## How it looks and moves on screen (S5-7).
 var _visual: PetAnimator
+var _extras: PetExtras
+var _care_shown: Array = []
 var _glow_left := 0.0
 var _glow_time := 0.0
 var _lag := 0.0          # time not animated yet, for creatures further off (NEAR_ENOUGH)
@@ -324,6 +326,35 @@ func _animate(delta: float, watched: Variant = null) -> void:
 		_visual.set_glow(Color.BLACK, 0.0)
 
 
+## S6-5: what is seen of how it is looked after (PetCare.shown, or [] for none): a bubble with its wish, a muddy
+## coat, drooping when it lacks something, and what it wears.
+func show_care(shown: Array) -> void:
+	_care_shown = shown
+	var some := shown.size() == 7
+	var want: String = shown[3] if some else ""
+	if want != "" or _extras != null:
+		extras().show_want(want)
+	if _visual != null:
+		_visual.low = want == "food" or want == "company"
+		_visual.set_muddy(some and int(shown[2]) <= 2)
+		_visual.wear(str(shown[5]) if some else "", str(shown[6]) if some else "")
+
+
+## The bubble, hearts and ball around it (made when first wanted).
+func extras() -> PetExtras:
+	if _extras == null:
+		_extras = PetExtras.new()
+		_extras.body = self
+		add_child(_extras)
+	return _extras
+
+
+## Where something it carries in its mouth is (world).
+func mouth() -> Transform3D:
+	var h := _visual.head.global_transform
+	return Transform3D(h.basis.orthonormalized(), h * Vector3(0, -float(build().head.y) * 0.3, -float(build().head.z) * 0.5 - float(build().muzzle.z) - 0.05))
+
+
 ## It shows it is pleased: a little hop and a quick wag (PetSync calls this on every peer).
 func be_happy() -> void:
 	if _visual != null:
@@ -402,5 +433,7 @@ func build() -> Dictionary:
 
 func _build_visual() -> void:
 	_visual = PetAnimator.new()
+	if not _care_shown.is_empty():
+		show_care.call_deferred(_care_shown)  # (told before it was seen)
 	_visual.setup(species, coat)
 	add_child(_visual)

@@ -9,7 +9,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-2 | Tools wear out and can be repaired | Built |
 | S6-3 | Enchantments for tools, bought with levels | Built |
 | S6-4 | Scavenger trails (the first part of S5-17) | Built |
-| S6-5 | Caring for pets, and closer pets | Proposed next |
+| S6-5 | Caring for pets, and closer pets | Built |
 | S6-6 | More characters: a man, beards, a hoodie, a fluffy coat, two prizes to wear | Built |
 | S6-7 | A second performance review | Planned, after the depth work (S6-5 and what follows it) |
 
@@ -58,7 +58,7 @@ with a chest buried under it: stone, lanterns, a sapling, and a tool that is enc
 - **In the booklet:** nothing at all until somebody has read a first note; then a Trails page with the newest note of each, so no
   one has to remember it. Two badges, not shown before they are won. A finished trail is worth 60 experience.
 
-### S6-5: Caring for pets, and closer pets (proposed, 2026-12-23)
+### S6-5: Caring for pets, and closer pets (2026-12-23)
 
 A critical look at the game after S6-4 found that a pet has nowhere to go once it is tamed. The family adds that **caring for pets
 is a big draw for the younger players**, so that is the heart of it:
@@ -69,6 +69,20 @@ is a big draw for the younger players**, so that is the heart of it:
 
 **Done when:** each need shows on the pet itself and can be met by any player; every state has a way back, with a test (the hard
 rule on pets in AGENTS.md); time away from the game never counts against a pet; it is saved and the same for everyone.
+
+**How it works:** three needs, **food**, **company** and a tidy **coat**, go down over an hour or more of play, only while the pet's own
+person is in the world, and never to nothing. A pet that wants something droops (or has mud on its coat) and shows a bubble with what
+it would like. One kind act always lifts it, and a pet nobody tends sees to itself after ten minutes. Anybody may be kind to any pet:
+- **E with food** (berries, clover, a pet biscuit; its own favourite counts most), **with a pet brush** (never used up), or **with a
+  play ball** (it runs and brings it back). **R** strokes it.
+- **A pet bowl:** fill it with food, and a pet that gets hungry near by helps itself.
+- **To wear** (only its own person dresses it): a red collar, a skystone bell collar, a scarf, a daisy crown, a leafy hat, a straw
+  bonnet. What it wore comes back to the pack, also when it is released.
+- **The bond** only ever grows, by as much as was really needed, so repeating one thing is no use. A good friend brings things it
+  finds, a close friend notices chests its person has not opened, and a best friend cheers the pets around it.
+
+The Pets window (P) shows the bars, the bond and what it wears. Save version 23 (`care` on each pet), protocol 51, blocks 137 and
+138; every number is in `data/pet_care.json`.
 
 **After that, from the same look at the game:** a gentle first hour and one menu for all the panels; villages that answer to
 what players mend; furniture, signs and a use for skystone; fairer starting levels; more room in the pack; and `world.gd` split up.
@@ -86,6 +100,8 @@ Once the depth work is in, measure the whole game again and make it run better, 
 - **Measure first**, on the family laptop at Low and Medium: frames while walking, in villages, Ruinwood and the catacombs, in rain
   and at night, with many pets about; short freezes; memory over a long session; how long a world takes to open and to join.
 - **As a host with several guests:** the host's own frames, how much is sent, and what each new system costs when nobody uses it.
+- **Reported 2026-12-23:** a lot of stutters and glitches in the last few play sessions on the family laptop. Full test runs were often
+  going on the same PC, and memory was short (1.6 of 16 GB free with the game open), so measure the game with nothing else running first.
 - **Known already:** trails take up to about 2.4 s to work out the first time (on a worker thread); gloomwisp updates reach guests who
   are still loading, which fills their logs with errors.
 

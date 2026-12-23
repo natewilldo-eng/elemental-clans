@@ -28,6 +28,7 @@
   "gait": "trot",
   "follow_style": "ahead",
   "temperament": "playful",
+  "favourite": "pet_biscuit",
   "taming": {"method": "fetch", "needs": 3, "treats": []},
   "wild": {"weight": 0.25, "pack": 3}
 }

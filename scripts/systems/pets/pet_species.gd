@@ -78,6 +78,8 @@ var taming_method := "food"
 var taming_needs := 1.0
 ## Items this pet loves (held out with E: a treat).
 var treats: Array[String] = ["catnip"]
+## S6-5: the food it loves best, for a kind with no treats (won over by play).
+var favourite := ""
 ## What was missing or wrong in the file (empty for a good file).
 var problems: Array[String] = []
 
@@ -178,6 +180,8 @@ static func from_dict(raw: Variant, expected_id: String = "") -> PetSpecies:
 		s.taming_needs = s._number(taming, "needs", s.taming_needs, 1.0, 600.0)
 	if taming.get("gift") is String:
 		s.gift = taming.gift
+	if d.get("favourite") is String:
+		s.favourite = d.favourite
 	var t: Variant = taming.get("treats")
 	if t is Array:
 		s.treats.clear()
