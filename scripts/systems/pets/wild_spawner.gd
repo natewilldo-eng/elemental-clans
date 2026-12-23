@@ -91,6 +91,16 @@ static func _pick(kinds: Array, u: float) -> Dictionary:
 	return list[-1]
 
 
+## The regions within `radius` of `center` that are not in `known`.
+static func unknown_near(center: Vector3, radius: float, known: Dictionary) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for rx in range(floori((center.x - radius) / REGION), floori((center.x + radius) / REGION) + 1):
+		for rz in range(floori((center.z - radius) / REGION), floori((center.z + radius) / REGION) + 1):
+			if not known.has(Vector2i(rx, rz)):
+				out.append(Vector2i(rx, rz))
+	return out
+
+
 ## Every spot whose region lies within `radius` blocks (along the ground) of `center`. `known`: the caller's own
 ## memory of regions already worked out (they never change for one seed and species), filled in here.
 static func spots_near(world_seed: int, center: Vector3, radius: float, species_by_biome: Dictionary, known: Dictionary = {}) -> Array:

@@ -35,6 +35,8 @@ var camera: Callable
 var block_at: Callable
 ## Callable() -> Array of RIDs rain falls through (players).
 var ignore: Callable
+var _skip: Array[RID] = []
+var _skip_of := -1
 ## Drops in each column, 1 to MOST_DROPS (GraphicsQuality).
 var drops := 2
 ## S6-10: it snows everywhere, and flakes fall between showers too (Christmas.flakes).
@@ -247,9 +249,10 @@ func lands_at(c: Vector2i, y: float, ground: float) -> float:
 	var from := maxf(y, ground) + 60.0
 	var query := PhysicsRayQueryParameters3D.create(Vector3(c.x + 0.5, from, c.y + 0.5), Vector3(c.x + 0.5, minf(y, ground) - 30.0, c.y + 0.5), 1)
 	if ignore.is_valid():
-		var skip: Array[RID] = []
-		skip.assign(ignore.call())
-		query.exclude = skip
+		if _skip_of != Engine.get_process_frames():  # (once a frame, not for every column)
+			_skip_of = Engine.get_process_frames()
+			_skip.assign(ignore.call())
+		query.exclude = _skip
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var lands: float = (hit.position as Vector3).y if hit.has("position") else ground + 1.0
 	# Water is not solid: up to its surface.

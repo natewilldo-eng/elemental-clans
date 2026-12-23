@@ -93,7 +93,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if not is_host:
+	if not is_host or rules == null:  # (null: not set up yet)
 		return
 	tick(delta)
 	_since_send += delta

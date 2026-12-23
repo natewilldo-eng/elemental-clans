@@ -20,7 +20,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-14 | A gentler first hour: one menu, and first steps (asked for 2026-12-23) | Built |
 | S6-15 | Trees do not hang in the air once their trunk is cut (asked for 2026-12-23) | Built |
 | S6-16 | Two carols in the Christmas season (asked for 2026-12-23) | Built |
-| S6-7 | A second performance review | Planned, after the depth work (S6-5 and what follows it) |
+| S6-7 | A second performance review | Done for the stutters (docs/PERFORMANCE.md); Medium, rain, catacombs and a host with guests not measured yet |
 
 Later: an overgrown maze and more puzzles (the rest of S5-17), and the lists at the end of docs/SPIKE4_PLAN.md and docs/SPIKE5_PLAN.md.
 
@@ -189,7 +189,7 @@ Save version 27, protocol 55.
   trunk's place holds it up. A tree with something built onto it (planks, glass, a lantern) is left alone.
 - Treetops already hanging in a saved world go too, soon after it is opened. Every change is an ordinary world edit by the host.
 
-### S6-7: A second performance review (planned, 2026-12-23)
+### S6-7: A second performance review (2026-12-23)
 
 Once the depth work is in, measure the whole game again and make it run better, as docs/PERFORMANCE.md did before:
 - **Measure first**, on the family laptop at Low and Medium: frames while walking, in villages, Ruinwood and the catacombs, in rain

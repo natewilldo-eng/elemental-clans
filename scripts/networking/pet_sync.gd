@@ -262,6 +262,12 @@ var _early_poses: Dictionary = {}  # CLIENT: pet ID -> its latest pose, for pets
 var _lanterns: Dictionary = {}  # HOST: Vector3i -> true, every placed lantern (lures night creatures)
 var _species_by_biome: Dictionary = {}
 var _known_spots: Dictionary = {}  # HOST. WildSpawner.spots_near's memory (looking again took 5 ms a player, every second)
+## HOST. True in a real world: which wild creatures live in new land is worked out on a worker thread (S6-7: up to 40 ms at once
+## while driving), so they come a moment later. Off (tests): at once.
+var look_aside := false
+var _wild_frame := -1
+var _spots_task := -1
+var _spots_found: Dictionary = {}  # the worker thread's until its task is done
 var _pending: Array = []  # [method, args] that arrived before setup()
 static var _species_cache: Dictionary = {}
 
@@ -275,6 +281,7 @@ func setup(p_building: BuildingController, p_spawn_home: Vector3, terrain: Voxel
 	_terrain = terrain
 	is_host = multiplayer.is_server() if host_mode < 0 else host_mode == 1
 	_is_set_up = true
+	_list_looks()
 	if is_host:
 		var list: Array = []
 		if saved is Array:
@@ -360,7 +367,8 @@ func _physics_process(delta: float) -> void:
 		_sync_state(p)
 	if wild_enabled:
 		_wild_check_left -= delta
-		if _wild_check_left <= 0.0:
+		if _wild_check_left <= 0.0 and _wild_frame != Engine.get_process_frames():
+			_wild_frame = Engine.get_process_frames()  # (a slow frame has several physics steps)
 			_wild_check_left = WILD_CHECK_SECONDS
 			update_wild(players)
 	_pose_left -= delta
@@ -425,14 +433,57 @@ func update_wild(players: Array) -> Array:
 		if p.wild and p.species.drawn_to_light:
 			p.brain.lure = lantern_near(p.brain.wild_home) if PetBody.night > 0.5 else null
 	var made := 0
+	if look_aside and not _regions_ready(players, living):
+		return [0, faded]
 	for at: Vector3 in players:
 		for spot: Dictionary in WildSpawner.spots_near(world_seed, at, WILD_NEAR, living, _known_spots):
 			if wild_count() >= MAX_WILD:
 				return [made, faded]
 			if not pets.has(spot.key) and not tamed_keys.has(spot.key):
+				if look_aside and made >= 1:  # one at a time: making a body takes a few milliseconds
+					_wild_check_left = 0.0
+					return [made, faded]
 				_add_wild(spot)
 				made += 1
 	return [made, faded]
+
+
+## True if every region near `players` is known. If not, has them worked out on a worker thread, to be ready by a later check.
+func _regions_ready(players: Array, living: Dictionary) -> bool:
+	if _spots_task >= 0:
+		if not WorkerThreadPool.is_task_completed(_spots_task):
+			return false
+		_end_spots_task()
+	var ask: Array[Vector2i] = []
+	for at: Vector3 in players:
+		for r in WildSpawner.unknown_near(at, WILD_NEAR, _known_spots):
+			if not ask.has(r):
+				ask.append(r)
+	if ask.is_empty():
+		return true
+	if _known_spots.size() + ask.size() >= WildSpawner.MAX_KNOWN:
+		_known_spots.clear()
+		return false
+	var into := {}
+	_spots_found = into
+	var s := world_seed
+	_spots_task = WorkerThreadPool.add_task(func() -> void:
+		for r in ask:
+			into[r] = WildSpawner.spots_in_region(s, r.x, r.y, living), false, "wild creatures")
+	return false
+
+
+func _end_spots_task() -> void:
+	if _spots_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_spots_task)
+		_spots_task = -1
+		_known_spots.merge(_spots_found)
+		_spots_found = {}
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_end_spots_task()  # (nothing may be left running when the game closes)
 
 
 ## Which species live in which biome (WildSpawner.by_biome), worked out once.
@@ -1054,6 +1105,7 @@ func _forget_peer(peer: int) -> void:
 ## Every peer: about once a second, if the local player stands near a patient wild creature with
 ## nothing in hand, tells the host (it checks they really are near and still).
 func _process(delta: float) -> void:
+	_make_a_look()
 	if not _is_set_up or not local_body.is_valid() or not local_hand.is_valid():
 		return
 	_calm_left -= delta
@@ -1518,6 +1570,28 @@ func _make_body(p: Pet) -> void:
 	p.body.name = "Pet_" + p.id
 	p.body.setup(is_host, _terrain, p.species, p.coat)
 	add_child(p.body)
+
+
+## Every look there is, made one a frame while the world opens and kept as long as it is: a creature that walks into view
+## is then a few nodes, not a dozen new meshes (S6-7).
+var _looks: Array[PetShape.Look] = []
+var _looks_left: Array = []  # [species, coat] still to make
+
+
+func _list_looks() -> void:
+	_looks_left.clear()
+	if _species_cache.is_empty():
+		species_for(DEFAULT_SPECIES)
+	for s: PetSpecies in _species_cache.values():
+		for coat in maxi(s.coats.size(), 1):
+			_looks_left.append([s, coat])
+
+
+func _make_a_look() -> void:
+	if _looks_left.is_empty():
+		return
+	var next: Array = _looks_left.pop_back()
+	_looks.append(PetShape.look(next[0], next[1]))
 
 
 func _on_brain_event(kind: String, p: Pet) -> void:

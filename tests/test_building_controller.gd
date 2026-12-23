@@ -105,3 +105,20 @@ func test_mouse_wheel_steps_through_the_hotbar_and_wraps() -> void:
 	assert_eq(BlockInteractor.scrolled(0, 1, n), 1, "wheel down: next slot")
 	assert_eq(BlockInteractor.scrolled(0, -1, n), n - 1, "wheel up from the first slot: the last")
 	assert_eq(BlockInteractor.scrolled(n - 1, 1, n), 0, "wheel down from the last slot: the first")
+
+
+func test_remembered_columns_give_what_the_seed_gives() -> void:
+	var c := BuildingController.new()
+	c.setup(12345, ItemRegistry.load_file(), Inventory.new(ItemRegistry.load_file()))
+	var wrong := 0
+	for round in 2:
+		for x in range(-40, 40, 7):
+			for z in range(-40, 40, 7):
+				for y in range(0, 60, 3):
+					if c.block_at(Vector3i(x, y, z)) != TerrainGenerator.block_at(12345, x, y, z):
+						wrong += 1
+	assert_eq(wrong, 0)
+	var top := Vector3i(3, TerrainGenerator.height_at(12345, 3, 3), 3)
+	assert_true(c.world_edit(top, TerrainGenerator.AIR).ok)
+	assert_eq(c.block_at(top), TerrainGenerator.AIR, "an edit comes before what is remembered")
+	c.free()

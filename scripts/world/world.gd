@@ -135,6 +135,9 @@ func _ready() -> void:
 	craft_sync.name = "CraftSync"
 	craft_sync.player_for = edit_sync.player_for
 	add_child(craft_sync)
+	shadows = ShadowSync.new()  # (set up in _setup_mist)
+	shadows.name = "ShadowSync"  # same path on every peer: its RPCs depend on it
+	add_child(shadows)
 	reward_sync = RewardSync.new()
 	reward_sync.name = "RewardSync"
 	add_child(reward_sync)
@@ -324,6 +327,7 @@ func _start(p_seed: int) -> void:
 	var ahead := Basis(Vector3.UP, PlayerSpawner.spawn_yaw_for(world_seed, meadow)) * Vector3.FORWARD * 5.0
 	pet_sync.new_cat_offset = Vector3(ahead.x, 1.0, ahead.z)
 	pet_sync.world_seed = world_seed
+	pet_sync.look_aside = true
 	pet_sync.wild_enabled = edit_sync.is_host  # wild creatures live in the world (S3-6)
 	if not save.is_empty():
 		pet_sync.trust = PetTrust.from_dict(save.envelope.get("pet_trust"))  # taming progress (S3-7)
@@ -414,6 +418,8 @@ func _start(p_seed: int) -> void:
 		add_child(plants)
 		tree_faller = TreeFaller.new()  # S6-15: what hangs over a cut trunk fades away
 		tree_faller.name = "TreeFaller"
+		tree_faller.players = func() -> Array:
+			return _player_bodies().values().filter(func(b: Variant) -> bool: return is_instance_valid(b)).map(func(b: Node3D) -> Vector3: return b.global_position)
 		tree_faller.setup(building, true)
 		add_child(tree_faller)
 		# Flowing water: water runs into places dug or opened next to it (as ordinary world edits).
@@ -778,8 +784,6 @@ func _setup_mist() -> void:
 		mist_watch.bodies = _player_bodies
 		add_child(mist_watch)
 	# Shadow creatures: the host decides; every peer draws them.
-	shadows = ShadowSync.new()
-	shadows.name = "ShadowSync"  # same path on every peer: its RPCs depend on it
 	shadows.setup(world_seed, ShadowRules.load_file(), dark_mist, health, 1 if edit_sync.is_host else 0)
 	shadows.lights = chooser
 	shadows.ranges = ranges
@@ -792,7 +796,6 @@ func _setup_mist() -> void:
 			me.push(impulse)
 	if edit_sync.is_host:
 		elements.light_used.connect(func(eye: Vector3) -> void: shadows.lens_shone(eye))
-	add_child(shadows)
 	shadow_view = ShadowView.new()
 	shadow_view.name = "ShadowView"
 	shadow_view.setup(shadows, func() -> Camera3D: return get_viewport().get_camera_3d())

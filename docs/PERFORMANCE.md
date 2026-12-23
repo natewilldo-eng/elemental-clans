@@ -124,3 +124,29 @@ Rain gave 95-177 fps over the runs against 104-141 clear; the slowest frame stay
 
 Light shafts (Medium, 17:00, switched off and on in turn): grove 108-126 fps with, 113-126 without; Ruinwood 107-125 with,
 118-123 without. No difference beyond the noise.
+
+## S6-7, the second review (2026-12-23)
+The family laptop with nothing else running, 1280x720, Low, vsync off, as host, in a copy of the family's world (10 pets, about 4,400
+edits, in the Christmas season). Every script's `_process` and `_physics_process` was timed. One run each, in this order; runs differ, most
+of all in the single worst frame (driving gave 39-91 ms with two land threads).
+
+| Scene | Before: average, 99th percentile, worst | After | Frames over 50 ms |
+|-------|------------------|-------|-------------------|
+| First 12 s in the world | 69 fps, 64 ms, 316 ms | 76 fps, 34 ms, 89 ms | 21 -> 2 |
+| Standing at home | 144 fps, 25 ms, 35 ms | 151 fps, 18 ms, 27 ms | 0 -> 0 |
+| Walking into new land | 97 fps, 39 ms, 97 ms | 104 fps, 25 ms, 31 ms | 10 -> 0 |
+| Driving into new land (12 blocks/s) | 34 fps, 164 ms, 832 ms | 90 fps, 32 ms, 61 ms | 88 -> 1 |
+| Night, where the drive ended | 68 fps, 55 ms, 94 ms | 90 fps, 30 ms, 34 ms | some -> 0 |
+
+What was slow, and what was done:
+- **Asking the seed on the main thread.** `BuildingController.block_at` worked out a whole column each time and waited for the threads that
+  make land. It now reads loaded land from the terrain, and remembers columns for the rest (30,000 cells compared: all the same).
+- **Too many threads making land.** Six of them slowed every script down (even trivial ones took 40 ms now and then). Two
+  (`[voxel]` in project.godot) make the land about as fast (9-10.5 s against 10 s on opening a world).
+- **Trees being cleared far away** (S6-15; the 832 ms freeze): they wait until a player is within 48 blocks.
+- **Wild creatures and far places:** worked out ahead on a worker thread, and made one a frame. Each creature's meshes are made once, while
+  the world opens. The mist remembers its ground.
+- Guests still loading no longer lack the node that gloomwisp messages go to while the world is being set up.
+
+Left: 20-36 ms when a village or ruin is made, about 70 ms once when a world opens (the jeeps' first footing). Not measured: Medium, rain,
+the catacombs, long sessions, and a host with guests.

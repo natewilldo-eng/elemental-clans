@@ -248,3 +248,20 @@ func test_a_giant_is_worked_out_a_little_each_frame() -> void:
 	assert_true(frames > 1 and frames < 1000, "%d frames" % frames)
 	f.free()
 	c.free()
+
+
+func test_a_cut_tree_waits_until_somebody_is_near() -> void:
+	var c := _controller()
+	var t := _wild("oak", 1)[0]
+	var f := _faller(c)
+	var at := [Vector3(float(t.x) + TreeFaller.NEAR + 20.0, 30, float(t.z))]
+	f.players = func() -> Array: return at
+	_cut(c, t, int(t.base), int(t.base) + 2)
+	_pass(f, 60.0)
+	assert_false(_own_cells(c, t).is_empty(), "nobody is there: it hangs on")
+	at[0] = Vector3(float(t.x) + 5.0, 30, float(t.z))
+	f.come_near()
+	_pass(f, 60.0)
+	assert_eq(_own_cells(c, t), [] as Array[Vector3i], "gone once they come")
+	f.free()
+	c.free()

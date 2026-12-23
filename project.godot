@@ -23,3 +23,8 @@ MultiplayerManager="*res://scripts/autoload/multiplayer_manager.gd"
 [rendering]
 
 rendering_device/driver.windows="d3d12"
+
+[voxel]
+
+threads/count/minimum=2
+threads/count/ratio_over_max=0.17

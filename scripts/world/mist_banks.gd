@@ -27,6 +27,7 @@ var player: Callable
 var world_seed := 0
 
 var _mm: MultiMesh
+var _grounds: Dictionary = {}  # Vector2i of a bank's column -> its ground (S6-7: asking again took up to 20 ms)
 var _since := REFRESH_SECONDS
 var _here := 0.0
 
@@ -83,6 +84,8 @@ func _process(delta: float) -> void:
 ## Puts the banks around `center` for hour `h`. Returns how many are showing.
 func place(center: Vector3, h: float) -> int:
 	var n := 0
+	if _grounds.size() > 4000:
+		_grounds.clear()
 	if DarkMist.night_amount(h) > 0.0:
 		var cells := int(RADIUS / STEP)
 		var ox := floorf(center.x / STEP) * STEP
@@ -100,7 +103,10 @@ func place(center: Vector3, h: float) -> int:
 				var j := _jitter(int(x), int(z))
 				var px := x + j.x
 				var pz := z + j.y
-				var ground := float(TerrainGenerator.height_at(world_seed, floori(px), floori(pz)))
+				var column := Vector2i(floori(px), floori(pz))
+				if not _grounds.has(column):
+					_grounds[column] = float(TerrainGenerator.height_at(world_seed, column.x, column.y))
+				var ground: float = _grounds[column]
 				var pos := Vector3(px, ground + 1.0 + BANK_SIZE.y * 0.35, pz)
 				var d := mist.density(pos, h, lights, ranges)
 				if d < 0.08:

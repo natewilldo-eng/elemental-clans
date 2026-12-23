@@ -17,6 +17,7 @@ const STEP_SECONDS := 0.15
 ## Most blocks that go in one step, over all trees; and places looked at in one frame.
 const BLOCKS_PER_STEP := 4
 const LOOKS_PER_FRAME := 6
+const NEAR := 48.0  # (the land is loaded that far at every setting)
 ## No more is looked at in a frame, and no more of a big tree worked out, once this much time has gone.
 const FRAME_USEC := 2000
 ## From the lowest block of a tree that grows from a sapling to its tip, at most.
@@ -28,6 +29,9 @@ const LIKENESS := 0.5
 signal fell(base: Vector3i)
 
 var building: BuildingController
+## Callable() -> Array of positions of the players: trees further than NEAR from them all wait until somebody comes (the
+## seed takes its time over land that nobody is near, S6-7). Not set: none wait.
+var players: Callable
 ## Places to look at (a set, in order).
 var to_look: Dictionary = {}
 ## Trees that were cut: _key() -> {tree, cells, trunk, wild, left: seconds, cut: the level it was cut at, rest: what is
@@ -41,6 +45,8 @@ var _sorting: Dictionary = {}
 var _known: Dictionary = {}
 var _task := -1
 var _stop := false
+var _far: Dictionary = {}  # places to look at once somebody is near (a set)
+var _since_far := 0.0
 var _answer: Array[Vector3i] = []  # the worker thread's until its task is done
 var _mine := false  # true while this node takes a block away
 
@@ -96,11 +102,23 @@ func _process(delta: float) -> void:
 		_end_task()
 		for pos in _answer:
 			to_look[pos] = true
+	_since_far += delta
+	if _since_far >= 1.0:
+		_since_far = 0.0
+		come_near()
 	look(LOOKS_PER_FRAME, FRAME_USEC)
 	_since += delta
 	if _since >= STEP_SECONDS:
 		advance(_since)
 		_since = 0.0
+
+
+## Has the places looked at that somebody has come near.
+func come_near() -> void:
+	for pos: Vector3i in _far.keys():
+		if _somebody_near(Vector4i(pos.x, pos.y, pos.z, 0)):
+			_far.erase(pos)
+			to_look[pos] = true
 
 
 ## Looks at up to `count` places of `to_look`: which tree was cut there? Then works out what of those trees is loose. Stops
@@ -116,11 +134,16 @@ func look(count: int, usec: int = 0) -> void:
 		if until > 0 and Time.get_ticks_usec() >= until:
 			return
 		to_look.erase(pos)
+		if not _somebody_near(Vector4i(pos.x, pos.y, pos.z, 0)):
+			_far[pos] = true
+			continue
 		if building.block_at(pos) != TerrainGenerator.AIR:
 			continue
 		for found in trees_at(pos):
 			_wait(found)
 	for key: Vector4i in _sorting.keys():
+		if not _somebody_near(key):
+			continue
 		if not _sort(key, until):
 			return
 
@@ -163,6 +186,12 @@ func _sort(key: Vector4i, until: int) -> bool:
 	return true
 
 
+func _somebody_near(key: Vector4i) -> bool:
+	if not players.is_valid():
+		return true
+	return (players.call() as Array).any(func(at: Vector3) -> bool: return Vector2(at.x - key.x, at.z - key.z).length() < NEAR)
+
+
 static func _key(one: Dictionary) -> Vector4i:
 	return Vector4i(int(one.tree.x), int(one.tree.base), int(one.tree.z), 1 if one.wild else 0)
 
@@ -173,6 +202,8 @@ func advance(seconds: float) -> int:
 	var keys := falling.keys()
 	keys.reverse()  # the tree somebody just cut before those that have hung there since before
 	for key: Vector4i in keys:
+		if not _somebody_near(key):
+			continue
 		var one: Dictionary = falling[key]
 		one.left = float(one.left) - seconds
 		if float(one.left) > 0.0 or count >= BLOCKS_PER_STEP:
@@ -302,6 +333,8 @@ func _grown_tree(pos: Vector3i) -> Dictionary:
 		if int(TerrainGenerator.TREE_BLOCKS[BlockLibrary.SAPLING_KINDS[sapling]][1]) != leaf:
 			continue
 		for down in GROWN_REACH:
+			if building.edit_log.get_block(pos + Vector3i(0, -down, 0)) == WorldEditLog.NO_EDIT:
+				break  # a grown trunk is all edits, so it did not start any lower
 			var tree := SaplingGrower.tree_for(pos + Vector3i(0, -down, 0), sapling)
 			if pos.y >= int(tree.base) + int(tree.height):
 				continue

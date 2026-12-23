@@ -73,19 +73,42 @@ func setup(world_seed: int, p_registry: ItemRegistry, p_inventory: Inventory, te
 	edit_log.allowed_block_ids = {}
 	for id in BlockLibrary.block_ids():
 		edit_log.allowed_block_ids[id] = true
-	edit_log.terrain_getter = func(pos: Vector3i) -> int:
-		return TerrainGenerator.block_at(world_seed, pos.x, pos.y, pos.z)
+	edit_log.terrain_getter = _made_at.bind(world_seed)
 	if terrain != null:
 		_voxel_tool = terrain.get_voxel_tool()
 		_voxel_tool.channel = VoxelBuffer.CHANNEL_TYPE
 
 
-## Block id at `pos`: the edit if there is one, otherwise the generated terrain.
+## Block id at `pos`: the edit if there is one, otherwise the generated terrain. Where the land is loaded it is read from
+## there: asking the seed takes 20 to 100 times as long, and waits for the threads that are making new land (S6-7).
 func block_at(pos: Vector3i) -> int:
 	var id := edit_log.get_block(pos)
-	if id == WorldEditLog.NO_EDIT:
-		id = int(edit_log.terrain_getter.call(pos))
-	return id
+	if id != WorldEditLog.NO_EDIT:
+		return id
+	if _voxel_tool != null and _voxel_tool.is_area_editable(AABB(Vector3(pos), Vector3.ONE)):
+		return _voxel_tool.get_voxel(pos)
+	return int(edit_log.terrain_getter.call(pos))
+
+
+## Columns the seed was asked for lately (main thread only): Vector2i(x, z) -> TerrainGenerator.column_at.
+const COLUMNS_KEPT := 4096
+var _columns: Dictionary = {}
+var _columns_of := -1  # the terrain version they were made with
+
+
+## What the seed puts at `pos`.
+func _made_at(pos: Vector3i, world_seed: int) -> int:
+	if OS.get_thread_caller_id() != OS.get_main_thread_id():
+		return TerrainGenerator.block_at(world_seed, pos.x, pos.y, pos.z)
+	if _columns_of != TerrainGenerator.version or _columns.size() >= COLUMNS_KEPT:
+		_columns.clear()
+		_columns_of = TerrainGenerator.version
+	var c := Vector2i(pos.x, pos.z)
+	var col: Variant = _columns.get(c)
+	if col == null:
+		col = TerrainGenerator.column_at(world_seed, pos.x, pos.z)
+		_columns[c] = col
+	return TerrainGenerator.block_in_column(col, pos.x, pos.y, pos.z)
 
 
 ## The local player asks to set `pos` to `block_id` (AIR breaks). `player_pos` is the player's eye

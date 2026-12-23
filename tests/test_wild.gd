@@ -275,3 +275,26 @@ func test_clients_add_and_remove_wild_creatures() -> void:
 	assert_false(s.pets.has("w1_2_99"), "not a real spot key")
 	s.free()
 	c.free()
+
+
+func test_wild_creatures_worked_out_aside_are_the_same_ones() -> void:
+	var one := _host(Vector3(0, 30, 0))
+	var at_once: PetSync = one.s
+	at_once.update_wild([Vector3.ZERO])
+	var two := _host(Vector3(0, 30, 0))
+	var aside: PetSync = two.s
+	aside.look_aside = true
+	assert_eq(aside.update_wild([Vector3.ZERO]), [0, 0], "not known yet")
+	var calls := 0
+	while aside.wild_count() < at_once.wild_count() and calls < 2000:
+		assert_true(aside.update_wild([Vector3.ZERO])[0] <= 1, "one at a time")
+		calls += 1
+		OS.delay_msec(1)
+	var a := at_once.pets.keys()
+	var b := aside.pets.keys()
+	a.sort()
+	b.sort()
+	assert_eq(b, a, "the same creatures")
+	assert_eq(aside.update_wild([Vector3.ZERO]), [0, 0], "and no more")
+	_free(one)
+	_free(two)
