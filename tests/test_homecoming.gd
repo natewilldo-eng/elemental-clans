@@ -281,9 +281,11 @@ func test_a_mended_and_lit_lookout_brings_the_watch_back() -> void:
 					c.world_edit(tower + at, BlockLibrary.STONE_BRICKS)
 	c.world_edit(tower + Vector3i(9, 14, 6), BlockLibrary.LANTERN)
 	s.check_repairs()
-	assert_eq(r.missing, ["light"] as Array[String], "two lights, not one")  # (on the wall: only those inside count)
-	c.world_edit(tower + Vector3i(4, 13, 8), BlockLibrary.LANTERN)
-	c.world_edit(tower + Vector3i(8, 13, 6), BlockLibrary.TORCH)
+	assert_eq(r.missing, ["light"] as Array[String], "two lights, not one")
+	c.world_edit(tower + Vector3i(10, 14, 6), BlockLibrary.LANTERN)
+	s.check_repairs()
+	assert_eq(r.missing, ["light"] as Array[String], "not one that hangs outside")
+	c.world_edit(tower + Vector3i(3, 15, 9), BlockLibrary.LANTERN)  # (on the wall, or a block higher, as well as inside)
 	s.check_repairs()
 	assert_eq(changed, [[TOWER, true]])
 	a.h.tick()
@@ -314,7 +316,7 @@ func test_a_mended_and_lit_lookout_brings_the_watch_back() -> void:
 	a.h.refresh()
 	assert_near(a.n.where(one).pos.y, float(tower.y), 0.01)
 	# Dark again.
-	for at: Vector3i in [Vector3i(4, 13, 8), Vector3i(8, 13, 6), Vector3i(6, 13, 7)]:
+	for at: Vector3i in [Vector3i(9, 14, 6), Vector3i(3, 15, 9), Vector3i(6, 13, 7)]:
 		c.world_edit(tower + at, 0)
 	s.check_repairs()
 	assert_eq(changed.back(), [TOWER, false])

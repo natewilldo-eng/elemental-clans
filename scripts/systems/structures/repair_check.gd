@@ -16,7 +16,7 @@ const ROOF_REACH := 16
 
 ## What the building at `origin` (its floor's corner) of `size` still needs. `marker`: wall_top (the highest wall
 ## row that counts), wall_from (the lowest: 1), open_floor, open_walls, open_roof (cells that may stay open), roof
-## (false: it may stand under the open sky) and lights (how many it takes: 1). `block_at`:
+## (false: it may stand under the open sky, and lights on its walls count too) and lights (how many it takes: 1). `block_at`:
 ## Callable(Vector3i) -> int; `is_light`: Callable(int) -> bool.
 static func missing(origin: Vector3i, size: Vector3i, marker: Dictionary, block_at: Callable, is_light: Callable) -> Array[String]:
 	var wall_top := JsonUtil.int_or(marker.get("wall_top"), 3)
@@ -32,6 +32,10 @@ static func missing(origin: Vector3i, size: Vector3i, marker: Dictionary, block_
 				for y in range(JsonUtil.int_or(marker.get("wall_from"), 1), wall_top + 1):
 					if BlockLibrary.walk_through(int(block_at.call(at + Vector3i(0, y, 0)))):
 						wall_open += 1
+				if not roofed:  # (a lookout: its lamps may as well stand on the wall)
+					for y in range(1, ROOF_REACH + 1):
+						if bool(is_light.call(int(block_at.call(at + Vector3i(0, y, 0))))):
+							lights += 1
 				continue
 			if BlockLibrary.walk_through(int(block_at.call(at))):
 				floor_open += 1
