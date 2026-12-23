@@ -2,7 +2,7 @@
   "format_version": 1,
   "comment": "S5-12: what village people are made of (VillagePeople): a name, a role that suits where they work, and lines: their role's own, everyone's, and a few about places near by ({place}, {direction}, {village}, {name} are filled in). Same seed, same people on every PC.",
   "women": ["Adda", "Cora", "Edda", "Greta", "Isolde", "Linnet", "Merrin", "Nessa", "Petra", "Sorrel", "Tamsin", "Ursa", "Verity", "Briony", "Della", "Flora", "Hester", "Juniper", "Lark", "Mabel", "Olive", "Rosalind"],
-  "men": ["Bram", "Dunstan", "Fenn", "Hollis", "Jory", "Kester", "Oswin", "Quill", "Wystan", "Alder", "Corin", "Emmet", "Garrick", "Ivo", "Nolan", "Perrin"],
+  "men": ["Bram", "Dunstan", "Fenn", "Hollis", "Jory", "Kester", "Oswin", "Quill", "Wystan", "Alder", "Corin", "Emmet", "Garrick", "Ivo", "Nolan", "Perrin", "Rowan"],
   "given": ["Adda", "Bram", "Cora", "Dunstan", "Edda", "Fenn", "Greta", "Hollis", "Isolde", "Jory", "Kester", "Linnet", "Merrin", "Nessa", "Oswin", "Petra", "Quill", "Rowan", "Sorrel", "Tamsin", "Ursa", "Verity", "Wystan", "Yarrow", "Alder", "Briony", "Corin", "Della", "Emmet", "Flora", "Garrick", "Hester", "Ivo", "Juniper", "Lark", "Mabel", "Nolan", "Olive", "Perrin", "Rosalind"],
   "family": ["Applegarth", "Barley", "Copperfield", "Dale", "Eastbrook", "Fairweather", "Goodacre", "Hearthstone", "Inglenook", "Kettle", "Larkspur", "Millward", "Netherby", "Oakes", "Penhallow", "Quickthorn", "Rushmore", "Stillwater", "Thatcher", "Underhay", "Wainwright", "Yewdale", "Birdsong", "Candlewick"],
   "village_first": {
