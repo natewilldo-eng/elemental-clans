@@ -28,7 +28,8 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-20 | Skystone tools | Built |
 | S6-19 | Handing things to another player (asked for 2026-12-23) | Built |
 | S6-18 | Tools in the hand, swinging (asked for 2026-12-23) | Built |
-| S6-7 | A second performance review | Done for the stutters (docs/PERFORMANCE.md); Medium, rain, catacombs and a host with guests not measured yet |
+| S6-7 | A second performance review | Done; the rest was measured in S6-25 |
+| S6-25 | Speed: Medium, storms, catacombs, guests, long sessions; swimming pets and the autosave | Done (docs/PERFORMANCE.md) |
 
 Seasonal packs have a plan of their own: docs/SEASONS_PLAN.md.
 

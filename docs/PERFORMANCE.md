@@ -148,5 +148,29 @@ What was slow, and what was done:
   the world opens. The mist remembers its ground.
 - Guests still loading no longer lack the node that gloomwisp messages go to while the world is being set up.
 
-Left: 20-36 ms when a village or ruin is made, about 70 ms once when a world opens (the jeeps' first footing). Not measured: Medium, rain,
-the catacombs, long sessions, and a host with guests.
+Left: 20-36 ms when a village or ruin is made, about 70 ms once when a world opens (the jeeps' first footing).
+
+## S6-25, what the second review had not measured (2026-12-23)
+Same laptop, window and copy of the family's world, vsync off, Low unless it says otherwise. One run each.
+
+| Scene | Average | 99th percentile | Worst | Frames over 50 ms |
+|-------|---------|-----------------|-------|-------------------|
+| Medium, standing while the land loads | 95 fps | 29 ms | 34 ms | 0 |
+| Medium, walking | 107 fps | 30 ms | 38 ms | 0 |
+| A storm, standing / walking | 166 / 134 fps | 18 / 20 ms | 33 ms | 0 |
+| Catacombs, once there (before -> after) | 120 -> 125 fps | 26 -> 23 ms | 50 -> 40 ms | 0 |
+| A village, arriving / there | 84 / 128 fps | 35 / 23 ms | 48 / 42 ms | 0 |
+| Ruinwood, walking | 95 fps | 30 ms | 40 ms | 0 |
+| A guest joining (on the same laptop) | 81 fps | 32 ms | 40 ms | 0 |
+| A guest walking off into new land | 110 fps | 25 ms | 37 ms | 0 |
+
+Found and mended:
+- **A swimming pet** looked for the shore block by block, about 15-20 ms each second for every pet in water. It copies that piece of land
+  once now: 1 ms (60 places compared: the same answers).
+- **The autosave** held the game up for 45-60 ms (112-148 ms was seen with the window open) every two minutes. It copies what there is and
+  writes and checks it on a worker thread: about 12 ms. Leaving and the Save button still save at once, after waiting for it.
+- **Making a wild creature** went through every block ever placed to find the pets' bed, so it grew with the world. The beds are known already.
+- **Wild creatures that had faded out** were never freed (they and their signals held on to each other).
+
+Four minutes of driving round and round: memory went up and down between 270 and 340 MB and did not grow; nor did the nodes.
+Left: 10-20 ms once each when a village is made and dressed for Christmas. Two or more PCs on a real network were not measured.

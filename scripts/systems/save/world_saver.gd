@@ -32,6 +32,10 @@ extends Node
 signal saved(result: Dictionary)
 
 const AUTOSAVE_SECONDS := 120.0
+## A save being written on a worker thread (save_beside), or -1; how it went, and up to which edit it goes.
+var _task := -1
+var _beside: Dictionary = {}
+var _beside_seq := 0
 const WORLDS_DIR := "user://worlds"
 ## Most guest inventories read from a save (a family world never gets near this).
 const MAX_GUEST_INVENTORIES := 64
@@ -217,13 +221,55 @@ func _ready() -> void:
 	var timer := Timer.new()
 	timer.name = "Autosave"
 	timer.wait_time = AUTOSAVE_SECONDS
-	timer.timeout.connect(save_now)
+	timer.timeout.connect(save_beside)
 	add_child(timer)
 	timer.start()
 
 
+## S6-25: saves without holding up the game (the autosave): everything is copied now, and written and checked on a
+## worker thread. `saved` follows when it is done. One at a time: save_now() waits for it.
+func save_beside() -> void:
+	_finish()
+	var env := _envelope().duplicate(true)
+	var to := path
+	var result := {}
+	_beside = result
+	_beside_seq = building.edit_log.seq
+	_task = WorkerThreadPool.add_task(func() -> void: result.merge(WorldSave.save(to, env)), false, "saving the world")
+
+
+func _process(_delta: float) -> void:
+	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
+		_finish()
+
+
+## Waits for a save that is being written, if there is one, and tells how it went.
+func _finish() -> void:
+	if _task < 0:
+		return
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	_tell(_beside, _beside_seq)
+
+
+func _tell(r: Dictionary, seq: int) -> void:
+	if r.ok:
+		print("WorldSaver: saved %s (seq %d)" % [path, seq])
+	else:
+		push_warning("WorldSaver: could not save %s (%s)" % [path, r.error])
+	saved.emit(r)
+
+
 ## Saves now. Returns {ok, error}.
 func save_now() -> Dictionary:
+	_finish()  # (never two at once, and the newest last)
+	var r := WorldSave.save(path, _envelope())
+	_tell(r, building.edit_log.seq)
+	return r
+
+
+## All there is to save, as it is now.
+func _envelope() -> Dictionary:
 	var extras := {}
 	if guest_inventories.is_valid():
 		extras["guest_inventories"] = guest_inventories.call()
@@ -263,14 +309,8 @@ func save_now() -> Dictionary:
 		extras["characters"] = characters.call()
 	if booklets.is_valid():
 		extras["booklets"] = booklets.call()
-	var r := WorldSave.save(path, make_envelope(building.edit_log, inventory,
-		treasure.call() if treasure.is_valid() else {}, pets.call() if pets.is_valid() else [], extras))
-	if r.ok:
-		print("WorldSaver: saved %s (seq %d)" % [path, building.edit_log.seq])
-	else:
-		push_warning("WorldSaver: could not save %s (%s)" % [path, r.error])
-	saved.emit(r)
-	return r
+	return make_envelope(building.edit_log, inventory,
+		treasure.call() if treasure.is_valid() else {}, pets.call() if pets.is_valid() else [], extras)
 
 
 func _notification(what: int) -> void:
@@ -279,3 +319,6 @@ func _notification(what: int) -> void:
 		if not _done_on_exit and building != null:
 			_done_on_exit = true
 			save_now()
+	elif what == NOTIFICATION_PREDELETE and _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)  # (nothing may be left running when the game closes)
+		_task = -1

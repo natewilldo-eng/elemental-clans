@@ -226,15 +226,21 @@ func shore_toward(toward: Variant = null) -> Variant:
 	if _voxel_tool == null:
 		return null
 	var here := Vector3i(global_position.floor())
+	# All of it is copied at once: asking the land for each block took 20 ms (S6-25).
+	var corner := here + Vector3i(-SHORE_SEARCH, -2, -SHORE_SEARCH)
+	var near := VoxelBuffer.new()
+	near.create(SHORE_SEARCH * 2 + 1, 7, SHORE_SEARCH * 2 + 1)
+	_voxel_tool.copy(corner, near, 1 << VoxelBuffer.CHANNEL_TYPE)
 	var best: Variant = null
 	var best_d := INF
 	for dz in range(-SHORE_SEARCH, SHORE_SEARCH + 1, 2):
 		for dx in range(-SHORE_SEARCH, SHORE_SEARCH + 1, 2):
 			for dy in range(-1, 4):
 				var c := here + Vector3i(dx, dy, dz)
-				var under := _voxel_tool.get_voxel(c + Vector3i.DOWN)
-				if not _is_solid(under) or _voxel_tool.get_voxel(c) != TerrainGenerator.AIR \
-						or _voxel_tool.get_voxel(c + Vector3i.UP) != TerrainGenerator.AIR:
+				var i := c - corner
+				if near.get_voxel(i.x, i.y, i.z, VoxelBuffer.CHANNEL_TYPE) != TerrainGenerator.AIR \
+						or near.get_voxel(i.x, i.y + 1, i.z, VoxelBuffer.CHANNEL_TYPE) != TerrainGenerator.AIR \
+						or not _is_solid(near.get_voxel(i.x, i.y - 1, i.z, VoxelBuffer.CHANNEL_TYPE)):
 					continue
 				var spot := Vector3(c) + Vector3(0.5, 0.0, 0.5)
 				var d := spot.distance_to(global_position)

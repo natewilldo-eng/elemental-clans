@@ -36,6 +36,40 @@ func _saver(world_name: String, c: BuildingController) -> WorldSaver:
 	return s
 
 
+func test_the_autosave_is_written_beside_the_game() -> void:
+	var n := _name("beside")
+	_cleanup(n)
+	var c := _host_world(5, 9)
+	var s := _saver(n, c)
+	var pets := [{"id": "a", "name": "Before"}]
+	s.pets = func() -> Array: return pets
+	var told: Array = []
+	s.saved.connect(func(r: Dictionary) -> void: told.append(r.ok))
+	s.save_beside()
+	pets[0].name = "After"  # (the world goes on while it is written)
+	c.request_edit(Vector3i(0, TerrainGenerator.height_at(SEED, 0, 3) + 1, 3), BlockLibrary.PLANKS)
+	s._finish()
+	assert_eq(told, [true])
+	var r := WorldSave.load(s.path)
+	assert_true(r.ok, str(r.error))
+	assert_eq(r.envelope.pets[0].name, "Before", "as it was when the save began")
+	var before: int = (r.log as WorldEditLog).seq
+	# Saving on the way out waits for it, and is the one that counts.
+	s.save_beside()
+	assert_true(s.save_now().ok)
+	assert_eq(s._task, -1)
+	assert_eq(told, [true, true, true])
+	r = WorldSave.load(s.path)
+	assert_eq(r.envelope.pets[0].name, "After")
+	assert_true((r.log as WorldEditLog).seq > before)
+	# And one that is dropped in the middle leaves nothing running and a sound file.
+	s.save_beside()
+	s.free()
+	assert_true(WorldSave.load(WorldSaver.path_for(n)).ok)
+	c.free()
+	_cleanup(n)
+
+
 func test_save_and_continue_round_trip() -> void:
 	var n := _name("roundtrip")
 	_cleanup(n)

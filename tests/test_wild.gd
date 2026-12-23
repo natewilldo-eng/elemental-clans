@@ -124,8 +124,11 @@ func test_host_makes_creatures_near_players_and_fades_them_far_away() -> void:
 	assert_true(h.sent.any(func(m: Array) -> bool: return m[1] == &"pet_state" and m[2][6] == true), "guests see wild ones")
 	assert_eq(s.update_wild([Vector3.ZERO]), [0, 0], "nothing new the second time")
 	var far := Vector3(5000, 30, 5000)
+	var old: Array = s.pets.values().filter(func(p: PetSync.Pet) -> bool: return p.wild).map(func(p: PetSync.Pet) -> WeakRef: return weakref(p))
 	r = s.update_wild([far])
 	assert_true(r[1] > 0, "the old ones faded out")
+	assert_true(old.size() > 0 and old.all(func(p: WeakRef) -> bool: return p.get_ref() == null or (p.get_ref() as PetSync.Pet).body.is_queued_for_deletion()))
+	assert_true(old.all(func(p: WeakRef) -> bool: return p.get_ref() == null or (p.get_ref() as PetSync.Pet).brain.event.get_connections().is_empty()), "nothing keeps them (S6-25)")
 	for p: PetSync.Pet in s.pets.values():
 		if p.wild:
 			assert_true(Vector2(p.brain.wild_home.x - far.x, p.brain.wild_home.z - far.z).length() <= PetSync.WILD_NEAR + 1.0)

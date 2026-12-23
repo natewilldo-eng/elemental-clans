@@ -290,17 +290,17 @@ func setup(p_building: BuildingController, p_spawn_home: Vector3, terrain: Voxel
 			list = [saved]
 		if list.is_empty():
 			list = [{}]  # a new world: its cat
-		for d: Dictionary in list.slice(0, MAX_PETS):
-			_add_host_pet(d)
-		for p: Pet in pets.values():
-			if p.wild_key != "":
-				tamed_keys[p.wild_key] = true
 		for key in building.edit_log.chunk_keys():
 			var edits: Dictionary = building.edit_log.chunk_edits(key)
 			for pos: Vector3i in edits:
 				_note_bed(pos, int(edits[pos]))
 				if int(edits[pos]) in [BlockLibrary.LANTERN, BlockLibrary.SUNRISE_LANTERN]:
 					_lanterns[pos] = true
+		for d: Dictionary in list.slice(0, MAX_PETS):
+			_add_host_pet(d)
+		for p: Pet in pets.values():
+			if p.wild_key != "":
+				tamed_keys[p.wild_key] = true
 		building.edit_applied.connect(_on_edit)
 		var mm := get_node_or_null("/root/MultiplayerManager")
 		if mm != null:
@@ -545,6 +545,8 @@ func remove_pet(id: String) -> void:
 		return
 	pets.erase(id)
 	p.body.queue_free()
+	for c: Dictionary in p.brain.event.get_connections():  # (they hold on to it, and it to them: it would never be freed)
+		p.brain.event.disconnect(c.callable)
 	for peer in _clients():
 		_send(peer, &"pet_removed", [id])
 
@@ -1267,14 +1269,11 @@ static func _flat(a: Vector3, b: Vector3) -> float:
 func find_home() -> Vector3:
 	var best := spawn_home
 	var best_d := INF
-	for key in building.edit_log.chunk_keys():
-		var edits: Dictionary = building.edit_log.chunk_edits(key)
-		for pos: Vector3i in edits:
-			if int(edits[pos]) in [BlockLibrary.CAT_BED, BlockLibrary.PET_BED]:
-				var d := Vector3(pos).distance_to(spawn_home)
-				if d < best_d:
-					best_d = d
-					best = bed_spot(pos)
+	for pos: Vector3i in _pet_beds:
+		var d := Vector3(pos).distance_to(spawn_home)
+		if d < best_d:
+			best_d = d
+			best = bed_spot(pos)
 	return best
 
 
