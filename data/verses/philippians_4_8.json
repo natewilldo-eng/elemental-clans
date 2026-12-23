@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "philippians_4_8",
+  "reference": "Philippians 4:8",
+  "translation": "WEBBE",
+  "level": 3,
+  "text": "Finally, brothers, whatever things are true, whatever things are honourable, whatever things are just, whatever things are pure, whatever things are lovely, whatever things are of good report: if there is any virtue and if there is anything worthy of praise, think about these things.",
+  "blanks": ["true", "honourable", "just", "pure", "lovely", "report", "virtue", "praise", "think"],
+  "extra_words": ["kind", "gentle", "noble", "good", "remember"]
+}

@@ -54,9 +54,9 @@ func test_breaking_a_placed_block_returns_it() -> void:
 
 
 func test_rejected_edits_change_nothing() -> void:
-	# An item whose block id (15) the library has no model for.
+	# An item whose block id (200) the library has no model for.
 	var c := _make({"stone": 5})
-	c.registry._items["mystery"] = {"name": "Mystery", "max_stack": 64, "block_id": 15, "bonus_drop": {}}
+	c.registry._items["mystery"] = {"name": "Mystery", "max_stack": 64, "block_id": 200, "bonus_drop": {}}
 	c.inventory.add("mystery", 1)
 	var rejections: Array = []
 	c.edit_rejected.connect(func(e: String) -> void: rejections.append(e))
@@ -68,7 +68,7 @@ func test_rejected_edits_change_nothing() -> void:
 	assert_eq(far.error, "out_of_reach")
 	# Ids the mesher cannot draw are refused even if an item maps to them.
 	# (The player holds one, so only the library check can refuse it.)
-	assert_eq(c.request_edit(air, 15).error, "invalid_block")
+	assert_eq(c.request_edit(air, 200).error, "invalid_block")
 	assert_eq(c.inventory.count("stone"), 5)
 	assert_eq(c.inventory.count("mystery"), 1)
 	assert_eq(c.edit_log.edit_count(), 0)

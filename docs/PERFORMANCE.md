@@ -1,0 +1,100 @@
+# Performance
+
+How fast Haven runs, so Spike 4's mountains, lights and graphics pass (S4-7, S4-12, S4-13) know what
+they can afford. Measure with the frame counter (S4-0).
+
+## How to measure
+- **F3** shows the counter in the top right: fps now, the average and the slowest frame over the
+  last 5 seconds, draw calls, objects drawn (mostly terrain chunks) and terrain still being built.
+- **/fps** prints the same numbers as one line (and to the log).
+- Wait until "0 still building" before reading the numbers: while terrain loads, frames are slower.
+- The game is normally capped at the screen's refresh rate (60 on the target laptop). To see the
+  headroom above the cap, measure with vsync off (`DisplayServer.window_set_vsync_mode(VSYNC_DISABLED)`
+  and `Engine.max_fps = 0`, from a scratch script; there is no in-game switch).
+- Same spots each time, world seed 12345, noon (`/time 12`): the spawn meadow, the Ancient Grove
+  (`/grove go`) and the top of the watchtower (`/tower go`), looking the default way.
+
+## Baseline (S4-0, 2026-12-20)
+Target PC: the family laptop, Qualcomm Adreno X1-85 GPU (Vulkan 1.3), Godot 4.4.1, a 1152x648
+window, default settings (view distance 96, comfort view off). The Godot editor and another copy of
+the game were open at the same time, so these numbers are a little pessimistic.
+
+| Spot | Capped (vsync on) | Uncapped average | Slowest frame in 5 s | Draw calls | Objects | Settle time |
+|------|-------------------|------------------|----------------------|------------|---------|-------------|
+| Spawn meadow | 60 | 166 fps | 24 ms | 1054 | 1256 | 8 s |
+| Ancient Grove | 60 | 156 fps | 39 ms | 1161 | 1363 | 14 s |
+| Watchtower top | 60 | 157 fps | 41 ms | 1125 | 1327 | 8 s |
+
+Video memory in use: about 130 MB. Triangles per frame: 220,000-275,000.
+
+**What it says:**
+- The game holds a steady 60 fps everywhere today, with about 2.5x headroom (about 6 ms of a 16.7 ms
+  frame).
+- There is an occasional single slow frame (25-40 ms, once in 5 s). Worth watching: it is a
+  visible hitch if it grows.
+- Draw calls (about 1,100) are the number most likely to grow with more trees, lights and
+  landmarks. Each terrain chunk and each tree material is a draw.
+- Fullscreen on the laptop's own screen was not measured yet; more pixels lowers the uncapped
+  number. Do that before S4-13.
+
+## Budget for Spike 4
+- At every baseline spot, with vsync on: a steady 60 fps on the target laptop at the default
+  settings (from S4-13: at "Low").
+- Uncapped average at least **100 fps** in this window size at every spot, so there is room for a
+  bigger window and for busy moments (several players, many pets).
+- The slowest frame stays under **50 ms**.
+- Measure again after each of S4-7 (Highlands and the taller view), S4-12 (lights) and S4-13
+  (graphics), and add a row here.
+
+## After S4-7, the Highlands (2026-12-20)
+Same laptop and window; the Godot editor and another copy of the game were open again. The view now
+reaches 77 blocks up and down (it was 48), so peaks stand whole from the meadow. Three changes paid
+for it:
+- **Bigger terrain chunks to draw** (32 blocks, was 16): about half the terrain draw calls.
+- **Each column worked out once per chunk stack** (SeedVoxelGenerator caches columns): terrain
+  settles as fast as before (it took 44 s at spawn without this).
+- **Creatures**: their boxes are not drawn beyond 56 blocks, and only the body casts a shadow. A few
+  dozen wild creatures made of small boxes were most of what the game drew.
+
+| Spot | Uncapped average | Slowest frame in 5 s | Draw calls | Settle time |
+|------|------------------|----------------------|------------|-------------|
+| Spawn meadow | 171-201 fps | 31-66 ms | 475-564 | 8-10 s |
+| Highlands, 110 blocks from the peak | 93-123 fps | 15-87 ms | 423-632 | 14-17 s |
+| First peak (y 100) | 83-98 fps | 105-112 ms | 420 | 8 s |
+
+On the peak the average is just under the 100 fps budget and single slow frames (about 0.1 s) show
+up while creatures stream in. Look at both in S4-13 (graphics settings, "Low").
+
+## After S4-12, lights (2026-12-21)
+Same laptop and window, vsync off, seed 12345, at night (`/time 22`). Only a pool of 12 real lights
+(data/lights.json `pool`) is ever used, given to the light blocks nearest the camera a few times a
+second; the others glow by their texture. The lights cast no shadows.
+
+| Spot | Lights off | Lights on | Draw calls |
+|------|------------|-----------|------------|
+| Spawn, 4 lanterns and torches | 150-180 fps | 148-180 fps | about 150 |
+| Spawn, 44 lanterns and torches (12 lit) | | 152-173 fps | 155 |
+| Ancient Grove, hundreds of glowcaps (12 lit) | | 130-148 fps | |
+| Overlook shrine (its lantern lit) | 91 fps | 80-86 fps | 285 |
+
+The first frames after a long jump (a `/landmarks go`) are slow (30-40 fps) while terrain loads;
+measure once "0 still building" shows.
+
+## After S4-13, the graphics pass (2026-12-21)
+Same laptop and window, vsync off, seed 12345. The new sky (clouds, the sun's glow) is redrawn a
+little each frame (Sky.PROCESS_MODE_INCREMENTAL) and its reflection map is small, so it costs less
+than the old sky did. Graphics quality is now a menu setting (`/graphics low|medium|high` in game).
+
+| Spot | Before (S4-12) | Low | Medium (default) | High |
+|------|----------------|-----|------------------|------|
+| Spawn meadow, noon | 145 fps | 177 fps | 179 fps | 122-160 fps |
+| Lake | 166 fps | 166 fps | 171 fps | 117 fps |
+| Ancient Grove | 192 fps | 175 fps | 173 fps | 126 fps |
+| Watchtower top | 197 fps | 148 fps | 162 fps | 110 fps |
+| Highlands | 95 fps | 115 fps (settled) | 119 fps | 83 fps |
+| Draw calls (meadow, morning) | 543 | 188 | 380 | 729 |
+
+Low turns off shadows, clouds and water waves, shortens the view to 64 blocks and uses 6 lantern
+lights; it more than halves the draw calls. On this laptop the window is small enough that Medium is
+as fast as Low; Low is for slower PCs and bigger screens. High (SSAO, longer shadows, a 128-block
+view) stays above 80 fps here but is not the default.

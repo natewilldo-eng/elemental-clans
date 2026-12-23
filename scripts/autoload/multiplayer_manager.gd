@@ -20,11 +20,30 @@ extends Node
 ## 7: talking to NPCs (req_talk, npc_line).
 ## 8: memory stones (req_memory_answer, memory_result, memory_bloom).
 ## 9: elemental tools (req_use_tool, use_failed, air_push, air_gust, light_shone; synced Player.gliding).
-const PROTOCOL_VERSION := 9
-## The TerrainGenerator.VERSION this protocol version was made with. Two games with different terrain
-## would show different ground under the same edits, so a terrain change must also bump
-## PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.
-const TERRAIN_VERSION := 3
+## 10: player IDs (hello carries the player ID; pets are owned by ID).
+## 11: `welcome` carries the world's terrain version (old worlds keep their terrain).
+## 12: terrain v4 (the Ancient Grove, tree kinds) and its new blocks (ids 15-26).
+## 13: many pets (pet_poses, and pet_state, pet_event and req_pet_interact carry the pet's ID).
+## 14: wild creatures (pet_state carries `wild`; pet_removed).
+## 15: taming and the Pets panel (pet_state carries `coat`; req_pet_command, req_pet_calm, pet_offer,
+## pet_players).
+## 16: verses on the memory stones (memory_result carries the charm; use_failed carries seconds;
+## updraft).
+## 17: the two-block bed (blocks 27 and 28) and sleeping (req_sleep, req_wake, sleep_refused, sleepers, morning).
+## 18: chore rewards (req_reward, reward_result) and the Sunrise Lantern (block 29).
+## 19: sleepers carries the rest before morning (S3-17); players sync `sleeping` (lying down).
+## 20: building blocks (S4-2: blocks 30-66: slabs, stairs, ladders, torches, fences, gates, doors) and
+## req_toggle (open or shut a door or gate).
+## 21: doors hinged the other way (blocks 67-82, pairs open outward) and timed breaking (S4-3: the
+## host refuses breaks that come too soon, "too_soon"; pickaxes, axes and shovels).
+## 22: terrain version 5 (the water block, 83).
+## 23: v5 lakes, rivers and shores (S4-5; v5 is still being built, so its ground changes) and the kiln
+## (block 84).
+const PROTOCOL_VERSION := 32
+## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
+## world's terrain would show different ground under the same edits, so a terrain change must also
+## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.
+const TERRAIN_VERSION := 5
 const DEFAULT_PORT := 7777
 const DEFAULT_WORLD_SEED := 12345
 const MAX_CLIENTS := 8
@@ -53,10 +72,16 @@ signal host_left
 
 ## Seed every peer generates terrain from. The host sets it; clients receive it in `welcome`.
 var world_seed: int = DEFAULT_WORLD_SEED
-## Host: peer_id -> {"name": String} for every peer that passed `hello` (the host itself is 1).
+## The terrain version of the world being played (TerrainGenerator.use_version). The host takes it
+## from the save (or the newest, for a new world); clients receive it in `welcome`.
+var terrain_version: int = TerrainGenerator.VERSION
+## Host: peer_id -> {"name": String, "id": String} for every peer that passed `hello` (the host
+## itself is 1). "id" is the player ID (GameSettings.local_player_id() of their copy of the game).
 var players: Dictionary = {}
 ## Our own display name, sent in `hello`.
 var display_name: String = ""
+## Our own player ID, sent in `hello` (GameSettings.local_player_id()).
+var player_id: String = ""
 ## Shown by the main menu the next time it opens, then cleared.
 var menu_message: String = ""
 ## Client: true once `welcome` arrived (world_seed is valid).
@@ -100,6 +125,9 @@ func host(port: int = DEFAULT_PORT, p_name: String = "", p_seed: int = DEFAULT_W
 	leave()
 	if not save.is_empty():
 		p_seed = save.log.world_seed
+	terrain_version = WorldSave.terrain_version_of(save.envelope) if not save.is_empty() else TerrainGenerator.VERSION
+	if not TerrainGenerator.use_version(terrain_version):
+		return ERR_INVALID_DATA  # WorldSave.load() already refuses such saves
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_server(port, MAX_CLIENTS)
 	if err != OK:
@@ -107,7 +135,8 @@ func host(port: int = DEFAULT_PORT, p_name: String = "", p_seed: int = DEFAULT_W
 	multiplayer.multiplayer_peer = peer
 	world_seed = p_seed
 	display_name = clean_name(p_name)
-	players = {1: {"name": display_name}}
+	player_id = GameSettings.local_player_id()
+	players = {1: {"name": display_name, "id": player_id}}
 	loaded_save = save
 	get_tree().change_scene_to_file.call_deferred(WORLD_SCENE)
 	return OK
@@ -125,6 +154,7 @@ func join(address: String, port: int = DEFAULT_PORT, p_name: String = "") -> Err
 	join_address = address
 	join_port = port
 	display_name = clean_name(p_name)
+	player_id = GameSettings.local_player_id()
 	_connect_timer = Timer.new()
 	_connect_timer.one_shot = true
 	_connect_timer.wait_time = CONNECT_TIMEOUT_SEC
@@ -165,44 +195,81 @@ static func clean_name(raw: String) -> String:
 	return n if not n.is_empty() else Strings.t("ui.default_player_name")
 
 
-## Host-side check of a `hello`. Returns {} to accept, or {"key", "params"} to refuse.
-static func check_hello(protocol_version: Variant) -> Dictionary:
+## Host-side check of a `hello`. `p_id` is the player ID it carries; `in_use` the IDs of the players
+## already in the game. Returns {} to accept, or {"key", "params"} to refuse.
+static func check_hello(protocol_version: Variant, p_id: Variant, in_use: Array) -> Dictionary:
 	if not protocol_version is int or protocol_version != PROTOCOL_VERSION:
 		return {"key": "net.version_mismatch",
 			"params": {"yours": str(protocol_version), "host": str(PROTOCOL_VERSION)}}
+	if not GameSettings.is_valid_id(p_id):
+		return {"key": "net.bad_player_id", "params": {}}
+	if p_id in in_use:
+		return {"key": "net.same_player", "params": {}}
 	return {}
+
+
+## Host. The player ID of `peer`, or "" if unknown.
+func id_of(peer: int) -> String:
+	return str(players[peer].get("id", "")) if players.has(peer) else ""
+
+
+## Host. The peer in the game whose player ID is `p_id`, or 0 if none.
+func peer_with_id(p_id: String) -> int:
+	if p_id == "":
+		return 0
+	for peer: int in players:
+		if str(players[peer].get("id", "")) == p_id:
+			return peer
+	return 0
 
 
 # --- RPCs (all reliable; see docs/EDIT_PROTOCOL.md) ---
 
 ## C -> H. First message after connecting.
 @rpc("any_peer", "call_remote", "reliable")
-func hello(protocol_version: Variant, p_name: Variant) -> void:
+func hello(protocol_version: Variant, who: Variant) -> void:
 	if not multiplayer.is_server():
 		return
 	var id := multiplayer.get_remote_sender_id()
 	if players.has(id):
 		return  # duplicate hello
 	_stop_hello_timer(id)
-	var refusal := check_hello(protocol_version)
+	# `who` is {"name", "id"}. (Its shape changed in protocol 10; an older game sends a plain name, and
+	# the protocol check refuses it with a readable message before the shape matters.)
+	var info: Dictionary = who if who is Dictionary else {}
+	var p_id: Variant = info.get("id")
+	var in_use: Array = players.values().map(func(p: Dictionary) -> String: return str(p.get("id", "")))
+	var refusal := check_hello(protocol_version, p_id, in_use)
 	if not refusal.is_empty():
 		print("MultiplayerManager: refused peer %d (%s)" % [id, refusal.key])
 		rejected.rpc_id(id, refusal.key, refusal.params)
 		get_tree().create_timer(REJECT_GRACE_SEC).timeout.connect(_kick.bind(id))
 		return
-	var n := clean_name(str(p_name) if p_name is String else "")
-	players[id] = {"name": n}
-	welcome.rpc_id(id, PROTOCOL_VERSION, world_seed)
+	var n := clean_name(str(info.get("name")) if info.get("name") is String else "")
+	players[id] = {"name": n, "id": p_id}
+	welcome.rpc_id(id, PROTOCOL_VERSION, world_seed, terrain_version)
 	print("MultiplayerManager: %s joined as peer %d" % [n, id])
 	peer_joined.emit(id, n)
 
 
-## H -> C. The host accepted our hello.
-@rpc("authority", "call_remote", "reliable")
-func welcome(host_protocol: int, p_seed: int) -> void:
+## Client-side check of a `welcome`. Returns "" to go ahead, or the player-facing message.
+static func check_welcome(host_protocol: Variant, p_terrain: Variant) -> String:
 	if host_protocol != PROTOCOL_VERSION:
-		_fail(Strings.t("net.version_mismatch", {"yours": PROTOCOL_VERSION, "host": host_protocol}))
+		return Strings.t("net.version_mismatch", {"yours": PROTOCOL_VERSION, "host": host_protocol})
+	if not TerrainGenerator.supports(p_terrain):
+		return Strings.t("net.terrain_unsupported")
+	return ""
+
+
+## H -> C. The host accepted our hello. `p_terrain` is the world's terrain version.
+@rpc("authority", "call_remote", "reliable")
+func welcome(host_protocol: int, p_seed: int, p_terrain: int) -> void:
+	var problem := check_welcome(host_protocol, p_terrain)
+	if problem != "":
+		_fail(problem)
 		return
+	terrain_version = p_terrain
+	TerrainGenerator.use_version(p_terrain)
 	world_seed = p_seed
 	welcomed = true
 	if _connect_timer != null:
@@ -246,7 +313,7 @@ func _on_peer_disconnected(id: int) -> void:
 
 
 func _on_connected_to_server() -> void:
-	hello.rpc_id(1, PROTOCOL_VERSION, display_name)
+	hello.rpc_id(1, PROTOCOL_VERSION, {"name": display_name, "id": player_id})
 
 
 func _on_connection_failed() -> void:

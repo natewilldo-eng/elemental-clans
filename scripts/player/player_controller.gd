@@ -1,14 +1,26 @@
 class_name PlayerController
 extends CharacterBody3D
-## First-person player: WASD to move, Shift to sprint, mouse to look, Space to jump, Esc to free the
+## First-person player: WASD to move, Shift (or W tapped twice quickly) to sprint, mouse to look, Space
+## to jump, Esc to free the
 ## mouse (click to capture it again).
 ##
 ## Holding the Breeze Fan (Air), hold Space while falling to glide: a slow, gentle descent that
 ## every player sees (the synced `gliding` flag spreads a leaf kite overhead). A gust from someone
 ## else's fan nudges the player along (push()).
 ##
+## With an updraft from the Updraft Charm (ElementSync, S3-10), holding the fan and Space lifts the
+## player: they fly. Without Space, or holding something else, they sink slowly. When it ends they
+## drift gently down to the ground (floating_down).
+##
+## In bed (S3-11, SleepSync) the player lies still on the bed with the view low; moving or jumping
+## gets up (wants_to_get_up).
+##
 ## Falls never hurt. A big fall ends in a soft landing: a short stagger (slower for a moment), the
 ## camera dips and recovers, and a puff of dust and a thud that every player sees and hears.
+##
+## Comfort view (S3-18, GameSettings.COMFORT_VIEW): the camera only moves when you move it. No sprint
+## zoom, no landing dip or stagger, and lying down cuts straight to the pillow view instead of easing
+## there. The field of view (GameSettings.FIELD_OF_VIEW) is the player's choice either way.
 ##
 ## In multiplayer each peer has one Player node named after its peer id; that peer is its
 ## authority and moves it, and the MultiplayerSynchronizer copies position and look to the others.
@@ -19,20 +31,63 @@ extends CharacterBody3D
 
 const WALK_SPEED := 5.0
 const SPRINT_SPEED := 8.0
-const JUMP_VELOCITY := 6.5
+## About 1.5 m at the top: over one block, never two (walls of two keep things out; S3-13).
+const JUMP_VELOCITY := 5.4
 ## Landing faster than this (about a 6-block drop) is a "big fall" with a soft landing.
 const SOFT_LANDING_SPEED := 11.0
 ## Landing speed at which the soft landing is strongest (about a 25-block drop).
 const HARD_LANDING_SPEED := 22.0
 ## Movement speed is multiplied by this while staggering.
 const STAGGER_SPEED_SCALE := 0.35
+## S4-1: landing faster than this (about a 2.5-block drop) dips the view a little, no stagger. Below
+## it nothing happens; from SOFT_LANDING_SPEED the full soft landing takes over.
+const SMALL_LANDING_SPEED := 7.0
+## The deepest small-landing dip, in metres.
+const SMALL_DIP := 0.08
+## S4-1: walking up onto anything this high or lower (a bed, a cat bed, later slabs and stairs)
+## needs no jump. Full blocks (1.0) still do.
+const STEP_HEIGHT := 0.55
+## How far onto a step the check reaches, so the round bottom of the body stands on it.
+const STEP_FORWARD := 0.25
+## How fast the view catches up after a step up, in metres per second (the body moves at once).
+const STEP_EASE_SPEED := 3.0
+## S4-1: a jump still counts this many seconds after walking off an edge.
+const COYOTE_SECONDS := 0.12
+## S4-1: just walked off something low with ground at most STEP_HEIGHT below: drop onto it at once
+## at this speed instead of rolling slowly over the edge (the body is round at the bottom).
+const STEP_DOWN_SPEED := 6.0
+## S4-2: climbing a ladder: up while walking into it or holding Space, else a slow slide down.
+const CLIMB_SPEED := 3.0
+const LADDER_SLIDE_SPEED := 1.5
+## S4-6: water. Wading (feet in water) slows you; deeper (chest in water) you swim: Space rises, else
+## a gentle sink. Pushing against a bank while holding Space climbs out. No drowning, no breath.
+const WADE_SPEED_SCALE := 0.6
+const SWIM_SPEED := 3.0
+const SWIM_RISE_SPEED := 2.5
+const SWIM_SINK_SPEED := 0.8
+## How quickly the vertical speed eases to swimming speed (m/s per second): falling in is soft.
+const WATER_DRAG := 12.0
+const WATER_EXIT_SPEED := 6.0
+## Heights above the feet: water here means wading (feet) or swimming (chest).
+const WADE_HEIGHT := 0.2
+const SWIM_HEIGHT := 1.2
+## The view tint under water (blue-green; steady, no wobble).
+const UNDERWATER_TINT := Color(0.08, 0.32, 0.38, 0.45)
 const CAMERA_FOV := 80.0
-const SPRINT_FOV := 86.0
+## How much wider the view gets while sprinting (not in comfort view).
+const SPRINT_FOV_EXTRA := 6.0
+## A second W press within this many milliseconds of the first starts a sprint until W is let go.
+const DOUBLE_TAP_MSEC := 300
 const MOUSE_SENSITIVITY := 0.0025
 ## Gliding: the fastest fall (m/s) and the speed over the ground.
 const GLIDE_FALL_SPEED := 2.5
 const GLIDE_SPEED := 7.0
 const GLIDE_START_SPEED := 4.0
+## Flying on an updraft: rising speed, gentlest sink, speed over the ground, and the highest point.
+const FLY_RISE_SPEED := 5.0
+const FLOAT_FALL_SPEED := 2.0
+const FLY_SPEED := 8.0
+const FLY_CEILING := 160.0
 ## How far below the player to look for ground before gravity is allowed to start.
 const GROUND_PROBE := 64.0
 
@@ -67,10 +122,52 @@ var gliding := false:
 			_kite.visible = v
 ## A gust's push along the ground (m/s); it fades at ElementSync.PUSH_DECAY.
 var push_velocity := Vector3.ZERO
+## True while this player has an updraft (set by the host, via set_updraft()).
+var updraft_on := false
+## Seconds of updraft left, counting down here for the timer (the host decides when it ends).
+var updraft_left := 0.0
+## True after an updraft ends in the air, until the player is on the ground again.
+var floating_down := false
+## True while sprinting from a double tap of W (until W is let go).
+var tap_sprint := false
+var _last_forward_press := -100000
+## True while lying in a bed (lie_down() / stand_up()).
+## True while lying in a bed (S3-11, S3-17). Synced to every peer (player.tscn), which lays the body
+## down along the bed.
+var sleeping := false:
+	set(v):
+		sleeping = v
+		_lay_body(v)
+## True while the break screen is up (S3-15): no walking, jumping or looking about.
+var held_still := false
+## S4-15: true while dazed after running out of hearts: no walking or jumping.
+var dazed := false
+## S4-15: walking speed scale in the dark mist (DarkMist.speed_scale); 1 outside it.
+var mist_slow := 1.0
+
+## The player pressed a movement key or jump while in bed: they want to get up.
+signal wants_to_get_up
+## Every landing, with how fast the player was falling (m/s, down). S4-15: high falls cost hearts.
+signal landed(fall_speed: float)
 
 var _fall_speed := 0.0  # downward speed in the last airborne frame
 var _was_on_floor := true
 var _dip := 0.0         # how far the camera is pushed down by a landing
+var _step_ease := 0.0   # how far the view still trails below the head after a step up
+var _since_floor := 0.0 # seconds since the player last stood on the floor
+var _jumped := false    # jumped since last on the floor (no second jump in the grace time)
+## Callable(cell: Vector3i) -> int: the block at a cell (the world gives BuildingController.block_at).
+## Optional: without it there are no ladders to climb.
+var block_at: Callable
+## True while on a ladder (S4-2).
+var climbing := false
+## S4-6: 0 out of water, 1 wading, 2 swimming; set each physics frame.
+var water := 0
+var _tint: ColorRect
+## Comfort view: no camera motion the player did not make (S3-18). Read from GameSettings.
+var comfort := false
+## The field of view in degrees. Read from GameSettings.
+var base_fov := CAMERA_FOV
 var _kite: Node3D
 @onready var head: Node3D = $Head
 @onready var _head_height: float = $Head.position.y
@@ -78,6 +175,19 @@ var _kite: Node3D
 
 
 ## 0 for an ordinary landing, otherwise 0..1: how big a fall landing at `fall_speed` (m/s, down) was.
+## True if a jump pressed now leaves the ground: standing on it, or within COYOTE_SECONDS of walking
+## off an edge without having jumped since.
+static func can_jump(on_floor: bool, since_floor: float, jumped: bool) -> bool:
+	return on_floor or (not jumped and since_floor <= COYOTE_SECONDS)
+
+
+## How far a landing at `fall_speed` dips the view when it is not a soft landing (0 for most).
+static func small_dip(fall_speed: float) -> float:
+	if fall_speed < SMALL_LANDING_SPEED or fall_speed >= SOFT_LANDING_SPEED:
+		return 0.0
+	return SMALL_DIP * (0.4 + 0.6 * (fall_speed - SMALL_LANDING_SPEED) / (SOFT_LANDING_SPEED - SMALL_LANDING_SPEED))
+
+
 static func landing_strength(fall_speed: float) -> float:
 	if fall_speed < SOFT_LANDING_SPEED:
 		return 0.0
@@ -90,6 +200,91 @@ static func should_glide(on_floor: bool, velocity_y: float, holding_jump: bool, 
 	if on_floor or not holding_jump or not has_glider:
 		return false
 	return velocity_y < -GLIDE_START_SPEED or (already and velocity_y < 0.0)
+
+
+## The upward speed while flying or floating down: rise at FLY_RISE_SPEED holding Space and the
+## fan on an updraft; otherwise never sink faster than FLOAT_FALL_SPEED. Other players: unchanged.
+static func flight_velocity_y(velocity_y: float, holding_jump: bool, has_fan: bool, on_updraft: bool,
+		floating: bool, height: float) -> float:
+	if on_updraft and has_fan and holding_jump:
+		return FLY_RISE_SPEED if height < FLY_CEILING else 0.0
+	if on_updraft or floating:
+		return maxf(velocity_y, -FLOAT_FALL_SPEED)
+	return velocity_y
+
+
+## Lies down on a bed: still, at `at` (SleepSync.lie_point), along `toward_feet` (from the pillow
+## to the foot of the bed). The view eases down onto the pillow, looking along the bed and up a little.
+func lie_down(at: Vector3, toward_feet: Vector3 = Vector3.ZERO) -> void:
+	sleeping = true
+	global_position = at
+	velocity = Vector3.ZERO
+	push_velocity = Vector3.ZERO
+	toward_feet.y = 0.0
+	if toward_feet.length() > 0.01:
+		rotation.y = atan2(-toward_feet.x, -toward_feet.z)  # facing the foot of the bed
+
+
+## Where the view rests while lying down (Head's local position): over the pillow.
+const PILLOW_VIEW := Vector3(0, 0.35, 0.75)
+## Looking up a little from the pillow.
+const PILLOW_PITCH := 0.45
+
+
+## Lays the body down along local Z (head end at +Z, the pillow) or stands it up.
+func _lay_body(lying: bool) -> void:
+	var body := get_node_or_null("Body") as Node3D
+	var shape := get_node_or_null("CollisionShape3D") as Node3D
+	for n: Node3D in [body, shape]:
+		if n == null:
+			continue
+		n.rotation = Vector3(PI / 2, 0, 0) if lying else Vector3.ZERO
+		n.position = Vector3(0, 0.3, 0.05) if lying else Vector3(0, 0.875, 0)
+
+
+## Gets out of bed (nothing happens if not in bed).
+func stand_up() -> void:
+	sleeping = false
+	if head != null:
+		head.position = Vector3(0, _head_height, 0)
+		head.rotation.x = 0.0
+
+
+## The host started (`seconds` > 0) or ended (0) this player's updraft. Ending it in the air lets
+## them drift down gently.
+func set_updraft(seconds: float) -> void:
+	if seconds > 0.0:
+		updraft_on = true
+		updraft_left = seconds
+		floating_down = false
+	else:
+		floating_down = updraft_on and not is_on_floor()
+		updraft_on = false
+		updraft_left = 0.0
+
+
+## W (move_forward) went down at `now_msec`: a second press soon after the first starts a sprint.
+func forward_pressed(now_msec: int) -> void:
+	tap_sprint = now_msec - _last_forward_press <= DOUBLE_TAP_MSEC
+	_last_forward_press = now_msec
+
+
+## W was let go: a double-tap sprint ends.
+func forward_released() -> void:
+	tap_sprint = false
+
+
+## The field of view to ease towards: `base` (wider while sprinting, unless in comfort view).
+static func target_fov(base: float, sprinting: bool, staggering: bool, p_comfort: bool) -> float:
+	return base + SPRINT_FOV_EXTRA if sprinting and not staggering and not p_comfort else base
+
+
+## Reads the comfort view and field of view settings and applies them at once.
+func apply_view_settings() -> void:
+	comfort = GameSettings.get_bool(GameSettings.COMFORT_VIEW)
+	base_fov = GameSettings.get_float(GameSettings.FIELD_OF_VIEW, GameSettings.FOV_MIN, GameSettings.FOV_MAX)
+	if _camera != null:
+		_camera.fov = base_fov
 
 
 ## Ground speed for the given state.
@@ -123,6 +318,9 @@ func _ready() -> void:
 		_become_remote()
 		return
 	ensure_input_actions()
+	apply_view_settings()
+	# Walking down onto something half a block lower keeps the feet on it instead of a tiny fall.
+	floor_snap_length = STEP_HEIGHT
 	$Body.visible = false  # the camera sits inside it
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -144,7 +342,9 @@ func _become_remote() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if event.is_action_pressed("move_forward") and not event.is_echo() and get_viewport().gui_get_focus_owner() == null:
+		forward_pressed(Time.get_ticks_msec())
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not sleeping:
 		rotate_y(-event.relative.x * MOUSE_SENSITIVITY)
 		head.rotation.x = clampf(head.rotation.x - event.relative.y * MOUSE_SENSITIVITY, -PI / 2 + 0.01, PI / 2 - 0.01)
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
@@ -160,9 +360,11 @@ func push(impulse: Vector3) -> void:
 	waiting_for_ground = false
 
 
-## Puts the player back at spawn_point, standing still, waiting for ground as at startup.
-func respawn() -> void:
-	global_position = spawn_point
+## Puts the player back at spawn_point (or `at`, e.g. their bed: S4-15), standing still, waiting for
+## ground as at startup.
+func respawn(at: Variant = null) -> void:
+	sleeping = false
+	global_position = at if at is Vector3 else spawn_point
 	rotation.y = spawn_yaw
 	if head != null:
 		head.rotation.x = 0.0
@@ -191,49 +393,116 @@ func _physics_process(delta: float) -> void:
 		return
 
 	# Typing in a text field (e.g. the debug console) must not walk or jump.
-	var typing := get_viewport().gui_get_focus_owner() != null
-	if not is_on_floor():
-		velocity.y -= gravity * delta
-	elif Input.is_action_just_pressed("jump") and not typing:
+	var typing := held_still or dazed or get_viewport().gui_get_focus_owner() != null
+	if sleeping:
+		velocity = Vector3.ZERO
+		# Ease the view down onto the pillow (gently: no sudden jump).
+		if comfort:
+			head.position = PILLOW_VIEW  # a clean cut, no drifting camera
+			head.rotation.x = PILLOW_PITCH
+		else:
+			head.position = head.position.move_toward(PILLOW_VIEW, delta * 1.5)
+			head.rotation.x = move_toward(head.rotation.x, PILLOW_PITCH, delta * 0.8)
+		if not typing and (Input.is_action_just_pressed("jump") or Input.get_vector("move_left", "move_right", "move_forward", "move_back") != Vector2.ZERO):
+			stand_up()
+			wants_to_get_up.emit()
+		return
+	water = water_level()
+	if is_on_floor():
+		_since_floor = 0.0
+		_jumped = false
+	else:
+		_since_floor += delta
+		if water == 0:  # in water, swimming speeds take over from gravity (below)
+			velocity.y -= gravity * delta
+	if Input.is_action_just_pressed("jump") and not typing and can_jump(is_on_floor(), _since_floor, _jumped):
 		velocity.y = JUMP_VELOCITY
+		_jumped = true
 
 	var input := Vector2.ZERO if typing else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var dir := (transform.basis * Vector3(input.x, 0.0, input.y)).normalized()
+	if tap_sprint and (typing or not Input.is_action_pressed("move_forward")):
+		forward_released()
 	# Sprint only forwards-ish, like most first-person games.
-	var sprinting := not typing and Input.is_action_pressed("sprint") and input.y < -0.1
+	var sprinting := not typing and (Input.is_action_pressed("sprint") or tap_sprint) and input.y < -0.1
 	stagger = maxf(stagger - delta, 0.0)
-	var speed := move_speed(sprinting, stagger > 0.0)
+	var speed := move_speed(sprinting, stagger > 0.0) * mist_slow
 	var glide := should_glide(is_on_floor(), velocity.y, not typing and Input.is_action_pressed("jump"),
 		can_glide.is_valid() and can_glide.call(), gliding)
+	updraft_left = maxf(updraft_left - delta, 0.0)
+	if floating_down and is_on_floor():
+		floating_down = false
+	var flying := updraft_on or floating_down
+	if flying:
+		glide = not is_on_floor() or velocity.y > 0.0  # the kite shows while in the air
 	if glide != gliding:
 		gliding = glide
-	if gliding:
+	if flying:
+		var held: bool = can_glide.is_valid() and can_glide.call()
+		velocity.y = flight_velocity_y(velocity.y, not typing and Input.is_action_pressed("jump"), held,
+			updraft_on, floating_down, global_position.y)
+		if not is_on_floor():
+			speed = FLY_SPEED
+	elif gliding:
 		velocity.y = maxf(velocity.y, -GLIDE_FALL_SPEED)
 		speed = GLIDE_SPEED
+	if water == 2 and not flying:
+		var rise := not typing and Input.is_action_pressed("jump")
+		velocity.y = move_toward(velocity.y, SWIM_RISE_SPEED if rise else -SWIM_SINK_SPEED, WATER_DRAG * delta)
+		speed = SWIM_SPEED
+		gliding = false
+		if rise and is_on_wall() and dir != Vector3.ZERO:
+			velocity.y = WATER_EXIT_SPEED  # up onto the bank
+	elif water == 1 and not flying:
+		speed *= WADE_SPEED_SCALE
+		if not is_on_floor():  # at the surface: Space treads water (head above it), else a gentle sink
+			var tread := not typing and Input.is_action_pressed("jump")
+			velocity.y = move_toward(velocity.y, 0.0 if tread else -SWIM_SINK_SPEED, WATER_DRAG * delta)
+			if tread and is_on_wall() and dir != Vector3.ZERO:
+				velocity.y = WATER_EXIT_SPEED  # up onto the bank
+	if water > 0:
+		_fall_speed = 0.0  # landing in water never hurts
+	climbing = not flying and on_ladder()
+	if climbing:
+		var up := not typing and (Input.is_action_pressed("jump") or input.y < -0.1)
+		velocity.y = CLIMB_SPEED if up else maxf(velocity.y - gravity * delta, -LADDER_SLIDE_SPEED)
 	velocity.x = dir.x * speed + push_velocity.x
 	velocity.z = dir.z * speed + push_velocity.z
 	push_velocity = push_velocity.move_toward(Vector3.ZERO, ElementSync.PUSH_DECAY * delta)
-	if not is_on_floor():
+	if not is_on_floor() and water == 0:
 		_fall_speed = maxf(-velocity.y, 0.0)
+	var walk := Vector3(velocity.x, 0.0, velocity.z) * delta
 	move_and_slide()
+	# Walking into something low: step up onto it (S4-1). Not while flying, gliding or rising.
+	if dir != Vector3.ZERO and is_on_floor() and is_on_wall() and velocity.y <= 0.0 and not flying and not gliding:
+		_step_ease = minf(_step_ease + StepUp.try(self, walk, STEP_HEIGHT, STEP_FORWARD), STEP_HEIGHT)
+	elif not is_on_floor() and _since_floor < 0.25 and not _jumped and velocity.y <= 0.0 and not flying and not gliding and not climbing and water == 0 \
+			and _ground_within(STEP_HEIGHT + 0.1):
+		velocity.y = minf(velocity.y, -STEP_DOWN_SPEED)
 	if is_on_floor() and not _was_on_floor:
 		on_landed(_fall_speed)
 	_was_on_floor = is_on_floor()
 
-	_camera.fov = move_toward(_camera.fov, SPRINT_FOV if sprinting and stagger <= 0.0 else CAMERA_FOV, delta * 40.0)
+	_camera.fov = move_toward(_camera.fov, target_fov(base_fov, sprinting, stagger > 0.0, comfort), delta * 40.0)
 	_dip = move_toward(_dip, 0.0, delta * 1.5)
-	head.position.y = _head_height - _dip
+	_step_ease = move_toward(_step_ease, 0.0, delta * STEP_EASE_SPEED)
+	head.position.y = _head_height - _dip - _step_ease
+	_show_underwater(_camera_in_water())
 
 
 ## Called when the player touches ground after being airborne, `fall_speed` m/s downwards.
 ## Returns the landing strength (0 = an ordinary landing, nothing happens).
 func on_landed(fall_speed: float) -> float:
 	_fall_speed = 0.0
+	landed.emit(fall_speed)
 	var strength := landing_strength(fall_speed)
 	if strength <= 0.0:
+		if not comfort:  # a drop of a few blocks: a small give in the knees
+			_dip = maxf(_dip, small_dip(fall_speed))
 		return 0.0
-	stagger = 0.25 + 0.45 * strength
-	_dip = 0.15 + 0.35 * strength
+	if not comfort:  # comfort view: the dust and the thud, but no dip and no stagger
+		stagger = 0.25 + 0.45 * strength
+		_dip = 0.15 + 0.35 * strength
 	var mp := multiplayer.multiplayer_peer
 	if mp == null or mp is OfflineMultiplayerPeer:
 		landing_effect(strength)
@@ -278,6 +547,58 @@ func _make_kite() -> Node3D:
 	spar.position = Vector3(0, -0.3, 0)
 	kite.add_child(spar)
 	return kite
+
+
+## S4-6: how deep the player is in water: 0 not at all, 1 wading (feet), 2 swimming (chest).
+func water_level() -> int:
+	if not block_at.is_valid():
+		return 0
+	if _water_at(SWIM_HEIGHT):
+		return 2
+	return 1 if _water_at(WADE_HEIGHT) else 0
+
+
+func _water_at(height: float) -> bool:
+	return BlockLibrary.is_water(int(block_at.call(Vector3i((global_position + Vector3(0, height, 0)).floor()))))
+
+
+func _camera_in_water() -> bool:
+	return block_at.is_valid() and _camera != null \
+		and BlockLibrary.is_water(int(block_at.call(Vector3i(_camera.global_position.floor()))))
+
+
+## Tints the whole view blue-green while the eyes are under water (made on first use).
+func _show_underwater(under: bool) -> void:
+	if _tint == null:
+		if not under:
+			return
+		var layer := CanvasLayer.new()
+		layer.layer = -1  # under the HUD
+		_tint = ColorRect.new()
+		_tint.color = UNDERWATER_TINT
+		_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_tint.set_anchors_preset(Control.PRESET_FULL_RECT)
+		layer.add_child(_tint)
+		add_child(layer)
+	_tint.visible = under
+
+
+## True if a ladder is where the player's feet or chest are.
+func on_ladder() -> bool:
+	if not block_at.is_valid():
+		return false
+	for h in [0.2, 1.2]:
+		if BlockLibrary.is_ladder(int(block_at.call(Vector3i((global_position + Vector3(0, h, 0)).floor())))):
+			return true
+	return false
+
+
+## True if there is something to stand on straight below the feet within `distance`.
+func _ground_within(distance: float) -> bool:
+	var from := global_position + Vector3(0, 0.05, 0)
+	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * (distance + 0.05))
+	query.exclude = [get_rid()]
+	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
 func _ground_below() -> bool:

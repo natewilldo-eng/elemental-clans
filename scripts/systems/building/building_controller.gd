@@ -37,6 +37,16 @@ var inventories: Dictionary = {}
 ## Client: Callable(pos: Vector3i, block_id: int) that sends the request to the host. When set,
 ## request_edit() never changes the world locally.
 var send_request: Callable
+## Client: Callable(cell: Vector3i) that asks the host to open or shut the door or gate at `cell`.
+var send_toggle: Callable
+## S4-3, HOST: when set, a player cannot break blocks faster than Digging allows with the best tool
+## they carry (allowing DIG_SLACK for lag). Null (tests, tools): breaking is not timed.
+var digging: Digging
+## Milliseconds now; tests replace it.
+var clock: Callable = func() -> int: return Time.get_ticks_msec()
+## The host accepts a break after this share of the time it should take (network lag, frame timing).
+const DIG_SLACK := 0.7
+var _last_break: Dictionary = {}  # player_id -> msec of their last accepted break
 var edit_log: WorldEditLog
 var overlay := EditOverlay.new()
 var _voxel_tool: VoxelTool = null
@@ -94,23 +104,197 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 			return {"ok": false, "error": "no_item"}
 	if block_id in BlockLibrary.PLANTS and not block_at(pos + Vector3i.DOWN) in BlockLibrary.SOIL:
 		return {"ok": false, "error": "needs_soil"}
+	# S4-2: stairs, ladders, doors, fences and gates face the way the player looks.
+	var facing := bed_direction(player_pos, pos)
+	if block_id != TerrainGenerator.AIR:
+		block_id = BlockLibrary.placed(block_id, facing)
+	var pair: Variant = null  # S4-2: the door beside this one, if it must swap its hinge to make a pair
+	if BlockLibrary.run_start(block_id) == BlockLibrary.DOOR:
+		var hinge := door_hinge_choice(pos, block_id)
+		block_id = hinge.id
+		pair = hinge.flip
+	if block_id == BlockLibrary.TORCH and not is_solid(block_at(pos + Vector3i.DOWN)):
+		return {"ok": false, "error": "needs_ground"}
+	if BlockLibrary.is_ladder(block_id) and not is_solid(block_at(pos + facing)):
+		return {"ok": false, "error": "needs_wall"}
+	var door_top := BlockLibrary.door_top_for(block_id)
+	if door_top >= 0 and block_at(pos + Vector3i.UP) != TerrainGenerator.AIR:
+		return {"ok": false, "error": "no_room"}
 	var old_id := block_at(pos)
+	if BlockLibrary.is_water(old_id) and block_id == TerrainGenerator.AIR:
+		return {"ok": false, "error": "not_breakable"}  # S4-4: water cannot be dug out (yet)
+	if block_id == TerrainGenerator.AIR and digging != null and player_id != WORLD_ID and old_id != TerrainGenerator.AIR:
+		var need := int(digging.best_seconds(old_id, inv) * DIG_SLACK * 1000.0)
+		var now: int = clock.call()
+		if _last_break.has(player_id) and now - int(_last_break[player_id]) < need:
+			return {"ok": false, "error": "too_soon"}
+	var head := Vector3i.ZERO
+	if block_id == BlockLibrary.BED:  # a bed is two blocks: its head goes the way the player faces
+		head = pos + bed_direction(player_pos, pos)
+		if block_at(head) != TerrainGenerator.AIR:
+			return {"ok": false, "error": "no_room"}
+	var partner: Variant = partner_of(pos) if block_id == TerrainGenerator.AIR else null
 	var result := edit_log.request_edit(player_id, pos, block_id, player_pos)
 	if not result.ok:
 		return result
+	if block_id == TerrainGenerator.AIR and player_id != WORLD_ID:
+		_last_break[player_id] = clock.call()
 	if place_item != "":
 		inv.remove(place_item, 1)
 	_give_drops(inv, old_id, pos, int(result.delta.seq))
 	apply_delta(result.delta)
+	if block_id == BlockLibrary.BED:
+		var h := edit_log.request_edit(player_id, head, BlockLibrary.BED_HEAD, null)
+		if not h.ok:  # put things back as they were
+			var undo := edit_log.request_edit(player_id, pos, TerrainGenerator.AIR, null)
+			if undo.ok:
+				apply_delta(undo.delta)
+			inv.add(place_item, 1)
+			return h
+		apply_delta(h.delta)
+	if door_top >= 0:  # a door is two blocks high: its upper half goes on top
+		var top := edit_log.request_edit(player_id, pos + Vector3i.UP, door_top, null)
+		if not top.ok:
+			var undo := edit_log.request_edit(player_id, pos, TerrainGenerator.AIR, null)
+			if undo.ok:
+				apply_delta(undo.delta)
+			inv.add(place_item, 1)
+			return top
+		apply_delta(top.delta)
+		if pair != null:  # the other door of a pair swings the other way, both halves
+			for cell: Vector3i in [pair, pair + Vector3i.UP]:
+				if BlockLibrary.is_door(block_at(cell)):
+					var swap := edit_log.request_edit(player_id, cell, BlockLibrary.mirrored(block_at(cell)), null)
+					if swap.ok:
+						apply_delta(swap.delta)
+	if partner != null:  # the other half of a bed or door goes with it (one of them gives the item back)
+		var other_id := block_at(partner)
+		var gone := edit_log.request_edit(player_id, partner, TerrainGenerator.AIR, null)
+		if gone.ok:
+			_give_drops(inv, other_id, partner, int(gone.delta.seq))
+			apply_delta(gone.delta)
 	# A plant standing on this block loses its footing.
 	var above := pos + Vector3i.UP
 	var above_id := block_at(above)
-	if above_id in BlockLibrary.PLANTS and not block_id in BlockLibrary.SOIL:
+	if (above_id in BlockLibrary.PLANTS and not block_id in BlockLibrary.SOIL) \
+			or (above_id == BlockLibrary.TORCH and not is_solid(block_id)):
 		var popped := edit_log.request_edit(player_id, above, TerrainGenerator.AIR, null)
 		if popped.ok:
 			_give_drops(inv, above_id, above, int(popped.delta.seq))
 			apply_delta(popped.delta)
 	return result
+
+
+## True for a block something can stand on or hang from: not air, a plant, a torch or another
+## small or shaped block (slabs and stairs count: you can put a torch on them).
+static func is_solid(id: int) -> bool:
+	if BlockLibrary.walk_through(id):
+		return false
+	var start := BlockLibrary.run_start(id)
+	if start in [BlockLibrary.PLANK_STAIRS, BlockLibrary.STONE_STAIRS] or id in [BlockLibrary.PLANK_SLAB, BlockLibrary.STONE_SLAB]:
+		return true
+	return BlockLibrary.boxes(id).is_empty()
+
+
+## The other half of a two-block thing at `cell` (a bed's head or foot, a door's upper or lower
+## half), or null.
+func partner_of(cell: Vector3i) -> Variant:
+	var id := block_at(cell)
+	if BlockLibrary.is_door(id):
+		var other := cell + (Vector3i.DOWN if BlockLibrary.is_door_top(id) else Vector3i.UP)
+		return other if BlockLibrary.is_door(block_at(other)) else null
+	return bed_partner(cell)
+
+
+## Which way a new door (`block_id`, closed lower half facing its way) at `pos` hinges: {id: the
+## door or its mirrored twin, flip: the cell of a door beside it that must swap its hinge, or null}.
+## Two doors side by side make a pair that opens outward from the middle; a lone door hinges on the
+## side that touches a solid block (a wall), or the usual side if neither or both do.
+func door_hinge_choice(pos: Vector3i, block_id: int) -> Dictionary:
+	var h := BlockLibrary.hinge_side(BlockLibrary.DIRS[BlockLibrary.way_of(block_id)])
+	var mirrored := BlockLibrary.mirrored(block_id)
+	if _pair_door(pos + h, block_id):  # its door on our usual hinge side: we hinge on the far side
+		var other := block_at(pos + h)
+		return {"id": mirrored, "flip": pos + h if BlockLibrary.door_hinge(other) != h else null}
+	if _pair_door(pos - h, block_id):  # we keep the usual side; it should hinge on its far side
+		var other := block_at(pos - h)
+		return {"id": block_id, "flip": pos - h if BlockLibrary.door_hinge(other) != -h else null}
+	if not is_solid(block_at(pos + h)) and is_solid(block_at(pos - h)):
+		return {"id": mirrored, "flip": null}
+	return {"id": block_id, "flip": null}
+
+
+## True if `cell` holds the lower half of a door facing the same way as door `block_id`.
+func _pair_door(cell: Vector3i, block_id: int) -> bool:
+	var id := block_at(cell)
+	return BlockLibrary.is_door(id) and not BlockLibrary.is_door_top(id) and BlockLibrary.way_of(id) == BlockLibrary.way_of(block_id)
+
+
+## The local player opens or shuts the door or gate at `cell` (E). `eye`: their eye position, for
+## the reach check. A client asks the host (send_toggle) and the change arrives as deltas.
+func request_toggle(cell: Vector3i, eye: Variant = null) -> Dictionary:
+	if send_toggle.is_valid():
+		send_toggle.call(cell)
+		return {"ok": false, "error": "sent", "pending": true}
+	return host_toggle(LOCAL_PLAYER_ID, cell, eye)
+
+
+## HOST. Opens or shuts the door (both halves) or gate at `cell` for `player_id` (eye at `eye`; null
+## skips the reach check). Nothing is paid or given. Emits edit_applied for each half.
+func host_toggle(player_id: int, cell: Vector3i, eye: Variant) -> Dictionary:
+	var flip := BlockLibrary.toggled(block_at(cell))
+	if flip < 0:
+		return {"ok": false, "error": "not_a_door"}
+	var partner: Variant = partner_of(cell)
+	var result := edit_log.request_edit(player_id, cell, flip, eye)
+	if not result.ok:
+		return result
+	apply_delta(result.delta)
+	if partner != null:
+		var other := edit_log.request_edit(player_id, partner, BlockLibrary.toggled(block_at(partner)), null)
+		if other.ok:
+			apply_delta(other.delta)
+	return result
+
+
+## Which way a bed placed at `pos` by a player whose eye is at `eye` points (towards its head): the
+## way they face, along x or z. +x if `eye` is null.
+static func bed_direction(eye: Variant, pos: Vector3i) -> Vector3i:
+	if not eye is Vector3:
+		return Vector3i(1, 0, 0)
+	var d := Vector3(pos) + Vector3(0.5, 0, 0.5) - (eye as Vector3)
+	if absf(d.x) >= absf(d.z):
+		return Vector3i(1 if d.x >= 0.0 else -1, 0, 0)
+	return Vector3i(0, 0, 1 if d.z >= 0.0 else -1)
+
+
+## The other half of the bed at `cell` (its head for a foot, its foot for a head), or null if `cell`
+## is not a bed or has lost its other half. Beds side by side never mix up: a half next to two
+## possible partners picks the one with no other choice.
+func bed_partner(cell: Vector3i) -> Variant:
+	var id := block_at(cell)
+	var want := BlockLibrary.BED_HEAD if id == BlockLibrary.BED else (BlockLibrary.BED if id == BlockLibrary.BED_HEAD else -1)
+	if want < 0:
+		return null
+	var found: Array[Vector3i] = []
+	for d: Vector3i in [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]:
+		if block_at(cell + d) == want:
+			found.append(cell + d)
+	if found.size() > 1:
+		for c in found:
+			var choices := 0
+			for d: Vector3i in [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]:
+				if block_at(c + d) == id:
+					choices += 1
+			if choices == 1:
+				return c
+	return found[0] if not found.is_empty() else null
+
+
+## HOST. Places a whole bed (foot at `foot`, head one step along `dir`) as a world edit (tests and
+## debug). Returns true if both halves were placed.
+func world_bed(foot: Vector3i, dir: Vector3i = Vector3i(1, 0, 0)) -> bool:
+	return world_edit(foot, BlockLibrary.BED).ok and world_edit(foot + dir, BlockLibrary.BED_HEAD).ok
 
 
 ## HOST. An edit made by the world itself (a sapling growing), not by a player: no inventory, no
@@ -127,7 +311,10 @@ func world_edit(pos: Vector3i, block_id: int) -> Dictionary:
 func _give_drops(inv: Inventory, old_id: int, pos: Vector3i, seq: int) -> void:
 	if old_id == TerrainGenerator.AIR:
 		return
-	var drop := registry.item_for_block(old_id)
+	var block := BlockLibrary.item_block(old_id)  # every way a stair or door faces gives the same item
+	if block < 0:
+		return  # a door's upper half: the lower half gives the door back
+	var drop := registry.item_for_block(block)
 	if drop == "":
 		return
 	inv.add(drop, 1)

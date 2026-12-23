@@ -99,6 +99,7 @@ func test_screen_click_picks_up_then_puts_down() -> void:
 	screen.free()
 	assert_eq(SlotView.text_for({}, inv.registry, "3"), "3")
 	assert_eq(SlotView.text_for({"item": "dirt", "count": 2}, inv.registry, "1"), "1  %s\n2" % inv.registry.display_name("dirt"))
+	assert_eq(SlotView.text_for({"item": "dirt", "count": 2}, inv.registry, "1", true), "1  2", "under a picture: key and count")
 
 
 func test_hotbar_places_what_is_in_the_selected_slot() -> void:
@@ -112,3 +113,99 @@ func test_hotbar_places_what_is_in_the_selected_slot() -> void:
 	assert_eq(b.selected, Inventory.HOTBAR_SIZE - 1, "only hotbar slots")
 	assert_eq(b.selected_item(), "")
 	b.free()
+
+
+func test_the_recipe_book_lists_ready_recipes_first_with_what_the_rest_still_need() -> void:
+	var inv := _inv({"planks": 5, "log": 1})
+	var crafter := Crafter.load_file(inv.registry)
+	var entries := InventoryScreen.book_entries(crafter, inv, [])
+	assert_eq(entries.size(), crafter.recipe_ids().size(), "every recipe")
+	var seen_waiting := false
+	for e: Dictionary in entries:
+		if not e.ready:
+			seen_waiting = true
+		assert_false(e.ready and seen_waiting, "ready ones all come first")
+	var by_id := {}
+	for e: Dictionary in entries:
+		by_id[e.id] = e
+	assert_true(by_id.workbench.ready)
+	assert_false(by_id.bed.ready, "a bed needs a workbench and leaves")
+	assert_eq(by_id.bed.missing, {"planks": 1, "leaves": 4})
+	assert_true(InventoryScreen.row_text(crafter, by_id.bed).contains(Strings.t("ui.craft.workbench_tag")))
+	assert_true(InventoryScreen.row_text(crafter, by_id.bed).contains("still needs 1 Planks, 4 Leaves"), InventoryScreen.row_text(crafter, by_id.bed))
+	inv.add("leaves", 4)
+	inv.add("planks", 1)
+	var at_bench: Dictionary = InventoryScreen.book_entries(crafter, inv, []).filter(func(e: Dictionary) -> bool: return e.id == "bed")[0]
+	assert_eq(at_bench.error, "missing_station")
+	assert_eq(InventoryScreen.row_text(crafter, at_bench).get_slice("\n", 1), Strings.t("ui.craft.needs_workbench"), "has it all: just needs a workbench")
+	assert_true(InventoryScreen.book_entries(crafter, inv, ["workbench"]).filter(func(e: Dictionary) -> bool: return e.id == "bed")[0].ready)
+	assert_eq(crafter.missing_items(inv, "bed"), {})
+
+
+func test_e_opens_the_inventory_only_with_nothing_to_interact_with() -> void:
+	var inv := _inv()
+	var screen := InventoryScreen.new()
+	screen.setup(inv, inv.registry)
+	host.add_child(screen)
+	var prompt_script := load("res://scripts/ui/interact_prompt.gd")
+	assert_true(prompt_script.new().has_signal("nothing_in_view"), "the prompt tells the world when E has no target")
+	var mode := Input.mouse_mode
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	for key in [KEY_E, KEY_TAB, KEY_I]:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = key
+		ev.pressed = true
+		if key != KEY_E:
+			screen._input(ev)  # Tab and I open it themselves
+		else:
+			screen.set_open(true)  # (the world opens it when the prompt says nothing is in view)
+		assert_true(screen.is_open(), "key %d opens it" % key)
+		screen._input(ev)
+		assert_false(screen.is_open(), "and the same key closes it")
+	screen.free()
+	Input.mouse_mode = mode
+
+
+func test_focus_never_leaves_the_player_stuck() -> void:
+	# A control with keyboard focus takes the keys (Tab moved focus instead of closing the screen) and
+	# makes the player count as typing (no moving) until the screen was closed and opened again.
+	var inv := _inv({"planks": 5})
+	var craft := CraftSync.new()
+	craft.crafter = Crafter.load_file(inv.registry)
+	host.add_child(craft)
+	var screen := InventoryScreen.new()
+	screen.setup(inv, inv.registry, craft)
+	host.add_child(screen)
+	var mode := Input.mouse_mode
+	var buttons := screen.find_children("*", "BaseButton", true, false)
+	assert_true(buttons.size() > 3, "the craft button and recipe rows")
+	for b: BaseButton in buttons:
+		assert_eq(b.focus_mode, Control.FOCUS_NONE, "%s works by mouse only" % b.name)
+	var other := Button.new()  # some other control that can hold focus
+	host.add_child(other)
+	other.grab_focus()
+	screen.set_open(true)
+	assert_true(host.get_viewport().gui_get_focus_owner() == null, "opening clears focus")
+	other.grab_focus()  # focus drifts somewhere while it is open
+	var tab := InputEventKey.new()
+	tab.physical_keycode = KEY_TAB
+	tab.keycode = KEY_TAB
+	tab.pressed = true
+	host.get_viewport().push_input(tab)
+	assert_false(screen.is_open(), "Tab still closes it")
+	assert_true(host.get_viewport().gui_get_focus_owner() == null, "and closing clears focus")
+	# Typing in a text box: its letters are not taken.
+	var text := LineEdit.new()
+	host.add_child(text)
+	screen.set_open(true)
+	text.grab_focus()
+	var e := InputEventKey.new()
+	e.physical_keycode = KEY_E
+	e.keycode = KEY_E
+	e.pressed = true
+	screen._input(e)
+	assert_true(screen.is_open(), "E typed in a text box does not close it")
+	screen.set_open(false)
+	for n in [text, other, screen, craft]:
+		n.free()
+	Input.mouse_mode = mode

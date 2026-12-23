@@ -5,8 +5,17 @@ extends CanvasLayer
 ## (E or Esc closes it), chests ask the host and say what was inside, the cat stays, comes along or
 ## is comforted, NPCs talk (their lines show in the DialogueBox), and memory stones open the
 ## MemoryPanel. Messages about the cat (lost, home again...) show here too.
+## A bed (BlockLibrary.BED) you look at offers sleep once evening comes (SleepSync).
+## A door or gate you look at opens or shuts (S4-2, BuildingController.request_toggle).
+
+## The player chose to lie down in the bed at `cell` (just before asking the host).
+signal bed_chosen(cell: Vector3i)
+## E was pressed with nothing to interact with in view (the world opens the inventory).
+signal nothing_in_view
 
 const MESSAGE_SECONDS := 5.0
+## How far away a door or gate can be opened.
+const DOOR_REACH := 5.0
 
 var _sync: StructureSync
 var _pet: PetSync
@@ -14,6 +23,10 @@ var _npc: NpcSync
 var _memory: MemorySync
 ## Callable() -> String: the item in the selected hotbar slot (a treat is given to the cat). Optional.
 var held_item: Callable
+## Optional: beds you look at can be slept in (S3-11).
+var sleep: SleepSync
+## Optional: doors and gates you look at open and shut (S4-2).
+var building: BuildingController
 var _camera: Camera3D
 var _voxel_tool: VoxelTool
 var _prompt: Label
@@ -23,6 +36,9 @@ var _note_title: Label
 var _note_text: Label
 var _target: Dictionary = {}
 var _message_left := 0.0
+## The chest whose contents the message is showing: its prompt ("The chest is empty.") waits until the
+## message is gone, so the two never show at once.
+var _found_key := ""
 
 
 ## Call once before adding to the tree. `terrain` hides notes and chests behind walls (null: never).
@@ -92,14 +108,68 @@ func _process(delta: float) -> void:
 		_target = _memory.spot_in_view(eye, forward, _blocked)
 	if _target.is_empty():
 		_target = _sync.spot_in_view(eye, forward, _blocked)
+	if _target.is_empty() and sleep != null and _voxel_tool != null:
+		_target = bed_in_view(eye, forward)
+	if _target.is_empty() and building != null and _voxel_tool != null:
+		_target = door_in_view(eye, forward)
 	_prompt.visible = not _target.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if waits_for_message(_target, _found_key, _message.visible):
+		_prompt.visible = false
 	if _prompt.visible:
-		_prompt.text = cat_prompt_text(_pet.state, _pet.sitting, _pet.pet_name, _pet.owner_name, _holding()) if _target.type == "cat" \
+		var p: PetSync.Pet = _pet.pet(_target.key) if _target.type == "cat" else null
+		_prompt.text = cat_prompt_text(p.state, p.sitting, p.pet_name, p.owner_name, _holding(), p.species.treats, p.wild, p.species.taming_method) if p != null \
 			else prompt_text(_target, _sync.opened.has(_target.key) or _sync.revealed.has(_target.key))
+
+
+## Lie down in the bed at `cell` (E or a right click on it), or say it is not night yet.
+func use_bed(cell: Vector3i) -> void:
+	if sleep == null:
+		return
+	var clock: DayClock = sleep.day_night.clock if sleep.day_night != null else null
+	if clock != null and clock.is_sleep_time(clock.hour):
+		bed_chosen.emit(cell)
+		sleep.request_sleep(cell)
+	else:
+		show_message(Strings.t("ui.sleep.error.not_night"))
+
+
+## The bed block the camera points at within SleepSync.REACH, as a spot {type "bed", key, cell,
+## night (true when it is time to sleep)}, or {}.
+func bed_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
+	var hit := _voxel_tool.raycast(eye, forward, SleepSync.REACH)
+	if hit == null or not sleep.building.block_at(hit.position) in [BlockLibrary.BED, BlockLibrary.BED_HEAD]:
+		return {}
+	var clock: DayClock = sleep.day_night.clock if sleep.day_night != null else null
+	return {"type": "bed", "key": "bed", "cell": hit.position,
+		"night": clock != null and clock.is_sleep_time(clock.hour)}
+
+
+## The door or gate the camera points at within DOOR_REACH, as a spot {type "door", key, cell, gate,
+## open}, or {}.
+func door_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
+	var hit := _voxel_tool.raycast(eye, forward, DOOR_REACH)
+	if hit == null:
+		return {}
+	var id := building.block_at(hit.position)
+	if BlockLibrary.toggled(id) < 0:
+		return {}
+	return {"type": "door", "key": "door", "cell": hit.position, "gate": BlockLibrary.is_gate(id),
+		"open": BlockLibrary.is_open(id)}
+
+
+## True if the prompt for `spot` should wait: the message is still showing what was just found in
+## that same chest (`found_key`), so "The chest is empty." does not show beside it.
+static func waits_for_message(spot: Dictionary, found_key: String, message_showing: bool) -> bool:
+	return message_showing and found_key != "" and spot.get("key", "") == found_key
 
 
 ## What the prompt says for `spot`. `is_open`: the chest is empty, or the carving is glowing.
 static func prompt_text(spot: Dictionary, is_open: bool) -> String:
+	if spot.type == "bed":
+		return Strings.t("ui.interact.bed" if spot.get("night", false) else "ui.interact.bed_day")
+	if spot.type == "door":
+		var what := "gate" if spot.get("gate", false) else "door"
+		return Strings.t("ui.interact.%s_%s" % ["close" if spot.get("open", false) else "open", what])
 	if spot.type == "npc":
 		return Strings.t("ui.interact.talk", {"name": str(spot.get("name", ""))})
 	if spot.type == "memory_stone":
@@ -112,12 +182,25 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 
 
 ## What the prompt says when looking at the cat: what E does (give it the treat being held, comfort
-## it, or ask it to stay or come), and whose cat it is (`owner`, "" for nobody's).
-static func cat_prompt_text(state: String, sitting: bool, pet_name: String, owner: String = "", treat: String = "") -> String:
-	var params := {"name": pet_name, "player": owner}
+## it, or ask it to stay or come), and whose cat it is (`owner`, "" for nobody's). `treats`: the items
+## its species loves (a cat's by default). `wild`: a wild creature, won over by `method`
+## (PetSpecies.taming_method): the prompt says how.
+static func cat_prompt_text(state: String, sitting: bool, pet_name: String, owner: String = "", treat: String = "",
+		treats: Array = ["catnip"], wild: bool = false, method: String = "food") -> String:
+	var params := {"name": pet_name, "player": owner, "item": treat.replace("_", " ")}
 	var action: String
-	if treat in PetSync.TREATS:
+	if wild and method != "food":
+		match method:
+			"patience":
+				action = Strings.t("ui.interact.wild_wait", params)
+			"return":
+				action = Strings.t("ui.interact.wild_hello", params)
+			_:
+				action = Strings.t("ui.interact.throw_stick" if treat == "stick" else "ui.interact.wild_stick", params)
+	elif treat != "" and treat in treats:
 		action = Strings.t("ui.interact.treat_pet", params)
+	elif wild:
+		action = Strings.t("ui.interact.wild_pet", params)
 	elif state == "injured" or state == "recovering":
 		action = Strings.t("ui.interact.comfort_pet", params)
 	else:
@@ -138,17 +221,24 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.physical_keycode == KEY_E and not _target.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		interact(_target)
 		get_viewport().set_input_as_handled()
+	elif event.physical_keycode == KEY_E and _target.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		nothing_in_view.emit()
+		get_viewport().set_input_as_handled()
 
 
 ## Acts on `spot`: the cat, an NPC (talk), a memory stone (MemoryPanel opens), a note or carving
 ## (read) or a chest (open).
 func interact(spot: Dictionary) -> void:
 	if spot.type == "cat":
-		_pet.request_interact(_holding())
+		_pet.request_interact(_holding(), str(spot.key))
 	elif spot.type == "npc":
 		_npc.request_talk(spot.key, _camera.global_position)
 	elif spot.type == "memory_stone":
 		_memory.open_stone(spot.key)
+	elif spot.type == "bed":
+		use_bed(spot.cell)
+	elif spot.type == "door":
+		building.request_toggle(spot.cell, _camera.global_position)
 	elif spot.type == "note" or spot.type == "inscription":
 		_note_title.text = Strings.t(str(spot.marker.get("title", "")))
 		_note_text.text = Strings.t(str(spot.marker.get("text", "")))
@@ -162,13 +252,14 @@ func is_reading() -> bool:
 	return _note.visible
 
 
-func _on_chest_finished(_key: String, error: String, items: Dictionary) -> void:
+func _on_chest_finished(key: String, error: String, items: Dictionary) -> void:
 	if error == "":
 		var reg := _sync.building.registry
 		var parts := PackedStringArray()
 		for item: String in items:
 			parts.append("%d %s" % [int(items[item]), reg.display_name(item)])
 		show_message(Strings.t("ui.chest.found", {"items": ", ".join(parts)}))
+		_found_key = key
 	else:
 		show_message(Strings.t(CHEST_ERROR_KEYS.get(error, "chest.error.unknown")))
 
@@ -186,6 +277,7 @@ const CHEST_ERROR_KEYS := {
 
 ## Shows `text` under the crosshair for a few seconds.
 func show_message(text: String) -> void:
+	_found_key = ""
 	_message.text = text
 	_message_left = MESSAGE_SECONDS
 	_message.visible = true

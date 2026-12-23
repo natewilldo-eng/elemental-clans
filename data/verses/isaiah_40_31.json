@@ -1,0 +1,11 @@
+{
+  "format_version": 1,
+  "id": "isaiah_40_31",
+  "reference": "Isaiah 40:31",
+  "translation": "WEBBE",
+  "level": 2,
+  "text": "But those who wait for the LORD will renew their strength. They will mount up with wings like eagles. They will run, and not be weary. They will walk, and not faint.",
+  "blanks": ["wait", "strength", "wings", "eagles", "weary", "faint"],
+  "extra_words": ["hurry", "doves", "sleep", "tired", "fall"],
+  "charm": "updraft_charm"
+}

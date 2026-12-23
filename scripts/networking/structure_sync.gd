@@ -12,6 +12,12 @@ extends Node3D
 ## A chest gives its loot once per world, to whoever opens it first, and stays open (saved through
 ## WorldSaver.opened_chests). Notes need no network: everyone reads the same text from data/strings.json.
 ## Chest and note keys are "<structure id>/<marker id>", e.g. "watchtower/chest".
+##
+## Ruins players can finish (S4-11, "rebuild" markers: the old stone bridge): every peer watches the
+## marker's cells as host-approved edits arrive, and when all of them hold something solid the ruin is
+## rebuilt: a chime, sparkles and a message where it happens, and a note appears. Nothing extra is sent
+## or saved: whether it is rebuilt is read from the world itself, so a player who joins later, or a
+## loaded save, finds the note there too (without the celebration).
 
 ## Emitted on the asking peer when an open request is answered. `error` is "" on success, else one
 ## of opened | too_far | no_space | unknown | no_player | malformed.
@@ -20,6 +26,8 @@ signal chest_finished(key: String, error: String, items: Dictionary)
 signal chest_changed(key: String)
 ## Emitted on every peer when light makes a carving glow.
 signal inscription_revealed(key: String)
+## Emitted on every peer when the last missing block of a ruin is placed (live edits only).
+signal rebuilt(key: String)
 
 ## How close (blocks from the chest's centre) a player must be; the host allows a little more for lag.
 const REACH := 4.0
@@ -41,10 +49,15 @@ var spots: Dictionary = {}
 var opened: Dictionary = {}
 ## Glowing carvings: key -> seconds left.
 var revealed: Dictionary = {}
+## Ruins to finish: key -> {key, marker, cells: Array[Vector3i] (world), done: bool, note_cell: Vector3i}.
+var rebuilds: Dictionary = {}
 
 var _lids: Dictionary = {}  # key -> Node3D (the chest's lid)
 var _glows: Dictionary = {}  # key -> [material, OmniLight3D] of a carving
 var _pending_opened: Array = []  # chest_state that arrived before setup()
+var _rebuild_cells: Dictionary = {}  # world cell -> the key of the ruin it belongs to
+var _rebuild_notes: Dictionary = {}  # key -> the note node shown once rebuilt
+var _celebrated: Dictionary = {}  # keys celebrated this session (once each, even if unbuilt and rebuilt)
 
 
 ## Finds the structures of the world made from `world_seed` and builds their notes and chests.
@@ -54,6 +67,9 @@ func setup(world_seed: int, p_building: BuildingController, host_mode: int = -1)
 	is_host = multiplayer.is_server() if host_mode < 0 else host_mode == 1
 	for p: StructurePlacer.Placement in StructurePlacer.placements(world_seed):
 		for m in p.structure.markers:
+			if m.type == "rebuild":
+				_add_rebuild(p, m)
+				continue
 			if not m.type in ["chest", "note", "inscription"]:
 				continue
 			var key := "%s/%s" % [p.id, str(m.get("id", ""))]
@@ -65,6 +81,12 @@ func setup(world_seed: int, p_building: BuildingController, host_mode: int = -1)
 				continue
 			spots[key] = {"key": key, "type": m.type, "marker": m, "center": Vector3(cell) + Vector3(0.5, 0.25, 0.5)}
 			add_child(_make_chest(key, cell) if m.type == "chest" else _make_note(cell))
+	for key: String in rebuilds:
+		_check_rebuild(key, false)
+	if building != null and not rebuilds.is_empty():
+		building.block_changed.connect(func(pos: Vector3i, _old: int, _new: int) -> void:
+			if _rebuild_cells.has(pos):
+				_check_rebuild(_rebuild_cells[pos], true))
 	load_opened(_pending_opened)
 	_pending_opened = []
 	if is_host:
@@ -170,6 +192,99 @@ func _process(delta: float) -> void:
 		elif revealed[key] < 5.0:
 			_set_glow(key, revealed[key] / 5.0)  # fades out
 
+
+## True if every one of `cells` holds something solid (a full block, a slab or a stair: something to
+## walk on). `block_at`: Callable(Vector3i) -> int.
+static func is_rebuilt(cells: Array, block_at: Callable) -> bool:
+	for c: Vector3i in cells:
+		if not BuildingController.is_solid(int(block_at.call(c))):
+			return false
+	return not cells.is_empty()
+
+
+## Where ruin `key` is (the middle of its cells), for effects and the /rebuild command.
+func rebuild_center(key: String) -> Vector3:
+	var sum := Vector3.ZERO
+	var cells: Array = rebuilds[key].cells
+	for c: Vector3i in cells:
+		sum += Vector3(c) + Vector3(0.5, 0.5, 0.5)
+	return sum / maxf(1.0, cells.size())
+
+
+func _add_rebuild(p: StructurePlacer.Placement, m: Dictionary) -> void:
+	var key := "%s/%s" % [p.id, str(m.get("id", ""))]
+	var cells: Array[Vector3i] = []
+	var raw: Variant = m.get("cells", [])
+	for c: Variant in (raw as Array if raw is Array else []):
+		if c is Array and (c as Array).size() == 3:
+			var cell := p.to_world(Vector3i(JsonUtil.int_or(c[0], 0), JsonUtil.int_or(c[1], 0), JsonUtil.int_or(c[2], 0)))
+			cells.append(cell)
+			_rebuild_cells[cell] = key
+	rebuilds[key] = {"key": key, "marker": m, "cells": cells, "done": false, "note_cell": p.to_world(m.pos)}
+
+
+## Looks again at ruin `key`. Rebuilt: its note appears (and, when `live`, the celebration plays the
+## first time this session). Broken again: the note goes until it is mended.
+func _check_rebuild(key: String, live: bool) -> void:
+	var r: Dictionary = rebuilds[key]
+	var done := building != null and is_rebuilt(r.cells, building.block_at)
+	if done == r.done:
+		return
+	r.done = done
+	if done:
+		var cell: Vector3i = r.note_cell
+		spots[key] = {"key": key, "type": "note", "marker": r.marker, "center": Vector3(cell) + Vector3(0.5, 0.25, 0.5)}
+		var note := _make_note(cell)
+		_rebuild_notes[key] = note
+		add_child(note)
+		if live and not _celebrated.has(key):
+			_celebrated[key] = true
+			_celebrate(rebuild_center(key))
+			rebuilt.emit(key)
+	else:
+		spots.erase(key)
+		if _rebuild_notes.has(key):
+			(_rebuild_notes[key] as Node).queue_free()
+			_rebuild_notes.erase(key)
+
+
+## A chime and golden sparkles rising along the mended stretch.
+func _celebrate(at: Vector3) -> void:
+	var root := Node3D.new()
+	root.position = at + Vector3(0, 0.8, 0)
+	add_child(root)
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.amount = 90
+	p.lifetime = 3.0
+	p.explosiveness = 0.5
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(2.0, 0.3, 2.0)
+	p.direction = Vector3.UP
+	p.spread = 25.0
+	p.initial_velocity_min = 0.6
+	p.initial_velocity_max = 1.6
+	p.gravity = Vector3(0, 0.2, 0)
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(0.09, 0.09)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.albedo_color = Color(1.0, 0.9, 0.55)
+	mesh.material = mat
+	p.mesh = mesh
+	root.add_child(p)
+	p.emitting = true
+	var sound := AudioStreamPlayer3D.new()
+	sound.stream = BlockSfx.chime()
+	sound.unit_size = 12.0
+	root.add_child(sound)
+	if sound.is_inside_tree():
+		sound.play()
+	if is_inside_tree():
+		get_tree().create_timer(3.5).timeout.connect(root.queue_free)
+	else:
+		root.queue_free()
 
 # --- RPCs ---
 

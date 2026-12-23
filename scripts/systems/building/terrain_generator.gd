@@ -3,18 +3,35 @@ extends RefCounted
 ## Deterministic terrain from a seed. Pure functions, no scene or Voxel Tools dependency, so it can
 ## be tested headless and used identically by host, clients, and (later) a dedicated server.
 ##
-## CHANGING THE OUTPUT OF THIS CLASS CHANGES EVERY EXISTING WORLD: edits are stored on top of this
-## terrain. Bump VERSION whenever height_at()/block_at() results change (saves made with another
-## version are refused, see WorldSave), keep MultiplayerManager.TERRAIN_VERSION equal to it and bump
-## MultiplayerManager.PROTOCOL_VERSION (players on another terrain must not join), and regenerate the
-## golden values in tests/test_terrain.gd.
+## VERSIONS. Edits are stored on top of this terrain, so a world must always be built by the terrain
+## version that made it. Every world records its version (saves: terrain_version; joining players
+## learn it in `welcome`), and the game keeps every version from OLDEST_SUPPORTED to VERSION working:
+## `version` is the one in use for the current world (use_version()).
+##
+## To change the terrain: bump VERSION, put every change behind `if version >= <new VERSION>:` so older
+## versions give exactly what they gave before, add golden values for the new version in
+## tests/test_terrain.gd (never edit an old version's), keep MultiplayerManager.TERRAIN_VERSION equal
+## to VERSION and bump MultiplayerManager.PROTOCOL_VERSION. Dropping an old version (raising
+## OLDEST_SUPPORTED) makes its worlds unopenable: don't, unless you mean to.
 ##
 ## Version 2, Sunlit Meadows: broad rolling hills with small bumps, groves of round-topped trees,
 ## patches of wildflowers, and a clear meadow around the world origin where players start.
 ## Version 3: hand-built structures (StructurePlacer, data/structures/): the watchtower, on ground
 ## flattened under it, with no trees close by. height_at() is unchanged (it is the natural ground).
+## Version 4 (Spike 3): a biome map (grove_weight) adds the Ancient Grove: moss ground, ferns,
+## glowcaps and giant elderwood trees with young ones between them. Meadow trees come in kinds and
+## many heights: broad oaks, birches in small clusters, pines on the higher hills. Heights are
+## unchanged. Version 3 worlds keep exactly their v3 ground (every v4 change checks `version >= 4`).
+## Version 5 (Spike 4, built up over S4-4 to S4-11 and released once): still water (WATER) up to
+## SEA_LEVEL, rivers, the Highlands, waterfalls, paths, enchanted groves and landmarks. S4-4 added the
+## sea level and the water block; S4-5 lakes, rivers and sandy shores (only ever lowering the ground,
+## and never within DRY_RADIUS of the origin, so spawn and the watchtower stay as in v4).
 
-const VERSION := 3
+## The newest terrain version: new worlds are made with it.
+const VERSION := 5
+## The oldest version this game can still build. Worlds from before it (v1, v2: Spike 1 and the first
+## Spike 2 builds) are refused with a clear message.
+const OLDEST_SUPPORTED := 3
 const BASE_HEIGHT := 28
 ## How far the broad hills rise and fall from BASE_HEIGHT, and the small bumps on top of them.
 const HILL_AMPLITUDE := 9.0
@@ -27,6 +44,111 @@ const STONE := 3
 const LOG := 6
 const LEAVES := 7
 const FLOWER := 9
+## Version 5: sand on shores and lake and river beds (also an ordinary block: BlockLibrary.SAND).
+const SAND := 8
+# Version 4 blocks (BlockLibrary draws them; items in data/items.json).
+const BIRCH_LOG := 15
+const BIRCH_LEAVES := 16
+const PINE_LOG := 17
+const PINE_NEEDLES := 18
+const ELDER_LOG := 19
+const ELDER_LEAVES := 20
+const MOSS := 21
+const FERN := 22
+const GLOWCAP := 23
+## Version 5: still water. See-through, no collision; cannot be broken or placed by hand (yet).
+const WATER := 83
+## Falling water (S4-8): looks like a waterfall; like WATER otherwise.
+const WATERFALL := 87
+## Paths (S4-9): packed dirt, and the worn stone of the old road.
+const PATH := 88
+const ROAD := 89
+## Enchanted groves (S4-10): the silver-leaved trees ringing each glade.
+const SILVER_LEAVES := 90
+## Highlands (S4-7): snow on the peaks and the rare skystone in cliff faces.
+const SNOW := 85
+const SKYSTONE := 86
+## Version 5: open low ground fills with still water up to this height (S4-5 on).
+const SEA_LEVEL := 22
+
+# --- Version 5: water (S4-5) ---
+## No water or sand within DRY_RADIUS of the origin (the spawn meadow and the watchtower); lakes and
+## rivers fade in between it and DRY_EDGE.
+const DRY_RADIUS := 70.0
+const DRY_EDGE := 100.0
+## Lakes: hollows where the lake noise is high. Every world also has a first lake this far from the
+## origin, on the far side from the first grove, so one is always a short walk away.
+const LAKE_FREQUENCY := 0.004
+const FIRST_LAKE_DISTANCE := 120.0
+const FIRST_LAKE_RADIUS := 26.0
+## How deep a lake gets below the sea level, at most.
+const LAKE_DEPTH := 5.0
+## Rivers run along one value of a winding noise, chosen so the first river flows through the first
+## lake. Their channel is RIVER_DEPTH below the sea level and about RIVER_BED wide (in noise units:
+## some 5 blocks), in a valley RIVER_VALLEY wide whose banks slope up from just above the water.
+const RIVER_FREQUENCY := 0.0022
+const RIVER_DEPTH := 2.0
+const RIVER_BED := 0.012
+const RIVER_VALLEY := 0.06
+
+# --- Version 5: the Highlands (S4-7) ---
+## The biome map of the Highlands: mountain country a few hundred blocks across.
+const HIGHLAND_FREQUENCY := 0.0028
+## No Highlands nearer the origin than this (they fade in over the next HIGHLANDS_FADE blocks).
+const HIGHLANDS_CLEAR := 120.0
+const HIGHLANDS_FADE := 50.0
+## Every world has Highlands centred this far from the origin (a quarter turn from the first grove),
+## with a peak at their middle FIRST_PEAK_HEIGHT above the meadow, sloping away over FIRST_PEAK_RADIUS.
+const FIRST_HIGHLANDS_DISTANCE := 230.0
+const FIRST_HIGHLANDS_RADIUS := 100.0
+const FIRST_PEAK_HEIGHT := 74.0
+const FIRST_PEAK_RADIUS := 95.0
+## Mountains: lifted MOUNTAIN_LIFT, plus ridges up to MOUNTAIN_RIDGES more, where fully Highlands.
+const MOUNTAIN_LIFT := 14.0
+const MOUNTAIN_RIDGES := 40.0
+## Cliffs: where the cliff noise says so, mountainsides rise in shelves CLIFF_STEP high.
+const CLIFF_STEP := 6.0
+## Above TREELINE the ground is bare rock and no trees grow; above SNOW_LINE it is snow.
+const TREELINE := 70
+const SNOW_LINE := 82
+
+# --- Version 5: waterfalls (S4-8) ---
+## The first Highlands have a waterfall this far from their peak, on the side facing spawn: a stream
+## runs down a channel to a cliff FALL_DROP high and falls into a pool. Behind the falling water is a
+## nook (the falls_nook structure).
+const FALL_DISTANCE := 40
+const FALL_DROP := 14
+## The falling water, the stream and the nook are 2 * FALL_HALF_WIDTH + 1 blocks wide.
+const FALL_HALF_WIDTH := 2
+const FALL_STREAM := 14  # how far the stream runs back from the edge
+const FALL_POOL := 7  # how far the pool reaches out from the cliff
+const FALL_BASIN := 11  # the open ground around the pool
+const FALL_SIDES := 9  # half the width of the basin
+const FALL_GULLY := 60  # a ravine runs this far out from the cliff, gently down: the way in on foot
+const NOOK_DEPTH := 5
+
+## Tree kinds -> [trunk block, leaf block].
+const TREE_BLOCKS := {
+	"oak": [LOG, LEAVES],
+	"birch": [BIRCH_LOG, BIRCH_LEAVES],
+	"pine": [PINE_LOG, PINE_NEEDLES],
+	"elder": [ELDER_LOG, ELDER_LEAVES],
+	"silver": [BIRCH_LOG, SILVER_LEAVES],  # v5: the ring around an enchanted grove (Glades)
+}
+
+# --- Version 4: biomes and trees ---
+## The biome map's scale: groves are a few hundred blocks across.
+const GROVE_FREQUENCY := 0.0045
+## The spawn meadow: no grove within this distance of the origin (the watchtower stands inside it).
+const SPAWN_MEADOW_RADIUS := 80.0
+## Every world has a grove centred this far from the origin (in a direction from the seed), so one is
+## always a short walk away, whatever the biome noise does.
+const FIRST_GROVE_DISTANCE := 135.0
+const FIRST_GROVE_RADIUS := 55.0
+## Giant elderwood trees: at most one per GIANT_CELL x GIANT_CELL square, in the grove only.
+const GIANT_CELL := 16
+## Columns this high above BASE_HEIGHT count as "higher hills", where pines grow.
+const PINE_HILL := 4
 
 ## Trees: at most one per TREE_CELL x TREE_CELL square of columns, with its trunk kept away from the
 ## square's edges so its crown (radius 2) never crosses into a neighbouring square.
@@ -43,19 +165,205 @@ class Noises:
 	var bumps: FastNoiseLite
 	var groves: FastNoiseLite
 	var flowers: FastNoiseLite
+	var biomes: FastNoiseLite  # version 4: where the Ancient Grove is
+	var lakes: FastNoiseLite  # version 5: hollows that fill with water
+	var rivers: FastNoiseLite  # version 5: rivers run where this crosses one value
+	var highlands: FastNoiseLite  # version 5: where the Highlands are
+	var ridges: FastNoiseLite  # version 5: mountain ridges (ridged noise)
+	var cliffs: FastNoiseLite  # version 5: where mountainsides rise in sheer shelves
 
+## The terrain version of the world being played (see VERSIONS above). Set with use_version() before
+## the world's terrain is built; worker threads only read it.
+static var version := VERSION
 static var _noise_cache: Dictionary = {}
 ## Voxel Tools worker threads call height_at()/block_at() while the main thread may add a new seed
 ## to the cache, so every cache access is locked. (Does not affect the generated terrain.)
 static var _cache_mutex := Mutex.new()
 
 
+## True if this game can build terrain version `v`.
+static func supports(v: Variant) -> bool:
+	return v is int and v >= OLDEST_SUPPORTED and v <= VERSION
+
+
+## Builds terrain as version `v` from now on (a supported version; anything else is refused and
+## returns false). Call before the world's terrain is generated.
+static func use_version(v: int) -> bool:
+	if not supports(v):
+		push_error("TerrainGenerator: version %d is not supported" % v)
+		return false
+	version = v
+	return true
+
+
 ## Height of the ground (the grass block) at column x, z.
 static func height_at(world_seed: int, x: int, z: int) -> int:
+	if version >= 5:
+		var route := PathPlanner.at(world_seed, x, z)
+		if not route.is_empty():
+			return route.h  # v5: a path or the old road, its ground evened out
+	return height_before_paths(world_seed, x, z)
+
+
+## The ground at x, z before paths are laid (the same as height_at() before version 5). Structures
+## and the paths themselves are worked out from this.
+static func height_before_paths(world_seed: int, x: int, z: int) -> int:
+	if version >= 5:
+		return _falls_carve(world_seed, x, z, _ground_before_falls(world_seed, x, z))
+	return _ground_before_falls(world_seed, x, z)
+
+
+## The ground at x, z before waterfalls are cut into it (all of it before version 5).
+static func _ground_before_falls(world_seed: int, x: int, z: int) -> int:
 	var n := _noises_for(world_seed)
 	var hills: float = n.hills.get_noise_2d(float(x), float(z)) * HILL_AMPLITUDE
 	var bumps: float = n.bumps.get_noise_2d(float(x), float(z)) * BUMP_AMPLITUDE
-	return BASE_HEIGHT + roundi(hills + bumps)
+	var h := BASE_HEIGHT + roundi(hills + bumps)
+	if version >= 5:
+		var hw := highland_weight(world_seed, x, z)
+		var lift := _mountain(world_seed, n, x, z, hw, float(BASE_HEIGHT) + hills + bumps)
+		h += roundi(lift)
+		var carve := _water_carve(world_seed, n, x, z, float(BASE_HEIGHT) + hills + bumps + lift, hw)
+		if carve < h:
+			return roundi(carve)  # lakes and rivers only ever lower the ground
+	return h
+
+
+## Version 5: the ground at x, z after lakes and river valleys are carved into land whose natural
+## height is `natural` (a float). Never above `natural`; equal to it within DRY_RADIUS of the origin.
+static func _water_carve(world_seed: int, n: Noises, x: int, z: int, natural: float, hw: float) -> float:
+	var p := Vector2(x, z)
+	var dry := smoothstep(DRY_RADIUS, DRY_EDGE, p.length())
+	if dry <= 0.0:
+		return natural
+	var lake := smoothstep(0.45, 0.7, n.lakes.get_noise_2d(p.x, p.y))
+	var high := 1.0 - smoothstep(0.2, 0.6, hw)  # no lakes or rivers up there (yet)
+	lake *= high
+	var d := p.distance_to(first_lake_center(world_seed))
+	lake = maxf(lake, 1.0 - smoothstep(FIRST_LAKE_RADIUS * 0.45, FIRST_LAKE_RADIUS, d))
+	var g := lerpf(natural, SEA_LEVEL - 1.0 - LAKE_DEPTH * lake, lake)
+	var r := absf(n.rivers.get_noise_2d(p.x, p.y) - _river_value(world_seed, n))
+	var valley := (1.0 - smoothstep(RIVER_BED, RIVER_VALLEY, r)) * high  # banks slope down to just above the water
+	var bed := (1.0 - smoothstep(RIVER_BED * 0.4, RIVER_BED, r)) * high  # the channel itself
+	var banks := minf(natural, lerpf(natural, SEA_LEVEL + 1.0, valley))
+	g = minf(g, lerpf(banks, SEA_LEVEL - RIVER_DEPTH, bed))
+	return lerpf(natural, minf(g, natural), dry)
+
+
+## The value of the river noise the rivers follow: the one at the first lake's middle.
+static func _river_value(world_seed: int, n: Noises) -> float:
+	var c := first_lake_center(world_seed)
+	return n.rivers.get_noise_2d(c.x, c.y)
+
+
+## Version 5: the middle of the lake every world has near its spawn (opposite the first grove).
+static func first_lake_center(world_seed: int) -> Vector2:
+	var angle := roll(world_seed, 9101, 77) * TAU + PI
+	return Vector2(cos(angle), sin(angle)) * FIRST_LAKE_DISTANCE
+
+
+## Version 5: how much column x, z belongs to the Highlands, 0 (none) to 1 (deep in the mountains). They
+## are where this is above 0.5. Always 0 before version 5 and within HIGHLANDS_CLEAR of the origin.
+static func highland_weight(world_seed: int, x: int, z: int) -> float:
+	if version < 5:
+		return 0.0
+	var p := Vector2(x, z)
+	var edge := smoothstep(HIGHLANDS_CLEAR, HIGHLANDS_CLEAR + HIGHLANDS_FADE, p.length())
+	if edge <= 0.0:
+		return 0.0
+	var n := _noises_for(world_seed)
+	var w := smoothstep(0.2, 0.45, n.highlands.get_noise_2d(p.x, p.y))
+	var d := p.distance_to(first_highlands_center(world_seed))
+	w = maxf(w, 1.0 - smoothstep(FIRST_HIGHLANDS_RADIUS * 0.5, FIRST_HIGHLANDS_RADIUS, d))
+	return w * edge
+
+
+## Version 5: true if column x, z is in the Highlands.
+static func is_highlands(world_seed: int, x: int, z: int) -> bool:
+	return highland_weight(world_seed, x, z) > 0.5
+
+
+## Version 5: the middle of the Highlands every world has (a quarter turn from the first grove). Its
+## highest peak stands here.
+static func first_highlands_center(world_seed: int) -> Vector2:
+	var angle := roll(world_seed, 9101, 77) * TAU + PI / 2.0
+	return Vector2(cos(angle), sin(angle)) * FIRST_HIGHLANDS_DISTANCE
+
+
+## Version 5: the top of Highlands column x, z (ground height `h`, Highlands weight `hw`):
+## {ground: GRASS, STONE or SNOW, steep: how far the ground drops to its lowest neighbour,
+## sky: Vector2i(first, last) y of skystone in its cliff face (none if first > last)}.
+static func highland_surface(world_seed: int, x: int, z: int, h: int, hw: float) -> Dictionary:
+	var low := mini(mini(height_at(world_seed, x + 1, z), height_at(world_seed, x - 1, z)),
+		mini(height_at(world_seed, x, z + 1), height_at(world_seed, x, z - 1)))
+	var steep := h - low
+	var r := _unit(_hash(world_seed ^ 0x3c6ef372, x, z))
+	var n := _noises_for(world_seed)
+	var outcrop := hw > 0.5 and n.groves.get_noise_2d(x * 1.7, z * 1.7) > 0.4
+	var ground := GRASS
+	if h >= SNOW_LINE - 2 + int(r * 4.0) and steep < 4:
+		ground = SNOW
+	elif steep >= 3 or outcrop or h >= TREELINE + int(r * 5.0):
+		ground = STONE
+	var sky := Vector2i(1, 0)
+	if steep >= 4 and _unit(_hash(world_seed ^ 0x5c7a11, floori(x / 4.0), floori(z / 4.0))) < 0.05:
+		sky = Vector2i(maxi(low + 1, h - 4), h - 1)
+	return {"ground": ground, "steep": steep, "sky": sky}
+
+
+## The way the wind leans the Highland pines (one of the four flat directions, from the seed).
+static func wind_lean(world_seed: int) -> Vector2i:
+	var ways: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	return ways[int(roll(world_seed, 4242, 7) * 4.0) % 4]
+
+
+## The biome of column x, z: "highlands", "grove" or "meadow".
+static func biome_at(world_seed: int, x: int, z: int) -> String:
+	if is_highlands(world_seed, x, z):
+		return "highlands"
+	return "grove" if is_grove(world_seed, x, z) else "meadow"
+
+
+## Version 5: how far the mountains lift column x, z (Highlands weight `hw`), over ground that would
+## otherwise be at `natural`: ridges, the first peak, and in places sheer shelves (cliffs).
+static func _mountain(world_seed: int, n: Noises, x: int, z: int, hw: float, natural: float) -> float:
+	if hw <= 0.0:
+		return 0.0
+	var ridge := (n.ridges.get_noise_2d(float(x), float(z)) + 1.0) * 0.5
+	var lift := hw * hw * (MOUNTAIN_LIFT + MOUNTAIN_RIDGES * ridge * ridge)
+	var d := Vector2(x, z).distance_to(first_highlands_center(world_seed))
+	var peak := FIRST_PEAK_HEIGHT * maxf(0.0, 1.0 - d / FIRST_PEAK_RADIUS) + float(BASE_HEIGHT) - natural
+	lift = maxf(lift, peak * hw)
+	# Cliffs: shelves that rise sharply at the end of each step, where the cliff noise is high.
+	var cliff := smoothstep(0.05, 0.3, n.cliffs.get_noise_2d(float(x), float(z))) * smoothstep(0.4, 0.8, hw)
+	if cliff > 0.0:
+		var steps := lift / CLIFF_STEP
+		var k := floorf(steps)
+		var shelved := (k + smoothstep(0.7, 1.0, steps - k)) * CLIFF_STEP
+		lift = lerpf(lift, shelved, cliff)
+	return lift
+
+
+## Version 5: true if column x, z is under water (its ground below SEA_LEVEL, outside the dry spawn
+## area). Older versions have no water.
+static func has_water(world_seed: int, x: int, z: int) -> bool:
+	return version >= 5 and Vector2(x, z).length() > DRY_RADIUS and height_at(world_seed, x, z) < SEA_LEVEL
+
+
+## Version 5: true if column x, z is water or sandy shore (ground at most one above SEA_LEVEL within two
+## blocks of water, outside the dry spawn area): no trees, plants, creatures or memory stones there.
+static func is_wet(world_seed: int, x: int, z: int) -> bool:
+	if version < 5 or Vector2(x, z).length() <= DRY_RADIUS:
+		return false
+	var h := height_at(world_seed, x, z)
+	if h < SEA_LEVEL:
+		return true
+	if h > SEA_LEVEL + 1:
+		return false
+	for d: Vector2i in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]:
+		if has_water(world_seed, x + d.x, z + d.y):
+			return true
+	return false
 
 
 ## Block id at x, y, z.
@@ -67,6 +375,8 @@ static func block_at(world_seed: int, x: int, y: int, z: int) -> int:
 ## {h: natural ground height, top: highest non-air y, tree: tree_in_cell() result or {}, flower: bool,
 ## site: the StructurePlacer.Placement whose site holds this column, or null}.
 static func column_at(world_seed: int, x: int, z: int) -> Dictionary:
+	if version >= 4:
+		return _column_v4(world_seed, x, z)
 	var h := height_at(world_seed, x, z)
 	var tree := tree_in_cell(world_seed, floori(float(x) / TREE_CELL), floori(float(z) / TREE_CELL))
 	var top := h
@@ -85,7 +395,21 @@ static func column_at(world_seed: int, x: int, z: int) -> Dictionary:
 static func block_in_column(col: Dictionary, x: int, y: int, z: int) -> int:
 	var h: int = col.h
 	var site: StructurePlacer.Placement = col.site
-	if site != null:
+	if site != null and site.structure.overlay:
+		# Standing over the ground (S4-11, the bridge ruin): its blocks and carved cells; the rest of its
+		# box is the column as generated.
+		if y >= site.origin.y and y < site.origin.y + site.structure.size.y:
+			var local := Vector3i(x, y, z) - site.origin
+			var b := site.structure.block_at(local)
+			if b != AIR:
+				return b
+			if site.structure.carve.has(local):
+				return AIR
+	elif site != null and site.structure.embedded:
+		# Built into the ground (the nook behind a waterfall): its cells, the column around them.
+		if y >= site.origin.y and y < site.origin.y + site.structure.size.y:
+			return site.structure.block_at(Vector3i(x, y, z) - site.origin)
+	elif site != null:
 		# A structure's site: flattened ground (grass on dirt) up to its floor, then the structure.
 		var base := site.origin.y
 		if y >= base:
@@ -97,21 +421,50 @@ static func block_in_column(col: Dictionary, x: int, y: int, z: int) -> int:
 		return STONE if y <= h else DIRT
 	if y <= h:
 		if y == h:
-			return GRASS
+			return col.get("ground", GRASS)  # v4: moss in the grove
+		if col.get("ground") == SAND and y >= h - 2:
+			return SAND  # v5: shores and beds are sand a few deep
+		if col.get("rock", false):  # v5 Highlands: stone right under the ground, the odd vein of skystone
+			var sky: Vector2i = col.sky
+			if y >= sky.x and y <= sky.y and posmod(x * 3 + y * 5 + z * 7, 3) != 0:
+				return SKYSTONE
+			return STONE
 		return DIRT if y >= h - 3 else STONE
 	var tree: Dictionary = col.tree
 	if not tree.is_empty():
 		var part := tree_block(tree, x, y, z)
 		if part != AIR:
 			return part
+	if col.has("trees"):  # v4: this column may sit under more than one tree (a giant and a young one)
+		for t: Dictionary in col.trees:
+			var part := tree_block(t, x, y, z)
+			if part != AIR:
+				return part
 	if col.flower and y == h + 1:
-		return FLOWER
+		return col.get("plant", FLOWER)
+	if col.get("water", false) and y <= SEA_LEVEL:
+		return WATER
+	if col.has("deck"):  # v5: a plank bridge where a path crosses water, rails along its sides
+		if y == int(col.deck):
+			return BlockLibrary.PLANKS
+		if y == int(col.deck) + 1 and int(col.get("rail", AIR)) != AIR:
+			return int(col.rail)
+	var falls: Dictionary = col.get("falls", {})
+	if not falls.is_empty():  # v5: a waterfall's stream, pool and falling water
+		var still: Vector2i = falls.water
+		var falling: Vector2i = falls.fall
+		if y >= still.x and y <= still.y:
+			return WATER
+		if y >= falling.x and y <= falling.y:
+			return WATERFALL
 	return AIR
 
 
 ## The tree in square (cx, cz) of TREE_CELL columns, or {} if it has none:
 ## {x, z: trunk column, base: first trunk block y, height: trunk length}.
 static func tree_in_cell(world_seed: int, cx: int, cz: int) -> Dictionary:
+	if version >= 4:
+		return _tree_in_cell_v4(world_seed, cx, cz)
 	var n := _noises_for(world_seed)
 	var center := Vector2((cx + 0.5) * TREE_CELL, (cz + 0.5) * TREE_CELL)
 	if center.length() < CLEARING_RADIUS + TREE_CELL / 2.0:
@@ -133,6 +486,8 @@ static func tree_in_cell(world_seed: int, cx: int, cz: int) -> Dictionary:
 ## LOG, LEAVES or AIR for `tree` ({x, z, base, height}, as tree_in_cell() gives) at x, y, z. Saplings
 ## that grow (SaplingGrower) use the same shape.
 static func tree_block(tree: Dictionary, x: int, y: int, z: int) -> int:
+	if tree.has("kind"):
+		return _tree_block_v4(tree, x, y, z)  # v4 trees (and saplings of the v4 kinds)
 	var dx := absi(x - int(tree.x))
 	var dz := absi(z - int(tree.z))
 	var top: int = int(tree.base) + int(tree.height) - 1  # last trunk block
@@ -144,6 +499,284 @@ static func tree_block(tree: Dictionary, x: int, y: int, z: int) -> int:
 		return LEAVES
 	if layer == 1 and dx <= 1 and dz <= 1:
 		return LEAVES
+	return AIR
+
+
+# --- Version 4: biomes, grove ground and tree kinds -------------------------------------------
+
+## How much column x, z belongs to the Ancient Grove: 0 (meadow) to 1 (deep grove). Always 0 before
+## version 4. The grove is where this is above 0.5; around 0.5 the two blend into each other.
+static func grove_weight(world_seed: int, x: int, z: int) -> float:
+	if version < 4:
+		return 0.0
+	var n := _noises_for(world_seed)
+	var p := Vector2(x, z)
+	var w := smoothstep(0.08, 0.32, n.biomes.get_noise_2d(p.x, p.y))
+	var d := p.distance_to(first_grove_center(world_seed))
+	w = maxf(w, 1.0 - smoothstep(FIRST_GROVE_RADIUS * 0.55, FIRST_GROVE_RADIUS, d))
+	if version >= 5:
+		w *= 1.0 - smoothstep(0.2, 0.5, highland_weight(world_seed, x, z))  # the mountains win
+	return w * smoothstep(SPAWN_MEADOW_RADIUS, SPAWN_MEADOW_RADIUS + 30.0, p.length())
+
+
+## True if column x, z is in the Ancient Grove (version 4 only).
+static func is_grove(world_seed: int, x: int, z: int) -> bool:
+	return grove_weight(world_seed, x, z) > 0.5
+
+
+## The middle of the grove every version 4 world has near its spawn.
+static func first_grove_center(world_seed: int) -> Vector2:
+	var angle := roll(world_seed, 9101, 77) * TAU
+	return Vector2(cos(angle), sin(angle)) * FIRST_GROVE_DISTANCE
+
+
+static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
+	var h := height_at(world_seed, x, z)
+	var site := StructurePlacer.at_column(world_seed, x, z)
+	if site != null and not site.structure.embedded and not site.structure.overlay:
+		return {"h": h, "top": site.origin.y + site.structure.size.y - 1, "tree": {}, "flower": false, "site": site}
+	var w := grove_weight(world_seed, x, z)
+	var r := _unit(_hash(world_seed ^ 0x2545f491, x, z))
+	var ground := MOSS if w > 0.35 + r * 0.3 else GRASS  # a ragged edge where meadow meets grove
+	var route := PathPlanner.at(world_seed, x, z) if version >= 5 else {}
+	var wet := is_wet(world_seed, x, z)
+	if wet:  # v5: sandy shores and lake and river beds, under water below the sea level
+		var under := h < SEA_LEVEL
+		var shore := {"h": h, "top": SEA_LEVEL if under else h, "tree": {}, "trees": [], "flower": false, "plant": AIR,
+			"ground": SAND, "water": under, "site": site if site != null and site.structure.overlay else null}
+		if shore.site != null:  # S4-11: a structure standing over the water (the bridge ruin)
+			shore.top = maxi(int(shore.top), site.origin.y + site.structure.size.y - 1)
+		if not route.is_empty():  # a path along the shore, or a bridge over the water
+			if not under:
+				shore.ground = _route_ground(world_seed, x, z, route, SAND)
+			_add_bridge(shore, route)
+		return shore
+	var rock := false
+	var sky := Vector2i(1, 0)  # skystone from y = sky.x to sky.y (none if x > y)
+	var hw := highland_weight(world_seed, x, z)
+	if hw > 0.25:  # v5 Highlands: bare rock on steep ground and outcrops, snow on the peaks
+		var s := highland_surface(world_seed, x, z, h, hw)
+		ground = s.ground
+		rock = hw > 0.5 or ground != GRASS
+		sky = s.sky
+	if not route.is_empty():  # v5: a path or the old road
+		ground = _route_ground(world_seed, x, z, route, ground)
+	var falls := falls_water(world_seed, x, z) if hw > 0.25 else {}
+	if not falls.is_empty():  # v5: a waterfall's stream bed or pool: rock
+		ground = STONE
+		rock = true
+	var trees: Array = []
+	var top := h
+	var giant := giant_in_cell(world_seed, floori(float(x) / GIANT_CELL), floori(float(z) / GIANT_CELL))
+	var small := tree_in_cell(world_seed, floori(float(x) / TREE_CELL), floori(float(z) / TREE_CELL))
+	for t: Dictionary in [giant, small]:  # the giant first: its trunk wins
+		if not t.is_empty() and tree_covers(t, x, z):
+			trees.append(t)
+			top = maxi(top, tree_top(t))
+	var plant := _plant_v4(world_seed, x, z, w, ground)
+	if site != null and site.structure.overlay:
+		plant = AIR  # nothing grows in the way of a structure that stands over the ground
+	var glade := Glades.at(world_seed, x, z, 3.0) if version >= 5 and route.is_empty() and falls.is_empty() else {}
+	if not glade.is_empty():  # v5: an enchanted grove: its silver trees, and a clearing of flowers
+		for t: Dictionary in glade.trees:
+			if tree_covers(t, x, z):
+				trees.append(t)
+				top = maxi(top, tree_top(t))
+		var from_middle := Vector2(x, z).distance_to(Vector2(glade.center))
+		if from_middle <= Glades.CLEARING:
+			if ground == MOSS:
+				ground = GRASS
+			plant = AIR if from_middle < 1.5 or _unit(_hash(world_seed ^ 0x7a1e5eed, x, z)) >= 0.55 else FLOWER
+	if plant != AIR:
+		top = maxi(top, h + 1)
+	if not falls.is_empty():
+		top = maxi(top, maxi((falls.water as Vector2i).y, (falls.fall as Vector2i).y))
+	if site != null:  # an embedded structure (the nook behind a waterfall)
+		top = maxi(top, site.origin.y + site.structure.size.y - 1)
+	var col := {"h": h, "top": top, "tree": {}, "trees": trees, "flower": plant != AIR, "plant": plant,
+		"ground": ground, "site": site, "rock": rock, "sky": sky, "falls": falls}
+	_add_bridge(col, route)
+	return col
+
+
+## The plant on top of column x, z (version 4): wildflowers in the meadow, ferns and the odd glowcap
+## on grove moss, or AIR.
+static func _plant_v4(world_seed: int, x: int, z: int, w: float, ground: int) -> int:
+	if ground == MOSS:
+		var n := _noises_for(world_seed)
+		var patch: float = n.flowers.get_noise_2d(float(x), float(z))
+		var r := _unit(_hash(world_seed ^ 0x1b873593, x, z))
+		if r < 0.03:
+			return GLOWCAP
+		if r < 0.08 or (patch > 0.15 and r < 0.32):
+			return FERN
+		return AIR
+	if ground != GRASS:
+		return AIR  # v5: nothing grows on bare rock or snow
+	return FLOWER if w < 0.3 and _has_flower(world_seed, x, z) else AIR
+
+
+## Version 4 trees: one per TREE_CELL square at most. In the grove: young elderwood between the
+## giants. In the meadow: oak, birch (in small clusters) or pine (on higher hills), of many heights.
+## {x, z, base, height, kind, radius}, or {}.
+static func _tree_in_cell_v4(world_seed: int, cx: int, cz: int) -> Dictionary:
+	var center := Vector2((cx + 0.5) * TREE_CELL, (cz + 0.5) * TREE_CELL)
+	if center.length() < CLEARING_RADIUS + TREE_CELL / 2.0:
+		return {}
+	var w := grove_weight(world_seed, int(center.x), int(center.y))
+	var r := _hash(world_seed, cx, cz)
+	# Trunks 3-4 blocks into the square, so a crown of radius 3 stays inside it.
+	var tx := cx * TREE_CELL + 3 + (r >> 8) % 2
+	var tz := cz * TREE_CELL + 3 + (r >> 16) % 2
+	var size := _unit(_hash(world_seed ^ 0x51ed270b, cx, cz))
+	var kind := "oak"
+	var height := 0
+	var radius := 2
+	var g := giant_in_cell(world_seed, floori(float(tx) / GIANT_CELL), floori(float(tz) / GIANT_CELL))
+	if not g.is_empty() and Vector2(tx - int(g.x) - 0.5, tz - int(g.z) - 0.5).length() < int(g.radius) + 3.5:
+		return {}  # no tree inside a giant's crown
+	var hw := highland_weight(world_seed, int(center.x), int(center.y))
+	if hw > 0.4:  # v5 Highlands: short, wind-bent pines, below the treeline and off the rock
+		if _unit(r) >= 0.25:
+			return {}
+		var th := height_at(world_seed, tx, tz)
+		if th >= TREELINE or highland_surface(world_seed, tx, tz, th, hw).ground != GRASS or not falls_at(world_seed, tx, tz).is_empty() or _near_route(world_seed, tx, tz, 2):
+			return {}
+		if StructurePlacer.near(world_seed, tx, tz, StructurePlacer.TREE_MARGIN + 1):
+			return {}
+		var wind := wind_lean(world_seed)
+		return {"x": tx, "z": tz, "base": th + 1, "height": 3 + int(size * 3.0), "kind": "bent", "radius": 3,
+			"lean_x": wind.x, "lean_z": wind.y}
+	if w > 0.5:
+		if _unit(r) >= 0.3:
+			return {}
+		kind = "elder"
+		height = 4 + int(size * 3.0)
+	else:
+		var n := _noises_for(world_seed)
+		var chance := clampf(0.06 + n.groves.get_noise_2d(center.x, center.y) * 0.9, 0.0, 0.75)
+		if w > 0.25:
+			chance = maxf(chance, 0.3)  # the woods thicken towards the grove
+		if _unit(r) >= chance:
+			return {}
+		var pick := _unit(_hash(world_seed ^ 0x2f6b8a43, cx, cz))
+		var birch_zone := _unit(_hash(world_seed ^ 0x6b43a9b5, floori(cx / 3.0), floori(cz / 3.0))) < 0.3
+		if height_at(world_seed, tx, tz) >= BASE_HEIGHT + PINE_HILL and pick < 0.75:
+			kind = "pine"
+			height = 7 + int(size * 5.0)
+			radius = 3
+		elif birch_zone and pick < 0.85:
+			kind = "birch"
+			height = 5 + int(size * 4.0)
+		else:
+			height = 4 + int(size * 5.0)
+			radius = 3 if height >= 7 else 2
+	if is_wet(world_seed, tx, tz):
+		return {}  # v5: no trees on sand or in water
+	if version >= 5 and not falls_at(world_seed, tx, tz).is_empty():
+		return {}  # v5: none in a waterfall's channel, cliff or basin
+	if _near_route(world_seed, tx, tz, 2):
+		return {}  # v5: none on a path or the old road
+	if version >= 5 and not Glades.at(world_seed, tx, tz, Glades.CLEAR_OF_TREES - Glades.RING + radius).is_empty():
+		return {}  # v5: an enchanted grove's ring stands alone
+	if StructurePlacer.near(world_seed, tx, tz, StructurePlacer.TREE_MARGIN + radius - 2):
+		return {}
+	return {"x": tx, "z": tz, "base": height_at(world_seed, tx, tz) + 1, "height": height, "kind": kind, "radius": radius}
+
+
+## The giant elderwood in square (gx, gz) of GIANT_CELL columns (grove only, version 4), or {}:
+## {x, z: the trunk's first column (it is 2 x 2), base, height, kind "elder", radius, giant: true}.
+static func giant_in_cell(world_seed: int, gx: int, gz: int) -> Dictionary:
+	if version < 4:
+		return {}
+	var r := _hash(world_seed ^ 0x3c6ef372, gx, gz)
+	var tx := gx * GIANT_CELL + 7 + (r >> 8) % 2
+	var tz := gz * GIANT_CELL + 7 + (r >> 16) % 2
+	if _unit(r) >= 0.75 or grove_weight(world_seed, tx, tz) <= 0.55:
+		return {}
+	var radius := 4 + (r >> 24) % 2
+	if StructurePlacer.near(world_seed, tx, tz, StructurePlacer.TREE_MARGIN + radius):
+		return {}
+	var base := mini(mini(height_at(world_seed, tx, tz), height_at(world_seed, tx + 1, tz)),
+		mini(height_at(world_seed, tx, tz + 1), height_at(world_seed, tx + 1, tz + 1))) + 1
+	for c in [Vector2i(tx, tz), Vector2i(tx + 1, tz), Vector2i(tx, tz + 1), Vector2i(tx + 1, tz + 1)]:
+		if is_wet(world_seed, c.x, c.y):
+			return {}
+	if _near_route(world_seed, tx, tz, 3):
+		return {}  # v5: not on a path
+	if version >= 5 and not Glades.at(world_seed, tx, tz, Glades.CLEAR_OF_TREES - Glades.RING + radius).is_empty():
+		return {}  # v5: an enchanted grove's ring stands alone
+	var height := 9 + int(_unit(_hash(world_seed ^ 0x7f4a7c15, gx, gz)) * 5.0)
+	return {"x": tx, "z": tz, "base": base, "height": height, "kind": "elder", "radius": radius, "giant": true}
+
+
+## True if `tree`'s crown or trunk can reach column x, z.
+static func tree_covers(tree: Dictionary, x: int, z: int) -> bool:
+	var reach := float(tree.get("radius", 2)) + 0.5
+	var off := 1.0 if tree.get("giant", false) else 0.5  # a giant's trunk is 2 x 2
+	var cx := float(tree.x) + off
+	var cz := float(tree.z) + off
+	return absf(x + 0.5 - cx) <= reach + 0.01 and absf(z + 0.5 - cz) <= reach + 0.01
+
+
+## The highest block of `tree` (a version 4 tree).
+static func tree_top(tree: Dictionary) -> int:
+	var top := int(tree.base) + int(tree.height) - 1
+	return top + (3 if tree.get("giant", false) else 1)
+
+
+## Block of a version 4 tree (`kind` set) at x, y, z: its trunk, its leaves or AIR.
+static func _tree_block_v4(t: Dictionary, x: int, y: int, z: int) -> int:
+	if t.kind == "bent":
+		return _bent_pine_block(t, x, y, z)
+	var blocks: Array = TREE_BLOCKS.get(t.kind, TREE_BLOCKS.oak)
+	var trunk: int = blocks[0]
+	var leaf: int = blocks[1]
+	var base := int(t.base)
+	var top := base + int(t.height) - 1
+	var giant: bool = t.get("giant", false)
+	var dx := x - int(t.x)
+	var dz := z - int(t.z)
+	var in_trunk := (dx == 0 and dz == 0) or (giant and dx >= 0 and dx <= 1 and dz >= 0 and dz <= 1)
+	if in_trunk and y >= base and y <= top:
+		return trunk
+	var r := int(t.get("radius", 2))
+	var layer := y - top
+	match String(t.kind):
+		"pine":
+			# A cone of needles in tiers, from two blocks above the base to one above the top.
+			if y < base + 2 or layer > 1:
+				return AIR
+			var down := 1 - layer  # 0 at the tip
+			var rr := mini(r, int((down + 1) / 2.0))
+			if down > 2 and down % 2 == 1:
+				rr = maxi(rr - 1, 1)
+			return leaf if dx * dx + dz * dz <= rr * rr + (1 if rr > 0 else 0) else AIR
+		"birch":
+			# A narrow crown near the top of a tall, slim trunk.
+			var rr := -1
+			match layer:
+				1:
+					rr = 0
+				0, -3:
+					rr = 1
+				-1, -2:
+					rr = 2
+			return leaf if rr >= 0 and dx * dx + dz * dz <= rr * rr else AIR
+	if giant:
+		# A broad, slightly lumpy dome over the 2 x 2 trunk.
+		var px := (x + 0.5) - (int(t.x) + 1.0)
+		var pz := (z + 0.5) - (int(t.z) + 1.0)
+		var py := float(layer)
+		if py < -2.5:
+			return AIR
+		var wobble := (_unit(_hash(int(t.x) * 31 + y, x, z)) - 0.5) * 0.3
+		return leaf if (px * px + pz * pz) / float(r * r) + (py * py) / 9.0 <= 1.0 + wobble else AIR
+	# Oaks and young elderwood: a rounded crown around the top of the trunk and a small cap.
+	if layer >= -r and layer <= 0 and dx * dx + dz * dz <= r * r + 1:
+		return leaf
+	if layer == 1 and dx * dx + dz * dz <= (r - 1) * (r - 1) + 1:
+		return leaf
 	return AIR
 
 
@@ -210,9 +843,215 @@ static func _make_noises(world_seed: int) -> Noises:
 	flowers.seed = s ^ 0x3456
 	flowers.frequency = 0.05
 	flowers.fractal_type = FastNoiseLite.FRACTAL_NONE
+	var biomes := FastNoiseLite.new()
+	biomes.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	biomes.seed = s ^ 0x4567
+	biomes.frequency = GROVE_FREQUENCY
+	biomes.fractal_type = FastNoiseLite.FRACTAL_FBM
+	biomes.fractal_octaves = 2
 	var out := Noises.new()
 	out.hills = hills
 	out.bumps = bumps
 	out.groves = groves
 	out.flowers = flowers
+	out.biomes = biomes
+	var lakes := FastNoiseLite.new()
+	lakes.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	lakes.seed = s ^ 0x5678
+	lakes.frequency = LAKE_FREQUENCY
+	lakes.fractal_type = FastNoiseLite.FRACTAL_NONE
+	out.lakes = lakes
+	var rivers := FastNoiseLite.new()
+	rivers.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	rivers.seed = s ^ 0x6789
+	rivers.frequency = RIVER_FREQUENCY
+	rivers.fractal_type = FastNoiseLite.FRACTAL_FBM
+	rivers.fractal_octaves = 2
+	out.rivers = rivers
+	var highlands := FastNoiseLite.new()
+	highlands.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	highlands.seed = s ^ 0x789a
+	highlands.frequency = HIGHLAND_FREQUENCY
+	highlands.fractal_type = FastNoiseLite.FRACTAL_FBM
+	highlands.fractal_octaves = 2
+	out.highlands = highlands
+	var ridges := FastNoiseLite.new()
+	ridges.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	ridges.seed = s ^ 0x89ab
+	ridges.frequency = 0.011
+	ridges.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	ridges.fractal_octaves = 3
+	out.ridges = ridges
+	var cliffs := FastNoiseLite.new()
+	cliffs.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	cliffs.seed = s ^ 0x9abc
+	cliffs.frequency = 0.008
+	cliffs.fractal_type = FastNoiseLite.FRACTAL_NONE
+	out.cliffs = cliffs
 	return out
+
+
+## Version 5: a wind-bent Highland pine ({x, z, base, height, lean_x, lean_z}) at x, y, z: a straight
+## trunk under a flat crown centred on it, the crown thinned on the side the wind comes from and its
+## small top tuft leaning downwind.
+static func _bent_pine_block(t: Dictionary, x: int, y: int, z: int) -> int:
+	var dx := x - int(t.x)
+	var dz := z - int(t.z)
+	var lx := int(t.lean_x)
+	var lz := int(t.lean_z)
+	var base := int(t.base)
+	var top := base + int(t.height) - 1
+	if dx == 0 and dz == 0 and y >= base and y <= top:
+		return PINE_LOG
+	var along := dx * lx + dz * lz  # downwind of the trunk when > 0
+	var d2 := dx * dx + dz * dz
+	match y - top:
+		0:
+			return PINE_NEEDLES if d2 <= 5 and not (along == -2) and d2 > 0 else AIR  # (the trunk is at the middle)
+		-1:
+			return PINE_NEEDLES if d2 <= 2 and d2 > 0 else AIR
+		1:
+			return PINE_NEEDLES if d2 == 0 or (d2 == 1 and along == 1) else AIR
+	return AIR
+
+
+# --- Version 5: waterfalls (S4-8) -----------------------------------------------------------------
+
+static var _falls_cache: Dictionary = {}  # Vector2i(version, seed) -> Array of waterfalls
+
+
+## Version 5: the waterfalls of the world (none before version 5): [{lip: Vector2i (the column at the
+## edge the water goes over), dir: Vector2i (the way it falls, out from the cliff), across: Vector2i,
+## top: int (the stream's banks and the cliff top), bottom: int (the ground around the pool)}].
+static func waterfalls(world_seed: int) -> Array:
+	if version < 5:
+		return []
+	var key := Vector2i(version, world_seed)
+	_cache_mutex.lock()
+	var cached: Variant = _falls_cache.get(key)
+	_cache_mutex.unlock()
+	if cached != null:
+		return cached
+	var c := first_highlands_center(world_seed)
+	var out_dir := -c  # towards spawn
+	var dir := Vector2i(signi(roundi(out_dir.x)), 0) if absf(out_dir.x) >= absf(out_dir.y) else Vector2i(0, signi(roundi(out_dir.y)))
+	var lip := Vector2i(roundi(c.x), roundi(c.y)) + dir * FALL_DISTANCE
+	var top := _ground_before_falls(world_seed, lip.x, lip.y)
+	var made: Array = [{"lip": lip, "dir": dir, "across": Vector2i(-dir.y, dir.x), "top": top, "bottom": top - FALL_DROP}]
+	_cache_mutex.lock()
+	_falls_cache[key] = made
+	_cache_mutex.unlock()
+	return made
+
+
+## Where x, z is relative to waterfall `f`: Vector2i(u: out from the edge, v: across), u 0 the cliff
+## top's last column.
+static func falls_local(f: Dictionary, x: int, z: int) -> Vector2i:
+	var p := Vector2i(x, z) - (f.lip as Vector2i)
+	return Vector2i(p.x * f.dir.x + p.y * f.dir.y, p.x * f.across.x + p.y * f.across.y)
+
+
+## The waterfall whose ground x, z is part of, or {}.
+static func falls_at(world_seed: int, x: int, z: int) -> Dictionary:
+	for f: Dictionary in waterfalls(world_seed):
+		var l := falls_local(f, x, z)
+		if l.x >= -FALL_STREAM and ((l.x <= FALL_BASIN + 7 and absi(l.y) <= FALL_SIDES) or (l.x <= FALL_GULLY and absi(l.y) <= 4)):
+			return f
+	return {}
+
+
+## Version 5: ground `h` at x, z with any waterfall cut in: the stream's channel and banks, a sheer
+## cliff, the pool, the open basin around it and a ravine leading out (the way in on foot).
+static func _falls_carve(world_seed: int, x: int, z: int, h: int) -> int:
+	var f := falls_at(world_seed, x, z)
+	if f.is_empty():
+		return h
+	var l := falls_local(f, x, z)
+	var top: int = f.top
+	var bottom: int = f.bottom
+	var v := absi(l.y)
+	if l.x <= 0:
+		if v <= FALL_HALF_WIDTH:
+			return top - 1  # the stream's bed
+		if v <= FALL_HALF_WIDTH + 2:
+			return top  # its banks
+		if l.x >= -NOOK_DEPTH:
+			return maxi(h, top)  # the cliff, solid around the nook
+		return h
+	if v <= FALL_HALF_WIDTH + 1 and l.x <= FALL_POOL:
+		return bottom - 2  # the pool's bed
+	if l.x <= FALL_BASIN:
+		return mini(h, bottom)
+	var gully := bottom - (l.x - FALL_BASIN) / 3  # one block down every three
+	if v <= 2:
+		return mini(h, gully)
+	if v <= 4:
+		return mini(h, gully + (v - 2) * 2)  # its sloping sides
+	return mini(h, roundi(lerpf(bottom, h, smoothstep(FALL_BASIN, FALL_BASIN + 7, l.x))))
+
+
+## Version 5: the water in column x, z from a waterfall: {water: Vector2i(first, last) y of still water,
+## fall: Vector2i(first, last) y of falling water (first > last for none)}, or {} if none.
+static func falls_water(world_seed: int, x: int, z: int) -> Dictionary:
+	var f := falls_at(world_seed, x, z)
+	if f.is_empty():
+		return {}
+	var l := falls_local(f, x, z)
+	var top: int = f.top
+	var bottom: int = f.bottom
+	var v := absi(l.y)
+	if l.x <= 0 and v <= FALL_HALF_WIDTH:
+		return {"water": Vector2i(top, top), "fall": Vector2i(1, 0)}
+	if l.x >= 1 and l.x <= FALL_POOL and v <= FALL_HALF_WIDTH + 1:
+		var falling := Vector2i(bottom + 1, top) if l.x == 1 and v <= FALL_HALF_WIDTH else Vector2i(1, 0)
+		return {"water": Vector2i(bottom - 1, bottom), "fall": falling}
+	return {}
+
+
+## Version 5: the nook behind waterfall `f`: the world position of the falls_nook structure's origin
+## (its floor's lowest corner). It is NOOK_DEPTH deep into the cliff, as wide as the falling water,
+## its floor level with the pool's surface.
+static func nook_origin(f: Dictionary) -> Vector3i:
+	var lip: Vector2i = f.lip
+	var a: Vector2i = lip + (f.dir as Vector2i) * (1 - NOOK_DEPTH) + (f.across as Vector2i) * -FALL_HALF_WIDTH
+	var b: Vector2i = lip + (f.across as Vector2i) * FALL_HALF_WIDTH
+	return Vector3i(mini(a.x, b.x), int(f.bottom) + 1, mini(a.y, b.y))
+
+
+# --- Version 5: paths and the old road (S4-9, PathPlanner) ------------------------------------------
+
+## The ground block of route column x, z (`route` from PathPlanner.at): packed dirt for paths, worn
+## stone for the old road, their edges partly stone edging and partly `natural` (worn, ragged).
+static func _route_ground(world_seed: int, x: int, z: int, route: Dictionary, natural: int) -> int:
+	var r := _unit(_hash(world_seed ^ 0x7f4a7c15, x, z))
+	if route.kind == "road":
+		if not route.edge:
+			return PATH if r < 0.1 else ROAD  # a few worn patches
+		return STONE if r < 0.5 else PATH
+	if not route.edge:
+		return PATH
+	if r < 0.3:
+		return STONE
+	return PATH if r < 0.65 else natural
+
+
+## Adds a bridge to column `col` if `route` crosses water there: {deck: y, rail: fence id or AIR}.
+static func _add_bridge(col: Dictionary, route: Dictionary) -> void:
+	if route.is_empty() or not route.get("bridge", false):
+		return
+	col["deck"] = int(route.deck)
+	col["rail"] = int(route.get("rail", AIR))
+	col["flower"] = false
+	col["plant"] = AIR
+	col["top"] = maxi(int(col.top), int(route.deck) + 1)
+
+
+## True if a path or the old road runs within `r` blocks of column x, z (no trees there).
+static func _near_route(world_seed: int, x: int, z: int, r: int) -> bool:
+	if version < 5:
+		return false
+	for dz in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			if not PathPlanner.at(world_seed, x + dx, z + dz).is_empty():
+				return true
+	return false

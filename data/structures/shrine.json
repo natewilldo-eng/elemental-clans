@@ -1,0 +1,18 @@
+{
+  "format_version": 1,
+  "id": "shrine",
+  "name": "structure.shrine",
+  "comment": "S4-11: the overlook shrine, a ring of old stone pillars on a high Highland ledge with the best view in the world, a bench and a lantern on a post. layers[y][z][x], y = 0 is the floor (one block above the flattened ground). \".\" is air. Changing anything here changes generated worlds.",
+  "size": [9, 5, 9],
+  "palette": {"B": "stone_bricks", "W": "worn_stone", "S": "stone", "h": "stone_slab", "H": "plank_slab", "f": "fence", "N": "lantern"},
+  "markers": [
+    {"type": "note", "id": "note", "pos": [5, 1, 4], "title": "note.shrine.title", "text": "note.shrine.text"}
+  ],
+  "layers": [
+    ["..BBBBB..", ".BWWWWWB.", "BWWWWWWWB", "BWWWWWWWB", "BWWWWWWWB", "BWWWWWWWB", "BWWWWWWWB", ".BWWWWWB.", "..BBBBB.."],
+    ["....S....", ".S.....S.", ".........", ".........", "S...f...S", ".........", "...HHH...", ".S.....S.", "....S...."],
+    ["....S....", ".S.....S.", ".........", ".........", "S...N....", ".........", ".........", ".S.....S.", "....S...."],
+    [".........", ".S.....S.", ".........", ".........", "S........", ".........", ".........", ".......S.", "....S...."],
+    [".........", ".h.....h.", ".........", ".........", "h........", ".........", ".........", ".......h.", "....h...."]
+  ]
+}

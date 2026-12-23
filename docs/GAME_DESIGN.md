@@ -201,13 +201,16 @@ These objects are optional discoveries rather than required progression. Finding
 
 ### Subtle Christian Themes
 - Symbols of light, restoration, gardens, and careful stewardship.
-- Optional readable texts that are poetic and hopeful (inspired by Scripture without being direct quotes in the core world).
+- Optional readable texts that are poetic and hopeful (inspired by Scripture without being direct quotes in the core world). Memory stones are the one place real verses appear (see Bible Memorization).
 - NPCs who model patience, honesty, and care.
 
 ### Bible Memorization
 - “Memory Stones” or inscribed walls found in ruins.
-- Players can choose to practice short verses. Success can unlock a small cosmetic or a gentle world response (a plant blooms, a light brightens).
-- Completely optional.
+- Stones hold **real Bible verses** from a public-domain translation, quoted exactly, with the reference shown.
+- Verses come in **levels**, from a short line to a longer passage, and harder stones blank out more words.
+- The **same verse appears at several stones** around the world, so players meet it again and practice it.
+- Finishing a stone earns a **charm or other special keepsake item**, as well as the gentle world response (a plant blooms, a light brightens).
+- Completely optional: stones can be ignored, failed without penalty, or hidden in the settings.
 
 ### Life Lessons & Math
 - Life lessons emerge through optional dialogue and quest outcomes (honesty, perseverance, kindness to animals, care for the land).

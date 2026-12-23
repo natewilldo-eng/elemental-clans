@@ -1,14 +1,16 @@
 class_name SaplingGrower
 extends Node
 ## HOST ONLY. Saplings grow into trees: after a while each planted sapling is replaced by a trunk and
-## a crown of leaves (the same shape as generated trees, TerrainGenerator.tree_block). Growth is a
+## a crown of leaves (the same shapes as generated trees, TerrainGenerator.tree_block). Each kind of
+## sapling (BlockLibrary.SAPLING_KINDS) grows its own kind of tree, at a height picked from its spot. Growth is a
 ## world edit (BuildingController.world_edit), so it is recorded, saved and sent to every player
 ## like a player's edit.
 ##
 ## Leaves only fill empty cells: a tree never overwrites anything a player built. If the trunk's
 ## space is blocked, the sapling waits and tries again later.
 ##
-## Growth timers are not saved: after loading a world, every sapling starts its wait again.
+## Growth timers are saved with the world (to_save / load_timers), so a half-grown sapling keeps its
+## progress after Continue. A sapling the save does not list starts its wait again.
 
 ## Seconds of play before a sapling grows, plus up to GROW_JITTER more so a row of saplings planted
 ## together does not grow in the same instant.
@@ -32,7 +34,7 @@ func setup(p_building: BuildingController) -> void:
 	for key in building.edit_log.chunk_keys():
 		var edits: Dictionary = building.edit_log.chunk_edits(key)
 		for pos: Vector3i in edits:
-			if int(edits[pos]) == BlockLibrary.SAPLING:
+			if BlockLibrary.SAPLING_KINDS.has(int(edits[pos])):
 				_watch(pos)
 	building.edit_applied.connect(_on_edit)
 
@@ -61,22 +63,24 @@ func advance(seconds: float) -> int:
 ## Grows the sapling at `pos` now, if it is still there and its trunk has room. Returns true if a tree
 ## grew. (Also used by the /grow debug command.)
 func grow(pos: Vector3i) -> bool:
-	if building.block_at(pos) != BlockLibrary.SAPLING:
+	var sapling := building.block_at(pos)
+	if not BlockLibrary.SAPLING_KINDS.has(sapling):
 		waiting.erase(pos)
 		return false
-	var tree := tree_for(pos)
+	var tree := tree_for(pos, sapling)
 	var cells := tree_cells(tree)
+	var trunk := trunk_of(tree)
 	# The trunk above the sapling must be clear; leaves just skip cells that are taken.
 	for cell: Vector3i in cells:
-		if cells[cell] == TerrainGenerator.LOG and cell != pos and building.block_at(cell) != TerrainGenerator.AIR:
+		if cells[cell] == trunk and cell != pos and building.block_at(cell) != TerrainGenerator.AIR:
 			return false
 	waiting.erase(pos)
-	building.world_edit(pos, TerrainGenerator.LOG)  # the sapling becomes the bottom of the trunk
+	building.world_edit(pos, trunk)  # the sapling becomes the bottom of the trunk
 	for cell: Vector3i in cells:
 		if cell == pos:
 			continue
 		var current := building.block_at(cell)
-		if current == TerrainGenerator.AIR or (current == TerrainGenerator.FLOWER and cells[cell] == TerrainGenerator.LOG):
+		if current == TerrainGenerator.AIR or (current in BlockLibrary.PLANTS and cells[cell] == trunk):
 			building.world_edit(cell, int(cells[cell]))  # out-of-bounds cells are simply refused
 	grew.emit(pos)
 	return true
@@ -91,21 +95,32 @@ func grow_all() -> int:
 	return count
 
 
-## The tree a sapling at `pos` becomes: {x, z, base, height} as TerrainGenerator.tree_block() takes.
-## The height (4-6) is the same every time for the same spot.
-static func tree_for(pos: Vector3i) -> Dictionary:
+## The tree a `sapling` (block id) at `pos` becomes, as TerrainGenerator.tree_block() takes it. The
+## height is the same every time for the same spot: oak 4-6, birch 5-7, pine 6-9, elderwood 5-7.
+static func tree_for(pos: Vector3i, sapling: int = BlockLibrary.SAPLING) -> Dictionary:
+	var kind: String = BlockLibrary.SAPLING_KINDS.get(sapling, "oak")
+	if kind != "oak":
+		var size := TerrainGenerator.roll(pos.y, pos.x, pos.z)
+		var spans := {"birch": [5, 3, 2], "pine": [6, 4, 3], "elder": [5, 3, 2]}  # min height, range, radius
+		var s: Array = spans[kind]
+		return {"x": pos.x, "z": pos.z, "base": pos.y, "height": int(s[0]) + mini(int(s[1]) - 1, int(size * int(s[1]))),
+			"kind": kind, "radius": int(s[2])}
 	var span := TerrainGenerator.TREE_MAX_HEIGHT - TerrainGenerator.TREE_MIN_HEIGHT + 1
 	var height := TerrainGenerator.TREE_MIN_HEIGHT + mini(span - 1, int(TerrainGenerator.roll(pos.y, pos.x, pos.z) * span))
 	return {"x": pos.x, "z": pos.z, "base": pos.y, "height": height}
 
 
-## Every LOG and LEAVES cell of `tree`: position -> block id.
+## Every trunk and leaf cell of `tree`: position -> block id.
 static func tree_cells(tree: Dictionary) -> Dictionary:
 	var out := {}
 	var top: int = int(tree.base) + int(tree.height) + 1
+	var r := 2
+	if tree.has("kind"):
+		top = TerrainGenerator.tree_top(tree)
+		r = int(tree.get("radius", 2)) + 1
 	for y in range(int(tree.base), top + 1):
-		for dz in range(-2, 3):
-			for dx in range(-2, 3):
+		for dz in range(-r, r + 1):
+			for dx in range(-r, r + 1):
 				var x: int = int(tree.x) + dx
 				var z: int = int(tree.z) + dz
 				var id := TerrainGenerator.tree_block(tree, x, y, z)
@@ -114,9 +129,26 @@ static func tree_cells(tree: Dictionary) -> Dictionary:
 	return out
 
 
+## How long each watched sapling still has: [[x, y, z, seconds_left], ...] (WorldSaver `saplings`).
+func to_save() -> Array:
+	var out: Array = []
+	for pos: Vector3i in waiting:
+		out.append([pos.x, pos.y, pos.z, snappedf(float(waiting[pos]), 0.1)])
+	return out
+
+
+## Restores saved timers (WorldSaver.saplings_from) for saplings already being watched. Call after
+## setup(). Entries for spots with no sapling are ignored; times are kept within the normal wait.
+func load_timers(timers: Array) -> void:
+	for e: Array in timers:
+		var pos := Vector3i(int(e[0]), int(e[1]), int(e[2]))
+		if waiting.has(pos):
+			waiting[pos] = clampf(float(e[3]), 0.0, GROW_SECONDS + GROW_JITTER)
+
+
 func _on_edit(delta: Dictionary) -> void:
 	var pos := Vector3i(int(delta.x), int(delta.y), int(delta.z))
-	if int(delta.id) == BlockLibrary.SAPLING:
+	if BlockLibrary.SAPLING_KINDS.has(int(delta.id)):
 		_watch(pos)
 	else:
 		waiting.erase(pos)
@@ -124,3 +156,8 @@ func _on_edit(delta: Dictionary) -> void:
 
 func _watch(pos: Vector3i) -> void:
 	waiting[pos] = GROW_SECONDS + TerrainGenerator.roll(pos.x, pos.y, pos.z) * GROW_JITTER
+
+
+## The trunk block of `tree` (LOG for an oak).
+static func trunk_of(tree: Dictionary) -> int:
+	return TerrainGenerator.TREE_BLOCKS.get(tree.get("kind", "oak"), TerrainGenerator.TREE_BLOCKS.oak)[0]

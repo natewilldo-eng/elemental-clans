@@ -2,12 +2,14 @@ class_name Hotbar
 extends CanvasLayer
 ## Crosshair plus the hotbar at the bottom of the screen: the inventory's first
 ## Inventory.HOTBAR_SIZE slots, with their number keys, and the selected slot highlighted.
-## Display only (rearrange slots in the InventoryScreen).
+## The selected item's name shows just above the row. Display only (rearrange slots in the
+## InventoryScreen).
 
 var _interactor: BlockInteractor
 var _inventory: Inventory
 var _registry: ItemRegistry
 var _slots: Array[SlotView] = []
+var _name: Label
 
 
 ## Call once before adding to the tree.
@@ -34,6 +36,16 @@ func _ready() -> void:
 	row.position.y -= 16
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
+	_name = Label.new()
+	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_name.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_name.add_theme_constant_override("outline_size", 4)
+	_name.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_name.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_name.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_name.position.y -= 16 + SlotView.SIZE.y + 6
+	_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_name)
 	for i in Inventory.HOTBAR_SIZE:
 		var s := SlotView.new(i, false)
 		row.add_child(s)
@@ -49,3 +61,9 @@ func refresh() -> void:
 	for i in _slots.size():
 		_slots[i].show_slot(_inventory.slot(i), _registry, str(i + 1))
 		_slots[i].set_mark("selected" if i == _interactor.selected else "")
+	_name.text = selected_name(_inventory.slot(_interactor.selected), _registry)
+
+
+## The name shown above the hotbar for the selected slot ("" when it is empty).
+static func selected_name(slot: Dictionary, registry: ItemRegistry) -> String:
+	return registry.display_name(str(slot.item)) if not slot.is_empty() else ""

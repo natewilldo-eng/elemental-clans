@@ -5,6 +5,10 @@ extends Node3D
 ##                      a few blocks; holding Space while falling glides (PlayerController).
 ##   Light (Dawn Lens): right click shines a light that makes nearby carvings glow for everyone
 ##                      (StructureSync.reveal_near). Carvings can still be read up close without it.
+##   Updraft (Updraft Charm, a memory stone keepsake, S3-10): right click calls an updraft for
+##                      UPDRAFT_SECONDS: holding the Breeze Fan and Space then lifts you, so you can
+##                      fly. When it ends you drift gently down. The HOST times it and the charm
+##                      rests UPDRAFT_REST_SECONDS before it can be used again.
 ## Tools are items with "tool" in data/items.json, crafted at the workbench. The HOST checks every
 ## use: the player has the tool, is in the game, and is not using it faster than its cooldown.
 ##
@@ -12,14 +16,20 @@ extends Node3D
 ##   H -> C     air_push(impulse, player)     to the player the gust caught: their own peer moves them
 ##   H -> all   air_gust(origin, forward)     the gust, drawn on every peer
 ##   H -> all   light_shone(origin)           a flash of light; every peer reveals carvings near it
+##   H -> all   updraft(peer, seconds)      that player's updraft began (seconds left) or ended (0)
 ##
 ## Pushes and light change no saved state. Gliding is movement, so each player's own peer does it
 ## (like walking) and its synced `gliding` flag shows the glide to everyone.
 
 ## On the pushed player's peer: someone's gust moved them.
 signal pushed(player: String)
-## On the asking peer: the host refused a use (error is one of the codes below).
-signal use_refused(error: String)
+## On the asking peer: the host refused a use (error is one of the codes below; `seconds`: how long
+## until an updraft charm has rested, for "resting").
+signal use_refused(error: String, seconds: float)
+## On every peer: player `peer`'s updraft began with `seconds` left, or ended (0).
+signal updraft_changed(peer: int, seconds: float)
+## HOST (S4-15): the Dawn Lens shone from `eye` (gloomwisps near it fade).
+signal light_used(eye: Vector3)
 
 const PUSH_RANGE := 6.0
 ## How far off the look direction a target may be (cosine of the angle).
@@ -27,10 +37,12 @@ const PUSH_CONE := 0.85
 ## The gust's speed (m/s): it fades as the target slides, carrying it about three blocks.
 const PUSH_SPEED := 9.0
 const PUSH_LIFT := 3.5
-## How fast a push fades (m/s per second); PlayerController and PetCat use it too.
+## How fast a push fades (m/s per second); PlayerController and PetBody use it too.
 const PUSH_DECAY := 12.0
 const LIGHT_RANGE := 8.0
-const COOLDOWN_MSEC := {"air": 700, "light": 2000}
+const COOLDOWN_MSEC := {"air": 700, "light": 2000, "updraft": 1000}
+const UPDRAFT_SECONDS := 180.0
+const UPDRAFT_REST_SECONDS := 300.0
 const EYE := Vector3(0, 1.6, 0)
 
 var building: BuildingController
@@ -45,6 +57,7 @@ var local_player: Callable
 var transport: Callable
 
 var _last_use: Dictionary = {}  # "peer:kind" -> msec
+var _flights: Dictionary = {}  # HOST: peer -> {ends: msec (0 = not flying), rest_until: msec}
 
 
 ## Call once the world has started. `host_mode`: 1 host, 0 client, -1 decide from the peer.
@@ -68,14 +81,15 @@ func request_use(item: String, forward: Vector3) -> void:
 	if is_host:
 		var r := handle_use(BuildingController.LOCAL_PLAYER_ID, item, forward)
 		if not r.ok:
-			use_refused.emit(str(r.error))
+			use_refused.emit(str(r.error), float(r.get("wait", 0.0)))
 	else:
 		_send(1, &"req_use_tool", [item, forward])
 
 
 ## HOST. `sender` uses `item` looking along `forward`. Returns {ok, error, kind, target}: target is
 ## the peer id pushed, "cat", or "" (a gust that caught nothing, or light). Errors: malformed |
-## not_a_tool | no_tool | no_player | too_fast.
+## not_a_tool | no_tool | no_player | too_fast | flying (an updraft is already on) | resting (the
+## charm rests: `wait` says how many seconds more).
 func handle_use(sender: int, item: Variant, forward: Variant, now_msec: int = -1) -> Dictionary:
 	var out := {"ok": false, "error": "", "kind": "", "target": ""}
 	if building == null or not item is String or not forward is Vector3 or not (forward as Vector3).is_finite() \
@@ -114,19 +128,56 @@ func handle_use(sender: int, item: Variant, forward: Variant, now_msec: int = -1
 				_push_local(impulse, who)
 			else:
 				_send(id, &"air_push", [impulse, who])
-		elif out.target == "cat":
-			pet.cat.nudge(impulse)
+		elif out.target is String and (out.target as String).begins_with("pet:"):
+			var p: PetSync.Pet = pet.pet((out.target as String).substr(4))
+			if p != null:
+				p.body.nudge(impulse)
 		air_gust(eye, dir)
 		for id in _clients():
 			_send(id, &"air_gust", [eye, dir])
+	elif kind == "updraft":
+		var flight: Dictionary = _flights.get(sender, {"ends": 0, "rest_until": 0})
+		if int(flight.ends) > 0:
+			return {"ok": false, "error": "flying", "kind": kind, "target": ""}
+		if now < int(flight.rest_until):
+			return {"ok": false, "error": "resting", "kind": kind, "target": "",
+				"wait": ceilf((int(flight.rest_until) - now) / 1000.0)}
+		_flights[sender] = {"ends": now + int(UPDRAFT_SECONDS * 1000.0), "rest_until": 0}
+		_tell_updraft(sender, UPDRAFT_SECONDS)
 	else:
+		light_used.emit(eye)
 		light_shone(eye)
 		for id in _clients():
 			_send(id, &"light_shone", [eye])
 	return out
 
 
-## HOST. Who a gust from `eye` along `dir` catches: the nearest player (peer id) or the cat ("cat")
+## HOST. Ends updrafts whose time is up (the charm then rests) and forgets players who left. Called
+## every frame; `now_msec` for tests.
+func tick(now_msec: int = -1) -> void:
+	var now := Time.get_ticks_msec() if now_msec < 0 else now_msec
+	for peer: int in _flights.keys():
+		var f: Dictionary = _flights[peer]
+		if player_for.is_valid() and player_for.call(peer) == null:
+			_flights.erase(peer)
+		elif int(f.ends) > 0 and now >= int(f.ends):
+			_flights[peer] = {"ends": 0, "rest_until": now + int(UPDRAFT_REST_SECONDS * 1000.0)}
+			_tell_updraft(peer, 0.0)
+
+
+## HOST. True while player `peer` has an updraft.
+func is_flying(peer: int) -> bool:
+	return int(_flights.get(peer, {}).get("ends", 0)) > 0
+
+
+## HOST. Tells every peer (this one too) that `peer`'s updraft began (`seconds` left) or ended (0).
+func _tell_updraft(peer: int, seconds: float) -> void:
+	updraft(peer, seconds)
+	for id in _clients():
+		_send(id, &"updraft", [peer, seconds])
+
+
+## HOST. Who a gust from `eye` along `dir` catches: the nearest player (peer id) or pet ("pet:" + its ID)
 ## within PUSH_RANGE and PUSH_CONE, or "" if nobody.
 func _push_target(sender: int, eye: Vector3, dir: Vector3) -> Variant:
 	var best: Variant = ""
@@ -138,8 +189,10 @@ func _push_target(sender: int, eye: Vector3, dir: Vector3) -> Variant:
 			var b: Node3D = player_for.call(id)
 			if id != sender and b != null:
 				candidates[id] = b.global_position + Vector3(0, 0.9, 0)
-	if pet != null and pet.cat != null and pet.cat.visible:
-		candidates["cat"] = pet.cat.global_position + Vector3(0, 0.3, 0)
+	if pet != null:
+		for p: PetSync.Pet in pet.pets.values():
+			if p.body.visible:
+				candidates["pet:" + p.id] = p.body.global_position + Vector3(0, 0.3, 0)
 	for who: Variant in candidates:
 		var to: Vector3 = candidates[who] - eye
 		var d := to.length()
@@ -162,13 +215,25 @@ func req_use_tool(item: Variant, forward: Variant) -> void:
 		return
 	var r := handle_use(sender, item, forward)
 	if not r.ok:
-		_send(sender, &"use_failed", [str(r.error)])
+		_send(sender, &"use_failed", [str(r.error), float(r.get("wait", 0.0))])
 
 
 ## H -> C: the asking player's use was refused.
 @rpc("authority", "call_remote", "reliable")
-func use_failed(error: String) -> void:
-	use_refused.emit(error)
+func use_failed(error: String, seconds: float) -> void:
+	use_refused.emit(error, seconds)
+
+
+## H -> all (and the host itself): player `peer`'s updraft began (`seconds` left) or ended (0).
+@rpc("authority", "call_remote", "reliable")
+func updraft(peer: int, seconds: float) -> void:
+	if is_finite(seconds) and seconds >= 0.0 and seconds <= UPDRAFT_SECONDS + 1.0:
+		updraft_changed.emit(peer, seconds)
+
+
+func _process(_delta: float) -> void:
+	if is_host and not _flights.is_empty():
+		tick()
 
 
 ## H -> the pushed player's peer.

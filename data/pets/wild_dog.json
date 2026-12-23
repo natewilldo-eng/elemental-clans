@@ -1,0 +1,31 @@
+{
+  "format_version": 1,
+  "_comment": "The wild dog: a friendly, scruffy dog that roams the open meadow in small packs. Curious but wary; won over by games of fetch (E with a stick). Once tamed it trots on ahead and checks back. See cat.json for the fields.",
+  "id": "wild_dog",
+  "name_key": "pet.species.wild_dog",
+  "default_name_key": "pet.default_name.wild_dog",
+  "home_biome": "meadow",
+  "size": 1.0,
+  "speeds": {"walk": 5.5, "run": 10.0},
+  "jump_velocity": 8.0,
+  "look": {
+    "build": "sturdy",
+    "fur": "#a88a62",
+    "chest": "#e3d4b6",
+    "eyes": "#2a1f17",
+    "nose": "#2a2522",
+    "ears": "floppy",
+    "tail": "bushy",
+    "coats": [
+      {"fur": "#8f8b84", "chest": "#d6d2ca"},
+      {"fur": "#3b342d", "chest": "#b98b56"},
+      {"fur": "#ddd6c7", "chest": "#f6f1e7"},
+      {"fur": "#9a5a35", "chest": "#e4c49b"}
+    ]
+  },
+  "gait": "trot",
+  "follow_style": "ahead",
+  "temperament": "playful",
+  "taming": {"method": "fetch", "needs": 3, "treats": []},
+  "wild": {"weight": 0.25, "pack": 3}
+}

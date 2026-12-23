@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "1_john_4_19",
+  "reference": "1 John 4:19",
+  "translation": "WEBBE",
+  "level": 1,
+  "text": "We love him, because he first loved us.",
+  "blanks": ["love", "first"],
+  "extra_words": ["know", "always", "found"]
+}

@@ -83,3 +83,18 @@ func test_only_glass_material_is_see_through() -> void:
 func test_library_still_has_one_model_per_block_id() -> void:
 	var lib := BlockLibrary.build()
 	assert_eq(lib.models.size(), BlockLibrary.block_ids().size())
+
+
+func test_grove_blocks_and_saplings() -> void:
+	var reg := ItemRegistry.load_file()
+	for id: int in range(15, 27):
+		assert_true(id in BlockLibrary.block_ids(), "block %d has a model" % id)
+		assert_true(reg.item_for_block(id) != "", "block %d has an item" % id)
+	for sapling: int in BlockLibrary.SAPLING_KINDS:
+		assert_true(sapling in BlockLibrary.PLANTS, "saplings are plants")
+	assert_true(TerrainGenerator.MOSS in BlockLibrary.SOIL, "plants can go on moss")
+	for id: int in BlockLibrary.GLOWING:
+		assert_true(id in BlockLibrary.PLANTS)
+	var glow := BlockLibrary.material(BlockLibrary.Kind.GLOW)
+	assert_true(glow.shader.code.contains("#define GLOW"), "glowcaps use the glowing material")
+	assert_true(glow.shader.code.contains("#define CUTOUT"))

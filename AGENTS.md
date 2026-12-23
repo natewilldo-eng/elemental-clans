@@ -36,6 +36,12 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | Path | Purpose |
 |------|---------|
 | scripts/systems/pets/pet_state_machine.gd | Host-side pet logic: states, recovery, serialization |
+| scripts/systems/pets/pet_species.gd | Pet species from data/pets/*.json (look, size, speeds, biome, taming) |
+| scripts/world/pet_body.gd | A pet you see, built from its species; host physics, client smoothing |
+| scripts/systems/pets/wild_spawner.gd | Where wild creatures live, from the seed, by biome (pure functions) |
+| scripts/systems/pets/pet_trust.gd | Taming progress per creature and player (patience, return, fetch); saved |
+| scripts/systems/pets/pet_names.gd | Pet name rules and the family-friendly word filter (data/name_filter.json) |
+| scripts/ui/pets_panel.gd | P: your pets; follow, stay, go home, rename, give |
 | scripts/systems/npcs/dialogue_service.gd | The only entry point for NPC lines (retry + fallback + limits) |
 | scripts/systems/npcs/npc_dialogue_provider.gd | Provider interface |
 | scripts/systems/npcs/gemini_provider.gd | Gemini REST provider (transport is injectable) |
@@ -48,8 +54,42 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | docs/EDIT_PROTOCOL.md | Network messages and the join sequence |
 | docs/TICKETS_SPIKE1.md | Ready-to-paste tickets T1-T8 |
 | scripts/systems/building/terrain_generator.gd | Deterministic seed terrain (pure functions). Golden-value tested: changing it changes every world |
+| scripts/world/wind_sound.gd | Wind high up (S4-7), made in code, louder the higher the local player stands |
+| scripts/world/waterfall_effects.gd | Mist and rushing sound at each waterfall (S4-8); where waterfalls go is TerrainGenerator.waterfalls |
+| scripts/systems/building/path_planner.gd | Worn paths, bridges and the old road (S4-9), from the seed; TerrainGenerator.height_at uses them |
+| scripts/systems/building/glades.gd | Enchanted groves (S4-10), from the seed: silver ring, flower clearing, stone; the taming bonus |
+| scripts/systems/structures/{structure,structure_placer}.gd | Hand-built structures from data/structures (overlay, turning) and where each stands: tower, nook, landmarks (S4-11) |
+| scripts/world/glade_effects.gd | Each glade's dusk glow and night fireflies |
+| scripts/systems/lights/{block_light_data,light_chooser}.gd | S4-12: which blocks give light (data/lights.json), dusk and dawn fade, choosing the nearest for the few real lights |
+| scripts/world/block_lights.gd | The pool of real lights at night; light blocks from the generator (glowcaps, landmarks) and from edits |
+| scripts/systems/graphics/graphics_quality.gd | S4-13: Low / Medium / High (saved per player): shadows, SSAO, view distance, clouds, water waves, lantern lights |
+| scripts/world/sky.gdshader | S4-13: the sky (gradient, sun glow, stars, drifting clouds); DayNight sets it from data/day_night.json |
+| scripts/systems/compass/{landmarks,compass_math}.gd | S4-14: the places the compass can show (from the seed) and where things sit on the bar |
+| scripts/networking/compass_sync.gd | S4-14: host finds landmarks per player ID (saved as `discoveries`), the roster for player dots |
+| scripts/ui/compass_bar.gd | S4-14: the compass bar: directions, found places, other players as dots, "Discovered" |
+| scripts/systems/health/hearts.gd | S4-15: hearts rules: which falls cost what, refilling, the daze |
+| scripts/networking/health_sync.gd | S4-15: host keeps every player's hearts, the daze and waking at their bed (saved as `health`, with Peaceful) |
+| scripts/ui/hearts_bar.gd | S4-15: hearts over the hotbar, the hit flash (comfort: soft vignette), the daze fade |
+| scripts/systems/dangers/dark_mist.gd | S4-15: where and when the dark mist gathers (seed, hour, light blocks), how it slows you; never sent |
+| scripts/networking/mist_watch.gd | S4-15: host wears hearts down for players standing in the mist (not in Peaceful) |
+| scripts/world/mist_banks.gd | S4-15: the mist banks you see, the closer fog inside it, slowing the local player |
+| scripts/systems/dangers/shadow_rules.gd, data/shadows.json | S4-15: gloomwisps: the numbers, where one may appear, what a swing reaches, the nudge |
+| scripts/networking/shadow_sync.gd | S4-15: host spawns gloomwisps near players in the dark, drifts them, nudges and hurts, drives them off; never pets |
+| scripts/world/shadow_view.gd | S4-15: gloomwisps as you see them (dark puffs, violet haze, pale eyes) and the swing at one |
+| scripts/systems/building/water_flow.gd | Flowing water (host): water runs into places opened next to it, as world edits of FLOWING_WATER; still water stays still |
 | scripts/systems/inventory/{item_registry,inventory,crafter}.gd | Items, host-authoritative inventory, atomic data-driven crafting |
 | scripts/util/json_util.gd | Shared JSON helpers (lenient ints, silent parse) |
+| scripts/util/step_up.gd | Walking up onto low things (beds now, slabs and stairs later) for players and pets |
+| scripts/systems/building/block_library.gd | Every block's look and shape; runs of ids for blocks that face a way (stairs, ladders, doors, fences, gates) |
+| scripts/systems/building/digging.gd | How long breaking takes (data/digging.json) and how pickaxes, axes and shovels speed it up |
 | data/items.json, data/recipes.json | Item and recipe definitions (block_id links an item to a WorldEditLog block id) |
 | data/npcs/*.json | NPC personas, knowledge, and 24 fallback lines each |
+| data/verses/*.json | Memory stone verses (WEBBE, public domain): reference, exact text, level, blanks |
+| scripts/systems/memory/{memory_challenge,stone_placer}.gd | A verse and its blanks; where stones stand in the open (pure functions of the seed) |
+| scripts/networking/memory_sync.gd | Memory stones: host checks answers, blooms, first-time charms (saved by player ID) |
+| scripts/networking/sleep_sync.gd | Beds and sleeping: host checks night, beds and who is in bed; skips to morning when all are |
+| scripts/ui/frame_counter.gd | F3 frame counter and /fps; how to measure is in docs/PERFORMANCE.md |
+| scripts/systems/break/break_time.gd | Break time set by a parent: PIN (hashed), play timer, break, task approval; user://parent.cfg only |
+| scripts/ui/{break_screen,parent_panel}.gd | The break screen in the world; parent settings in the main menu |
+| scripts/networking/reward_sync.gd | Chore reward: the host gives a Sunrise Lantern (capped per day) |
 | tests/ | Headless tests; runner is tests/run_tests.gd |

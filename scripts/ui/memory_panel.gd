@@ -106,7 +106,7 @@ func set_open(open: bool) -> void:
 func open_stone(key: String) -> void:
 	_key = key
 	_challenge = _sync.spots[key].challenge
-	_title.text = Strings.t(_challenge.title_key)
+	_title.text = _challenge.title()
 	show_study()
 	set_open(true)
 
@@ -176,7 +176,7 @@ func _refresh_text() -> void:
 	_text.text = recall_text()
 
 
-func _on_answer(key: String, error: String, correct: bool) -> void:
+func _on_answer(key: String, error: String, correct: bool, charm: String = "") -> void:
 	if key != _key or not _waiting:
 		return
 	_waiting = false
@@ -186,11 +186,19 @@ func _on_answer(key: String, error: String, correct: bool) -> void:
 		_refresh_text()
 		return
 	_hint.text = Strings.t("ui.memory.success" if correct else "ui.memory.not_quite")
+	if correct and charm != "":
+		_hint.text = Strings.t("ui.memory.charm", {"charm": charm_name(charm)})
 	_undo_button.visible = false
 	_again_button.visible = not correct
 	_clear_words()
 	if correct:
 		_text.text = _challenge.full_text()
+
+
+## The name of charm item `item`, as players see it.
+static func charm_name(item: String) -> String:
+	var reg := ItemRegistry.load_file()
+	return reg.display_name(item) if reg.has_item(item) else item
 
 
 func _clear_words() -> void:

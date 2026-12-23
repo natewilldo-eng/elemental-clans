@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "matthew_6_26_27",
+  "reference": "Matthew 6:26–27",
+  "translation": "WEBBE",
+  "level": 3,
+  "text": "See the birds of the sky, that they don’t sow, neither do they reap, nor gather into barns. Your heavenly Father feeds them. Aren’t you of much more value than they? Which of you by being anxious, can add one moment to his lifespan?",
+  "blanks": ["birds", "sow", "reap", "barns", "feeds", "value", "anxious", "moment"],
+  "extra_words": ["fish", "plant", "store", "gold", "worried", "hour"]
+}

@@ -116,6 +116,32 @@ func test_sapling_grows_into_a_tree() -> void:
 	c.free()
 
 
+func test_each_sapling_kind_grows_its_own_tree() -> void:
+	var kinds := {"birch_sapling": TerrainGenerator.BIRCH_LOG, "pine_sapling": TerrainGenerator.PINE_LOG,
+		"elder_sapling": TerrainGenerator.ELDER_LOG}
+	var spot := 0
+	for item: String in kinds:
+		var c := _controller({item: 1})
+		var grower := SaplingGrower.new()
+		grower.setup(c)
+		var block: int = c.registry.block_id(item)
+		var pos := _ground(-6 + spot * 6, 6) + Vector3i.UP
+		spot += 1
+		assert_true(c.request_edit(pos, block).ok, "plant %s" % item)
+		assert_eq(grower.advance(SaplingGrower.GROW_SECONDS + SaplingGrower.GROW_JITTER + 1.0), 1, "%s grew" % item)
+		var tree := SaplingGrower.tree_for(pos, block)
+		assert_eq(c.block_at(pos), kinds[item], "%s trunk" % item)
+		var cells := SaplingGrower.tree_cells(tree)
+		var leaves := 0
+		for cell: Vector3i in cells:
+			assert_eq(c.block_at(cell), int(cells[cell]), "%s shape at %s" % [item, cell])
+			if int(cells[cell]) == TerrainGenerator.TREE_BLOCKS[tree.kind][1]:
+				leaves += 1
+		assert_true(leaves > 6, "%s has a crown of its own leaves" % item)
+		grower.free()
+		c.free()
+
+
 func test_blocked_sapling_waits_and_builds_are_never_overwritten() -> void:
 	var p := _planted({"planks": 2})
 	var c: BuildingController = p.c
@@ -266,7 +292,7 @@ func test_craft_rate_limit() -> void:
 	s.free()
 
 
-func test_crafting_panel_greys_what_you_cannot_make() -> void:
+func test_the_recipe_book_crafts_by_hand_and_at_a_workbench() -> void:
 	var c := _controller({"planks": 4})
 	host.add_child(c)
 	var body := Node3D.new()
@@ -275,20 +301,63 @@ func test_crafting_panel_greys_what_you_cannot_make() -> void:
 	s.player_for = func(_id: int) -> Node3D: return body
 	host.add_child(s)
 	s.attach(c, Crafter.load_file(c.registry), 1)
-	var panel := CraftingPanel.new()
-	panel.setup(s, c.inventory, body)
-	host.add_child(panel)
-	assert_eq(panel._buttons.size(), s.crafter.recipe_ids().size(), "one row per recipe")
-	panel.set_open(true)
-	assert_false(panel._buttons["workbench"].disabled, "4 planks make a workbench")
-	assert_true(panel._buttons["lantern"].disabled)
-	panel._buttons["workbench"].pressed.emit()
-	assert_eq(c.inventory.count("workbench"), 1)
-	assert_true(panel._buttons["workbench"].disabled, "no planks left")
-	assert_true(panel._message.text.contains("Workbench"), panel._message.text)
-	panel.set_open(false)
+	var screen := InventoryScreen.new()
+	screen.setup(c.inventory, c.registry, s, body)
+	host.add_child(screen)
+	assert_eq(screen.book_rows.size(), s.crafter.recipe_ids().size(), "one row per recipe")
+	screen.open_crafting()
+	assert_true(screen.is_open())
+	assert_true(screen.book_rows["workbench"].get_index() < screen.book_rows["lantern"].get_index(), "what you can make now comes first")
+	assert_eq(screen.book_rows["workbench"].modulate, Color.WHITE)
+	assert_eq(screen.book_rows["lantern"].modulate, InventoryScreen.DIM, "the rest are greyed")
+	assert_true(screen._craft_button.disabled, "nothing chosen yet")
+	screen.choose("workbench")
+	assert_false(screen._craft_button.disabled, "4 planks make a workbench")
+	screen.craft_chosen()
+	assert_eq(c.inventory.count("workbench"), 1, "crafted by hand, through the host")
+	assert_true(screen._craft_button.disabled, "no planks left")
+	assert_true(screen._message.text.contains("Workbench"), screen._message.text)
+	# At a workbench: its recipes can be made there.
+	c.inventory.add("planks", 6)
+	c.inventory.add("leaves", 4)
+	screen.choose("bed")
+	assert_true(screen._craft_button.disabled, "a bed needs a workbench nearby")
+	var bench := Vector3i(200, 60, 200)
+	assert_true(c.world_edit(bench, BlockLibrary.WORKBENCH).ok)
+	body.global_position = Vector3(bench) + Vector3(1.5, 0, 0.5)
+	screen.refresh()
+	assert_false(screen._craft_button.disabled)
+	screen.craft_chosen()
+	assert_eq(c.inventory.count("bed"), 1)
+	screen.set_open(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	panel.free()
+	screen.free()
 	s.free()
 	body.free()
+	c.free()
+
+
+func test_sapling_progress_is_saved() -> void:
+	var p := _planted()
+	var c: BuildingController = p.c
+	var grower: SaplingGrower = p.g
+	var pos: Vector3i = p.pos
+	grower.waiting[pos] = 40.0
+	grower.advance(10.0)
+	var saved := grower.to_save()
+	assert_eq(saved, [[pos.x, pos.y, pos.z, 30.0]])
+	# Continue: a new grower over the same world gets the saved time, not a fresh wait.
+	var env := WorldSaver.make_envelope(c.edit_log, null, [], [], {"saplings": saved})
+	var loaded := WorldSaver.saplings_from(JSON.parse_string(JSON.stringify(env)))
+	var again := SaplingGrower.new()
+	again.setup(c)
+	again.load_timers(loaded)
+	assert_near(float(again.waiting[pos]), 30.0, 0.01)
+	again.load_timers([[pos.x, pos.y, pos.z, 99999.0], [0, 0, 0, 5.0]])
+	assert_near(float(again.waiting[pos]), SaplingGrower.GROW_SECONDS + SaplingGrower.GROW_JITTER, 0.01, "kept within the normal wait")
+	assert_false(again.waiting.has(Vector3i.ZERO), "no sapling there: ignored")
+	assert_eq(WorldSaver.saplings_from({"saplings": [[1, 2, 3], "x", [1, 2, 3, "4"], [1, 2, 3, 4]]}), [[1, 2, 3, 4]], "junk skipped")
+	assert_eq(WorldSaver.saplings_from({}), [])
+	grower.free()
+	again.free()
 	c.free()

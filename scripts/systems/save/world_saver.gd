@@ -3,23 +3,34 @@ extends Node
 ## HOST only. Saves the world with WorldSave every AUTOSAVE_SECONDS, when the game closes or leaves
 ## the world, and whenever save_now() is called (the Save button).
 ##
-## What is saved (WorldSave envelope, format_version 3):
+## What is saved (WorldSave envelope, format_version 9):
 ##   terrain_version the TerrainGenerator.VERSION the world was made with (checked on load)
 ##   world          the host's WorldEditLog (seed, seq and every edit)
-##   pets           [the cat]: PetStateMachine.to_dict() plus "pos" [x, y, z] and "sitting" (both
+##   pets           one per pet, not wild creatures (PetSync.to_save): PetStateMachine.to_dict() plus
+##                  "id" ("p1", ..., or a wild spot's key), "wild_key" (the spot a tamed creature came from, or ""),
+##                  "coat" (which of its species' coats; 0 if missing), "species" (data/pets), "name" ("" = the species' default), "pos" [x, y, z] and "sitting" (both
 ##                  optional: a pet without them starts beside the spawn, not sitting), and "owner"
-##                  (the name of the player who claimed it; optional, "" = nobody's)
+##                  (the name of the player who claimed it; optional, "" = nobody's) and "owner_id"
+##                  (their player ID; "" = nobody's, or a Spike 2 claim known only by name)
 ##   structures     {opened_chests: [...]}: chests already emptied (from `opened_chests`)
 ##   host_inventory the host's own Inventory.to_dict() (carries its own format_version). Optional:
 ##                  saves without it load with the starter kit, so older saves stay valid.
-## Guests' inventories are NOT saved: peer ids are random every session, so there is nothing yet to
-## match a returning guest to.
+##   guest_inventories {player ID: Inventory.to_dict()}: every guest who has played here (EditSync).
+##                  A returning guest gets theirs back. Optional.
+##   time           {hour, day}: the time of day and days gone by (DayNight; day from format 8). Optional: a world without it starts at the
+##                  usual start hour.
+##   pet_trust      PetTrust.to_dict(): how far players have got taming wild creatures (format 8)
+##   memory         MemorySync.to_save(): {player ID: [verse IDs remembered]} (format 9)
+##   saplings       [[x, y, z, seconds_left], ...]: how long each planted sapling still has to grow
+##                  (SaplingGrower). Optional: saplings not listed start their wait again.
 
 ## Emitted after every save attempt with WorldSave.save()'s result ({ok, error}).
 signal saved(result: Dictionary)
 
 const AUTOSAVE_SECONDS := 120.0
 const WORLDS_DIR := "user://worlds"
+## Most guest inventories read from a save (a family world never gets near this).
+const MAX_GUEST_INVENTORIES := 64
 
 var path: String
 var building: BuildingController
@@ -29,6 +40,22 @@ var inventory: Inventory
 var opened_chests: Callable
 ## Callable() -> Array of pet dictionaries (PetSync.to_save). Optional.
 var pets: Callable
+## Callable() -> Dictionary of guest inventories (EditSync.guest_inventories_to_save). Optional.
+var guest_inventories: Callable
+## Callable() -> float, the hour of day (DayNight). Optional.
+var hour: Callable
+## Returns the day count (DayClock.day), saved in "time" with the hour.
+var day: Callable
+## Returns PetTrust.to_dict() (S3-7), saved as "pet_trust".
+var pet_trust: Callable
+## Returns MemorySync.to_save() (S3-10), saved as "memory".
+var memory: Callable
+## Callable() -> Array of sapling timers (SaplingGrower.to_save). Optional.
+var saplings: Callable
+## Returns CompassSync.to_save() (S4-14), saved as "discoveries".
+var discoveries: Callable
+## Returns HealthSync.to_save() (S4-15), saved as "health".
+var health: Callable
 
 var _done_on_exit := false
 
@@ -44,24 +71,47 @@ static func has_save(world_name: String) -> bool:
 	return FileAccess.file_exists(p) or FileAccess.file_exists(p + ".bak")
 
 
-## The envelope WorldSave writes for this world.
-static func make_envelope(log: WorldEditLog, host_inventory: Inventory, chests: Array = [], pet_dicts: Array = []) -> Dictionary:
+## The envelope WorldSave writes for this world. `extras`: more top-level fields (guest_inventories,
+## time, saplings), each optional.
+static func make_envelope(log: WorldEditLog, host_inventory: Inventory, chests: Array = [], pet_dicts: Array = [], extras: Dictionary = {}) -> Dictionary:
 	var env := WorldSave.build_envelope(log, pet_dicts, chests)
+	env.merge(extras)
 	if host_inventory != null:
 		env["host_inventory"] = host_inventory.to_dict()
 	return env
 
 
+## Every pet from a loaded envelope, caught up on the time the game was closed, as pet_from() gives
+## each (plus "id", "species", "name" when saved). At most PetSync.MAX_PETS.
+static func pets_from(envelope: Dictionary, now_unix: float) -> Array:
+	var machines := WorldSave.restore_pets(envelope, now_unix)
+	var dicts: Array = (envelope.pets as Array).filter(func(p: Variant) -> bool: return p is Dictionary) \
+		if envelope.get("pets") is Array else []
+	var out: Array = []
+	for i in mini(machines.size(), PetSync.MAX_PETS):
+		out.append(_pet_entry(dicts[i], machines[i]))
+	return out
+
+
 ## The world's cat from a loaded envelope, caught up on the time the game was closed:
-## {machine: PetStateMachine, pos: Vector3 (if saved), sitting: bool, was_lost: bool, owner: String},
+## {machine: PetStateMachine, pos: Vector3 (if saved), sitting: bool, was_lost: bool, owner: String,
+## owner_id: String},
 ## or {} if none.
 static func pet_from(envelope: Dictionary, now_unix: float) -> Dictionary:
-	var machines := WorldSave.restore_pets(envelope, now_unix)
-	if machines.is_empty():
-		return {}
-	var d: Dictionary = (envelope.pets as Array).filter(func(p: Variant) -> bool: return p is Dictionary)[0]
-	var out := {"machine": machines[0], "sitting": d.get("sitting") == true, "was_lost": d.get("state") == "lost",
-		"owner": d.get("owner") if d.get("owner") is String else ""}
+	var all := pets_from(envelope, now_unix)
+	return all[0] if not all.is_empty() else {}
+
+
+static func _pet_entry(d: Dictionary, machine: PetStateMachine) -> Dictionary:
+	var out := {"machine": machine, "sitting": d.get("sitting") == true, "was_lost": d.get("state") == "lost",
+		"owner": d.get("owner") if d.get("owner") is String else "",
+		"owner_id": d.get("owner_id") if GameSettings.is_valid_id(d.get("owner_id")) else ""}
+	for field: String in ["id", "species", "name", "wild_key"]:
+		if d.get(field) is String:
+			out[field] = d[field]
+	var coat: Variant = d.get("coat")
+	if (coat is float or coat is int) and is_finite(float(coat)):
+		out["coat"] = clampi(int(coat), 0, 64)
 	var p: Variant = d.get("pos")
 	if p is Array and (p as Array).size() == 3 and (p as Array).all(func(v: Variant) -> bool: return v is float or v is int):
 		var v := Vector3(float(p[0]), float(p[1]), float(p[2]))
@@ -75,6 +125,47 @@ static func opened_chests_from(envelope: Dictionary) -> Array:
 	var s: Variant = envelope.get("structures")
 	var keys: Variant = s.get("opened_chests") if s is Dictionary else null
 	return (keys as Array).filter(func(k: Variant) -> bool: return k is String) if keys is Array else []
+
+
+## Guests' kept inventories from a loaded envelope: player ID -> Inventory ({} if none). Entries
+## with an unusable ID or data are skipped; at most MAX_GUEST_INVENTORIES are read.
+static func guest_inventories_from(envelope: Dictionary, registry: ItemRegistry) -> Dictionary:
+	var out := {}
+	var d: Variant = envelope.get("guest_inventories")
+	if not d is Dictionary:
+		return out
+	for pid: Variant in d:
+		if out.size() >= MAX_GUEST_INVENTORIES:
+			break
+		if GameSettings.is_valid_id(pid) and d[pid] is Dictionary:
+			out[pid] = Inventory.from_dict(d[pid], registry)
+	return out
+
+
+## The saved hour of day (0..24), or -1.0 if the save has none.
+## The saved day count (DayClock.day), or 0.
+static func day_from(envelope: Dictionary) -> int:
+	var t: Variant = envelope.get("time")
+	var d: Variant = t.get("day") if t is Dictionary else null
+	return clampi(int(d), 0, 1000000000) if (d is float or d is int) and is_finite(float(d)) else 0
+
+
+static func hour_from(envelope: Dictionary) -> float:
+	var t: Variant = envelope.get("time")
+	var h: Variant = t.get("hour") if t is Dictionary else null
+	if (h is float or h is int) and is_finite(float(h)):
+		return DayClock.wrap_hour(float(h))
+	return -1.0
+
+
+## Saved sapling timers: [[x, y, z, seconds_left], ...] with only well-formed entries ([] if none).
+static func saplings_from(envelope: Dictionary) -> Array:
+	var s: Variant = envelope.get("saplings")
+	if not s is Array:
+		return []
+	return (s as Array).filter(func(e: Variant) -> bool:
+		return e is Array and (e as Array).size() == 4 \
+			and (e as Array).all(func(v: Variant) -> bool: return (v is int or v is float) and is_finite(float(v))))
 
 
 ## Restores the host's inventory from a loaded envelope, or null if the save has none.
@@ -100,8 +191,23 @@ func _ready() -> void:
 
 ## Saves now. Returns {ok, error}.
 func save_now() -> Dictionary:
+	var extras := {}
+	if guest_inventories.is_valid():
+		extras["guest_inventories"] = guest_inventories.call()
+	if hour.is_valid():
+		extras["time"] = {"hour": hour.call(), "day": day.call() if day.is_valid() else 0}
+	if pet_trust.is_valid():
+		extras["pet_trust"] = pet_trust.call()
+	if memory.is_valid():
+		extras["memory"] = memory.call()
+	if saplings.is_valid():
+		extras["saplings"] = saplings.call()
+	if discoveries.is_valid():
+		extras["discoveries"] = discoveries.call()
+	if health.is_valid():
+		extras["health"] = health.call()
 	var r := WorldSave.save(path, make_envelope(building.edit_log, inventory,
-		opened_chests.call() if opened_chests.is_valid() else [], pets.call() if pets.is_valid() else []))
+		opened_chests.call() if opened_chests.is_valid() else [], pets.call() if pets.is_valid() else [], extras))
 	if r.ok:
 		print("WorldSaver: saved %s (seq %d)" % [path, building.edit_log.seq])
 	else:

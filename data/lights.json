@@ -1,0 +1,17 @@
+{
+  "format_version": 1,
+  "comment": "S4-12: blocks that give real light at night (BlockLightData). Only the `pool` nearest to the camera get one of the real lights; the rest glow by their texture. range: how far the light reaches (blocks), bright near and fading to nothing at the edge. energy: how bright. height: where the light sits above the block's bottom. Lights fade in from dusk_from to dusk_full and out from dawn_from to dawn_gone (hours).",
+  "pool": 12,
+  "update_seconds": 0.25,
+  "reach": 48,
+  "dusk_from": 17.5,
+  "dusk_full": 19.0,
+  "dawn_from": 5.0,
+  "dawn_gone": 6.5,
+  "lights": {
+    "lantern": {"range": 6.0, "energy": 1.6, "color": [1.0, 0.78, 0.46], "height": 0.4},
+    "torch": {"range": 6.0, "energy": 1.5, "color": [1.0, 0.72, 0.38], "height": 0.65},
+    "sunrise_lantern": {"range": 6.0, "energy": 1.6, "color": [1.0, 0.72, 0.62], "height": 0.4},
+    "glowcap": {"range": 3.0, "energy": 0.6, "color": [0.6, 0.95, 0.85], "height": 0.35}
+  }
+}

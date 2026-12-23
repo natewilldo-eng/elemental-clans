@@ -115,7 +115,7 @@ func _solid(p: Vector3i) -> bool:
 
 
 ## Every place a player can stand (feet cell) that can be reached from `start` with steps of at most
-## one block up (a comfortable climb: the real jump is about two) and drops of any height, staying
+## one block up (a comfortable climb: the real jump is about one and a half) and drops of any height, staying
 ## within `box`.
 func _reachable(start: Vector3i, box: AABB) -> Dictionary:
 	var seen := {start: true}
@@ -196,11 +196,16 @@ func _free_host(h: Dictionary) -> void:
 
 
 func test_chest_gives_its_loot_once() -> void:
+	TerrainGenerator.use_version(5)
 	var p := _tower()
 	var chest := Vector3(p.to_world(Vector3i(4, 13, 4)))
 	var h := _host(chest + Vector3(30, 0, 0))
 	var s: StructureSync = h.s
-	assert_eq(s.spots.keys().size(), 3, "the note, the chest and the carving")
+	var older := s.spots.keys().filter(func(k: String) -> bool: return k.begins_with("watchtower/") or k.begins_with("falls_nook/"))
+	assert_eq(older.size(), 5, "the tower's note, chest and carving; the nook's chest and note (S4-8)")
+	for k: String in ["library/page", "library/letter", "shrine/note"]:
+		assert_true(s.spots.has(k), "S4-11: %s" % k)
+	assert_true(s.spots.has("falls_nook/chest") and s.spots.has("falls_nook/note"))
 	var sent: Array = []
 	s.transport = func(peer: int, method: StringName, args: Array) -> void: sent.append([peer, method, args])
 	assert_eq(s.handle_open(2, "watchtower/chest").error, "too_far")
@@ -243,12 +248,12 @@ func test_joining_players_and_saves_see_emptied_chests() -> void:
 	c.free()
 	# Saves: the envelope carries them; v2 saves migrate to none opened.
 	var env := WorldSaver.make_envelope(WorldEditLog.new(SEED), null, ["watchtower/chest"])
-	assert_eq(env.format_version, 3)
+	assert_eq(env.format_version, WorldSave.FORMAT_VERSION)
 	assert_eq(WorldSaver.opened_chests_from(env), ["watchtower/chest"])
 	var old := {"format_version": 2, "terrain_version": 3, "world": {}, "pets": []}
 	var m := WorldSave.migrate(old)
 	assert_true(m.ok)
-	assert_eq(m.envelope.format_version, 3)
+	assert_eq(m.envelope.format_version, WorldSave.FORMAT_VERSION)
 	assert_eq(WorldSaver.opened_chests_from(m.envelope), [])
 	assert_eq(WorldSaver.opened_chests_from({"structures": {"opened_chests": [1, "a"]}}), ["a"])
 	assert_eq(WorldSaver.opened_chests_from({"structures": 7}), [])

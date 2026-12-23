@@ -1,0 +1,242 @@
+# Spike 5: A Living, Lovely World (draft)
+
+Built from a full review of `docs/GAME_DESIGN.md` (below) and the goals set on 2026-12-21: **more
+refined textures, more biomes, richer landscapes and better creatures**. Spike 4 made the world big
+and worth exploring; Spike 5 makes it look and feel alive, and adds the two biomes the design has
+always promised: the **Coastal Reaches** and **Ruinwood**.
+
+**The spike in one sentence:** walk from a meadow that now ripples with grass of many greens, through
+a Ruinwood where old stone streets lie under the trees and a fox-like creature watches from an arch,
+down to a sea cliff where birds wheel overhead, waves break on the sand and a sea cave hides a quiet
+grotto.
+
+Everything follows `AGENTS.md`. Pets never die and are never permanently lost (the sea included); the
+sandbox works with zero quests and zero AI; content lives in `data/`; every new asset is logged in
+`ASSETS.md` (textures stay generated in code, so there is nothing to license); original IP only.
+
+## Review of the design doc (2026-12-21)
+Where Haven stands against `docs/GAME_DESIGN.md` after Spikes 1-4. **Built** = there and working;
+**Partly** = a first version; **Not yet** = nothing built.
+
+| Design doc | Status | Notes |
+|------------|--------|-------|
+| Sunlit Meadows, Ancient Grove, Highlands & Peaks | Built | Three biomes, rivers and lakes, cliffs, the first peak. |
+| Coastal Reaches, Ruinwood | Not yet | **This spike** (S5-3, S5-4). |
+| Lightspire Regions | Not yet | "Later" in the design doc; not this spike. |
+| Waterfalls, sheer cliffs, high peaks | Built | S4-7, S4-8. |
+| Hanging gardens, floating rock, coastal cliffs and sea caves | Not yet | **This spike** (S5-3, S5-5). |
+| Deep forests with god rays | Partly | Groves have mist and glow; no light shafts. **This spike** (S5-10). |
+| Valleys with rivers players can redirect or bridge | Built | Rivers, bridges, flowing water (end of Spike 4). Water never drains yet. |
+| Ruined cities half-reclaimed by nature | Not yet | Single ruins only (tower, library, bridge, shrine). Ruinwood is the city (S5-4). |
+| Hidden rooms, readable notes, murals, chests | Partly | The falls nook, library notes, a wall carving, chests. |
+| Light and mirror puzzles | Not yet | A small one in the Ruinwood heart (S5-11). |
+| Restorable ruins, blueprints | Not yet | Later. |
+| Customizable avatar | Not yet | In the "later" list from Spike 4 (character design). |
+| Walk, sprint, jump, climb, swim, glide | Built | Ladders, swimming, the glide kite. |
+| "You're cold / need rest" feedback, weather | Not yet | Hearts and the daze exist (S4-15). Gentle weather is S5-10 (optional). |
+| Blocks that fall, water that flows | Partly | Water flows; no falling sand or gravel. |
+| Air and Light tools | Built | Breeze Fan, Dawn Lens. |
+| Earth and Water tools | Not yet | Later (an open question below). |
+| Plants regrow, trees replanted | Partly | Saplings grow; flowers and plants do not regrow. |
+| Clay, crystals, lightstone | Partly | Skystone exists but has no use yet. |
+| Crafting stations, tools, building blocks | Built | Workbench, kiln, everyday tools, stairs to doors. |
+| Furniture, decor, simple machines, math study items | Partly / Not yet | Beds, lanterns, chests; nothing more yet. |
+| Jeep, small plane | Not yet | An open question below: the end of this spike, or Spike 6. |
+| Pets that never die, bonding, dogs, cats, fantasy creatures | Built | Five species, trust, taming, the fuzz test. |
+| Birds, pets that sense discoveries, cat-clan flavour | Not yet | Birds as wildlife this spike (S5-9). |
+| NPC routines, memory, hybrid AI dialogue | Built | Three NPCs with daily routes. |
+| Optional quests | Not yet | `data/quests/` is empty. Later. |
+| Memory stones with real verses | Built | 16 verses, levels, charms. |
+| LAN co-op | Built | Late join, saves, roster, compass dots. |
+| Strong lighting, fog, per-biome palettes | Partly | Lights, sky, fog by biome. Textures are one palette for all biomes. **This spike** (S5-1). |
+
+**What the review says:** the systems are mostly there. What is thin is the **look** (one 32-pixel
+palette everywhere, box-shaped creatures with little movement), the **variety** (three biomes, no
+sea, no city), and the **life** (no birds, no fish, nothing moving that is not a pet). That is
+exactly where this spike goes.
+
+## How it maps to the design pillars
+| Pillar | In this spike |
+|--------|---------------|
+| Sandbox first | Two new biomes full of new blocks to gather and build with (sea stone, shells, old city stone, vines). |
+| Beauty and wonder | Richer textures, biome colours, light shafts in forests, waves, floating rocks, hanging gardens. |
+| Safe companionship | Better-moving pets; new creatures to befriend; pets never drown in the sea or get lost in a city. |
+| Meaningful interaction | Ruinwood's old streets tell a quiet story; a grotto and a lighthouse to find. |
+| Gentle growth | A small light puzzle; stewardship in the Ruinwood (overgrown, not destroyed). |
+| Family multiplayer | More places to say "meet me at the lighthouse". |
+
+## What has to change first
+- **Spike 3 and Spike 4 merged.** natewilldo-eng/elemental-clans#3, then the Spike 4 PR, merged into
+  `main` before Spike 5 work begins.
+- **One terrain version for the whole spike.** Coast, Ruinwood, floating rock and hanging gardens all
+  change the terrain. They go into **one** new version, terrain v6, built up over S5-2 to S5-6 and
+  released once (as v5 was in Spike 4). Old worlds keep their ground; golden values are written once.
+- **Textures: new rows only at the end.** The atlas (`block_textures.gd`) adds rows only at the end so
+  existing tiles keep their pictures; a refined tile replaces its picture but keeps its row.
+- **The speed budget stays.** Steady 60 fps on the target laptop at Low, and at least 100 fps uncapped
+  at every baseline spot (docs/PERFORMANCE.md). Richer textures, more creatures, wildlife and waves
+  are measured against it. New baseline spots: a beach, the Ruinwood heart.
+
+## Tickets (in order; each has a "done when")
+
+### S5-0: The look we're aiming for
+A **look sheet** for the family to choose from before any texture changes: the same five blocks
+(grass, stone, bark, leaves, planks) drawn three ways, all generated in code: **as today**, **cleaner**
+(flatter colour, crisp edges) and **more painterly** (soft colour shifts, brush-like detail). Plus two
+creatures (the cat and a new one) drawn as today and with the S5-7 shapes. Shown in a debug scene and
+as screenshots in this folder. This answers the design doc's open question "painterly vs. cleaner
+voxel".
+**Done when:** the family has picked a direction; the choice is written into this plan.
+
+### S5-1: Refined textures and biome colours
+Every terrain tile redrawn in the chosen style: more variety inside each tile, softer joins between
+neighbours, a fourth variant per tile (VARIANTS 3 -> 4), grass that overhangs the block edge, stone
+with veins and cracks, bark with rings and knots, leaves with depth. **Biome colours:** grass and
+leaves are tinted by where they grow (meadow fresh green, grove deep green, highlands grey-green,
+coast sandy green, Ruinwood mossy), blended smoothly at biome edges; the tint comes from the seed, so
+every peer draws the same. Item icons follow the new tiles.
+**Done when:** each terrain block has its new picture; biome tints blend without seams; the hotbar
+icons match; the speed budget holds; tests cover the atlas size, tile wrap, and the tint being the
+same for the same seed and position.
+
+### S5-2: Terrain v6 groundwork
+The biome map grows from three biomes to five: a **coast** along one side of every world (the sea
+begins a few hundred blocks from spawn, never too close) and **Ruinwood** patches between the meadow
+and the Highlands. Smooth blends between biomes; no hard straight edges. Version 6 is selected for
+new worlds only at the end of S5-6.
+**Done when:** `biome_at` returns the five biomes from the seed; the nearest coast and Ruinwood are
+within a sensible walk of spawn in every test seed; old worlds are unchanged; tests cover the biome
+map.
+
+### S5-3: The Coastal Reaches
+- **The sea:** open water to the horizon, with gentle waves (the S4-13 water shader) and a tide-line
+  of foam on the sand.
+- **Beaches and dunes**, **sea cliffs** with **sea stacks** standing off them, **tidal pools** on rocky
+  shores.
+- **Sea caves:** the first caves in Haven. Short tunnels into the cliffs at the waterline, lit by
+  light from the entrance, some with a dry ledge and a small discovery.
+- New blocks: sea stone, shell-studded sand, beach grass, driftwood (a log), sea glass (a rare find).
+Pets swim to shore as in lakes; nothing in the sea harms anyone.
+**Done when:** every test seed has a coast with beach, cliffs and at least one sea cave within a walk
+of spawn; a player can swim in the sea and walk into a sea cave; tests cover where the coast, caves
+and tidal pools go.
+
+### S5-4: Ruinwood
+Forests grown through the streets of an old stone city: low broken walls, arches, paved plazas,
+stairways leading nowhere, the stumps of towers, all overgrown with moss and vines, with old trees
+growing up through them. Built from **ruin pieces** in `data/structures/ruinwood/` placed on an old
+street grid from the seed (semi-procedural: hand-made pieces, generated layout). One **city heart**
+per Ruinwood patch: a larger plaza with a fountain basin and a carved archway.
+**Done when:** every Ruinwood patch has streets, walls and a city heart; no ruin piece floats or is
+cut off by terrain; tests cover the street grid, piece placement and the city heart.
+
+### S5-5: Landscapes: floating rock, hanging gardens and the small things
+- **Floating rock:** rare islands of stone and grass hanging in the air near Highlands cliffs, some
+  with a tree or a waterfall spilling off the edge. Reachable by building up, the glide kite or the
+  updraft.
+- **Hanging gardens:** cliff faces in the Highlands and sea cliffs draped with vines and flowers.
+- **Ground cover:** tall grass, bushes, reeds by water, fallen logs, boulders and meadow ponds, so the
+  ground between landmarks is never empty.
+**Done when:** each new feature appears in every test seed at the expected rarity; floating rock never
+touches spawn or covers a landmark; tests cover where each one goes.
+
+### S5-6: New plants and blocks
+**Vines** (climbable, like ladders, and they grow down slowly), **reeds**, **beach grass**, **bushes
+with berries** (berries regrow: the design's "plants regrow"), **water lilies**, and the new stones
+(sea stone, old city stone, mossy city stone) with stairs and slabs. All in `data/items.json`, drawn
+in code, crafted where it makes sense. Terrain v6 is switched on for new worlds here, and golden
+values written once.
+**Done when:** each can be gathered, placed and crafted where listed; vines can be climbed; berries
+regrow; terrain v6 is live for new worlds; golden values are updated and old worlds unchanged.
+
+### S5-7: Creatures that move like creatures
+Every species gets a better body and real movement, still built in code from `data/pets/*.json`:
+- **Shapes:** more parts and rounder proportions (a head that is not a cube, paws, a snout or beak,
+  tails in segments), chosen in the species data.
+- **Movement:** legs that walk and run in step with speed, tails that sway, ears that twitch, heads
+  that turn to look at you, breathing while asleep, a little hop when happy, shaking off water after
+  a swim.
+- **Faces:** eyes that blink and close when sleeping.
+Applies to the cat, hopper, mosspuff, wild dog and cragling. Comfort view is unaffected (it is about
+the camera). The pet state machine and its fuzz test do not change: this is how pets look, not what
+they do.
+**Done when:** all five species have the new shapes and movements on host and guest; the frame
+budget holds with every pet in view; tests cover building each body from its data and the animation
+choices for each state.
+
+### S5-8: New creatures for the new biomes
+Original designs, defined in `data/pets/` like the others, each with its own way of being tamed:
+- **Coast:** a small, whiskered shore creature that dives for shells and brings them back (taming by
+  fetch, thrown into the water), and a sea bird that perches on cliffs (befriended by patience).
+- **Ruinwood:** a fox-like creature that slips between the old walls and only comes close to someone
+  who visits on different days (taming by return), and a soft moth that glows faintly at dusk.
+Names chosen by the family (the forbidden-word test is extended for them). Pets never die, never get
+lost at sea or in the ruins, and every new state has a recovery path and a test.
+**Done when:** each new creature lives in its biome, can be tamed by its method, follows its person
+and goes home like the others; tests cover spawning by biome, taming and recovery.
+
+### S5-9: Wildlife
+Creatures that are not pets, just life: **birds** that cross the sky in small flocks and settle on
+trees and roofs, **fish** that dart in lakes and the sea, **butterflies** over meadow flowers by day,
+**crabs** on the beach. They are drawn by each peer from the seed and the shared hour (like the dark
+mist: never sent), they scatter when you come close, and they never interact with pets or players.
+**Done when:** each kind appears where and when it should on every peer alike; they scatter on
+approach; the speed budget holds; tests cover where and when each appears.
+
+### S5-10: Atmosphere
+- **Light shafts** through forest canopies and in the grove at golden hour (cheap: angled glowing
+  planes that fade with distance, scaled by graphics quality).
+- **Biome palettes:** fog and sky colours for the coast (bright, salt-blue) and Ruinwood (green-gold,
+  hazy).
+- **Gentle weather (optional):** now and then a soft rain or a drifting fog bank, beautiful more often
+  than not, shared by every peer from the seed and clock. Never harmful.
+- **Sounds:** waves on the coast, birdsong by day, wind in the Ruinwood trees.
+**Done when:** light shafts show in forests at golden hour and can be turned off at Low; the new
+biomes have their own fog and sky; sounds play by place and time; tests cover the weather schedule
+(if chosen) and the palettes.
+
+### S5-11: New landmarks
+- **The lighthouse ruin** on a coastal headland: climbable, with a lamp room that can be lit again
+  with a lantern (it then shines at night for everyone and keeps the dark mist off the headland).
+- **The grotto:** one sea cave that opens into a hidden pool lit by glowing growth.
+- **The Ruinwood light puzzle:** in a city heart, three mirrors to turn (right click) so a beam of
+  light from a gap in the wall reaches a carved stone; it brightens and a chest opens. The design's
+  first light puzzle. Optional, never blocks anything.
+Each landmark shows on the compass once found (S4-14).
+**Done when:** each landmark stands in every test seed; the lighthouse can be relit and stays lit
+(saved); the puzzle can be solved by any player and is saved; tests cover placement, relighting and
+the puzzle.
+
+### S5-12: Refinements carried over from Spike 4
+Small things left from Spike 4: a pet near a gloomwisp hides behind its person; flowing water that
+**drains** when its source is cut off; gloomwisp numbers tuned after family play (data/shadows.json);
+the dark mist made a little darker if the family wants it.
+**Done when:** each is done or deliberately dropped, with tests where it changes behaviour.
+
+### S5-13: The jeep (if chosen for this spike)
+Found broken in a remote ruin (a Ruinwood plaza or a sea cave mouth): repaired with gathered parts,
+then driven on the old road and open ground, with room for a second player and a pet. Shared in
+multiplayer: the host owns its position. Never harms anyone (it stops for players and pets).
+**Done when:** the jeep can be found, repaired, driven and shared; it is saved where it was left;
+tests cover repair, seats and saving. *(Moves to Spike 6 if the family prefers a look-and-life
+spike.)*
+
+## Open questions
+- **Look:** cleaner or more painterly? (S5-0 shows both.)
+- **Texture size:** stay at 32 pixels a tile, or try 64 on High only? 64 looks finer but costs memory
+  on the target laptop.
+- **The jeep:** at the end of this spike (S5-13), or the start of Spike 6 with the plane?
+- **Weather:** in this spike (S5-10, optional), or later?
+- **Caves:** only sea caves this spike, or the first underground caves everywhere?
+- **The sea:** along one side of every world (a "coast" direction), or anywhere far enough out?
+- **New creature names:** the family's choice (original only).
+- **Earth and Water tools:** a Water tool would suit the coast and flowing water. This spike, or
+  later?
+
+## Deliberately not in this spike
+Lightspire, the plane, quests, character design and camera views (Spike 4's "later" list), hunger,
+tools wearing out, boats, underground caves everywhere (unless chosen above), online play.
+
+## Later (unchanged from Spike 4's list)
+Health and hunger beyond hearts, tools wearing out, character design, hands and tools, camera views,
+a compass tied to a waystone, villages, setting your spawn with a bed, restorable ruins, quests.

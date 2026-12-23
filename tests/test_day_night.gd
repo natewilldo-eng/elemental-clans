@@ -27,6 +27,7 @@ func test_bad_settings_fall_back_to_defaults() -> void:
 
 func test_one_day_length_is_24_hours_and_wraps() -> void:
 	var c := _clock()
+	c.night_speed = 1.0  # (shorter nights are tested below)
 	c.hour = 10.0
 	c.advance(c.day_length_seconds)
 	assert_near(c.hour, 10.0, 0.001)
@@ -184,3 +185,67 @@ func test_periodic_sync_only_goes_to_peers_that_asked() -> void:
 	assert_eq(sent[0][0], 7)
 	server.free()
 	p[1].free()
+
+
+func test_grove_look_is_green_and_misty_but_nights_stay_dark() -> void:
+	var clock := DayClock.load_default()
+	assert_eq(clock.grove.keys().size(), 5, "grove look loaded from data")
+	var noon := clock.sample(12.0)
+	assert_eq(DayNight.with_grove(noon, clock.grove, 0.0), noon, "outside the grove: unchanged")
+	var inside := DayNight.with_grove(noon, clock.grove, 1.0)
+	var fog: Color = inside.fog_color
+	assert_true(fog.g > fog.r and fog.g > fog.b, "green air in the grove")
+	assert_true(float(inside.fog_density) > float(noon.fog_density), "misty")
+	var night := clock.sample(0.0)
+	var dark: Color = DayNight.with_grove(night, clock.grove, 1.0).fog_color
+	assert_true(dark.get_luminance() < 0.15, "grove nights stay dark (%s)" % dark)
+	var half := DayNight.with_grove(noon, clock.grove, 0.5)
+	assert_true(float(half.fog_density) > float(noon.fog_density) and float(half.fog_density) < float(inside.fog_density), "fades in")
+
+
+func test_bad_grove_settings_fall_back_to_defaults() -> void:
+	var clock := DayClock.from_settings({"grove": {"fog_color": 5, "mix": -1, "fade_seconds": "x"}})
+	assert_eq(clock.grove.fog_color, Color(DayClock.GROVE_DEFAULTS.fog_color))
+	assert_eq(clock.grove.mix, DayClock.GROVE_DEFAULTS.mix)
+	assert_eq(clock.grove.fade_seconds, DayClock.GROVE_DEFAULTS.fade_seconds)
+	assert_eq(DayClock.from_settings(null).grove.keys().size(), 5)
+
+
+func test_grove_look_follows_the_player_slowly() -> void:
+	var dn := DayNight.new()
+	dn.setup(DayClock.load_default(), null, null, true)
+	var w := [0.0]  # an Array: lambdas capture plain locals by value
+	dn.grove_weight = func() -> float: return w[0]
+	w[0] = 1.0
+	dn._follow_grove(0.3)  # checks where the player is
+	assert_true(dn.grove_amount > 0.0 and dn.grove_amount < 0.2, "fades in, not at once (%f)" % dn.grove_amount)
+	for i in 40:
+		dn._follow_grove(0.25)
+	assert_eq(dn.grove_amount, 1.0)
+	w[0] = 0.0
+	for i in 40:
+		dn._follow_grove(0.25)
+	assert_eq(dn.grove_amount, 0.0, "and fades out again")
+	dn.free()
+
+
+func test_nights_are_about_a_third_as_long_as_days() -> void:
+	var c := DayClock.load_default()
+	assert_true(c.night_speed > 1.0, "set in data/day_night.json")
+	var ratio := c.night_seconds() / c.day_seconds()
+	assert_true(ratio > 0.28 and ratio < 0.4, "night / day = %.2f" % ratio)
+	assert_true(c.is_night(23.0) and c.is_night(2.0) and not c.is_night(12.0) and not c.is_night(c.dawn_hour))
+	# Run the clock through a whole night in small steps: it takes night_seconds of real time.
+	c.hour = c.dusk_hour
+	var t := 0.0
+	while c.is_night(c.hour):
+		c.advance(0.5)
+		t += 0.5
+	assert_near(t, c.night_seconds(), 1.0)
+	assert_eq(c.day, 1, "midnight was passed once")
+	# Sleep time starts a little before dark and ends at dawn.
+	assert_true(c.is_sleep_time(18.6) and c.is_sleep_time(3.0))
+	assert_false(c.is_sleep_time(12.0) or c.is_sleep_time(c.dawn_hour))
+	var bad := DayClock.from_settings({"night_speed": -2, "dusk_hour": "x"})
+	assert_eq(bad.night_speed, 1.0, "bad data falls back")
+	assert_eq(bad.dusk_hour, 19.0)

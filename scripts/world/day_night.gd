@@ -18,14 +18,34 @@ var listeners: Dictionary = {}
 var test_transport: Callable
 var clock: DayClock
 var is_host := true
+## Optional: Callable() -> float, how much the local player stands in the Ancient Grove (0..1, as
+## TerrainGenerator.grove_weight). The look fades towards the grove look (DayClock.grove) by it.
+var grove_weight: Callable
+## How much of the grove look is showing now (follows grove_weight over grove.fade_seconds).
+var grove_amount := 0.0
+## S4-13: Optional: Callable() -> float, how much the local player stands in the Highlands (0..1, as
+## TerrainGenerator.highland_weight). The look fades towards the crisp Highlands look by it.
+var highland_weight: Callable
+var highland_amount := 0.0
+## S4-15: how much the camera is inside the dark mist (0..1), set by MistBanks: darker, thicker fog.
+var dark_mist_amount := 0.0
+var _highland_target := 0.0
 
 var _env: Environment
 var _sky: ProceduralSkyMaterial
+var _sky_shader: ShaderMaterial  # S4-13: Haven's own sky (scripts/world/sky.gdshader)
+## How fast the clouds drift (sky texture widths per second).
+const CLOUD_DRIFT := Vector2(0.0022, 0.0009)
+var _cloud_drift := Vector2.ZERO
 var _sun: DirectionalLight3D
 var _moon: DirectionalLight3D
 var _since_sync := 0.0
+var _since_grove_check := 0.0
+var _grove_target := 0.0
 
 static var _stars: ImageTexture
+static var _clouds: NoiseTexture2D
+const SKY_SHADER := "res://scripts/world/sky.gdshader"
 
 
 ## Call before adding to the tree. `sun` is the scene's DirectionalLight3D; a moon light is added.
@@ -42,6 +62,9 @@ func setup(p_clock: DayClock, env: Environment, sun: DirectionalLight3D, host_mo
 		_sky = env.sky.sky_material
 		_sky.sky_cover = star_texture()
 		_sky.ground_bottom_color = Color(0.08, 0.07, 0.06)
+	if env != null and env.sky != null and env.sky.sky_material is ShaderMaterial:
+		_sky_shader = env.sky.sky_material
+		_sky_shader.set_shader_parameter("stars", star_texture())
 
 
 func _ready() -> void:
@@ -60,6 +83,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	clock.advance(delta)
+	_cloud_drift += CLOUD_DRIFT * delta
+	_follow_grove(delta)
 	apply()
 	if is_host and not listeners.is_empty():
 		_since_sync += delta
@@ -69,9 +94,104 @@ func _process(delta: float) -> void:
 				_send(id, &"sync_hour", [clock.hour])
 
 
+## Moves grove_amount towards where the player stands (checked a few times a second).
+func _follow_grove(delta: float) -> void:
+	if not grove_weight.is_valid():
+		return
+	_since_grove_check += delta
+	if _since_grove_check >= 0.25:
+		_since_grove_check = 0.0
+		_grove_target = clampf(grove_weight.call(), 0.0, 1.0)
+		if highland_weight.is_valid():
+			_highland_target = clampf(highland_weight.call(), 0.0, 1.0)
+	var fade: float = clock.grove.get("fade_seconds", 3.0)
+	grove_amount = move_toward(grove_amount, _grove_target, delta / fade)
+	highland_amount = move_toward(highland_amount, _highland_target, delta / float(clock.highlands.get("fade_seconds", 4.0)))
+
+
+## The hour's look with the grove look blended in by `amount` (0..1): green, misty light. The
+## grove fog is scaled by the hour's ambient light, so grove nights stay dark.
+static func with_grove(look: Dictionary, grove: Dictionary, amount: float) -> Dictionary:
+	if amount <= 0.0 or grove.is_empty():
+		return look
+	var out := look.duplicate()
+	var a := clampf(amount, 0.0, 1.0)
+	var tint: Color = grove.light_tint
+	var m: float = grove.mix * a
+	var fog: Color = (grove.fog_color as Color) * clampf(float(look.ambient), 0.15, 1.0)
+	fog.a = 1.0
+	out.fog_color = (look.fog_color as Color).lerp(fog, a)
+	out.fog_density = lerpf(float(look.fog_density), maxf(float(look.fog_density), float(grove.fog_density)), a)
+	out.sun_color = (look.sun_color as Color).lerp((look.sun_color as Color) * tint, m)
+	out.sky_horizon = (look.sky_horizon as Color).lerp(out.fog_color, m)
+	return out
+
+
+## The look with the dark mist (S4-15) blended in by `amount`: close, dark fog and dimmer light.
+static func with_dark_mist(look: Dictionary, amount: float) -> Dictionary:
+	if amount <= 0.0:
+		return look
+	var a := clampf(amount, 0.0, 1.0)
+	var out := look.duplicate()
+	out.fog_color = (look.fog_color as Color).lerp(Color(0.035, 0.03, 0.055), a * 0.9)
+	out.fog_density = lerpf(float(look.fog_density), maxf(float(look.fog_density), 0.07), a)
+	out.ambient = float(look.ambient) * (1.0 - 0.35 * a)
+	return out
+
+
+## The look at hour `h`, with the morning mist (open ground only), the Highlands and the grove
+## blended in by how much the player stands in each.
+static func look_at(c: DayClock, h: float, grove: float, highland: float) -> Dictionary:
+	var look := c.sample(h)
+	look = with_mist(look, c.morning_mist, h, clampf(1.0 - grove - highland, 0.0, 1.0))
+	look = with_highlands(look, c.highlands, highland)
+	return with_grove(look, c.grove, grove)
+
+
+## How thick the morning mist is at hour `h` (0..1): rising from mist.from to mist.peak, gone by
+## mist.gone.
+static func mist_at(mist: Dictionary, h: float) -> float:
+	if mist.is_empty() or h <= float(mist.from) or h >= float(mist.gone):
+		return 0.0
+	if h < float(mist.peak):
+		return smoothstep(float(mist.from), float(mist.peak), h)
+	return 1.0 - smoothstep(float(mist.peak), float(mist.gone), h)
+
+
+## The look with the morning mist at hour `h` blended in by `amount` (how open the ground is): thicker
+## fog the colour of the mist, scaled by the light so it is never brighter than the morning.
+static func with_mist(look: Dictionary, mist: Dictionary, h: float, amount: float) -> Dictionary:
+	var a := mist_at(mist, h) * clampf(amount, 0.0, 1.0)
+	if a <= 0.0:
+		return look
+	var out := look.duplicate()
+	var fog: Color = (mist.fog_color as Color) * clampf(float(look.ambient) * 1.15, 0.2, 1.0)
+	fog.a = 1.0
+	out.fog_color = (look.fog_color as Color).lerp(fog, a)
+	out.fog_density = lerpf(float(look.fog_density), maxf(float(look.fog_density), float(mist.fog_density)), a)
+	return out
+
+
+## The look with the Highlands blended in by `amount`: thinner fog (clear, crisp air), a cooler light
+## and a clearer horizon.
+static func with_highlands(look: Dictionary, hl: Dictionary, amount: float) -> Dictionary:
+	if amount <= 0.0 or hl.is_empty():
+		return look
+	var out := look.duplicate()
+	var a := clampf(amount, 0.0, 1.0)
+	var m: float = hl.mix * a
+	var fog: Color = (hl.fog_color as Color) * clampf(float(look.ambient), 0.15, 1.0)
+	fog.a = 1.0
+	out.fog_color = (look.fog_color as Color).lerp(fog, m)
+	out.fog_density = lerpf(float(look.fog_density), minf(float(look.fog_density), float(hl.fog_density)), a)
+	out.sun_color = (look.sun_color as Color).lerp((look.sun_color as Color) * (hl.light_tint as Color), m)
+	return out
+
 ## Draws the current hour: sun and moon direction and strength, sky colours, stars, fog, ambient.
 func apply() -> void:
-	var look := clock.sample(clock.hour)
+	PetBody.night = PetBody.night_from_hour(clock.hour)  # night-glowing creatures shine with it
+	var look := look_at(clock, clock.hour, grove_amount, highland_amount)
+	look = with_dark_mist(look, dark_mist_amount)
 	var to_sun := DayClock.sun_direction(clock.hour)
 	if _sun != null:
 		_sun.light_color = look.sun_color
@@ -87,15 +207,70 @@ func apply() -> void:
 		_sky.sky_horizon_color = look.sky_horizon
 		_sky.ground_horizon_color = (look.sky_horizon as Color).darkened(0.35)
 		_sky.sky_cover_modulate = Color(1, 1, 1, look.stars)
+	if _sky_shader != null:
+		sky_shader_look(_sky_shader, look, to_sun, _cloud_drift)
 	if _env != null:
 		_env.fog_light_color = look.fog_color
 		_env.fog_density = look.fog_density
 		_env.ambient_light_energy = look.ambient
 
 
-## HOST. Sets the time for everyone (the /time command).
+## Sets Haven's sky shader (S4-13) for `look` (an hour's look), the sun's direction and how far the
+## clouds have drifted.
+static func sky_shader_look(mat: ShaderMaterial, look: Dictionary, to_sun: Vector3, drift: Vector2) -> void:
+	var day := clampf(float(look.ambient), 0.0, 1.0)
+	var sun: Color = look.sun_color
+	var horizon: Color = look.sky_horizon
+	mat.set_shader_parameter("sky_top", look.sky_top)
+	mat.set_shader_parameter("sky_horizon", horizon)
+	mat.set_shader_parameter("below", look.fog_color)
+	mat.set_shader_parameter("stars_amount", float(look.stars))
+	mat.set_shader_parameter("cloud_drift", drift)
+	var lit := Color.WHITE.lerp(sun, 0.45) if float(look.sun_energy) > 0.01 else Color.WHITE
+	var cloud := horizon.lerp(lit, smoothstep(0.2, 0.9, day))
+	mat.set_shader_parameter("cloud_color", cloud)
+	mat.set_shader_parameter("cloud_shade", cloud.darkened(0.22).lerp(horizon, 0.25))
+	# The warm glow round the sun: only while it is up, strongest when it is low.
+	var glow := 0.0
+	if float(look.sun_energy) > 0.01:
+		glow = clampf(1.0 - to_sun.y * 2.2, 0.0, 1.0)
+	mat.set_shader_parameter("glow_color", sun)
+	mat.set_shader_parameter("glow_amount", glow)
+
+
+## A new material for Haven's sky (sky.gdshader), with its cloud texture.
+static func make_sky_material() -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = load(SKY_SHADER)
+	mat.set_shader_parameter("stars", star_texture())
+	mat.set_shader_parameter("cloud_noise", cloud_texture())
+	return mat
+
+
+## A 256x256 tiling noise picture the clouds are drawn from (made once, in code).
+static func cloud_texture() -> NoiseTexture2D:
+	if _clouds != null:
+		return _clouds
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.seed = 11
+	noise.frequency = 0.012
+	noise.fractal_octaves = 4
+	_clouds = NoiseTexture2D.new()
+	_clouds.width = 256
+	_clouds.height = 256
+	_clouds.seamless = true
+	_clouds.generate_mipmaps = true
+	_clouds.noise = noise
+	return _clouds
+
+## HOST. Sets the time for everyone (the /time command). Time only goes forward: an earlier hour is
+## that hour tomorrow.
 func set_hour(h: float) -> void:
-	clock.hour = DayClock.wrap_hour(h)
+	var wrapped := DayClock.wrap_hour(h)
+	if wrapped < clock.hour:
+		clock.day += 1
+	clock.hour = wrapped
 	apply()
 	hour_set.emit(clock.hour)
 	for id: int in listeners:
@@ -136,19 +311,22 @@ static func format_hour(h: float) -> String:
 	return "%02d:%02d" % [floori(minutes / 60.0), minutes % 60]
 
 
-## A 1024x512 night-sky panorama of small stars, made once in code (no image asset).
+## A 2048x1024 night-sky panorama of small stars, made once in code (no image asset).
 static func star_texture() -> ImageTexture:
 	if _stars != null:
 		return _stars
-	var img := Image.create(1024, 512, false, Image.FORMAT_RGBA8)
+	var img := Image.create(2048, 1024, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	for i in range(1400):
-		var x := rng.randi_range(0, 1023)
-		var y := rng.randi_range(0, 300)  # upper sky only; the horizon stays clear
-		var b := rng.randf_range(0.35, 1.0) * (1.0 - float(y) / 360.0)
-		img.set_pixel(x, y, Color(b, b, b * 1.05, 1.0))
+	for i in range(3600):
+		var x := rng.randi_range(0, 2047)
+		var y := rng.randi_range(0, 500)  # upper sky only (the horizon is at 512)
+		# S4-13: brighter overall, a few much brighter, a few a little warm.
+		var b := pow(rng.randf(), 2.2) * 0.75 + 0.25
+		b *= 1.0 - float(y) / 800.0
+		var tint := Color(b, b, b * 1.06, 1.0) if i % 7 else Color(b, b * 0.94, b * 0.82, 1.0)
+		img.set_pixel(x, y, tint)
 	_stars = ImageTexture.create_from_image(img)
 	return _stars
 

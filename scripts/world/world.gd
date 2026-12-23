@@ -16,7 +16,10 @@ const SECRETS_PATH := "res://config/secrets.cfg"
 ## Most AI lines the host asks for in one session (cost control); scripted lines after that.
 const AI_LINES_PER_SESSION := 200
 ## What a tool does, shown when it is picked in the hotbar.
-const TOOL_HINTS := {"air": "ui.tool.hint_air", "light": "ui.tool.hint_light"}
+const TOOL_HINTS := {"air": "ui.tool.hint_air", "light": "ui.tool.hint_light", "updraft": "ui.tool.hint_updraft"}
+## Message for each SleepSync refusal (others: ui.sleep.error.unknown).
+const SLEEP_ERRORS := {"not_night": "ui.sleep.error.not_night", "taken": "ui.sleep.error.taken",
+	"too_far": "ui.sleep.error.too_far"}
 
 var registry: ItemRegistry
 ## The host's own inventory. Null on clients (the host owns inventories; see EditSync).
@@ -26,6 +29,7 @@ var spawner: PlayerSpawner
 var edit_sync: EditSync
 ## Crafting requests and answers (the host does every craft).
 var craft_sync: CraftSync
+var reward_sync: RewardSync
 ## Host only: grows planted saplings into trees.
 var grower: SaplingGrower
 ## Notes and chests in structures (the watchtower).
@@ -35,11 +39,28 @@ var pet_sync: PetSync
 ## NPCs who live at structures, and talking to them.
 var npc_sync: NpcSync
 var memory: MemorySync
+## S4-14: landmarks found and the roster, for the compass bar.
+var compass: CompassSync
+var compass_bar: CompassBar
+## S4-15: hearts (host decides), and the hearts on screen.
+var health: HealthSync
+var hearts_bar: HeartsBar
+## S4-15: the dark mist: its rules, the banks you see, and (host) what standing in it costs.
+var dark_mist: DarkMist
+var mist_banks: MistBanks
+var mist_watch: MistWatch
+var shadows: ShadowSync
+var shadow_view: ShadowView
+## HOST: flowing water.
+var water_flow: WaterFlow
 var elements: ElementSync
+var sleep: SleepSync
 ## Host of an online game only: saves the world (WorldSaver).
 var saver: WorldSaver
 ## Day/night cycle; the host's clock is the one every peer follows.
 var day_night: DayNight
+## S4-12: real light at night from lanterns, torches and glowcaps (made when the terrain starts).
+var block_lights: BlockLights
 ## True once the terrain is set up from a known seed.
 var started := false
 var local_player: CharacterBody3D = null
@@ -74,6 +95,9 @@ func _ready() -> void:
 	craft_sync.name = "CraftSync"
 	craft_sync.player_for = edit_sync.player_for
 	add_child(craft_sync)
+	reward_sync = RewardSync.new()
+	reward_sync.name = "RewardSync"
+	add_child(reward_sync)
 	structures = StructureSync.new()
 	structures.name = "StructureSync"
 	structures.player_for = edit_sync.player_for
@@ -99,6 +123,10 @@ func _ready() -> void:
 	elements.player_for = edit_sync.player_for
 	elements.local_player = func() -> Node3D: return local_player
 	add_child(elements)
+	sleep = SleepSync.new()
+	sleep.name = "SleepSync"  # same path on every peer: its RPCs depend on it
+	sleep.player_for = edit_sync.player_for
+	add_child(sleep)
 
 	if multiplayer.is_server():
 		_start(world_seed)
@@ -134,6 +162,7 @@ func _start(p_seed: int) -> void:
 	building = BuildingController.new()
 	building.name = "BuildingController"
 	building.setup(world_seed, registry, inventory, terrain)
+	building.digging = Digging.load_file(registry)  # S4-3: breaking takes a moment; the host checks it
 	building.edit_applied.connect(func(d: Dictionary) -> void:
 		print("edit #%d (%d,%d,%d) -> %d, edit_count=%d" % [d.seq, d.x, d.y, d.z, d.id, building.edit_log.edit_count()]))
 	add_child(building)
@@ -149,38 +178,136 @@ func _start(p_seed: int) -> void:
 	edit_sync.snapshot_failed.connect(func(error: String) -> void:
 		if mm != null:
 			mm.return_to_menu(Strings.t("net.snapshot_failed", {"error": error})))
+	if not save.is_empty():
+		edit_sync.load_guest_inventories(WorldSaver.guest_inventories_from(save.envelope, registry))
 	edit_sync.attach(building)
 	if edit_sync.is_host:
 		_start_terrain()
 	craft_sync.attach(building, Crafter.load_file(registry), 1 if edit_sync.is_host else 0)
+	reward_sync.attach(building, 1 if edit_sync.is_host else 0)
 	structures.setup(world_seed, building, 1 if edit_sync.is_host else 0)
 	memory.setup(world_seed, building, 1 if edit_sync.is_host else 0, GameSettings.get_bool(GameSettings.SHOW_MEMORY_STONES))
 	if not save.is_empty():
 		structures.load_opened(WorldSaver.opened_chests_from(save.envelope))
-	var saved_pet: Dictionary = WorldSaver.pet_from(save.envelope, Time.get_unix_time_from_system()) if not save.is_empty() else {}
+	var saved_pets: Array = WorldSaver.pets_from(save.envelope, Time.get_unix_time_from_system()) if not save.is_empty() else []
 	var meadow := Vector3(0.5, TerrainGenerator.height_at(world_seed, 0, 0) + 1, 0.5)
 	# A new cat waits a few steps ahead of the spawn, towards the watchtower: in view from the start.
 	var ahead := Basis(Vector3.UP, PlayerSpawner.spawn_yaw_for(world_seed, meadow)) * Vector3.FORWARD * 5.0
 	pet_sync.new_cat_offset = Vector3(ahead.x, 1.0, ahead.z)
-	pet_sync.setup(building, meadow, terrain, 1 if edit_sync.is_host else 0, saved_pet)
+	pet_sync.world_seed = world_seed
+	pet_sync.wild_enabled = edit_sync.is_host  # wild creatures live in the world (S3-6)
+	if not save.is_empty():
+		pet_sync.trust = PetTrust.from_dict(save.envelope.get("pet_trust"))  # taming progress (S3-7)
+		memory.load_saved(save.envelope.get("memory"))  # verses remembered (S3-10)
+	# S4-14: the landmarks each player has found, and who is in the game, for the compass bar.
+	compass = CompassSync.new()
+	compass.name = "CompassSync"  # same path on every peer: its RPCs depend on it
+	compass.setup(world_seed, 1 if edit_sync.is_host else 0)
+	compass.player_for = edit_sync.player_for
+	if not save.is_empty():
+		compass.load_saved(save.envelope.get("discoveries"))
+	add_child(compass)
+	# S4-15: hearts. A new world is Peaceful if this player chose that in the menu; a saved one keeps its own.
+	health = HealthSync.new()
+	health.name = "HealthSync"  # same path on every peer: its RPCs depend on it
+	var peaceful := GameSettings.get_bool(GameSettings.PEACEFUL_NEW_WORLDS)
+	if not save.is_empty():
+		peaceful = health.load_saved(save.envelope.get("health"))
+	health.setup(1 if edit_sync.is_host else 0, peaceful)
+	health.bed_check = func(c: Vector3i) -> bool: return sleep.bed_foot(c) != null
+	sleep.went_to_bed.connect(health.remember_bed)
+	add_child(health)
+	pet_sync.setup(building, meadow, terrain, 1 if edit_sync.is_host else 0, saved_pets)
 	elements.setup(building, structures, pet_sync, 1 if edit_sync.is_host else 0)
 	if edit_sync.is_host:
 		grower = SaplingGrower.new()
 		grower.name = "SaplingGrower"
 		grower.setup(building)  # after the save is loaded: saplings in it start growing again
+		if not save.is_empty():
+			grower.load_timers(WorldSaver.saplings_from(save.envelope))  # and keep their progress
 		add_child(grower)
+		# Flowing water: water runs into places dug or opened next to it (as ordinary world edits).
+		water_flow = WaterFlow.new()
+		water_flow.name = "WaterFlow"
+		water_flow.setup(building)
+		add_child(water_flow)
 
 	day_night = DayNight.new()
 	day_night.name = "DayNight"  # same path on every peer: its RPCs depend on it
-	day_night.setup(DayClock.load_default(), $WorldEnvironment.environment, $Sun, edit_sync.is_host)
+	var clock := DayClock.load_default()
+	if not save.is_empty() and WorldSaver.hour_from(save.envelope) >= 0.0:
+		clock.hour = WorldSaver.hour_from(save.envelope)  # Continue: the same time of day
+		clock.day = WorldSaver.day_from(save.envelope)
+	# S4-13: Haven's own sky (clouds, the sun's glow), redrawn a little each frame as it changes.
+	var env: Environment = $WorldEnvironment.environment
+	if env.sky != null:
+		env.sky.sky_material = DayNight.make_sky_material()
+		env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+	day_night.setup(clock, $WorldEnvironment.environment, $Sun, edit_sync.is_host)
+	day_night.highland_weight = func() -> float:
+		if local_player == null:
+			return 0.0
+		var hp := local_player.global_position
+		return TerrainGenerator.highland_weight(world_seed, floori(hp.x), floori(hp.z))
+	day_night.grove_weight = func() -> float:
+		if local_player == null:
+			return 0.0
+		var p := local_player.global_position
+		return TerrainGenerator.grove_weight(world_seed, floori(p.x), floori(p.z))
+	pet_sync.day_now = func() -> int: return day_night.clock.day
+	# S4-7: wind high up, for the local player.
+	var wind := WindSound.new()
+	wind.name = "WindSound"
+	wind.player_position = func() -> Vector3:
+		return local_player.global_position if local_player != null else Vector3.ZERO
+	add_child(wind)
+	# S4-8: mist and sound at each waterfall (worked out from the seed on every peer).
+	for f: Dictionary in TerrainGenerator.waterfalls(world_seed):
+		add_child(WaterfallEffects.make(f))
+	# S4-10: the glow and fireflies of each enchanted grove.
+	for g: Dictionary in Glades.glades(world_seed):
+		var fx := GladeEffects.make(g)
+		fx.hour = func() -> float: return day_night.clock.hour
+		add_child(fx)
 	add_child(day_night)
+	_setup_mist()
+	sleep.setup(building, day_night, 1 if edit_sync.is_host else 0)
 	npc_sync.setup(world_seed, day_night, make_dialogue() if edit_sync.is_host else null, 1 if edit_sync.is_host else 0)
 
+	# S4-0: F3 frame counter and /fps (host and guest).
+	var frames := FrameCounter.new()
+	frames.name = "FrameCounter"
+	add_child(frames)
 	var console := DebugConsole.new()
 	console.name = "DebugConsole"
+	console.add_command("fps", frames.report)
 	console.add_command("time", _debug_time)
 	console.add_command("tower", _debug_tower)
+	console.add_command("grove", _debug_grove)
+	console.add_command("landmarks", _debug_landmarks)
+	console.add_command("found", _debug_found)
+	console.add_command("hearts", _debug_hearts)
+	console.add_command("hurt", _debug_hurt)
+	console.add_command("mist", _debug_mist)
+	console.add_command("shadow", _debug_shadow)
+	console.add_command("shadows", _debug_shadows)
+	console.add_command("flow", _debug_flow)
+	console.add_command("graphics", func(args: PackedStringArray) -> String:
+		if args.is_empty():
+			return Strings.t("debug.graphics", {"level": Strings.t(GraphicsQuality.LABELS[GraphicsQuality.current()])})
+		if not GraphicsQuality.LEVELS.has(args[0]):
+			return Strings.t("debug.graphics.usage")
+		GraphicsQuality.save(args[0])
+		apply_graphics(args[0])
+		return Strings.t("debug.graphics", {"level": Strings.t(GraphicsQuality.LABELS[args[0]])}))
+	console.add_command("lights", func() -> String:
+		if block_lights == null:
+			return Strings.t("debug.lights.none")
+		return Strings.t("debug.lights", {"known": block_lights.chooser.count, "lit": block_lights.lit_cells().size(),
+			"pool": block_lights.data.pool, "strength": roundi(block_lights.data.strength_at(day_night.clock.hour) * 100.0)}))
 	console.add_command("pet", _debug_pet)
+	console.add_command("pets", _debug_pets)
+	console.add_command("wild", _debug_wild)
 	console.add_command("npc", _debug_npc)
 	console.add_command("stones", _debug_stones)
 	console.add_command("seq", func() -> String:
@@ -192,6 +319,9 @@ func _start(p_seed: int) -> void:
 		console.add_command("drop", _debug_drop)
 		console.add_command("grow", _debug_grow)
 		console.add_command("bloom", _debug_bloom)
+		console.add_command("rebuild", _debug_rebuild)
+		console.add_command("spawnpet", _debug_spawnpet)
+		console.add_command("tamepet", _debug_tamepet)
 	add_child(console)
 
 	# Only a hosted game saves. Opening world.tscn straight from the editor never overwrites a world.
@@ -201,6 +331,14 @@ func _start(p_seed: int) -> void:
 		saver.setup(WorldSaver.path_for(mm.world_name), building, inventory)
 		saver.opened_chests = structures.opened_keys
 		saver.pets = pet_sync.to_save
+		saver.guest_inventories = edit_sync.guest_inventories_to_save
+		saver.hour = func() -> float: return day_night.clock.hour
+		saver.day = func() -> int: return day_night.clock.day
+		saver.pet_trust = func() -> Dictionary: return pet_sync.trust.to_dict()
+		saver.memory = memory.to_save
+		saver.discoveries = compass.to_save
+		saver.health = health.to_save
+		saver.saplings = grower.to_save
 		add_child(saver)
 		var panel := SavePanel.new()
 		panel.setup(saver)
@@ -212,6 +350,75 @@ func _start(p_seed: int) -> void:
 		_setup_local_player()
 
 
+## S4-13: sets the graphics quality (GraphicsQuality.LOW, MEDIUM or HIGH) on everything it reaches:
+## shadows, the sky, water, lantern lights and (once the local player is in) the view distance.
+## S4-15: the dark mist. Every peer draws it and slows its own player in it; the host wears hearts down.
+func _setup_mist() -> void:
+	dark_mist = DarkMist.new(world_seed)
+	var chooser: LightChooser = block_lights.chooser if block_lights != null else null
+	var ranges: Dictionary = block_lights.ranges() if block_lights != null else {}
+	mist_banks = MistBanks.new()
+	mist_banks.name = "MistBanks"
+	mist_banks.setup(world_seed, dark_mist, day_night, health)
+	mist_banks.lights = chooser
+	mist_banks.ranges = ranges
+	mist_banks.camera = func() -> Camera3D: return get_viewport().get_camera_3d()
+	mist_banks.player = func() -> PlayerController: return local_player as PlayerController
+	add_child(mist_banks)
+	if edit_sync.is_host:
+		mist_watch = MistWatch.new()
+		mist_watch.name = "MistWatch"
+		mist_watch.mist = dark_mist
+		mist_watch.health = health
+		mist_watch.lights = chooser
+		mist_watch.ranges = ranges
+		mist_watch.hour = func() -> float: return day_night.clock.hour
+		mist_watch.bodies = _player_bodies
+		add_child(mist_watch)
+	# Shadow creatures: the host decides; every peer draws them.
+	shadows = ShadowSync.new()
+	shadows.name = "ShadowSync"  # same path on every peer: its RPCs depend on it
+	shadows.setup(world_seed, ShadowRules.load_file(), dark_mist, health, 1 if edit_sync.is_host else 0)
+	shadows.lights = chooser
+	shadows.ranges = ranges
+	shadows.hour = func() -> float: return day_night.clock.hour
+	shadows.bodies = _player_bodies
+	shadows.player_for = edit_sync.player_for
+	shadows.push_local = func(impulse: Vector3) -> void:
+		var me := local_player as PlayerController
+		if me != null:
+			me.push(impulse)
+	if edit_sync.is_host:
+		elements.light_used.connect(func(eye: Vector3) -> void: shadows.lens_shone(eye))
+	add_child(shadows)
+	shadow_view = ShadowView.new()
+	shadow_view.name = "ShadowView"
+	shadow_view.setup(shadows, func() -> Camera3D: return get_viewport().get_camera_3d())
+	add_child(shadow_view)
+
+
+## Player bodies by peer id (never pets).
+func _player_bodies() -> Dictionary:
+	var out := {}
+	for b: Node in players.get_children():
+		if b is Node3D and str(b.name).is_valid_int():
+			out[str(b.name).to_int()] = b
+	return out
+
+
+func apply_graphics(level: String) -> void:
+	var env: Environment = $WorldEnvironment.environment
+	var to := {"env": env, "sun": $Sun, "sky": env.sky, "water": BlockLibrary.last_water, "shadow_atlas": true}
+	if env.sky != null:
+		to.sky_material = env.sky.sky_material
+	if day_night != null:
+		to.moon = day_night.get_node_or_null("Moon")
+	if block_lights != null:
+		to.lights = block_lights
+	if local_player != null:
+		to.viewer = local_player.get_node_or_null("VoxelViewer")
+	GraphicsQuality.apply(level, to)
+
 ## Gives the terrain its mesher, generator (seed + edits) and bounds. Host: at once. Client: when
 ## EditSync has downloaded the world.
 func _start_terrain() -> void:
@@ -220,7 +427,26 @@ func _start_terrain() -> void:
 	mesher.occlusion_enabled = true  # soft dark corners where blocks meet (vertex colour)
 	mesher.occlusion_darkness = 0.7
 	terrain.mesher = mesher
-	terrain.generator = SeedVoxelGenerator.new(world_seed, building.overlay)
+	terrain.mesh_block_size = 32  # S4-7: fewer, bigger chunks to draw (mountains have a lot of surface)
+	var generator := SeedVoxelGenerator.new(world_seed, building.overlay)
+	# S4-12: lanterns, torches and glowcaps light up the night (the nearest few get a real light).
+	block_lights = BlockLights.new()
+	block_lights.name = "BlockLights"
+	var light_data := BlockLightData.load_file(building.registry)
+	generator.report_ids = light_data.kinds
+	block_lights.setup(light_data, building, generator.take_found,
+		func() -> float: return day_night.clock.hour if day_night != null else 12.0,
+		func() -> Variant:
+			var cam := get_viewport().get_camera_3d()
+			return cam.global_position if cam != null else null)
+	add_child(block_lights)
+	if mist_banks != null:  # a guest's terrain starts after the mist (once the world has arrived)
+		mist_banks.lights = block_lights.chooser
+		mist_banks.ranges = block_lights.ranges()
+		shadows.lights = block_lights.chooser
+		shadows.ranges = block_lights.ranges()
+	terrain.generator = generator
+	apply_graphics(GraphicsQuality.current())
 	# Same world limits the host's WorldEditLog enforces for edits.
 	var limits := building.edit_log
 	var r := limits.max_horizontal
@@ -242,6 +468,8 @@ func _setup_local_player() -> void:
 	p.spawn_point = PlayerSpawner.spawn_point_for(world_seed, multiplayer.get_unique_id())
 	p.spawn_yaw = PlayerSpawner.spawn_yaw_for(world_seed, p.spawn_point)  # facing the watchtower
 	p.void_y = building.edit_log.min_y - 16.0  # well below the lowest block anyone can edit
+	apply_graphics(GraphicsQuality.current())  # S4-13: the view distance is the local player's
+	p.block_at = building.block_at  # ladders (S4-2)
 	p.respawn()  # hovers until the ground under it has loaded
 
 	# Clients show and use the copy of their inventory the host keeps sending.
@@ -249,25 +477,50 @@ func _setup_local_player() -> void:
 	var interactor := BlockInteractor.new()
 	interactor.name = "BlockInteractor"
 	interactor.setup(building, terrain, p.get_node("Head/Camera3D"), p, my_inventory)
+	interactor.digging = building.digging
 	p.add_child(interactor)
 	var hotbar := Hotbar.new()
 	hotbar.setup(interactor, my_inventory, registry)
 	add_child(hotbar)
-	var crafting := CraftingPanel.new()
-	crafting.name = "CraftingPanel"
-	crafting.setup(craft_sync, my_inventory, p)
-	add_child(crafting)
-	interactor.workbench_used.connect(func() -> void: crafting.set_open(true))
 	var screen := InventoryScreen.new()
 	screen.name = "InventoryScreen"
-	screen.setup(my_inventory, registry)
+	screen.setup(my_inventory, registry, craft_sync, p)
 	screen.move_requested.connect(edit_sync.request_move)
 	add_child(screen)
+	interactor.workbench_used.connect(screen.open_crafting)
 	var prompt := InteractPrompt.new()
 	prompt.name = "InteractPrompt"
 	prompt.setup(structures, p.get_node("Head/Camera3D"), terrain, pet_sync, npc_sync, memory)
+	if compass_bar == null:
+		compass_bar = CompassBar.new()
+		compass_bar.name = "CompassBar"
+		var cam: Camera3D = p.get_node("Head/Camera3D")
+		compass_bar.setup(compass, players, func() -> Camera3D: return cam if is_instance_valid(cam) else null)
+		add_child(compass_bar)
+	if hearts_bar == null:
+		hearts_bar = HeartsBar.new()
+		hearts_bar.name = "HeartsBar"
+		hearts_bar.setup(health)
+		add_child(hearts_bar)
+		health.fainted.connect(func() -> void:
+			var me := local_player as PlayerController
+			if me != null:
+				me.dazed = true)
+		health.woke.connect(func(at: Variant) -> void:
+			var me := local_player as PlayerController
+			if me != null:
+				me.dazed = false
+				me.respawn(at))
+	p.landed.connect(health.report_fall)
 	prompt.held_item = interactor.selected_item
+	prompt.nothing_in_view.connect(func() -> void: screen.set_open(true))  # E opens the inventory (S3-12)
 	add_child(prompt)
+	var pets_panel := PetsPanel.new()
+	pets_panel.name = "PetsPanel"
+	pets_panel.setup(pet_sync)
+	add_child(pets_panel)
+	pet_sync.local_hand = interactor.selected_item
+	pet_sync.local_body = func() -> Node3D: return p
 	var speech := DialogueBox.new()
 	speech.name = "DialogueBox"
 	speech.setup(npc_sync)
@@ -281,9 +534,66 @@ func _setup_local_player() -> void:
 		if hint != "":
 			prompt.show_message(Strings.t(hint)))
 	elements.pushed.connect(func(player: String) -> void: prompt.show_message(Strings.t("ui.tool.pushed", {"player": player})))
+	# The Updraft Charm (S3-10): the host starts and ends each flight; a timer shows what is left.
+	var flight_label := _make_flight_label()
+	elements.updraft_changed.connect(func(peer: int, seconds: float) -> void:
+		if peer != multiplayer.get_unique_id():
+			return
+		var was_on: bool = p.updraft_on
+		p.set_updraft(seconds)
+		if seconds > 0.0:
+			prompt.show_message(Strings.t("ui.tool.updraft_on"))
+		elif was_on:
+			prompt.show_message(Strings.t("ui.tool.updraft_over")))
+	elements.use_refused.connect(func(error: String, seconds: float) -> void:
+		if error == "flying":
+			prompt.show_message(Strings.t("ui.tool.updraft_flying"))
+		elif error == "resting":
+			prompt.show_message(Strings.t("ui.tool.updraft_resting", {"time": clock_text(seconds)})))
+	var flight_timer := Timer.new()
+	flight_timer.wait_time = 0.25
+	flight_timer.autostart = true
+	flight_timer.timeout.connect(func() -> void:
+		flight_label.visible = p.updraft_on
+		if p.updraft_on:
+			flight_label.text = Strings.t("ui.tool.updraft_time", {"time": clock_text(p.updraft_left)}))
+	add_child(flight_timer)
 	structures.inscription_revealed.connect(func(key: String) -> void:
 		if (structures.spots[key].center as Vector3).distance_to(p.global_position) < ElementSync.LIGHT_RANGE + 4.0:
 			prompt.show_message(Strings.t("ui.tool.revealed")))
+	# Beds (S3-11, S3-17): E or a right click on a bed at night lies down; when everyone is in bed they
+	# rest a few seconds (the veil darkens), then it is morning.
+	prompt.sleep = sleep
+	prompt.building = building
+	var sleep_view := _make_sleep_view()
+	var my_bed := {"cell": Vector3i.ZERO}
+	var me := multiplayer.get_unique_id()
+	sleep.sleepers_changed.connect(func(peers: Array, total: int, rest: float) -> void:
+		if peers.has(me):
+			if not p.sleeping:
+				p.lie_down(sleep.lie_point(my_bed.cell), sleep.toward_feet(my_bed.cell))
+			if rest > 0.0:
+				sleep_view.text.text = Strings.t("ui.sleep.resting")
+			else:
+				sleep_view.text.text = Strings.t("ui.sleep.alone") if total <= 1 \
+					else Strings.t("ui.sleep.waiting", {"asleep": peers.size(), "total": total})
+		elif p.sleeping:
+			p.stand_up()
+		_fade_veil(sleep_view.veil, rest)
+		sleep_view.layer.visible = p.sleeping)
+	sleep.woke_up.connect(func() -> void:
+		p.stand_up()
+		_fade_veil(sleep_view.veil, 0.0)
+		sleep_view.layer.visible = false
+		prompt.show_message(Strings.t("ui.sleep.morning")))
+	sleep.refused.connect(func(error: String) -> void:
+		prompt.show_message(Strings.t(SLEEP_ERRORS.get(error, "ui.sleep.error.unknown"))))
+	p.wants_to_get_up.connect(func() -> void:
+		_fade_veil(sleep_view.veil, 0.0)
+		sleep_view.layer.visible = false
+		sleep.request_wake())
+	prompt.bed_chosen.connect(func(cell: Vector3i) -> void: my_bed.cell = cell)
+	interactor.bed_used.connect(prompt.use_bed)  # right click on a bed (S3-17)
 	var stone_panel := MemoryPanel.new()
 	stone_panel.name = "MemoryPanel"
 	stone_panel.setup(memory)
@@ -291,6 +601,81 @@ func _setup_local_player() -> void:
 	memory.bloomed.connect(func(_key: String, player: String) -> void:
 		if not stone_panel.is_open():
 			prompt.show_message(Strings.t("ui.memory.bloomed", {"player": player})))
+	structures.rebuilt.connect(func(key: String) -> void:  # S4-11: a ruin finished, seen by everyone
+		var done := str(structures.rebuilds[key].marker.get("done", ""))
+		if Strings.has(done):
+			prompt.show_message(Strings.t(done)))
+	# Break time (S3-15): optional, set by a parent in the main menu. Off: this does nothing.
+	var break_screen := BreakScreen.new()
+	break_screen.name = "BreakScreen"
+	break_screen.setup(BreakTime.load_saved(), reward_sync, func() -> void:
+		if saver != null:
+			saver.save_now())
+	break_screen.showing_changed.connect(func(on: bool) -> void: p.held_still = on)
+	break_screen.reward_arrived.connect(func() -> void: prompt.show_message(Strings.t("ui.break.reward")))
+	break_screen.reward_problem.connect(prompt.show_message)
+	add_child(break_screen)
+	p.held_still = break_screen.is_showing()
+
+
+## "m:ss" for `seconds` (rounded up).
+static func clock_text(seconds: float) -> String:
+	var s := maxi(ceili(seconds), 0)
+	return "%d:%02d" % [s / 60, s % 60]
+
+
+## A dim veil and a line of text while this player is in bed: {layer: CanvasLayer, text: Label}.
+func _make_sleep_view() -> Dictionary:
+	var layer := CanvasLayer.new()
+	layer.name = "SleepView"
+	layer.layer = 4
+	layer.visible = false
+	var veil := ColorRect.new()
+	veil.color = Color(0.02, 0.03, 0.08, SLEEP_VEIL)
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(veil)
+	var label := Label.new()
+	label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	label.grow_vertical = Control.GROW_DIRECTION_BOTH
+	label.add_theme_font_size_override("font_size", 22)
+	label.add_theme_color_override("font_color", Color(0.9, 0.9, 1.0))
+	layer.add_child(label)
+	add_child(layer)
+	return {"layer": layer, "text": label, "veil": veil}
+
+
+## How dark the sleep veil is while lying awake, and at the end of the rest before morning.
+const SLEEP_VEIL := 0.3
+const SLEEP_VEIL_DARK := 0.94
+
+
+## Darkens the veil over `rest` seconds (everyone is in bed), or back to SLEEP_VEIL (0).
+func _fade_veil(veil: ColorRect, rest: float) -> void:
+	var t := create_tween()
+	if rest > 0.0:
+		t.tween_property(veil, "color:a", SLEEP_VEIL_DARK, rest)
+	else:
+		t.tween_property(veil, "color:a", SLEEP_VEIL, 0.4)
+
+
+## The updraft timer at the top of the screen (hidden until a flight starts).
+func _make_flight_label() -> Label:
+	var layer := CanvasLayer.new()
+	layer.name = "FlightTimer"
+	var label := Label.new()
+	label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	label.position.y = 18
+	label.add_theme_font_size_override("font_size", 22)
+	label.add_theme_color_override("font_color", Color(0.85, 0.95, 1.0))
+	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+	label.add_theme_constant_override("outline_size", 4)
+	label.visible = false
+	layer.add_child(label)
+	add_child(layer)
+	return label
 
 
 ## Client: a message in the middle of the screen until the host answers.
@@ -358,6 +743,74 @@ func _debug_pet(args: PackedStringArray) -> String:
 	return Strings.t("debug.pet", {"name": pet_sync.pet_name, "state": pet_sync.state,
 		"distance": roundi(cat.global_position.distance_to(local_player.global_position))})
 
+## /pets: how many pets the world has and how many are near you. Host, debug builds: /pets spawn [N]
+## [species] puts N (default 10, at most 20) new pets in a ring around you (they follow the host).
+func _debug_pets(args: PackedStringArray) -> String:
+	if local_player == null:
+		return Strings.t("debug.no_player")
+	var me := local_player.global_position
+	if args.size() > 0 and args[0] == "spawn" and OS.is_debug_build():
+		if not edit_sync.is_host:
+			return Strings.t("debug.host_only")
+		var n := clampi(args[1].to_int() if args.size() > 1 else 10, 1, 20)
+		var sp := args[2] if args.size() > 2 else PetSync.DEFAULT_SPECIES
+		var made := 0
+		for i in n:
+			var a := TAU * i / n
+			if pet_sync.spawn_pet(sp, me + Vector3(cos(a) * 4.0, 1.0, sin(a) * 4.0), "%s %d" % [Strings.t(PetSync.species_for(sp).name_key), pet_sync.pets.size()]) != null:
+				made += 1
+		return Strings.t("debug.pets_spawned", {"count": made, "total": pet_sync.pets.size()})
+	return pet_sync.roster_text()
+
+
+## /spawnpet <species> [count] (debug builds, host): new pets of that kind around you, nobody's yet.
+func _debug_spawnpet(args: PackedStringArray) -> String:
+	if not edit_sync.is_host:
+		return Strings.t("debug.host_only")
+	var kinds: Array = PetSpecies.load_all().keys()
+	kinds.sort()
+	if args.is_empty() or not args[0] in kinds:
+		return Strings.t("debug.spawnpet_usage", {"species": ", ".join(kinds)})
+	return _debug_pets(PackedStringArray(["spawn", args[1] if args.size() > 1 else "1", args[0]]))
+
+
+## /tamepet [name] (debug builds, host): the nearest wild creature (within 12 blocks) becomes yours.
+func _debug_tamepet(args: PackedStringArray) -> String:
+	if not edit_sync.is_host:
+		return Strings.t("debug.host_only")
+	if local_player == null:
+		return Strings.t("debug.no_player")
+	var r := pet_sync.tame_nearest(BuildingController.LOCAL_PLAYER_ID, local_player.global_position)
+	if r.result == "none":
+		return Strings.t("debug.tamepet_none")
+	var p: PetSync.Pet = r.pet
+	if r.result != "claimed":
+		return Strings.t("pet.full", {"name": p.pet_name})
+	if args.size() > 0:
+		pet_sync.handle_command(BuildingController.LOCAL_PLAYER_ID, p.id, "rename", " ".join(args))
+	return Strings.t("debug.tamepet", {"name": p.pet_name, "species": Strings.t(p.species.name_key), "id": p.id})
+
+
+## /wild: how many wild creatures are about, and where the nearest one is.
+func _debug_wild() -> String:
+	if local_player == null:
+		return Strings.t("debug.no_player")
+	var me := local_player.global_position
+	var best: PetSync.Pet = null
+	var count := 0
+	for p: PetSync.Pet in pet_sync.pets.values():
+		if p.wild:
+			count += 1
+			if best == null or p.body.global_position.distance_to(me) < best.body.global_position.distance_to(me):
+				best = p
+	if best == null:
+		return Strings.t("debug.wild_none")
+	var spots := WildSpawner.spots_near(world_seed, me, PetSync.WILD_NEAR, WildSpawner.by_biome(PetSpecies.load_all())).size()
+	var to := best.body.global_position - me
+	return Strings.t("debug.wild", {"count": count, "spots": spots, "species": Strings.t(best.species.name_key),
+		"distance": roundi(Vector2(to.x, to.z).length()), "direction": Strings.t(compass_key(to))})
+
+
 ## HOST. Where NPC lines come from: the AI when config/secrets.cfg (or GEMINI_API_KEY) has a key,
 ## always falling back to each NPC's scripted lines. Every call goes through DialogueService.
 func make_dialogue() -> DialogueService:
@@ -391,6 +844,41 @@ func _debug_bloom() -> String:
 	return Strings.t("debug.bloom", {"count": count})
 
 
+## `/landmarks`: where each S4-11 landmark is from you. `/landmarks go <id>` (debug builds) takes you there
+## (ids: library, bridge_ruin, shrine).
+func _debug_landmarks(args: PackedStringArray) -> String:
+	if local_player == null:
+		return Strings.t("debug.no_player")
+	var out: PackedStringArray = []
+	for p: StructurePlacer.Placement in StructurePlacer.placements(world_seed):
+		if not p.id in [StructurePlacer.LIBRARY, StructurePlacer.BRIDGE_RUIN, StructurePlacer.SHRINE]:
+			continue
+		var name_text := Strings.t(p.structure.name_key)
+		if args.size() == 2 and args[0] == "go" and args[1] == p.id and OS.is_debug_build():
+			var top := p.origin.y + p.structure.size.y
+			local_player.global_position = p.center() + Vector3(0, top - p.origin.y + 1, 0)
+			local_player.velocity = Vector3.ZERO
+			return Strings.t("debug.landmarks.go", {"name": name_text})
+		var to := p.center() - local_player.global_position
+		out.append(Strings.t("debug.landmarks.line", {"id": p.id, "name": name_text, "x": roundi(p.center().x), "z": roundi(p.center().z),
+			"distance": roundi(Vector2(to.x, to.z).length()), "direction": Strings.t(compass_key(to))}))
+	if not args.is_empty() and args[0] == "go":
+		return Strings.t("debug.landmarks.usage")
+	return "\n".join(out) if not out.is_empty() else Strings.t("debug.landmarks.none")
+
+
+## `/rebuild` (host, debug builds): places the missing blocks of every ruin (the old stone bridge), as
+## players would, so the celebration and the note can be seen.
+func _debug_rebuild() -> String:
+	if not edit_sync.is_host:
+		return Strings.t("debug.host_only")
+	var count := 0
+	for key: String in structures.rebuilds:
+		for cell: Vector3i in structures.rebuilds[key].cells:
+			if not BuildingController.is_solid(building.block_at(cell)) and building.world_edit(cell, BlockLibrary.STONE_BRICKS).ok:
+				count += 1
+	return Strings.t("debug.rebuild", {"count": count})
+
 ## `/stones on|off`: shows or hides memory stones for this player (saved in GameSettings).
 func _debug_stones(args: PackedStringArray) -> String:
 	if args.size() == 1 and args[0] in ["on", "off"]:
@@ -417,11 +905,96 @@ func _debug_tower(args: PackedStringArray) -> String:
 		"distance": roundi(Vector2(to.x, to.z).length()), "direction": Strings.t(compass_key(to))})
 
 
+## /grove: where the Ancient Grove nearest the spawn is. /grove go (debug builds) takes you into it.
+func _debug_grove(args: PackedStringArray) -> String:
+	if local_player == null:
+		return Strings.t("debug.no_player")
+	if TerrainGenerator.version < 4:
+		return Strings.t("debug.grove_none")
+	var c := TerrainGenerator.first_grove_center(world_seed)
+	var x := roundi(c.x)
+	var z := roundi(c.y)
+	if args.size() > 0 and args[0] == "go" and OS.is_debug_build():
+		local_player.global_position = Vector3(x + 0.5, TerrainGenerator.height_at(world_seed, x, z) + 20.0, z + 0.5)
+		local_player.velocity = Vector3.ZERO
+		return Strings.t("debug.grove_go")
+	var to := Vector3(x, 0, z) - local_player.global_position
+	return Strings.t("debug.grove", {"x": x, "z": z, "distance": roundi(Vector2(to.x, to.z).length()),
+		"direction": Strings.t(compass_key(to)), "here": roundi(day_night.grove_amount * 100.0)})
+
+
 ## "dir.n" ... "dir.nw" for a direction (north is -Z).
 static func compass_key(v: Vector3) -> String:
 	var keys := ["dir.n", "dir.ne", "dir.e", "dir.se", "dir.s", "dir.sw", "dir.w", "dir.nw"]
 	var angle := atan2(v.x, -v.z)  # 0 = north, clockwise
 	return keys[posmod(roundi(angle / (PI / 4.0)), 8)]
+
+## `/shadow` (host, debug builds): a gloomwisp comes out of the dark 8 blocks ahead of you.
+func _debug_shadow(_args: PackedStringArray) -> String:
+	if not (OS.is_debug_build() and edit_sync.is_host) or local_player == null:
+		return Strings.t("debug.shadow.usage")
+	if health.peaceful:
+		return Strings.t("debug.hearts.peaceful")
+	var ahead := -local_player.global_transform.basis.z
+	ahead.y = 0
+	var at := local_player.global_position + ahead.normalized() * 8.0 + Vector3(0, 1.3, 0)
+	shadows.spawn(at)
+	return Strings.t("debug.shadow")
+
+
+## `/flow` (host): what the flowing water is doing.
+func _debug_flow(_args: PackedStringArray) -> String:
+	if water_flow == null:
+		return Strings.t("debug.flow.host_only")
+	return Strings.t("debug.flow", {"made": water_flow.made, "waiting": water_flow.queue.size(), "budget": water_flow.budget})
+
+
+## `/shadows`: how many gloomwisps are about.
+func _debug_shadows(_args: PackedStringArray) -> String:
+	return Strings.t("debug.shadows", {"count": shadows.shown.size()})
+
+
+## `/mist`: how thick the dark mist is where you stand, and how far out you are.
+func _debug_mist(_args: PackedStringArray) -> String:
+	if dark_mist == null or local_player == null:
+		return Strings.t("debug.no_player")
+	var pos := local_player.global_position + Vector3(0, 0.5, 0)
+	return Strings.t("debug.mist", {"here": roundi(dark_mist.density(pos, day_night.clock.hour, mist_banks.lights, mist_banks.ranges) * 100.0),
+		"bank": roundi(dark_mist.bank_at(pos.x, pos.z) * 100.0), "night": roundi(DarkMist.night_amount(day_night.clock.hour) * 100.0),
+		"far": roundi(DarkMist.far_amount(pos.x, pos.z) * 100.0)})
+
+
+## `/hearts`: your hearts now.
+func _debug_hearts(_args: PackedStringArray) -> String:
+	if health.peaceful:
+		return Strings.t("debug.hearts.peaceful")
+	return Strings.t("debug.hearts", {"points": health.points, "max": Hearts.MAX})
+
+
+## `/hurt N` (host, debug builds): take N half hearts, to try the daze.
+func _debug_hurt(args: PackedStringArray) -> String:
+	if not (OS.is_debug_build() and edit_sync.is_host) or args.size() != 1 or not args[0].is_valid_int():
+		return Strings.t("debug.hurt.usage")
+	if health.peaceful:
+		return Strings.t("debug.hearts.peaceful")
+	return Strings.t("debug.hurt", {"points": health.hurt(health.local_peer, args[0].to_int(), "debug")})
+
+
+## `/found`: the landmarks you have found. `/found all` (host, debug builds): find every one now.
+func _debug_found(args: PackedStringArray) -> String:
+	if compass == null:
+		return Strings.t("debug.no_player")
+	var total := compass.landmarks.size()
+	if args.size() > 0 and args[0] == "all" and OS.is_debug_build() and edit_sync.is_host:
+		for l: Dictionary in compass.landmarks:
+			var c: Vector2 = l.center
+			compass.check_player(compass.local_peer, Vector3(c.x, 0, c.y))
+		return Strings.t("debug.found.all", {"total": total})
+	var names: Array = compass.found_landmarks().map(func(l: Dictionary) -> String: return Strings.t(l.name_key))
+	if names.is_empty():
+		return Strings.t("debug.found.none", {"total": total})
+	return Strings.t("debug.found", {"count": names.size(), "total": total, "names": ", ".join(names)})
+
 
 ## /grow (host, debug builds): every planted sapling grows into a tree now.
 func _debug_grow() -> String:

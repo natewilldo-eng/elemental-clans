@@ -16,7 +16,7 @@
         {"leave": 14.5, "path": [[8, 0, 1], [0, 0, 1], [0, 0, 12], [8, 0, 11]]},
         {"leave": 20.5, "path": [[8, 0, 11], [6, 0, 11], [6, 1, 10], [6, 1, 9], [6, 1, 6]]}
       ]},
-    {"type": "memory_stone", "id": "stone", "pos": [3, 0, 11], "challenge": "watchtower_stone"},
+    {"type": "memory_stone", "id": "stone", "pos": [3, 0, 11], "verse": "john_1_5"},
     {"type": "inscription", "id": "carving", "pos": [5, 13, 7], "wall": [0, 0, -1], "title": "inscription.watchtower.title", "text": "inscription.watchtower.text",
       "comment": "Carved on the wall at pos + wall, facing pos. Faint: readable only up close. The Dawn Lens (ElementSync) makes it glow for everyone nearby."}
   ],

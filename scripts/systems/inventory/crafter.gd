@@ -69,6 +69,17 @@ func craft(inv: Inventory, recipe_id: String, stations: Array = [], times: int =
 	return {"ok": true, "error": "", "outputs": outputs}
 
 
+## What `inv` still lacks to craft `recipe_id` once: {item: how many more}. Empty when it has it all.
+func missing_items(inv: Inventory, recipe_id: String) -> Dictionary:
+	var out := {}
+	var r: Dictionary = recipes.get(recipe_id, {})
+	for item: String in r.get("inputs", {}):
+		var short := int(r.inputs[item]) - inv.count(item)
+		if short > 0:
+			out[item] = short
+	return out
+
+
 func craftable_recipes(inv: Inventory, stations: Array = []) -> Array:
 	var out: Array = []
 	for id in recipes:

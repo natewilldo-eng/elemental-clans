@@ -5,18 +5,78 @@ extends "res://tests/base_test.gd"
 
 const MM := preload("res://scripts/autoload/multiplayer_manager.gd")
 const Menu := preload("res://scripts/ui/main_menu.gd")
+const ID_A := "a1b2c3d4e5f60718"
+const ID_B := "ffeeddccbbaa9988"
 
 
 func test_hello_accepts_only_the_same_protocol_version() -> void:
-	assert_eq(MM.check_hello(MM.PROTOCOL_VERSION), {})
+	assert_eq(MM.check_hello(MM.PROTOCOL_VERSION, ID_A, []), {})
 	for bad in [MM.PROTOCOL_VERSION + 1, 0, -1, "1", null, 1.5, [1]]:
-		var r := MM.check_hello(bad)
+		var r := MM.check_hello(bad, ID_A, [])
 		assert_eq(r.get("key"), "net.version_mismatch", "refuses %s" % str(bad))
 		assert_eq(r.params.host, str(MM.PROTOCOL_VERSION))
 
 
+func test_hello_needs_a_player_id_not_already_in_the_game() -> void:
+	for bad in [null, "", "short", 12345678, "has space in it", "x".repeat(65), "caf\u00e9-caf\u00e9-caf\u00e9"]:
+		assert_eq(MM.check_hello(MM.PROTOCOL_VERSION, bad, []).get("key"), "net.bad_player_id", "refuses %s" % str(bad))
+	assert_eq(MM.check_hello(MM.PROTOCOL_VERSION, ID_A, [ID_B]), {}, "a different player is fine")
+	assert_eq(MM.check_hello(MM.PROTOCOL_VERSION, ID_A, [ID_B, ID_A]).get("key"), "net.same_player",
+		"the same copy of the game cannot join twice")
+	# A version mismatch is reported first, so an older game gets the readable version message.
+	assert_eq(MM.check_hello(MM.PROTOCOL_VERSION + 1, null, []).get("key"), "net.version_mismatch")
+	for key in ["net.bad_player_id", "net.same_player"]:
+		assert_true(Strings.has(key), key)
+
+
+func test_player_id_is_made_once_and_kept() -> void:
+	var old_path := GameSettings.path
+	var old_override := GameSettings.override_id
+	GameSettings.path = "user://test_settings_player_id.cfg"
+	GameSettings.override_id = ""
+	DirAccess.remove_absolute(GameSettings.path)
+	var first := GameSettings.local_player_id()
+	assert_true(GameSettings.is_valid_id(first), first)
+	assert_eq(GameSettings.local_player_id(), first, "the same ID every time")
+	assert_true(GameSettings.new_id() != first, "a new ID is random")
+	GameSettings.override_id = ID_B
+	assert_eq(GameSettings.local_player_id(), ID_B, "--player-id wins")
+	GameSettings.override_id = "bad id"
+	assert_eq(GameSettings.local_player_id(), first, "an unusable override is ignored")
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = old_path
+	GameSettings.override_id = old_override
+
+
+
+func test_the_player_name_is_kept_between_launches() -> void:
+	var old_path := GameSettings.path
+	GameSettings.path = "user://test_settings_player_name.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameSettings.path))
+	assert_eq(GameSettings.saved_name(), "", "nothing saved yet")
+	var first: Menu = Menu.new()
+	first._build()
+	assert_eq(first._name_edit.text, Strings.t("ui.default_player_name"), "the default the first time")
+	first._name_edit.text = "  Ada  "
+	first._remember_name()
+	first.free()
+	assert_eq(GameSettings.saved_name(), "Ada")
+	var next: Menu = Menu.new()
+	next._build()
+	assert_eq(next._name_edit.text, "Ada", "the menu offers the saved name next launch")
+	next._name_edit.text = "   "
+	next._remember_name()
+	assert_eq(GameSettings.saved_name(), "Ada", "a blank name does not replace it")
+	next._name_edit.text = "Testing2"
+	next._name_from_cmdline = true
+	next._remember_name()
+	assert_eq(GameSettings.saved_name(), "Ada", "a --name= from the command line is not saved")
+	next.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameSettings.path))
+	GameSettings.path = old_path
+
 func test_refusal_message_is_readable() -> void:
-	var r := MM.check_hello(99)
+	var r := MM.check_hello(99, ID_A, [])
 	var text := Strings.t(r.key, r.params)
 	assert_true(text.contains("99") and text.contains(str(MM.PROTOCOL_VERSION)), text)
 	assert_false(text.contains("{"), "every placeholder filled: " + text)
@@ -123,3 +183,42 @@ func _scripts(dir_path: String) -> Array:
 	for sub in d.get_directories():
 		out.append_array(_scripts(dir_path + "/" + sub))
 	return out
+
+
+func test_welcome_needs_a_terrain_version_this_game_can_build() -> void:
+	assert_eq(MM.check_welcome(MM.PROTOCOL_VERSION, TerrainGenerator.VERSION), "")
+	assert_eq(MM.check_welcome(MM.PROTOCOL_VERSION, TerrainGenerator.OLDEST_SUPPORTED), "", "old worlds can be joined")
+	for bad in [TerrainGenerator.VERSION + 1, TerrainGenerator.OLDEST_SUPPORTED - 1, null, "3"]:
+		assert_eq(MM.check_welcome(MM.PROTOCOL_VERSION, bad), Strings.t("net.terrain_unsupported"), "refuses %s" % str(bad))
+	assert_true(MM.check_welcome(MM.PROTOCOL_VERSION + 1, TerrainGenerator.VERSION).contains(str(MM.PROTOCOL_VERSION + 1)),
+		"a protocol mismatch is reported first")
+
+
+## Every RPC is sent with as many arguments as its function takes (a mismatch is only an error at
+## run time, on the other player's game).
+func test_rpc_calls_match_their_functions() -> void:
+	var src := FileAccess.get_file_as_string("res://scripts/autoload/multiplayer_manager.gd")
+	for m in ["hello", "welcome", "rejected"]:
+		var params := _top_level_args(RegEx.create_from_string("func %s\\(([^)]*)\\)" % m).search(src).get_string(1))
+		var call := RegEx.create_from_string("%s\\.rpc_id\\(([^\\n]*)\\)\\s*$" % m)
+		var sent := 0
+		for line in src.split("\n"):
+			var r := call.search(line.strip_edges())
+			if r != null:
+				sent = _top_level_args(r.get_string(1)) - 1  # minus the peer id
+				assert_eq(sent, params, "%s: sent with %d arguments, takes %d" % [m, sent, params])
+		assert_true(sent > 0, "%s is sent somewhere" % m)
+
+
+## How many comma-separated arguments `s` has, not counting commas inside (), [] or {}.
+func _top_level_args(s: String) -> int:
+	var depth := 0
+	var n := 1
+	for c in s:
+		if c in ["(", "[", "{"]:
+			depth += 1
+		elif c in [")", "]", "}"]:
+			depth -= 1
+		elif c == "," and depth == 0:
+			n += 1
+	return n

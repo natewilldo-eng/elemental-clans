@@ -1,0 +1,347 @@
+class_name ItemIcons
+extends RefCounted
+## Item pictures for the hotbar and inventory, drawn in code (no image assets, nothing to license).
+##
+## - Blocks are drawn as a small 3D box from their own block textures (BlockTextures, the same tiles
+##   the world uses): the top lit brightest, the two sides shaded. Blocks smaller than a cell (the
+##   lantern, the cat bed) are drawn at their own size.
+## - Plants (wildflower, sapling) show their picture flat, as they look in the world.
+## - Items that are not blocks (stick, catnip, clover, the elemental tools, the charms) have a small
+##   drawing each.
+##
+## Pictures are cached: each is drawn once per run.
+##   ItemIcons.icon_for("planks", registry)  -> Texture2D, or null for an unknown item
+
+const SIZE := 48
+## How bright each face of a block picture is.
+const TOP_SHADE := 1.0
+const LEFT_SHADE := 0.8
+const RIGHT_SHADE := 0.62
+
+static var _cache: Dictionary = {}
+
+
+## The picture for `item`, or null if there is none (an unknown item).
+static func icon_for(item: String, registry: ItemRegistry) -> Texture2D:
+	if item == "" or registry == null or not registry.has_item(item):
+		return null
+	if not _cache.has(item):
+		var img := image_for(item, registry)
+		_cache[item] = ImageTexture.create_from_image(img) if img != null else null
+	return _cache[item]
+
+
+## The picture for `item` as a SIZE x SIZE image, or null if there is none.
+static func image_for(item: String, registry: ItemRegistry) -> Image:
+	var block := registry.block_id(item)
+	if block > 0:
+		var tiles := BlockLibrary.tiles_for(block)
+		if block in BlockLibrary.PLANTS:
+			return flat_tile(tiles[VoxelBlockyModel.SIDE_NEGATIVE_Z])
+		if block >= BlockLibrary.PLANK_SLAB:  # S4-2 building blocks
+			return _building_block(block, tiles)
+		var size := Vector3.ONE
+		if BlockLibrary.SMALL.has(block):
+			size = (BlockLibrary.SMALL[block] as AABB).size
+		return box_picture(tiles, size)
+	match item:
+		"stick":
+			return _stick()
+		"charcoal":
+			return _charcoal()
+		"wood_pickaxe", "wood_axe", "wood_shovel", "stone_pickaxe", "stone_axe", "stone_shovel":
+			return _dig_tool(registry.dig_kind(item), item.begins_with("stone"))
+		"catnip":
+			return _catnip()
+		"clover":
+			return _clover()
+		"breeze_fan":
+			return _fan()
+		"dawn_lens":
+			return _lens()
+		"sprout_charm", "lamp_charm", "star_charm", "updraft_charm":
+			return _charm(item)
+	return _unknown()
+
+
+## A block's picture: a box of `size` (in cells, at most 1) seen from above one corner, its faces
+## textured with `tiles` (atlas rows by VoxelBlockyModel.SIDE_*).
+static func box_picture(tiles: Array[int], size: Vector3) -> Image:
+	var img := _blank()
+	var w := 20.0 * size.x  # half the width of the top diamond
+	var h := 11.0 * size.x  # half its height
+	var v := 22.0 * size.y  # height of the sides
+	var bottom := SIZE / 2.0 + (v + 2.0 * h) / 2.0
+	var front := Vector2(SIZE / 2.0, bottom - v)  # front corner of the top face
+	var left := front + Vector2(-w, -h)
+	var right := front + Vector2(w, -h)
+	var back := front + Vector2(0, -2.0 * h)
+	var top := BlockTextures.make_tile(tiles[VoxelBlockyModel.SIDE_POSITIVE_Y], 0)
+	var side_l := BlockTextures.make_tile(tiles[VoxelBlockyModel.SIDE_NEGATIVE_X], 0)
+	var side_r := BlockTextures.make_tile(tiles[VoxelBlockyModel.SIDE_POSITIVE_Z], 0)
+	_face(img, top, left, back - left, front - left, TOP_SHADE)
+	_face(img, side_l, left, front - left, Vector2(0, v), LEFT_SHADE)
+	_face(img, side_r, front, right - front, Vector2(0, v), RIGHT_SHADE)
+	return img
+
+
+## Atlas row `tile` as a flat picture, scaled up to SIZE.
+static func flat_tile(tile: int) -> Image:
+	var img := BlockTextures.make_tile(tile, 0)
+	img.resize(SIZE, SIZE, Image.INTERPOLATE_NEAREST)
+	return img
+
+
+## Paints `tile` onto the parallelogram origin + a*u + b*v (u, v in 0..1), darkened by `shade`.
+static func _face(img: Image, tile: Image, origin: Vector2, a: Vector2, b: Vector2, shade: float) -> void:
+	var det := a.x * b.y - a.y * b.x
+	if absf(det) < 0.001:
+		return
+	var t := BlockTextures.TILE
+	for y in SIZE:
+		for x in SIZE:
+			var p := Vector2(x + 0.5, y + 0.5) - origin
+			var u := (p.x * b.y - p.y * b.x) / det
+			var v := (a.x * p.y - a.y * p.x) / det
+			if u < 0.0 or u >= 1.0 or v < 0.0 or v >= 1.0:
+				continue
+			var c := tile.get_pixel(mini(int(u * t), t - 1), mini(int(v * t), t - 1))
+			if c.a <= 0.0:
+				continue
+			img.set_pixel(x, y, Color(c.r * shade, c.g * shade, c.b * shade, c.a))
+
+
+# --- Drawn items ------------------------------------------------------------------------------
+
+## S4-2: pictures for slabs, stairs, ladders, torches, fences, gates and doors.
+static func _building_block(block: int, tiles: Array[int]) -> Image:
+	match BlockLibrary.run_start(block):
+		BlockLibrary.PLANK_SLAB, BlockLibrary.STONE_SLAB:
+			return box_picture(tiles, Vector3(1, 0.5, 1))
+		BlockLibrary.PLANK_STAIRS, BlockLibrary.STONE_STAIRS:
+			var img := box_picture(tiles, Vector3(1, 0.5, 1))
+			var step := box_picture(tiles, Vector3(0.5, 1, 0.5))  # the higher half, at the back
+			for y in SIZE:
+				for x in SIZE:
+					var c := step.get_pixel(x, y)
+					var to := Vector2i(x + 5, y - 13)
+					if c.a > 0.0 and to.x < SIZE and to.y >= 0:
+						img.set_pixelv(to, c)
+			return img
+		BlockLibrary.LADDER, BlockLibrary.TORCH:
+			return flat_tile(tiles[VoxelBlockyModel.SIDE_NEGATIVE_Z])
+		BlockLibrary.DOOR:
+			var door := _blank()
+			for half in 2:
+				var t := BlockTextures.make_tile(BlockTextures.Tile.DOOR_TOP if half == 0 else BlockTextures.Tile.DOOR_BOTTOM, 0)
+				t.resize(22, 22, Image.INTERPOLATE_NEAREST)
+				door.blit_rect(t, Rect2i(0, 0, 22, 22), Vector2i(13, 2 + half * 22))
+			return door
+		BlockLibrary.FENCE, BlockLibrary.GATE:
+			return _fence(BlockLibrary.run_start(block) == BlockLibrary.GATE)
+	return box_picture(tiles, Vector3.ONE)
+
+
+static func _fence(gate: bool) -> Image:
+	var img := _blank()
+	var wood := Color(0.62, 0.46, 0.27)
+	var dark := Color(0.4, 0.28, 0.15)
+	for x in ([8.0, 40.0] if gate else [8.0, 24.0, 40.0]):
+		_line(img, Vector2(x, 8), Vector2(x, 42), 3.2, dark)
+		_line(img, Vector2(x, 8), Vector2(x, 42), 2.2, wood)
+	for y in ([16.0, 26.0, 36.0] if gate else [16.0, 30.0]):
+		_line(img, Vector2(6, y), Vector2(42, y), 2.4, dark)
+		_line(img, Vector2(6, y), Vector2(42, y), 1.5, wood)
+	if gate:
+		_line(img, Vector2(9, 36), Vector2(39, 16), 1.6, wood)  # the brace
+	return img
+
+
+## S4-3: a pickaxe, axe or shovel on a wooden handle, with a wooden or stone head.
+static func _dig_tool(kind: String, stone: bool) -> Image:
+	var img := _blank()
+	var head := Color(0.55, 0.55, 0.57) if stone else Color(0.74, 0.57, 0.34)
+	var edge := head.darkened(0.35)
+	_line(img, Vector2(12, 40), Vector2(34, 14), 2.6, Color(0.3, 0.19, 0.1))  # the handle
+	_line(img, Vector2(12, 40), Vector2(34, 14), 1.6, Color(0.55, 0.38, 0.2))
+	match kind:
+		"pick":
+			_line(img, Vector2(18, 8), Vector2(42, 22), 3.6, edge)
+			_line(img, Vector2(18, 8), Vector2(42, 22), 2.4, head)
+		"axe":
+			# A blade flaring out to one side of the handle's top, and a short back on the other.
+			var t := Vector2(34, 14)
+			var d := (t - Vector2(12, 40)).normalized()  # up the handle
+			var n := Vector2(-d.y, d.x) * -1.0  # out to the blade side
+			var blade := PackedVector2Array([t - d * 9.0, t - d * 1.0, t + d * 4.0 + n * 12.0, t - d * 5.5 + n * 14.0, t - d * 15.0 + n * 12.0])
+			_poly(img, blade, edge)
+			_poly(img, PackedVector2Array([t - d * 8.0 + n * 1.2, t - d * 2.0 + n * 1.2, t + d * 2.6 + n * 10.8, t - d * 5.5 + n * 12.6, t - d * 13.6 + n * 10.8]), head)
+			_line(img, t + d * 3.4 + n * 11.8, t - d * 5.5 + n * 13.6, 0.7, head.lightened(0.4))  # the sharp edge
+			_line(img, t - d * 5.5 + n * 13.6, t - d * 14.4 + n * 11.8, 0.7, head.lightened(0.4))
+			_poly(img, PackedVector2Array([t - d * 7.0, t - d * 2.0, t - d * 3.0 - n * 4.0, t - d * 6.0 - n * 4.0]), edge)  # the back
+			_line(img, t + d * 1.5, t - d * 9.0, 1.6, Color(0.3, 0.19, 0.1))  # the handle through the head
+		_:
+			_line(img, Vector2(32, 16), Vector2(40, 8), 5.0, edge)  # the spade
+			_line(img, Vector2(32, 16), Vector2(40, 8), 3.6, head)
+	return img
+
+
+static func _charcoal() -> Image:
+	var img := _blank()
+	_disc(img, Vector2(20, 28), 11.0, Color(0.12, 0.11, 0.11))
+	_disc(img, Vector2(30, 22), 9.0, Color(0.17, 0.16, 0.15))
+	_disc(img, Vector2(27, 31), 6.0, Color(0.22, 0.2, 0.19))
+	_disc(img, Vector2(17, 24), 2.0, Color(0.36, 0.32, 0.3))  # a glint
+	return img
+
+
+static func _stick() -> Image:
+	var img := _blank()
+	_line(img, Vector2(11, 39), Vector2(37, 9), 3.2, Color(0.3, 0.19, 0.1))
+	_line(img, Vector2(11, 39), Vector2(37, 9), 2.0, Color(0.58, 0.4, 0.22))
+	_line(img, Vector2(25, 23), Vector2(31, 25), 1.6, Color(0.5, 0.34, 0.18))  # a little side twig
+	return img
+
+
+static func _catnip() -> Image:
+	var img := _blank()
+	var stem := Color(0.3, 0.5, 0.22)
+	_line(img, Vector2(24, 44), Vector2(24, 10), 1.4, stem)
+	var leaf := Color(0.46, 0.72, 0.36)
+	for i in 4:
+		var y := 38.0 - i * 7.0
+		var side := -1.0 if i % 2 == 0 else 1.0
+		_line(img, Vector2(24, y), Vector2(24 + side * 9.0, y - 4.0), 3.0, leaf)
+	for p: Vector2 in [Vector2(24, 9), Vector2(21, 12), Vector2(27, 12)]:
+		_disc(img, p, 2.4, Color(0.78, 0.66, 0.92))  # small lavender flowers
+	return img
+
+
+## A sprig of three-leaf clover with a pink-white flower head.
+static func _clover() -> Image:
+	var img := _blank()
+	_line(img, Vector2(22, 44), Vector2(25, 16), 1.6, Color(0.3, 0.5, 0.22))
+	for a in [-90.0, 30.0, 150.0]:
+		var c := Vector2(14, 28) + Vector2(cos(deg_to_rad(a)), sin(deg_to_rad(a))) * 5.0
+		_disc(img, c, 5.2, Color(0.32, 0.6, 0.28))
+		_disc(img, c, 3.4, Color(0.42, 0.72, 0.36))
+	_line(img, Vector2(16, 30), Vector2(23, 34), 1.2, Color(0.3, 0.5, 0.22))
+	for p: Vector2 in [Vector2(26, 13), Vector2(23, 11), Vector2(29, 11), Vector2(26, 9), Vector2(24, 15), Vector2(28, 15)]:
+		_disc(img, p, 2.6, Color(0.93, 0.78, 0.85))
+	_disc(img, Vector2(26, 12), 1.6, Color(0.98, 0.9, 0.94))
+	return img
+
+
+static func _fan() -> Image:
+	var img := _blank()
+	var hub := Vector2(24, 36)
+	for i in 7:  # leaf blades spread above the handle
+		var ang := deg_to_rad(-150.0 + i * 20.0)
+		var tip := hub + Vector2(cos(ang), sin(ang)) * 24.0
+		_line(img, hub, tip, 4.2, Color(0.28, 0.5, 0.26))
+		_line(img, hub, tip, 2.8, Color(0.5, 0.76, 0.42) if i % 2 == 0 else Color(0.42, 0.68, 0.36))
+	_line(img, hub, Vector2(24, 46), 2.0, Color(0.52, 0.36, 0.2))  # handle
+	_disc(img, hub, 2.6, Color(0.4, 0.27, 0.14))
+	return img
+
+
+static func _lens() -> Image:
+	var img := _blank()
+	var c := Vector2(21, 20)
+	_line(img, Vector2(30, 29), Vector2(41, 41), 2.6, Color(0.5, 0.34, 0.18))  # handle
+	_disc(img, c, 14.0, Color(0.85, 0.66, 0.26))  # golden rim
+	_disc(img, c, 11.5, Color(0.8, 0.9, 1.0, 0.85))  # glass
+	_disc(img, c + Vector2(-4, -4), 3.0, Color(1, 1, 1, 0.95))  # a glint of light
+	return img
+
+
+## A memory stone keepsake: a smooth round stone on a cord, with its sign in the middle.
+static func _charm(item: String) -> Image:
+	var img := _blank()
+	var c := Vector2(24, 28)
+	_line(img, Vector2(15, 6), c + Vector2(-6, -10), 1.2, Color(0.55, 0.4, 0.25))  # the cord
+	_line(img, Vector2(33, 6), c + Vector2(6, -10), 1.2, Color(0.55, 0.4, 0.25))
+	_line(img, Vector2(15, 6), Vector2(33, 6), 1.2, Color(0.55, 0.4, 0.25))
+	_disc(img, c, 14.0, Color(0.42, 0.44, 0.46))  # the stone
+	_disc(img, c, 12.0, Color(0.66, 0.68, 0.66))
+	match item:
+		"sprout_charm":  # two leaves on a stem
+			_line(img, c + Vector2(0, 8), c + Vector2(0, -2), 1.4, Color(0.3, 0.55, 0.25))
+			_disc(img, c + Vector2(-4, -3), 3.8, Color(0.45, 0.75, 0.35))
+			_disc(img, c + Vector2(4, -5), 3.8, Color(0.55, 0.82, 0.4))
+		"lamp_charm":  # a small flame
+			_disc(img, c + Vector2(0, 3), 5.0, Color(0.98, 0.7, 0.25))
+			_line(img, c + Vector2(0, 2), c + Vector2(0, -7), 2.4, Color(0.98, 0.7, 0.25))
+			_disc(img, c + Vector2(0, 3), 2.6, Color(1.0, 0.95, 0.7))
+		"star_charm":  # a four-pointed star
+			_line(img, c + Vector2(0, -9), c + Vector2(0, 9), 1.6, Color(1.0, 0.92, 0.55))
+			_line(img, c + Vector2(-9, 0), c + Vector2(9, 0), 1.6, Color(1.0, 0.92, 0.55))
+			_disc(img, c, 3.2, Color(1.0, 0.97, 0.8))
+		"updraft_charm":  # streaks of wind rising
+			for i in 3:
+				var x := -6.0 + i * 6.0
+				_line(img, c + Vector2(x, 8), c + Vector2(x, -6), 1.4, Color(0.65, 0.85, 1.0))
+				_line(img, c + Vector2(x, -6), c + Vector2(x - 2.5, -3), 1.2, Color(0.65, 0.85, 1.0))
+				_line(img, c + Vector2(x, -6), c + Vector2(x + 2.5, -3), 1.2, Color(0.65, 0.85, 1.0))
+	return img
+
+
+static func _unknown() -> Image:
+	var img := _blank()
+	_disc(img, Vector2(24, 24), 12.0, Color(0.6, 0.6, 0.6))
+	return img
+
+
+static func _blank() -> Image:
+	var img := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	return img
+
+
+## A filled circle, softened at its edge.
+static func _disc(img: Image, center: Vector2, radius: float, color: Color) -> void:
+	for y in range(maxi(0, int(center.y - radius - 1)), mini(SIZE, int(center.y + radius + 2))):
+		for x in range(maxi(0, int(center.x - radius - 1)), mini(SIZE, int(center.x + radius + 2))):
+			var d := Vector2(x + 0.5, y + 0.5).distance_to(center)
+			var cover := clampf(radius + 0.5 - d, 0.0, 1.0)
+			if cover > 0.0:
+				_blend(img, x, y, color, cover)
+
+
+## A thick line with round ends.
+## Fills the polygon `points` (anti-aliased only by its outline being on whole pixels).
+static func _poly(img: Image, points: PackedVector2Array, color: Color) -> void:
+	var lo := points[0]
+	var hi := points[0]
+	for p in points:
+		lo = lo.min(p)
+		hi = hi.max(p)
+	for y in range(maxi(0, floori(lo.y)), mini(img.get_height(), ceili(hi.y) + 1)):
+		for x in range(maxi(0, floori(lo.x)), mini(img.get_width(), ceili(hi.x) + 1)):
+			if Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), points):
+				_blend(img, x, y, color, 1.0)
+
+
+static func _line(img: Image, a: Vector2, b: Vector2, half_width: float, color: Color) -> void:
+	var ab := b - a
+	var len2 := maxf(ab.length_squared(), 0.0001)
+	var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2.ONE * (half_width + 1)
+	var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2.ONE * (half_width + 1)
+	for y in range(maxi(0, int(lo.y)), mini(SIZE, int(hi.y) + 1)):
+		for x in range(maxi(0, int(lo.x)), mini(SIZE, int(hi.x) + 1)):
+			var p := Vector2(x + 0.5, y + 0.5)
+			var t := clampf((p - a).dot(ab) / len2, 0.0, 1.0)
+			var d := p.distance_to(a + ab * t)
+			var cover := clampf(half_width + 0.5 - d, 0.0, 1.0)
+			if cover > 0.0:
+				_blend(img, x, y, color, cover)
+
+
+static func _blend(img: Image, x: int, y: int, color: Color, cover: float) -> void:
+	var under := img.get_pixel(x, y)
+	var a := color.a * cover
+	var out_a := a + under.a * (1.0 - a)
+	if out_a <= 0.0:
+		return
+	var rgb := (Color(color.r, color.g, color.b) * a + Color(under.r, under.g, under.b) * under.a * (1.0 - a)) / out_a
+	img.set_pixel(x, y, Color(rgb.r, rgb.g, rgb.b, out_a))

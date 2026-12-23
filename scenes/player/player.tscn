@@ -26,6 +26,9 @@ properties/2/replication_mode = 1
 properties/3/path = NodePath(".:gliding")
 properties/3/spawn = true
 properties/3/replication_mode = 2
+properties/4/path = NodePath(".:sleeping")
+properties/4/spawn = true
+properties/4/replication_mode = 2
 
 [node name="Player" type="CharacterBody3D"]
 script = ExtResource("1_ctrl")
@@ -48,7 +51,7 @@ fov = 80.0
 
 [node name="VoxelViewer" type="VoxelViewer" parent="."]
 view_distance = 96
-view_distance_vertical_ratio = 0.5
+view_distance_vertical_ratio = 0.8
 
 [node name="Sync" type="MultiplayerSynchronizer" parent="."]
 replication_config = SubResource("SceneReplicationConfig_player")

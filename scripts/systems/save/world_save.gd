@@ -5,9 +5,10 @@ extends RefCounted
 ## Envelope: {format_version, terrain_version, saved_unix, world: <WorldEditLog.to_dict()>, pets: [<pet dicts>],
 ##            structures: {opened_chests: [<chest keys>]}}
 ##
-## terrain_version is the TerrainGenerator.VERSION that made the ground under the saved edits. Edits are
-## stored on top of generated terrain, so a world is only opened by a game whose generator has the same
-## version; anything else would put the edits on different ground. Such saves are refused, not repaired.
+## terrain_version is the terrain version that made the ground under the saved edits. Edits are stored
+## on top of generated terrain, so the world is always built with that same version (the game keeps
+## TerrainGenerator.OLDEST_SUPPORTED..VERSION working). A save whose version this game cannot build is
+## refused, not repaired.
 ##
 ## Write path: write .tmp -> verify it parses -> rotate current file to .bak -> rename .tmp into place.
 ## Load path: main file, then .bak if the main file is missing/corrupt.
@@ -15,7 +16,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 3
+const FORMAT_VERSION := 11
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -27,7 +28,7 @@ static func build_envelope(log: WorldEditLog, pets: Array = [], opened_chests: A
 		pet_dicts.append(p.to_dict() if p is PetStateMachine else p)
 	return {
 		"format_version": FORMAT_VERSION,
-		"terrain_version": TerrainGenerator.VERSION,
+		"terrain_version": TerrainGenerator.version,  # the version the world is being played with
 		"saved_unix": int(Time.get_unix_time_from_system()),
 		"world": log.to_dict(),
 		"pets": pet_dicts,
@@ -51,7 +52,65 @@ static func migrate(env: Dictionary) -> Dictionary:
 		# v2 -> v3: structure state (S2-5). Older worlds had no structures, so nothing was opened.
 		data["structures"] = {"opened_chests": []}
 		data["format_version"] = 3
-	# if v < 4: ...future migration steps go here, in order...
+	if v < 4:
+		# v3 -> v4: pets are owned by player ID (S3-0). Older saves knew only the owner's name; "" means
+		# "not known yet", and the first player to join with that name becomes the owner (PetSync).
+		if data.get("pets") is Array:
+			for p: Variant in data["pets"]:
+				if p is Dictionary and not (p as Dictionary).has("owner_id"):
+					p["owner_id"] = ""
+		data["format_version"] = 4
+	if v < 5:
+		# v4 -> v5: guests' inventories, the time of day and sapling timers (S3-1). All optional:
+		# older worlds had no guest inventories kept, start at the usual hour, and their saplings
+		# start their wait again.
+		data["guest_inventories"] = {}
+		data["format_version"] = 5
+	if v < 6:
+		# v5 -> v6: many pets (S3-5). Each pet gets an ID, a species and a name; every older save had
+		# only the cat, Biscuit ("" name = the species' default name).
+		if data.get("pets") is Array:
+			var n := 0
+			for p: Variant in data["pets"]:
+				if p is Dictionary:
+					n += 1
+					p["id"] = "p%d" % n
+					p["species"] = "cat"
+					p["name"] = ""
+		data["format_version"] = 6
+	if v < 7:
+		# v6 -> v7: wild creatures (S3-6). A pet tamed from the wild keeps its spot's key so the spot stays
+		# empty; older pets never were wild.
+		if data.get("pets") is Array:
+			for p: Variant in data["pets"]:
+				if p is Dictionary and not (p as Dictionary).has("wild_key"):
+					p["wild_key"] = ""
+		data["format_version"] = 7
+	if v < 8:
+		# v7 -> v8: taming progress (S3-7) and a day count. Older worlds start both from nothing.
+		if not data.get("pet_trust") is Dictionary:
+			data["pet_trust"] = {}
+		if data.get("time") is Dictionary and not (data["time"] as Dictionary).has("day"):
+			data["time"]["day"] = 0
+		data["format_version"] = 8
+	if v < 9:
+		# v8 -> v9: which verses each player has remembered at the memory stones (S3-10).
+		if not data.get("memory") is Dictionary:
+			data["memory"] = {}
+		data["format_version"] = 9
+	if v < 10:
+		# v9 -> v10: the landmarks each player has found, for the compass bar (S4-14). Older worlds:
+		# nothing found yet.
+		if not data.get("discoveries") is Dictionary:
+			data["discoveries"] = {}
+		data["format_version"] = 10
+	if v < 11:
+		# v10 -> v11: hearts (S4-15). Older worlds are not Peaceful (they had no dangers before, and
+		# can be made Peaceful only when new); nobody has slept in a bed to wake in yet.
+		if not data.get("health") is Dictionary:
+			data["health"] = {"peaceful": false, "beds": {}}
+		data["format_version"] = 11
+	# if v < 12: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 
@@ -79,9 +138,9 @@ static func save(path: String, envelope: Dictionary) -> Dictionary:
 
 
 ## Result: {ok, envelope, log, dropped, used_backup, error}. error is "not_found", "corrupt",
-## "newer_version", or "terrain_newer" / "terrain_older" when the save was made with a different
-## `terrain_version` (the game that made it has newer / older terrain than this one).
-static func load(path: String, terrain_version: int = TerrainGenerator.VERSION) -> Dictionary:
+## "newer_version", or "terrain_newer" / "terrain_older" when the save's `terrain_version` is outside
+## `oldest`..`newest` (by default the versions this game can build).
+static func load(path: String, newest: int = TerrainGenerator.VERSION, oldest: int = TerrainGenerator.OLDEST_SUPPORTED) -> Dictionary:
 	var any_exists := false
 	for candidate in [path, path + ".bak"]:
 		if not FileAccess.file_exists(candidate):
@@ -93,7 +152,7 @@ static func load(path: String, terrain_version: int = TerrainGenerator.VERSION) 
 		var m := migrate(data)
 		if not m["ok"]:
 			return {"ok": false, "error": m["error"]} # refuse; do not fall back to an older backup
-		var terrain_error := terrain_check(m["envelope"], terrain_version)
+		var terrain_error := terrain_check(m["envelope"], newest, oldest)
 		if terrain_error != "":
 			return {"ok": false, "error": terrain_error} # refuse; never put these edits on other ground
 		var world: Variant = m["envelope"].get("world")
@@ -109,13 +168,18 @@ static func load(path: String, terrain_version: int = TerrainGenerator.VERSION) 
 	return {"ok": false, "error": "corrupt" if any_exists else "not_found"}
 
 
-## "" if `envelope` (already migrated) was made with `terrain_version`, else "terrain_newer" or
-## "terrain_older".
-static func terrain_check(envelope: Dictionary, terrain_version: int) -> String:
+## "" if `envelope` (already migrated) was made with a terrain version in `oldest`..`newest`, else
+## "terrain_newer" or "terrain_older".
+static func terrain_check(envelope: Dictionary, newest: int = TerrainGenerator.VERSION, oldest: int = TerrainGenerator.OLDEST_SUPPORTED) -> String:
 	var saved := WorldEditLog.int_or(envelope.get("terrain_version"), -1)
-	if saved == terrain_version:
-		return ""
-	return "terrain_newer" if saved > terrain_version else "terrain_older"
+	if saved > newest:
+		return "terrain_newer"
+	return "terrain_older" if saved < oldest else ""
+
+
+## The terrain version a loaded, checked envelope was made with.
+static func terrain_version_of(envelope: Dictionary) -> int:
+	return WorldEditLog.int_or(envelope.get("terrain_version"), TerrainGenerator.VERSION)
 
 
 ## Rebuilds pets from a loaded envelope and lets them "live" through the time the game was closed.

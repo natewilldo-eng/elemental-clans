@@ -5,6 +5,8 @@ extends "res://tests/base_test.gd"
 
 const SEED := 12345
 const HOME := Vector3(0.5, 30, 0.5)
+const GUEST_ID := "guest-0000-0001"
+const OTHER_ID := "other-0000-0002"
 
 
 func _brain() -> PetBrain:
@@ -176,7 +178,7 @@ func _controller() -> BuildingController:
 	return c
 
 
-func _host_pet(guest_at: Vector3, saved: Dictionary = {}) -> Dictionary:
+func _host_pet(guest_at: Vector3, saved: Variant = {}) -> Dictionary:
 	var c := _controller()
 	host.add_child(c)
 	var body := Node3D.new()
@@ -189,13 +191,14 @@ func _host_pet(guest_at: Vector3, saved: Dictionary = {}) -> Dictionary:
 	var sent: Array = []
 	s.transport = func(peer: int, method: StringName, args: Array) -> void: sent.append([peer, method, args])
 	var mm := host.get_node("/root/MultiplayerManager")
-	mm.players[2] = {"name": "Guest"}
+	mm.players[2] = {"name": "Guest", "id": GUEST_ID}
 	s.setup(c, HOME, null, 1, saved)
 	return {"c": c, "s": s, "body": body, "mm": mm, "sent": sent}
 
 
 func _free_host_pet(h: Dictionary) -> void:
 	h.mm.players.erase(2)
+	h.mm.players.erase(3)
 	h.s.free()
 	h.body.free()
 	h.c.free()
@@ -213,8 +216,8 @@ func test_host_checks_who_may_touch_the_cat() -> void:
 	assert_eq(s.handle_interact(2), "stay")
 	assert_eq(s.leader_id, 2, "it follows whoever looked after it last")
 	assert_true(s.sitting)
-	assert_true(h.sent.has([2, &"pet_state", ["following", true, ""]]), "players learn it is sitting")
-	assert_true(h.sent.has([2, &"pet_event", ["stay", "Guest"]]))
+	assert_true(h.sent.has([2, &"pet_state", ["p1", "cat", "Biscuit", "following", true, "", false, 0]]), "players learn it is sitting")
+	assert_true(h.sent.has([2, &"pet_event", ["p1", "stay", "Guest"]]))
 	assert_eq(messages, [Strings.t("pet.stay", {"name": "Biscuit"})])
 	s.brain.machine.mark_lost()
 	s.cat.visible = false
@@ -274,19 +277,20 @@ func test_clients_draw_what_the_host_sends() -> void:
 	var c := _controller()
 	var s := PetSync.new()
 	host.add_child(s)
-	s.pet_state("injured", false, "Guest")  # arrives before the world started
+	s.pet_state("p1", "cat", "Biscuit", "injured", false, "Guest")  # arrives before the world started
 	s.setup(c, HOME, null, 0)
 	assert_eq(s.brain, null, "clients have no brain")
+	assert_eq(s.pets.size(), 1, "the pet appeared")
 	assert_eq(s.state, "injured", "applied once set up")
 	assert_eq(s.owner_name, "Guest")
-	s.pet_pose(Vector3(3, 30, 3), 1.0, "lie", 0.0)
+	s.pet_poses([["p1", Vector3(3, 30, 3), 1.0, "lie", 0.0]])
 	assert_eq(s.cat.global_position, Vector3(3, 30, 3), "first sight: straight there")
 	assert_eq(s.cat.pose, "lie")
-	s.pet_pose(Vector3(3, 30, 3), 1.0, "away", 0.0)
+	s.pet_poses([["p1", Vector3(3, 30, 3), 1.0, "away", 0.0]])
 	assert_false(s.cat.visible, "a lost cat is not drawn")
 	var messages: Array = []
 	s.message.connect(func(t: String) -> void: messages.append(t))
-	s.pet_event("spirit_return", "")
+	s.pet_event("p1", "spirit_return", "")
 	assert_eq(messages, [Strings.t("pet.spirit_return", {"name": "Biscuit"})])
 	assert_eq(InteractPrompt.cat_prompt_text("injured", false, "Biscuit"), Strings.t("ui.interact.comfort_pet", {"name": "Biscuit"}))
 	assert_eq(InteractPrompt.cat_prompt_text("following", true, "Biscuit"), Strings.t("ui.interact.call_pet", {"name": "Biscuit"}))
@@ -310,7 +314,7 @@ func test_cat_hops_up_a_one_block_step() -> void:
 	# Floor top at y=0; a 1-block step starts at x=2 (top at y=1).
 	var floor_box := _static_box(Vector3(20, 1, 20), Vector3(0, -0.5, 0))
 	var step := _static_box(Vector3(10, 1, 20), Vector3(7, 0.5, 0))
-	var cat := PetCat.new()
+	var cat := PetBody.new()
 	cat.setup(true, null)
 	host.add_child(cat)
 	cat.global_position = Vector3(0, 0.05, 0)
@@ -341,8 +345,8 @@ func test_catnip_claims_the_cat() -> void:
 	assert_eq(s.owner_name, "Guest")
 	assert_eq(guest.count("catnip"), 1, "one is used up")
 	assert_near(s.brain.machine.health, s.brain.machine.max_health - 5.0 + PetBrain.COMFORT_HEAL, 0.01, "and it is comforted")
-	assert_true(h.sent.has([2, &"pet_state", ["following", false, "Guest"]]), "everyone learns whose cat it is")
-	assert_true(h.sent.has([2, &"pet_event", ["claimed", "Guest"]]))
+	assert_true(h.sent.has([2, &"pet_state", ["p1", "cat", "Biscuit", "following", false, "Guest", false, 0]]), "everyone learns whose cat it is")
+	assert_true(h.sent.has([2, &"pet_event", ["p1", "claimed", "Guest"]]))
 	assert_eq(s.handle_interact(2, "catnip"), "treat", "already theirs")
 	assert_eq(guest.count("catnip"), 0)
 	# Claimed for good: another player's treat changes nothing.
@@ -357,7 +361,7 @@ func test_catnip_claims_the_cat() -> void:
 	assert_eq(s.leader_peer(), 2)
 	h.mm.players.erase(2)
 	assert_eq(s.leader_peer(), 7, "owner away: whoever looked after it last")
-	h.mm.players[2] = {"name": "Guest"}
+	h.mm.players[2] = {"name": "Guest", "id": GUEST_ID}
 	_free_host_pet(h)
 
 
@@ -381,6 +385,244 @@ func test_catnip_comes_from_wildflowers() -> void:
 	assert_eq(crafter.recipes["catnip"].inputs, {"wildflower": 2})
 	assert_eq(crafter.recipes["catnip"].station, "hand")
 	assert_eq(InteractPrompt.cat_prompt_text("following", false, "Biscuit", "Guest", "catnip"),
-		Strings.t("ui.interact.treat_pet", {"name": "Biscuit"}) + "\n" + Strings.t("ui.interact.owned_pet", {"player": "Guest"}))
+		Strings.t("ui.interact.treat_pet", {"name": "Biscuit", "item": "catnip"}) + "\n" + Strings.t("ui.interact.owned_pet", {"player": "Guest"}))
 	assert_eq(InteractPrompt.cat_prompt_text("following", false, "Biscuit", "", "dirt"),
 		Strings.t("ui.interact.stay_pet", {"name": "Biscuit"}), "only a treat changes what E does")
+
+
+# --- Ownership by player ID (S3-0) ------------------------------------------------------------
+
+func _claim_as_guest(h: Dictionary) -> void:
+	h.body.global_position = h.s.cat.global_position + Vector3(1, -0.5, 0)
+	var inv := Inventory.new(h.c.registry)
+	inv.add("catnip", 1)
+	h.c.inventories[2] = inv
+	assert_eq(h.s.handle_interact(2, "catnip"), "claimed")
+
+
+func test_claim_records_the_player_id() -> void:
+	var h := _host_pet(Vector3(0, 30, 0))
+	_claim_as_guest(h)
+	assert_eq(h.s.owner_id, GUEST_ID)
+	assert_eq(h.s.owner_name, "Guest")
+	assert_eq(h.s.to_save()[0].owner_id, GUEST_ID, "saved with the world")
+	_free_host_pet(h)
+
+
+func test_same_name_is_not_the_owner() -> void:
+	var h := _host_pet(Vector3(0, 30, 0))
+	_claim_as_guest(h)
+	h.mm.players.erase(2)
+	h.mm.players[3] = {"name": "Guest", "id": OTHER_ID}
+	h.s.leader_id = 7
+	assert_false(h.s.adopt_owner(3), "a namesake takes nothing")
+	assert_eq(h.s.owner_id, GUEST_ID)
+	assert_eq(h.s.leader_peer(), 7, "it does not follow the namesake as its owner")
+	h.mm.players[2] = {"name": "Guest", "id": GUEST_ID}
+	assert_eq(h.s.leader_peer(), 2, "only the real owner")
+	_free_host_pet(h)
+
+
+func test_renamed_owner_keeps_the_cat() -> void:
+	var h := _host_pet(Vector3(0, 30, 0))
+	_claim_as_guest(h)
+	h.mm.players[2] = {"name": "Gus", "id": GUEST_ID}  # rejoined under a new name
+	h.sent.clear()
+	assert_true(h.s.adopt_owner(2))
+	assert_eq(h.s.owner_name, "Gus", "shown under the new name")
+	assert_eq(h.s.leader_peer(), 2)
+	assert_true(h.sent.has([2, &"pet_state", ["p1", "cat", "Biscuit", h.s.state, h.s.sitting, "Gus", false, 0]]), "everyone sees the new name")
+	assert_false(h.s.adopt_owner(2), "nothing more to change")
+	_free_host_pet(h)
+
+
+func test_spike2_save_goes_to_the_player_with_that_name() -> void:
+	# A format 3 save: the owner is known only by name.
+	var machine := PetStateMachine.new()
+	var d := machine.to_dict()
+	d["owner"] = "Guest"
+	var old := {"format_version": 3, "terrain_version": TerrainGenerator.VERSION, "saved_unix": 0,
+		"world": WorldEditLog.new(SEED).to_dict(), "pets": [d], "structures": {"opened_chests": []}}
+	var r := WorldSave.migrate(JSON.parse_string(JSON.stringify(old)))
+	assert_true(r.ok)
+	assert_eq(r.envelope.format_version, WorldSave.FORMAT_VERSION)
+	assert_eq(r.envelope.pets[0].owner_id, "", "not known yet")
+	var pet := WorldSaver.pet_from(r.envelope, 0.0)
+	assert_eq(pet.owner, "Guest")
+	assert_eq(pet.owner_id, "")
+	var h := _host_pet(Vector3(0, 30, 0), pet)
+	assert_eq(h.s.owner_id, "", "nobody matched yet (the guest joins after the world starts)")
+	h.mm.players[3] = {"name": "Someone", "id": OTHER_ID}
+	assert_false(h.s.adopt_owner(3), "a different name does not take it")
+	assert_true(h.s.adopt_owner(2), "the player with the saved name does")
+	assert_eq(h.s.owner_id, GUEST_ID)
+	h.mm.players[3] = {"name": "Guest", "id": OTHER_ID}
+	assert_false(h.s.adopt_owner(3), "and a later namesake cannot")
+	assert_eq(h.s.owner_id, GUEST_ID)
+	_free_host_pet(h)
+
+
+func test_owner_id_survives_save_and_continue() -> void:
+	var h := _host_pet(Vector3(0, 30, 0))
+	_claim_as_guest(h)
+	var env := WorldSaver.make_envelope(h.c.edit_log, null, [], h.s.to_save())
+	_free_host_pet(h)
+	var pet := WorldSaver.pet_from(WorldSave.migrate(JSON.parse_string(JSON.stringify(env))).envelope, float(env.saved_unix))
+	assert_eq(pet.owner_id, GUEST_ID)
+	var h2 := _host_pet(Vector3(0, 30, 0), pet)
+	assert_eq(h2.s.owner_id, GUEST_ID)
+	assert_eq(h2.s.leader_peer(), 2)
+	_free_host_pet(h2)
+	assert_eq(WorldSaver.pet_from({"pets": [{"owner_id": "bad id"}]}, 0.0).owner_id, "", "junk ID ignored")
+
+
+# --- Many pets (S3-5) -------------------------------------------------------------------------
+
+func test_many_pets_each_with_their_own_id_and_mind() -> void:
+	var h := _host_pet(Vector3(0, 30, 0))
+	var s: PetSync = h.s
+	assert_eq(s.pets.keys(), ["p1"], "a new world has its cat")
+	for i in 9:
+		assert_true(s.spawn_pet("cat", HOME + Vector3(i, 0.5, 3)) != null)
+	assert_eq(s.pets.size(), 10)
+	var ids := {}
+	var brains := {}
+	for p: PetSync.Pet in s.pets.values():
+		ids[p.id] = true
+		brains[p.brain] = true
+		assert_true(PetSync.is_valid_pet_id(p.id))
+	assert_eq(ids.size(), 10, "unique IDs")
+	assert_eq(brains.size(), 10, "each has its own state machine")
+	assert_eq(s.first.pet_name, "Biscuit", "the first pet is still Biscuit")
+	assert_true(h.sent.any(func(m: Array) -> bool: return m[1] == &"pet_state" and m[2][0] == "p10"), "guests learn of new pets")
+	# Interacting with one pet changes only that one.
+	var p5: PetSync.Pet = s.pet("p5")
+	h.body.global_position = p5.body.global_position + Vector3(1, -0.5, 0)
+	assert_eq(s.handle_interact(2, "", "p5"), "stay")
+	assert_true(p5.sitting)
+	assert_false(s.first.sitting)
+	assert_eq(s.handle_interact(2, "", "p99"), "no_pet")
+	_free_host_pet(h)
+
+
+func test_only_nearby_pets_send_poses() -> void:
+	var h := _host_pet(Vector3(0, 30, 0))
+	var s: PetSync = h.s
+	s.spawn_pet("cat", Vector3(10, 30, 0))
+	s.spawn_pet("cat", Vector3(PetSync.POSE_RANGE + 20.0, 30, 0))
+	var ids: Array = s.poses_near(2).map(func(e: Array) -> String: return e[0])
+	assert_true("p2" in ids and not "p3" in ids, "near yes, far no (%s)" % [ids])
+	assert_eq(s.poses_near(99), [], "no body, no poses")
+	_free_host_pet(h)
+
+
+func test_every_pet_survives_save_and_continue() -> void:
+	var h := _host_pet(Vector3(0, 30, 0))
+	var s: PetSync = h.s
+	for i in 11:
+		s.spawn_pet("cat", Vector3(i * 2, 31, 5), "Pip %d" % i)
+	s.pet("p4").brain.machine.apply_damage(5.0)
+	s.pet("p7").brain.machine.mark_lost()
+	s.pet("p9").owner_id = GUEST_ID
+	s.pet("p9").owner_name = "Guest"
+	var env := WorldSaver.make_envelope(h.c.edit_log, null, [], s.to_save())
+	_free_host_pet(h)
+	var loaded := WorldSave.migrate(JSON.parse_string(JSON.stringify(env)))
+	var saved := WorldSaver.pets_from(loaded.envelope, float(env.saved_unix) + 1.0)
+	assert_eq(saved.size(), 12)
+	var h2 := _host_pet(Vector3(0, 30, 0), saved)
+	var s2: PetSync = h2.s
+	assert_eq(s2.pets.size(), 12, "every pet came back")
+	assert_eq(s2.pet("p1").pet_name, "Biscuit")
+	assert_eq(s2.pet("p5").pet_name, "Pip 3")
+	assert_eq(s2.pet("p5").body.global_position, Vector3(6, 31, 5))
+	assert_near(s2.pet("p4").brain.machine.health, s2.pet("p4").brain.machine.max_health - 5.0, 0.01)
+	assert_eq(s2.pet("p7").brain.state_name(), "lost", "still lost, still on its way home")
+	assert_eq(s2.pet("p9").owner_id, GUEST_ID)
+	var fresh := s2.spawn_pet("cat", HOME)
+	assert_eq(fresh.id, "p13", "new IDs never reuse old ones")
+	_free_host_pet(h2)
+
+
+func test_spike3_saves_with_one_cat_migrate() -> void:
+	var m := PetStateMachine.new()
+	var d := m.to_dict()
+	d["owner"] = "Guest"
+	d["owner_id"] = GUEST_ID
+	var env := {"format_version": 5, "saved_unix": 1000, "pets": [d], "world": {}}
+	var r := WorldSave.migrate(env)
+	assert_true(r.ok)
+	var p: Dictionary = r.envelope.pets[0]
+	assert_eq([p.id, p.species, p.name], ["p1", "cat", ""])
+	var h := _host_pet(Vector3(0, 30, 0), WorldSaver.pets_from(r.envelope, 1000.0))
+	assert_eq(h.s.first.pet_name, "Biscuit", "an empty name is the species' default")
+	assert_eq(h.s.first.owner_id, GUEST_ID)
+	_free_host_pet(h)
+
+
+func test_bad_pet_data_from_the_network_or_a_save_is_ignored() -> void:
+	var c := _controller()
+	var s := PetSync.new()
+	host.add_child(s)
+	s.setup(c, HOME, null, 0)
+	s.pet_state(5, "cat", "X", "following", false, "")
+	s.pet_state("p1", "cat", "X", "following", "yes", "")
+	assert_eq(s.pets.size(), 0, "junk makes no pet")
+	s.pet_state("p1", "no_such_species", "Rex", "following", false, "")
+	assert_eq(s.pet("p1").species.id, "cat", "unknown species: drawn as a cat")
+	s.pet_poses("junk")
+	s.pet_poses([["p1", Vector3(INF, 0, 0), 0.0, "walk", 1.0], ["p1"], 7])
+	s.pet_event("p404", "lost", "")
+	s.free()
+	c.free()
+	var h := _host_pet(Vector3(0, 30, 0), [{"id": "p1"}, {"id": "p1"}, {"id": "../x", "species": 3, "name": 12}])
+	assert_eq(h.s.pets.size(), 3)
+	assert_eq(h.s.pets.keys().size(), 3, "duplicate and bad IDs get new ones")
+	for p: PetSync.Pet in h.s.pets.values():
+		assert_true(PetSync.is_valid_pet_id(p.id), p.id)
+	_free_host_pet(h)
+
+
+func test_fuzz_many_pets_always_recover() -> void:
+	# Random things happen to twelve pets at once; every pet must always be able to come back, and the
+	# world must always save and load every one of them.
+	var h := _host_pet(Vector3(0, 30, 0))
+	var s: PetSync = h.s
+	for i in 11:
+		s.spawn_pet("cat", HOME + Vector3(i, 0.5, -3))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 424242
+	var ids: Array = s.pets.keys()
+	for step in 600:
+		var p: PetSync.Pet = s.pet(ids[rng.randi() % ids.size()])
+		match rng.randi() % 6:
+			0:
+				p.brain.machine.apply_damage(rng.randf_range(0.0, 30.0))
+			1:
+				p.brain.machine.mark_lost()
+			2:
+				p.brain.interact()
+			3:
+				p.brain.machine.heal(rng.randf_range(0.0, 10.0))
+			_:
+				pass
+		for q: PetSync.Pet in s.pets.values():
+			q.brain.decide(q.body.global_position, [h.body.global_position], rng.randf_range(0.05, 3.0))
+	# Left alone long enough, every pet is back on its feet.
+	for i in 400:
+		for q: PetSync.Pet in s.pets.values():
+			q.brain.decide(q.body.global_position, [q.body.global_position], 1.0)
+	for q: PetSync.Pet in s.pets.values():
+		assert_true(q.brain.state_name() in ["following", "recovering"], "%s recovered (%s)" % [q.id, q.brain.state_name()])
+	assert_eq(WorldSaver.pets_from(WorldSave.migrate(JSON.parse_string(JSON.stringify(
+		WorldSaver.make_envelope(h.c.edit_log, null, [], s.to_save())))).envelope, 0.0).size(), 12)
+	_free_host_pet(h)
+
+
+func test_a_pet_down_inside_a_bed_steps_up_onto_the_cushion() -> void:
+	var bed := BlockLibrary.CAT_BED
+	assert_near(PetBody.small_top(bed, Vector3(0.5, 0.0, 0.5)), 0.3, 0.001, "on the bed's floor: up to the top")
+	assert_eq(PetBody.small_top(bed, Vector3(0.5, 0.3, 0.5)), 0.0, "already on top")
+	assert_eq(PetBody.small_top(bed, Vector3(0.02, 0.0, 0.5)), 0.0, "beside the bed, not in it")
+	assert_eq(PetBody.small_top(TerrainGenerator.GRASS, Vector3(0.5, 0.0, 0.5)), 0.0)
+	assert_near(PetBody.small_top(BlockLibrary.LANTERN, Vector3(0.5, 0.2, 0.5)), 0.62, 0.001)

@@ -33,8 +33,10 @@ func test_block_ids_are_unique_and_valid() -> void:
 func test_every_recipe_output_is_reachable() -> void:
 	# Order-independent: an item is obtainable if it is a raw material, or some recipe makes it from
 	# obtainable inputs. Catches dead-end content (e.g. a recipe whose input nothing produces).
-	# Raw materials: what the terrain grows or holds (wildflowers grow in the meadow).
-	var obtainable := {"log": true, "stone": true, "sand": true, "leaves": true, "dirt": true, "wildflower": true}
+	# Raw materials: what the terrain grows or holds (wildflowers grow in the meadow; birch, pine,
+	# moss and the elderwood of the Ancient Grove come with terrain v4).
+	var obtainable := {"log": true, "stone": true, "sand": true, "leaves": true, "dirt": true, "wildflower": true,
+		"birch_log": true, "pine_log": true, "elder_log": true, "moss": true, "fern": true, "glowcap": true}
 	var changed := true
 	while changed:
 		changed = false
@@ -63,7 +65,7 @@ func test_a_real_play_through_crafts_a_lantern() -> void:
 	assert_true(_crafter.craft(inv, "planks_from_log", [], 3)["ok"]) # 12 planks
 	assert_true(_crafter.craft(inv, "workbench")["ok"])               # 4 planks -> workbench
 	assert_true(_crafter.craft(inv, "sticks")["ok"])                  # 2 planks -> 4 sticks
-	assert_true(_crafter.craft(inv, "glass", ["workbench"])["ok"])    # 4 sand -> 4 glass
+	assert_true(_crafter.craft(inv, "glass", ["kiln"])["ok"])         # 4 sand -> 4 glass (at a kiln, S4-5)
 	assert_true(_crafter.craft(inv, "lantern", ["workbench"])["ok"])  # 4 glass + 1 stick
 	assert_eq(inv.count("lantern"), 1)
 	assert_eq(inv.count("stick"), 3)
@@ -178,7 +180,8 @@ func test_station_requirement() -> void:
 	inv.add("sand", 4)
 	assert_eq(_crafter.craft(inv, "glass")["error"], "missing_station")
 	assert_eq(inv.count("sand"), 4, "failed craft consumes nothing")
-	assert_true(_crafter.craft(inv, "glass", ["workbench"])["ok"])
+	assert_eq(_crafter.craft(inv, "glass", ["workbench"])["error"], "missing_station", "glass needs a kiln (S4-5)")
+	assert_true(_crafter.craft(inv, "glass", ["kiln"])["ok"])
 	assert_eq(inv.count("glass"), 4)
 
 

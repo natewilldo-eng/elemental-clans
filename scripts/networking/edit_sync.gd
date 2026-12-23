@@ -46,6 +46,10 @@ var state := State.DOWNLOADING
 var player_for: Callable
 ## HOST: Callable() -> Inventory, a new player's starting inventory.
 var new_inventory: Callable
+## HOST: guests' inventories by player ID. Kept when a guest leaves and saved with the world
+## (WorldSaver), so a guest who comes back, in this session or after Continue, gets theirs back.
+## A guest without a player ID (tests) is not kept.
+var guest_inventories: Dictionary = {}
 ## CLIENT: copy of our inventory as the host last sent it (shown by the hotbar).
 var local_inventory: Inventory
 ## Optional Callable(peer_id, method: StringName, args: Array) used instead of RPCs (tests connect
@@ -80,6 +84,8 @@ func attach(p_building: BuildingController, host_mode: int = -1) -> void:
 		return
 	building.send_request = func(pos: Vector3i, block_id: int) -> void:
 		_send(1, &"req_edit", [pos.x, pos.y, pos.z, block_id])
+	building.send_toggle = func(cell: Vector3i) -> void:
+		_send(1, &"req_toggle", [cell.x, cell.y, cell.z])
 	local_inventory = Inventory.new(building.registry)
 	if _pending_inventory != null:
 		inventory_sync(_pending_inventory)
@@ -87,19 +93,43 @@ func attach(p_building: BuildingController, host_mode: int = -1) -> void:
 
 
 ## HOST. A player joined: in this same frame (docs/EDIT_PROTOCOL.md, join step 2) they are already
-## in the broadcast set, so sending the snapshot now means they miss nothing. Also gives them a
-## starting inventory.
+## in the broadcast set, so sending the snapshot now means they miss nothing. Also gives them their
+## inventory: the one kept for their player ID, or a starting one.
 func add_player(id: int) -> void:
 	send_snapshot(id)
 	if building.inventories.has(id):
 		return
-	var inv: Inventory = new_inventory.call()
+	var pid := _player_id(id)
+	var inv: Inventory = guest_inventories.get(pid) if pid != "" else null
+	if inv == null:
+		inv = new_inventory.call()
+		if pid != "":
+			guest_inventories[pid] = inv
+			inv.changed.connect(_on_guest_inventory_changed.bind(pid))
+		else:
+			inv.changed.connect(_send_inventory.bind(id))
 	building.inventories[id] = inv
-	inv.changed.connect(_send_inventory.bind(id))
 	_send_inventory(id)
 
 
-## HOST. Forgets a player who left.
+## HOST. The kept guest inventories as save data: player ID -> Inventory.to_dict().
+func guest_inventories_to_save() -> Dictionary:
+	var out := {}
+	for pid: String in guest_inventories:
+		out[pid] = (guest_inventories[pid] as Inventory).to_dict()
+	return out
+
+
+## HOST. Takes the kept guest inventories from a save (WorldSaver.guest_inventories_from). Call
+## before any guest joins.
+func load_guest_inventories(inventories: Dictionary) -> void:
+	for pid: String in inventories:
+		var inv: Inventory = inventories[pid]
+		guest_inventories[pid] = inv
+		inv.changed.connect(_on_guest_inventory_changed.bind(pid))
+
+
+## HOST. Forgets a player who left. (Their inventory stays in guest_inventories.)
 func remove_player(id: int) -> void:
 	building.inventories.erase(id)
 	_rate.erase(id)
@@ -140,6 +170,21 @@ func handle_request(sender: int, x: Variant, y: Variant, z: Variant, block_id: V
 		return {"ok": false, "error": "no_player"}
 	var eye := body.global_position + Vector3(0, EYE_HEIGHT, 0)
 	return building.host_edit(sender, Vector3i(x, y, z), block_id, eye, building.inventories.get(sender))
+
+
+## HOST. A client asks to open or shut the door or gate at (x, y, z) (S4-2). Checked like an edit:
+## joined, well-formed, not too fast, within reach. Returns the BuildingController result.
+func handle_toggle(sender: int, x: Variant, y: Variant, z: Variant) -> Dictionary:
+	if building == null or not _is_joined(sender):
+		return {"ok": false, "error": "not_joined"}
+	if not (x is int and y is int and z is int):
+		return {"ok": false, "error": "malformed"}
+	if not allow_rate(sender, Time.get_ticks_msec()):
+		return {"ok": false, "error": "too_fast"}
+	var body: Node3D = player_for.call(sender) if player_for.is_valid() else null
+	if body == null:
+		return {"ok": false, "error": "no_player"}
+	return building.host_toggle(sender, Vector3i(x, y, z), body.global_position + Vector3(0, EYE_HEIGHT, 0))
 
 
 ## Moves inventory slot `from` onto `to` for the local player (the inventory screen). The host does
@@ -208,6 +253,17 @@ func req_edit(x: Variant, y: Variant, z: Variant, block_id: Variant) -> void:
 		return
 	var sender := _sender()
 	var r := handle_request(sender, x, y, z, block_id)
+	if not r.ok and r.error != "not_joined":
+		_send(sender, &"edit_rejected", [str(r.error)])
+
+
+## C -> H. Open or shut a door or gate (S4-2).
+@rpc("any_peer", "call_remote", "reliable")
+func req_toggle(x: Variant, y: Variant, z: Variant) -> void:
+	if not is_host:
+		return
+	var sender := _sender()
+	var r := handle_toggle(sender, x, y, z)
 	if not r.ok and r.error != "not_joined":
 		_send(sender, &"edit_rejected", [str(r.error)])
 
@@ -343,6 +399,23 @@ func _send(peer: int, method: StringName, args: Array) -> void:
 
 func _sender() -> int:
 	return multiplayer.get_remote_sender_id()
+
+
+## HOST. A kept guest inventory changed: send it to that guest if they are in the game.
+func _on_guest_inventory_changed(pid: String) -> void:
+	var mm := _mm()
+	var peer: int = mm.peer_with_id(pid) if mm != null else 0
+	if peer != 0 and building.inventories.get(peer) == guest_inventories.get(pid):
+		_send_inventory(peer)
+
+
+## A peer's player ID, or "" if unknown or unusable.
+func _player_id(id: int) -> String:
+	var mm := _mm()
+	if mm == null or not mm.players.has(id):
+		return ""
+	var v: Variant = mm.players[id].get("id", "")
+	return v if GameSettings.is_valid_id(v) else ""
 
 
 func _is_joined(id: int) -> bool:
