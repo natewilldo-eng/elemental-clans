@@ -47,6 +47,8 @@ var jeeps: JeepFleet
 ## NPCs who live at structures, and talking to them.
 var npc_sync: NpcSync
 var homecoming: Homecoming
+## S5-33: what the memory stones' keepsakes do.
+var charms: CharmSync
 var memory: MemorySync
 ## S4-14: landmarks found and the roster, for the compass bar.
 var compass: CompassSync
@@ -153,6 +155,9 @@ func _ready() -> void:
 	homecoming = Homecoming.new()
 	homecoming.name = "Homecoming"
 	add_child(homecoming)
+	charms = CharmSync.new()
+	charms.name = "CharmSync"
+	add_child(charms)
 	memory = MemorySync.new()
 	memory.name = "MemorySync"
 	memory.player_for = edit_sync.player_for
@@ -306,6 +311,7 @@ func _start(p_seed: int) -> void:
 	if edit_sync.is_host:
 		grower = SaplingGrower.new()
 		grower.name = "SaplingGrower"
+		grower.quick = func(peer: int) -> bool: return charms.carries(peer, CharmSync.SPROUT)
 		grower.setup(building)  # after the save is loaded: saplings in it start growing again
 		if not save.is_empty():
 			grower.load_timers(WorldSaver.saplings_from(save.envelope))  # and keep their progress
@@ -380,6 +386,9 @@ func _start(p_seed: int) -> void:
 	_setup_mist()
 	sleep.setup(building, day_night, 1 if edit_sync.is_host else 0)
 	npc_sync.setup(world_seed, day_night, make_dialogue() if edit_sync.is_host else null, 1 if edit_sync.is_host else 0)
+	charms.bodies = _player_bodies
+	charms.night = func() -> float: return block_lights.data.strength_at(day_night.clock.hour) if block_lights != null else 0.0
+	charms.setup(building, dark_mist, 1 if edit_sync.is_host else 0)
 	homecoming.now = func() -> float: return day_night.clock.day + day_night.clock.hour / 24.0
 	homecoming.setup(world_seed, structures, npc_sync, building, 1 if edit_sync.is_host else 0, save.envelope.get("folk") if not save.is_empty() else null)
 

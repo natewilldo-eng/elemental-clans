@@ -633,7 +633,7 @@ func _win_over(p: Pet, sender: int, item: String) -> String:
 	if item != "" and not (item in p.species.treats or item == "stick"):
 		return "no_item"
 	if method == "return" and item == "":
-		var needed := taming_needs(p)
+		var needed := taming_needs(p, sender)
 		var before := trust.amount(p.wild_key, _trust_id(sender), method, needed)
 		var days := trust.add_visit(p.wild_key, _trust_id(sender), day_now.call() if day_now.is_valid() else 0)
 		if days >= needed:
@@ -734,7 +734,7 @@ func handle_calm(sender: int, now: float = -1.0) -> int:
 			continue
 		if body.global_position.distance_to(p.body.global_position) > PATIENCE_RANGE:
 			continue
-		var needed := taming_needs(p)
+		var needed := taming_needs(p, sender)
 		var before := trust.amount(p.wild_key, _trust_id(sender), "patience", needed)
 		trust.add_calm(p.wild_key, _trust_id(sender), dt)
 		var after := trust.amount(p.wild_key, _trust_id(sender), "patience", needed)
@@ -923,8 +923,11 @@ func _owns(peer: int, p: Pet) -> bool:
 
 
 ## HOST. How much winning wild creature `p` over takes (PetSpecies.taming_needs): a little less in an
-## enchanted grove (S4-10, Glades.eased_needs).
-func taming_needs(p: Pet) -> float:
+## enchanted grove (S4-10, Glades.eased_needs), or anywhere for a player (`peer`) with a Star Charm (S5-33).
+func taming_needs(p: Pet, peer: int = 0) -> float:
+	var inv: Inventory = building.inventories.get(peer) if building != null else null
+	if inv != null and inv.count(CharmSync.STAR) > 0:
+		return Glades.eased_needs(p.species.taming_method, p.species.taming_needs)
 	if p.body != null and Glades.inside(world_seed, p.body.global_position):
 		return Glades.eased_needs(p.species.taming_method, p.species.taming_needs)
 	return p.species.taming_needs
@@ -939,7 +942,7 @@ func _on_fetch_done(p: Pet, good: bool) -> void:
 	var inv: Inventory = building.inventories.get(peer)
 	var gift := p.fetch_wet and p.species.gift != "" and inv != null and inv.add(p.species.gift, 1) == 0
 	var games := trust.add_game(p.wild_key, _trust_id(peer))
-	if games >= taming_needs(p):
+	if games >= taming_needs(p, peer):
 		_tame(p, peer)
 	else:
 		_event_to(peer, p, "fetch_gift" if gift else "fetch_good")

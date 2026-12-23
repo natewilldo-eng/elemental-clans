@@ -188,6 +188,9 @@ func _on_answer(key: String, error: String, correct: bool, charm: String = "") -
 	_hint.text = Strings.t("ui.memory.success" if correct else "ui.memory.not_quite")
 	if correct and charm != "":
 		_hint.text = Strings.t("ui.memory.charm", {"charm": charm_name(charm)})
+		var tip := "item.tip." + charm
+		if Strings.has(tip):
+			_hint.text += "\n" + Strings.t(tip)
 	if correct:
 		# How far along they are; or, with no room for the keepsake, that it waits for them.
 		var known := _sync.my_verses()

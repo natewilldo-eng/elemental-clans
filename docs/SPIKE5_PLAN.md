@@ -480,6 +480,11 @@ city, and a page about it in the progress booklet.
 
 Also fixed: a parent's break now starts for everyone together, however late somebody joined.
 
+### S5-33: Charms with powers (asked for 2026-12-22)
+The three keepsakes work while they are in the pack. Sprout: saplings you plant grow in half the time. Lamp: a soft glow at
+night that keeps the dark mist off you and whoever walks with you (gloomwisps still come). Star: wild creatures trust you as
+easily as in an enchanted grove. Hovering over one says what it does.
+
 **Later (asked for 2026-12-22):** a parent gives each player their own tasks in the F4 window, instead of one list for everyone.
 
 ## Open questions

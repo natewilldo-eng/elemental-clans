@@ -19,10 +19,15 @@ const GROW_JITTER := 30.0
 ## Seconds before a blocked sapling tries again.
 const RETRY_SECONDS := 20.0
 
+## How much of the wait is left for a sapling planted with a Sprout Charm in the pack (S5-33).
+const QUICK := 0.5
+
 ## Emitted when a sapling at `pos` has become a tree.
 signal grew(pos: Vector3i)
 
 var building: BuildingController
+## Optional Callable(peer: int) -> bool: whether what this player plants grows quickly.
+var quick: Callable
 ## Saplings being watched: position -> seconds until they try to grow.
 var waiting: Dictionary = {}
 
@@ -150,6 +155,8 @@ func _on_edit(delta: Dictionary) -> void:
 	var pos := Vector3i(int(delta.x), int(delta.y), int(delta.z))
 	if BlockLibrary.SAPLING_KINDS.has(int(delta.id)):
 		_watch(pos)
+		if quick.is_valid() and quick.call(int(delta.get("by", 0))):
+			waiting[pos] = float(waiting[pos]) * QUICK
 	else:
 		waiting.erase(pos)
 

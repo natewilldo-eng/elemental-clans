@@ -58,6 +58,9 @@ func show_slot(slot: Dictionary, registry: ItemRegistry, key: String = "") -> vo
 	icon.visible = tex != null
 	_label.text = text_for(slot, registry, key, tex != null)
 	tooltip_text = registry.display_name(_item) if _item != "" else ""
+	var tip := "item.tip." + _item
+	if Strings.has(tip):  # what it does, for things that do not show it by themselves
+		tooltip_text += "\n" + Strings.t(tip)
 
 
 ## What a slot's label says: "[key]  count" under a picture, "[key]  name\ncount" without one, or
