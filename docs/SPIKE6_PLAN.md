@@ -9,6 +9,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-2 | Tools wear out and can be repaired | Built |
 | S6-3 | Enchantments for tools, bought with levels | Built |
 | S6-4 | Scavenger trails (the first part of S5-17) | Built |
+| S6-5 | Caring for pets, and closer pets | Proposed next |
 
 Later: an overgrown maze and more puzzles (the rest of S5-17), and the lists at the end of docs/SPIKE4_PLAN.md and docs/SPIKE5_PLAN.md.
 
@@ -54,3 +55,18 @@ with a chest buried under it: stone, lanterns, a sapling, and a tool that is enc
   `trails`, save version 22, protocol 49). The chest gives every player the whole of it once, like every other chest.
 - **In the booklet:** nothing at all until somebody has read a first note; then a Trails page with the newest note of each, so no
   one has to remember it. Two badges, not shown before they are won. A finished trail is worth 60 experience.
+
+### S6-5: Caring for pets, and closer pets (proposed, 2026-12-23)
+
+A critical look at the game after S6-4 found that a pet has nowhere to go once it is tamed. The family adds that **caring for pets
+is a big draw for the younger players**, so that is the heart of it:
+- **Needs:** food (each kind has its favourites), company and play, a brush after a wet or muddy day. Always gentle: a pet that
+  goes without gets mopey or hungry and does less for you. It is never ill for good, never lost, and one kind act turns it round.
+- **Things for them:** a collar, a scarf, a little hat; bowls, toys and a bed of their own at home.
+- **A bond that grows** with care, and what a close pet does: fetches with you, notices things near by, cheers up others.
+
+**Done when:** each need shows on the pet itself and can be met by any player; every state has a way back, with a test (the hard
+rule on pets in AGENTS.md); time away from the game never counts against a pet; it is saved and the same for everyone.
+
+**After that, from the same look at the game:** a gentle first hour and one menu for all the panels; villages that answer to
+what players mend; furniture, signs and a use for skystone; fairer starting levels; more room in the pack; and `world.gd` split up.
