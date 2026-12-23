@@ -54,7 +54,7 @@ extends Node
 ## 44: every player gets every treasure chest once (S5-30: chest_result says who found it first; chest_state is this
 ## player's own; chest_opened is gone).
 ## 45: people come back to mended places (S5-32: folk_here).
-## 46: charms have powers (S5-33: lamps_now).
+## 46: charms have powers (S5-33: lamps_now); going to other players (S5-35: TravelSync).
 const PROTOCOL_VERSION := 46
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also

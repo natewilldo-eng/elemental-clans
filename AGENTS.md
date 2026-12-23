@@ -71,6 +71,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/building/villages.gd, data/structures/village | S5-12 (terrain v8): villages: levelled ground, pieces turned to face a square, everyone's daily route |
 | scripts/systems/npcs/village_people.gd, data/npcs/village/people.json | S5-12: who lives in a village, from templates and the seed (names, trades, looks, lines, places they know); never sent |
 | scripts/networking/homecoming.gd, data/npcs/returning/people.json | S5-32: people come back to places that players mend (the lighthouse, the old bridge, the library, the watchtower): host decides and saves (`folk`), the rest is from the seed, the clock and the blocks |
+| scripts/networking/travel_sync.gd, scripts/ui/travel_panel.gd | S5-35: T: going to another player or bringing them here: host decides, guests ask first (Y/N) |
 | scripts/networking/charm_sync.gd | S5-33: what the memory stones' keepsakes do while carried: quick saplings, a glow that keeps the mist off, easier trust |
 | scripts/systems/structures/repair_check.gd | S5-32: when a ruined building counts as repaired, in any style (the library, the watchtower's lookout): floor, walls, roof, lights |
 | scripts/systems/player/player_look.gd, scripts/ui/character_panel.gd | How a player looks (colours for skin, hair, top, trousers, boots): saved per player, checked by the host, chosen in the main menu |

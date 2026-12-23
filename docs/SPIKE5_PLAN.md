@@ -490,6 +490,10 @@ Close the gaps round the watchtower's lookout and set two lights up there: two w
 and climb up to walk the lookout at night. While it is whole and lit, the dark mist keeps 120 blocks away. The note up there
 says what is missing, and Wren hints at it. (The lookout's plain damage was always there: no change to the terrain.)
 
+### S5-35: Going to each other (2026-12-22)
+T shows who else is here, with "Go to" and "Bring here". The host just does it; everyone else asks, and the other player
+answers with Y or N. You arrive on firm ground beside them; whoever rides in a jeep gets out first; pets catch up.
+
 **Later (asked for 2026-12-22):** secret messages that only the Dawn Lens shows.
 
 **Later (asked for 2026-12-22):** a parent gives each player their own tasks in the F4 window, instead of one list for everyone.

@@ -48,6 +48,8 @@ var jeeps: JeepFleet
 var npc_sync: NpcSync
 var homecoming: Homecoming
 ## S5-33: what the memory stones' keepsakes do.
+## S5-35: going to another player, or bringing them here.
+var travel: TravelSync
 var charms: CharmSync
 var memory: MemorySync
 ## S4-14: landmarks found and the roster, for the compass bar.
@@ -307,6 +309,21 @@ func _start(p_seed: int) -> void:
 	pet_sync.rides = jeeps.pet_seat
 	pet_sync.is_riding = jeeps.is_riding
 	add_child(jeeps)
+	# S5-35: going to another player, or bringing them here.
+	travel = TravelSync.new()
+	travel.name = "TravelSync"  # same path on every peer: its RPCs depend on it
+	travel.setup(1 if edit_sync.is_host else 0)
+	travel.player_for = edit_sync.player_for
+	travel.block_at = building.block_at
+	travel.safe_spot = places.safe_spot
+	travel.jeeps = jeeps
+	travel.resting = func(peer: int) -> bool: return _is_resting(peer) or health.daze_left.has(peer) or sleep.in_bed.has(peer)
+	travel.go.connect(func(at: Vector3, yaw: float) -> void:
+		var me := local_player as PlayerController
+		if me != null:
+			me.respawn(at)  # hovers until the ground there has loaded
+			me.rotation.y = yaw)
+	add_child(travel)
 	elements.setup(building, structures, pet_sync, 1 if edit_sync.is_host else 0)
 	if edit_sync.is_host:
 		grower = SaplingGrower.new()
@@ -816,6 +833,11 @@ func _setup_local_player() -> void:
 	verses_panel.name = "VersesPanel"
 	verses_panel.setup(memory)
 	add_child(verses_panel)
+	var travel_panel := TravelPanel.new()
+	travel_panel.name = "TravelPanel"
+	travel_panel.setup(travel, pet_sync.other_players)
+	add_child(travel_panel)
+	travel.message.connect(prompt.show_message)
 	var wardrobe := WardrobePanel.new()
 	wardrobe.name = "WardrobePanel"
 	wardrobe.setup(accessory_sync)
