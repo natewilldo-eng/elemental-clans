@@ -19,7 +19,10 @@ const GRAPHICS_QUALITY := "graphics_quality"
 const PEACEFUL_NEW_WORLDS := "peaceful_new_worlds"
 ## S5-22: how loud the music is, 0 (off)..1.
 const MUSIC_VOLUME := "music_volume"
-const DEFAULTS := {MUSIC_VOLUME: 0.5, SHOW_MEMORY_STONES: true, COMFORT_VIEW: false, FIELD_OF_VIEW: 80.0, GRAPHICS_QUALITY: "low",
+## S6-14: how far this player is with the first steps (FirstSteps), and whether they are shown.
+const FIRST_STEPS := "first_steps"
+const SHOW_FIRST_STEPS := "show_first_steps"
+const DEFAULTS := {FIRST_STEPS: -1.0, SHOW_FIRST_STEPS: true, MUSIC_VOLUME: 0.5, SHOW_MEMORY_STONES: true, COMFORT_VIEW: false, FIELD_OF_VIEW: 80.0, GRAPHICS_QUALITY: "low",
 	PEACEFUL_NEW_WORLDS: false}
 const SECTION := "settings"
 

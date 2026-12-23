@@ -1050,6 +1050,19 @@ func _setup_local_player() -> void:
 	characters.message.connect(prompt.show_message)
 	settings.leave_pressed.connect(func() -> void: MultiplayerManager.return_to_menu())  # (a host's world is saved on the way out)
 	add_child(settings)
+	# S6-14: one menu for them all, and the first steps of a new player.
+	var tabs := PanelTabs.new()
+	tabs.name = "PanelTabs"
+	for panel: Node in [screen, pets_panel, booklet_panel, verses_panel, wardrobe, travel_panel, settings]:
+		tabs.add_panel(panel)
+	add_child(tabs)
+	var steps := FirstStepsCard.new()
+	steps.name = "FirstStepsCard"
+	steps.setup(booklet, my_inventory, p)
+	add_child(steps)
+	settings.changed.connect(func(key: String) -> void:
+		if key == GameSettings.SHOW_FIRST_STEPS:
+			steps.set_shown(GameSettings.get_bool(key)))
 	memory.paint_won.connect(func(ids: Array[String]) -> void:
 		prompt.show_message(Strings.t("memory.paint", {"item": ", ".join(ids.map(JeepPaints.name_of))})))
 	memory.request_progress()  # (a guest's own list, from the host)

@@ -1,0 +1,15 @@
+{
+  "format_version": 1,
+  "_comment": "S6-14: the first steps a new player is shown, one at a time (FirstSteps). A step is done when what it names is: walked (metres), holds (an item whose id ends so is in the pack), opened (a panel's node name), or fact (Booklet) with any (one of these in the set) or at (how many). words: its text in data/strings.json.",
+  "steps": [
+    {"id": "walk", "words": "first.walk", "walked": 10},
+    {"id": "wood", "words": "first.wood", "holds": "log"},
+    {"id": "menu", "words": "first.menu", "opened": "InventoryScreen"},
+    {"id": "workbench", "words": "first.workbench", "fact": "made", "any": ["workbench"]},
+    {"id": "place", "words": "first.place", "fact": "placed", "at": 1},
+    {"id": "tool", "words": "first.tool", "fact": "made", "any": ["wood_pickaxe", "stone_pickaxe", "wood_axe", "stone_axe", "wood_shovel", "stone_shovel"]},
+    {"id": "bed", "words": "first.bed", "fact": "made", "any": ["bed"]},
+    {"id": "friend", "words": "first.friend", "fact": "friends", "at": 1},
+    {"id": "booklet", "words": "first.booklet", "opened": "BookletPanel"}
+  ]
+}

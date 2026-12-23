@@ -17,6 +17,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-11 | Switching computers: a player keeps their character on another PC, with the host saying yes (asked for 2026-12-23) | Built |
 | S6-12 | Parent tasks for chosen players (asked for earlier; 2026-12-23) | Built |
 | S6-13 | Packs to wear, for more room (asked for 2026-12-23) | Built |
+| S6-14 | A gentler first hour: one menu, and first steps (asked for 2026-12-23) | Built |
 | S6-7 | A second performance review | Planned, after the depth work (S6-5 and what follows it) |
 
 Later: an overgrown maze and more puzzles (the rest of S5-17), and the lists at the end of docs/SPIKE4_PLAN.md and docs/SPIKE5_PLAN.md.
@@ -168,6 +169,15 @@ Save version 26, protocol 54, blocks 173 to 202. Data: `data/christmas.json`.
 - The room for it is in `room` (data/items.json), how it looks in `packs` (data/accessories.json).
 
 Save version 27, protocol 55.
+
+### S6-14: A gentler first hour (2026-12-23)
+
+- **One menu:** E opens your things, and a row of tabs over every panel leads to the others (`PanelTabs`). The keys still go straight there.
+  The long line of keys in the corner is now only "E: menu".
+- **First steps:** a new player sees a small card with one thing to try at a time (`data/first_steps.json`): walk, wood, menu, workbench,
+  put it down, a tool, a bed, a friend, the booklet. Nothing waits for them and nothing is given for them. H puts the card away, the
+  settings (F2) bring it back. Somebody who has a friend or has made three things already never sees them.
+- How far a player is stays on their own computer, for all worlds. Nothing new is sent or saved with the world.
 
 ### S6-7: A second performance review (planned, 2026-12-23)
 

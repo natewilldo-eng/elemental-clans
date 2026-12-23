@@ -134,7 +134,6 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	sides.add_child(column)
-	column.add_child(_title("ui.inventory.title"))
 	column.add_child(_make_back())
 	var backpack := GridContainer.new()
 	backpack.columns = COLUMNS
@@ -177,10 +176,13 @@ func _ready() -> void:
 	add_child(open_hint)
 
 
-## S6-13: what is on your back: a slot of its own, over the others.
+## S6-13: what is on your back: a slot of its own, beside the title.
 func _make_back() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
+	var title := _title("ui.inventory.title")
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(title)
 	back_slot = SlotView.new(BACK, true, SLOT_SIZE)
 	back_slot.clicked.connect(click)
 	back_slot.dropped.connect(func(from: int, to: int) -> void:

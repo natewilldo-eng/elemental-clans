@@ -53,6 +53,11 @@ func _process(delta: float) -> void:
 		check()
 
 
+## Whether this player's own booklet has come (a guest's takes a moment).
+func known() -> bool:
+	return _known
+
+
 ## Asks the host for this player's booklet (once in the world).
 func request() -> void:
 	if is_host:
