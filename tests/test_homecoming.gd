@@ -191,7 +191,10 @@ func test_a_repaired_library_brings_the_librarian_and_the_books() -> void:
 	assert_eq(r.missing, RepairCheck.PARTS, "a ruin needs everything")
 	var note: Dictionary = s.spots["library/letter"]
 	assert_true(s.note_text(note).contains(Strings.t("repair.missing.roof")))
-	assert_eq(s.note_text(s.spots["lighthouse/log"] if s.spots.has("lighthouse/log") else s.spots["watchtower/note"]).contains("Pencilled"), false)
+	var others: Array = s.spots.values().filter(func(v: Dictionary) -> bool: return v.type == "note" and str(v.key).get_slice("/", 0) in ["lighthouse", "shrine", "falls_nook"])
+	assert_true(others.size() >= 1)
+	for v: Dictionary in others:
+		assert_false(s.note_text(v).contains("Pencilled"), "only what can be repaired has a list: %s" % v.key)
 	var heard: Array = []
 	s.repaired.connect(func(k: String) -> void: heard.append(k))
 	_repair(c, r)
@@ -255,8 +258,73 @@ func test_a_repaired_library_brings_the_librarian_and_the_books() -> void:
 	c.free()
 
 
+const TOWER := "watchtower/repair"
+
+
+func test_a_mended_and_lit_lookout_brings_the_watch_back() -> void:
+	var c := _controller()
+	var time := [1.0]
+	var a := _peer(c, 1, time)
+	var s: StructureSync = a.s
+	var r: Dictionary = s.repairs[TOWER]
+	assert_eq(r.missing, ["walls", "light"] as Array[String], "the floor is sound but for the stair")
+	var changed: Array = []
+	s.repair_changed.connect(func(k: String) -> void: changed.append([k, s.repairs[k].done]))
+	var note: String = s.note_text(s.spots["watchtower/note"])
+	assert_true(note.contains(Strings.t("repair.missing.lookout")) and note.contains(Strings.t("repair.missing.lookout_light")))
+	assert_false(s.note_text(s.spots["watchtower/carving"]).contains("Pencilled"), "nobody pencils on stone")
+	var tower: Vector3i = StructurePlacer.placements(SEED)[0].origin
+	for y in [12, 13]:
+		for i in 7:
+			for at: Vector3i in [Vector3i(3 + i, y, 3), Vector3i(3 + i, y, 9), Vector3i(3, y, 3 + i), Vector3i(9, y, 3 + i)]:
+				if BlockLibrary.walk_through(c.block_at(tower + at)):
+					c.world_edit(tower + at, BlockLibrary.STONE_BRICKS)
+	c.world_edit(tower + Vector3i(9, 14, 6), BlockLibrary.LANTERN)
+	s.check_repairs()
+	assert_eq(r.missing, ["light"] as Array[String], "two lights, not one")  # (on the wall: only those inside count)
+	c.world_edit(tower + Vector3i(4, 13, 8), BlockLibrary.LANTERN)
+	c.world_edit(tower + Vector3i(8, 13, 6), BlockLibrary.TORCH)
+	s.check_repairs()
+	assert_eq(changed, [[TOWER, true]])
+	a.h.tick()
+	time[0] = 3.0
+	a.h.tick()
+	a.h.refresh()
+	assert_false(str(a.heard).contains("{"))
+	var one := TOWER + ":0"
+	var two := TOWER + ":1"
+	assert_true(a.n.residents.has(one) and a.n.residents.has(two) and a.n.residents.has("watchtower:keeper"), "Wren stays")
+	for hour: float in [22.0, 2.0, 4.5]:
+		a.n._hour_override = hour
+		for k: String in [one, two]:
+			assert_near(a.n.where(k).pos.y, tower.y + 13.0, 0.01, "on the lookout at %.1f" % hour)
+	a.n._hour_override = 12.0
+	for k: String in [one, two]:
+		assert_near(a.n.where(k).pos.y, float(tower.y), 0.01, "beside the tower by day")
+	# A lantern in the way of the rounds: they still go up, and keep to the top of the stair.
+	c.world_edit(tower + Vector3i(6, 13, 7), BlockLibrary.LANTERN)
+	s.check_repairs()
+	a.h.refresh()
+	a.n._hour_override = 23.0
+	assert_eq(a.n.where(one).pos, Vector3(tower) + Vector3(5.5, 13, 8.5))
+	# The stair walled up: they stay below.
+	c.world_edit(tower + Vector3i(7, 14, 8), BlockLibrary.PLANKS)
+	c.world_edit(tower + Vector3i(6, 13, 8), BlockLibrary.PLANKS)
+	s.check_repairs()
+	a.h.refresh()
+	assert_near(a.n.where(one).pos.y, float(tower.y), 0.01)
+	# Dark again.
+	for at: Vector3i in [Vector3i(4, 13, 8), Vector3i(8, 13, 6), Vector3i(6, 13, 7)]:
+		c.world_edit(tower + at, 0)
+	s.check_repairs()
+	assert_eq(changed.back(), [TOWER, false])
+	assert_true(a.n.residents.has(one))
+	_free(a)
+	c.free()
+
+
 func test_they_only_walk_where_there_is_room() -> void:
-	for id: String in ["lighthouse", "bridge_ruin", "bridge_ruin_long", "library"]:
+	for id: String in ["lighthouse", "bridge_ruin", "bridge_ruin_long", "library", "watchtower"]:
 		for turned in ([false, true] if id.begins_with("bridge") else [false]):
 			var s := StructurePlacer.structure(id)
 			var ladder := s.block_at(Vector3i(3, 10, 6))
@@ -270,9 +338,15 @@ func test_they_only_walk_where_there_is_room() -> void:
 				filled[Vector3i(int(c[0]), int(c[1]), int(c[2]))] = true
 			for mended in [true, false]:
 				for person: Dictionary in t.people:
-					var r := Homecoming.route(person, {"at": m.pos, "along_x": not turned, "mended": mended})
+					var place := {"at": m.pos, "along_x": not turned, "mended": mended}
+					var r := Homecoming.route(person, place)
 					assert_true(r != null, "%s: every leg starts where the last one ended" % id)
-					for leg: Dictionary in r.legs:
+					var legs := r.legs.duplicate()
+					if person.has("short"):
+						var short := Homecoming.route({"route": person.short}, place)
+						assert_true(short != null, id)
+						legs.append_array(short.legs)
+					for leg: Dictionary in legs:
 						var path: Array[Vector3] = leg.path
 						for i in range(1, path.size()):
 							for k in 41:
@@ -284,14 +358,14 @@ func test_they_only_walk_where_there_is_room() -> void:
 									assert_true(b == TerrainGenerator.AIR or (id == "lighthouse" and b == ladder), "room: " + where)
 								if is_equal_approx(path[i].y, path[i - 1].y):
 									var under := cell + Vector3i.DOWN
-									assert_true(s.block_at(under) != TerrainGenerator.AIR or (mended and filled.has(under)) or (id == "library" and under.y == 0), "floor: " + where)
+									assert_true(s.block_at(under) != TerrainGenerator.AIR or under.y < 0 or (id == "watchtower" and under.y == 0) or (id == "watchtower" and s.block_at(under + Vector3i.DOWN) != TerrainGenerator.AIR) or (mended and filled.has(under)) or (id == "library" and under.y == 0), "floor: " + where)
 
 
 func test_the_people_are_whole_and_on_brand() -> void:
 	var text := JSON.stringify(Homecoming.data()).to_lower()
 	for w: String in load("res://tests/test_dialogue.gd").FORBIDDEN_IP_WORDS:
 		assert_false(text.contains(w), "'%s'" % w)
-	for kind: String in ["lighthouse", "bridge_ruin", "library"]:
+	for kind: String in ["lighthouse", "bridge_ruin", "library", "watchtower"]:
 		var t := Homecoming.template(kind)
 		assert_true(Strings.has(str(t.came)))
 		for mended in [true, false]:
@@ -301,7 +375,7 @@ func test_the_people_are_whole_and_on_brand() -> void:
 					assert_true((who.fallback_lines[situation] as Array).size() >= 1)
 					for line: String in who.fallback_lines[situation]:
 						assert_true(line.length() <= 280, line)
-	assert_eq(Homecoming.template("watchtower"), {})
+	assert_eq(Homecoming.template("shrine"), {})
 
 
 func test_nonsense_is_skipped_and_older_saves_migrate() -> void:

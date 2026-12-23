@@ -70,9 +70,9 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/puzzles/light_beam.gd, scripts/networking/puzzle_sync.gd | S5-11: the mirror puzzles in the old city squares: how light goes, turning mirrors (host), saved as `puzzles` |
 | scripts/systems/building/villages.gd, data/structures/village | S5-12 (terrain v8): villages: levelled ground, pieces turned to face a square, everyone's daily route |
 | scripts/systems/npcs/village_people.gd, data/npcs/village/people.json | S5-12: who lives in a village, from templates and the seed (names, trades, looks, lines, places they know); never sent |
-| scripts/networking/homecoming.gd, data/npcs/returning/people.json | S5-32: people come back to places that players mend (the lighthouse, the old bridge, the library): host decides and saves (`folk`), the rest is from the seed, the clock and the blocks |
+| scripts/networking/homecoming.gd, data/npcs/returning/people.json | S5-32: people come back to places that players mend (the lighthouse, the old bridge, the library, the watchtower): host decides and saves (`folk`), the rest is from the seed, the clock and the blocks |
 | scripts/networking/charm_sync.gd | S5-33: what the memory stones' keepsakes do while carried: quick saplings, a glow that keeps the mist off, easier trust |
-| scripts/systems/structures/repair_check.gd | S5-32: when a ruined building counts as repaired, in any style (the library): floor, walls, roof, a light |
+| scripts/systems/structures/repair_check.gd | S5-32: when a ruined building counts as repaired, in any style (the library, the watchtower's lookout): floor, walls, roof, lights |
 | scripts/systems/player/player_look.gd, scripts/ui/character_panel.gd | How a player looks (colours for skin, hair, top, trousers, boots): saved per player, checked by the host, chosen in the main menu |
 | scripts/world/{person_figure,player_body}.gd | The blocky person that NPCs and players share; a player's body as others see it, with its name |
 | scripts/systems/music/{music_maker,music_player}.gd, tools/make_music.gd, data/music | S5-22: Haven's own piano pieces: written in code, rendered once by the tool, played at random with long quiet between |

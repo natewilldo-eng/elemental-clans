@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "comment": "S5-32: people who come back when a place is mended (Homecoming). One entry per kind of place: 'places' are the structure ids it is for, 'location' is what the dialogue is told, 'came' the string shown to everyone. Each of 'people' has a role, a daily route and lines for when the place is mended and for when it is broken again ({name}, {role}, {other}, {trait} are filled in; names and looks come from the seed). Positions are blocks from the marker (the lamp's cell, or the middle of the missing deck), along the structure's own x. 'wait' is where they stand while it is broken (none: they keep to their route). 'spots': where they stand instead when players have built in the way of the route. 'books': shelf cells their books are shown in; each cell has two to read, 'tales'.1 and so on in data/strings.json. 'lanterns' are hung once, when they arrive, where there is room.",
+  "comment": "S5-32: people who come back when a place is mended (Homecoming). One entry per kind of place: 'places' are the structure ids it is for, 'location' is what the dialogue is told, 'came' the string shown to everyone. Each of 'people' has a role, a daily route and lines for when the place is mended and for when it is broken again ({name}, {role}, {other}, {trait} are filled in; names and looks come from the seed). Positions are blocks from the marker (the lamp's cell, or the middle of the missing deck), along the structure's own x. 'wait' is where they stand while it is broken (none: they keep to their route). 'short': a shorter route, and 'spots': where they stand instead, when players have built in the way of the route. 'books': shelf cells their books are shown in; each cell has two to read, 'tales'.1 and so on in data/strings.json. 'lanterns' are hung once, when they arrive, where there is room.",
   "lighthouse": {
     "places": ["lighthouse"],
     "location": "the old lighthouse on the headland",
@@ -110,6 +110,112 @@
           "farewell": [
             "Take care! If you come by some planks, you know where we are.",
             "Goodbye for now. I shall be here, holding a book over my head."
+          ]
+        }
+      }
+    ]
+  },
+  "watchtower": {
+    "places": ["watchtower"],
+    "location": "the old watchtower at the edge of the meadow",
+    "came": "homecoming.watchtower",
+    "people": [
+      {
+        "role": "watchkeeper",
+        "emotion": "warm",
+        "persona": "You are {name}, a watchkeeper at an old tower in a gentle voxel world. Long ago the watch had to leave, because there were too few of them. Travelers mended the lookout and lit it, and you and your friend {other} came back to keep it. You are calm, brave and fond of soup. {trait} You are thankful to whoever mended the lookout, and you never preach. A young scout called Wren lives at the tower too. You have nothing to sell and no errands to give.",
+        "knowledge": ["Your great-grandparents were in the last watch. They always said the tower was only waiting.", "You rest beside the tower by day, and climb to the lookout at dusk until morning.", "While the lookout is whole and lit, the dark mist keeps far from the meadow."],
+        "route": [
+          {"leave": 19, "path": [[4, -13, 4], [0, -13, 4], [0, -12, 4], [0, -12, 3], [0, -12, 1], [-2, -12, 1], [-2, -12, -2], [-2, -11, -2], [-2, -11, -3], [-2, -10, -3], [-1, -10, -3], [-1, -9, -3], [0, -9, -3], [0, -8, -3], [1, -8, -3], [1, -7, -3], [2, -7, -3], [2, -6, -3], [2, -6, -2], [2, -5, -2], [2, -5, -1], [2, -4, -1], [2, -4, 0], [2, -3, 0], [2, -3, 1], [2, -2, 1], [1, -2, 1], [1, -1, 1], [0, -1, 1], [0, 0, 1], [-1, 0, 1], [-1, 0, 0], [2, 0, 0]]},
+          {"leave": 0, "path": [[2, 0, 0], [-2, 0, 0]]},
+          {"leave": 6, "path": [[-2, 0, 0], [2, 0, 0], [-1, 0, 0], [-1, 0, 1], [0, 0, 1], [0, -1, 1], [1, -1, 1], [1, -2, 1], [2, -2, 1], [2, -3, 1], [2, -3, 0], [2, -4, 0], [2, -4, -1], [2, -5, -1], [2, -5, -2], [2, -6, -2], [2, -6, -3], [2, -7, -3], [1, -7, -3], [1, -8, -3], [0, -8, -3], [0, -9, -3], [-1, -9, -3], [-1, -10, -3], [-2, -10, -3], [-2, -11, -3], [-2, -11, -2], [-2, -12, -2], [-2, -12, 1], [0, -12, 1], [0, -12, 3], [0, -12, 4], [0, -13, 4], [4, -13, 4]]}
+        ],
+        "short": [
+          {"leave": 19, "path": [[4, -13, 4], [0, -13, 4], [0, -12, 4], [0, -12, 3], [0, -12, 1], [-2, -12, 1], [-2, -12, -2], [-2, -11, -2], [-2, -11, -3], [-2, -10, -3], [-1, -10, -3], [-1, -9, -3], [0, -9, -3], [0, -8, -3], [1, -8, -3], [1, -7, -3], [2, -7, -3], [2, -6, -3], [2, -6, -2], [2, -5, -2], [2, -5, -1], [2, -4, -1], [2, -4, 0], [2, -3, 0], [2, -3, 1], [2, -2, 1], [1, -2, 1], [1, -1, 1], [0, -1, 1], [0, 0, 1], [-1, 0, 1]]},
+          {"leave": 6, "path": [[-1, 0, 1], [0, 0, 1], [0, -1, 1], [1, -1, 1], [1, -2, 1], [2, -2, 1], [2, -3, 1], [2, -3, 0], [2, -4, 0], [2, -4, -1], [2, -5, -1], [2, -5, -2], [2, -6, -2], [2, -6, -3], [2, -7, -3], [1, -7, -3], [1, -8, -3], [0, -8, -3], [0, -9, -3], [-1, -9, -3], [-1, -10, -3], [-2, -10, -3], [-2, -11, -3], [-2, -11, -2], [-2, -12, -2], [-2, -12, 1], [0, -12, 1], [0, -12, 3], [0, -12, 4], [0, -13, 4], [4, -13, 4]]}
+        ],
+        "spots": [[4, -13, 4], [4, -13, 5], [-5, -13, 5], [-5, -13, 3], [2, -13, 5]],
+        "mended": {
+          "greet": [
+            "Halt, who goes there? Oh, it is you! I do love saying that.",
+            "Two lights on the old tower! We saw them, and we were packed before breakfast.",
+            "Good to see you. All quiet, and long may it stay that way.",
+            "Welcome! You mended our lookout. The wind says it is very annoyed with you."
+          ],
+          "chat": [
+            "My great-grandmother was in the last watch. She left a note up there, and she always wondered who would read it.",
+            "Most of keeping watch is soup. The rest is looking.",
+            "You can see the mist from up there, all along the edge of the dark. It comes as far as our light, and then it thinks better of it.",
+            "People ask what we are guarding. I tell them: everybody who is asleep.",
+            "Wren has drawn a map of the tower. There is a question mark near the top. I have decided to say nothing.",
+            "There were too few of us, once. It only takes two lights to stop being too few."
+          ],
+          "farewell": [
+            "Sleep well tonight. Somebody is up.",
+            "Go safely. If you turn round, you will see us for miles.",
+            "Farewell! I will wave from the top. It is quite a small wave from down there."
+          ]
+        },
+        "broken": {
+          "greet": [
+            "Ah, just the person. The lookout needs a bit of mending again.",
+            "Hello! It is a little drafty on watch tonight."
+          ],
+          "chat": [
+            "The wall all round, and two lights up there. That is all it ever took.",
+            "We are staying. We left once, and it took a hundred years to get back up those stairs."
+          ],
+          "farewell": [
+            "Mind yourself out there. We are still watching, just with colder ears.",
+            "Goodbye for now. If you have a spare lantern, you know the way up."
+          ]
+        }
+      },
+      {
+        "role": "watchkeeper",
+        "emotion": "calm",
+        "persona": "You are {name}, a watchkeeper at an old tower in a gentle voxel world. You came back with your friend {other} when travelers mended the lookout and lit it. You know the stars well, you speak softly, and you notice everything. {trait} You are thankful to whoever mended the lookout, and you never preach. A young scout called Wren lives at the tower too. You have nothing to sell and no errands to give.",
+        "knowledge": ["You take the second half of the night, when it is quietest.", "Lights on the ground look like a second sky from the lookout.", "While the lookout is whole and lit, the dark mist keeps far from the meadow."],
+        "route": [
+          {"leave": 20, "path": [[-5, -13, 3], [-5, -13, 5], [0, -13, 5], [0, -13, 4], [0, -12, 4], [0, -12, 3], [0, -12, 1], [-2, -12, 1], [-2, -12, -2], [-2, -11, -2], [-2, -11, -3], [-2, -10, -3], [-1, -10, -3], [-1, -9, -3], [0, -9, -3], [0, -8, -3], [1, -8, -3], [1, -7, -3], [2, -7, -3], [2, -6, -3], [2, -6, -2], [2, -5, -2], [2, -5, -1], [2, -4, -1], [2, -4, 0], [2, -3, 0], [2, -3, 1], [2, -2, 1], [1, -2, 1], [1, -1, 1], [0, -1, 1], [0, 0, 1], [-1, 0, 1], [-1, 0, 0], [1, 0, 0], [1, 0, -2]]},
+          {"leave": 3, "path": [[1, 0, -2], [1, 0, 0], [-1, 0, 0]]},
+          {"leave": 7, "path": [[-1, 0, 0], [1, 0, 0], [1, 0, -2], [1, 0, 0], [-1, 0, 0], [-1, 0, 1], [0, 0, 1], [0, -1, 1], [1, -1, 1], [1, -2, 1], [2, -2, 1], [2, -3, 1], [2, -3, 0], [2, -4, 0], [2, -4, -1], [2, -5, -1], [2, -5, -2], [2, -6, -2], [2, -6, -3], [2, -7, -3], [1, -7, -3], [1, -8, -3], [0, -8, -3], [0, -9, -3], [-1, -9, -3], [-1, -10, -3], [-2, -10, -3], [-2, -11, -3], [-2, -11, -2], [-2, -12, -2], [-2, -12, 1], [0, -12, 1], [0, -12, 3], [0, -12, 4], [0, -13, 4], [0, -13, 5], [-5, -13, 5], [-5, -13, 3]]}
+        ],
+        "short": [
+          {"leave": 20, "path": [[-5, -13, 3], [-5, -13, 5], [0, -13, 5], [0, -13, 4], [0, -12, 4], [0, -12, 3], [0, -12, 1], [-2, -12, 1], [-2, -12, -2], [-2, -11, -2], [-2, -11, -3], [-2, -10, -3], [-1, -10, -3], [-1, -9, -3], [0, -9, -3], [0, -8, -3], [1, -8, -3], [1, -7, -3], [2, -7, -3], [2, -6, -3], [2, -6, -2], [2, -5, -2], [2, -5, -1], [2, -4, -1], [2, -4, 0], [2, -3, 0], [2, -3, 1], [2, -2, 1], [1, -2, 1], [1, -1, 1], [0, -1, 1], [0, 0, 1], [-1, 0, 1]]},
+          {"leave": 7, "path": [[-1, 0, 1], [0, 0, 1], [0, -1, 1], [1, -1, 1], [1, -2, 1], [2, -2, 1], [2, -3, 1], [2, -3, 0], [2, -4, 0], [2, -4, -1], [2, -5, -1], [2, -5, -2], [2, -6, -2], [2, -6, -3], [2, -7, -3], [1, -7, -3], [1, -8, -3], [0, -8, -3], [0, -9, -3], [-1, -9, -3], [-1, -10, -3], [-2, -10, -3], [-2, -11, -3], [-2, -11, -2], [-2, -12, -2], [-2, -12, 1], [0, -12, 1], [0, -12, 3], [0, -12, 4], [0, -13, 4], [0, -13, 5], [-5, -13, 5], [-5, -13, 3]]}
+        ],
+        "spots": [[-5, -13, 3], [-5, -13, 5], [4, -13, 5], [4, -13, 4], [2, -13, 5]],
+        "mended": {
+          "greet": [
+            "I saw you coming. I see everyone coming. It is a very good tower.",
+            "Hello. You walk like somebody who has been building.",
+            "Good day. Or good night. I lose track, on this work."
+          ],
+          "chat": [
+            "I count the lights on the ground at night. There are more every week. That is you, I think.",
+            "The best hour is just before dawn. Nothing happens, and then everything does.",
+            "{other} talks the whole watch through. I have heard the one about the soup eleven times.",
+            "From the top, a lantern on a path looks just like a star that came down to help.",
+            "The old watch carved something up there. If you ever find it, read it slowly."
+          ],
+          "farewell": [
+            "Go well. I will be able to see you for quite some time, so do not trip.",
+            "Good night, whenever it comes. We will be here."
+          ]
+        },
+        "broken": {
+          "greet": [
+            "Hello. You will have noticed the gap. I certainly have.",
+            "Mind the edge up there, for now."
+          ],
+          "chat": [
+            "A wall and two lights. It does not have to be pretty. It only has to be there.",
+            "The mist has noticed too. It is a little nearer tonight."
+          ],
+          "farewell": [
+            "Go carefully. We will keep looking, light or no light.",
+            "Until next time. Bring a brick."
           ]
         }
       }

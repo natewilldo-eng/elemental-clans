@@ -475,7 +475,7 @@ The old notes ask for things to be mended; now somebody answers. Light a lightho
 comes to look after it (by the door by day, up at the lamp at night). Mend the old bridge and two wardens come, walk it every
 day and hang two lanterns. Repair the library in any style (floor, walls, roof, a light; the notes there say what is still
 missing) and a librarian brings the books home and tells of the other old places; twelve of the books are short tales anyone can take down and read, with true hints in them. They stay for good: if the lamp goes out or the bridge breaks they wait and say what is needed.
-Later, if players like it: the watch at the tower, the street-wardens and a market in the old
+Later, if players like it: the street-wardens and a market in the old
 city, and a page about it in the progress booklet.
 
 Also fixed: a parent's break now starts for everyone together, however late somebody joined.
@@ -484,6 +484,13 @@ Also fixed: a parent's break now starts for everyone together, however late some
 The three keepsakes work while they are in the pack. Sprout: saplings you plant grow in half the time. Lamp: a soft glow at
 night that keeps the dark mist off you and whoever walks with you (gloomwisps still come). Star: wild creatures trust you as
 easily as in an enchanted grove. Hovering over one says what it does.
+
+### S5-34: The watch (2026-12-22)
+Close the gaps round the watchtower's lookout and set two lights up there: two watchkeepers come, live beside the tower by day
+and climb up to walk the lookout at night. While it is whole and lit, the dark mist keeps 120 blocks away. The note up there
+says what is missing, and Wren hints at it. (The lookout's plain damage was always there: no change to the terrain.)
+
+**Later (asked for 2026-12-22):** secret messages that only the Dawn Lens shows.
 
 **Later (asked for 2026-12-22):** a parent gives each player their own tasks in the F4 window, instead of one list for everyone.
 

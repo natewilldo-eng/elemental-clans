@@ -23,7 +23,7 @@ func test_watchtower_data_is_pinned() -> void:
 		"watchtower.json changed: that changes every world. Bump TerrainGenerator.VERSION, then update this")
 	var types: Array = s.markers.map(func(m: Dictionary) -> String: return m.type)
 	types.sort()
-	assert_eq(types, ["chest", "inscription", "memory_stone", "note", "npc_spot"])
+	assert_eq(types, ["chest", "inscription", "memory_stone", "note", "npc_spot", "repair"])
 	assert_eq(Strings.t(s.name_key), "watchtower")
 
 

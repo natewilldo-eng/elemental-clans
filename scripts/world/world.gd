@@ -535,6 +535,18 @@ func _beacon(key: String) -> void:
 		block_lights.chooser.beacons.erase(lamp.cell)
 
 
+## S5-34: the same for a repaired building that says so ("clear": the watchtower with its lookout lit).
+func _repair_beacon(key: String) -> void:
+	var r: Dictionary = structures.repairs[key]
+	var clear := JsonUtil.int_or(r.marker.get("clear"), 0)
+	if block_lights == null or clear <= 0:
+		return
+	if r.done:
+		block_lights.chooser.beacons[r.cell] = float(clear)
+	else:
+		block_lights.chooser.beacons.erase(r.cell)
+
+
 ## S4-13: sets the graphics quality (GraphicsQuality.LOW, MEDIUM or HIGH) on everything it reaches:
 ## shadows, the sky, water, lantern lights and (once the local player is in) the view distance.
 ## S4-15: the dark mist. Every peer draws it and slows its own player in it; the host wears hearts down.
@@ -543,6 +555,9 @@ func _setup_mist() -> void:
 	for key: String in structures.lamps:
 		_beacon(key)
 	structures.lamp_changed.connect(func(key: String, _lit: bool, _live: bool) -> void: _beacon(key))
+	for key: String in structures.repairs:
+		_repair_beacon(key)
+	structures.repair_changed.connect(_repair_beacon)
 	var chooser: LightChooser = block_lights.chooser if block_lights != null else null
 	var ranges: Dictionary = block_lights.ranges() if block_lights != null else {}
 	mist_banks = MistBanks.new()
@@ -694,6 +709,8 @@ func _start_terrain() -> void:
 	add_child(block_lights)
 	for key: String in structures.lamps:
 		_beacon(key)
+	for key: String in structures.repairs:
+		_repair_beacon(key)
 	var far := get_node_or_null("FarPlaces") as FarPlaces
 	if far != null:  # S5-12: no mist in the villages
 		far.lights = block_lights.chooser

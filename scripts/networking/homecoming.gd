@@ -124,6 +124,7 @@ func refresh() -> void:
 	if _structures == null or _npcs == null:
 		return
 	var known := places()
+	_room.clear()
 	for key: String in here:
 		if not known.has(key) or _shown.get(key) == [known[key].mended, known[key].changes]:
 			continue
@@ -214,11 +215,15 @@ static func route(person: Dictionary, p: Dictionary) -> NpcRoute:
 	return NpcRoute.from_marker({"route": turned}, Vector3(p.at) + Vector3(0.5, 0, 0.5))
 
 
-## Their route, or, where players have built in its way, the first of their "spots" with room to stand.
+## Their route, or, where players have built in its way, their "short" one, or the first of their "spots" with room to stand.
 func _way(person: Dictionary, p: Dictionary) -> NpcRoute:
 	var usual := route(person, p)
 	if not person.has("spots") or _building == null or _is_clear(usual):
 		return usual
+	if person.has("short"):
+		var short := route({"route": person.short}, p)
+		if _is_clear(short):
+			return short
 	var last: NpcRoute = usual
 	for at: Array in person.spots:
 		var still: Array = at if p.along_x else [at[2], at[1], at[0]]
@@ -228,7 +233,10 @@ func _way(person: Dictionary, p: Dictionary) -> NpcRoute:
 	return last
 
 
-## True if there is room for a person, and a floor, all along `r`.
+## Cells already looked at in this refresh (cell -> true if there is room): rounds share their stairs.
+var _room := {}
+
+## True if there is room for a person all along `r` (they open doors), and a floor, or a step just below it.
 func _is_clear(r: NpcRoute) -> bool:
 	for leg: Dictionary in r.legs:
 		var path: Array[Vector3] = leg.path
@@ -236,10 +244,20 @@ func _is_clear(r: NpcRoute) -> bool:
 			var steps := maxi(1, ceili(path[i].distance_to(path[i - 1]) * 2.0))
 			for k in steps + 1:
 				var cell := Vector3i(path[i - 1].lerp(path[i], float(k) / steps).floor())
-				if not BlockLibrary.walk_through(_building.block_at(cell)) or not BlockLibrary.walk_through(_building.block_at(cell + Vector3i.UP)) \
-						or not BuildingController.is_solid(_building.block_at(cell + Vector3i.DOWN)):
+				if not _room.has(cell):
+					_room[cell] = _has_room(cell)
+				if not _room[cell]:
 					return false
 	return true
+
+
+func _has_room(cell: Vector3i) -> bool:
+	for up in 2:
+		var id := _building.block_at(cell + Vector3i(0, up, 0))
+		if not BlockLibrary.walk_through(id) and not BlockLibrary.is_door(id):
+			return false
+	return BuildingController.is_solid(_building.block_at(cell + Vector3i.DOWN)) \
+			or BuildingController.is_solid(_building.block_at(cell + Vector3i(0, -2, 0)))
 
 
 ## The books they brought, standing on the old shelves wherever those are still there and empty. Two in each cell

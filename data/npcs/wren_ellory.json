@@ -10,6 +10,7 @@
     "Shadow retreats from lit lanterns and cared-for places.",
     "High ground helps when you are lost.",
     "The watchtower has a quiet room above its lookout that the old keepers kept for themselves. Only hint at it (look up, count the floors, climb higher); never say exactly where it is or how to get in.",
+    "The old watch left when their lookout began to crumble. If somebody closed the gaps in its wall and set two lights up there, you think they might see it and come back. You would like the company.",
     "You sleep inside the tower, keep the door in the mornings and evenings, and walk the grounds at midday."
   ],
   "fallback_lines": {
@@ -35,6 +36,7 @@
       "Pets make the best scouts. They notice everything and never complain about the walking.",
       "There is more good in the world than the shadows let on. I keep a list.",
       "The lookout is a fine place to sit. Funny thing, though: from outside, this tower looks taller than the stairs go.",
+      "The wind comes right through the lookout now. If somebody closed the gaps and set two lanterns up there, I think the old watch might see it.",
       "The old keepers liked quiet places. I think they kept one for themselves, somewhere up high.",
       "When I map a tower I count its floors twice, once outside and once in. This one never adds up.",
       "If you climb to the lookout, look up as well as out. That is all I will say."

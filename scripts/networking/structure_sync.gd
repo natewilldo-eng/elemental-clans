@@ -37,6 +37,8 @@ signal inscription_revealed(key: String)
 signal rebuilt(key: String)
 ## Emitted on every peer when a building has been repaired (live edits only, once a session).
 signal repaired(key: String)
+## Emitted on every peer when a building becomes repaired or stops being so (live edits only).
+signal repair_changed(key: String)
 ## Emitted on every peer when a lighthouse's lamp is lit or goes dark (`live`: just now, not from a save).
 signal lamp_changed(key: String, lit: bool, live: bool)
 
@@ -140,7 +142,10 @@ func add_placement(p: StructurePlacer.Placement) -> void:
 			continue
 		if m.type == "repair":
 			var building_key := "%s/%s" % [p.id, str(m.get("id", ""))]
-			repairs[building_key] = {"key": building_key, "marker": m, "kind": p.structure.id, "origin": p.origin, "size": p.structure.size,
+			var part_only := m.get("box") is Array and (m.box as Array).size() == 6  # (only this part of it: corner, size)
+			repairs[building_key] = {"key": building_key, "marker": m, "kind": p.structure.id,
+				"origin": p.to_world(Vector3i(int(m.box[0]), int(m.box[1]), int(m.box[2]))) if part_only else p.origin,
+				"size": Vector3i(int(m.box[3]), int(m.box[4]), int(m.box[5])) if part_only else p.structure.size,
 				"along_x": p.structure.size.x >= p.structure.size.z, "cell": p.to_world(m.pos), "missing": RepairCheck.PARTS.duplicate(), "done": false, "changes": 0, "ground": {}}
 			_check_repair(building_key, false)
 			continue
@@ -386,6 +391,8 @@ func _check_repair(key: String, live: bool) -> void:
 	r.changes += 1
 	var was: bool = r.done
 	r.done = (r.missing as Array).is_empty()
+	if live and r.done != was:
+		repair_changed.emit(key)
 	if r.done and not was and live and not _celebrated.has(key):
 		_celebrated[key] = true
 		celebrate(self, Vector3(r.cell) + Vector3(0.5, 0.5, 0.5))
@@ -404,7 +411,7 @@ func set_books(place: String, books: Array[Dictionary]) -> void:
 ## The text of note `spot`. In a building that needs repairing, what is still missing is pencilled underneath.
 func note_text(spot: Dictionary) -> String:
 	var text := Strings.t(str(spot.marker.get("text", "")))
-	if spot.type == "book":
+	if spot.type != "note":
 		return text
 	for key: String in repairs:
 		if str(spot.key).get_slice("/", 0) != key.get_slice("/", 0) or repairs[key].done:
@@ -412,6 +419,9 @@ func note_text(spot: Dictionary) -> String:
 		var parts := PackedStringArray()
 		for part: String in repairs[key].missing:
 			var part_key := "repair.missing." + part
+			var words: Variant = repairs[key].marker.get("words")
+			if words is Dictionary and words.has(part):
+				part_key = str(words[part])
 			parts.append(Strings.t(part_key))
 		text += "\n\n" + Strings.t("repair.missing", {"parts": ", ".join(parts)})
 	return text
