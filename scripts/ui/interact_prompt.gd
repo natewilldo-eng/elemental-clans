@@ -211,6 +211,8 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 	if spot.type == "mirror":
 		return Strings.t("ui.interact.mirror_done" if spot.get("solved", false) else "ui.interact.mirror")
 	if spot.type == "lamp":
+		if spot.marker.get("small", false):
+			return Strings.t("ui.interact.small_lamp_light" if spot.get("held", false) else "ui.interact.small_lamp_dark")
 		return Strings.t("ui.interact.lamp_light" if spot.get("held", false) else "ui.interact.lamp_dark")
 	if spot.get("sealed", false):
 		return Strings.t("ui.interact.chest_sealed")
@@ -300,7 +302,7 @@ func interact(spot: Dictionary) -> void:
 		if _held_light() >= 0:
 			_sync.building.request_edit(spot.cell, _held_light(), _camera.global_position)
 		else:
-			show_message(Strings.t("ui.interact.lamp_dark"))
+			show_message(Strings.t("ui.interact.small_lamp_dark" if spot.marker.get("small", false) else "ui.interact.lamp_dark"))
 	elif spot.type == "storage":
 		chest_chosen.emit(spot.cell)
 	elif spot.type == "bed":

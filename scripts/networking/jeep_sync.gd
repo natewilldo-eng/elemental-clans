@@ -104,6 +104,11 @@ func setup(p_building: BuildingController, world_seed: int, host_mode: int, save
 	if not load_saved(saved):
 		var at := JeepRules.home(world_seed, motion, index, taken)
 		motion.place(at.pos, at.yaw)
+	elif Catacombs.on_stairs(world_seed, motion.pos, JeepRules.STAIRS_ROOM):
+		# S5-36: an older world was given a stairwell where this one stood: it is moved beside it, as it was.
+		var beside := JeepRules.spot_near(world_seed, motion, Vector2(motion.pos.x, motion.pos.z), taken)
+		if not beside.is_empty():
+			motion.place(beside.pos, beside.yaw)
 	_dry = {"pos": motion.pos, "yaw": motion.yaw}
 	_take_pose(motion.pos, motion.yaw, 0.0, 0.0, 0.0)
 

@@ -361,6 +361,9 @@ func _start(p_seed: int) -> void:
 			return 0.0
 		var hp := local_player.global_position
 		return TerrainGenerator.highland_weight(world_seed, floori(hp.x), floori(hp.z))
+	day_night.in_halls = func() -> bool:  # S5-36: the catacombs are dark at every hour
+		var cam := get_viewport().get_camera_3d()
+		return cam != null and not Catacombs.at(world_seed, cam.global_position).is_empty()
 	day_night.grove_weight = func() -> float:
 		if local_player == null:
 			return 0.0
@@ -404,7 +407,7 @@ func _start(p_seed: int) -> void:
 	sleep.setup(building, day_night, 1 if edit_sync.is_host else 0)
 	npc_sync.setup(world_seed, day_night, make_dialogue() if edit_sync.is_host else null, 1 if edit_sync.is_host else 0)
 	charms.bodies = _player_bodies
-	charms.night = func() -> float: return block_lights.data.strength_at(day_night.clock.hour) if block_lights != null else 0.0
+	charms.night = func() -> float: return maxf(block_lights.data.strength_at(day_night.clock.hour), day_night.underground) if block_lights != null else 0.0
 	charms.setup(building, dark_mist, 1 if edit_sync.is_host else 0)
 	homecoming.now = func() -> float: return day_night.clock.day + day_night.clock.hour / 24.0
 	homecoming.setup(world_seed, structures, npc_sync, building, 1 if edit_sync.is_host else 0, save.envelope.get("folk") if not save.is_empty() else null)
@@ -547,7 +550,7 @@ func _beacon(key: String) -> void:
 		return
 	var lamp: Dictionary = structures.lamps[key]
 	if lamp.lit:
-		block_lights.chooser.beacons[lamp.cell] = LighthouseLight.CLEAR
+		block_lights.chooser.beacons[lamp.cell] = Catacombs.LAMP_CLEAR if lamp.has("small") else LighthouseLight.CLEAR
 	else:
 		block_lights.chooser.beacons.erase(lamp.cell)
 
@@ -723,6 +726,7 @@ func _start_terrain() -> void:
 		func() -> Variant:
 			var cam := get_viewport().get_camera_3d()
 			return cam.global_position if cam != null else null)
+	block_lights.underground = func() -> float: return day_night.underground if day_night != null else 0.0
 	add_child(block_lights)
 	for key: String in structures.lamps:
 		_beacon(key)
@@ -955,8 +959,11 @@ func _setup_local_player() -> void:
 		if Strings.has(done):
 			prompt.show_message(Strings.t(done)))
 	homecoming.came_back.connect(func(text: String) -> void: prompt.show_message(text))
-	structures.lamp_changed.connect(func(_key: String, lit: bool, live: bool) -> void:
-		if lit and live:
+	structures.lamp_changed.connect(func(key: String, lit: bool, live: bool) -> void:
+		if lit and live and structures.lamps[key].has("small"):
+			var dark := structures.lamps_dark(key.get_base_dir() + "/")
+			prompt.show_message(Strings.t("catacombs.lamp", {"left": dark}) if dark > 0 else Strings.t("catacombs.all_lit"))
+		elif lit and live:
 			prompt.show_message(Strings.t("lighthouse.lit")))
 	# Break time (S3-15): optional, set by a parent in the main menu. Off: this does nothing.
 	# S5-18: the host's settings hold for everyone in its world.

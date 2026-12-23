@@ -57,6 +57,9 @@ var _since_grove_check := 0.0
 var _grove_target := 0.0
 
 static var _stars: ImageTexture
+## S5-36: optional Callable() -> bool: the camera is down in the catacombs; and how far that has faded in (0..1).
+var in_halls: Callable
+var underground := 0.0
 static var _clouds: NoiseTexture2D
 const SKY_SHADER := "res://scripts/world/sky.gdshader"
 
@@ -98,6 +101,7 @@ func _process(delta: float) -> void:
 	clock.advance(delta)
 	_cloud_drift += CLOUD_DRIFT * delta
 	_follow_grove(delta)
+	underground = move_toward(underground, 1.0 if in_halls.is_valid() and in_halls.call() else 0.0, delta / 1.2)
 	apply()
 	if is_host and not listeners.is_empty():
 		_since_sync += delta
@@ -172,6 +176,21 @@ static func with_dark_mist(look: Dictionary, amount: float) -> Dictionary:
 	out.fog_color = (look.fog_color as Color).lerp(Color(0.035, 0.03, 0.055), a * 0.9)
 	out.fog_density = lerpf(float(look.fog_density), maxf(float(look.fog_density), 0.07), a)
 	out.ambient = float(look.ambient) * (1.0 - 0.35 * a)
+	return out
+
+
+## S5-36: the look down in the catacombs, blended in by `amount`: no sun or moon, close dark air, and just enough
+## light to find the way.
+static func with_halls(look: Dictionary, amount: float) -> Dictionary:
+	if amount <= 0.0:
+		return look
+	var a := clampf(amount, 0.0, 1.0)
+	var out := look.duplicate()
+	out.sun_energy = float(look.sun_energy) * (1.0 - a)
+	out.moon_energy = float(look.moon_energy) * (1.0 - a)
+	out.ambient = lerpf(float(look.ambient), 0.16, a)
+	out.fog_color = (look.fog_color as Color).lerp(Color(0.03, 0.035, 0.045), a)
+	out.fog_density = lerpf(float(look.fog_density), 0.045, a)
 	return out
 
 
@@ -252,6 +271,7 @@ func apply() -> void:
 	look = Weather.with_rain(look, rain_amount)
 	look = Weather.with_fog(look, fog_amount)
 	look = with_dark_mist(look, dark_mist_amount)
+	look = with_halls(look, underground)
 	var to_sun := DayClock.sun_direction(clock.hour)
 	if _sun != null:
 		_sun.light_color = look.sun_color

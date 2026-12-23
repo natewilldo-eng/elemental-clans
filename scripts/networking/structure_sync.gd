@@ -154,6 +154,8 @@ func add_placement(p: StructurePlacer.Placement) -> void:
 			var at := p.to_world(m.pos)
 			lamps[lamp] = {"key": lamp, "marker": m, "cell": at, "lit": false,
 				"kind": p.structure.id, "along_x": p.structure.size.x >= p.structure.size.z}
+			if m.get("small", false):
+				lamps[lamp]["small"] = true  # (an old lamp stand in the catacombs: no beams)
 			spots[lamp] = {"key": lamp, "type": "lamp", "marker": m, "cell": at, "center": Vector3(at) + Vector3(0.5, 0.3, 0.5)}
 			_check_lamp(lamp, false)
 			continue
@@ -184,6 +186,8 @@ func spot_in_view(from: Vector3, forward: Vector3, blocked: Callable = Callable(
 	for key: String in spots:
 		if spots[key].type == "lamp" and lamps[key].lit:
 			continue  # (burning: there is nothing left to do)
+		if spots[key].marker.get("hidden", false) and not revealed.has(key):
+			continue  # (S5-36: only the Dawn Lens shows it)
 		var center: Vector3 = spots[key].center
 		var v := center - from
 		var d := v.dot(forward)
@@ -259,7 +263,14 @@ func receive_result(key: String, error: String, items: Dictionary, first: String
 ## True if chest `key` waits for its puzzle to be solved.
 func is_sealed(key: String) -> bool:
 	var lock: Variant = spots[key].marker.get("lock") if spots.has(key) else null
+	if lock is String and (lock as String).ends_with("/lamps"):  # S5-36: the catacombs' vault: every lamp must burn
+		return lamps_dark((lock as String).trim_suffix("lamps")) > 0
 	return lock is String and not (unlocked.is_valid() and unlocked.call(lock))
+
+
+## How many of the lamps whose keys begin with `prefix` ("<place>/<structure>/") do not burn.
+func lamps_dark(prefix: String) -> int:
+	return lamps.keys().filter(func(k: String) -> bool: return k.begins_with(prefix) and not lamps[k].lit).size()
 
 
 ## Looks again at lamp `key`: a light block in its cell lights it.
@@ -269,7 +280,10 @@ func _check_lamp(key: String, live: bool) -> void:
 	if lit == lamp.lit:
 		return
 	lamp.lit = lit
-	if lit:
+	if lamp.has("small"):
+		if lit and live:
+			celebrate(self, Vector3(lamp.cell) + Vector3(0.5, 0.6, 0.5))
+	elif lit:
 		var light := LighthouseLight.new()
 		light.hour = hour
 		light.position = Vector3(lamp.cell) + Vector3(0.5, 0.6, 0.5)
@@ -673,7 +687,8 @@ func _make_inscription(key: String, cell: Vector3i, wall: Vector3i) -> Node3D:
 	glow.light_energy = 0.0
 	glow.position = Vector3(0, 0, 0.4)
 	root.add_child(glow)
-	_glows[key] = [mat, glow]
+	_glows[key] = [mat, glow, root]
+	root.visible = not spots[key].marker.get("hidden", false)
 	return root
 
 
@@ -683,6 +698,8 @@ func _set_glow(key: String, amount: float) -> void:
 		return
 	(g[0] as StandardMaterial3D).emission_energy_multiplier = 2.5 * amount
 	(g[1] as OmniLight3D).light_energy = 1.2 * amount
+	if spots[key].marker.get("hidden", false):
+		(g[2] as Node3D).visible = amount > 0.0
 
 
 static func _box(size: Vector3, mat: Material) -> MeshInstance3D:

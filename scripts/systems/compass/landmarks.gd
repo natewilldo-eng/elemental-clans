@@ -68,6 +68,9 @@ static func around(world_seed: int, pos: Vector3) -> Array:
 				out.append(_of_place(p))
 		for h: Dictionary in Ruins.hearts_near(world_seed, Vector2(pos.x, pos.z), 40.0):
 			out.append(_of_place(h))
+		var under := Catacombs.at(world_seed, pos)
+		if not under.is_empty():
+			out.append(_of_place(under))
 		for g: Dictionary in Grottoes.near(world_seed, Vector2(pos.x, pos.z), 40.0):
 			out.append(_of_place(g))
 	return out
@@ -88,6 +91,8 @@ static func far(world_seed: int, id: String) -> Dictionary:
 		p = Ruins.heart_by_id(world_seed, id)
 	if p.is_empty():
 		p = Grottoes.by_id(world_seed, id)
+	if p.is_empty():
+		p = Catacombs.by_id(world_seed, id)
 	return _of_place(p) if not p.is_empty() and p.built else {}
 
 

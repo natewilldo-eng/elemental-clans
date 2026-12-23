@@ -85,6 +85,8 @@ func places() -> Dictionary:
 	var out := {}
 	for key: String in _structures.lamps:
 		var l: Dictionary = _structures.lamps[key]
+		if l.has("small"):
+			continue
 		out[key] = {"kind": l.kind, "at": l.cell, "along_x": l.along_x, "mended": l.lit, "changes": 0}
 	for key: String in _structures.rebuilds:
 		var r: Dictionary = _structures.rebuilds[key]

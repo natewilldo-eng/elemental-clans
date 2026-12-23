@@ -143,8 +143,8 @@ func test_no_ruin_floats_or_is_buried() -> void:
 						# The world has the piece's own blocks, moss aside.
 						for ly in p.structure.size.y:
 							var want := p.structure.block_at(Vector3i(x, p.origin.y + ly, z) - p.origin)
-							if want == T.AIR:
-								continue
+							if want == T.AIR or Catacombs.column(s, x, z).has(p.origin.y + ly):
+								continue  # (S5-36: the stairwell in the square)
 							var got := T.block_in_column(col, x, p.origin.y + ly, z)
 							if got != want and not (want == T.CITY_STONE and got == T.MOSSY_CITY_STONE):
 								assert_true(false, "seed %d: %s lost a block at %d, %d, %d" % [s, p.structure.id, x, p.origin.y + ly, z])

@@ -520,3 +520,17 @@ Health and hunger beyond hearts, tools wearing out, character design, hands and 
 a compass tied to a waystone, setting your spawn with a bed, restorable ruins, quests.
 **Weather events** (asked for 2026-12-22): heavy rain that raises the rivers, floods low ground for a while or washes out a
 bridge the players then rebuild together. Gentle: floods never wreck what a family built, and Peaceful switches them off.
+
+### S5-36: The catacombs (2026-12-22, terrain version 9)
+
+- Under most of Ruinwood's city squares (`Catacombs`, from the seed): a stairwell in the square leads down to
+  a maze of small rooms and passages. Carvings tell of the families who wintered there. No bones, no horror.
+- Five old lamp stands wait for a lantern or a torch. When all five burn, the sealed chest in the furthest room opens.
+- One more room is walled up. Messages that only the Dawn Lens shows (`hidden` inscriptions) lead to it; the
+  wall can be dug through.
+- Dark at every hour; lanterns and the Lamp Charm shine there by day too. A gloomwisp may drift about (one near a
+  player at most), never near a lamp that burns, never in Peaceful. The dark mist stays outside.
+- Jeeps never start on a stairwell, and one saved where an older world gets one is moved beside it.
+- The land is version 8 plus the halls and nothing else (tested block for block), so a version 8 world is given
+  them when it is opened. A square where someone has built or dug in the way keeps its ground: its id goes in
+  `closed_catacombs` (save format 19) and guests get the list in `welcome` (protocol 47). Older worlds stay as they are.

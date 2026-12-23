@@ -4,6 +4,9 @@ extends RefCounted
 ## at first: two in the nearest old city, the others in the cities after it; or all by the ruined library in worlds
 ## from before Ruinwood.
 
+## Blocks between a jeep's middle and a stairwell's edge.
+const STAIRS_ROOM := 3.0
+
 const PATH := "res://data/jeep.json"
 const DEFAULTS := {"speed": 11.0, "road_speed": 14.0, "reverse_speed": 4.5, "accelerate": 6.0, "coast": 5.0,
 	"brake": 18.0, "turn": 1.9, "wade": 0.35}
@@ -88,22 +91,30 @@ static func home(world_seed: int, motion: JeepMotion, index: int = 0, taken: Arr
 	# In the plaza, between the fountain and the south wall; else the nearest level spot around.
 	var first := Vector2(c) + Vector2(0.0, 6.5)
 	var spot := _spot_at(world_seed, motion, first, PI / 2.0)
-	if _is_clear(spot, taken):
+	if _is_clear(world_seed, spot, taken):
 		return spot
-	for r in range(6, 60, 3):
-		for i in 16:
-			var a := TAU * i / 16.0
-			for yaw: float in [0.0, PI / 2.0]:
-				spot = _spot_at(world_seed, motion, Vector2(c) + Vector2(cos(a), sin(a)) * r, yaw)
-				if _is_clear(spot, taken):
-					return spot
+	spot = spot_near(world_seed, motion, Vector2(c), taken)
+	if not spot.is_empty():
+		return spot
 	var y := TerrainGenerator.height_at(world_seed, c.x + index * 6, c.y) + 1.0
 	return {"pos": Vector3(c.x + index * 6 + 0.5, y + 1.0, c.y + 0.5), "yaw": 0.0}  # (it settles onto whatever is there)
 
 
-## Room to walk round it, and to drive off.
-static func _is_clear(spot: Dictionary, taken: Array[Vector3]) -> bool:
-	return not spot.is_empty() and taken.all(func(t: Vector3) -> bool: return t.distance_to(spot.pos) >= 7.0)
+## The nearest place for a jeep round `c` (x, z), clear of those at `taken`: {pos, yaw}, or {}.
+static func spot_near(world_seed: int, motion: JeepMotion, c: Vector2, taken: Array[Vector3]) -> Dictionary:
+	for r in range(6, 60, 3):
+		for i in 16:
+			var a := TAU * i / 16.0
+			for yaw: float in [0.0, PI / 2.0]:
+				var spot := _spot_at(world_seed, motion, c + Vector2(cos(a), sin(a)) * r, yaw)
+				if _is_clear(world_seed, spot, taken):
+					return spot
+	return {}
+
+
+## Room to walk round it, and to drive off; and not on the way down to the catacombs (S5-36).
+static func _is_clear(world_seed: int, spot: Dictionary, taken: Array[Vector3]) -> bool:
+	return not spot.is_empty() and not Catacombs.on_stairs(world_seed, spot.pos, STAIRS_ROOM) and taken.all(func(t: Vector3) -> bool: return t.distance_to(spot.pos) >= 7.0)
 
 
 static func _home_center(world_seed: int, index: int = 0) -> Vector2i:

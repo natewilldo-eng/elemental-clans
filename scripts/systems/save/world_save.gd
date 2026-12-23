@@ -16,7 +16,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 18
+const FORMAT_VERSION := 19
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -33,6 +33,7 @@ static func build_envelope(log: WorldEditLog, pets: Array = [], treasure: Dictio
 		"world": log.to_dict(),
 		"pets": pet_dicts,
 		"structures": {"treasure": treasure.duplicate(true)},
+		"closed_catacombs": Catacombs.closed.keys(),  # city squares with no halls under them in this world (S5-36)
 	}
 
 
@@ -147,7 +148,12 @@ static func migrate(env: Dictionary) -> Dictionary:
 		# already is noticed as soon as the world opens.
 		data["folk"] = {}
 		data["format_version"] = 18
-	# if v < 19: ...future migration steps go here, in order...
+	if v < 19:
+		# v18 -> v19: which city squares have no halls under them (S5-36). with_catacombs() works it out for a world
+		# whose terrain has none yet.
+		data["closed_catacombs"] = []
+		data["format_version"] = 19
+	# if v < 20: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 
@@ -217,6 +223,22 @@ static func terrain_check(envelope: Dictionary, newest: int = TerrainGenerator.V
 ## The terrain version a loaded, checked envelope was made with.
 static func terrain_version_of(envelope: Dictionary) -> int:
 	return WorldEditLog.int_or(envelope.get("terrain_version"), TerrainGenerator.VERSION)
+
+
+## S5-36: gives the world in `save` (a successful load()) the catacombs if its terrain is version 8: version 9 only
+## adds to it. Squares where someone has built or dug in the way keep the ground they have. Sets
+## TerrainGenerator.version and Catacombs.closed for the world. Returns false if its terrain cannot be built.
+static func use_terrain_of(save: Dictionary) -> bool:
+	var env: Dictionary = save.envelope
+	if terrain_version_of(env) == 8 and TerrainGenerator.use_version(9):
+		var log: WorldEditLog = save.log
+		var changed: Array = []
+		for key: Variant in log.chunk_keys():
+			changed.append_array(log.chunk_edits(key).keys())
+		env["closed_catacombs"] = Catacombs.closed_by(log.world_seed, changed)
+		env["terrain_version"] = 9
+	Catacombs.close(env.get("closed_catacombs"))
+	return TerrainGenerator.use_version(terrain_version_of(env))
 
 
 ## Rebuilds pets from a loaded envelope and lets them "live" through the time the game was closed.

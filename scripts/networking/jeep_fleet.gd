@@ -20,12 +20,23 @@ func setup(building: BuildingController, world_seed: int, host_mode: int, saved:
 		var j := JeepSync.new()
 		j.name = "Jeep%d" % i  # same path on every peer: their RPCs depend on it
 		j.fleet = self
-		j.setup(building, world_seed, host_mode, saved[i] if saved is Array and i < (saved as Array).size() else null, i, taken)
+		j.setup(building, world_seed, host_mode, saved[i] if saved is Array and i < (saved as Array).size() else null, i, taken + _saved_after(saved, i))
 		if j.is_host:
 			taken.append(j.motion.pos)
 		j.message.connect(message.emit)
 		jeeps.append(j)
 		add_child(j)
+
+
+## Where the jeeps after number `i` stand in the save (they are not set up yet).
+static func _saved_after(saved: Variant, i: int) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	if saved is Array:
+		for d: Variant in (saved as Array).slice(i + 1):
+			var c: Variant = d.get("pos") if d is Dictionary else null
+			if c is Array and (c as Array).size() == 3 and (c as Array).all(func(v: Variant) -> bool: return v is float or v is int):
+				out.append(Vector3(c[0], c[1], c[2]))
+	return out
 
 
 ## Gives every jeep the same `value` for `property` (what they need of the world: bodies, pets ...).

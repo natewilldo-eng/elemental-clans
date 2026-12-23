@@ -57,7 +57,7 @@ func _generate_block(out_buffer: VoxelBuffer, origin: Vector3i, lod: int) -> voi
 				var id := TerrainGenerator.block_in_column(col, x, origin.y + ly, z)
 				if id != TerrainGenerator.AIR:
 					out_buffer.set_voxel(id, lx, ly, lz, VoxelBuffer.CHANNEL_TYPE)
-					if (origin.y + ly >= int(col.h) or col.get("site") != null) and report_ids.has(id):
+					if (origin.y + ly >= int(col.h) or col.get("site") != null or col.has("deep")) and report_ids.has(id):
 						found.append([Vector3i(x, origin.y + ly, z), id])
 	if not found.is_empty():
 		_found_mutex.lock()

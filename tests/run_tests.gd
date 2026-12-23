@@ -26,6 +26,11 @@ func _shard(files: Array) -> Array:
 func _initialize() -> void:
 	# Let the tree finish starting so tests can add Nodes (e.g. HTTPRequest) to `root`.
 	await process_frame
+	# Every game script, in one fixed order. Left to the test files, the order differs from part to part, and in some
+	# orders Godot 4.4 cannot take scripts that refer to each other apart again: it crashed while closing, after the
+	# last test.
+	for c: Dictionary in ProjectSettings.get_global_class_list():
+		load(c.path)
 	var watch = load("res://tests/script_error_watch.gd").from_cmdline()
 	if not watch.is_active():
 		print("WARNING: no --error-log given; tests that crash with a SCRIPT ERROR will not be caught. Use ./run_tests.sh.")

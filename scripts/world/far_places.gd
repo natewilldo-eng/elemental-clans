@@ -36,6 +36,11 @@ func _process(delta: float) -> void:
 		wake_near(body.global_position)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		Catacombs.finish_tasks()  # (nothing may be left running when the game closes)
+
+
 ## Brings every place near `pos` to life that is not yet.
 func wake_near(pos: Vector3) -> void:
 	for p: Dictionary in Regions.places_near(world_seed, Vector2(pos.x, pos.z), REACH):
@@ -63,6 +68,10 @@ func wake_near(pos: Vector3) -> void:
 			structures.add_placement(heart)
 			if puzzles != null:
 				puzzles.add_placement(heart)
+	for u: Dictionary in Catacombs.near(world_seed, Vector2(pos.x, pos.z), REACH, false):
+		if not awake.has(u.id):
+			awake[u.id] = true
+			structures.add_placement(Catacombs.things_of(u))
 	for g: Dictionary in Grottoes.near(world_seed, Vector2(pos.x, pos.z), REACH):
 		if not awake.has(g.id):
 			awake[g.id] = true

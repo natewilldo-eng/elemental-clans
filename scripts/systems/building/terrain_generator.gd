@@ -34,13 +34,16 @@ extends RefCounted
 ## adds these: everywhere else the land is version 6's.
 ## Version 8 (S5-12): villages (Villages), on ground levelled for them, and no other change but that an old
 ## landmark in the same square of the Highlands or the coast may have given way to one.
+## Version 9 (S5-36): the halls under Ruinwood's old cities (Catacombs). It only adds to version 8, so a world
+## made with that is given them when it is opened (WorldSave.with_catacombs), except where someone has built.
+##
 ## The next version can be built up the same way: raise DRAFT_VERSION alone (only use_draft() turns it on,
 ## and no save or guest can use it), and to release it raise VERSION and add its golden values.
 
 ## The newest terrain version: new worlds are made with it.
-const VERSION := 8
+const VERSION := 9
 ## The version being built, or VERSION when none is. Not a supported version until VERSION reaches it.
-const DRAFT_VERSION := 8
+const DRAFT_VERSION := 9
 ## The oldest version this game can still build. Worlds from before it (v1, v2: Spike 1 and the first
 ## Spike 2 builds) are refused with a clear message.
 const OLDEST_SUPPORTED := 3
@@ -608,7 +611,14 @@ static func block_at(world_seed: int, x: int, y: int, z: int) -> int:
 ## site: the StructurePlacer.Placement whose site holds this column, or null}.
 static func column_at(world_seed: int, x: int, z: int) -> Dictionary:
 	if version >= 4:
-		return _column_v4(world_seed, x, z)
+		var made := _column_v4(world_seed, x, z)
+		var halls := Catacombs.column(world_seed, x, z) if version >= 9 else {}
+		if not halls.is_empty():  # v9: the old city's halls, far below (and their stairwell in its square)
+			var part: Dictionary = (made.get("ruin", {}) as Dictionary).duplicate()
+			part.merge(halls, true)
+			made["ruin"] = part
+			made["deep"] = true
+		return made
 	var h := height_at(world_seed, x, z)
 	var tree := tree_in_cell(world_seed, floori(float(x) / TREE_CELL), floori(float(z) / TREE_CELL))
 	var top := h
