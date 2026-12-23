@@ -33,6 +33,8 @@ var reward_sync: RewardSync
 var accessory_sync: AccessorySync
 var parent_sync: ParentSync
 var puzzles: PuzzleSync
+## S6-4: scavenger trails.
+var trails: TrailSync
 var _ai_transport: GeminiHttpTransport
 var storage: StorageSync
 ## Host only: grows planted saplings into trees.
@@ -143,6 +145,11 @@ func _ready() -> void:
 	puzzles.name = "PuzzleSync"
 	puzzles.player_for = edit_sync.player_for
 	add_child(puzzles)
+	trails = TrailSync.new()
+	trails.name = "TrailSync"  # same path on every peer: its RPCs depend on it
+	trails.in_background = true
+	trails.bodies = _player_bodies
+	add_child(trails)
 	storage = StorageSync.new()
 	storage.name = "StorageSync"  # same path on every peer: its RPCs depend on it
 	storage.player_for = edit_sync.player_for
@@ -264,6 +271,7 @@ func _start(p_seed: int) -> void:
 	memory.setup(world_seed, building, 1 if edit_sync.is_host else 0, GameSettings.get_bool(GameSettings.SHOW_MEMORY_STONES), true)
 	if not save.is_empty():
 		structures.load_saved(WorldSaver.treasure_from(save.envelope))
+	trails.setup(world_seed, building, structures, 1 if edit_sync.is_host else 0, save.envelope.get("trails") if not save.is_empty() else null)
 	var saved_pets: Array = WorldSaver.pets_from(save.envelope, Time.get_unix_time_from_system()) if not save.is_empty() else []
 	var meadow := Vector3(0.5, TerrainGenerator.height_at(world_seed, 0, 0) + 1, 0.5)
 	# A new cat waits a few steps ahead of the spawn, towards the watchtower: in view from the start.
@@ -520,6 +528,7 @@ func _start(p_seed: int) -> void:
 		saver.places = places.to_save
 		saver.jeeps = jeeps.to_save
 		saver.puzzles = puzzles.to_save
+		saver.trails = trails.to_save
 		saver.storage = storage.to_save
 		saver.booklets = booklet.to_save
 		saver.saplings = grower.to_save
@@ -571,6 +580,7 @@ func _known_of(peer: int, pid: String) -> Dictionary:
 	var written: Array = booklet.records[pid].sets.places if booklet.records.has(pid) else []
 	var out := {"places": [], "kinds": [], "mended": [], "mends": [], "friends": [],
 		"verses": memory.remembered.get(pid, []), "chests": structures.keys_of(pid),
+		"trails": structures.keys_of(pid).filter(func(k: String) -> bool: return Trails.is_id(k.get_slice("/", 0))),
 		"puzzles": puzzles.states.keys().filter(puzzles.is_solved), "folk": homecoming.here.keys()}
 	for id: Variant in compass.found.get(pid, []):
 		if not written.has(id):
@@ -901,6 +911,7 @@ func _setup_local_player() -> void:
 	add_child(verses_panel)
 	var booklet_panel := BookletPanel.new()
 	booklet_panel.name = "BookletPanel"
+	booklet_panel.trails = trails
 	booklet_panel.setup(booklet, registry, craft_sync.crafter)
 	add_child(booklet_panel)
 	booklet.badges_won.connect(func(ids: Array[String]) -> void:
@@ -1023,6 +1034,10 @@ func _setup_local_player() -> void:
 		var done := str(structures.rebuilds[key].marker.get("done", ""))
 		if Strings.has(done):
 			prompt.show_message(Strings.t(done)))
+	prompt.note_opened.connect(trails.read)
+	trails.moved_on.connect(func(_id: String, player: String) -> void:
+		if not prompt.is_reading():  # (whoever read it has it before them)
+			prompt.show_message(Strings.t("trail.someone_read", {"player": player})))
 	prompt.puzzles = puzzles
 	prompt.chest_chosen.connect(storage.request_open)
 	storage.shut.connect(func(why: String) -> void:

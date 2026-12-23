@@ -23,6 +23,7 @@ extends Node
 ##   freed          PetSync.freed: {wild spot: the name of the pet released there} (format 17)
 ##   folk           Homecoming.to_save(): {mended place: {since, here, lanterns}} (format 18)
 ##   memory         MemorySync.to_save(): {player ID: [verse IDs remembered]} (format 9)
+##   trails         TrailSync.to_save(): {trail id: how many of its notes have been read} (format 22)
 ##   booklets       BookletSync.to_save(): {player ID: Booklet record} (format 21)
 ##   saplings       [[x, y, z, seconds_left], ...]: how long each planted sapling still has to grow
 ##                  (SaplingGrower). Optional: saplings not listed start their wait again.
@@ -68,6 +69,8 @@ var places: Callable
 var jeeps: Callable
 ## Returns PuzzleSync.to_save() (S5-11), saved as "puzzles".
 var puzzles: Callable
+## Returns TrailSync.to_save() (S6-4), saved as "trails".
+var trails: Callable
 
 ## Returns Homecoming.to_save() (S5-32), saved as "folk".
 var folk: Callable
@@ -234,6 +237,8 @@ func save_now() -> Dictionary:
 		extras["jeeps"] = jeeps.call()
 	if puzzles.is_valid():
 		extras["puzzles"] = puzzles.call()
+	if trails.is_valid():
+		extras["trails"] = trails.call()
 	if folk.is_valid():
 		extras["folk"] = folk.call()
 	if storage.is_valid():

@@ -94,6 +94,9 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | H -> C | `lamps_now` | peers | CharmSync (S5-33, protocol 46): who carries a Lamp Charm. Sent when it changes and on joining. |
 | H -> C | `folk_here` | keys, came | Homecoming (S5-32, protocol 45): every mended place ("lighthouse/lamp", "bridge_ruin/deck") somebody has come back to; `came`: the one just now, or "". Sent on joining and at each arrival. Who they are and where they stand follow from the seed and the clock. |
 | H -> C | `storage_now`, `storage_shut` | cell, contents; why | What is in the chest, to everyone looking in it, at each change; it shut (too far, gone). |
+| C -> H | `req_trails`, `req_read` | (none); id, note | TrailSync (S6-4, protocol 49): tell me how far the trails have been followed; I have read the newest note of one (the host checks reach). |
+| H -> C | `trail_state` | {id: notes read} | Every trail begun, on joining. |
+| H -> C | `trail_read` | id, notes read, player name | Somebody has read a note: the next post (or the chest) is there. |
 | C -> H | `req_puzzles`, `req_turn` | (none); key, mirror | PuzzleSync (S5-11, protocol 39): tell me about the light puzzles; turn a mirror one step (the host checks reach). |
 | H -> C | `puzzle_state` | {key: {steps, solved}} | What changed, or every touched puzzle on joining. |
 | C -> H | `req_parent_state` | (none) | ParentSync (S5-18, protocol 38): this guest's world is ready. The host starts (or picks up) its clock, kept by player ID. |

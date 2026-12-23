@@ -68,6 +68,16 @@ func enchant(i: int, id: String) -> void:
 	changed.emit()
 
 
+## Puts one tool `item` with `ench` ({id: rank}) in an empty slot. False if there is none.
+func add_enchanted(item: String, ench: Dictionary) -> bool:
+	for i in _slots.size():
+		if (_slots[i] as Dictionary).is_empty():
+			_slots[i] = {"item": item, "count": 1, "ench": Enchantments.clean(ench)}
+			changed.emit()
+			return true
+	return false
+
+
 ## The tool in slot `i` has been used once. `roll` (0..1): whether that wears it, if its enchantments make it last.
 func wear(i: int, roll: float = 0.0) -> void:
 	if uses_left(i) > 0 and roll < Enchantments.wear_chance(enchantments(i)):

@@ -8,8 +8,9 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-1 | The progress booklet and levels (was S5-15, S5-16) | Built |
 | S6-2 | Tools wear out and can be repaired | Built |
 | S6-3 | Enchantments for tools, bought with levels | Built |
+| S6-4 | Scavenger trails (the first part of S5-17) | Built |
 
-Later: trails, mazes and hunts (S5-17), and the lists at the end of docs/SPIKE4_PLAN.md and docs/SPIKE5_PLAN.md.
+Later: an overgrown maze and more puzzles (the rest of S5-17), and the lists at the end of docs/SPIKE4_PLAN.md and docs/SPIKE5_PLAN.md.
 
 ### S6-1: The progress booklet and levels (2026-12-23)
 
@@ -38,3 +39,18 @@ life), **Mending** (two: gets uses back every 10 seconds while carried) and **Gl
 all go on one tool, and stay on it when it wears out. The rare one, **Everlasting**, cannot be chosen: any enchanting may bring
 it as well. That is a 3% chance, 3% more each time it does not come, and doubled in a grove; then that tool never wears out
 again. The host does it all (`EnchantSync`); the enchantments are kept in the slot (`ench`), points spent in the booklet.
+
+### S6-4: Scavenger trails (2026-12-23)
+
+A trail is a row of three or four weathered posts with a bright ribbon, each beside a place worth seeing. The note on one tells a
+piece of a small story (five of them, `trail.*` in `data/strings.json`) and the way to the next: a direction, a distance in
+paces (blocks) and a riddle for the place. The last note says how many paces to walk and in which direction, to a cross of pebbles
+with a chest buried under it: stone, lanterns, a sapling, and a tool that is enchanted already (`data/trails.json`).
+
+- **Where:** from the seed (`Trails`): one round the landmarks near spawn, starting at the nearest (the watchtower), and one in
+  most 768-block squares beyond. Posts and chests are not blocks, so **older worlds have them too** and the terrain is as it was.
+  They stand on the ground as it is now, also where somebody has dug or built.
+- **Together:** the next post appears once somebody has read the one before, for everyone in the world (`TrailSync`; saved as
+  `trails`, save version 22, protocol 49). The chest gives every player the whole of it once, like every other chest.
+- **In the booklet:** nothing at all until somebody has read a first note; then a Trails page with the newest note of each, so no
+  one has to remember it. Two badges, not shown before they are won. A finished trail is worth 60 experience.

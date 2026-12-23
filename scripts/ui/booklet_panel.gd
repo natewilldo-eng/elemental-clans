@@ -6,6 +6,8 @@ extends CanvasLayer
 ## the game. The host keeps it (BookletSync).
 
 const PAGES: Array[String] = ["places", "creatures", "mended", "made", "badges"]
+## A page more, once somebody has begun a trail (S6-4).
+const TRAILS := "trails"
 const INK := Color(0.25, 0.18, 0.11)
 const FAINT := Color(0.25, 0.18, 0.11, 0.5)
 const GOLD := Color(0.72, 0.47, 0.1)
@@ -13,6 +15,8 @@ const PAPER := Color(0.93, 0.87, 0.73)
 const CARD := Vector2(300, 58)
 
 var page := "places"
+## The scavenger trails. Unset: no page for them.
+var trails: TrailSync
 
 var _sync: BookletSync
 var _registry: ItemRegistry
@@ -67,11 +71,11 @@ func _ready() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
 	column.add_child(tabs)
-	for p in PAGES:
+	for p: String in PAGES + [TRAILS]:
 		var b := Button.new()
 		b.text = _named("booklet.page.", p)
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(118, 34)
+		b.custom_minimum_size = Vector2(98, 34)
 		b.pressed.connect(show_page.bind(p))
 		tabs.add_child(b)
 		_tabs[p] = b
@@ -88,6 +92,8 @@ func _ready() -> void:
 	_scroll.add_child(_grid)
 	column.add_child(VersesPanel._label(Strings.t("booklet.hint"), 14, FAINT))
 	_sync.changed.connect(refresh)
+	if trails != null:
+		trails.changed.connect(refresh)
 
 
 func is_open() -> bool:
@@ -125,6 +131,7 @@ func refresh() -> void:
 	_bar.value = _bar.max_value if top else float(points - Booklet.xp_for(level))
 	_next.text = Strings.t("booklet.top") if top else Strings.t("booklet.next", {"left": Booklet.xp_for(level + 1) - points, "level": level + 1})
 	_next.text += "   " + Strings.t("booklet.points", {"points": Booklet.points(mine)})
+	(_tabs[TRAILS] as Button).visible = trails != null and not trails.states.is_empty()
 	for p: String in _tabs:
 		var b: Button = _tabs[p]
 		var on := p == page
@@ -135,8 +142,14 @@ func refresh() -> void:
 	for c in _grid.get_children():
 		_grid.remove_child(c)
 		c.queue_free()
-	_grid.columns = 8 if page == "made" else 2
+	_grid.columns = 8 if page == "made" else 1 if page == TRAILS else 2
 	match page:
+		TRAILS:
+			_intro.text = Strings.t("booklet.trails", {"count": Booklet.amount(mine, "trails")})
+			for t in trails.begun():
+				var card := _card(t.name, Strings.t("booklet.trail_done") if t.done else str(t.clue), true)
+				card.custom_minimum_size.x = CARD.x * 2 + 8
+				_grid.add_child(card)
 		"places":
 			_intro.text = Strings.t("booklet.places", {"count": Booklet.amount(mine, "places")})
 			_entries("kinds", func(k: String) -> String: return Strings.t(k))
@@ -155,8 +168,10 @@ func refresh() -> void:
 				_grid.add_child(_picture(item, made.has(item)))
 		"badges":
 			var won := Booklet.badges(mine)
-			_intro.text = Strings.t("booklet.badges", {"count": won.size(), "total": (Booklet.data().badges as Array).size()})
+			_intro.text = Strings.t("booklet.badges", {"count": won.size(), "total": (Booklet.data().badges as Array).filter(func(b: Dictionary) -> bool: return won.has(b.id) or not b.get("secret", false)).size()})
 			for b: Dictionary in Booklet.data().badges:
+				if b.get("secret", false) and not won.has(b.id):
+					continue  # (it would give away that there is something to find)
 				var how := _named("booklet.how.", str(b.fact), {"count": int(b.at)})
 				if not won.has(b.id) and b.fact != "kinds":  # (how many kinds there are is not told)
 					how += "  (%d/%d)" % [Booklet.amount(mine, b.fact), int(b.at)]

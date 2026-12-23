@@ -106,7 +106,7 @@ static func by_id(world_seed: int, id: String) -> Dictionary:
 ## True if `key` (a chest's, "<place>/<structure>/<marker>") could belong to a place out here.
 static func is_place_key(key: String) -> bool:
 	var id := key.get_slice("/", 0)
-	if id == Coast.FIRST_CAVE or id == Grottoes.FIRST:
+	if id == Coast.FIRST_CAVE or id == Grottoes.FIRST or key.length() <= 80 and Trails.is_id(id):  # (a trail, S6-4)
 		return true
 	if not (id.begins_with("q") or id.begins_with("s") or id.begins_with("h") or id.begins_with("g")) or key.length() > 80:  # (s: a sea cave, Coast; h: a city heart, Ruins; g: a grotto)
 		return false

@@ -1,0 +1,20 @@
+{
+  "format_version": 1,
+  "comment": "S6-4: scavenger trails (Trails, TrailSync). themes: whose notes they are; the texts are trail.<theme>.name, .first, .mid1, .mid2 and .last in data/strings.json, color is their ribbon. loot: what is in the chest at the end, for every player once. tools: the enchanted tool that comes with it (one of these, by the world's seed; ench as in data/enchantments.json).",
+  "themes": [
+    {"id": "kite", "color": "d8423c"},
+    {"id": "race", "color": "3f7fd0"},
+    {"id": "planter", "color": "2fb5a8"},
+    {"id": "map", "color": "e0a030"},
+    {"id": "ribbon", "color": "a565c9"}
+  ],
+  "loot": {"skystone": 6, "lantern": 2, "elder_sapling": 1},
+  "tools": [
+    {"item": "stone_pickaxe", "ench": {"swift": 2, "glowing": 1}},
+    {"item": "stone_axe", "ench": {"swift": 2, "lasting": 1}},
+    {"item": "stone_shovel", "ench": {"swift": 3, "mending": 1}},
+    {"item": "stone_pickaxe", "ench": {"lasting": 2, "mending": 1}},
+    {"item": "stone_axe", "ench": {"lasting": 2, "glowing": 1}},
+    {"item": "stone_pickaxe", "ench": {"swift": 1, "everlasting": 1}}
+  ]
+}

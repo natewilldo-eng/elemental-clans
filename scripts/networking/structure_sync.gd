@@ -249,6 +249,11 @@ func handle_open(sender: int, key: Variant) -> Dictionary:
 	for item: String in loot:
 		if sim.add(item, int(loot[item])) > 0:
 			return _refused("no_space")
+	var tool: Variant = spot.marker.get("tool")  # (S6-4: an enchanted tool as well)
+	if tool is Dictionary:
+		if not sim.add_enchanted(str(tool.item), tool.ench):
+			return _refused("no_space")
+		inv.add_enchanted(str(tool.item), tool.ench)
 	for item: String in loot:
 		inv.add(item, int(loot[item]))
 	var first := str(who.first)  # (before this player: "" for the finder themself)
@@ -476,6 +481,8 @@ func set_books(place: String, books: Array[Dictionary]) -> void:
 
 ## The text of note `spot`. In a building that needs repairing, what is still missing is pencilled underneath.
 func note_text(spot: Dictionary) -> String:
+	if spot.marker.has("body"):
+		return str(spot.marker.body)  # (S6-4: a trail's, put together already)
 	var text := Strings.t(str(spot.marker.get("text", "")))
 	if spot.type != "note":
 		return text

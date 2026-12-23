@@ -12,6 +12,8 @@ extends CanvasLayer
 signal bed_chosen(cell: Vector3i)
 ## The player opens the chest (BlockLibrary.CHEST) at `cell`.
 signal chest_chosen(cell: Vector3i)
+## The player here has opened a note, a carving or a book (StructureSync.spots).
+signal note_opened(key: String)
 ## E was pressed with nothing to interact with in view (the world opens the inventory).
 signal nothing_in_view
 
@@ -314,6 +316,7 @@ func interact(spot: Dictionary) -> void:
 		_note_text.text = _sync.note_text(spot)
 		_note_text.custom_minimum_size.x = BOOK_WIDTH if spot.type == "book" else NOTE_WIDTH
 		_note.visible = true
+		note_opened.emit(str(spot.key))
 	elif not _sync.opened.has(spot.key):
 		_sync.request_open(spot.key)
 
@@ -329,6 +332,9 @@ func _on_chest_finished(key: String, error: String, items: Dictionary, first: St
 		var parts := PackedStringArray()
 		for item: String in items:
 			parts.append("%d %s" % [int(items[item]), reg.display_name(item)])
+		var tool: Variant = _sync.spots[key].marker.get("tool")
+		if tool is Dictionary:
+			parts.insert(0, "%s (%s)" % [reg.display_name(str(tool.item)), Enchantments.line(Enchantments.clean(tool.ench))])
 		show_message(Strings.t("ui.chest.found" if first == "" else "ui.chest.found_after", {"items": ", ".join(parts), "name": first}))
 		_found_key = key
 	else:
