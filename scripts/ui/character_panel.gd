@@ -1,13 +1,16 @@
 class_name CharacterPanel
 extends PanelContainer
-## The main menu's "Your character": colours for skin, hair, top, trousers and boots, and the figure turning
-## slowly beside them. Every choice is saved at once (PlayerLook); others see it in the next world joined.
+## The main menu's "Your character": a boy or a girl, hair, eyes, outfit and all their colours, and the figure
+## turning slowly beside them. Every choice is saved at once (PlayerLook); others see it in the next world joined.
 
 signal closed
 
 var look: Array[int] = PlayerLook.saved()
 var _figure := PersonFigure.new()
-var _swatches: Dictionary = {}  # part -> Array[Button]
+var _swatches: Dictionary = {}  # part -> Array[Button] (colours)
+var _names: Dictionary = {}  # part -> Label (what is chosen)
+## The two columns, top to bottom.
+const COLUMNS := [["figure", "style", "hair", "eyes", "skin"], ["outfit", "tunic", "trousers", "boots"]]
 
 
 func _ready() -> void:
@@ -23,24 +26,12 @@ func _ready() -> void:
 	row.add_theme_constant_override("separation", 24)
 	box.add_child(row)
 	row.add_child(make_stage(_figure))
-	var parts := VBoxContainer.new()
-	parts.add_theme_constant_override("separation", 6)
-	row.add_child(parts)
-	for i in PlayerLook.PARTS.size():
-		var part := PlayerLook.PARTS[i]
-		var label := Label.new()
-		label.text = Strings.t(PlayerLook.LABELS[part])
-		parts.add_child(label)
-		var line := HBoxContainer.new()
-		line.name = part.capitalize()
-		parts.add_child(line)
-		_swatches[part] = []
-		for k in (PlayerLook.COLORS[part] as Array).size():
-			var b := Button.new()
-			b.custom_minimum_size = Vector2(34, 34)
-			b.pressed.connect(choose.bind(i, k))
-			line.add_child(b)
-			(_swatches[part] as Array).append(b)
+	for column: Array in COLUMNS:
+		var parts := VBoxContainer.new()
+		parts.add_theme_constant_override("separation", 6)
+		row.add_child(parts)
+		for part: String in column:
+			_add_part(parts, part)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 12)
@@ -49,8 +40,7 @@ func _ready() -> void:
 	surprise.name = "Surprise"
 	surprise.text = Strings.t("ui.look.surprise")
 	surprise.pressed.connect(func() -> void:
-		for i in look.size():
-			look[i] = randi() % (PlayerLook.COLORS[PlayerLook.PARTS[i]] as Array).size()
+		look = PlayerLook.for_id(str(randi()))
 		_changed())
 	buttons.add_child(surprise)
 	var done := Button.new()
@@ -61,8 +51,41 @@ func _ready() -> void:
 	_show()
 
 
-## Picks colour `k` for part number `i`.
+func _add_part(parts: VBoxContainer, part: String) -> void:
+	var i := PlayerLook.PARTS.find(part)
+	var label := Label.new()
+	label.text = Strings.t(PlayerLook.LABELS[part])
+	parts.add_child(label)
+	var line := HBoxContainer.new()
+	line.name = part.capitalize()
+	parts.add_child(line)
+	if PlayerLook.CHOICES.has(part):  # one at a time, with a button for the one before and the one after
+		for step: int in [-1, 1]:
+			var b := Button.new()
+			b.name = "Before" if step < 0 else "After"
+			b.text = "<" if step < 0 else ">"
+			b.custom_minimum_size = Vector2(34, 30)
+			b.pressed.connect(func() -> void: choose(i, posmod(look[i] + step, PlayerLook.options(part))))
+			line.add_child(b)
+			if step < 0:
+				_names[part] = Label.new()
+				_names[part].custom_minimum_size = Vector2(170, 0)
+				_names[part].horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				line.add_child(_names[part])
+		return
+	_swatches[part] = []
+	for k in PlayerLook.options(part):
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(28, 28)
+		b.pressed.connect(choose.bind(i, k))
+		line.add_child(b)
+		(_swatches[part] as Array).append(b)
+
+
+## Picks number `k` for part number `i`.
 func choose(i: int, k: int) -> void:
+	if PlayerLook.PARTS[i] == "figure":
+		look = PlayerLook.turned_into(look, k)
 	look[i] = k
 	_changed()
 
@@ -76,6 +99,10 @@ func _show() -> void:
 	_figure.build(PlayerLook.colors(look))
 	for i in PlayerLook.PARTS.size():
 		var part := PlayerLook.PARTS[i]
+		if _names.has(part):
+			var choice := "ui.look.%s.%s" % [part, PlayerLook.CHOICES[part][look[i]]]
+			(_names[part] as Label).text = Strings.t(choice)
+			continue
 		for k in (_swatches[part] as Array).size():
 			var plain := _swatch(PlayerLook.COLORS[part][k], k == look[i])
 			for state: String in ["normal", "hover", "pressed"]:

@@ -42,10 +42,12 @@ func test_boxes_are_bevelled_and_face_outward() -> void:
 	var a := m.surface_get_arrays(0)
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
-	assert_eq(v.size(), (6 * 2 + 12 * 2 + 8) * 3)
-	for i in range(0, v.size(), 3):
-		var out := (v[i + 2] - v[i]).cross(v[i + 1] - v[i])
-		assert_true(out.dot(n[i]) > 0.0 and n[i].dot(v[i] - Vector3(5, 0, 0)) > 0.0, "triangle %d faces out" % i)
+	var order: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	assert_eq(order.size(), (6 * 2 + 12 * 2 + 8) * 3)
+	for i in range(0, order.size(), 3):
+		var p := v[order[i]]
+		var out := (v[order[i + 2]] - p).cross(v[order[i + 1]] - p)
+		assert_true(out.dot(n[order[i]]) > 0.0 and n[order[i]].dot(p - Vector3(5, 0, 0)) > 0.0, "triangle %d faces out" % i)
 
 
 func test_the_same_look_is_shared_and_let_go() -> void:

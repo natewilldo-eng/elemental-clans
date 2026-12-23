@@ -295,59 +295,91 @@ static func box(size: Vector3, at: Vector3, color: Color, turn := Vector3.ZERO) 
 	return {"size": size, "at": at, "color": color, "turn": turn}
 
 
-## The boxes (from box()) as one mesh, coloured by its vertices.
+## The boxes (from box()) as one mesh, coloured by its vertices. (Main thread only.)
 static func mesh(boxes: Array) -> ArrayMesh:
+	_make_pattern(boxes.size())
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	for b: Dictionary in boxes:
-		_add_box(b, verts, normals, colors)
+		_add_box(b, verts, normals)
+		var from := colors.size()
+		colors.resize(verts.size())
+		for i in range(from, colors.size()):
+			colors[i] = b.color
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = _order.slice(0, boxes.size() * _box_order.size())
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return m
 
 
-## A box with its edges and corners cut off: 6 faces, 12 edges and 8 corners.
-static func _add_box(b: Dictionary, verts: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray) -> void:
+## What every box has in common, worked out once. Its corners in three groups, by the axis they stand full
+## out on (the other two are cut in): so each group is one stretch of these signs, which the engine does fast.
+static var _corner_signs: Array[PackedVector3Array] = []
+static var _corner_normals: Array[PackedVector3Array] = []
+static var _box_order := PackedInt32Array()  # its triangles, as places in the groups one after another
+static var _order := PackedInt32Array()      # the same for many boxes in a row
+
+
+static func _add_box(b: Dictionary, verts: PackedVector3Array, normals: PackedVector3Array) -> void:
 	var half: Vector3 = b.size / 2.0
-	var cut := minf(half.x, minf(half.y, half.z)) * 2.0 * BEVEL
+	var cut: float = minf(minf(half.x, minf(half.y, half.z)) * 2.0 * BEVEL, b.get("cut", INF))  # ("cut": at most this much, in metres)
 	var basis := Basis.from_euler(b.turn)
-	var at: Vector3 = b.at
-	var faces: Array[PackedVector3Array] = []
+	var turn := Transform3D(basis, Vector3.ZERO)
 	for axis in 3:
-		var u := (axis + 1) % 3
-		var v := (axis + 2) % 3
-		for s: float in [-1.0, 1.0]:
-			var face := PackedVector3Array()
-			for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-				face.append(_corner(half, cut, axis, _signs(axis, s, u, c.x, v, c.y)))
-			faces.append(face)
-			for t: float in [-1.0, 1.0]:  # the edge between this axis' face and the next one's
-				faces.append(PackedVector3Array([_corner(half, cut, axis, _signs(axis, s, u, t, v, -1.0)), _corner(half, cut, axis, _signs(axis, s, u, t, v, 1.0)),
-					_corner(half, cut, u, _signs(axis, s, u, t, v, 1.0)), _corner(half, cut, u, _signs(axis, s, u, t, v, -1.0))]))
-	for x: float in [-1.0, 1.0]:
-		for y: float in [-1.0, 1.0]:
-			for z: float in [-1.0, 1.0]:
-				var corner := Vector3(x, y, z)
-				faces.append(PackedVector3Array([_corner(half, cut, 0, corner), _corner(half, cut, 1, corner), _corner(half, cut, 2, corner)]))
-	for face in faces:
-		var n := (face[2] - face[0]).cross(face[1] - face[0]).normalized()
-		var middle := Vector3.ZERO
-		for p in face:
-			middle += p
-		var order: Array = [0, 1, 2, 0, 2, 3] if face.size() == 4 else [0, 1, 2]
-		if n.dot(middle) < 0.0:  # Godot draws a triangle from the side it goes clockwise on
-			n = -n
-			order.reverse()
-		for i: int in order:
-			verts.append(at + basis * face[i])
-			normals.append(basis * n)
-			colors.append(b.color)
+		var reach := half - Vector3.ONE * cut
+		reach[axis] = half[axis]
+		verts.append_array(Transform3D(basis * Basis.from_scale(reach), b.at) * _corner_signs[axis])
+		normals.append_array(turn * _corner_normals[axis])
+
+
+## Makes the pattern of one box, and the order of the triangles for at least `count` of them.
+static func _make_pattern(count: int) -> void:
+	if _corner_signs.is_empty():
+		# A box with its edges and corners cut off: 6 faces, 12 edges and 8 corners, each a list of [axis, signs].
+		var faces: Array[Array] = []
+		for axis in 3:
+			var u := (axis + 1) % 3
+			var v := (axis + 2) % 3
+			for s: float in [-1.0, 1.0]:
+				faces.append([Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)].map(
+					func(c: Vector2) -> Array: return [axis, _signs(axis, s, u, c.x, v, c.y)]))
+				for t: float in [-1.0, 1.0]:  # the edge between this axis' face and the next one's
+					faces.append([[axis, _signs(axis, s, u, t, v, -1.0)], [axis, _signs(axis, s, u, t, v, 1.0)],
+						[u, _signs(axis, s, u, t, v, 1.0)], [u, _signs(axis, s, u, t, v, -1.0)]])
+		for i in 8:
+			var corner := Vector3(1 if i & 4 else -1, 1 if i & 2 else -1, 1 if i & 1 else -1)
+			faces.append([[0, corner], [1, corner], [2, corner]])
+		var signs: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
+		var normals: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
+		var places: Array[Vector2i] = []  # (group, place in it) of every triangle corner
+		for face in faces:
+			var points := face.map(func(c: Array) -> Vector3: return _corner(c[0], c[1]))
+			var n: Vector3 = (points[2] - points[0]).cross(points[1] - points[0]).normalized()
+			var order: Array = [0, 1, 2, 0, 2, 3] if face.size() == 4 else [0, 1, 2]
+			if n.dot(points[0]) < 0.0:  # Godot draws a triangle from the side it goes clockwise on
+				n = -n
+				order.reverse()
+			var at: Array[Vector2i] = []
+			for c: Array in face:
+				at.append(Vector2i(c[0], signs[c[0]].size()))
+				signs[c[0]].append(c[1])
+				normals[c[0]].append(n)
+			for i: int in order:
+				places.append(at[i])
+		for p in places:
+			_box_order.append(p.y + (signs[0].size() if p.x > 0 else 0) + (signs[1].size() if p.x > 1 else 0))
+		_corner_normals = normals
+		_corner_signs = signs
+	var size := _corner_signs[0].size() + _corner_signs[1].size() + _corner_signs[2].size()
+	for i in range(_order.size() / _box_order.size(), count):
+		for k in _box_order:
+			_order.append(i * size + k)
 
 
 static func _signs(a: int, sa: float, u: int, su: float, v: int, sv: float) -> Vector3:
@@ -358,8 +390,8 @@ static func _signs(a: int, sa: float, u: int, su: float, v: int, sv: float) -> V
 	return out
 
 
-## The box corner towards `signs`, on the face across `axis`: full out along that axis, cut in on the others.
-static func _corner(half: Vector3, cut: float, axis: int, signs: Vector3) -> Vector3:
-	var p := signs * (half - Vector3.ONE * cut)
-	p[axis] = signs[axis] * half[axis]
+## Where the corner towards `signs` on the face across `axis` is, on a box 2 wide with 0.5 cut off.
+static func _corner(axis: int, signs: Vector3) -> Vector3:
+	var p := signs * 0.5
+	p[axis] = signs[axis]
 	return p

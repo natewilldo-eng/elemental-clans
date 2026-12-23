@@ -76,9 +76,23 @@ static func people(world_seed: int, p: Dictionary) -> Array[Dictionary]:
 			"knowledge": knowledge,
 			"fallback_lines": lines,
 			"location": "the village of %s" % village,
-			"look": {"skin": _pick(SKINS, world_seed, c, k + 4), "hair": _pick(HAIRS, world_seed, c, k + 5), "tunic": _pick(CLOTHS, world_seed, c, k + 6),
-				"cloak": _pick(CLOTHS, world_seed, c, k + 7).darkened(0.3), "trousers": _pick(DARKS, world_seed, c, k + 8), "boots": Color(0.24, 0.17, 0.12)},
+			"look": with_figure({"skin": _pick(SKINS, world_seed, c, k + 4), "hair": _pick(HAIRS, world_seed, c, k + 5), "tunic": _pick(CLOTHS, world_seed, c, k + 6),
+				"cloak": _pick(CLOTHS, world_seed, c, k + 7).darkened(0.3), "trousers": _pick(DARKS, world_seed, c, k + 8), "boots": Color(0.24, 0.17, 0.12)}, full.get_slice(" ", 0), world_seed, c, 5000 + i * 10),
 		})
+	return out
+
+
+## `look` (the colours of the person called `given`) with what S5-40 added: a woman or a man, as the name says ("women" and
+## "men" in people.json; either for the rest), eyes, a hair style, an outfit and now and then a beard. `k`: as in _pick.
+static func with_figure(look: Dictionary, given: String, world_seed: int, c: Vector2i, k: int) -> Dictionary:
+	var out := look.duplicate()
+	var either: String = _pick(PlayerLook.CHOICES.figure, world_seed, c, k)
+	out["figure"] = "girl" if given in data().women else ("boy" if given in data().men else either)
+	var suits: Dictionary = PlayerLook.SUITS[out.figure]
+	out["style"] = PlayerLook.CHOICES.style[_pick(suits.style, world_seed, c, k + 1)]
+	out["outfit"] = PlayerLook.CHOICES.outfit[_pick(suits.outfit, world_seed, c, k + 2)]
+	out["eyes"] = _pick((PlayerLook.COLORS.eyes as Array).slice(0, 6), world_seed, c, k + 3)
+	out["beard"] = out.figure == "boy" and _pick([true, false, false], world_seed, c, k + 4)
 	return out
 
 

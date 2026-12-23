@@ -75,8 +75,8 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/networking/travel_sync.gd, scripts/ui/travel_panel.gd | S5-35: T: going to another player or bringing them here: host decides, guests ask first (Y/N) |
 | scripts/networking/charm_sync.gd | S5-33: what the memory stones' keepsakes do while carried: quick saplings, a glow that keeps the mist off, easier trust |
 | scripts/systems/structures/repair_check.gd | S5-32: when a ruined building counts as repaired, in any style (the library, the watchtower's lookout): floor, walls, roof, lights |
-| scripts/systems/player/player_look.gd, scripts/ui/character_panel.gd | How a player looks (colours for skin, hair, top, trousers, boots): saved per player, checked by the host, chosen in the main menu |
-| scripts/world/{person_figure,player_body}.gd | The blocky person that NPCs and players share; a player's body as others see it, with its name |
+| scripts/systems/player/player_look.gd, scripts/ui/character_panel.gd | How a player looks (boy or girl, hair style, outfit, and colours for skin, hair, eyes, top, trousers, boots; S5-40): saved per player, checked by the host, chosen in the main menu |
+| scripts/world/{person_figure,player_body}.gd | The person that NPCs and players share, built of PetShape's bevelled boxes (S5-40: boys and girls, hair styles, outfits, blinking); a player's body as others see it, with its name |
 | scripts/systems/music/{music_maker,music_player}.gd, tools/make_music.gd, data/music | S5-22: Haven's own piano pieces: written in code, rendered once by the tool, played at random with long quiet between |
 | scripts/ui/verses_panel.gd | S5-23: V: the verses you have remembered, and how many of all |
 | scripts/networking/lan_games.gd | S5-25: finding games on the home network (the menu asks, hosts answer): UDP, name and count only |

@@ -3,10 +3,11 @@ extends PersonFigure
 ## How an NPC looks: a PersonFigure in its own colours, with a name tag above. Moved by NpcSync; this node only draws and animates.
 ## It has no collision: players and the cat walk through it.
 
-## The colours of one NPC: {skin, hair, tunic, cloak, trousers, boots}.
+## The look of one NPC, as PersonFigure.build() takes it.
 const LOOKS := {
 	"wren_ellory": {"skin": Color(0.94, 0.78, 0.64), "hair": Color(0.45, 0.25, 0.12), "tunic": Color(0.85, 0.72, 0.45),
-		"cloak": Color(0.27, 0.45, 0.3), "trousers": Color(0.35, 0.3, 0.25), "boots": Color(0.25, 0.18, 0.12)},
+		"cloak": Color(0.27, 0.45, 0.3), "trousers": Color(0.35, 0.3, 0.25), "boots": Color(0.25, 0.18, 0.12),
+		"eyes": Color(0.27, 0.5, 0.3), "figure": "girl", "style": "braids", "outfit": "tunic"},
 }
 const DEFAULT_LOOK := {"skin": Color(0.9, 0.75, 0.6), "hair": Color(0.3, 0.2, 0.1), "tunic": Color(0.6, 0.6, 0.7),
 	"cloak": Color(0.35, 0.35, 0.5), "trousers": Color(0.3, 0.3, 0.3), "boots": Color(0.2, 0.15, 0.1)}

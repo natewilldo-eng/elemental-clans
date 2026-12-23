@@ -200,9 +200,9 @@ static func people(world_seed: int, at: Vector3i, t: Dictionary, mended: bool) -
 			"knowledge": knowledge,
 			"fallback_lines": lines,
 			"location": t.location,
-			"look": {"skin": VillagePeople._pick(VillagePeople.SKINS, world_seed, c, k + 1), "hair": VillagePeople._pick(VillagePeople.HAIRS, world_seed, c, k + 2),
+			"look": VillagePeople.with_figure({"skin": VillagePeople._pick(VillagePeople.SKINS, world_seed, c, k + 1), "hair": VillagePeople._pick(VillagePeople.HAIRS, world_seed, c, k + 2),
 				"tunic": VillagePeople._pick(VillagePeople.CLOTHS, world_seed, c, k + 3), "cloak": (VillagePeople._pick(VillagePeople.CLOTHS, world_seed, c, k + 4) as Color).darkened(0.3),
-				"trousers": VillagePeople._pick(VillagePeople.DARKS, world_seed, c, k + 5), "boots": Color(0.24, 0.17, 0.12)},
+				"trousers": VillagePeople._pick(VillagePeople.DARKS, world_seed, c, k + 5), "boots": Color(0.24, 0.17, 0.12)}, names[i].get_slice(" ", 0), world_seed, c, 5000 + i * 10),
 		})
 	return out
 

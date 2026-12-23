@@ -563,3 +563,12 @@ blocks tall and four lights burn on it, all in any style. The note there lists w
 chest opens (once for each player), the dark mist keeps 40 blocks away, and one of the next mornings two street-wardens
 move in. Nothing generated changes, so it works in worlds that exist already. What was generated in a square is worked
 out on a worker thread: on the main one it held up whoever walked up to it for up to two seconds.
+
+### S5-40: Boys and girls, and everyone looks finer (2026-12-22)
+
+People are drawn with the same bevelled boxes as the creatures: a face with eyes that blink, brows, a nose and a smile,
+shaped hair, hands, boots and real clothes. In the main menu a player picks boy or girl, one of nine hair styles, one of
+five outfits (shirt, tunic, overalls, jacket, dress) and an eye colour besides the colours there were; any style and
+outfit goes with either. Colours chosen before are kept. Villagers, Wren and everyone who moves back in look like this
+too, with names to match. The boxes are now stretched from one pattern by the engine, which made building a person
+(and every creature and jeep) about six times as fast, with the very same shapes.
