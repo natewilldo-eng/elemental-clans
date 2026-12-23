@@ -13,8 +13,9 @@ Later: trails, mazes and hunts (S5-17), and the lists at the end of docs/SPIKE4_
 
 ### S6-1: The progress booklet and levels (2026-12-23)
 
-B opens it: the level with its title, and pages for places, creatures, mended things, things made and 24 badges. What is
-not found yet is a faint line with a hint. The host keeps one for each player ID (`booklets`, save version 21). Most of it is
+B opens it: the level with its title, and pages for places, creatures, mended things, things made and 24 badges. Places and
+mended things not found yet are not shown at all, nor how many there are (asked for the same day: they stay a mystery, and
+new ones do not announce themselves). Creatures not met yet are a faint line with a hint. The host keeps one for each player ID (`booklets`, save version 21). Most of it is
 read once a second from what the game knew already, so older worlds fill in by themselves; only blocks, things made and
 gloomwisps are counted from now on. What a world shares (mended places, puzzles, people who came back) counts for everyone
 who plays in it, so a younger or newer player is not left behind. Experience, badges and the level are always worked out from

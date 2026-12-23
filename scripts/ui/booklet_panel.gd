@@ -1,8 +1,9 @@
 class_name BookletPanel
 extends CanvasLayer
 ## S6-1: press B for your booklet (B or Esc closes it): your level, and pages for the places you have found, the
-## creatures you have befriended, what has been mended, the things you have made, and badges. What is not found yet
-## shows as a faint line with a hint, never as a task. The host keeps it (BookletSync).
+## creatures you have befriended, what has been mended, the things you have made, and badges. Places and mended things
+## not found yet are not even hinted at (nor how many there are): they stay a surprise, also when new ones are added to
+## the game. The host keeps it (BookletSync).
 
 const PAGES: Array[String] = ["places", "creatures", "mended", "made", "badges"]
 const INK := Color(0.25, 0.18, 0.11)
@@ -141,7 +142,7 @@ func refresh() -> void:
 			_entries("kinds", func(k: String) -> String: return Strings.t(k))
 		"creatures":
 			_intro.text = Strings.t("booklet.creatures")
-			_entries("friends", func(k: String) -> String: return _named("pet.species.", k))
+			_entries("friends", func(k: String) -> String: return _named("pet.species.", k), true)
 		"mended":
 			_intro.text = Strings.t("booklet.mended", {"count": Booklet.amount(mine, "mended"), "folk": Booklet.amount(mine, "folk")})
 			_entries("mends", func(k: String) -> String: return _named("booklet.mend.", k))
@@ -157,15 +158,17 @@ func refresh() -> void:
 			_intro.text = Strings.t("booklet.badges", {"count": won.size(), "total": (Booklet.data().badges as Array).size()})
 			for b: Dictionary in Booklet.data().badges:
 				var how := _named("booklet.how.", str(b.fact), {"count": int(b.at)})
-				if not won.has(b.id):
+				if not won.has(b.id) and b.fact != "kinds":  # (how many kinds there are is not told)
 					how += "  (%d/%d)" % [Booklet.amount(mine, b.fact), int(b.at)]
 				_grid.add_child(_card(badge_name(b.id), how, won.has(b.id)))
 
 
-## The cards of a page that lists the kinds of `fact`: found ones by name, the others as a hint.
-func _entries(fact: String, name_of: Callable) -> void:
+## The cards of a page that lists the kinds of `fact`: found ones by name; the others as a hint, or not at all.
+func _entries(fact: String, name_of: Callable, others: bool = false) -> void:
 	for kind: String in Booklet.data().pages[fact]:
 		var have: bool = (_sync.mine.sets[fact] as Array).has(kind)
+		if not have and not others:
+			continue
 		var title: String = name_of.call(kind) if have else Strings.t("booklet.unknown")
 		_grid.add_child(_card(title.left(1).to_upper() + title.substr(1), Strings.t("booklet.is_mended") if have and fact == "mends" else _named("booklet.hint.", kind), have))
 
