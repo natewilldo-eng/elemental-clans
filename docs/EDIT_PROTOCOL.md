@@ -48,6 +48,7 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | H -> C | `memory_result` | key, error, correct, charm, {step, moved, wrong} | The answer, to that player only: the keepsake given, how far the verse is now, and which words were wrong. Wrong words cost nothing. |
 | H -> C | `memory_paint` | [paint ids] | S5-38: paints for the jeep, won by remembering enough verses (data/jeep_paints.json, `verses`). |
 | H -> all | `memory_bloom` | key, player | Right words: sparkles at the stone. The flowers themselves arrive as ordinary edits (player id 0), so they are saved and reach late joiners. |
+| C -> H | `req_enchant` | slot, id | EnchantSync (S6-3): one more rank of enchantment `id` on the tool in that slot, at a workbench or in an enchanted grove. The answer is `enchant_result(item, id, rank, error, gift)`. |
 | C -> H | `req_mend` | slot | CraftSync (S6-2): mend the tool in that slot, at a workbench. The answer is `mend_result(item, error)`; the pack comes with `inventory_sync`. |
 | C -> H | `req_booklet` | - | BookletSync (S6-1): sent once the peer's world is ready. The host answers with `booklet_now` (the whole record), and from then on sends `booklet_now` or `booklet_counts` (only the numbers) at most once a second, when something is new. |
 | C -> H | `req_compass` | - | CompassSync (S4-14): sent once the peer's world is ready. The host answers with `compass_known` and the roster, and sends it roster updates from then on. |

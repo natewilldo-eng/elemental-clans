@@ -60,6 +60,13 @@ func seconds_for(block_id: int, tool_item: String) -> float:
 	return float(e[0]) / speed
 
 
+## Seconds to break block `block_id` with what is in slot `i` of `inv`, as worn and as enchanted as it is.
+func slot_seconds(block_id: int, inv: Inventory, i: int) -> float:
+	var item := inv.working_item(i) if inv != null else ""
+	var secs := seconds_for(block_id, item)
+	return secs / Enchantments.speed(inv.enchantments(i)) if fits(block_id, item) else secs
+
+
 ## True if `tool_item` is the right kind of tool for block `block_id`: breaking it wears the tool.
 func fits(block_id: int, tool_item: String) -> bool:
 	var kind := registry.dig_kind(tool_item)
@@ -73,5 +80,5 @@ func best_seconds(block_id: int, inv: Inventory) -> float:
 	if inv == null:
 		return best
 	for i in inv.slot_count():
-		best = minf(best, seconds_for(block_id, inv.working_item(i)))
+		best = minf(best, slot_seconds(block_id, inv, i))
 	return best

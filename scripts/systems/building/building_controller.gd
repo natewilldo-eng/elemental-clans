@@ -137,7 +137,7 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 	if BlockLibrary.is_water(old_id) and block_id == TerrainGenerator.AIR:
 		return {"ok": false, "error": "not_breakable"}  # S4-4: water cannot be dug out (yet)
 	if block_id == TerrainGenerator.AIR and digging != null and player_id != WORLD_ID and old_id != TerrainGenerator.AIR:
-		var secs := digging.best_seconds(old_id, inv) if held < 0 else digging.seconds_for(old_id, inv.working_item(held))
+		var secs := digging.best_seconds(old_id, inv) if held < 0 else digging.slot_seconds(old_id, inv, held)
 		var need := int(secs * DIG_SLACK * 1000.0)
 		var now: int = clock.call()
 		if _last_break.has(player_id) and now - int(_last_break[player_id]) < need:
@@ -154,7 +154,7 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 	if block_id == TerrainGenerator.AIR and player_id != WORLD_ID:
 		_last_break[player_id] = clock.call()
 		if digging != null and held >= 0 and digging.fits(old_id, inv.working_item(held)):
-			inv.wear(held)
+			inv.wear(held, TerrainGenerator.roll(int(result.delta.seq), pos.z, pos.x * 7919 + pos.y))
 	if place_item != "":
 		inv.remove(place_item, 1)
 	_give_drops(inv, old_id, pos, int(result.delta.seq))

@@ -123,6 +123,7 @@ func refresh() -> void:
 	_bar.max_value = maxi(Booklet.xp_for(level + 1) - Booklet.xp_for(level), 1)
 	_bar.value = _bar.max_value if top else float(points - Booklet.xp_for(level))
 	_next.text = Strings.t("booklet.top") if top else Strings.t("booklet.next", {"left": Booklet.xp_for(level + 1) - points, "level": level + 1})
+	_next.text += "   " + Strings.t("booklet.points", {"points": Booklet.points(mine)})
 	for p: String in _tabs:
 		var b: Button = _tabs[p]
 		var on := p == page

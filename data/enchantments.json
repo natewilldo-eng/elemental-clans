@@ -1,0 +1,12 @@
+{
+  "format_version": 1,
+  "comment": "S6-3: enchantments for the tools that wear (Enchantments). costs: the points for each rank (a player gets one point with each level). amount: what one rank does (swift: how much faster; lasting: how many more times as long the tool lasts; mending: uses given back every 10 seconds). gift: cannot be chosen; any enchanting may bring it as well. gift_chance: how likely that is the first time, growing by as much each time it does not come (twice as likely in an enchanted grove).",
+  "gift_chance": 0.03,
+  "enchantments": {
+    "swift":       {"costs": [1, 2, 3], "amount": 0.25},
+    "lasting":     {"costs": [1, 2, 3], "amount": 1.0},
+    "mending":     {"costs": [2, 3],    "amount": 1.0},
+    "glowing":     {"costs": [2],       "amount": 1.0},
+    "everlasting": {"costs": [0],       "amount": 1.0, "gift": true}
+  }
+}

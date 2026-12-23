@@ -18,7 +18,7 @@ const HOTBAR_SIZE := 9
 
 var registry: ItemRegistry
 ## Each: {} (empty) or {"item": String, "count": int}, and for a tool that has been used (S6-2) "wear": int, how many of its
-## uses are gone.
+## uses are gone, and "ench": {id: rank}, its enchantments (S6-3).
 var _slots: Array = []
 
 
@@ -51,17 +51,38 @@ func working_item(i: int) -> String:
 	return "" if uses_left(i) == 0 else str(slot(i).get("item", ""))
 
 
-## The tool in slot `i` has been used once.
-func wear(i: int) -> void:
-	if uses_left(i) > 0:
+## The enchantments of the tool in slot `i`: {id: rank}.
+func enchantments(i: int) -> Dictionary:
+	return (slot(i).get("ench", {}) as Dictionary).duplicate()
+
+
+## Puts one more rank of `id` on the tool in slot `i`.
+func enchant(i: int, id: String) -> void:
+	if uses_left(i) < 0:
+		return
+	var e := enchantments(i)
+	e[id] = int(e.get(id, 0)) + 1
+	_slots[i]["ench"] = Enchantments.clean(e)
+	if e.has("everlasting"):
+		(_slots[i] as Dictionary).erase("wear")
+	changed.emit()
+
+
+## The tool in slot `i` has been used once. `roll` (0..1): whether that wears it, if its enchantments make it last.
+func wear(i: int, roll: float = 0.0) -> void:
+	if uses_left(i) > 0 and roll < Enchantments.wear_chance(enchantments(i)):
 		_slots[i]["wear"] = int(_slots[i].get("wear", 0)) + 1
 		changed.emit()
 
 
-## The tool in slot `i` is as good as new.
-func mend(i: int) -> void:
-	if uses_left(i) >= 0 and (_slots[i] as Dictionary).erase("wear"):
-		changed.emit()
+## The tool in slot `i` gets `by` uses back (all of them by default).
+func mend(i: int, by: int = 1000000) -> void:
+	if uses_left(i) < 0 or not (_slots[i] as Dictionary).has("wear"):
+		return
+	_slots[i]["wear"] = maxi(int(_slots[i].wear) - by, 0)
+	if _slots[i].wear == 0:
+		(_slots[i] as Dictionary).erase("wear")
+	changed.emit()
 
 
 func count(item: String) -> int:
@@ -229,7 +250,7 @@ func is_empty() -> bool:
 func to_dict() -> Dictionary:
 	var slots: Array = []
 	for s in _slots:
-		slots.append((s as Dictionary).duplicate())
+		slots.append((s as Dictionary).duplicate(true))
 	return {"format_version": FORMAT_VERSION, "slots": slots}
 
 
@@ -248,6 +269,9 @@ static func from_dict(d: Dictionary, p_registry: ItemRegistry, slot_count: int =
 				var worn := clampi(JsonUtil.int_or(s.get("wear"), 0), 0, p_registry.uses(item))
 				if worn > 0:
 					inv._slots[i]["wear"] = worn
+				var ench := Enchantments.clean(s.get("ench")) if p_registry.uses(item) > 0 else {}
+				if not ench.is_empty():
+					inv._slots[i]["ench"] = ench
 	return inv
 
 

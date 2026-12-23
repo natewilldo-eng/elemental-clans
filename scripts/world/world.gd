@@ -54,6 +54,8 @@ var charms: CharmSync
 var memory: MemorySync
 ## S6-1: the players' progress booklets.
 var booklet: BookletSync
+## S6-3: enchanting tools with what levels bring.
+var enchant: EnchantSync
 ## S4-14: landmarks found and the roster, for the compass bar.
 var compass: CompassSync
 var compass_bar: CompassBar
@@ -170,6 +172,11 @@ func _ready() -> void:
 	booklet = BookletSync.new()
 	booklet.name = "BookletSync"  # same path on every peer: its RPCs depend on it
 	add_child(booklet)
+	enchant = EnchantSync.new()
+	enchant.name = "EnchantSync"  # same path on every peer: its RPCs depend on it
+	enchant.player_for = edit_sync.player_for
+	enchant.allow = func(peer: int) -> bool: return edit_sync.allow_rate(peer, Time.get_ticks_msec())
+	add_child(enchant)
 	elements = ElementSync.new()
 	elements.name = "ElementSync"
 	elements.player_for = edit_sync.player_for
@@ -424,6 +431,7 @@ func _start(p_seed: int) -> void:
 	homecoming.setup(world_seed, structures, npc_sync, building, 1 if edit_sync.is_host else 0, save.envelope.get("folk") if not save.is_empty() else null)
 
 	booklet.setup(1 if edit_sync.is_host else 0)
+	enchant.setup(building, booklet, world_seed, 1 if edit_sync.is_host else 0)
 	if edit_sync.is_host:
 		if not save.is_empty():
 			booklet.load_saved(save.envelope.get("booklets"))
@@ -845,6 +853,8 @@ func _setup_local_player() -> void:
 	var screen := InventoryScreen.new()
 	screen.name = "InventoryScreen"
 	screen.setup(my_inventory, registry, craft_sync, p)
+	screen.enchant = enchant
+	screen.points = func() -> int: return Booklet.points(booklet.mine)
 	screen.move_requested.connect(edit_sync.request_move)
 	add_child(screen)
 	interactor.workbench_used.connect(screen.open_crafting)
@@ -897,6 +907,7 @@ func _setup_local_player() -> void:
 		prompt.show_message(Strings.t("booklet.new_badge", {"badge": ", ".join(ids.map(BookletPanel.badge_name))})))
 	booklet.level_reached.connect(func(level: int) -> void:
 		prompt.show_message(Strings.t("booklet.new_level", {"level": level, "title": Booklet.title(level)})))
+	booklet.changed.connect(screen.refresh)
 	booklet.request()
 	var travel_panel := TravelPanel.new()
 	travel_panel.name = "TravelPanel"

@@ -107,6 +107,25 @@ func count(peer: int, fact: String, n: int = 1) -> void:
 		_new_counts[_id_of(peer)] = true
 
 
+## HOST. The points the player at `peer` has for enchanting (S6-3).
+func points_of(peer: int) -> int:
+	var r := _record(_id_of(peer))
+	return Booklet.points(r) if not r.is_empty() else 0
+
+
+## HOST. How many times in a row their enchanting has not brought the gift; and whether it came this time.
+func without_gift(peer: int) -> int:
+	var r := _record(_id_of(peer))
+	return int(r.counts.without_gift) if not r.is_empty() else 0
+
+
+func gift_came(peer: int, came: bool) -> void:
+	var r := _record(_id_of(peer))
+	if not r.is_empty():
+		r.counts.without_gift = 0 if came else int(r.counts.without_gift) + 1
+		_new_counts[_id_of(peer)] = true
+
+
 ## HOST. The booklet of player `pid`, begun if there is none; {} if nobody can say who they are.
 func _record(pid: String) -> Dictionary:
 	if pid == "":

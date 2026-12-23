@@ -182,7 +182,7 @@ func dig_step(delta: float) -> void:
 	if target != dig_cell:
 		dig_cell = target
 		dig_held = 0.0
-	var need := digging.seconds_for(_voxel_tool.get_voxel(target), inventory.working_item(selected) if inventory != null else "")
+	var need := digging.slot_seconds(_voxel_tool.get_voxel(target), inventory, selected)
 	dig_held += delta
 	if dig_held >= need and _since_break >= MIN_BREAK_GAP:
 		controller.request_edit(target, TerrainGenerator.AIR, camera.global_position, selected)

@@ -10,7 +10,10 @@ extends RefCounted
 ## it, and nothing (being dazed, losing things) can take them away.
 
 const SETS: Array[String] = ["places", "kinds", "friends", "verses", "chests", "mended", "mends", "puzzles", "folk", "made"]
-const COUNTS: Array[String] = ["dug", "placed", "wisps"]
+const COUNTS: Array[String] = ["dug", "placed", "wisps", "enchanted"]
+## Numbers kept beside them that are worth nothing (S6-3): points spent on enchantments, and how many times of
+## enchanting in a row have not brought the gift.
+const LEDGER: Array[String] = ["spent", "without_gift"]
 const MAX_IN_SET := 1024
 const MAX_KEY := 96
 const MAX_COUNT := 100000000
@@ -34,7 +37,7 @@ static func empty() -> Dictionary:
 	var r := {"sets": {}, "counts": {}}
 	for s in SETS:
 		r.sets[s] = []
-	for c in COUNTS:
+	for c in COUNTS + LEDGER:
 		r.counts[c] = 0
 	return r
 
@@ -51,7 +54,7 @@ static func clean(d: Variant) -> Dictionary:
 				for k: Variant in list:
 					add(r, s, k)
 	if d.get("counts") is Dictionary:
-		for c in COUNTS:
+		for c in COUNTS + LEDGER:
 			r.counts[c] = clampi(JsonUtil.int_or(d.counts.get(c), 0), 0, MAX_COUNT)
 	return r
 
@@ -106,6 +109,11 @@ static func level_at(points: int) -> int:
 
 static func level(record: Dictionary) -> int:
 	return level_at(xp(record))
+
+
+## The points `record` has left for enchanting: one for each level reached, less those spent.
+static func points(record: Dictionary) -> int:
+	return maxi(level(record) - 1 - int(record.counts.get("spent", 0)), 0)
 
 
 ## What someone of `at_level` is called.

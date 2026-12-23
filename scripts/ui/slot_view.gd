@@ -25,6 +25,7 @@ var _label: Label
 var _item := ""
 ## How much of its uses the tool here has left (S6-2: a bar under it), or -1 for no bar.
 var left := -1.0
+var enchanted := false
 
 
 func _init(p_index: int = 0, p_interactive: bool = true, p_size: Vector2 = SIZE) -> void:
@@ -62,8 +63,13 @@ func show_slot(slot: Dictionary, registry: ItemRegistry, key: String = "") -> vo
 	tooltip_text = registry.display_name(_item) if _item != "" else ""
 	var uses := registry.uses(_item)
 	left = 1.0 - float(slot.get("wear", 0)) / uses if uses > 0 and slot.has("wear") else -1.0
-	if uses > 0:
+	if uses > 0 and slot.get("ench", {}).has("everlasting"):
+		tooltip_text += "\n" + Strings.t("tool.never")
+	elif uses > 0:
 		tooltip_text += "\n" + tool_line(slot, registry)
+	enchanted = slot.has("ench")
+	if enchanted:
+		tooltip_text += "\n" + Enchantments.line(slot.ench)
 	queue_redraw()
 	var tip := "item.tip." + _item
 	if Strings.has(tip):  # what it does, for things that do not show it by themselves
@@ -72,12 +78,18 @@ func show_slot(slot: Dictionary, registry: ItemRegistry, key: String = "") -> vo
 
 ## "120 of 320 uses left", or that it is worn out.
 static func tool_line(slot: Dictionary, registry: ItemRegistry) -> String:
+	if slot.get("ench", {}).has("everlasting"):
+		return Strings.t("tool.never")
 	var uses := registry.uses(str(slot.item))
 	var now := uses - int(slot.get("wear", 0))
 	return Strings.t("tool.uses", {"left": now, "uses": uses}) if now > 0 else Strings.t("tool.worn_out_short")
 
 
 func _draw() -> void:
+	if enchanted:  # a little star in the corner
+		var c := Vector2(size.x - 11, 11)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7), c + Vector2(2, -2), c + Vector2(7, 0), c + Vector2(2, 2),
+			c + Vector2(0, 7), c + Vector2(-2, 2), c + Vector2(-7, 0), c + Vector2(-2, -2)]), Color(0.78, 0.68, 1.0))
 	if left < 0.0:
 		return
 	var bar := Rect2(8, size.y - 5, size.x - 16, 3)

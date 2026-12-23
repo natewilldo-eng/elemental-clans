@@ -86,7 +86,8 @@ func test_the_host_writes_down_what_is_known() -> void:
 	s.count(7, "dug", 3)
 	s.check()
 	assert_eq(s.records[ANN].sets.friends, ["cat"], "what is written stays")
-	assert_eq(sent, [[7, &"booklet_counts", [{"dug": 3, "placed": 0, "wisps": 0}]]], "only the numbers")
+	assert_eq(s.records[BO].counts.dug, 3)
+	assert_eq(sent, [[7, &"booklet_counts", [s.records[BO].counts]]], "only the numbers")
 	s.free()
 
 
@@ -104,7 +105,7 @@ func test_a_guest_keeps_up() -> void:
 	assert_eq([levels, won], [[], []], "nothing is announced on joining")
 	g.booklet_counts({"dug": 300, "placed": "x", "wisps": -4})
 	assert_eq(g.mine.sets.friends, ["cat"])
-	assert_eq(g.mine.counts, {"dug": 300, "placed": 0, "wisps": 0})
+	assert_eq([g.mine.counts.dug, g.mine.counts.placed, g.mine.counts.wisps], [300, 0, 0])
 	assert_eq(won, ["digger"])
 	assert_eq(levels.size(), 1)
 	for bad: Variant in [null, 3, {"sets": 1, "counts": []}, {"sets": {"places": [1, null, "ok", "ok", "x".repeat(500)]}}]:
