@@ -10,6 +10,8 @@ const GLOW := Color(0.62, 0.42, 1.0)
 const WOOD := Color(0.56, 0.39, 0.22)
 const PALE := Color(0.76, 0.59, 0.36)
 const ROCK := Color(0.56, 0.57, 0.6)
+const SKY := Color(0.5, 0.74, 0.95)
+const GOLD := Color(0.9, 0.73, 0.36)
 const CORD := Color(0.82, 0.72, 0.52)
 
 static var _registry: ItemRegistry
@@ -95,10 +97,15 @@ void fragment() {
 	return _glow
 
 
+## What a tool's head is made of, by its colour: wood, stone or skystone (S6-20).
+static func head_color(p_item: String) -> Color:
+	return SKY if p_item.begins_with("skystone") else ROCK if p_item.begins_with("stone") else PALE
+
+
 ## The boxes `p_item` is made of. `kind`: "pick", "axe", "shovel", or "" for a stick.
 static func boxes(p_item: String, kind: String) -> Array:
-	var stone := p_item.begins_with("stone")
-	var head := ROCK if stone else PALE
+	var head := head_color(p_item)
+	var cord := GOLD if head == SKY else CORD
 	var dark := head.darkened(0.22)
 	var light := head.lightened(0.3)
 	if kind == "":
@@ -108,7 +115,7 @@ static func boxes(p_item: String, kind: String) -> Array:
 		PetShape.box(Vector3(0.05, 0.36, 0.058), Vector3(0, 0.04, 0), WOOD.darkened(0.08)),
 		PetShape.box(Vector3(0.046, 0.42, 0.054), Vector3(0, 0.39, -0.004), WOOD),
 		PetShape.box(Vector3(0.06, 0.05, 0.07), Vector3(0, -0.14, 0), WOOD.darkened(0.3)),  # the knob at its end
-		PetShape.box(Vector3(0.056, 0.022, 0.064), Vector3(0, 0.12, 0), CORD), PetShape.box(Vector3(0.056, 0.022, 0.064), Vector3(0, 0.155, 0), CORD)]
+		PetShape.box(Vector3(0.056, 0.022, 0.064), Vector3(0, 0.12, 0), cord), PetShape.box(Vector3(0.056, 0.022, 0.064), Vector3(0, 0.155, 0), cord)]
 	match kind:
 		"pick":
 			out.append(PetShape.box(Vector3(0.09, 0.1, 0.13), Vector3(0, 0.56, 0), dark))
@@ -131,9 +138,11 @@ static func boxes(p_item: String, kind: String) -> Array:
 			out.append(PetShape.box(Vector3(0.19, 0.17, 0.034), Vector3(0, 0.72, -0.006), head))
 			out.append(PetShape.box(Vector3(0.14, 0.07, 0.03), Vector3(0, 0.83, -0.012), head.lightened(0.08)))
 			out.append(PetShape.box(Vector3(0.075, 0.04, 0.026), Vector3(0, 0.875, -0.016), light))
-	if stone:  # tied on
-		out.append(PetShape.box(Vector3(0.1, 0.028, 0.07), Vector3(0, 0.47, 0), CORD))
-		out.append(PetShape.box(Vector3(0.095, 0.024, 0.068), Vector3(0, 0.435, 0), CORD.darkened(0.1)))
+	if head != PALE:  # tied on, or with gold bands
+		out.append(PetShape.box(Vector3(0.1, 0.028, 0.07), Vector3(0, 0.47, 0), cord))
+		out.append(PetShape.box(Vector3(0.095, 0.024, 0.068), Vector3(0, 0.435, 0), cord.darkened(0.1)))
+	if head == SKY:  # a clear stone set where the head meets the handle
+		out.append(PetShape.box(Vector3(0.11, 0.045, 0.045), Vector3(0, 0.545, 0), Color(0.86, 0.97, 1.0), Vector3(PI / 4.0, 0, 0)))
 	return out
 
 

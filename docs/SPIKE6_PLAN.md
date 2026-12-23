@@ -21,6 +21,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-15 | Trees do not hang in the air once their trunk is cut (asked for 2026-12-23) | Built |
 | S6-16 | Two carols in the Christmas season (asked for 2026-12-23) | Built |
 | S6-17 | Fairer starting levels for new players (asked for 2026-12-23) | Built |
+| S6-20 | Skystone tools | Built |
 | S6-19 | Handing things to another player (asked for 2026-12-23) | Built |
 | S6-18 | Tools in the hand, swinging (asked for 2026-12-23) | Built |
 | S6-7 | A second performance review | Done for the stutters (docs/PERFORMANCE.md); Medium, rain, catacombs and a host with guests not measured yet |
@@ -198,6 +199,11 @@ Someone new to a well-played world used to start at about level 7, because all t
 them at once. Now their booklet shows those things, but experience and badges come only from what happens after they first come
 (`before_*` in the record; `Booklet.earned`). What the group does from then on still counts for everybody. Booklets begun earlier keep
 all they have: levels never go down. Save version 28.
+
+### S6-20: Skystone tools (2026-12-23)
+
+A third tier for pickaxe, axe and shovel, from the rare skystone of the Highlands and the sky islands: 6.5 times as fast as a
+hand (stone: 4), 1200 uses (stone: 400), mended with one skystone. Pale blue heads with gold bands.
 
 ### S6-19: Handing things over (2026-12-23)
 

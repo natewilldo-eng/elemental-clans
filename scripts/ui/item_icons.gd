@@ -53,8 +53,8 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _charcoal()
 		"baubles":
 			return _baubles()
-		"wood_pickaxe", "wood_axe", "wood_shovel", "stone_pickaxe", "stone_axe", "stone_shovel":
-			return _dig_tool(registry.dig_kind(item), item.begins_with("stone"))
+		"wood_pickaxe", "wood_axe", "wood_shovel", "stone_pickaxe", "stone_axe", "stone_shovel", "skystone_pickaxe", "skystone_axe", "skystone_shovel":
+			return _dig_tool(registry.dig_kind(item), HeldTool.head_color(item))
 		"catnip":
 			return _catnip()
 		"clover":
@@ -271,10 +271,9 @@ static func _fence(gate: bool) -> Image:
 	return img
 
 
-## S4-3: a pickaxe, axe or shovel on a wooden handle, with a wooden or stone head.
-static func _dig_tool(kind: String, stone: bool) -> Image:
+## S4-3: a pickaxe, axe or shovel on a wooden handle, with its head in the colour `head`.
+static func _dig_tool(kind: String, head: Color) -> Image:
 	var img := _blank()
-	var head := Color(0.55, 0.55, 0.57) if stone else Color(0.74, 0.57, 0.34)
 	var edge := head.darkened(0.35)
 	_line(img, Vector2(12, 40), Vector2(34, 14), 2.6, Color(0.3, 0.19, 0.1))  # the handle
 	_line(img, Vector2(12, 40), Vector2(34, 14), 1.6, Color(0.55, 0.38, 0.2))

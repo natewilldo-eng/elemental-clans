@@ -3,7 +3,7 @@ extends "res://tests/base_test.gd"
 ## of block (test_tool_wear.gd: they wear out); the host refuses breaks faster than the best tool allows.
 
 const SEED := 12345
-const TOOLS := ["wood_pickaxe", "wood_axe", "wood_shovel", "stone_pickaxe", "stone_axe", "stone_shovel"]
+const TOOLS := ["wood_pickaxe", "wood_axe", "wood_shovel", "stone_pickaxe", "stone_axe", "stone_shovel", "skystone_pickaxe", "skystone_axe", "skystone_shovel"]
 
 
 func _digging() -> Digging:
@@ -24,6 +24,7 @@ func test_break_times_by_hand_and_with_each_tool() -> void:
 	assert_near(d.seconds_for(TerrainGenerator.STONE, "wood_pickaxe"), 0.96, 0.001)
 	assert_near(d.seconds_for(TerrainGenerator.STONE, "stone_pickaxe"), 0.6, 0.001)
 	assert_near(d.seconds_for(TerrainGenerator.STONE, "stone_axe"), 2.4, 0.001, "the wrong tool is no help")
+	assert_near(d.seconds_for(TerrainGenerator.STONE, "skystone_pickaxe"), 2.4 / 6.5, 0.001, "S6-20")
 	assert_near(d.seconds_for(TerrainGenerator.LOG, "stone_axe"), 0.45, 0.001)
 	assert_near(d.seconds_for(TerrainGenerator.DIRT, "wood_shovel"), 0.2, 0.001)
 	assert_eq(d.seconds_for(TerrainGenerator.FLOWER, ""), 0.0, "flowers break at once")
