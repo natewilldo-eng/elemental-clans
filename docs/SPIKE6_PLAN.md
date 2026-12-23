@@ -11,6 +11,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-4 | Scavenger trails (the first part of S5-17) | Built |
 | S6-5 | Caring for pets, and closer pets | Proposed next |
 | S6-6 | More characters: a man, beards, a hoodie, a fluffy coat, two prizes to wear | Built |
+| S6-7 | A second performance review | Planned, after the depth work (S6-5 and what follows it) |
 
 Later: an overgrown maze and more puzzles (the rest of S5-17), and the lists at the end of docs/SPIKE4_PLAN.md and docs/SPIKE5_PLAN.md.
 
@@ -78,3 +79,15 @@ what players mend; furniture, signs and a use for skystone; fairer starting leve
 - Two ready-made characters in "Your character", one button each; everything can be changed from there (`PlayerLook.READY`).
 - To win by finishing tasks: a bunny hat and sunglasses (`data/accessories.json`).
 - A look is now ten numbers (protocol 50); looks saved before keep what was chosen, without a beard.
+
+### S6-7: A second performance review (planned, 2026-12-23)
+
+Once the depth work is in, measure the whole game again and make it run better, as docs/PERFORMANCE.md did before:
+- **Measure first**, on the family laptop at Low and Medium: frames while walking, in villages, Ruinwood and the catacombs, in rain
+  and at night, with many pets about; short freezes; memory over a long session; how long a world takes to open and to join.
+- **As a host with several guests:** the host's own frames, how much is sent, and what each new system costs when nobody uses it.
+- **Known already:** trails take up to about 2.4 s to work out the first time (on a worker thread); gloomwisp updates reach guests who
+  are still loading, which fills their logs with errors.
+
+**Done when:** there are numbers from before and after in docs/PERFORMANCE.md, the worst places are better, nothing looks worse
+at the same setting, and the full tests pass.
