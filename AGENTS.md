@@ -83,6 +83,8 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/vehicles/jeep_paints.gd, data/jeep_paints.json | S5-38: paint for the jeeps: won by finishing tasks or remembering verses, kept per player (AccessoryStore), put on from the O window beside a mended jeep |
 | RepairCheck.square_missing, data/structures/ruinwood/heart.json ("repair") | S5-39: mending an old city square: paving, six columns, four lights; opens the wardens' chest, keeps the mist off, brings the street-wardens (Homecoming) |
 | scripts/systems/update/{game_update,update_finisher}.gd, scripts/networking/{update_server,update_client}.gd, scripts/ui/update_panel.gd, tools/sign_update.gd | S5-37: the packaged game updates itself from the host's PC: signed notes, a small TCP protocol that must never change, installing beside the old files. The private key (config/update_signing.key) is never committed. Bump GameUpdate.ENGINE when Haven.exe or the voxel library changes |
+| scripts/systems/booklet/booklet.gd, scripts/networking/booklet_sync.gd, scripts/ui/booklet_panel.gd, data/booklet.json | S6-1: B: the progress booklet: what each player has found, befriended, mended and made, badges, and the level it adds up to (worked out, never saved); the host keeps the records (saved as `booklets`) |
+| scripts/systems/inventory/enchantments.gd, scripts/networking/enchant_sync.gd, data/enchantments.json | S6-3: enchantments for tools, bought with the points levels bring: what each does (pure functions), and the host doing it; kept in the inventory slot as `ench` |
 | scripts/ui/{settings_panel,settings_window}.gd | S5-25: this player's settings, in the main menu and in a world (F2) with the way back to the menu |
 | scripts/world/far_places.gd | S5-2: notes, chests, mist and glow of far places, made as a player comes near |
 | scripts/systems/structures/{structure,structure_placer}.gd | Hand-built structures from data/structures (overlay, turning) and where each stands: tower, nook, landmarks (S4-11) |
@@ -121,7 +123,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/util/json_util.gd | Shared JSON helpers (lenient ints, silent parse) |
 | scripts/util/step_up.gd | Walking up onto low things (beds now, slabs and stairs later) for players and pets |
 | scripts/systems/building/block_library.gd | Every block's look and shape; runs of ids for blocks that face a way (stairs, ladders, doors, fences, gates) |
-| scripts/systems/building/digging.gd | How long breaking takes (data/digging.json) and how pickaxes, axes and shovels speed it up |
+| scripts/systems/building/digging.gd | How long breaking takes (data/digging.json) and how pickaxes, axes and shovels speed it up; they wear out (S6-2: `uses` and `mend` in data/items.json, `wear` in the inventory slot, CraftSync.handle_mend) |
 | scripts/systems/building/{block_textures,clean_tiles}.gd | The block atlas, drawn in code; clean_tiles has the terrain and building tiles in the clean style (S5-1), with edges that match between variants |
 | scripts/systems/building/biome_tint.gd, scripts/world/biome_tint_map.gd, data/biome_tints.json | S5-1: the colour of grass, moss and leaves by biome, from the seed; the map around the camera the block shader reads |
 | data/items.json, data/recipes.json | Item and recipe definitions (block_id links an item to a WorldEditLog block id) |

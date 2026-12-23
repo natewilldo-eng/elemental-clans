@@ -5,7 +5,7 @@ extends Node
 ## live in BuildingController / WorldEditLog; this node only carries their dictionaries and keeps
 ## each player's inventory on the host.
 ##
-##   C -> H   req_edit(x, y, z, block_id)   host takes the player from the sender id
+##   C -> H   req_edit(x, y, z, block_id, held slot)   host takes the player from the sender id
 ##   H -> all edit_delta(delta)             every accepted edit, the host's own included
 ##   H -> C   edit_rejected(error)          only to the player who asked
 ##   H -> C   inventory_sync(dict)          that player's inventory after it changed
@@ -82,8 +82,8 @@ func attach(p_building: BuildingController, host_mode: int = -1) -> void:
 				if id != multiplayer.get_unique_id():
 					add_player(id)
 		return
-	building.send_request = func(pos: Vector3i, block_id: int) -> void:
-		_send(1, &"req_edit", [pos.x, pos.y, pos.z, block_id])
+	building.send_request = func(pos: Vector3i, block_id: int, held: int) -> void:
+		_send(1, &"req_edit", [pos.x, pos.y, pos.z, block_id, held])
 	building.send_toggle = func(cell: Vector3i) -> void:
 		_send(1, &"req_toggle", [cell.x, cell.y, cell.z])
 	local_inventory = Inventory.new(building.registry)
@@ -157,10 +157,10 @@ func allow_rate(id: int, now_msec: int) -> bool:
 
 
 ## HOST. Handles one client request. Returns the BuildingController result (for tests).
-func handle_request(sender: int, x: Variant, y: Variant, z: Variant, block_id: Variant) -> Dictionary:
+func handle_request(sender: int, x: Variant, y: Variant, z: Variant, block_id: Variant, held: Variant = -1) -> Dictionary:
 	if building == null or not _is_joined(sender):
 		return {"ok": false, "error": "not_joined"}
-	if not (x is int and y is int and z is int and block_id is int):
+	if not (x is int and y is int and z is int and block_id is int and held is int):
 		return {"ok": false, "error": "malformed"}
 	if not allow_rate(sender, Time.get_ticks_msec()):
 		print("EditSync: peer %d is editing too fast; dropped" % sender)
@@ -169,7 +169,7 @@ func handle_request(sender: int, x: Variant, y: Variant, z: Variant, block_id: V
 	if body == null:
 		return {"ok": false, "error": "no_player"}
 	var eye := body.global_position + Vector3(0, EYE_HEIGHT, 0)
-	return building.host_edit(sender, Vector3i(x, y, z), block_id, eye, building.inventories.get(sender))
+	return building.host_edit(sender, Vector3i(x, y, z), block_id, eye, building.inventories.get(sender), held)
 
 
 ## HOST. A client asks to open or shut the door or gate at (x, y, z) (S4-2). Checked like an edit:
@@ -248,11 +248,11 @@ func clients() -> Array:
 
 ## C -> H. Never trusts anything but the sender id the network layer reports.
 @rpc("any_peer", "call_remote", "reliable")
-func req_edit(x: Variant, y: Variant, z: Variant, block_id: Variant) -> void:
+func req_edit(x: Variant, y: Variant, z: Variant, block_id: Variant, held: Variant) -> void:
 	if not is_host:
 		return
 	var sender := _sender()
-	var r := handle_request(sender, x, y, z, block_id)
+	var r := handle_request(sender, x, y, z, block_id, held)
 	if not r.ok and r.error != "not_joined":
 		_send(sender, &"edit_rejected", [str(r.error)])
 

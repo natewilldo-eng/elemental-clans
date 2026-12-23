@@ -52,6 +52,10 @@ var homecoming: Homecoming
 var travel: TravelSync
 var charms: CharmSync
 var memory: MemorySync
+## S6-1: the players' progress booklets.
+var booklet: BookletSync
+## S6-3: enchanting tools with what levels bring.
+var enchant: EnchantSync
 ## S4-14: landmarks found and the roster, for the compass bar.
 var compass: CompassSync
 var compass_bar: CompassBar
@@ -165,6 +169,14 @@ func _ready() -> void:
 	memory.name = "MemorySync"
 	memory.player_for = edit_sync.player_for
 	add_child(memory)
+	booklet = BookletSync.new()
+	booklet.name = "BookletSync"  # same path on every peer: its RPCs depend on it
+	add_child(booklet)
+	enchant = EnchantSync.new()
+	enchant.name = "EnchantSync"  # same path on every peer: its RPCs depend on it
+	enchant.player_for = edit_sync.player_for
+	enchant.allow = func(peer: int) -> bool: return edit_sync.allow_rate(peer, Time.get_ticks_msec())
+	add_child(enchant)
 	elements = ElementSync.new()
 	elements.name = "ElementSync"
 	elements.player_for = edit_sync.player_for
@@ -418,6 +430,19 @@ func _start(p_seed: int) -> void:
 	homecoming.now = func() -> float: return day_night.clock.day + day_night.clock.hour / 24.0
 	homecoming.setup(world_seed, structures, npc_sync, building, 1 if edit_sync.is_host else 0, save.envelope.get("folk") if not save.is_empty() else null)
 
+	booklet.setup(1 if edit_sync.is_host else 0)
+	enchant.setup(building, booklet, world_seed, 1 if edit_sync.is_host else 0)
+	if edit_sync.is_host:
+		if not save.is_empty():
+			booklet.load_saved(save.envelope.get("booklets"))
+		booklet.look = _known_of
+		building.player_edited.connect(func(peer: int, _old: int, new: int) -> void:
+			if peer != BuildingController.WORLD_ID:
+				booklet.count(peer, "dug" if new == TerrainGenerator.AIR else "placed"))
+		craft_sync.crafted.connect(func(peer: int, outputs: Dictionary) -> void:
+			for item: String in outputs:
+				booklet.note(peer, "made", item))
+		shadows.driven_off.connect(func(peer: int) -> void: booklet.count(peer, "wisps"))
 	# S4-0: F3 frame counter and /fps (host and guest).
 	var frames := FrameCounter.new()
 	frames.name = "FrameCounter"
@@ -496,6 +521,7 @@ func _start(p_seed: int) -> void:
 		saver.jeeps = jeeps.to_save
 		saver.puzzles = puzzles.to_save
 		saver.storage = storage.to_save
+		saver.booklets = booklet.to_save
 		saver.saplings = grower.to_save
 		add_child(saver)
 		var panel := SavePanel.new()
@@ -537,6 +563,34 @@ func _setup_keeping() -> void:
 		screen.save_pressed.connect(func() -> void: saver.save_now())
 		(get_node("SavePanel") as SavePanel).buttons = false  # the screen has its own
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## HOST, S6-1: what is known of the player at `peer` for their booklet: {Booklet set: keys}. Asked once a second, so
+## places are looked up only while they are new.
+func _known_of(peer: int, pid: String) -> Dictionary:
+	var written: Array = booklet.records[pid].sets.places if booklet.records.has(pid) else []
+	var out := {"places": [], "kinds": [], "mended": [], "mends": [], "friends": [],
+		"verses": memory.remembered.get(pid, []), "chests": structures.keys_of(pid),
+		"puzzles": puzzles.states.keys().filter(puzzles.is_solved), "folk": homecoming.here.keys()}
+	for id: Variant in compass.found.get(pid, []):
+		if not written.has(id):
+			var l := Landmarks.find(world_seed, compass.landmarks, str(id))
+			if not l.is_empty():
+				out.places.append(id)
+				out.kinds.append(l.name_key)
+	for p: PetSync.Pet in pet_sync.pets_of(peer):
+		out.friends.append(p.species.id)
+	var mended := homecoming.places()
+	for key: String in mended:
+		if mended[key].mended:
+			out.mended.append(key)
+			out.mends.append(Booklet.kind_of(mended[key].kind))
+	for i in jeeps.jeeps.size():
+		var j: JeepSync = jeeps.jeeps[i]
+		if j.rules.missing(j.parts).is_empty():
+			out.mended.append("jeep/%d" % i)
+			out.mends.append("jeep")
+	return out
 
 
 ## HOST. The land around guest `p` is loaded for them, so that pets and wild creatures have ground to walk on
@@ -799,6 +853,8 @@ func _setup_local_player() -> void:
 	var screen := InventoryScreen.new()
 	screen.name = "InventoryScreen"
 	screen.setup(my_inventory, registry, craft_sync, p)
+	screen.enchant = enchant
+	screen.points = func() -> int: return Booklet.points(booklet.mine)
 	screen.move_requested.connect(edit_sync.request_move)
 	add_child(screen)
 	interactor.workbench_used.connect(screen.open_crafting)
@@ -843,6 +899,16 @@ func _setup_local_player() -> void:
 	verses_panel.name = "VersesPanel"
 	verses_panel.setup(memory)
 	add_child(verses_panel)
+	var booklet_panel := BookletPanel.new()
+	booklet_panel.name = "BookletPanel"
+	booklet_panel.setup(booklet, registry, craft_sync.crafter)
+	add_child(booklet_panel)
+	booklet.badges_won.connect(func(ids: Array[String]) -> void:
+		prompt.show_message(Strings.t("booklet.new_badge", {"badge": ", ".join(ids.map(BookletPanel.badge_name))})))
+	booklet.level_reached.connect(func(level: int) -> void:
+		prompt.show_message(Strings.t("booklet.new_level", {"level": level, "title": Booklet.title(level)})))
+	booklet.changed.connect(screen.refresh)
+	booklet.request()
 	var travel_panel := TravelPanel.new()
 	travel_panel.name = "TravelPanel"
 	travel_panel.setup(travel, pet_sync.other_players)
@@ -878,7 +944,11 @@ func _setup_local_player() -> void:
 	interactor.selection_changed.connect(func(_i: int) -> void:
 		var hint: String = TOOL_HINTS.get(registry.tool_kind(interactor.selected_item()), "")
 		if hint != "":
-			prompt.show_message(Strings.t(hint)))
+			prompt.show_message(Strings.t(hint))
+		elif my_inventory.uses_left(interactor.selected) == 0:
+			prompt.show_message(Strings.t("tool.worn_out", {"tool": registry.display_name(interactor.selected_item())})))
+	interactor.tool_worn_out.connect(func(item: String) -> void:
+		prompt.show_message(Strings.t("tool.worn_out", {"tool": registry.display_name(item)})))
 	elements.pushed.connect(func(player: String) -> void: prompt.show_message(Strings.t("ui.tool.pushed", {"player": player})))
 	# The Updraft Charm (S3-10): the host starts and ends each flight; a timer shows what is left.
 	var flight_label := _make_flight_label()

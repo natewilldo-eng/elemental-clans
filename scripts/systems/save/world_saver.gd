@@ -23,6 +23,7 @@ extends Node
 ##   freed          PetSync.freed: {wild spot: the name of the pet released there} (format 17)
 ##   folk           Homecoming.to_save(): {mended place: {since, here, lanterns}} (format 18)
 ##   memory         MemorySync.to_save(): {player ID: [verse IDs remembered]} (format 9)
+##   booklets       BookletSync.to_save(): {player ID: Booklet record} (format 21)
 ##   saplings       [[x, y, z, seconds_left], ...]: how long each planted sapling still has to grow
 ##                  (SaplingGrower). Optional: saplings not listed start their wait again.
 
@@ -72,6 +73,9 @@ var puzzles: Callable
 var folk: Callable
 ## Returns StorageSync.to_save() (S5-27), saved as "storage".
 var storage: Callable
+
+## Returns BookletSync.to_save() (S6-1), saved as "booklets".
+var booklets: Callable
 
 var _done_on_exit := false
 
@@ -234,6 +238,8 @@ func save_now() -> Dictionary:
 		extras["folk"] = folk.call()
 	if storage.is_valid():
 		extras["storage"] = storage.call()
+	if booklets.is_valid():
+		extras["booklets"] = booklets.call()
 	var r := WorldSave.save(path, make_envelope(building.edit_log, inventory,
 		treasure.call() if treasure.is_valid() else {}, pets.call() if pets.is_valid() else [], extras))
 	if r.ok:

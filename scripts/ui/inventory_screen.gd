@@ -27,6 +27,10 @@ const ERROR_KEYS := {
 	"too_fast": "craft.error.too_fast",
 	"no_player": "craft.error.no_player",
 	"malformed": "craft.error.malformed",
+	"not_worn": "tool.error.not_worn",
+	"no_tool": "craft.error.malformed",
+	"no_points": "enchant.error.no_points",
+	"full": "enchant.error.full",
 }
 const DIM := Color(1, 1, 1, 0.45)
 
@@ -46,6 +50,13 @@ var chosen := ""
 ## Recipe ID -> its row (Button) in the recipe book.
 var book_rows: Dictionary = {}
 var _book: VBoxContainer
+var _book_title: Label
+## S6-3: enchanting: the list that stands in the place of the recipe book while a tool is picked up. Unset: none.
+var enchant: EnchantSync
+## Callable() -> int: the points this player has for it.
+var points: Callable
+var _spells: VBoxContainer
+var _spell_rows: Dictionary = {}  # id -> Button
 var _book_scroll: ScrollContainer
 var _station_label: Label
 var _area_inputs: HBoxContainer
@@ -143,13 +154,14 @@ func _ready() -> void:
 	if _craft != null:
 		sides.add_child(_make_crafting())
 		_craft.craft_finished.connect(_on_craft_finished)
+		_craft.mend_finished.connect(_on_mend_finished)
 
 	var open_hint := Label.new()
 	_open_hint = open_hint
 	open_hint.text = Strings.t("ui.craft.open_hint")
 	open_hint.modulate = Color(1, 1, 1, 0.7)
 	open_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	open_hint.position += Vector2(16, -100)  # above the hotbar
+	open_hint.position += Vector2(16, -128)  # above the hotbar and the name of what is held
 	add_child(open_hint)
 
 
@@ -194,7 +206,8 @@ func _make_crafting() -> Control:
 	_message = Label.new()
 	_message.custom_minimum_size = Vector2(0, 22)
 	column.add_child(_message)
-	column.add_child(_title("ui.craft.book"))
+	_book_title = _title("ui.craft.book")
+	column.add_child(_book_title)
 	_book_scroll = ScrollContainer.new()
 	_book_scroll.custom_minimum_size = Vector2(380, 230)
 	_book_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -204,6 +217,20 @@ func _make_crafting() -> Control:
 	_book.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_book.add_theme_constant_override("separation", 3)
 	_book_scroll.add_child(_book)
+	_spells = VBoxContainer.new()
+	_spells.custom_minimum_size = _book_scroll.custom_minimum_size
+	_spells.add_theme_constant_override("separation", 3)
+	_spells.visible = false
+	column.add_child(_spells)
+	if enchant != null:
+		for id in Enchantments.choices():
+			var spell := Button.new()
+			spell.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			spell.focus_mode = Control.FOCUS_NONE
+			spell.pressed.connect(func() -> void: enchant.request(held, id))
+			_spells.add_child(spell)
+			_spell_rows[id] = spell
+		enchant.enchant_finished.connect(_on_enchant_finished)
 	for id: String in _craft.crafter.recipe_ids():
 		var row := Button.new()
 		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -274,8 +301,15 @@ func choose(id: String) -> void:
 
 ## Asks the host to craft the recipe in the crafting area.
 func craft_chosen() -> void:
-	if _craft != null and chosen != "":
+	if _craft != null and holds_tool():
+		_craft.request_mend(held)
+	elif _craft != null and chosen != "":
 		_craft.request_craft(chosen)
+
+
+## True while a tool that wears is picked up: the crafting area then shows it and what mending it takes (S6-2).
+func holds_tool() -> bool:
+	return held >= 0 and _inventory.uses_left(held) >= 0
 
 
 ## The stations near the local player ("workbench"...).
@@ -312,6 +346,14 @@ func _refresh_crafting() -> void:
 	for c in _area_inputs.get_children():
 		_area_inputs.remove_child(c)
 		c.queue_free()
+	var spells := holds_tool() and enchant != null
+	_book_scroll.visible = not spells
+	_spells.visible = spells
+	_book_title.text = Strings.t("enchant.title", {"points": points.call()}) if spells else Strings.t("ui.craft.book")
+	_craft_button.text = Strings.t("tool.mend" if holds_tool() else "ui.craft.button")
+	if holds_tool():
+		_show_tool(near)
+		return
 	if chosen == "":
 		_area_title.text = Strings.t("ui.craft.pick")
 		_area_output.show_slot({}, _registry)
@@ -330,6 +372,33 @@ func _refresh_crafting() -> void:
 	var why := _craft.crafter.can_craft(_inventory, chosen, near)
 	_craft_button.disabled = why != ""
 	_craft_button.tooltip_text = "" if why == "" else (Strings.t(NEEDS_STATION.get(r.station, "ui.craft.needs_workbench")) if why == "missing_station" else _error_text(why))
+
+
+## The crafting area while a tool is picked up: what mending it takes, and the tool as good as new.
+func _show_tool(near: Array) -> void:
+	var tool := _inventory.slot(held)
+	_area_title.text = _registry.display_name(tool.item) + ": " + SlotView.tool_line(tool, _registry)
+	var why := CraftSync.why_not_mend(_inventory, held, near)
+	var cost := _registry.mend_cost(tool.item)
+	for item: String in cost:
+		var s := SlotView.new(-1, false, SLOT_SIZE)
+		s.show_slot({"item": item, "count": int(cost[item])}, _registry)
+		s.modulate = Color.WHITE if _inventory.count(item) >= int(cost[item]) else Color(1, 0.6, 0.55, 0.8)
+		_area_inputs.add_child(s)
+	_area_output.show_slot({"item": tool.item, "count": 1}, _registry)
+	_craft_button.disabled = why != ""
+	_craft_button.tooltip_text = "" if why == "" else _error_text(why)
+	var have := _inventory.enchantments(held)
+	if not have.is_empty():
+		_area_title.text += "\n" + Enchantments.line(have)
+	for id: String in _spell_rows:
+		var row: Button = _spell_rows[id]
+		var price := Enchantments.next_cost(have, id)
+		var not_now := EnchantSync.why_not(_inventory, held, id, points.call(), near.has("workbench") or Glades.inside(enchant.world_seed, _body.global_position))
+		row.text = (Strings.t("enchant.row", {"name": Enchantments.name_of(id, int(have.get(id, 0)) + 1), "cost": price}) if price > 0 \
+			else Strings.t("enchant.row_full", {"name": Enchantments.name_of(id, int(have.get(id, 0)))})) + "\n" + Enchantments.what_it_does(id)
+		row.disabled = not_now != ""
+		row.tooltip_text = "" if not_now == "" else _error_text(not_now)
 
 
 ## Strings for each crafting station (S4-5: the kiln).
@@ -409,6 +478,19 @@ func _on_craft_finished(recipe_id: String, error: String) -> void:
 		_message.text = Strings.t("ui.craft.made", {"items": made})
 	else:
 		_message.text = _error_text(error)
+	refresh()
+
+
+func _on_enchant_finished(item: String, id: String, rank: int, error: String, gift: bool) -> void:
+	if _message != null:
+		var params := {"tool": _registry.display_name(item), "name": Enchantments.name_of(id, rank)}
+		_message.text = _error_text(error) if error != "" else Strings.t("enchant.gift" if gift else "enchant.done", params)
+	refresh()
+
+
+func _on_mend_finished(item: String, error: String) -> void:
+	if _message != null:
+		_message.text = Strings.t("tool.mended", {"tool": _registry.display_name(item)}) if error == "" else _error_text(error)
 	refresh()
 
 

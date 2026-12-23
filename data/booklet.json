@@ -1,0 +1,46 @@
+{
+  "format_version": 1,
+  "comment": "S6-1: the progress booklet. levels: experience from level 1 to 2, and how much more each level after that takes. xp: experience for each thing recorded (sets: once each; dug, placed, wisps: every time). aliases: kinds that count as another. pages: what each page lists; a kind not found yet shows only its hint (data/strings.json, booklet.hint.*). badges: reached when `fact` gets to `at`; names are booklet.badge.<id>.",
+  "levels": {"first": 60, "more": 20, "max": 60},
+  "titles": [1, 3, 6, 10, 15, 20, 30, 40],
+  "xp": {
+    "places": 15, "kinds": 15, "friends": 30, "verses": 25, "chests": 15, "mended": 50, "mends": 0,
+    "puzzles": 40, "folk": 30, "made": 4, "wisps": 4, "enchanted": 5, "dug": 0.1, "placed": 0.1
+  },
+  "badge_xp": 25,
+  "aliases": {"bridge_ruin_long": "bridge_ruin"},
+  "pages": {
+    "kinds": ["structure.watchtower", "structure.library", "structure.bridge_ruin", "structure.shrine", "landmark.grove", "landmark.falls",
+      "landmark.glade", "landmark.village", "structure.lighthouse", "structure.sea_cave", "landmark.grotto", "landmark.city_heart", "landmark.catacombs"],
+    "friends": ["cat", "wild_dog", "hopper", "mosspuff", "skerrel", "duskwing", "vinetail", "tidewhisk", "cragling"],
+    "mends": ["bridge_ruin", "library", "watchtower", "lighthouse", "ruinwood/heart", "jeep"]
+  },
+  "badges": [
+    {"id": "first_steps", "fact": "places", "at": 3},
+    {"id": "wayfarer", "fact": "places", "at": 12},
+    {"id": "far_walker", "fact": "places", "at": 30},
+    {"id": "seen_it_all", "fact": "kinds", "at": 13},
+    {"id": "good_company", "fact": "friends", "at": 1},
+    {"id": "friend_of_the_wild", "fact": "friends", "at": 4},
+    {"id": "every_kind", "fact": "friends", "at": 9},
+    {"id": "by_heart", "fact": "verses", "at": 1},
+    {"id": "well_kept", "fact": "verses", "at": 6},
+    {"id": "treasured", "fact": "verses", "at": 20},
+    {"id": "curious", "fact": "chests", "at": 3},
+    {"id": "treasure_hunter", "fact": "chests", "at": 12},
+    {"id": "mender", "fact": "mended", "at": 1},
+    {"id": "restorer", "fact": "mended", "at": 6},
+    {"id": "welcome_home", "fact": "folk", "at": 1},
+    {"id": "light_bender", "fact": "puzzles", "at": 1},
+    {"id": "handy", "fact": "made", "at": 10},
+    {"id": "craftsman", "fact": "made", "at": 30},
+    {"id": "builder", "fact": "placed", "at": 200},
+    {"id": "master_builder", "fact": "placed", "at": 2000},
+    {"id": "digger", "fact": "dug", "at": 300},
+    {"id": "deep_digger", "fact": "dug", "at": 3000},
+    {"id": "unafraid", "fact": "wisps", "at": 1},
+    {"id": "light_bearer", "fact": "wisps", "at": 25},
+    {"id": "spellwright", "fact": "enchanted", "at": 1},
+    {"id": "grand_spellwright", "fact": "enchanted", "at": 10}
+  ]
+}

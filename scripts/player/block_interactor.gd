@@ -19,6 +19,8 @@ signal bed_used(cell: Vector3i)
 signal chest_used(cell: Vector3i)
 ## Emitted when the player right-clicks holding an elemental tool (the world asks ElementSync).
 signal tool_used(item: String)
+## Emitted when the tool in the player's hand has just worn out (S6-2).
+signal tool_worn_out(item: String)
 
 const REACH := 6.0
 ## The player's collision capsule, from player.tscn (feet at the body origin).
@@ -46,6 +48,7 @@ var breaking := false
 var dig_cell := Vector3i(0, -10000, 0)
 var dig_held := 0.0
 var _since_break := 1.0
+var _hand := [-1, "", -1]  # the slot held, what is in it, its uses left
 var _cracks: DigCracks
 var _voxel_tool: VoxelTool
 var _outline: MeshInstance3D
@@ -82,6 +85,19 @@ func _ready() -> void:
 	add_child(_outline)
 	_cracks = DigCracks.new()
 	add_child(_cracks)
+	if inventory != null:
+		inventory.changed.connect(_look_at_hand)
+	_look_at_hand()
+
+
+## S6-2: notices when the tool in hand wears out.
+func _look_at_hand() -> void:
+	if inventory == null:
+		return
+	var now := [selected, selected_item(), inventory.uses_left(selected)]
+	if now[2] == 0 and int(_hand[2]) > 0 and now[0] == _hand[0] and now[1] == _hand[1]:
+		tool_worn_out.emit(selected_item())
+	_hand = now
 
 
 ## S5-14: no digging or building from the jeep.
@@ -166,10 +182,10 @@ func dig_step(delta: float) -> void:
 	if target != dig_cell:
 		dig_cell = target
 		dig_held = 0.0
-	var need := digging.seconds_for(_voxel_tool.get_voxel(target), selected_item())
+	var need := digging.slot_seconds(_voxel_tool.get_voxel(target), inventory, selected)
 	dig_held += delta
 	if dig_held >= need and _since_break >= MIN_BREAK_GAP:
-		controller.request_edit(target, TerrainGenerator.AIR, camera.global_position)
+		controller.request_edit(target, TerrainGenerator.AIR, camera.global_position, selected)
 		_since_break = 0.0
 		dig_held = 0.0
 		_cracks.show_progress(target, 0.0)
@@ -187,6 +203,7 @@ func _stop_digging() -> void:
 ## Selects hotbar slot `index` (0-based).
 func select(index: int) -> void:
 	selected = clampi(index, 0, Inventory.HOTBAR_SIZE - 1)
+	_look_at_hand()
 	selection_changed.emit(selected)
 
 

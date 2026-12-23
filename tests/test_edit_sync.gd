@@ -38,7 +38,7 @@ func test_host_edit_pays_from_that_players_inventory() -> void:
 func test_client_request_only_asks_the_host() -> void:
 	var c := _controller({"planks": 5})
 	var sent: Array = []
-	c.send_request = func(pos: Vector3i, id: int) -> void: sent.append([pos, id])
+	c.send_request = func(pos: Vector3i, id: int, _held: int) -> void: sent.append([pos, id])
 	var rejected: Array = []
 	c.edit_rejected.connect(func(e: String) -> void: rejected.append(e))
 	var top := _top(0, 0)
@@ -54,7 +54,7 @@ func test_client_request_only_asks_the_host() -> void:
 func test_client_mirrors_host_and_hashes_match() -> void:
 	var host := _controller({"planks": 10, "glass": 10})
 	var client := _controller()
-	client.send_request = func(_p: Vector3i, _i: int) -> void: pass
+	client.send_request = func(_p: Vector3i, _i: int, _h: int) -> void: pass
 	var deltas: Array = []
 	host.edit_applied.connect(func(d: Dictionary) -> void: deltas.append(d))
 	assert_true(host.request_edit(_top(1, 1), TerrainGenerator.AIR).ok)

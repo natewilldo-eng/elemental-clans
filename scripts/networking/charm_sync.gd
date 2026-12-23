@@ -4,6 +4,7 @@ extends Node3D
 ##   Sprout Charm  saplings its carrier plants grow in half the time (SaplingGrower.quick)
 ##   Lamp Charm    a soft glow round its carrier at night, which keeps the dark mist back from them and from
 ##                 whoever walks beside them (DarkMist.lamps). Gloomwisps do not mind it.
+##                 A glowing tool (S6-3) does the same.
 ##   Star Charm    wild creatures trust its carrier as easily as in an enchanted grove (PetSync.taming_needs)
 ## Carrying more than one changes nothing. The HOST looks in the packs; only who carries a lamp has to be known by
 ## everyone, since each peer works out the mist and the glow for itself:
@@ -56,12 +57,21 @@ func carries(peer: int, item: String) -> bool:
 	return inv != null and inv.count(item) > 0
 
 
+## HOST. Whether a glowing tool (S6-3) is in `inv`.
+static func glows(inv: Inventory) -> bool:
+	if inv != null:
+		for i in inv.slot_count():
+			if inv.enchantments(i).has("glowing"):
+				return true
+	return false
+
+
 ## HOST. Looks who carries a lamp now, and tells everyone if that has changed.
 func check() -> void:
 	var now: Array[int] = []
 	if building != null:
 		for peer: int in building.inventories:
-			if carries(peer, LAMP):
+			if carries(peer, LAMP) or glows(building.inventories[peer]):
 				now.append(peer)
 	now.sort()
 	if now == lamps:

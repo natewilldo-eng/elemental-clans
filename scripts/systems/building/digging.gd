@@ -1,7 +1,7 @@
 class_name Digging
 extends RefCounted
 ## S4-3: how long breaking a block takes, from data/digging.json, and how much a held tool speeds it
-## up (a pickaxe, axe or shovel: "dig" in data/items.json). Tools never wear out. Pure data: the
+## up (a pickaxe, axe or shovel: "dig" in data/items.json). Tools wear with use (S6-2, Inventory.wear). Pure data: the
 ## BlockInteractor times the hold, and BuildingController (host) checks nobody breaks faster.
 
 ## Tool kinds a dig tool can be.
@@ -60,13 +60,25 @@ func seconds_for(block_id: int, tool_item: String) -> float:
 	return float(e[0]) / speed
 
 
+## Seconds to break block `block_id` with what is in slot `i` of `inv`, as worn and as enchanted as it is.
+func slot_seconds(block_id: int, inv: Inventory, i: int) -> float:
+	var item := inv.working_item(i) if inv != null else ""
+	var secs := seconds_for(block_id, item)
+	return secs / Enchantments.speed(inv.enchantments(i)) if fits(block_id, item) else secs
+
+
+## True if `tool_item` is the right kind of tool for block `block_id`: breaking it wears the tool.
+func fits(block_id: int, tool_item: String) -> bool:
+	var kind := registry.dig_kind(tool_item)
+	return kind != "" and entry(block_id)[1] == kind
+
+
 ## The shortest time anyone with inventory `inv` could break `block_id` in, with the best tool they
-## carry (the host does not know which slot a guest has picked, so it assumes the best).
+## carry (used when it is not known which slot they have picked).
 func best_seconds(block_id: int, inv: Inventory) -> float:
 	var best := seconds_for(block_id, "")
 	if inv == null:
 		return best
-	for item in registry.item_ids():
-		if registry.dig_kind(item) != "" and inv.count(item) > 0:
-			best = minf(best, seconds_for(block_id, item))
+	for i in inv.slot_count():
+		best = minf(best, slot_seconds(block_id, inv, i))
 	return best

@@ -16,6 +16,8 @@ extends Node
 
 ## On this peer: the gloomwisps to draw changed (shown).
 signal shown_changed
+## HOST. A swing by the player at `peer` has driven off a gloomwisp.
+signal driven_off(peer: int)
 ## On this peer: this player was nudged back by a gloomwisp.
 signal nudged(impulse: Vector3)
 
@@ -157,7 +159,10 @@ func handle_drive_off(sender: int, id: Variant, forward: Variant, now_msec: int 
 		return false
 	if not rules.swing_reaches(body.global_position + Vector3(0, 1.6, 0), forward, w.pos):
 		return false
-	return drive_off(id)
+	if not drive_off(id):
+		return false
+	driven_off.emit(sender)
+	return true
 
 
 ## HOST. The Dawn Lens shone from `eye`: every gloomwisp within lens_reach fades.
