@@ -62,6 +62,8 @@ var christmas: ChristmasSync
 var sleigh: SleighSync
 ## S7-10: carrying the villages' light from one to the next, at Christmas.
 var lantern: LanternSync
+## The commands of the debug console.
+var debug: WorldDebug
 var tapes: TapeSync
 var characters: CharacterSync
 var snow: SnowCover
@@ -598,55 +600,8 @@ func _start(p_seed: int) -> void:
 	var console := DebugConsole.new()
 	console.name = "DebugConsole"
 	console.add_command("fps", frames.report)
-	console.add_command("time", _debug_time)
-	console.add_command("christmas", _debug_christmas)
-	console.add_command("sleigh", _debug_sleigh)
-	console.add_command("lantern", _debug_lantern)
-	console.add_command("tower", _debug_tower)
-	console.add_command("grove", _debug_grove)
-	console.add_command("landmarks", _debug_landmarks)
-	console.add_command("found", _debug_found)
-	console.add_command("hearts", _debug_hearts)
-	console.add_command("hurt", _debug_hurt)
-	console.add_command("mist", _debug_mist)
-	console.add_command("weather", _debug_weather)
-	console.add_command("wildlife", func() -> String: return Strings.t("debug.wildlife", wildlife.showing()))
-	console.add_command("shadow", _debug_shadow)
-	console.add_command("shadows", _debug_shadows)
-	console.add_command("flow", _debug_flow)
-	console.add_command("graphics", func(args: PackedStringArray) -> String:
-		if args.is_empty():
-			return Strings.t("debug.graphics", {"level": Strings.t(GraphicsQuality.LABELS[GraphicsQuality.current()])})
-		if not GraphicsQuality.LEVELS.has(args[0]):
-			return Strings.t("debug.graphics.usage")
-		GraphicsQuality.save(args[0])
-		apply_graphics(args[0])
-		return Strings.t("debug.graphics", {"level": Strings.t(GraphicsQuality.LABELS[args[0]])}))
-	console.add_command("lights", func() -> String:
-		if block_lights == null:
-			return Strings.t("debug.lights.none")
-		return Strings.t("debug.lights", {"known": block_lights.chooser.count, "lit": block_lights.lit_cells().size(),
-			"pool": block_lights.data.pool, "strength": roundi(block_lights.data.strength_at(day_night.clock.hour) * 100.0)}))
-	console.add_command("pet", _debug_pet)
-	console.add_command("pets", _debug_pets)
-	console.add_command("wild", _debug_wild)
-	console.add_command("npc", _debug_npc)
-	console.add_command("village", _debug_village)
-	console.add_command("music", _debug_music)
-	console.add_command("jeep", _debug_jeep)
-	console.add_command("stones", _debug_stones)
-	console.add_command("seq", func() -> String:
-		return Strings.t("debug.seq", {"seq": building.edit_log.seq, "count": building.edit_log.edit_count()}))
-	console.add_command("hash", func() -> String:
-		return Strings.t("debug.hash", {"hash": building.edit_log.checksum(), "seq": building.edit_log.seq}))
-	if OS.is_debug_build():
-		console.add_command("dropnext", _debug_drop_next)
-		console.add_command("drop", _debug_drop)
-		console.add_command("grow", _debug_grow)
-		console.add_command("bloom", _debug_bloom)
-		console.add_command("rebuild", _debug_rebuild)
-		console.add_command("spawnpet", _debug_spawnpet)
-		console.add_command("tamepet", _debug_tamepet)
+	debug = WorldDebug.new(self)
+	debug.register(console)
 	add_child(console)
 
 	# Only a hosted game saves. Opening world.tscn straight from the editor never overwrites a world.
@@ -930,6 +885,7 @@ func apply_graphics(level: String) -> void:
 	if local_player != null:
 		to.viewer = local_player.get_node_or_null("VoxelViewer")
 	GraphicsQuality.apply(level, to)
+
 
 ## Gives the terrain its mesher, generator (seed + edits) and bounds. Host: at once. Client: when
 ## EditSync has downloaded the world.
@@ -1374,27 +1330,6 @@ func _setup_local_player() -> void:
 			save_panel.parent_pressed.connect(parents.set_open.bind(true))
 
 
-## /jeep says where the nearest one is; on the host in debug builds, `/jeep here` brings one (each time the next)
-## and `/jeep mend` mends the nearest.
-func _debug_jeep(args: PackedStringArray) -> String:
-	var jeep := jeeps.nearest(local_player.global_position if local_player != null else Vector3.ZERO)
-	if args.size() > 0 and jeep.is_host and OS.is_debug_build() and local_player != null:
-		if args[0] == "here":
-			var empty := jeeps.jeeps.filter(func(j: JeepSync) -> bool: return j.seats == [0, 0])
-			if empty.is_empty():
-				return Strings.t("jeep.full")
-			empty.sort_custom(func(a: JeepSync, b: JeepSync) -> bool:  # the furthest away
-				return a.motion.pos.distance_squared_to(local_player.global_position) > b.motion.pos.distance_squared_to(local_player.global_position))
-			jeep = empty[0]
-			jeep.motion.place(local_player.global_position - local_player.global_basis.z * 4.0 + Vector3(0, 1, 0), local_player.rotation.y)
-		elif args[0] == "mend":
-			jeep.parts = jeep.rules.parts.duplicate()
-			jeep.found = true
-			jeep._state_changed()
-	var at: Vector3 = jeep.shown.pos
-	return Strings.t("debug.jeep", {"x": floori(at.x), "y": floori(at.y), "z": floori(at.z), "missing": jeep.list_items(jeep.rules.missing(jeep.parts))})
-
-
 ## "m:ss" for `seconds` (rounded up).
 static func clock_text(seconds: float) -> String:
 	var s := maxi(ceili(seconds), 0)
@@ -1475,24 +1410,6 @@ func _show_connecting(address: String, port: int) -> void:
 	add_child(layer)
 
 
-## `/dropnext [peer_id]` (host, debug builds): the next edit is not sent to that client (default:
-## the first one), which then detects the gap and resyncs.
-func _debug_drop_next(args: PackedStringArray) -> String:
-	if not edit_sync.is_host:
-		return Strings.t("debug.host_only")
-	var clients := edit_sync.clients()
-	if clients.is_empty():
-		return Strings.t("debug.no_clients")
-	var id: int = clients[0]
-	if args.size() > 0:
-		if not args[0].is_valid_int() or not clients.has(args[0].to_int()):
-			return Strings.t("debug.no_such_client", {"peer": args[0], "clients": ", ".join(clients.map(str))})
-		id = args[0].to_int()
-	edit_sync.drop_next(id)
-	return Strings.t("debug.dropnext", {"peer": id})
-
-
-## /time shows the time of day; /time HOUR (host only, 0-24, e.g. 18.5) sets it for everyone.
 ## S6-11: playing on as yourself from another computer.
 func _setup_characters(save: Dictionary) -> void:
 	characters.setup(1 if edit_sync.is_host else 0, save.envelope.get("characters") if not save.is_empty() else null)
@@ -1538,16 +1455,6 @@ func _on_christmas(on: bool) -> void:
 		music.christmas = on
 
 
-## S6-10. Host: /christmas on makes it Christmas now, /christmas auto goes by the calendar again.
-func _debug_christmas(args: PackedStringArray) -> String:
-	if args.size() > 0:
-		if not edit_sync.is_host:
-			return Strings.t("debug.host_only")
-		christmas.forced = args[0] == "on"
-		christmas.tick()
-	return Strings.t("debug.christmas", {"on": christmas.on})
-
-
 ## S7-10: the Lantern Walk; `saved`: from LanternSync.to_save(), or null.
 func _setup_lantern(saved: Variant) -> void:
 	lantern.local_peer = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
@@ -1564,143 +1471,6 @@ func _setup_lantern(saved: Variant) -> void:
 	add_child(view)
 
 
-## S7-10: /lantern says how the Lantern Walk stands. Host: /lantern done joins three villages at once.
-func _debug_lantern(args: PackedStringArray) -> String:
-	if args.size() > 0 and args[0] == "done":
-		if not edit_sync.is_host:
-			return Strings.t("debug.host_only")
-		for id: String in villages.awake.keys() + ["one", "two", "three"]:
-			if lantern.joined.size() < LanternWalk.villages() and not lantern.joined.has(id):
-				lantern.joined.append(id)
-		lantern._tell_all()
-	return Strings.t("debug.lantern", {"n": lantern.joined.size(), "who": lantern.carrier, "light": roundi(lantern.light * 100.0)})
-
-
-## S7-0: /sleigh says where it is. Host: /sleigh new makes another one come down here.
-func _debug_sleigh(args: PackedStringArray) -> String:
-	if args.size() > 0 and args[0] == "new":
-		if not edit_sync.is_host:
-			return Strings.t("debug.host_only")
-		sleigh._clear()
-		sleigh.tick(0.0)
-	return Strings.t("debug.sleigh", {"at": Vector3i(sleigh.pos) if sleigh.here else "-"})
-
-
-## S5-10: /weather tells you today's weather and the next rain. Host: /weather rain, fog, clear or auto.
-func _debug_weather(args: PackedStringArray) -> String:
-	if args.size() > 0:
-		if not edit_sync.is_host:
-			return Strings.t("debug.host_only")
-		if not args[0] in [Weather.RAIN, Weather.STORM, Weather.FOG, Weather.CLEAR, "auto"]:
-			return Strings.t("debug.weather_usage")
-		day_night.set_weather("" if args[0] == "auto" else args[0])
-	var clock := day_night.clock
-	var next := Weather.next(world_seed, Weather.RAIN, clock.day, clock.hour)
-	return Strings.t("debug.weather", {"rain": roundi(day_night.weather_amount(Weather.RAIN) * 100.0), "fog": roundi(day_night.weather_amount(Weather.FOG) * 100.0),
-		"days": int(next.get("day", clock.day)) - clock.day, "time": DayNight.format_hour(float(next.get("from", 0.0)))})
-
-
-func _debug_time(args: PackedStringArray) -> String:
-	if args.size() > 0:
-		if not edit_sync.is_host:
-			return Strings.t("debug.host_only")
-		if not args[0].is_valid_float():
-			return Strings.t("debug.time_usage")
-		day_night.set_hour(args[0].to_float())
-	return Strings.t("debug.time", {"time": DayNight.format_hour(day_night.clock.hour)})
-
-
-## /pet tells you how the cat is. Host, debug builds: /pet hurt (a bad fall), /pet lose (it wanders
-## off), /pet home (a lost cat comes home now).
-func _debug_pet(args: PackedStringArray) -> String:
-	var cat := pet_sync.cat
-	if cat == null or local_player == null:
-		return Strings.t("debug.no_player")
-	if args.size() > 0 and OS.is_debug_build():
-		var brain := pet_sync.brain
-		if brain == null:
-			return Strings.t("debug.host_only")
-		match args[0]:
-			"hurt":
-				brain.machine.apply_damage(brain.machine.max_health)
-			"lose":
-				brain.machine.mark_lost()
-			"home":
-				if brain.machine.state == PetStateMachine.State.LOST:
-					brain.machine.tick(brain.machine.spirit_return_seconds)
-			_:
-				return Strings.t("debug.pet_usage")
-	return Strings.t("debug.pet", {"name": pet_sync.pet_name, "state": pet_sync.state,
-		"distance": roundi(cat.global_position.distance_to(local_player.global_position))})
-
-## /pets: how many pets the world has and how many are near you. Host, debug builds: /pets spawn [N]
-## [species] puts N (default 10, at most 20) new pets in a ring around you (they follow the host).
-func _debug_pets(args: PackedStringArray) -> String:
-	if local_player == null:
-		return Strings.t("debug.no_player")
-	var me := local_player.global_position
-	if args.size() > 0 and args[0] == "spawn" and OS.is_debug_build():
-		if not edit_sync.is_host:
-			return Strings.t("debug.host_only")
-		var n := clampi(args[1].to_int() if args.size() > 1 else 10, 1, 20)
-		var sp := args[2] if args.size() > 2 else PetSync.DEFAULT_SPECIES
-		var made := 0
-		for i in n:
-			var a := TAU * i / n
-			if pet_sync.spawn_pet(sp, me + Vector3(cos(a) * 4.0, 1.0, sin(a) * 4.0), "%s %d" % [Strings.t(PetSync.species_for(sp).name_key), pet_sync.pets.size()]) != null:
-				made += 1
-		return Strings.t("debug.pets_spawned", {"count": made, "total": pet_sync.pets.size()})
-	return pet_sync.roster_text()
-
-
-## /spawnpet <species> [count] (debug builds, host): new pets of that kind around you, nobody's yet.
-func _debug_spawnpet(args: PackedStringArray) -> String:
-	if not edit_sync.is_host:
-		return Strings.t("debug.host_only")
-	var kinds: Array = PetSpecies.load_all().keys()
-	kinds.sort()
-	if args.is_empty() or not args[0] in kinds:
-		return Strings.t("debug.spawnpet_usage", {"species": ", ".join(kinds)})
-	return _debug_pets(PackedStringArray(["spawn", args[1] if args.size() > 1 else "1", args[0]]))
-
-
-## /tamepet [name] (debug builds, host): the nearest wild creature (within 12 blocks) becomes yours.
-func _debug_tamepet(args: PackedStringArray) -> String:
-	if not edit_sync.is_host:
-		return Strings.t("debug.host_only")
-	if local_player == null:
-		return Strings.t("debug.no_player")
-	var r := pet_sync.tame_nearest(BuildingController.LOCAL_PLAYER_ID, local_player.global_position)
-	if r.result == "none":
-		return Strings.t("debug.tamepet_none")
-	var p: PetSync.Pet = r.pet
-	if r.result != "claimed":
-		return Strings.t("pet.full", {"name": p.pet_name})
-	if args.size() > 0:
-		pet_sync.handle_command(BuildingController.LOCAL_PLAYER_ID, p.id, "rename", " ".join(args))
-	return Strings.t("debug.tamepet", {"name": p.pet_name, "species": Strings.t(p.species.name_key), "id": p.id})
-
-
-## /wild: how many wild creatures are about, and where the nearest one is.
-func _debug_wild() -> String:
-	if local_player == null:
-		return Strings.t("debug.no_player")
-	var me := local_player.global_position
-	var best: PetSync.Pet = null
-	var count := 0
-	for p: PetSync.Pet in pet_sync.pets.values():
-		if p.wild:
-			count += 1
-			if best == null or p.body.global_position.distance_to(me) < best.body.global_position.distance_to(me):
-				best = p
-	if best == null:
-		return Strings.t("debug.wild_none")
-	var spots := WildSpawner.spots_near(world_seed, me, PetSync.WILD_NEAR, WildSpawner.by_biome(PetSpecies.load_all())).size()
-	var to := best.body.global_position - me
-	return Strings.t("debug.wild", {"count": count, "spots": spots, "species": Strings.t(best.species.name_key),
-		"distance": roundi(Vector2(to.x, to.z).length()), "direction": Strings.t(compass_key(to))})
-
-
 ## HOST. Where NPC lines come from: the AI when config/secrets.cfg (or GEMINI_API_KEY) has a key,
 ## always falling back to each NPC's scripted lines. Every call goes through DialogueService.
 func make_dialogue() -> DialogueService:
@@ -1710,233 +1480,6 @@ func make_dialogue() -> DialogueService:
 	service.session_attempt_limit = AI_LINES_PER_SESSION
 	print("World: NPC lines from %s" % ("the AI (scripted lines as fallback)" if service.primary != null else "scripted lines (no AI key)"))
 	return service
-
-
-## /npc says where each NPC is from you and where the last line came from (host: ai or scripted).
-func _debug_npc() -> String:
-	if local_player == null or npc_sync.residents.is_empty():
-		return Strings.t("debug.no_player")
-	var out: Array[String] = []
-	for key: String in npc_sync.residents:
-		var to: Vector3 = npc_sync.where(key).pos - local_player.global_position
-		out.append(Strings.t("debug.npc", {"name": npc_sync.display_name(key), "distance": roundi(Vector2(to.x, to.z).length()),
-			"direction": Strings.t(compass_key(to)), "source": npc_sync.last_source if npc_sync.last_source != "" else "-",
-			"reason": npc_sync.last_fallback_reason}))
-	return "\n".join(out)
-
-## /music [next | off | 0-100]: what is playing; another piece now; how loud (S5-22).
-func _debug_music(args: PackedStringArray) -> String:
-	var a := args[0] if not args.is_empty() else ""
-	if a == "next":
-		music.next()
-	elif a == "off" or a.is_valid_int():
-		music.set_volume(0.0 if a == "off" else a.to_int() / 100.0)
-	elif a != "":
-		return "usage: /music [next | off | 0-100]"
-	return "music %d%%, %s" % [roundi(music.volume * 100.0), music.playing if music.playing != "" else "quiet for %d s" % maxi(0, ceili(music.quiet))]
-
-
-## /village [meadow|highlands|coast|ruinwood] [go]: the nearest village (of that kind); go (debug builds) puts
-## you on its square.
-func _debug_village(args: PackedStringArray) -> String:
-	if local_player == null:
-		return Strings.t("debug.no_player")
-	var me := local_player.global_position
-	var here := Vector2(me.x, me.z)
-	var best := {}
-	for v: Dictionary in Villages.near(world_seed, here, 3000.0):
-		if (args.is_empty() or args[0] == "go" or args[0] == v.biome) and (best.is_empty() or here.distance_to(v.center) < here.distance_to(best.center)):
-			best = v
-	if best.is_empty():
-		return Strings.t("debug.village.none")
-	if args.has("go") and OS.is_debug_build():
-		local_player.global_position = Vector3(best.center.x + 0.5, float(best.floor) + 2.0, best.center.y + 5.5)
-		local_player.velocity = Vector3.ZERO
-	return Strings.t("debug.village", {"name": VillagePeople.village_name(world_seed, best.center, best.biome), "x": best.center.x, "z": best.center.y,
-		"distance": roundi(here.distance_to(best.center)), "direction": Strings.t(compass_key(Vector3(best.center.x - me.x, 0, best.center.y - me.z)))})
-
-
-## /tower says where the watchtower is from you. /tower go (debug builds) puts you on its turret roof.
-## `/bloom` (host, debug builds): every memory stone blooms as if its words were remembered.
-func _debug_bloom() -> String:
-	if not edit_sync.is_host:
-		return Strings.t("debug.host_only")
-	var count := 0
-	for key: String in memory.spots:
-		count += memory.bloom(key)
-	return Strings.t("debug.bloom", {"count": count})
-
-
-## `/landmarks`: where each S4-11 landmark is from you. `/landmarks go <id>` (debug builds) takes you there
-## (ids: library, bridge_ruin, shrine).
-func _debug_landmarks(args: PackedStringArray) -> String:
-	if local_player == null:
-		return Strings.t("debug.no_player")
-	var out: PackedStringArray = []
-	for p: StructurePlacer.Placement in StructurePlacer.placements(world_seed):
-		if not p.id in [StructurePlacer.LIBRARY, StructurePlacer.BRIDGE_RUIN, StructurePlacer.SHRINE, StructurePlacer.LIGHTHOUSE]:
-			continue
-		var name_text := Strings.t(p.structure.name_key)
-		if args.size() == 2 and args[0] == "go" and args[1] == p.id and OS.is_debug_build():
-			var top := p.origin.y + p.structure.size.y
-			local_player.global_position = p.center() + Vector3(0, top - p.origin.y + 1, 0)
-			local_player.velocity = Vector3.ZERO
-			return Strings.t("debug.landmarks.go", {"name": name_text})
-		var to := p.center() - local_player.global_position
-		out.append(Strings.t("debug.landmarks.line", {"id": p.id, "name": name_text, "x": roundi(p.center().x), "z": roundi(p.center().z),
-			"distance": roundi(Vector2(to.x, to.z).length()), "direction": Strings.t(compass_key(to))}))
-	if not args.is_empty() and args[0] == "go":
-		return Strings.t("debug.landmarks.usage")
-	return "\n".join(out) if not out.is_empty() else Strings.t("debug.landmarks.none")
-
-
-## `/rebuild` (host, debug builds): places the missing blocks of every ruin (the old stone bridge), as
-## players would, so the celebration and the note can be seen.
-func _debug_rebuild() -> String:
-	if not edit_sync.is_host:
-		return Strings.t("debug.host_only")
-	var count := 0
-	for key: String in structures.rebuilds:
-		for cell: Vector3i in structures.rebuilds[key].cells:
-			if not BuildingController.is_solid(building.block_at(cell)) and building.world_edit(cell, BlockLibrary.STONE_BRICKS).ok:
-				count += 1
-	return Strings.t("debug.rebuild", {"count": count})
-
-## `/stones on|off`: shows or hides memory stones for this player (saved in GameSettings).
-func _debug_stones(args: PackedStringArray) -> String:
-	if args.size() == 1 and args[0] in ["on", "off"]:
-		var on := args[0] == "on"
-		GameSettings.set_value(GameSettings.SHOW_MEMORY_STONES, on)
-		memory.set_stones_visible(on)
-	elif not args.is_empty():
-		return Strings.t("debug.stones.usage")
-	return Strings.t("debug.stones", {"state": Strings.t("debug.stones.shown" if memory.stones_visible else "debug.stones.hidden")})
-
-
-func _debug_tower(args: PackedStringArray) -> String:
-	var places := StructurePlacer.placements(world_seed)
-	if places.is_empty() or local_player == null:
-		return Strings.t("debug.no_player")
-	var p: StructurePlacer.Placement = places[0]
-	var name_text := Strings.t(p.structure.name_key)
-	if args.size() > 0 and args[0] == "go" and OS.is_debug_build():
-		local_player.global_position = Vector3(p.origin) + Vector3(4.5, p.structure.size.y - 0.5, 4.5)
-		local_player.velocity = Vector3.ZERO
-		return Strings.t("debug.tower_go", {"name": name_text})
-	var to := p.center() - local_player.global_position
-	return Strings.t("debug.tower", {"name": name_text, "x": p.origin.x, "z": p.origin.z, "y": p.origin.y,
-		"distance": roundi(Vector2(to.x, to.z).length()), "direction": Strings.t(compass_key(to))})
-
-
-## /grove: where the Ancient Grove nearest the spawn is. /grove go (debug builds) takes you into it.
-func _debug_grove(args: PackedStringArray) -> String:
-	if local_player == null:
-		return Strings.t("debug.no_player")
-	if TerrainGenerator.version < 4:
-		return Strings.t("debug.grove_none")
-	var c := TerrainGenerator.first_grove_center(world_seed)
-	var x := roundi(c.x)
-	var z := roundi(c.y)
-	if args.size() > 0 and args[0] == "go" and OS.is_debug_build():
-		local_player.global_position = Vector3(x + 0.5, TerrainGenerator.height_at(world_seed, x, z) + 20.0, z + 0.5)
-		local_player.velocity = Vector3.ZERO
-		return Strings.t("debug.grove_go")
-	var to := Vector3(x, 0, z) - local_player.global_position
-	return Strings.t("debug.grove", {"x": x, "z": z, "distance": roundi(Vector2(to.x, to.z).length()),
-		"direction": Strings.t(compass_key(to)), "here": roundi(day_night.grove_amount * 100.0)})
-
-
-## "dir.n" ... "dir.nw" for a direction (north is -Z).
-static func compass_key(v: Vector3) -> String:
-	return CompassMath.direction_key(v)
-
-
-## `/shadow` (host, debug builds): a gloomwisp comes out of the dark 8 blocks ahead of you.
-func _debug_shadow(_args: PackedStringArray) -> String:
-	if not (OS.is_debug_build() and edit_sync.is_host) or local_player == null:
-		return Strings.t("debug.shadow.usage")
-	if health.peaceful:
-		return Strings.t("debug.hearts.peaceful")
-	var ahead := -local_player.global_transform.basis.z
-	ahead.y = 0
-	var at := local_player.global_position + ahead.normalized() * 8.0 + Vector3(0, 1.3, 0)
-	shadows.spawn(at)
-	return Strings.t("debug.shadow")
-
-
-## `/flow` (host): what the flowing water is doing.
-func _debug_flow(_args: PackedStringArray) -> String:
-	if water_flow == null:
-		return Strings.t("debug.flow.host_only")
-	return Strings.t("debug.flow", {"made": water_flow.made, "waiting": water_flow.queue.size(), "budget": water_flow.budget})
-
-
-## `/shadows`: how many gloomwisps are about.
-func _debug_shadows(_args: PackedStringArray) -> String:
-	return Strings.t("debug.shadows", {"count": shadows.shown.size()})
-
-
-## `/mist`: how thick the dark mist is where you stand, and how far out you are.
-func _debug_mist(_args: PackedStringArray) -> String:
-	if dark_mist == null or local_player == null:
-		return Strings.t("debug.no_player")
-	var pos := local_player.global_position + Vector3(0, 0.5, 0)
-	return Strings.t("debug.mist", {"here": roundi(dark_mist.density(pos, day_night.clock.hour, mist_banks.lights, mist_banks.ranges) * 100.0),
-		"bank": roundi(dark_mist.bank_at(pos.x, pos.z) * 100.0), "night": roundi(DarkMist.night_amount(day_night.clock.hour) * 100.0),
-		"far": roundi(DarkMist.far_amount(pos.x, pos.z) * 100.0)})
-
-
-## `/hearts`: your hearts now.
-func _debug_hearts(_args: PackedStringArray) -> String:
-	if health.peaceful:
-		return Strings.t("debug.hearts.peaceful")
-	return Strings.t("debug.hearts", {"points": health.points, "max": Hearts.MAX})
-
-
-## `/hurt N` (host, debug builds): take N half hearts, to try the daze.
-func _debug_hurt(args: PackedStringArray) -> String:
-	if not (OS.is_debug_build() and edit_sync.is_host) or args.size() != 1 or not args[0].is_valid_int():
-		return Strings.t("debug.hurt.usage")
-	if health.peaceful:
-		return Strings.t("debug.hearts.peaceful")
-	return Strings.t("debug.hurt", {"points": health.hurt(health.local_peer, args[0].to_int(), "debug")})
-
-
-## `/found`: the landmarks you have found. `/found all` (host, debug builds): find every one now.
-func _debug_found(args: PackedStringArray) -> String:
-	if compass == null:
-		return Strings.t("debug.no_player")
-	var total := maxi(compass.landmarks.size(), compass.found_landmarks().size())  # (v6 has no end of places)
-	if args.size() > 0 and args[0] == "all" and OS.is_debug_build() and edit_sync.is_host:
-		for l: Dictionary in compass.landmarks:
-			var c: Vector2 = l.center
-			compass.check_player(compass.local_peer, Vector3(c.x, 0, c.y))
-		return Strings.t("debug.found.all", {"total": total})
-	var names: Array = compass.found_landmarks().map(func(l: Dictionary) -> String: return Landmarks.name_of(world_seed, l))
-	if names.is_empty():
-		return Strings.t("debug.found.none", {"total": total})
-	return Strings.t("debug.found", {"count": names.size(), "total": total, "names": ", ".join(names)})
-
-
-## /grow (host, debug builds): every planted sapling grows into a tree now.
-func _debug_grow() -> String:
-	if grower == null:
-		return Strings.t("debug.host_only")
-	var count := grower.grow_all() + plants.grow_all()
-	return Strings.t("debug.grow", {"count": count, "waiting": grower.waiting.size()})
-
-
-## /drop [blocks]: lifts your player up (default 20 blocks) to try a soft landing. Every player
-## should see the dust where you land.
-func _debug_drop(args: PackedStringArray) -> String:
-	if local_player == null:
-		return Strings.t("debug.no_player")
-	var blocks := 20
-	if args.size() > 0 and args[0].is_valid_int():
-		blocks = clampi(args[0].to_int(), 1, 100)
-	local_player.global_position += Vector3.UP * blocks
-	local_player.velocity = Vector3.ZERO
-	return Strings.t("debug.drop", {"blocks": blocks})
 
 
 ## A new inventory holding data/starter_kit.json. Every player (host and guests) starts with one.

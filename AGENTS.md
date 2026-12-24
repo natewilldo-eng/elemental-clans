@@ -141,6 +141,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/memory/memory_drill.gd | S5-41: learning verses by heart: each player's set of 6, whichever stone they stop at; 5 steps with fewer words left; what moves a verse on (pure functions, the same on host and guest) |
 | scripts/networking/memory_sync.gd | Memory stones: host checks answers, blooms, first-time charms (saved by player ID) |
 | scripts/networking/sleep_sync.gd | Beds and sleeping: host checks night, beds and who is in bed; skips to morning when all are |
+| scripts/world/world_debug.gd | S7-12: the debug console's commands about the world (/time, /jeep, /found, ...): a new one goes here, not into world.gd |
 | scripts/ui/frame_counter.gd | F3: where you are, and the frame counter (/fps); how to measure is in docs/PERFORMANCE.md |
 | scripts/systems/break/break_time.gd | Break time set by a parent: PIN (hashed), play timer, break, the list of tasks with their time and unlock codes (S5-18), guests' clocks; user://parent.cfg only |
 | scripts/ui/{break_screen,parent_panel}.gd | The break screen in the world; parent settings in the main menu |

@@ -1,7 +1,7 @@
 class_name CompassMath
 extends RefCounted
 ## Where things sit on the compass bar (S4-14). Bearings are angles across the ground, 0 = north (-z),
-## growing clockwise (east = +x = PI/2), as World.compass_key. The bar shows `half_span` radians either
+## growing clockwise (east = +x = PI/2), as direction_key. The bar shows `half_span` radians either
 ## side of the way you face: -1 is its left end, 0 the middle, 1 the right end.
 
 ## How far either side of the middle the bar reaches.

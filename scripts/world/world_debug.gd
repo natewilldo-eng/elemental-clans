@@ -1,0 +1,475 @@
+class_name WorldDebug
+extends RefCounted
+## The commands of the debug console (DebugConsole) that ask or change something in the world. Moved out of world.gd
+## (S7-12); `w` is that world. What changes the world works only on the host, and mostly only in debug builds.
+
+const World := preload("res://scripts/world/world.gd")
+
+var w: World
+
+
+func _init(world: World) -> void:
+	w = world
+
+
+func register(console: DebugConsole) -> void:
+	console.add_command("time", cmd_time)
+	console.add_command("christmas", cmd_christmas)
+	console.add_command("sleigh", cmd_sleigh)
+	console.add_command("lantern", cmd_lantern)
+	console.add_command("tower", cmd_tower)
+	console.add_command("grove", cmd_grove)
+	console.add_command("landmarks", cmd_landmarks)
+	console.add_command("found", cmd_found)
+	console.add_command("hearts", cmd_hearts)
+	console.add_command("hurt", cmd_hurt)
+	console.add_command("mist", cmd_mist)
+	console.add_command("weather", cmd_weather)
+	console.add_command("wildlife", func() -> String: return Strings.t("debug.wildlife", w.wildlife.showing()))
+	console.add_command("shadow", cmd_shadow)
+	console.add_command("shadows", cmd_shadows)
+	console.add_command("flow", cmd_flow)
+	console.add_command("graphics", func(args: PackedStringArray) -> String:
+		if args.is_empty():
+			return Strings.t("debug.graphics", {"level": Strings.t(GraphicsQuality.LABELS[GraphicsQuality.current()])})
+		if not GraphicsQuality.LEVELS.has(args[0]):
+			return Strings.t("debug.graphics.usage")
+		GraphicsQuality.save(args[0])
+		w.apply_graphics(args[0])
+		return Strings.t("debug.graphics", {"level": Strings.t(GraphicsQuality.LABELS[args[0]])}))
+	console.add_command("lights", func() -> String:
+		if w.block_lights == null:
+			return Strings.t("debug.lights.none")
+		return Strings.t("debug.lights", {"known": w.block_lights.chooser.count, "lit": w.block_lights.lit_cells().size(),
+			"pool": w.block_lights.data.pool, "strength": roundi(w.block_lights.data.strength_at(w.day_night.clock.hour) * 100.0)}))
+	console.add_command("pet", cmd_pet)
+	console.add_command("pets", cmd_pets)
+	console.add_command("wild", cmd_wild)
+	console.add_command("npc", cmd_npc)
+	console.add_command("village", cmd_village)
+	console.add_command("music", cmd_music)
+	console.add_command("jeep", cmd_jeep)
+	console.add_command("stones", cmd_stones)
+	console.add_command("seq", func() -> String:
+		return Strings.t("debug.seq", {"seq": w.building.edit_log.seq, "count": w.building.edit_log.edit_count()}))
+	console.add_command("hash", func() -> String:
+		return Strings.t("debug.hash", {"hash": w.building.edit_log.checksum(), "seq": w.building.edit_log.seq}))
+	if OS.is_debug_build():
+		console.add_command("dropnext", cmd_drop_next)
+		console.add_command("drop", cmd_drop)
+		console.add_command("grow", cmd_grow)
+		console.add_command("bloom", cmd_bloom)
+		console.add_command("rebuild", cmd_rebuild)
+		console.add_command("spawnpet", cmd_spawnpet)
+		console.add_command("tamepet", cmd_tamepet)
+
+
+## /jeep says where the nearest one is; on the host in debug builds, `/jeep here` brings one (each time the next)
+## and `/jeep mend` mends the nearest.
+func cmd_jeep(args: PackedStringArray) -> String:
+	var jeep := w.jeeps.nearest(w.local_player.global_position if w.local_player != null else Vector3.ZERO)
+	if args.size() > 0 and jeep.is_host and OS.is_debug_build() and w.local_player != null:
+		if args[0] == "here":
+			var empty := w.jeeps.jeeps.filter(func(j: JeepSync) -> bool: return j.seats == [0, 0])
+			if empty.is_empty():
+				return Strings.t("jeep.full")
+			empty.sort_custom(func(a: JeepSync, b: JeepSync) -> bool:  # the furthest away
+				return a.motion.pos.distance_squared_to(w.local_player.global_position) > b.motion.pos.distance_squared_to(w.local_player.global_position))
+			jeep = empty[0]
+			jeep.motion.place(w.local_player.global_position - w.local_player.global_basis.z * 4.0 + Vector3(0, 1, 0), w.local_player.rotation.y)
+		elif args[0] == "mend":
+			jeep.parts = jeep.rules.parts.duplicate()
+			jeep.found = true
+			jeep._state_changed()
+	var at: Vector3 = jeep.shown.pos
+	return Strings.t("debug.jeep", {"x": floori(at.x), "y": floori(at.y), "z": floori(at.z), "missing": jeep.list_items(jeep.rules.missing(jeep.parts))})
+
+
+## `/dropnext [peer_id]` (host, debug builds): the next edit is not sent to that client (default:
+## the first one), which then detects the gap and resyncs.
+func cmd_drop_next(args: PackedStringArray) -> String:
+	if not w.edit_sync.is_host:
+		return Strings.t("debug.host_only")
+	var clients := w.edit_sync.clients()
+	if clients.is_empty():
+		return Strings.t("debug.no_clients")
+	var id: int = clients[0]
+	if args.size() > 0:
+		if not args[0].is_valid_int() or not clients.has(args[0].to_int()):
+			return Strings.t("debug.no_such_client", {"peer": args[0], "clients": ", ".join(clients.map(str))})
+		id = args[0].to_int()
+	w.edit_sync.drop_next(id)
+	return Strings.t("debug.dropnext", {"peer": id})
+
+
+## S6-10. Host: /christmas on makes it Christmas now, /christmas auto goes by the calendar again.
+func cmd_christmas(args: PackedStringArray) -> String:
+	if args.size() > 0:
+		if not w.edit_sync.is_host:
+			return Strings.t("debug.host_only")
+		w.christmas.forced = args[0] == "on"
+		w.christmas.tick()
+	return Strings.t("debug.christmas", {"on": w.christmas.on})
+
+
+## S7-10: /lantern says how the Lantern Walk stands. Host: /lantern done joins three villages at once.
+func cmd_lantern(args: PackedStringArray) -> String:
+	if args.size() > 0 and args[0] == "done":
+		if not w.edit_sync.is_host:
+			return Strings.t("debug.host_only")
+		for id: String in w.villages.awake.keys() + ["one", "two", "three"]:
+			if w.lantern.joined.size() < LanternWalk.villages() and not w.lantern.joined.has(id):
+				w.lantern.joined.append(id)
+		w.lantern._tell_all()
+	return Strings.t("debug.lantern", {"n": w.lantern.joined.size(), "who": w.lantern.carrier, "light": roundi(w.lantern.light * 100.0)})
+
+
+## S7-0: /sleigh says where it is. Host: /sleigh new makes another one come down here.
+func cmd_sleigh(args: PackedStringArray) -> String:
+	if args.size() > 0 and args[0] == "new":
+		if not w.edit_sync.is_host:
+			return Strings.t("debug.host_only")
+		w.sleigh._clear()
+		w.sleigh.tick(0.0)
+	return Strings.t("debug.sleigh", {"at": Vector3i(w.sleigh.pos) if w.sleigh.here else "-"})
+
+
+## S5-10: /weather tells you today's weather and the next rain. Host: /weather rain, fog, clear or auto.
+func cmd_weather(args: PackedStringArray) -> String:
+	if args.size() > 0:
+		if not w.edit_sync.is_host:
+			return Strings.t("debug.host_only")
+		if not args[0] in [Weather.RAIN, Weather.STORM, Weather.FOG, Weather.CLEAR, "auto"]:
+			return Strings.t("debug.weather_usage")
+		w.day_night.set_weather("" if args[0] == "auto" else args[0])
+	var clock := w.day_night.clock
+	var next := Weather.next(w.world_seed, Weather.RAIN, clock.day, clock.hour)
+	return Strings.t("debug.weather", {"rain": roundi(w.day_night.weather_amount(Weather.RAIN) * 100.0), "fog": roundi(w.day_night.weather_amount(Weather.FOG) * 100.0),
+		"days": int(next.get("day", clock.day)) - clock.day, "time": DayNight.format_hour(float(next.get("from", 0.0)))})
+
+
+## /time shows the time of day; /time HOUR (host only, 0-24, e.g. 18.5) sets it for everyone.
+func cmd_time(args: PackedStringArray) -> String:
+	if args.size() > 0:
+		if not w.edit_sync.is_host:
+			return Strings.t("debug.host_only")
+		if not args[0].is_valid_float():
+			return Strings.t("debug.time_usage")
+		w.day_night.set_hour(args[0].to_float())
+	return Strings.t("debug.time", {"time": DayNight.format_hour(w.day_night.clock.hour)})
+
+
+## /pet tells you how the cat is. Host, debug builds: /pet hurt (a bad fall), /pet lose (it wanders
+## off), /pet home (a lost cat comes home now).
+func cmd_pet(args: PackedStringArray) -> String:
+	var cat := w.pet_sync.cat
+	if cat == null or w.local_player == null:
+		return Strings.t("debug.no_player")
+	if args.size() > 0 and OS.is_debug_build():
+		var brain := w.pet_sync.brain
+		if brain == null:
+			return Strings.t("debug.host_only")
+		match args[0]:
+			"hurt":
+				brain.machine.apply_damage(brain.machine.max_health)
+			"lose":
+				brain.machine.mark_lost()
+			"home":
+				if brain.machine.state == PetStateMachine.State.LOST:
+					brain.machine.tick(brain.machine.spirit_return_seconds)
+			_:
+				return Strings.t("debug.pet_usage")
+	return Strings.t("debug.pet", {"name": w.pet_sync.pet_name, "state": w.pet_sync.state,
+		"distance": roundi(cat.global_position.distance_to(w.local_player.global_position))})
+
+
+## /pets: how many pets the world has and how many are near you. Host, debug builds: /pets spawn [N]
+## [species] puts N (default 10, at most 20) new pets in a ring around you (they follow the host).
+func cmd_pets(args: PackedStringArray) -> String:
+	if w.local_player == null:
+		return Strings.t("debug.no_player")
+	var me := w.local_player.global_position
+	if args.size() > 0 and args[0] == "spawn" and OS.is_debug_build():
+		if not w.edit_sync.is_host:
+			return Strings.t("debug.host_only")
+		var n := clampi(args[1].to_int() if args.size() > 1 else 10, 1, 20)
+		var sp := args[2] if args.size() > 2 else PetSync.DEFAULT_SPECIES
+		var made := 0
+		for i in n:
+			var a := TAU * i / n
+			if w.pet_sync.spawn_pet(sp, me + Vector3(cos(a) * 4.0, 1.0, sin(a) * 4.0), "%s %d" % [Strings.t(PetSync.species_for(sp).name_key), w.pet_sync.pets.size()]) != null:
+				made += 1
+		return Strings.t("debug.pets_spawned", {"count": made, "total": w.pet_sync.pets.size()})
+	return w.pet_sync.roster_text()
+
+
+## /spawnpet <species> [count] (debug builds, host): new pets of that kind around you, nobody's yet.
+func cmd_spawnpet(args: PackedStringArray) -> String:
+	if not w.edit_sync.is_host:
+		return Strings.t("debug.host_only")
+	var kinds: Array = PetSpecies.load_all().keys()
+	kinds.sort()
+	if args.is_empty() or not args[0] in kinds:
+		return Strings.t("debug.spawnpet_usage", {"species": ", ".join(kinds)})
+	return cmd_pets(PackedStringArray(["spawn", args[1] if args.size() > 1 else "1", args[0]]))
+
+
+## /tamepet [name] (debug builds, host): the nearest wild creature (within 12 blocks) becomes yours.
+func cmd_tamepet(args: PackedStringArray) -> String:
+	if not w.edit_sync.is_host:
+		return Strings.t("debug.host_only")
+	if w.local_player == null:
+		return Strings.t("debug.no_player")
+	var r := w.pet_sync.tame_nearest(BuildingController.LOCAL_PLAYER_ID, w.local_player.global_position)
+	if r.result == "none":
+		return Strings.t("debug.tamepet_none")
+	var p: PetSync.Pet = r.pet
+	if r.result != "claimed":
+		return Strings.t("pet.full", {"name": p.pet_name})
+	if args.size() > 0:
+		w.pet_sync.handle_command(BuildingController.LOCAL_PLAYER_ID, p.id, "rename", " ".join(args))
+	return Strings.t("debug.tamepet", {"name": p.pet_name, "species": Strings.t(p.species.name_key), "id": p.id})
+
+
+## /wild: how many wild creatures are about, and where the nearest one is.
+func cmd_wild() -> String:
+	if w.local_player == null:
+		return Strings.t("debug.no_player")
+	var me := w.local_player.global_position
+	var best: PetSync.Pet = null
+	var count := 0
+	for p: PetSync.Pet in w.pet_sync.pets.values():
+		if p.wild:
+			count += 1
+			if best == null or p.body.global_position.distance_to(me) < best.body.global_position.distance_to(me):
+				best = p
+	if best == null:
+		return Strings.t("debug.wild_none")
+	var spots := WildSpawner.spots_near(w.world_seed, me, PetSync.WILD_NEAR, WildSpawner.by_biome(PetSpecies.load_all())).size()
+	var to := best.body.global_position - me
+	return Strings.t("debug.wild", {"count": count, "spots": spots, "species": Strings.t(best.species.name_key),
+		"distance": roundi(Vector2(to.x, to.z).length()), "direction": Strings.t(CompassMath.direction_key(to))})
+
+
+## /npc says where each NPC is from you and where the last line came from (host: ai or scripted).
+func cmd_npc() -> String:
+	if w.local_player == null or w.npc_sync.residents.is_empty():
+		return Strings.t("debug.no_player")
+	var out: Array[String] = []
+	for key: String in w.npc_sync.residents:
+		var to: Vector3 = w.npc_sync.where(key).pos - w.local_player.global_position
+		out.append(Strings.t("debug.npc", {"name": w.npc_sync.display_name(key), "distance": roundi(Vector2(to.x, to.z).length()),
+			"direction": Strings.t(CompassMath.direction_key(to)), "source": w.npc_sync.last_source if w.npc_sync.last_source != "" else "-",
+			"reason": w.npc_sync.last_fallback_reason}))
+	return "\n".join(out)
+
+
+## /music [next | off | 0-100]: what is playing; another piece now; how loud (S5-22).
+func cmd_music(args: PackedStringArray) -> String:
+	var a := args[0] if not args.is_empty() else ""
+	if a == "next":
+		w.music.next()
+	elif a == "off" or a.is_valid_int():
+		w.music.set_volume(0.0 if a == "off" else a.to_int() / 100.0)
+	elif a != "":
+		return "usage: /music [next | off | 0-100]"
+	return "music %d%%, %s" % [roundi(w.music.volume * 100.0), w.music.playing if w.music.playing != "" else "quiet for %d s" % maxi(0, ceili(w.music.quiet))]
+
+
+## /village [meadow|highlands|coast|ruinwood] [go]: the nearest village (of that kind); go (debug builds) puts
+## you on its square.
+func cmd_village(args: PackedStringArray) -> String:
+	if w.local_player == null:
+		return Strings.t("debug.no_player")
+	var me := w.local_player.global_position
+	var here := Vector2(me.x, me.z)
+	var best := {}
+	for v: Dictionary in Villages.near(w.world_seed, here, 3000.0):
+		if (args.is_empty() or args[0] == "go" or args[0] == v.biome) and (best.is_empty() or here.distance_to(v.center) < here.distance_to(best.center)):
+			best = v
+	if best.is_empty():
+		return Strings.t("debug.village.none")
+	if args.has("go") and OS.is_debug_build():
+		w.local_player.global_position = Vector3(best.center.x + 0.5, float(best.floor) + 2.0, best.center.y + 5.5)
+		w.local_player.velocity = Vector3.ZERO
+	return Strings.t("debug.village", {"name": VillagePeople.village_name(w.world_seed, best.center, best.biome), "x": best.center.x, "z": best.center.y,
+		"distance": roundi(here.distance_to(best.center)), "direction": Strings.t(CompassMath.direction_key(Vector3(best.center.x - me.x, 0, best.center.y - me.z)))})
+
+
+## `/bloom` (host, debug builds): every memory stone blooms as if its words were remembered.
+func cmd_bloom() -> String:
+	if not w.edit_sync.is_host:
+		return Strings.t("debug.host_only")
+	var count := 0
+	for key: String in w.memory.spots:
+		count += w.memory.bloom(key)
+	return Strings.t("debug.bloom", {"count": count})
+
+
+## `/landmarks`: where each S4-11 landmark is from you. `/landmarks go <id>` (debug builds) takes you there
+## (ids: library, bridge_ruin, shrine).
+func cmd_landmarks(args: PackedStringArray) -> String:
+	if w.local_player == null:
+		return Strings.t("debug.no_player")
+	var out: PackedStringArray = []
+	for p: StructurePlacer.Placement in StructurePlacer.placements(w.world_seed):
+		if not p.id in [StructurePlacer.LIBRARY, StructurePlacer.BRIDGE_RUIN, StructurePlacer.SHRINE, StructurePlacer.LIGHTHOUSE]:
+			continue
+		var name_text := Strings.t(p.structure.name_key)
+		if args.size() == 2 and args[0] == "go" and args[1] == p.id and OS.is_debug_build():
+			var top := p.origin.y + p.structure.size.y
+			w.local_player.global_position = p.center() + Vector3(0, top - p.origin.y + 1, 0)
+			w.local_player.velocity = Vector3.ZERO
+			return Strings.t("debug.landmarks.go", {"name": name_text})
+		var to := p.center() - w.local_player.global_position
+		out.append(Strings.t("debug.landmarks.line", {"id": p.id, "name": name_text, "x": roundi(p.center().x), "z": roundi(p.center().z),
+			"distance": roundi(Vector2(to.x, to.z).length()), "direction": Strings.t(CompassMath.direction_key(to))}))
+	if not args.is_empty() and args[0] == "go":
+		return Strings.t("debug.landmarks.usage")
+	return "\n".join(out) if not out.is_empty() else Strings.t("debug.landmarks.none")
+
+
+## `/rebuild` (host, debug builds): places the missing blocks of every ruin (the old stone bridge), as
+## players would, so the celebration and the note can be seen.
+func cmd_rebuild() -> String:
+	if not w.edit_sync.is_host:
+		return Strings.t("debug.host_only")
+	var count := 0
+	for key: String in w.structures.rebuilds:
+		for cell: Vector3i in w.structures.rebuilds[key].cells:
+			if not BuildingController.is_solid(w.building.block_at(cell)) and w.building.world_edit(cell, BlockLibrary.STONE_BRICKS).ok:
+				count += 1
+	return Strings.t("debug.rebuild", {"count": count})
+
+
+## `/stones on|off`: shows or hides memory stones for this player (saved in GameSettings).
+func cmd_stones(args: PackedStringArray) -> String:
+	if args.size() == 1 and args[0] in ["on", "off"]:
+		var on := args[0] == "on"
+		GameSettings.set_value(GameSettings.SHOW_MEMORY_STONES, on)
+		w.memory.set_stones_visible(on)
+	elif not args.is_empty():
+		return Strings.t("debug.stones.usage")
+	return Strings.t("debug.stones", {"state": Strings.t("debug.stones.shown" if w.memory.stones_visible else "debug.stones.hidden")})
+
+
+## /tower says where the watchtower is from you. /tower go (debug builds) puts you on its turret roof.
+func cmd_tower(args: PackedStringArray) -> String:
+	var places := StructurePlacer.placements(w.world_seed)
+	if places.is_empty() or w.local_player == null:
+		return Strings.t("debug.no_player")
+	var p: StructurePlacer.Placement = places[0]
+	var name_text := Strings.t(p.structure.name_key)
+	if args.size() > 0 and args[0] == "go" and OS.is_debug_build():
+		w.local_player.global_position = Vector3(p.origin) + Vector3(4.5, p.structure.size.y - 0.5, 4.5)
+		w.local_player.velocity = Vector3.ZERO
+		return Strings.t("debug.tower_go", {"name": name_text})
+	var to := p.center() - w.local_player.global_position
+	return Strings.t("debug.tower", {"name": name_text, "x": p.origin.x, "z": p.origin.z, "y": p.origin.y,
+		"distance": roundi(Vector2(to.x, to.z).length()), "direction": Strings.t(CompassMath.direction_key(to))})
+
+
+## /grove: where the Ancient Grove nearest the spawn is. /grove go (debug builds) takes you into it.
+func cmd_grove(args: PackedStringArray) -> String:
+	if w.local_player == null:
+		return Strings.t("debug.no_player")
+	if TerrainGenerator.version < 4:
+		return Strings.t("debug.grove_none")
+	var c := TerrainGenerator.first_grove_center(w.world_seed)
+	var x := roundi(c.x)
+	var z := roundi(c.y)
+	if args.size() > 0 and args[0] == "go" and OS.is_debug_build():
+		w.local_player.global_position = Vector3(x + 0.5, TerrainGenerator.height_at(w.world_seed, x, z) + 20.0, z + 0.5)
+		w.local_player.velocity = Vector3.ZERO
+		return Strings.t("debug.grove_go")
+	var to := Vector3(x, 0, z) - w.local_player.global_position
+	return Strings.t("debug.grove", {"x": x, "z": z, "distance": roundi(Vector2(to.x, to.z).length()),
+		"direction": Strings.t(CompassMath.direction_key(to)), "here": roundi(w.day_night.grove_amount * 100.0)})
+
+
+## `/shadow` (host, debug builds): a gloomwisp comes out of the dark 8 blocks ahead of you.
+func cmd_shadow(_args: PackedStringArray) -> String:
+	if not (OS.is_debug_build() and w.edit_sync.is_host) or w.local_player == null:
+		return Strings.t("debug.shadow.usage")
+	if w.health.peaceful:
+		return Strings.t("debug.hearts.peaceful")
+	var ahead := -w.local_player.global_transform.basis.z
+	ahead.y = 0
+	var at := w.local_player.global_position + ahead.normalized() * 8.0 + Vector3(0, 1.3, 0)
+	w.shadows.spawn(at)
+	return Strings.t("debug.shadow")
+
+
+## `/flow` (host): what the flowing water is doing.
+func cmd_flow(_args: PackedStringArray) -> String:
+	if w.water_flow == null:
+		return Strings.t("debug.flow.host_only")
+	return Strings.t("debug.flow", {"made": w.water_flow.made, "waiting": w.water_flow.queue.size(), "budget": w.water_flow.budget})
+
+
+## `/shadows`: how many gloomwisps are about.
+func cmd_shadows(_args: PackedStringArray) -> String:
+	return Strings.t("debug.shadows", {"count": w.shadows.shown.size()})
+
+
+## `/mist`: how thick the dark mist is where you stand, and how far out you are.
+func cmd_mist(_args: PackedStringArray) -> String:
+	if w.dark_mist == null or w.local_player == null:
+		return Strings.t("debug.no_player")
+	var pos := w.local_player.global_position + Vector3(0, 0.5, 0)
+	return Strings.t("debug.mist", {"here": roundi(w.dark_mist.density(pos, w.day_night.clock.hour, w.mist_banks.lights, w.mist_banks.ranges) * 100.0),
+		"bank": roundi(w.dark_mist.bank_at(pos.x, pos.z) * 100.0), "night": roundi(DarkMist.night_amount(w.day_night.clock.hour) * 100.0),
+		"far": roundi(DarkMist.far_amount(pos.x, pos.z) * 100.0)})
+
+
+## `/hearts`: your hearts now.
+func cmd_hearts(_args: PackedStringArray) -> String:
+	if w.health.peaceful:
+		return Strings.t("debug.hearts.peaceful")
+	return Strings.t("debug.hearts", {"points": w.health.points, "max": Hearts.MAX})
+
+
+## `/hurt N` (host, debug builds): take N half hearts, to try the daze.
+func cmd_hurt(args: PackedStringArray) -> String:
+	if not (OS.is_debug_build() and w.edit_sync.is_host) or args.size() != 1 or not args[0].is_valid_int():
+		return Strings.t("debug.hurt.usage")
+	if w.health.peaceful:
+		return Strings.t("debug.hearts.peaceful")
+	return Strings.t("debug.hurt", {"points": w.health.hurt(w.health.local_peer, args[0].to_int(), "debug")})
+
+
+## `/found`: the landmarks you have found. `/found all` (host, debug builds): find every one now.
+func cmd_found(args: PackedStringArray) -> String:
+	if w.compass == null:
+		return Strings.t("debug.no_player")
+	var total := maxi(w.compass.landmarks.size(), w.compass.found_landmarks().size())  # (v6 has no end of places)
+	if args.size() > 0 and args[0] == "all" and OS.is_debug_build() and w.edit_sync.is_host:
+		for l: Dictionary in w.compass.landmarks:
+			var c: Vector2 = l.center
+			w.compass.check_player(w.compass.local_peer, Vector3(c.x, 0, c.y))
+		return Strings.t("debug.found.all", {"total": total})
+	var names: Array = w.compass.found_landmarks().map(func(l: Dictionary) -> String: return Landmarks.name_of(w.world_seed, l))
+	if names.is_empty():
+		return Strings.t("debug.found.none", {"total": total})
+	return Strings.t("debug.found", {"count": names.size(), "total": total, "names": ", ".join(names)})
+
+
+## /grow (host, debug builds): every planted sapling grows into a tree now.
+func cmd_grow() -> String:
+	if w.grower == null:
+		return Strings.t("debug.host_only")
+	var count := w.grower.grow_all() + w.plants.grow_all()
+	return Strings.t("debug.grow", {"count": count, "waiting": w.grower.waiting.size()})
+
+
+## /drop [blocks]: lifts your player up (default 20 blocks) to try a soft landing. Every player
+## should see the dust where you land.
+func cmd_drop(args: PackedStringArray) -> String:
+	if w.local_player == null:
+		return Strings.t("debug.no_player")
+	var blocks := 20
+	if args.size() > 0 and args[0].is_valid_int():
+		blocks = clampi(args[0].to_int(), 1, 100)
+	w.local_player.global_position += Vector3.UP * blocks
+	w.local_player.velocity = Vector3.ZERO
+	return Strings.t("debug.drop", {"blocks": blocks})
