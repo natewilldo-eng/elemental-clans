@@ -19,7 +19,6 @@ func _world(items: Array[String]) -> Dictionary:
 		return now[0]
 	var f := TreeFaller.new()
 	f.setup(c)
-	c.trunk_over = f.trunk_over
 	return {"c": c, "f": f, "inv": inv, "now": now}
 
 
@@ -42,87 +41,12 @@ func _foot(t: Dictionary) -> Vector3i:
 	return Vector3i(int(t.x), int(t.base), int(t.z))
 
 
-func test_an_axe_brings_down_the_logs_above() -> void:
+func test_an_axe_takes_one_log_like_other_hands() -> void:
 	var w := _world(["stone_axe"])
-	var c: BuildingController = w.c
-	var inv: Inventory = w.inv
-	var t := _tree("oak")
-	var foot := _foot(t)
-	var log := c.registry.item_for_block(c.block_at(foot))
-	var over := c.felled_with(foot, inv, 0)
-	assert_eq(over.size(), int(t.height) - 1)
-	assert_true(over[0].y > over[-1].y, "the highest first")
-	assert_true(c.host_edit(1, foot, TG.AIR, null, inv, 0).ok)
-	assert_eq(inv.count(log), int(t.height), "all of them in the pack")
-	assert_eq(int(inv.slot(0).wear), int(t.height), "each wears the axe")
-	for cell in over:
-		assert_eq(c.block_at(cell), TG.AIR)
-	_free(w)
-
-
-func test_other_hands_take_one_log() -> void:
-	var w := _world(["stone_pickaxe"])
 	var foot := _foot(_tree("oak"))
-	assert_true(w.c.felled_with(foot, w.inv, 0).is_empty())
-	assert_true(w.c.felled_with(foot, w.inv, 5).is_empty())
 	assert_true(w.c.host_edit(1, foot, TG.AIR, null, w.inv, 0).ok)
-	assert_true(TreeFaller.is_trunk(w.c.block_at(foot + Vector3i.UP)))
-	_free(w)
-
-
-func test_a_wall_of_logs_and_a_tree_house_stay() -> void:
-	var w := _world(["stone_axe"])
-	var c: BuildingController = w.c
-	var y := TerrainGenerator.height_at(SEED, 40, 40) + 1
-	for up in 4:
-		c.world_edit(Vector3i(40, y + up, 40), TG.LOG)
-	assert_true(c.felled_with(Vector3i(40, y, 40), w.inv, 0).is_empty(), "a post is no tree")
-	var t := _tree("oak")
-	c.world_edit(_foot(t) + Vector3i(1, int(t.height) - 1, 0), BlockLibrary.PLANKS)
-	assert_true(c.felled_with(_foot(t), w.inv, 0).is_empty(), "somebody built onto it")
-	_free(w)
-
-
-func test_a_giant_falls_with_the_last_of_its_foot() -> void:
-	var w := _world(["skystone_axe"])
-	var c: BuildingController = w.c
-	var t := _tree("giant")
-	var foot := _foot(t)
-	assert_true(c.felled_with(foot, w.inv, 0).is_empty(), "three more hold it")
-	for d: Vector3i in [Vector3i(1, 0, 0), Vector3i(0, 0, 1), Vector3i(1, 0, 1)]:
-		c.world_edit(foot + d, TG.AIR)
-	assert_eq(c.felled_with(foot, w.inv, 0).size(), (int(t.height) - 1) * 4)
-	_free(w)
-
-
-func test_what_does_not_fit_stays_up() -> void:
-	var w := _world(["stone_axe"])
-	var inv: Inventory = w.inv
-	var t := _tree("oak")
-	var log: String = w.c.registry.item_for_block(w.c.block_at(_foot(t)))
-	inv.add("stone", 64 * 34)
-	inv.add(log, 62)  # room for two
-	assert_true(w.c.host_edit(1, _foot(t), TG.AIR, null, inv, 0).ok)
-	assert_eq(inv.count(log), 64)
-	var left := 0
-	for up in int(t.height):
-		left += 1 if TreeFaller.is_trunk(w.c.block_at(_foot(t) + Vector3i(0, up, 0))) else 0
-	assert_eq(left, int(t.height) - 2, "none is lost")
-	_free(w)
-
-
-func test_a_bigger_tree_takes_longer() -> void:
-	var w := _world(["stone_axe"])
-	var c: BuildingController = w.c
-	var t := _tree("oak")
-	var at := [10000]
-	c.clock = func() -> int: return at[0]
-	c._last_break[1] = 10000
-	var one := c.digging.slot_seconds(c.block_at(_foot(t)), w.inv, 0)
-	at[0] = 10000 + int(one * 1000.0)
-	assert_eq(c.host_edit(1, _foot(t), TG.AIR, null, w.inv, 0).get("error"), "too_soon")
-	at[0] = 10000 + int(one * 1000.0 * (1.0 + BuildingController.LOG_SHARE * (int(t.height) - 1)))
-	assert_true(c.host_edit(1, _foot(t), TG.AIR, null, w.inv, 0).ok)
+	assert_true(TreeFaller.is_trunk(w.c.block_at(foot + Vector3i.UP)), "S7-19: the rest comes down by itself, and is chopped on the ground")
+	assert_eq(int(w.inv.slot(0).wear), 1)
 	_free(w)
 
 

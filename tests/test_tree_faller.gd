@@ -1,5 +1,6 @@
 extends "res://tests/base_test.gd"
-## S6-15: what hangs over a cut trunk fades away: that tree, all of it, and nothing else.
+## S6-15: what hangs over a cut trunk does not stay up: that tree, all of it, and nothing else. S7-19: it tips over, and its logs
+## lie on the ground.
 
 const SEED := 12345
 
@@ -62,6 +63,9 @@ func _pass(f: TreeFaller, seconds: float) -> int:
 	for i in ceili(seconds / 0.15):
 		f.look(100)
 		gone += f.advance(0.15)
+		var going := f._going.size()
+		f.fall(0.15)
+		gone += going - f._going.size()
 	return gone
 
 
@@ -99,16 +103,17 @@ func test_the_top_goes_and_the_stump_stays() -> void:
 	var t := _wild("oak", 1)[0]
 	var base := Vector3i(t.x, t.base, t.z)
 	_cut(c, t, base.y + 1, base.y + 2)
-	assert_eq(_pass(f, TreeFaller.HANGING_SECONDS - 1.0), 0, "time to fetch the logs that hang there")
-	assert_true(_pass(f, 6.0) > 10, "and then all in one go, not a wait for each log")
+	assert_true(_pass(f, 1.0) > 10, "it goes over at once")
 	assert_eq(_own_cells(c, t), [base] as Array[Vector3i])
+	_pass(f, 3.0)
+	assert_eq(_lying(c, t).size(), int(t.height) - 2, "every log over the cut lies there")
 	f.free()
 	c.free()
 	# Mended in time: it stands.
 	c = _controller()
 	f = _faller(c)
 	_cut(c, t, base.y + 1, base.y + 2)
-	_pass(f, 5.0)
+	f.look(100)
 	c.world_edit(base + Vector3i.UP, BlockLibrary.PLANKS)
 	assert_eq(_pass(f, 60.0), 0, "a post holds it up")
 	assert_true(f.falling.is_empty())
@@ -266,4 +271,155 @@ func test_a_cut_tree_waits_until_somebody_is_near() -> void:
 	_pass(f, 60.0)
 	assert_eq(_own_cells(c, t), [] as Array[Vector3i], "gone once they come")
 	f.free()
+	c.free()
+
+
+# --- S7-19: tipping over -----------------------------------------------------------------------------
+
+## The cells around `t` where logs lie.
+func _lying(c: BuildingController, t: Dictionary, reach: int = 24) -> Array[Vector3i]:
+	var out: Array[Vector3i] = []
+	for key in c.edit_log.chunk_keys():
+		var edits: Dictionary = c.edit_log.chunk_edits(key)
+		for pos: Vector3i in edits:
+			if BlockLibrary.is_lying(int(edits[pos])) and absi(pos.x - int(t.x)) <= reach and absi(pos.z - int(t.z)) <= reach:
+				out.append(pos)
+	return out
+
+
+## Cuts `t` through at its foot with a player standing at `from`, and lets it fall.
+func _fell(c: BuildingController, f: TreeFaller, t: Dictionary, from: Vector3) -> void:
+	f.players = func() -> Array: return [from]
+	_cut(c, t, int(t.base), int(t.base) + 1)
+	_pass(f, 6.0)
+
+
+func test_every_kind_falls_and_leaves_every_log_on_the_ground() -> void:
+	for kind: String in ["oak", "birch", "pine", "elder", "giant"]:
+		for t in _wild(kind, 4):
+			var c := _controller()
+			var f := _faller(c)
+			var logs := (int(t.height) - 1) * (4 if kind == "giant" else 1)
+			_fell(c, f, t, Vector3(int(t.x) - 2.5, int(t.base), int(t.z) + 0.5))
+			var lying := _lying(c, t, 60)
+			assert_eq(lying.size(), logs, "%s: all of its logs" % kind)
+			for at in lying:
+				var under := c.block_at(at + Vector3i.DOWN)
+				assert_true(BuildingController.is_solid(under) or BlockLibrary.is_water(under), "%s: it lies on something: %s" % [kind, at])
+				assert_eq(BlockLibrary.item_block(c.block_at(at)), int(SaplingGrower.tree_cells(t)[Vector3i(t.x, t.base, t.z)]))
+			assert_true(f.landing.is_empty() and f._going.is_empty())
+			f.free()
+			c.free()
+
+
+func test_it_falls_away_from_whoever_cut_it_and_never_onto_anyone() -> void:
+	var t := _open_oak()
+	var foot := Vector3(int(t.x) + 0.5, int(t.base), int(t.z) + 0.5)
+	for d in BlockLibrary.DIRS:
+		var c := _controller()
+		var f := _faller(c)
+		_fell(c, f, t, foot - Vector3(d) * 2.0)
+		var lying := _lying(c, t)
+		var ahead := lying.filter(func(at: Vector3i) -> bool: return (Vector3(at) + Vector3(0.5, 0, 0.5) - foot).dot(Vector3(d)) > 0.6)
+		assert_eq(ahead.size(), lying.size(), "away: %s" % d)
+		assert_eq(BlockLibrary.way_of(c.block_at(lying[0])), 0 if d.x != 0 else 1)
+		f.free()
+		c.free()
+	# Somebody stands where it would land: it goes another way.
+	var c2 := _controller()
+	var f2 := _faller(c2)
+	var friend := foot + Vector3(3, 0, 0)
+	friend.y = TerrainGenerator.height_at(SEED, floori(friend.x), floori(friend.z)) + 1.0
+	f2.occupied = func() -> Array: return [friend]
+	_fell(c2, f2, t, foot - Vector3(2, 0, 0))
+	for at in _lying(c2, t):
+		assert_true(Vector2(at.x + 0.5 - friend.x, at.z + 0.5 - friend.z).length() > 0.9, "%s is on them" % at)
+	assert_eq(_lying(c2, t).size(), int(t.height) - 1)
+	f2.free()
+	c2.free()
+
+
+## An oak with even, open ground around it.
+func _open_oak() -> Dictionary:
+	for t in _wild("oak", 60):
+		var even := true
+		for dx in range(-7, 8):
+			for dz in range(-7, 8):
+				if (absi(dx) < 2 or absi(dz) < 2) and Vector2i(dx, dz) != Vector2i.ZERO:
+					var col: Dictionary = TerrainGenerator.column_at(SEED, int(t.x) + dx, int(t.z) + dz)
+					even = even and absi(int(col.h) + 1 - int(t.base)) <= 1 and not col.get("water", false) and col.get("site") == null
+					even = even and not TreeFaller.is_trunk(TerrainGenerator.block_at(SEED, int(t.x) + dx, int(col.h) + 1, int(t.z) + dz))
+		if even:
+			return t
+	return {}
+
+
+func test_it_comes_down_on_nothing_somebody_made() -> void:
+	var t := _open_oak()
+	var base := Vector3i(t.x, t.base, t.z)
+	var c := _controller()
+	var f := _faller(c)
+	var made := {}
+	for i in range(-6, 7):  # a wall where it would fall, and a floor and a chest elsewhere
+		for up in 5:
+			made[base + Vector3i(4, up, i)] = BlockLibrary.PLANKS
+	for x in range(-7, -3):
+		for z in range(-1, 2):
+			made[Vector3i(base.x + x, TerrainGenerator.height_at(SEED, base.x + x, base.z + z) + 1, base.z + z)] = BlockLibrary.STONE_SLAB
+	for cell: Vector3i in made:
+		c.world_edit(cell, made[cell])
+	_fell(c, f, t, Vector3(base) + Vector3(-1.5, 0, 0.5))
+	for cell: Vector3i in made:
+		assert_eq(c.block_at(cell), made[cell], "%s still there" % cell)
+		assert_false(BlockLibrary.is_lying(c.block_at(cell + Vector3i.UP)), "nothing on it")
+	assert_eq(_lying(c, t).size(), int(t.height) - 1, "and no log lost")
+	f.free()
+	c.free()
+
+
+func test_a_world_saved_while_it_falls_has_the_logs() -> void:
+	var c := _controller()
+	var f := _faller(c)
+	var t := _open_oak()
+	f.players = func() -> Array: return [Vector3(int(t.x) - 1.5, int(t.base), int(t.z) + 0.5)]
+	_cut(c, t, int(t.base), int(t.base) + 1)
+	_pass(f, 0.6)
+	assert_eq(_lying(c, t).size(), 0, "on its way")
+	assert_false(f.landing.is_empty())
+	f.fall(0.0, true)
+	assert_eq([_lying(c, t).size(), f.landing.size()], [int(t.height) - 1, 0])
+	f.free()
+	c.free()
+
+
+func test_guests_are_told_and_a_bad_message_does_nothing() -> void:
+	var c := _controller()
+	var f := _faller(c)
+	var t := _open_oak()
+	var sent: Array = []
+	f.transport = func(method: StringName, args: Array) -> void: sent.append([method, args])
+	_fell(c, f, t, Vector3(int(t.x) - 1.5, int(t.base), int(t.z) + 0.5))
+	assert_eq(sent.size(), 1)
+	assert_eq(sent[0][0], &"tree_falls")
+	assert_true((sent[0][1][4] as PackedInt32Array).size() > 4 * 20)
+	f.receive_fall("x", Vector3i.RIGHT, 1, 0, PackedInt32Array())
+	f.receive_fall(Vector3i.ZERO, Vector3i(3, 0, 0), 1, 0, PackedInt32Array())
+	# What they see: the shape ends lying where the logs are.
+	var view := TreeFallView.new()
+	view.setup({Vector3i.ZERO: TerrainGenerator.LOG, Vector3i(0, 1, 0): TerrainGenerator.LOG, Vector3i(0, 2, 0): TerrainGenerator.LEAVES}, Vector3i(5, 10, 5), Vector3i(1, 0, 0), 1, 0.0)
+	var over := Transform3D(Basis(TreeFallView.axis_of(view.way), PI / 2.0), view.position)
+	assert_true((over * view._from_hinge(Vector3i(0, 1, 0))).distance_to(Vector3(7.5, 10.5, 5.5)) < 0.01, "%s" % (over * view._from_hinge(Vector3i(0, 1, 0))))
+	view.free()
+	f.free()
+	c.free()
+
+
+func test_a_lying_log_is_a_log() -> void:
+	var c := _controller()
+	for id: int in BlockLibrary.LYING:
+		for way in 2:
+			var lying: int = int(BlockLibrary.LYING[id]) + way
+			assert_eq(BlockLibrary.item_block(lying), id)
+			assert_true(BuildingController.is_solid(lying) and not TreeFaller.is_trunk(lying))
+			assert_eq(c.registry.item_for_block(BlockLibrary.item_block(lying)), c.registry.item_for_block(id))
 	c.free()

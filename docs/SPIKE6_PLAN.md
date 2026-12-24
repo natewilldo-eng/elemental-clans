@@ -45,6 +45,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S7-16 | Snow on plants, richer daylight, and smooth edges and glowing lamps on Medium and High | Built |
 | S7-17 | One look for every window, the hotbar and the compass: parchment and leather | Built |
 | S7-18 | Rowboats: made at a workbench, launched on any open water, two seats and a pet in the bow | Built |
+| S7-19 | Cut trees fall over, and their logs are chopped on the ground (asked for 2026-12-24); winning a jeep paint is announced where it is seen | Built |
 | S7-12 | Tidying: the debug commands moved out of world.gd | Built |
 | S7-11 | Light puzzles: each old city square has one of five, some with prisms and several stones to light | Built |
 | S7-10 | The Lantern Walk (Christmas): a village's light, carried to the next one by night; three villages joined bring a star and a star lantern for everyone | Built |
@@ -212,8 +213,8 @@ Save version 27, protocol 55.
 
 ### S6-15: Trees without a trunk (2026-12-23)
 
-- When a trunk is cut through, everything of that tree over the cut fades away, a few blocks at a time from the top: 3 seconds after the last
-  log is taken, or 25 seconds after the last cut if logs still hang there (time to fetch them). A stump stays.
+- When a trunk is cut through, what hangs over the cut does not stay up. Since S7-19 it falls over; only leaves with no log left under them
+  fade, 3 seconds after the last cut. A stump stays.
 - Exactly that tree and no more (`TreeFaller`): leaves that players placed, and the neighbours' crowns, stay. A solid block put in the
   trunk's place holds it up. A tree with something built onto it (planks, glass, a lantern) is left alone.
 - Treetops already hanging in a saved world go too, soon after it is opened. Every change is an ordinary world edit by the host.
@@ -247,9 +248,7 @@ can change it in the world at any time (F2). Saved with the world (format 29); o
 
 ### S6-21: New jobs for tools (2026-12-23)
 
-- **Axe:** cutting a trunk brings down all the logs of that tree over the cut, into the pack, wearing the axe for each; every log
-  adds 30% to the time (`BuildingController.LOG_SHARE`). Only real trees (TreeFaller.trunk_over): not walls of logs, nor a tree
-  somebody built onto. What does not fit in the pack stays. By hand, or with another tool, it is one log at a time as before.
+- **Axe:** (it took all the logs over the cut at once, until S7-19: one cut was a whole tree. Now it is just the fastest at each log.)
 - **Shovel:** right click makes grass or dirt a path, and a path dirt again (grass grows back over that).
 - **Sickle** (new): cutting grass takes all the grasses within 2 blocks; cutting a flower takes the flowers. Never bushes or saplings.
 - **Builder's hammer** (new): right click turns stairs, doors, gates, fences, chests, signs, chairs and shelves a quarter round.
@@ -290,3 +289,18 @@ Once the depth work is in, measure the whole game again and make it run better, 
 
 **Done when:** there are numbers from before and after in docs/PERFORMANCE.md, the worst places are better, nothing looks worse
 at the same setting, and the full tests pass.
+
+### S7-19: Falling trees (2026-12-24)
+
+- Cut through a trunk (all four blocks of a giant's) and the tree creaks, tips over away from whoever cut it, and comes down with a thud,
+  dust and flying leaves. Its logs then lie there (`BlockLibrary.LYING`, blocks 209 to 216), to be chopped one at a time for the same
+  logs as before. A post, a wall of logs or a tree somebody built onto does not fall.
+- The host decides where every log comes to rest (`TreeFaller._landing`): along the ground, up and down slopes, floating on water. Never in or
+  on anything somebody made, and never on a player, creature, villager, jeep or boat. If the way ahead is not free it falls to a side
+  or back; a log that finds no room lands near the stump. None is lost, also when the world is saved while a tree falls.
+- Everyone sees the fall (`tree_falls`, `TreeFallView`); nobody is hurt by it.
+- **The sleigh** (S7-0) is no longer on the compass, not even once somebody found it: the bells say roughly which way, and the rest is looking.
+- **Your character:** the buttons that swap in a whole other person were called "Fluffy coat" and "Snowman hoodie", so players pressed them for
+  the clothes and lost their look. They say what they do now, and Undo takes any change back.
+- **Jeep paint:** won for every 10 memory stones, but the message came up behind the verse window and was gone when that closed. The window
+  itself says so now, with a chime, and the verse list (V) says how many are won and when the next comes.

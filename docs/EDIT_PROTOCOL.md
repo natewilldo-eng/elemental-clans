@@ -122,6 +122,7 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | H -> C | `boat_now`, `boat_gone` | id, position, yaw, rower, passenger, pet; id | A boat, at each change and to late joiners; it was taken up. |
 | H -> C | `boat_pose`, `boat_stands` | id, position, yaw, speed | 20 a second while it moves (unreliable); once when it rests (sure to arrive). |
 | H -> C | `boat_out`, `boat_event` | position; kind | You are out of it, standing there; a message (BoatSync.EVENTS). |
+| H -> C | `tree_falls` | cut, way, 1 or 2 wide, how far down, blocks [x, y, z, id, ...] from the cut | TreeFaller (S7-19, protocol 62): this tree tips over now. Only for looks: its blocks go, and its logs land, as ordinary `edit_delta`s. |
 | H -> C | `signs_now`, `sign_now`, `sign_refused` | [[cell, text], ...]; cell, text; why | What signs say. |
 | C -> H | `req_pet_care`, `req_fill_bowl`, `req_pet_cares` | id, what, item; x, y, z, item; (none) | PetCareSync (S6-5, protocol 51): feed, brush, stroke, ball, dress or undress (item: the slot); food into a bowl; tell me how every pet is. The host checks reach, the item, and who owns the pet for dressing. |
 | H -> C | `pet_care`, `care_event`, `ball_thrown` | id, shown; id, kind, player, item; id, from, to | How a pet is (food, company, coat in fifths, its wish, bond level, neck, head) when that changes; something to say and show; a ball to draw. |

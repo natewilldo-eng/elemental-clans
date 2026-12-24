@@ -484,19 +484,19 @@ func _start(p_seed: int) -> void:
 		plants.name = "PlantGrower"
 		plants.setup(building)
 		add_child(plants)
-		tree_faller = TreeFaller.new()  # S6-15: what hangs over a cut trunk fades away
+		tree_faller = TreeFaller.new()  # S6-15, S7-19: a cut tree falls over
 		tree_faller.name = "TreeFaller"
 		tree_faller.players = func() -> Array:
 			return _player_bodies().values().filter(func(b: Variant) -> bool: return is_instance_valid(b)).map(func(b: Node3D) -> Vector3: return b.global_position)
+		tree_faller.occupied = _in_the_way
 		tree_faller.setup(building, true)
 		add_child(tree_faller)
 	else:
-		tree_faller = TreeFaller.new()  # (a guest only asks it which logs an axe brings down)
+		tree_faller = TreeFaller.new()  # (a guest only sees the trees fall)
 		tree_faller.name = "TreeFaller"
 		tree_faller.building = building
 		tree_faller.set_process(false)
 		add_child(tree_faller)
-	building.trunk_over = tree_faller.trunk_over
 	if edit_sync.is_host:
 		# Flowing water: water runs into places dug or opened next to it (as ordinary world edits).
 		water_flow = WaterFlow.new()
@@ -647,6 +647,7 @@ func _start(p_seed: int) -> void:
 		saver.health = health.to_save
 		saver.places = places.to_save
 		saver.jeeps = jeeps.to_save
+		saver.settle = func() -> void: tree_faller.fall(0.0, true)
 		saver.boats = boats.to_save
 		saver.puzzles = puzzles.to_save
 		saver.trails = trails.to_save
@@ -728,6 +729,24 @@ func _known_of(peer: int, pid: String) -> Dictionary:
 		if j.rules.missing(j.parts).is_empty():
 			out.mended.append("jeep/%d" % i)
 			out.mends.append("jeep")
+	return out
+
+
+## HOST. Where no log of a falling tree may land (S7-19): players, pets, villagers and what drives or floats.
+func _in_the_way() -> Array:
+	var out: Array = npc_sync.positions()
+	for b: Variant in _player_bodies().values():
+		if is_instance_valid(b):
+			out.append((b as Node3D).global_position)
+	for p: PetSync.Pet in pet_sync.pets.values():
+		if p.body != null:
+			out.append(p.body.global_position)
+	var wide: Array = jeeps.jeeps.map(func(j: JeepSync) -> Vector3: return j.motion.pos)
+	wide.append_array(boats.boats.values().map(func(b: BoatSync.Boat) -> Vector3: return b.motion.pos))
+	for at: Vector3 in wide:
+		for x: float in [-1.2, 0.0, 1.2]:
+			for z: float in [-1.2, 0.0, 1.2]:
+				out.append(at + Vector3(x, 0, z))
 	return out
 
 
@@ -1041,7 +1060,6 @@ func _setup_local_player() -> void:
 		compass_bar.jeeps_at = jeeps.found_places
 		compass_bar.boats_at = boats.places_near
 		compass_bar.waystones = waystones
-		compass_bar.sleigh_at = func() -> Variant: return sleigh.pos if sleigh.here and sleigh.found else null
 		compass_bar.lantern_to = func() -> Variant: return lantern.goal if lantern.carrier != 0 and lantern.carrier == lantern.local_peer else null
 		add_child(compass_bar)
 	if hearts_bar == null:
@@ -1183,7 +1201,8 @@ func _setup_local_player() -> void:
 		if key == GameSettings.SHOW_FIRST_STEPS:
 			steps.set_shown(GameSettings.get_bool(key)))
 	memory.paint_won.connect(func(ids: Array[String]) -> void:
-		prompt.show_message(Strings.t("memory.paint", {"item": ", ".join(ids.map(JeepPaints.name_of))})))
+		if not (get_node("MemoryPanel") as MemoryPanel).is_open():  # (it says so itself)
+			prompt.show_message(MemoryPanel.paint_text(ids)))
 	memory.request_progress()  # (a guest's own list, from the host)
 	if memory.is_host:
 		memory.give_paints(BuildingController.LOCAL_PLAYER_ID)

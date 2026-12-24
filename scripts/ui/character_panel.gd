@@ -7,6 +7,9 @@ signal closed
 
 var look: Array[int] = PlayerLook.saved()
 var _figure := PersonFigure.new()
+## The looks before the last changes, for Undo: the button of a whole other character is easily pressed for its coat.
+var _before: Array = []
+var _undo: Button
 var _swatches: Dictionary = {}  # part -> Array[Button] (colours)
 var _names: Dictionary = {}  # part -> Label (what is chosen)
 ## The two columns, top to bottom.
@@ -32,6 +35,10 @@ func _ready() -> void:
 		row.add_child(parts)
 		for part: String in column:
 			_add_part(parts, part)
+	var whole := Label.new()
+	whole.text = Strings.t("ui.look.whole")
+	whole.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(whole)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 12)
@@ -41,19 +48,23 @@ func _ready() -> void:
 		one.name = "Ready" + id.capitalize()
 		one.text = _named("ui.look.ready.", id)
 		one.pressed.connect(func() -> void:
-			look = PlayerLook.ready_made(id)
-			_changed())
+			_change_to(PlayerLook.ready_made(id)))
 		buttons.add_child(one)
 	var surprise := Button.new()
 	surprise.name = "Surprise"
 	surprise.text = Strings.t("ui.look.surprise")
 	surprise.pressed.connect(func() -> void:
-		look = PlayerLook.for_id(str(randi()))
+		var other := PlayerLook.for_id(str(randi()))
 		if randi() % 3 == 0:
-			look = PlayerLook.turned_into(look, PlayerLook.CHOICES.figure.find("man"))
-			look[PlayerLook.PARTS.find("beard")] = randi() % PlayerLook.options("beard")
-		_changed())
+			other = PlayerLook.turned_into(other, PlayerLook.CHOICES.figure.find("man"))
+			other[PlayerLook.PARTS.find("beard")] = randi() % PlayerLook.options("beard")
+		_change_to(other))
 	buttons.add_child(surprise)
+	_undo = Button.new()
+	_undo.name = "Undo"
+	_undo.text = Strings.t("ui.look.undo")
+	_undo.pressed.connect(undo)
+	buttons.add_child(_undo)
 	var done := Button.new()
 	done.name = "Done"
 	done.text = Strings.t("ui.look.done")
@@ -95,10 +106,23 @@ func _add_part(parts: VBoxContainer, part: String) -> void:
 
 ## Picks number `k` for part number `i`.
 func choose(i: int, k: int) -> void:
-	if PlayerLook.PARTS[i] == "figure":
-		look = PlayerLook.turned_into(look, k)
-	look[i] = k
-	_changed()
+	var other := PlayerLook.turned_into(look, k) if PlayerLook.PARTS[i] == "figure" else look.duplicate()
+	other[i] = k
+	_change_to(other)
+
+
+## Back to the look before the last change.
+func undo() -> void:
+	if not _before.is_empty():
+		look = _before.pop_back()
+		_changed()
+
+
+func _change_to(other: Array[int]) -> void:
+	if other != look:
+		_before.append(look)
+		look = other
+		_changed()
 
 
 func _changed() -> void:
@@ -107,6 +131,7 @@ func _changed() -> void:
 
 
 func _show() -> void:
+	_undo.disabled = _before.is_empty()
 	_figure.build(PlayerLook.colors(look))
 	for i in PlayerLook.PARTS.size():
 		var part := PlayerLook.PARTS[i]

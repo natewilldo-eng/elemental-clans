@@ -42,12 +42,24 @@ uniform float wind = 1.0;
 uniform int leaf_rows[8]; // the leaf tiles' rows in the atlas
 #endif
 
+#ifdef RUSTLE
+// S7-19: a falling tree (TreeFallView, w = 1): each block looks as it did where it stood; xyz is where the shape's origin was.
+// (Not a shader of its own: the game would stop to compile it when the first tree falls.)
+uniform vec4 loose_at = vec4(0.0);
+#endif
+
 varying vec3 world_pos;
 varying vec3 world_normal;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+#ifdef RUSTLE
+	if (loose_at.w > 0.5) {
+		world_pos = VERTEX + loose_at.xyz;
+		world_normal = NORMAL;
+	}
+#endif
 #ifdef SWAY
 	vec3 p = world_pos;
 	float gust = 0.65 + 0.35 * sin(TIME * 0.45 + p.x * 0.06 + p.z * 0.09);

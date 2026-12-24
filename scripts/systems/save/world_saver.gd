@@ -71,6 +71,8 @@ var places: Callable
 
 ## Returns JeepFleet.to_save() (S5-24), saved as "jeeps".
 var jeeps: Callable
+## Called before anything is saved, so that nothing is halfway (a falling tree, S7-19).
+var settle: Callable
 ## Returns BoatSync.to_save() (S7-18), saved as "boats".
 var boats: Callable
 ## Returns PuzzleSync.to_save() (S5-11), saved as "puzzles".
@@ -276,6 +278,8 @@ func save_now() -> Dictionary:
 
 ## All there is to save, as it is now.
 func _envelope() -> Dictionary:
+	if settle.is_valid():
+		settle.call()
 	var extras := {}
 	if guest_inventories.is_valid():
 		extras["guest_inventories"] = guest_inventories.call()

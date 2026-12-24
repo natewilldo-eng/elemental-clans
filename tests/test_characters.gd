@@ -179,3 +179,24 @@ func test_the_people_of_the_world_look_like_their_names() -> void:
 	for k in 20:
 		assert_eq(VillagePeople.with_figure({}, "Rowan", 1, c, k).figure, "boy", "Rowan is a man")
 	assert_eq(VillagePeople.with_figure({}, "Rowan", 1, c, 4), VillagePeople.with_figure({}, "Rowan", 1, c, 4), "the same on every PC")
+
+
+func test_becoming_somebody_else_can_be_undone() -> void:
+	var was := GameSettings.path
+	GameSettings.path = "user://test_undo_look.cfg"
+	var mine: Array[int] = [5, 7, 4, 3, 2, 3, 1, 6, 2, 0]
+	PlayerLook.save(mine)
+	var panel := CharacterPanel.new()
+	host.add_child(panel)
+	assert_true(panel._undo.disabled, "nothing to undo yet")
+	(panel.find_child("ReadyFluffy", true, false) as Button).pressed.emit()
+	assert_eq(PlayerLook.saved(), PlayerLook.ready_made("fluffy"))
+	panel.choose(0, 3)
+	panel.undo()
+	panel.undo()
+	assert_eq([PlayerLook.saved(), panel._undo.disabled], [mine, true], "all of it is back")
+	for id: String in PlayerLook.READY:
+		assert_true(Strings.t("ui.look.ready." + id) != Strings.t("ui.look.outfit." + ("fluffy" if id == "fluffy" else "hoodie")), "not named like clothes")
+	panel.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameSettings.path))
+	GameSettings.path = was

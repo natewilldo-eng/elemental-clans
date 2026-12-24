@@ -30,6 +30,8 @@ var _kept: Dictionary = {}
 ## They looked at the words again in a step that does without.
 var _helped := false
 var _far: Label
+## "You won a paint": here, because a message behind this window is gone by the time it closes.
+var _prize: Label
 ## Words picked so far, in order.
 var picked: Array[String] = []
 var _waiting := false
@@ -86,6 +88,14 @@ func _ready() -> void:
 	_hint.custom_minimum_size = Vector2(600, 0)
 	_hint.add_theme_color_override("font_color", HavenLook.FAINT)
 	column.add_child(_hint)
+	_prize = Label.new()
+	_prize.name = "Prize"
+	_prize.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_prize.custom_minimum_size = Vector2(600, 0)
+	_prize.add_theme_font_size_override("font_size", 19)
+	_prize.add_theme_color_override("font_color", HavenLook.TITLE)
+	_prize.visible = false
+	column.add_child(_prize)
 	_words = HFlowContainer.new()
 	_words.add_theme_constant_override("h_separation", 8)
 	_words.add_theme_constant_override("v_separation", 8)
@@ -99,6 +109,7 @@ func _ready() -> void:
 	_button(buttons, "ui.memory.close", func() -> void: set_open(false))
 	_sync.stone_opened.connect(open_stone)
 	_sync.answer_finished.connect(_on_answer)
+	_sync.paint_won.connect(show_paint)
 
 
 ## True while the panel is open.
@@ -125,6 +136,7 @@ func open_stone(key: String) -> void:
 	_parts = _challenge.parts_at(_step)
 	_answers = MemoryChallenge.answers_in(_parts)
 	_helped = false
+	_prize.visible = false
 	_title.text = _challenge.title()
 	_show_far(_step)
 	if _step < MemoryDrill.READ_FIRST:
@@ -268,6 +280,23 @@ func _on_answer(key: String, error: String, correct: bool, charm: String = "") -
 	_again_button.visible = false
 	_clear_words()
 	_text.text = _challenge.full_text()
+
+
+## This player won the paints `ids` for the jeep: says so here if the window is open. (If not, World does.)
+func show_paint(ids: Array[String]) -> void:
+	if not is_open():
+		return
+	_prize.text = paint_text(ids)
+	_prize.visible = true
+	var chime := AudioStreamPlayer.new()
+	chime.stream = BlockSfx.chime()
+	chime.finished.connect(chime.queue_free)
+	add_child(chime)
+	chime.play()
+
+
+static func paint_text(ids: Array[String]) -> String:
+	return Strings.t("memory.paint", {"item": ", ".join(ids.map(JeepPaints.name_of))})
 
 
 ## Keeps the words that were right and opens the gaps `wrong` again.

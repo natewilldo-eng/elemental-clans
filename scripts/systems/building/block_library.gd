@@ -90,7 +90,12 @@ const HEARTH := 203
 const TAPE_PLAYER := 204        # 204-207
 ## S7-13: a waystone (WaystoneSync): a standing stone to name and tie a compass to.
 const WAYSTONE := 208
-const LAST_ID := WAYSTONE
+## S7-19: logs of a felled tree, lying along x or along z (TreeFaller). Each gives the log it is of.
+const LYING_LOG := 209          # 209-210
+const LYING_BIRCH := 211        # 211-212
+const LYING_PINE := 213         # 213-214
+const LYING_ELDER := 215        # 215-216
+const LAST_ID := 216
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE}
@@ -104,7 +109,7 @@ const RUNS := {PLANK_STAIRS: 4, STONE_STAIRS: 4, LADDER: 4, FENCE: 2, GATE: 2, G
 	DOOR_TOP: 4, DOOR_OPEN: 4, DOOR_OPEN_TOP: 4, DOOR_MIRRORED: 4, DOOR_MIRRORED_TOP: 4,
 	DOOR_MIRRORED_OPEN: 4, DOOR_MIRRORED_OPEN_TOP: 4, TerrainGenerator.DRIFTWOOD: 2, TerrainGenerator.VINES: 4, TerrainGenerator.FALLEN_LOG: 2,
 	TerrainGenerator.FLOWERING_VINES: 4, SEA_STAIRS: 4, CITY_STAIRS: 4, MOSSY_CITY_STAIRS: 4, CHEST: 4,
-	CHAIR: 4, ARMCHAIR: 4, BOOKSHELF: 4, SIGN: 4, WALL_SIGN: 4, TAPE_PLAYER: 4, GATE_SWUNG: 8,
+	CHAIR: 4, ARMCHAIR: 4, BOOKSHELF: 4, SIGN: 4, WALL_SIGN: 4, TAPE_PLAYER: 4, GATE_SWUNG: 8, LYING_LOG: 2, LYING_BIRCH: 2, LYING_PINE: 2, LYING_ELDER: 2,
 	FestiveShapes.TREE: 8, FestiveShapes.WREATH: 4, FestiveShapes.GARLAND: 4, FestiveShapes.STRING_LIGHTS: 4, FestiveShapes.STOCKING: 4}
 ## How thick a door is.
 const DOOR_THICKNESS := 0.125
@@ -216,6 +221,8 @@ const COLORS := {
 	HEARTH: Color(0.52, 0.47, 0.43),
 	204: Color(0.66, 0.24, 0.22), 205: Color(0.66, 0.24, 0.22), 206: Color(0.66, 0.24, 0.22), 207: Color(0.66, 0.24, 0.22),
 	WAYSTONE: Color(0.44, 0.47, 0.52),
+	209: Color(0.42, 0.31, 0.19), 210: Color(0.42, 0.31, 0.19), 211: Color(0.86, 0.84, 0.78), 212: Color(0.86, 0.84, 0.78),
+	213: Color(0.42, 0.27, 0.18), 214: Color(0.42, 0.27, 0.18), 215: Color(0.33, 0.31, 0.25), 216: Color(0.33, 0.31, 0.25),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -312,6 +319,8 @@ static func item_block(id: int) -> int:
 		return GATE
 	if start == WALL_SIGN:
 		return SIGN
+	if is_lying(start):
+		return LYING.find_key(start)
 	return start
 
 
@@ -676,6 +685,14 @@ static func water_model(mat: Material) -> VoxelBlockyModelCube:
 ## True for the leaves of any tree.
 static func is_leaves(id: int) -> bool:
 	return id in [TerrainGenerator.LEAVES, TerrainGenerator.BIRCH_LEAVES, TerrainGenerator.PINE_NEEDLES, TerrainGenerator.ELDER_LEAVES, TerrainGenerator.SILVER_LEAVES]
+
+
+## S7-19: a trunk's block -> the first id of the same log lying down.
+const LYING := {TerrainGenerator.LOG: LYING_LOG, TerrainGenerator.BIRCH_LOG: LYING_BIRCH, TerrainGenerator.PINE_LOG: LYING_PINE, TerrainGenerator.ELDER_LOG: LYING_ELDER}
+
+
+static func is_lying(id: int) -> bool:
+	return id >= LYING_LOG and id < LYING_ELDER + 2
 
 
 ## True for blocks you walk (or swim) straight through: air, plants, torches and water.
@@ -1047,6 +1064,16 @@ static func tiles_for(id: int) -> Array[int]:
 		return tiles_for(int(STAIRS[run_start(id)]))
 	if is_vine(id):
 		return all.call(BlockTextures.Tile.VINES if run_start(id) == TerrainGenerator.VINES else BlockTextures.Tile.FLOWERING_VINES)
+	if is_lying(id):  # the bark runs along it, with the rings at its ends
+		var up := tiles_for(item_block(id))
+		var bark := up[VoxelBlockyModel.SIDE_POSITIVE_X]
+		var down: Array[int] = all.call(LYING_BARK[bark])
+		var along := way_of(id) == 0
+		for side: int in [VoxelBlockyModel.SIDE_POSITIVE_Y, VoxelBlockyModel.SIDE_NEGATIVE_Y]:
+			down[side] = int(LYING_BARK[bark]) if along else bark
+		for side: int in ([VoxelBlockyModel.SIDE_NEGATIVE_X, VoxelBlockyModel.SIDE_POSITIVE_X] if along else [VoxelBlockyModel.SIDE_NEGATIVE_Z, VoxelBlockyModel.SIDE_POSITIVE_Z]):
+			down[side] = up[VoxelBlockyModel.SIDE_POSITIVE_Y]
+		return down
 	if run_start(id) == TerrainGenerator.FALLEN_LOG:  # as driftwood, with mossy bark
 		var lying: Array[int] = all.call(BlockTextures.Tile.FALLEN_LOG)
 		var x_way := way_of(id) == 0
@@ -1129,6 +1156,11 @@ static func tiles_for(id: int) -> Array[int]:
 			t[VoxelBlockyModel.SIDE_NEGATIVE_Y] = BlockTextures.Tile.PLANKS
 			return t
 	return all.call(BlockTextures.Tile.STONE)
+
+
+## The bark of a standing log -> the same on its side.
+const LYING_BARK := {BlockTextures.Tile.LOG_SIDE: BlockTextures.Tile.LOG_LYING, BlockTextures.Tile.BIRCH_SIDE: BlockTextures.Tile.BIRCH_LYING,
+	BlockTextures.Tile.PINE_SIDE: BlockTextures.Tile.PINE_LYING, BlockTextures.Tile.ELDER_SIDE: BlockTextures.Tile.ELDER_LYING}
 
 
 ## `sides` with `top` on the top and bottom faces (a log: bark around, rings at the ends).

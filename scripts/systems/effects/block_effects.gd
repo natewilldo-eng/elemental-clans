@@ -104,6 +104,8 @@ static func sound(parent: Node, at: Vector3, stream: AudioStream, volume_db: flo
 func _on_block_changed(pos: Vector3i, old_id: int, new_id: int) -> void:
 	# A cut tree fading away (S6-15) is hundreds of blocks: with a thud for each it sounds like a building site.
 	var fading := _by_world and new_id == TerrainGenerator.AIR and (BlockLibrary.is_leaves(old_id) or TreeFaller.is_trunk(old_id))
+	if _by_world and BlockLibrary.is_lying(new_id):
+		return  # (a felled tree comes down with one thud: TreeFallView)
 	play(pos, old_id, new_id, fading)
 
 

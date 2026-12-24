@@ -84,7 +84,7 @@ func refresh() -> void:
 	_bar.value = mine.size()
 	for n in JeepPaints.verse_steps():
 		if n > _sync.my_solved():
-			_list.add_child(_label(Strings.t("ui.verses.paint", {"count": n, "done": _sync.my_solved()}), 14, HavenLook.FAINT))
+			_list.add_child(_label(Strings.t("ui.verses.paint", {"count": n, "done": _sync.my_solved(), "won": JeepPaints.won_by_verses(_sync.my_solved())}), 14, HavenLook.FAINT))
 			break
 	var set_now := _sync.my_learning()
 	if not set_now.is_empty():

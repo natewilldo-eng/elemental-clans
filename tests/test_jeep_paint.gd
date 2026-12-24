@@ -242,3 +242,21 @@ func test_ten_stones_solved_are_a_paint() -> void:
 		h._practised(7, ANN, true, {})
 	assert_eq(h.accessories.paints(ANN).size(), 1)
 	h.free()
+
+
+func test_the_verse_window_says_that_a_paint_was_won() -> void:
+	var s := MemorySync.new()
+	var panel := MemoryPanel.new()
+	panel.setup(s)
+	host.add_child(panel)
+	var mode := Input.mouse_mode
+	s.memory_paint(["teal"])
+	assert_false(panel._prize.visible, "shut: the world says it instead")
+	panel.set_open(true)
+	s.memory_paint(["teal"])
+	assert_true(panel._prize.visible)
+	assert_true(panel._prize.text.contains(JeepPaints.name_of("teal")), panel._prize.text)
+	panel.set_open(false)
+	Input.mouse_mode = mode
+	panel.free()
+	s.free()

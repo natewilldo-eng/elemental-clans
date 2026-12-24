@@ -54,8 +54,12 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# The tape player (S7-6)
 	TAPE_FRONT, TAPE_CASE,
 	# The waystone (S7-13)
-	WAYSTONE }
-const TILE_COUNT := 92
+	WAYSTONE,
+	# Logs lying down (S7-19)
+	LOG_LYING, BIRCH_LYING, PINE_LYING, ELDER_LYING }
+const TILE_COUNT := 96
+## Bark on its side -> the bark it is.
+const LYING_OF := {Tile.LOG_LYING: Tile.LOG_SIDE, Tile.BIRCH_LYING: Tile.BIRCH_SIDE, Tile.PINE_LYING: Tile.PINE_SIDE, Tile.ELDER_LYING: Tile.ELDER_SIDE}
 
 ## S5-1: tiles whose green parts take the colour of the biome they grow in (BiomeTint).
 const TINTED: Array[int] = [Tile.GRASS_TOP, Tile.GRASS_SIDE, Tile.LEAVES, Tile.BIRCH_LEAVES, Tile.PINE_NEEDLES,
@@ -108,6 +112,10 @@ static func make_image() -> Image:
 
 ## One TILE x TILE tile of kind `kind` (a Tile value), variant `variant`.
 static func make_tile(kind: int, variant: int) -> Image:
+	if LYING_OF.has(kind):
+		var lying := make_tile(LYING_OF[kind], variant)
+		lying.rotate_90(CLOCKWISE)
+		return lying
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1000 + kind * 37 + variant * 7919
 	var img := Image.create(TILE, TILE, false, Image.FORMAT_RGBA8)

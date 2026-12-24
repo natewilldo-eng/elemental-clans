@@ -27,8 +27,6 @@ var jeeps_at: Callable
 var boats_at: Callable
 ## Optional: the waystones this player's compass is tied to (S7-13).
 var waystones: WaystoneSync
-## Optional: Callable() -> Vector3 or null: the Christmas sleigh, once somebody has found it (S7-0).
-var sleigh_at: Callable
 ## Optional: Callable() -> Vector3 or null: where the village light this player carries is to go (S7-10).
 var lantern_to: Callable
 ## Callable() -> Camera3D (or null).
@@ -133,13 +131,6 @@ func marks(from: Vector3, forward: Vector3) -> Array:
 			var called := waystones.title_of(cell)
 			out.append({"kind": "waystone", "at": at, "color": Color(0.68, 0.92, 1.0), "near": near,
 				"text": Strings.t("compass.waystone_far", {"name": called, "distance": roundi(Vector2(cell.x + 0.5 - from.x, cell.z + 0.5 - from.z).length())}) if near else called})
-	var sleigh: Variant = sleigh_at.call() if sleigh_at.is_valid() else null
-	if sleigh is Vector3:
-		var at := CompassMath.offset_of(from, forward, sleigh)
-		if at != INF:
-			var near := absf(at) <= NAME_NEAR
-			out.append({"kind": "landmark", "at": at, "color": Color(1.0, 0.75, 0.7), "near": near,
-				"text": Strings.t("compass.sleigh_far", {"distance": roundi(Vector2(sleigh.x - from.x, sleigh.z - from.z).length())}) if near else Strings.t("compass.sleigh")})
 	var next: Variant = lantern_to.call() if lantern_to.is_valid() else null
 	if next is Vector3:
 		var at := CompassMath.offset_of(from, forward, next)
