@@ -51,6 +51,13 @@ func setup(p_building: BuildingController, host_mode: int, saved: Variant = null
 
 ## Brings the puzzle of structure `p`, if it has one, to life (on every peer, as someone comes near).
 func add_placement(p: StructurePlacer.Placement) -> void:
+	for step in steps_for(p):
+		step.call()
+
+
+## S7-7: what add_placement does, in steps to be taken one after another.
+func steps_for(p: StructurePlacer.Placement) -> Array[Callable]:
+	var out: Array[Callable] = []
 	for b in p.structure.markers_of("beam"):
 		var key := "%s/%s" % [p.id, b.id]
 		if puzzles.has(key):
@@ -70,8 +77,9 @@ func add_placement(p: StructurePlacer.Placement) -> void:
 		for x in range(p.origin.x, p.origin.x + p.structure.size.x):
 			for z in range(p.origin.z, p.origin.z + p.structure.size.z):
 				_cells[Vector3i(x, p.to_world(b.pos).y, z)] = key
-		_make_view(key)
-		_look(key)
+		out.append(_make_view.bind(key))
+		out.append(_look.bind(key))
+	return out
 
 
 ## How the mirrors of `key` stand now, and whether it is solved.

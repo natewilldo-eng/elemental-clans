@@ -80,11 +80,24 @@ func setup(world_seed: int, p_day_night: DayNight, p_dialogue: DialogueService, 
 
 ## S5-12: the people of a village (VillagePeople) move into it, as someone comes near (on every peer).
 func add_village(p: StructurePlacer.Placement, people: Array[Dictionary]) -> void:
+	for step in village_steps(p, people):
+		step.call()
+
+
+## S7-7: what add_village does, one person a step.
+func village_steps(p: StructurePlacer.Placement, people: Array[Dictionary]) -> Array[Callable]:
+	var out: Array[Callable] = []
 	for m: Dictionary in p.structure.markers_of("npc_spot"):
 		var i: int = m.get("villager", -1)
-		if i >= 0 and i < people.size() and not residents.has("%s:%s" % [p.id, str(m.id)]):
-			_add(p, m, people[i])
-	_place_all(0.0)
+		if i >= 0 and i < people.size():
+			out.append(_move_in.bind(p, m, people[i]))
+	return out
+
+
+func _move_in(p: StructurePlacer.Placement, m: Dictionary, npc: Dictionary) -> void:
+	if not residents.has("%s:%s" % [p.id, str(m.id)]):
+		_add(p, m, npc)
+		_place_all(0.0)
 
 
 ## S5-32: `npc` lives at `key` and walks `route` from now on (Homecoming); one already there changes to this.

@@ -161,6 +161,37 @@ func test_a_village_wakes_on_host_and_guest_and_its_people_talk() -> void:
 	body.free()
 
 
+func test_a_village_comes_to_life_a_little_at_a_time() -> void:
+	var v: Dictionary = _nearest(12345).meadow
+	var npcs := NpcSync.new()
+	var things := StructureSync.new()
+	var body := Node3D.new()
+	var far := FarPlaces.new()
+	for n: Node in [npcs, things, body, far]:
+		host.add_child(n)
+	far.set_process(false)
+	body.global_position = Vector3(v.center.x + 60, v.floor, v.center.y)
+	far.world_seed = 12345
+	far.structures = things
+	far.npcs = npcs
+	far.bodies = func() -> Dictionary: return {1: body}
+	var most := 0
+	for i in 400:
+		var before := npcs.residents.size()
+		far._process(1.0)
+		if far._steps.is_empty() and far.awake.has(v.id):
+			break
+		if far._steps.size() > 0:
+			far.take_steps(1)
+			most = maxi(most, npcs.residents.size() - before)
+	assert_true(far.awake.has(v.id))
+	assert_true(most <= 2, "%d moved in at once" % most)
+	var people := VillagePeople.people(12345, v)
+	assert_eq(npcs.residents.keys().filter(func(k: String) -> bool: return k.begins_with(v.structures[0].id + ":")).size(), people.size(), "all of them came")
+	for n: Node in [far, npcs, things, body]:
+		n.free()
+
+
 func test_the_compass_calls_a_village_by_its_name() -> void:
 	var v: Dictionary = _nearest(12345).meadow
 	var l := Landmarks.far(12345, v.id)

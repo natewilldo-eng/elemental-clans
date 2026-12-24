@@ -36,6 +36,7 @@ var amount := 0.0
 var _tops := PackedFloat32Array()
 var _texture: ImageTexture
 var _corner := Vector2i(1 << 28, 0)
+var _by_distance: Array[Vector2i] = []  # every column of the map, from its corner: the furthest from the camera first
 var _waiting: Array[Vector2i] = []
 var _again := 0
 var _not_there: Array[Vector2i] = []  # columns whose land is not loaded yet: asked again soon
@@ -51,6 +52,11 @@ func setup(p_materials: Array[ShaderMaterial]) -> void:
 	_tops.fill(UNKNOWN)
 	for id in BlockLibrary.LAST_ID + 1:
 		_kinds.append(kind_of(id))
+	for z in SIDE:
+		for x in SIDE:
+			_by_distance.append(Vector2i(x, z))
+	var mid := Vector2i.ONE * (SIDE / 2)
+	_by_distance.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return mid.distance_squared_to(a) > mid.distance_squared_to(b))
 	_texture = ImageTexture.create_from_image(_image())
 	for m in materials:
 		m.set_shader_parameter("snow_map", _texture)
@@ -99,7 +105,7 @@ func _process(delta: float) -> void:
 func look(at: Vector3) -> void:
 	var corner := Vector2i(floori(at.x), floori(at.z)) - Vector2i.ONE * (SIDE / 2)
 	if corner != _corner:
-		_move_to(corner, at)
+		_move_to(corner)
 	var y := floori(at.y)
 	var start := Time.get_ticks_usec()
 	while not _waiting.is_empty() and Time.get_ticks_usec() - start < BUDGET_USEC:
@@ -117,7 +123,7 @@ func look(at: Vector3) -> void:
 		_texture.update(_image())
 
 
-func _move_to(corner: Vector2i, at: Vector3) -> void:
+func _move_to(corner: Vector2i) -> void:
 	var step := corner - _corner
 	_corner = corner
 	for m in materials:
@@ -125,11 +131,8 @@ func _move_to(corner: Vector2i, at: Vector3) -> void:
 	if absi(step.x) >= SIDE / 2 or absi(step.y) >= SIDE / 2:  # somewhere else altogether
 		_waiting.clear()
 		_not_there.clear()
-		for z in SIDE:
-			for x in SIDE:
-				_waiting.append(corner + Vector2i(x, z))
-		var mid := Vector2i(floori(at.x), floori(at.z))
-		_waiting.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return mid.distance_squared_to(a) > mid.distance_squared_to(b))
+		for c in _by_distance:
+			_waiting.append(corner + c)
 		_tops.fill(UNKNOWN)
 	else:  # a step: only the edges that came into reach
 		for i in absi(step.x):

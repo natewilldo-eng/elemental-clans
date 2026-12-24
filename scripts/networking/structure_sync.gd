@@ -142,53 +142,68 @@ func setup(world_seed: int, p_building: BuildingController, host_mode: int = -1)
 ## near spawn; FarPlaces adds those of the wider world (S5-2) when a player comes near, on every peer.
 ## A chest this player has already emptied (from a save, or the host) is shown open.
 func add_placement(p: StructurePlacer.Placement) -> void:
+	for step in steps_for(p):
+		step.call()
+
+
+## S7-7: what add_placement does, in small steps to be taken one after another (none if `p` is here already). Lamps and
+## repairs come first: a chest they lock must never be seen without them.
+func steps_for(p: StructurePlacer.Placement) -> Array[Callable]:
+	var out: Array[Callable] = []
 	if _placed.has(p.id):
-		return
+		return out
 	_placed[p.id] = true
-	for m in p.structure.markers:
-		if m.type == "rebuild":
-			_add_rebuild(p, m)
-			continue
-		if m.type == "repair":
-			var building_key := "%s/%s" % [p.id, str(m.get("id", ""))]
-			var part_only := m.get("box") is Array and (m.box as Array).size() == 6  # (only this part of it: corner, size)
-			repairs[building_key] = {"key": building_key, "marker": m, "kind": p.structure.id,
-				"origin": p.to_world(Vector3i(int(m.box[0]), int(m.box[1]), int(m.box[2]))) if part_only else p.origin,
-				"size": Vector3i(int(m.box[3]), int(m.box[4]), int(m.box[5])) if part_only else p.structure.size,
-				"along_x": p.structure.size.x >= p.structure.size.z, "cell": p.to_world(m.pos), "missing": RepairCheck.PARTS.duplicate(), "done": false, "changes": 0, "ground": {}}
-			if m.get("what") == "square":
-				repairs[building_key].missing = RepairCheck.SQUARE_PARTS.duplicate()
-				if in_background and building != null:
-					_look_in_background(building_key)
-					continue
-			_check_repair(building_key, false)
-			continue
-		if m.type == "lamp":
-			var lamp := "%s/%s" % [p.id, str(m.get("id", ""))]
-			var at := p.to_world(m.pos)
-			lamps[lamp] = {"key": lamp, "marker": m, "cell": at, "lit": false,
-				"kind": p.structure.id, "along_x": p.structure.size.x >= p.structure.size.z}
-			if m.get("small", false):
-				lamps[lamp]["small"] = true  # (an old lamp stand in the catacombs: no beams)
-			spots[lamp] = {"key": lamp, "type": "lamp", "marker": m, "cell": at, "center": Vector3(at) + Vector3(0.5, 0.3, 0.5)}
-			_check_lamp(lamp, false)
-			continue
-		if not m.type in ["chest", "note", "inscription"]:
-			continue
-		var key := "%s/%s" % [p.id, str(m.get("id", ""))]
-		var cell := p.to_world(m.pos)
-		if m.has("lock"):
-			m = m.duplicate()
-			m["lock"] = "%s/%s" % [p.id, str(m.lock)]  # (this place's own puzzle)
-		if m.type == "inscription":
-			var wall := _wall_dir(m)
-			spots[key] = {"key": key, "type": m.type, "marker": m, "center": Vector3(cell) + Vector3(0.5, 0.7, 0.5) + Vector3(wall) * 0.48}
-			add_child(_make_inscription(key, cell, wall))
-			continue
-		spots[key] = {"key": key, "type": m.type, "marker": m, "center": Vector3(cell) + Vector3(0.5, 0.25, 0.5)}
-		add_child(_make_chest(key, cell) if m.type == "chest" else _make_note(cell))
-		if opened.has(key):
-			_show_open(key)
+	var rest: Array[Callable] = []
+	for m: Dictionary in p.structure.markers:
+		(out if m.type in ["lamp", "repair", "rebuild"] else rest).append(_add_marker.bind(p, m))
+	out.append_array(rest)
+	return out
+
+
+func _add_marker(p: StructurePlacer.Placement, m: Dictionary) -> void:
+	if m.type == "rebuild":
+		_add_rebuild(p, m)
+		return
+	if m.type == "repair":
+		var building_key := "%s/%s" % [p.id, str(m.get("id", ""))]
+		var part_only := m.get("box") is Array and (m.box as Array).size() == 6  # (only this part of it: corner, size)
+		repairs[building_key] = {"key": building_key, "marker": m, "kind": p.structure.id,
+			"origin": p.to_world(Vector3i(int(m.box[0]), int(m.box[1]), int(m.box[2]))) if part_only else p.origin,
+			"size": Vector3i(int(m.box[3]), int(m.box[4]), int(m.box[5])) if part_only else p.structure.size,
+			"along_x": p.structure.size.x >= p.structure.size.z, "cell": p.to_world(m.pos), "missing": RepairCheck.PARTS.duplicate(), "done": false, "changes": 0, "ground": {}}
+		if m.get("what") == "square":
+			repairs[building_key].missing = RepairCheck.SQUARE_PARTS.duplicate()
+			if in_background and building != null:
+				_look_in_background(building_key)
+				return
+		_check_repair(building_key, false)
+		return
+	if m.type == "lamp":
+		var lamp := "%s/%s" % [p.id, str(m.get("id", ""))]
+		var at := p.to_world(m.pos)
+		lamps[lamp] = {"key": lamp, "marker": m, "cell": at, "lit": false,
+			"kind": p.structure.id, "along_x": p.structure.size.x >= p.structure.size.z}
+		if m.get("small", false):
+			lamps[lamp]["small"] = true  # (an old lamp stand in the catacombs: no beams)
+		spots[lamp] = {"key": lamp, "type": "lamp", "marker": m, "cell": at, "center": Vector3(at) + Vector3(0.5, 0.3, 0.5)}
+		_check_lamp(lamp, false)
+		return
+	if not m.type in ["chest", "note", "inscription"]:
+		return
+	var key := "%s/%s" % [p.id, str(m.get("id", ""))]
+	var cell := p.to_world(m.pos)
+	if m.has("lock"):
+		m = m.duplicate()
+		m["lock"] = "%s/%s" % [p.id, str(m.lock)]  # (this place's own puzzle)
+	if m.type == "inscription":
+		var wall := _wall_dir(m)
+		spots[key] = {"key": key, "type": m.type, "marker": m, "center": Vector3(cell) + Vector3(0.5, 0.7, 0.5) + Vector3(wall) * 0.48}
+		add_child(_make_inscription(key, cell, wall))
+		return
+	spots[key] = {"key": key, "type": m.type, "marker": m, "center": Vector3(cell) + Vector3(0.5, 0.25, 0.5)}
+	add_child(_make_chest(key, cell) if m.type == "chest" else _make_note(cell))
+	if opened.has(key):
+		_show_open(key)
 
 
 ## The note, chest or carving the camera is pointing at within REACH (a faint carving: FAINT_REACH),

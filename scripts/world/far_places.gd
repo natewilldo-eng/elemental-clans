@@ -10,6 +10,8 @@ const REACH := 170.0
 const CHECK_SECONDS := 1.0
 ## How much further than REACH is looked at in advance.
 const AHEAD := 60.0
+## S7-7: a place is brought to life in small steps: no more of them in a frame than fit in this (microseconds; always one).
+const STEP_USEC := 2000
 
 var world_seed := 0
 var structures: StructureSync
@@ -28,11 +30,16 @@ var awake: Dictionary = {}
 ## The middles of the villages awake -> how far the mist keeps from each.
 var keep_out: Dictionary = {}
 
+var _steps: Array[Callable] = []
+var _gradually := false
 var _since := CHECK_SECONDS
 var _task := -1
 
 
 func _process(delta: float) -> void:
+	if not _steps.is_empty():
+		take_steps(STEP_USEC)
+		return
 	_since += delta
 	if _since < CHECK_SECONDS or (_task >= 0 and not WorkerThreadPool.is_task_completed(_task)):
 		return
@@ -41,11 +48,32 @@ func _process(delta: float) -> void:
 	var at: Array[Vector3] = []
 	for body: Node3D in (bodies.call() as Dictionary).values():
 		at.append(body.global_position)
-		if wake_near(body.global_position, 1) > 0:
+		_gradually = true
+		var woke := wake_near(body.global_position, 1)
+		_gradually = false
+		if woke > 0:
 			_since = CHECK_SECONDS  # (one place a frame: there may be more)
 			return
 	# What is a little further on is worked out on a worker thread and remembered, so that it is quick when they get there (S6-7).
 	_task = WorkerThreadPool.add_task(_look_ahead.bind(world_seed, at), false, "far places")
+
+
+## Takes the steps that wait, first come first served, for about `usec` microseconds: at least one.
+func take_steps(usec: int) -> void:
+	var start := Time.get_ticks_usec()
+	while not _steps.is_empty():
+		(_steps.pop_front() as Callable).call()
+		if Time.get_ticks_usec() - start >= usec:
+			return
+
+
+## Does `steps` now, or a few a frame while places are woken by _process.
+func _do(steps: Array[Callable]) -> void:
+	if _gradually:
+		_steps.append_array(steps)
+	else:
+		for step in steps:
+			step.call()
 
 
 ## WORKER THREAD. Asks the seed for all that wake_near() will ask of it, further out.
@@ -59,6 +87,10 @@ static func _look_ahead(p_seed: int, at: Array[Vector3]) -> void:
 			Ruins.heart_placement(p_seed, h)
 		for g: Dictionary in Grottoes.near(p_seed, c, REACH + AHEAD):
 			Grottoes.things_of(g)
+		for u: Dictionary in Catacombs.near(p_seed, c, REACH + AHEAD):  # (the land round its lamps: _check_lamp asks for it)
+			for m: Dictionary in u.markers:
+				if m.type == "lamp":
+					TerrainGenerator.column_at(p_seed, (m.pos as Vector3i).x, (m.pos as Vector3i).z)
 		for cave: Dictionary in Coast.caves_near(p_seed, c, REACH + AHEAD):
 			Coast.chest_of(cave)
 
@@ -84,44 +116,45 @@ func wake_near(pos: Vector3, most: int = 0) -> int:
 			continue
 		awake[p.id] = true
 		for s: StructurePlacer.Placement in p.structures:
-			structures.add_placement(s)
+			_do(structures.steps_for(s))
 		if p.kind == Regions.VILLAGE and not (p.structures as Array).is_empty():
 			if npcs != null:
 				var people := VillagePeople.people(world_seed, p)
-				npcs.add_village(p.structures[0], people)
+				_do(npcs.village_steps(p.structures[0], people))
 				if villages != null:
-					villages.wake(p, people)
+					_do([villages.wake.bind(p, people)])
 			keep_out[Vector3i(p.center.x, p.floor, p.center.y)] = Villages.PEACE
 			if lights != null:
 				lights.beacons.merge(keep_out)
 		if p.has("falls"):
-			add_child(WaterfallEffects.make(p.falls))
+			_do([func() -> void: add_child(WaterfallEffects.make(p.falls))])
 		if p.has("glade"):
-			var fx := GladeEffects.make(p.glade)
-			fx.hour = hour
-			add_child(fx)
+			_do([func() -> void:
+				var fx := GladeEffects.make(p.glade)
+				fx.hour = hour
+				add_child(fx)])
 		if enough.call():
 			return awake.size() - before
 	for h: Dictionary in Ruins.hearts_near(world_seed, Vector2(pos.x, pos.z), REACH):
 		if not awake.has(h.id):
 			awake[h.id] = true
 			var heart := Ruins.heart_placement(world_seed, h)
-			structures.add_placement(heart)
+			_do(structures.steps_for(heart))
 			if puzzles != null:
-				puzzles.add_placement(heart)
+				_do(puzzles.steps_for(heart))
 			if enough.call():
 				return awake.size() - before
 	for u: Dictionary in Catacombs.near(world_seed, Vector2(pos.x, pos.z), REACH, false):
 		if not awake.has(u.id):
 			awake[u.id] = true
-			structures.add_placement(Catacombs.things_of(u))
+			_do(structures.steps_for(Catacombs.things_of(u)))
 			if enough.call():
 				return awake.size() - before
 	for g: Dictionary in Grottoes.near(world_seed, Vector2(pos.x, pos.z), REACH):
 		if not awake.has(g.id):
 			awake[g.id] = true
-			structures.add_placement(Grottoes.things_of(g))
-			add_child(GrottoEffects.make(world_seed, g))
+			_do(structures.steps_for(Grottoes.things_of(g)))
+			_do([func() -> void: add_child(GrottoEffects.make(world_seed, g))])
 			if enough.call():
 				return awake.size() - before
 	for cave: Dictionary in Coast.caves_near(world_seed, Vector2(pos.x, pos.z), REACH):
@@ -130,5 +163,5 @@ func wake_near(pos: Vector3, most: int = 0) -> int:
 		awake[cave.id] = true
 		var chest := Coast.chest_of(cave)
 		if chest != null:
-			structures.add_placement(chest)
+			_do(structures.steps_for(chest))
 	return awake.size() - before

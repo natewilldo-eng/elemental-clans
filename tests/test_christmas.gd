@@ -277,6 +277,36 @@ class FakeLand:
 		return loaded
 
 
+func test_a_village_is_dressed_a_little_at_a_time() -> void:
+	var w := _world(EVE)
+	var p: Dictionary = Villages.near(SEED, Vector2.ZERO, 2600.0)[0]
+	var o := Vector3i(p.center.x, p.floor, p.center.y)
+	var v := VillageSync.new()
+	v.awake["here"] = {"origin": o}
+	w.s.villages = v
+	w.s.tick(true)
+	assert_eq(w.s.dressed.here, [], "nothing in the frame it begins")
+	var frames := 0
+	while w.s.dressed.here.is_empty() and frames < 2000:
+		w.s._dress_on(1)
+		frames += 1
+	assert_true(frames > 10, "looked at one by one (%d)" % frames)
+	var last: Array = w.s._dressing[0].cells[-1]
+	w.c.world_edit(last[0], BlockLibrary.LANTERN)  # somebody builds there meanwhile
+	w.s.tick(true)
+	assert_eq(w.s._dressing.size(), 1, "begun once only")
+	assert_eq((w.s.to_save().dressed.here as Array).size(), w.s.dressed.here.size())
+	assert_eq(w.s._dressing.size(), 0, "a save has all of it")
+	assert_eq(w.c.block_at(last[0]), BlockLibrary.LANTERN, "nothing is put over what they built")
+	assert_eq(w.s.dressed.here.size(), ChristmasSync.village_things().size() - 1)
+	w.date = OVER
+	w.s.tick(true)
+	assert_eq(w.c.block_at(last[0]), BlockLibrary.LANTERN)
+	assert_eq(w.c.block_at(o + ChristmasSync.TREE_AT), TerrainGenerator.block_at(SEED, o.x + ChristmasSync.TREE_AT.x, o.y + ChristmasSync.TREE_AT.y, o.z + ChristmasSync.TREE_AT.z))
+	v.free()
+	_free(w)
+
+
 func test_snow_finds_the_ground_and_the_roofs() -> void:
 	var land := FakeLand.new()
 	var s := SnowCover.new()

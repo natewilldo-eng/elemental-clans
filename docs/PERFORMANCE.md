@@ -174,3 +174,22 @@ Found and mended:
 
 Four minutes of driving round and round: memory went up and down between 270 and 340 MB and did not grow; nor did the nodes.
 Left: 10-20 ms once each when a village is made and dressed for Christmas. Two or more PCs on a real network were not measured.
+
+## S7-7, arriving at a village (2026-12-23)
+Headless, a new world in the Christmas season, on the family laptop while the game was being played on it. A player was put 230 blocks
+from a village, walked to 110 blocks from it, then into its square. The `_process` of seven nodes (Christmas, snow, far places, weather,
+people, villages, structures) was timed; drawing was not. One run before and one after. Milliseconds; "all" is the worst single frame.
+
+| Part of the way | All: before -> after | Christmas | Snow | Far places | Weather |
+|-------|---------|-----------|------|------------|---------|
+| Put down far from home | 33.6 -> 9.7 | - | 20.1 -> 2.2 | 17.4 -> 6.5 | 23.7 -> 6.1 |
+| Walking up to the village | 38.7 -> 6.8 | 22.4 -> 2.4 | 2.1 -> 2.0 | 37.2 -> 5.5 | 5.3 -> 2.6 |
+| Into the square | 5.5 -> 3.4 | 0.1 -> 0.2 | 2.3 -> 1.7 | 0.5 -> 0.6 | 4.4 -> 2.2 |
+
+- **Far places** are brought to life in steps (one person, chest, lamp or puzzle at a time), about 2 ms of them a frame. The land round
+  the catacombs' lamps is asked for ahead on the worker thread.
+- **Christmas dressing** goes up a little each frame. A save finishes it first; what somebody builds there meanwhile is left alone.
+- **Snow** no longer sorts its 4,096 columns when the camera jumps: the order is worked out once.
+- **Weather** asks the seed for the ground only where no land is loaded, and stops for the frame after about 1.5 ms of new columns.
+
+Left: one person takes 4-5 ms to make. It has not been measured in a window since.

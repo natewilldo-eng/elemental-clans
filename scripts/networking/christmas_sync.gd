@@ -27,6 +27,8 @@ const MAX_PRESENTS := 256
 const MAX_PEOPLE := 32
 const MAX_WORDS := 60
 const CHECK_SECONDS := 3.0
+## S7-7: a village is dressed for no longer than this in one frame (microseconds; always one thing).
+const DRESS_USEC := 1500
 const TAG_WITHIN := 9.0
 const FOR_ALL := ""
 const TOLD := {"not_yours": "christmas.not_yours", "not_yet": "christmas.not_yet", "no_space": "christmas.no_space", "opened": "christmas.opened",
@@ -67,6 +69,8 @@ var people: Dictionary = {}
 ## Every peer: cell -> what the label says.
 var tags: Dictionary = {}
 
+## HOST. The villages being dressed: [{id, cells: [[cell, block, belongs to the stable]], free: Array of bool, at, stable}].
+var _dressing: Array[Dictionary] = []
 var _labels: Dictionary = {}
 var _since := 0.0
 var _since_look := 0.0
@@ -106,14 +110,17 @@ func _process(delta: float) -> void:
 	if _since_look >= 0.4:
 		_since_look = 0.0
 		_show_tags()
+	if not _dressing.is_empty():
+		_dress_on(DRESS_USEC)
 	_since += delta
 	if is_host and _since >= CHECK_SECONDS:
 		_since = 0.0
-		tick()
+		tick(true)
 
 
-## HOST. Follows the calendar, dresses villages that have woken, and gives back what is owed.
-func tick() -> void:
+## HOST. Follows the calendar, dresses villages that have woken, and gives back what is owed. `gradually`: a village
+## is dressed a little each frame.
+func tick(gradually := false) -> void:
 	var now := _is_season()
 	if now != on:
 		on = now
@@ -131,6 +138,8 @@ func tick() -> void:
 			for id: String in villages.awake:
 				if not dressed.has(id):
 					_dress(id)
+			if not gradually:
+				_dress_on()
 	for id: String in owed.keys():
 		var left: Array = owed[id]
 		owed.erase(id)
@@ -142,6 +151,7 @@ func tick() -> void:
 
 ## HOST. Everything festive in the world goes; what is in presents goes back to who wrapped them.
 func take_down() -> void:
+	_dressing.clear()
 	for cell: Vector3i in presents.keys():
 		_empty(cell)
 	for id: String in dressed:
@@ -208,19 +218,35 @@ const STABLE_AT := Vector3i(4, 1, 1)
 func _dress(id: String) -> void:
 	var o: Vector3i = villages.awake[id].origin
 	var things := village_things()
-	var put: Array = []
-	dressed[id] = put
-	var stable_free := true
-	for pass_no in 2:
-		for at: Vector3i in things:
-			var cell := o + at
+	dressed[id] = []
+	var cells: Array = things.keys().map(func(at: Vector3i) -> Array: return [o + at, things[at], at != TREE_AT and at != SNOWMAN_AT])
+	_dressing.append({"id": id, "cells": cells, "free": [], "at": 0, "stable": true})
+
+
+## HOST. Goes on with the villages being dressed, for about `usec` microseconds (0: until they are done). First it looks
+## whether each place is free, then the things go up; the stable only if there is room for all of it.
+func _dress_on(usec := 0) -> void:
+	var start := Time.get_ticks_usec()
+	while not _dressing.is_empty():
+		var d := _dressing[0]
+		if d.free.size() < d.cells.size():
+			var c: Array = d.cells[d.free.size()]
+			var cell: Vector3i = c[0]
 			var made := TerrainGenerator.block_at(building.edit_log.world_seed, cell.x, cell.y, cell.z)
 			var free := building.block_at(cell) == made and made in [TerrainGenerator.AIR, TerrainGenerator.FLOWER]
-			var of_stable := at != TREE_AT and at != SNOWMAN_AT
-			if pass_no == 0:
-				stable_free = stable_free and (free or not of_stable)
-			elif free and (stable_free or not of_stable) and building.world_edit(cell, things[at]).ok:
-				put.append([cell, things[at]])
+			d.free.append(free)
+			d.stable = d.stable and (free or not c[2])
+		elif d.at < d.cells.size():
+			var c: Array = d.cells[d.at]
+			var still: bool = building.block_at(c[0]) in [TerrainGenerator.AIR, TerrainGenerator.FLOWER]  # (nobody built here since)
+			if still and d.free[d.at] and (d.stable or not c[2]) and building.world_edit(c[0], c[1]).ok:
+				dressed[d.id].append([c[0], c[1]])
+			d.at += 1
+		else:
+			_dressing.pop_front()
+			continue
+		if usec > 0 and Time.get_ticks_usec() - start >= usec:
+			return
 
 
 ## HOST. A Christmas line for a village person now and then, or "".
@@ -472,6 +498,7 @@ func _show_tags() -> void:
 
 ## HOST. Saved as "christmas".
 func to_save() -> Dictionary:
+	_dress_on()  # (a village half dressed would stay so)
 	var out := {"presents": [], "owed": {}, "dressed": {}, "people": people.duplicate()}
 	for c: Vector3i in presents:
 		var p: Dictionary = presents[c]

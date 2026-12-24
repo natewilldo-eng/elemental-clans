@@ -14,6 +14,8 @@ const BELOW := 14.0
 ## Columns looked at again in one frame: new ones first, then the rest in turn (a new roof, say).
 const NEW_COLUMNS := 16
 const OLD_COLUMNS := 3
+## No longer than this for the new ones in a frame (microseconds).
+const NEW_USEC := 1500
 ## Seconds for the weather to change fully when it jumps (sleeping, /time, /weather).
 const FOLLOW := 5.0
 ## Fog banks: spacing of the puffs, how far they are drawn, most at once.
@@ -60,7 +62,7 @@ var _columns: Array[Vector2i] = []  # which world column each slot holds now
 var _floors := PackedFloat32Array()  # where rain lands in it (NAN: not looked at yet)
 var _checked_from := PackedFloat32Array()  # the camera height it was worked out for
 var _tops := PackedFloat32Array()  # where its drops start (below where they land: none are shown)
-var _heights := PackedFloat32Array()  # the generator's ground in it (never changes; slow to work out)
+var _heights := PackedFloat32Array()  # the generator's ground in it (NAN: not asked for; slow to work out)
 var _next := 0
 var _done_at := Vector3i(1 << 28, 0, 0)  # the corner and height for which every column is worked out
 var _grounds: Dictionary = {}  # puff cell -> the height of the ground under it
@@ -168,7 +170,7 @@ func _process(delta: float) -> void:
 		_rain_mm.visible_instance_count = SIDE * SIDE * clampi(drops, 1, MOST_DROPS)
 		for mm: MultiMesh in [_rain_mm, _splash_mm]:
 			mm.custom_aabb = AABB(at - Vector3(SIDE, 40, SIDE), Vector3(SIDE * 2, 80, SIDE * 2))
-		look_up(at, NEW_COLUMNS, OLD_COLUMNS)
+		look_up(at, NEW_COLUMNS, OLD_COLUMNS, NEW_USEC)
 	_play(at, delta)
 
 
@@ -178,8 +180,9 @@ static func slot_of(c: Vector2i) -> int:
 
 
 ## Works out where the rain lands in up to `fresh` columns that just came into reach (first
-## come, first served) and looks again at `again` of the others.
-func look_up(at: Vector3, fresh: int, again: int) -> void:
+## come, first served; for about `usec` microseconds, 0: as long as it takes) and looks again at `again` of the others.
+func look_up(at: Vector3, fresh: int, again: int, usec := 0) -> void:
+	var start := Time.get_ticks_usec()
 	var corner := Vector2i(floori(at.x) - SIDE / 2, floori(at.z) - SIDE / 2)
 	var here := Vector3i(corner.x, floori(at.y / 3.0), corner.y)
 	var done := 0
@@ -190,11 +193,13 @@ func look_up(at: Vector3, fresh: int, again: int) -> void:
 			if _columns[s] == c and absf(_checked_from[s] - at.y) < 6.0:
 				continue
 			if done >= fresh:
-				if _columns[s] != c:
-					_hide(s)
+				if _columns[s] != c and absi(_columns[s].x - c.x) < SIDE * 3 and absi(_columns[s].y - c.y) < SIDE * 3:
+					_hide(s)  # (drops further off than that are not seen from here)
 				continue
 			_put(s, c, at)
 			done += 1
+			if usec > 0 and Time.get_ticks_usec() - start >= usec:
+				done = fresh
 	if done < fresh:
 		_done_at = here
 	for i in again:
@@ -216,10 +221,10 @@ func _put(s: int, c: Vector2i, at: Vector3) -> void:
 		return
 	var same := _columns[s] == c and not is_nan(_floors[s])
 	if _columns[s] != c:
-		_heights[s] = TerrainGenerator.height_at(world_seed, c.x, c.y)
+		_heights[s] = NAN
 	_columns[s] = c
 	_checked_from[s] = at.y
-	var lands := lands_at(c, at.y, _heights[s])
+	var lands := lands_at(c, at.y, _heights[s], s)
 	var from := maxf(at.y, minf(lands, at.y + ABOVE - 2.0)) + ABOVE
 	var ground := maxf(lands, at.y - BELOW)
 	if lands > at.y + ABOVE:
@@ -244,16 +249,20 @@ func _put(s: int, c: Vector2i, at: Vector3) -> void:
 
 
 ## The height rain lands at in column `c`: the top of whatever is highest there (roofs, leaves and water
-## too), for someone at height `y`. `ground`: the generator's ground there.
-func lands_at(c: Vector2i, y: float, ground: float) -> float:
-	var from := maxf(y, ground) + 60.0
-	var query := PhysicsRayQueryParameters3D.create(Vector3(c.x + 0.5, from, c.y + 0.5), Vector3(c.x + 0.5, minf(y, ground) - 30.0, c.y + 0.5), 1)
+## too), for someone at height `y`. `ground`: the generator's ground there, asked for only if the land is not there
+## yet (NAN: unknown; kept for slot `slot` then).
+func lands_at(c: Vector2i, y: float, ground := NAN, slot := -1) -> float:
+	var query := PhysicsRayQueryParameters3D.create(Vector3(c.x + 0.5, y + 60.0, c.y + 0.5), Vector3(c.x + 0.5, y - 60.0, c.y + 0.5), 1)
 	if ignore.is_valid():
 		if _skip_of != Engine.get_process_frames():  # (once a frame, not for every column)
 			_skip_of = Engine.get_process_frames()
 			_skip.assign(ignore.call())
 		query.exclude = _skip
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.has("position") and is_nan(ground):
+		ground = TerrainGenerator.height_at(world_seed, c.x, c.y)
+		if slot >= 0:
+			_heights[slot] = ground
 	var lands: float = (hit.position as Vector3).y if hit.has("position") else ground + 1.0
 	# Water is not solid: up to its surface.
 	if block_at.is_valid():
