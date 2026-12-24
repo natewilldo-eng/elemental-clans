@@ -54,6 +54,8 @@ var held_item: Callable
 var puzzles: PuzzleSync
 ## Optional: the jeeps (S5-14): put parts in, get in, get out.
 var jeep: JeepFleet
+## S7-0.
+var sleigh: SleighSync
 ## Optional: beds you look at can be slept in (S3-11).
 var sleep: SleepSync
 ## Optional: doors and gates you look at open and shut (S4-2).
@@ -141,6 +143,8 @@ func _process(delta: float) -> void:
 			_target = {"type": "jeep_out", "key": "jeep", "driving": jeep.driving()}
 		elif _target.is_empty():
 			_target = jeep.spot_in_view(eye, forward, _blocked)
+	if _target.is_empty() and sleigh != null:
+		_target = sleigh.spot_in_view(eye, forward, _blocked)
 	if chairs != null and chairs.sitting():
 		_target = {"type": "chair_up", "key": "chair"}
 	if _target.is_empty() and _npc != null:
@@ -277,6 +281,12 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 		if not spot.get("mended", false):
 			return Strings.t("ui.interact.jeep_mend", {"missing": str(spot.get("missing_text", ""))})
 		return Strings.t("ui.interact.jeep_full" if spot.get("full", false) else "ui.interact.jeep_in")
+	if spot.type == "deer":
+		return Strings.t("ui.interact.deer_wait" if spot.get("led", false) else "ui.interact.deer_come", {"name": str(spot.get("name", ""))})
+	if spot.type == "sleigh":
+		if not spot.get("mended", false):
+			return Strings.t("ui.interact.sleigh_mend", {"missing": str(spot.get("missing_text", ""))})
+		return Strings.t("ui.interact.sleigh_gift" if spot.get("ready", false) else "ui.interact.sleigh_tracks")
 	if spot.type == "storage":
 		return Strings.t("ui.interact.open_chest")
 	if spot.type == "chair":
@@ -390,6 +400,10 @@ func interact(spot: Dictionary) -> void:
 			_pet.request_interact(_holding(), str(spot.key))
 	elif spot.type == "jeep" or spot.type == "jeep_out":
 		jeep.request_use()
+	elif spot.type == "sleigh":
+		sleigh.request_use()
+	elif spot.type == "deer":
+		sleigh.request_deer(spot.index)
 	elif spot.type == "npc":
 		_npc.request_talk(spot.key, _camera.global_position)
 	elif spot.type == "memory_stone":

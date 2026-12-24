@@ -1,0 +1,26 @@
+{
+  "format_version": 1,
+  "_comment": "S7-0: the broken sleigh of the Christmas season (Sleigh). parts: what mending it takes. gift: items for everybody who comes to it once it is whole and its reindeer are home; keepsake: something to wear (data/accessories.json, with \"from\": \"sleigh\"). reindeer: name keys in data/strings.json, one for each. look: a species as in data/pets, only not one that can be tamed.",
+  "parts": {"planks": 12, "stick": 6, "tall_grass": 8, "lantern": 1},
+  "gift": {"winter_stew": 2, "berry_tart": 2},
+  "keepsake": "antlers",
+  "reindeer": ["sleigh.deer.0", "sleigh.deer.1", "sleigh.deer.2"],
+  "look": {
+    "format_version": 1,
+    "id": "reindeer",
+    "name_key": "pet.species.reindeer",
+    "default_name_key": "sleigh.deer.0",
+    "home_biome": "highlands",
+    "size": 1.9,
+    "speeds": {"walk": 5.0, "run": 10.0},
+    "jump_velocity": 7.0,
+    "look": {
+      "build": "sturdy", "fur": "#8a6243", "chest": "#e9ddca", "eyes": "#1f1812", "nose": "#2e2320", "snout": "narrow",
+      "feet": "hooves", "ears": "antlers", "horn": "#d8c19a", "mane": true, "tail": "short",
+      "coats": [{"fur": "#6d4c36", "chest": "#d9cab4"}, {"fur": "#a98a68", "chest": "#f3eadb"}]
+    },
+    "gait": "trot",
+    "temperament": "calm",
+    "taming": {"method": "food", "treats": ["clover"]}
+  }
+}

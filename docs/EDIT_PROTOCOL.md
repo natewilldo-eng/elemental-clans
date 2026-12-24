@@ -102,6 +102,9 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | H -> C | `christmas_now`, `present_now`, `christmas_told` | on, {cell: label}; cell, {items, to, words, names}; what, params | At each change and on asking; one's own present; a message. |
 | C -> H | `req_villages`, `req_give` | (none); resident key, favor number | VillageSync (S6-9, protocol 53): which favors are asked; hand over what one asks for (the host checks reach, the number and both packs). |
 | H -> C | `villages_now`, `give_refused` | {village id: [favor number, asked now]}; why | At each change. What the favor is follows from the seed. |
+| C -> H | `req_sleigh`, `req_sleigh_use`, `req_deer` | none / none / index | SleighSync (S7-0, protocol 58): how the Christmas sleigh stands; E at it; E at a reindeer |
+| H -> C | `sleigh_state`, `sleigh_told` | {pos, yaw, parts, found, deer: [[state, pos, yaw]]} or {} / what, params | How it stands; a message |
+| H -> C | `deer_at` | index, pos, yaw, speed | A reindeer somebody leads, 10 times a second (unreliable) |
 | C -> H | `req_eat` | slot, item | FoodSync (S7-5, protocol 57): eat the dish in that slot. Refused (`meal_refused`: `full`, `no_item`) if it would do nothing or has moved. |
 | H -> C | `meal_now` | left, item | What the player has left of what they ate: `{"quick": seconds, "warm": seconds}`. Each peer counts it down by itself. |
 | C -> H | `req_hand` | to, slot, item, whole | GiveSync (S6-19, protocol 56): hand one of what is in my slot, or the whole stack, to player `to`. The host checks that both play, are near each other, and that `item` is still in the slot, then moves it in one step; what does not fit stays. |

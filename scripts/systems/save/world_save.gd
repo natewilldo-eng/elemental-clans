@@ -16,7 +16,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 30
+const FORMAT_VERSION := 31
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -207,7 +207,10 @@ static func migrate(env: Dictionary) -> Dictionary:
 	if v < 30:
 		# v29 -> v30: how many memory stones each player solved (S6-29). MemorySync works out the least it can have been.
 		data["format_version"] = 30
-	# if v < 31: ...future migration steps go here, in order...
+	if v < 31:
+		# v30 -> v31: the Christmas sleigh (S7-0), in "christmas". Older worlds have none yet: one comes down.
+		data["format_version"] = 31
+	# if v < 32: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 

@@ -59,11 +59,11 @@ func worn(id: String) -> Array[String]:
 	return _list(id, "worn")
 
 
-## The accessories `id` has not won yet.
+## The prizes among the accessories that `id` has not won yet.
 func missing(id: String) -> Array[String]:
 	var out: Array[String] = []
 	var has := owned(id)
-	for a: String in Accessories.all():
+	for a: String in Accessories.prizes():
 		if not has.has(a):
 			out.append(a)
 	return out

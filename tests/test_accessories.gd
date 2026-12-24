@@ -35,7 +35,7 @@ func test_what_is_won_is_kept_and_survives_a_broken_file() -> void:
 	assert_eq(s.worn(ANN), ["cat_ears"] as Array[String], "a hat in place of a hat")
 	var again := AccessoryStore.open(FILE)
 	assert_eq([again.owned(ANN), again.worn(ANN)], [["straw_hat", "cat_ears"], ["cat_ears"]])
-	assert_eq(again.missing(ANN).size(), Accessories.all().size() - 2)
+	assert_eq(again.missing(ANN).size(), Accessories.prizes().size() - 2)
 	_write(FILE, "{ broken")
 	again = AccessoryStore.open(FILE)
 	assert_eq(again.owned(ANN), ["straw_hat", "cat_ears"] as Array[String], "from the copy before")
@@ -76,12 +76,12 @@ func test_tasks_give_each_accessory_once_then_items() -> void:
 	r.accessories = AccessoryStore.new()
 	var won: Array = []
 	r.accessory_won.connect(func(peer: int) -> void: won.append([peer, r.last_prize.item]))
-	for i in Accessories.all().size():
+	for i in Accessories.prizes().size():
 		assert_eq(r.give_prize(7), "")
 	assert_eq(r.accessories.missing(ANN).size(), 0, "all of them, none twice")
-	assert_eq(won.size(), Accessories.all().size())
+	assert_eq(won.size(), Accessories.prizes().size())
 	assert_true(won.all(func(w: Array) -> bool: return w[0] == 7 and Accessories.all().has(str(w[1]).trim_prefix(Accessories.PRIZE_PREFIX))))
-	assert_eq([r.give_prize(7), r.last_prize.item, won.size()], ["", "lantern", Accessories.all().size()])
+	assert_eq([r.give_prize(7), r.last_prize.item, won.size()], ["", "lantern", Accessories.prizes().size()])
 	r.free()
 	c.free()
 

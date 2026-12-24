@@ -2,7 +2,8 @@ class_name Accessories
 extends RefCounted
 ## S5-19: the things a player can wear (data/accessories.json): what there is, where each is worn and the boxes
 ## it is made of. They can only be won by finishing real-world tasks (RewardSync): they are not items, so they
-## can never be found, crafted, traded or dropped. Who owns what is in AccessoryStore.
+## can never be found, crafted, traded or dropped. (S7-0: one with a "from" is no prize: it is given for something in the
+## world, such as the Christmas sleigh.) Who owns what is in AccessoryStore.
 
 const PATH := "res://data/accessories.json"
 ## One thing is worn in each.
@@ -22,6 +23,11 @@ static func all() -> Dictionary:
 	if _all.is_empty():
 		_all = read(JsonUtil.read_file(PATH))
 	return _all
+
+
+## Those that are won with tasks.
+static func prizes() -> Array:
+	return all().keys().filter(func(id: String) -> bool: return all()[id].from == "")
 
 
 ## S6-13: the packs that give room (items, not won), as they look on a back: item -> {id, slot, boxes}.
@@ -59,7 +65,7 @@ static func read(raw: Variant, list: String = "accessories") -> Dictionary:
 			if n.all(func(v: Variant) -> bool: return v is float or v is int):
 				boxes.append({"on": b[0], "size": Vector3(n[0], n[1], n[2]), "at": Vector3(n[3], n[4], n[5]), "color": Color(n[6], n[7], n[8])})
 		if not boxes.is_empty():
-			out[a.id] = {"id": a.id, "slot": a.slot, "boxes": boxes}
+			out[a.id] = {"id": a.id, "slot": a.slot, "boxes": boxes, "from": str(a.get("from", ""))}
 	return out
 
 

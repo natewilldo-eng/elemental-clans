@@ -59,6 +59,7 @@ var npc_sync: NpcSync
 var homecoming: Homecoming
 var villages: VillageSync
 var christmas: ChristmasSync
+var sleigh: SleighSync
 var characters: CharacterSync
 var snow: SnowCover
 ## S5-33: what the memory stones' keepsakes do.
@@ -221,6 +222,10 @@ func _ready() -> void:
 	christmas.player_for = edit_sync.player_for
 	christmas.allow = storage.allow
 	add_child(christmas)
+	sleigh = SleighSync.new()
+	sleigh.name = "SleighSync"  # same path on every peer: its RPCs depend on it
+	sleigh.allow = storage.allow
+	add_child(sleigh)
 	characters = CharacterSync.new()
 	characters.name = "CharacterSync"  # same path on every peer: its RPCs depend on it
 	add_child(characters)
@@ -319,6 +324,8 @@ func _start(p_seed: int) -> void:
 			edit_sync.bag_changed.connect(func(_peer: int) -> void: mm.tell_people())
 		reward_sync.accessories = mm.accessories
 		reward_sync.accessory_won.connect(accessory_sync.tell)
+		sleigh.accessories = mm.accessories
+		sleigh.keepsake_given.connect(accessory_sync.tell)
 		memory.accessories = mm.accessories
 		memory.paints_given.connect(accessory_sync.tell)
 		accessory_sync.attach(mm.accessories, 1 if edit_sync.is_host else 0)
@@ -542,6 +549,16 @@ func _start(p_seed: int) -> void:
 	villages.season_line = christmas.line_for
 	christmas.changed.connect(_on_christmas)
 	christmas.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("christmas") if not save.is_empty() else null)
+	sleigh.id_for = booklet._id_of
+	sleigh.name_for = pet_sync._player_name
+	sleigh.bodies = _player_bodies
+	sleigh.season = func() -> int: return Christmas.year_of(christmas.today.call()) if christmas.on else 0
+	var sleigh_saved: Variant = save.envelope.get("christmas") if not save.is_empty() else null
+	sleigh.setup(building, 1 if edit_sync.is_host else 0, sleigh_saved.get("sleigh") if sleigh_saved is Dictionary else null)
+	var sleigh_view := SleighView.new()
+	sleigh_view.name = "SleighView"
+	sleigh_view.setup(sleigh, func() -> DayClock: return day_night.clock)
+	add_child(sleigh_view)
 	if edit_sync.is_host:
 		if not save.is_empty():
 			booklet.load_saved(save.envelope.get("booklets"))
@@ -566,6 +583,7 @@ func _start(p_seed: int) -> void:
 	console.add_command("fps", frames.report)
 	console.add_command("time", _debug_time)
 	console.add_command("christmas", _debug_christmas)
+	console.add_command("sleigh", _debug_sleigh)
 	console.add_command("tower", _debug_tower)
 	console.add_command("grove", _debug_grove)
 	console.add_command("landmarks", _debug_landmarks)
@@ -636,7 +654,7 @@ func _start(p_seed: int) -> void:
 		saver.storage = storage.to_save
 		saver.signs = signs.to_save
 		saver.villages = villages.to_save
-		saver.christmas = christmas.to_save
+		saver.christmas = func() -> Dictionary: return christmas.to_save().merged({"sleigh": sleigh.to_save()})
 		saver.characters = characters.to_save
 		saver.booklets = booklet.to_save
 		saver.saplings = grower.to_save
@@ -1016,6 +1034,7 @@ func _setup_local_player() -> void:
 		var cam: Camera3D = p.get_node("Head/Camera3D")
 		compass_bar.setup(compass, players, func() -> Camera3D: return cam if is_instance_valid(cam) else null)
 		compass_bar.jeeps_at = jeeps.found_places
+		compass_bar.sleigh_at = func() -> Variant: return sleigh.pos if sleigh.here and sleigh.found else null
 		add_child(compass_bar)
 	if hearts_bar == null:
 		hearts_bar = HeartsBar.new()
@@ -1041,6 +1060,8 @@ func _setup_local_player() -> void:
 				me.respawn(at))
 	p.landed.connect(health.report_fall)
 	prompt.held_item = interactor.selected_item
+	prompt.sleigh = sleigh
+	sleigh.told.connect(func(text: String) -> void: prompt.show_message(text))
 	prompt.care = pet_care
 	prompt.chairs = chairs
 	prompt.giving = giving
@@ -1494,6 +1515,16 @@ func _debug_christmas(args: PackedStringArray) -> String:
 		christmas.forced = args[0] == "on"
 		christmas.tick()
 	return Strings.t("debug.christmas", {"on": christmas.on})
+
+
+## S7-0: /sleigh says where it is. Host: /sleigh new makes another one come down here.
+func _debug_sleigh(args: PackedStringArray) -> String:
+	if args.size() > 0 and args[0] == "new":
+		if not edit_sync.is_host:
+			return Strings.t("debug.host_only")
+		sleigh._clear()
+		sleigh.tick(0.0)
+	return Strings.t("debug.sleigh", {"at": Vector3i(sleigh.pos) if sleigh.here else "-"})
 
 
 ## S5-10: /weather tells you today's weather and the next rain. Host: /weather rain, fog, clear or auto.

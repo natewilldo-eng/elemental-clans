@@ -198,6 +198,16 @@ static func _head(species: PetSpecies, b: Dictionary, fur: Color, chest: Color) 
 			out.append(box(Vector3(m.x, m.y, m.z + 0.03), Vector3(0, y, front - m.z / 2.0 + 0.02), chest))
 			out.append(box(Vector3(m.x * 0.6, 0.03, 0.04), Vector3(0, y - m.y * 0.55, front - 0.004), chest))
 			out.append(box(Vector3(0.032, 0.024, 0.02), Vector3(0, y + m.y * 0.44, front - m.z + 0.003), species.nose))
+	if species.ears == "antlers":
+		# S7-0: a reindeer's: up and out, with three points each.
+		for side: float in [-1.0, 1.0]:
+			var at := Vector3(side * h.x * 0.27, h.y / 2.0, 0.03)
+			var c := species.horn_color
+			out.append(box(Vector3(0.026, 0.14, 0.026), at + Vector3(side * 0.025, 0.06, 0.01), c, Vector3(0.25, 0, side * -0.4)))
+			out.append(box(Vector3(0.024, 0.15, 0.024), at + Vector3(side * 0.07, 0.18, 0.03), c, Vector3(0.1, 0, side * -0.25)))
+			out.append(box(Vector3(0.02, 0.09, 0.02), at + Vector3(side * 0.035, 0.1, -0.03), c, Vector3(-0.9, 0, 0)))
+			out.append(box(Vector3(0.02, 0.09, 0.02), at + Vector3(side * 0.115, 0.17, 0.02), c, Vector3(0, 0, side * -0.95)))
+			out.append(box(Vector3(0.02, 0.08, 0.02), at + Vector3(side * 0.05, 0.25, 0.03), c, Vector3(0, 0, side * 0.5)))
 	if species.ears == "horns":
 		# Short horns curving back.
 		for side: float in [-1.0, 1.0]:
@@ -237,8 +247,8 @@ static func _ear(species: PetSpecies, side: float, head: Vector3, fur: Color, ch
 			return {"at": Vector3(x * 0.9, top - 0.005, -0.03), "boxes": [
 				box(Vector3(0.012, 0.15, 0.012), Vector3(side * 0.025, 0.07, -0.02), chest, Vector3(-0.35, 0, side * -0.4)),
 				box(Vector3(0.055, 0.075, 0.01), Vector3(side * 0.04, 0.105, -0.035), chest, Vector3(-0.35, 0, side * -0.4))]}
-		"horns":
-			# (The horns are part of the head.) A small ear poking out sideways under each.
+		"horns", "antlers":
+			# (They are part of the head.) A small ear poking out sideways under each.
 			return {"at": Vector3(side * head.x * 0.46, top - 0.05, 0.02), "boxes": [
 				box(Vector3(0.09, 0.034, 0.045), Vector3(side * 0.04, -0.008, 0), fur, Vector3(0, 0, side * -0.3)),
 				box(Vector3(0.055, 0.012, 0.028), Vector3(side * 0.045, -0.012, -0.014), inner, Vector3(0, 0, side * -0.3))]}

@@ -8,7 +8,7 @@ extends RefCounted
 ## (tests check every species file has none).
 
 const DIR := "res://data/pets"
-const EARS := ["pointed", "floppy", "round", "long", "horns", "crest", "feelers"]
+const EARS := ["pointed", "floppy", "round", "long", "horns", "antlers", "crest", "feelers"]
 const TAILS := ["long", "short", "bushy", "puff", "rudder", "fan"]
 const BUILDS := ["slim", "round", "compact", "sturdy", "sleek", "bird", "moth"]
 const SNOUTS := ["short", "long", "narrow", "soft", "button", "whiskers", "beak", "fuzzy"]
