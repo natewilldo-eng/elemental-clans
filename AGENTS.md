@@ -133,7 +133,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/building/digging.gd | How long breaking takes (data/digging.json) and how pickaxes, axes and shovels speed it up; they wear out (S6-2: `uses` and `mend` in data/items.json, `wear` in the inventory slot, CraftSync.handle_mend) |
 | scripts/systems/building/{block_textures,clean_tiles}.gd | The block atlas, drawn in code; clean_tiles has the terrain and building tiles in the clean style (S5-1), with edges that match between variants |
 | scripts/systems/building/biome_tint.gd, scripts/world/biome_tint_map.gd, data/biome_tints.json | S5-1: the colour of grass, moss and leaves by biome, from the seed; the map around the camera the block shader reads |
-| data/items.json, data/recipes.json | Item and recipe definitions (block_id links an item to a WorldEditLog block id) |
+| data/items.json, data/recipes.json | Item and recipe definitions (block_id links an item to a WorldEditLog block id; every recipe has a `category`, S7-8: InventoryScreen.CATEGORIES) |
 | data/npcs/*.json | NPC personas, knowledge, and 24 fallback lines each |
 | data/verses/*.json | Memory stone verses (WEBBE, public domain): reference, exact text, level, blanks |
 | scripts/systems/memory/{memory_challenge,stone_placer}.gd | A verse and its blanks; where stones stand in the open (pure functions of the seed) |

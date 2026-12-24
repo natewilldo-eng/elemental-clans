@@ -23,6 +23,7 @@ static func load_file(p_registry: ItemRegistry, path: String = "res://data/recip
 					"id": r["id"],
 					"station": str(r.get("station", "hand")),
 					"season": str(r.get("season", "")),
+					"category": str(r.get("category", "")),
 					"inputs": _counts(r.get("inputs")),
 					"outputs": _counts(r.get("outputs")),
 				}

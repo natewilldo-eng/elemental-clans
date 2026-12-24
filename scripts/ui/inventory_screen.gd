@@ -13,6 +13,7 @@ extends CanvasLayer
 ## Recipe book: every recipe, the ones you can make now first; the rest are greyed with what they
 ## still need. Workbench recipes are marked, and can be made while a workbench is near. Click one to
 ## put it in the crafting area, then Craft: crafting goes through the host (CraftSync) as always.
+## S7-8: a search box (names, and what things are made of) and a button for each category narrow it down.
 
 const COLUMNS := 9
 const SLOT_SIZE := Vector2(62, 58)
@@ -33,6 +34,8 @@ const ERROR_KEYS := {
 	"no_points": "enchant.error.no_points",
 	"full": "enchant.error.full",
 }
+## What the recipe book can show: everything, what can be made now, and the "category" of data/recipes.json.
+const CATEGORIES: Array[String] = ["all", "ready", "materials", "building", "home", "tools", "food", "pets", "christmas"]
 const DIM := Color(1, 1, 1, 0.45)
 
 ## Emitted with (from, to) when the player moves a slot. The world sends it on to the host.
@@ -58,6 +61,13 @@ var held := -1
 var chosen := ""
 ## Recipe ID -> its row (Button) in the recipe book.
 var book_rows: Dictionary = {}
+## S7-8: the one of CATEGORIES the recipe book shows.
+var category := "all"
+var search: LineEdit
+var _searched := ""  # what it said before the last letter
+var _category_row: HFlowContainer
+var _category_buttons: Dictionary = {}  # category -> Button
+var _nothing: Label
 var _book: VBoxContainer
 var _book_title: Label
 ## S6-3: enchanting: the list that stands in the place of the recipe book while a tool is picked up. Unset: none.
@@ -98,10 +108,41 @@ static func book_entries(crafter: Crafter, inv: Inventory, stations: Array) -> A
 		out.append({"id": id, "ready": error == "", "error": error, "missing": crafter.missing_items(inv, id)})
 	var names := {}
 	for e: Dictionary in out:
-		names[e.id] = _recipe_name(crafter, e.id)
+		names[e.id] = crafter.registry.display_name(str((crafter.recipes[e.id].outputs as Dictionary).keys()[0]))  # (without the "4" of "4 Stick")
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return names[a.id] < names[b.id] if a.ready == b.ready else a.ready)
+		if a.ready != b.ready:
+			return a.ready
+		return names[a.id] < names[b.id] if names[a.id] != names[b.id] else str(a.id) < str(b.id))
 	return out
+
+
+## S7-8: those of `entries` (book_entries) in `p_category` that `text` finds, in the same order, but first those whose
+## name has every word of it, then those with the words somewhere inside ("stone" in "Skystone"), then what is made of such a thing.
+static func filtered(crafter: Crafter, entries: Array, p_category: String, text: String) -> Array:
+	var words := text.to_lower().split(" ", false)
+	var named: Array = []
+	var inside: Array = []
+	var made_of: Array = []
+	for e: Dictionary in entries:
+		var r: Dictionary = crafter.recipes[e.id]
+		if p_category == "ready" and not e.ready or not p_category in ["all", "ready"] and r.category != p_category:
+			continue
+		var called := _recipe_name(crafter, e.id).to_lower()
+		var parts := " ".join((r.inputs as Dictionary).keys().map(func(i: String) -> String: return crafter.registry.display_name(i))).to_lower()
+		if _has_all(" " + called, words, " "):
+			named.append(e)
+		elif _has_all(called, words):
+			inside.append(e)
+		elif _has_all(called + " " + parts, words):
+			made_of.append(e)
+	return named + inside + made_of
+
+
+static func _has_all(text: String, words: PackedStringArray, before := "") -> bool:
+	for w in words:
+		if not text.contains(before + w):
+			return false
+	return true
 
 
 func _ready() -> void:
@@ -267,8 +308,35 @@ func _make_crafting() -> Control:
 	_message = Label.new()
 	_message.custom_minimum_size = Vector2(0, 22)
 	column.add_child(_message)
+	var book_line := HBoxContainer.new()
+	book_line.add_theme_constant_override("separation", 12)
+	column.add_child(book_line)
 	_book_title = _title("ui.craft.book")
-	column.add_child(_book_title)
+	book_line.add_child(_book_title)
+	search = LineEdit.new()
+	search.placeholder_text = Strings.t("ui.craft.search")
+	search.max_length = 30
+	search.clear_button_enabled = true
+	search.focus_mode = Control.FOCUS_CLICK
+	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	search.text_changed.connect(_on_search)
+	search.text_submitted.connect(func(_t: String) -> void: _pick_first())
+	book_line.add_child(search)
+	_category_row = HFlowContainer.new()
+	_category_row.add_theme_constant_override("h_separation", 4)
+	_category_row.add_theme_constant_override("v_separation", 4)
+	column.add_child(_category_row)
+	for c in CATEGORIES:
+		var b := Button.new()
+		b.text = Strings.t("ui.craft.cat.%s" % c)
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 13)
+		for state: String in ["font_pressed_color", "font_hover_pressed_color"]:
+			b.add_theme_color_override(state, Color(1.0, 0.8, 0.35))
+		b.pressed.connect(show_category.bind(c))
+		_category_buttons[c] = b
+		_category_row.add_child(b)
 	_book_scroll = ScrollContainer.new()
 	_book_scroll.custom_minimum_size = Vector2(380, 230)
 	_book_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -278,6 +346,10 @@ func _make_crafting() -> Control:
 	_book.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_book.add_theme_constant_override("separation", 3)
 	_book_scroll.add_child(_book)
+	_nothing = Label.new()
+	_nothing.text = Strings.t("ui.craft.nothing")
+	_nothing.modulate = Color(1, 1, 1, 0.6)
+	_book.add_child(_nothing)
 	_spells = VBoxContainer.new()
 	_spells.custom_minimum_size = _book_scroll.custom_minimum_size
 	_spells.add_theme_constant_override("separation", 3)
@@ -323,6 +395,9 @@ func set_open(open: bool) -> void:
 		_open_hint.visible = not open  # the key hint is for the game view, not over this screen
 	if _message != null:
 		_message.text = ""
+	if search != null:
+		search.text = ""
+		_searched = ""
 	# Nothing keeps keyboard focus: a focused control would take the keys (and the player counts it as
 	# typing, so they could not move) until the screen was closed and opened again.
 	if is_inside_tree():
@@ -356,8 +431,40 @@ func click(index: int) -> void:
 	refresh()
 
 
+## S7-8: the recipe book shows `c`, one of CATEGORIES (and what is in the search box, if anything).
+func show_category(c: String) -> void:
+	category = c
+	_leave_search()
+	_book_scroll.scroll_vertical = 0
+	refresh()
+
+
+## Someone begins to type: everything is searched, whatever was shown before; a category pressed after that narrows it.
+func _on_search(text: String) -> void:
+	if _searched == "":
+		category = "all"
+	_searched = text
+	_book_scroll.scroll_vertical = 0
+	refresh()
+
+
+## Enter in the search box: the first thing found goes in the crafting area.
+func _pick_first() -> void:
+	var found := filtered(_craft.crafter, book_entries(_craft.crafter, _inventory, stations()), category, search.text)
+	_leave_search()
+	if not found.is_empty():
+		choose(found[0].id)
+
+
+## The keys do what they always do again.
+func _leave_search() -> void:
+	if search != null and search.has_focus():
+		search.release_focus()
+
+
 ## Puts recipe `id` in the crafting area.
 func choose(id: String) -> void:
+	_leave_search()
 	chosen = id
 	if _message != null:
 		_message.text = ""
@@ -405,8 +512,17 @@ func _refresh_crafting() -> void:
 	var near := stations()
 	_station_label.text = station_line(near)
 	var entries := book_entries(_craft.crafter, _inventory, near)
+	for c: String in _category_buttons:
+		var b: Button = _category_buttons[c]
+		b.visible = c in ["all", "ready"] or entries.any(func(e: Dictionary) -> bool: return _craft.crafter.recipes[e.id].category == c)
+		if c == category and not b.visible:
+			category = "all"  # (its season is over)
+	for c: String in _category_buttons:
+		(_category_buttons[c] as Button).set_pressed_no_signal(c == category)
+	entries = filtered(_craft.crafter, entries, category, search.text)
 	for id: String in book_rows:
-		(book_rows[id] as Button).visible = _craft.crafter.in_season(id)
+		(book_rows[id] as Button).visible = entries.any(func(e: Dictionary) -> bool: return e.id == id)
+	_nothing.visible = entries.is_empty()
 	for i in entries.size():
 		var e: Dictionary = entries[i]
 		var row: Button = book_rows[e.id]
@@ -421,6 +537,8 @@ func _refresh_crafting() -> void:
 		c.queue_free()
 	var spells := holds_tool() and enchant != null
 	_book_scroll.visible = not spells
+	_category_row.visible = not spells
+	search.visible = not spells
 	_spells.visible = spells
 	_book_title.text = Strings.t("enchant.title", {"points": points.call()}) if spells else Strings.t("ui.craft.book")
 	_craft_button.text = Strings.t("tool.mend" if holds_tool() else "ui.craft.button")
@@ -531,7 +649,17 @@ func _process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
-	if _typing_in_text():
+	if search != null and search.has_focus():
+		if event.keycode == KEY_ESCAPE:  # (first out of the search, then out of the screen)
+			search.text = ""
+			_searched = ""
+			_leave_search()
+			refresh()
+			get_viewport().set_input_as_handled()
+			return
+		if event.physical_keycode != KEY_TAB:
+			return
+	elif _typing_in_text():
 		return
 	var key: int = event.physical_keycode
 	var toggle := key == KEY_TAB or key == KEY_I or (key == KEY_E and is_open())

@@ -192,4 +192,14 @@ people, villages, structures) was timed; drawing was not. One run before and one
 - **Snow** no longer sorts its 4,096 columns when the camera jumps: the order is worked out once.
 - **Weather** asks the seed for the ground only where no land is loaded, and stops for the frame after about 1.5 ms of new columns.
 
-Left: one person takes 4-5 ms to make. It has not been measured in a window since.
+Left: one person takes 4-5 ms to make. 
+In a window afterwards (Low, vsync off, one run each, 170 blocks in 22 s up to the village, then into its square):
+
+| Part of the way | Average, before -> after | 99th percentile | Worst | Frames over 50 ms |
+|-------|---------|-----------|------|------------|
+| Walking up to the village | 96 -> 103 fps | 27 -> 27 ms | 73 -> 80 ms | 6 -> 5 |
+| Into the square | 109 -> 114 fps | 28 -> 25 ms | 64 -> 76 ms | 2 -> 1 |
+| Standing there | 143 -> 118 fps | 23 -> 24 ms | 76 -> 60 ms | 2 -> 1 |
+
+So the scripts' share of arriving is gone, but the few longest frames are as they were: they are not made by it. The one caught while
+standing in the village (87 ms in 20 s) had 3 ms of scripts and 78 ms inside Godot's drawing. What the drawing waits for is not known yet.

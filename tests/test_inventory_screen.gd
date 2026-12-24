@@ -143,6 +143,86 @@ func test_the_recipe_book_lists_ready_recipes_first_with_what_the_rest_still_nee
 	assert_eq(crafter.missing_items(inv, "bed"), {})
 
 
+func test_every_recipe_is_in_a_category() -> void:
+	var crafter := Crafter.load_file(ItemRegistry.load_file())
+	var used := {}
+	for id: String in crafter.recipe_ids():
+		var c: String = crafter.recipes[id].category
+		assert_true(c in InventoryScreen.CATEGORIES.slice(2), "%s: '%s'" % [id, c])
+		used[c] = true
+		if c == "christmas":
+			assert_eq(crafter.recipes[id].season, Christmas.NAME, id)
+	assert_eq(used.size(), InventoryScreen.CATEGORIES.size() - 2, "none is empty")
+	for c in InventoryScreen.CATEGORIES:
+		assert_true(Strings.t("ui.craft.cat.%s" % c) != "ui.craft.cat.%s" % c, c)
+
+
+func test_searching_the_recipe_book() -> void:
+	var inv := _inv({"planks": 5, "log": 1})
+	var crafter := Crafter.load_file(inv.registry)
+	crafter.season = Christmas.NAME
+	var all := InventoryScreen.book_entries(crafter, inv, [])
+	var ids := func(category: String, text: String) -> Array:
+		return InventoryScreen.filtered(crafter, all, category, text).map(func(e: Dictionary) -> String: return e.id)
+	assert_eq(ids.call("all", "").size(), all.size())
+	assert_eq(ids.call("all", "  ").size(), all.size())
+	var beds: Array = ids.call("all", "BED")
+	for id in ["bed", "cat_bed", "pet_bed"]:
+		assert_true(id in beds, id)
+	assert_eq(ids.call("tools", "axe stone")[0], "stone_axe", "words in any order")
+	assert_false("bed" in ids.call("tools", ""))
+	assert_true(ids.call("ready", "").all(func(id: String) -> bool: return crafter.can_craft(inv, id, []) == ""))
+	assert_true("workbench" in ids.call("ready", ""))
+	var planks: Array = ids.call("all", "planks")
+	assert_true(planks.find("planks_from_pine") < planks.find("chest"), "what is called that first, then what is made of it")
+	assert_eq(ids.call("all", "zzz"), [])
+
+
+func test_typing_in_the_search_box() -> void:
+	var inv := _inv({"planks": 5})
+	var craft := CraftSync.new()
+	craft.crafter = Crafter.load_file(inv.registry)
+	host.add_child(craft)
+	var screen := InventoryScreen.new()
+	screen.setup(inv, inv.registry, craft)
+	host.add_child(screen)
+	var mode := Input.mouse_mode
+	var press := func(key: int, letter: int = 0) -> void:
+		var ev := InputEventKey.new()
+		ev.keycode = key as Key
+		ev.physical_keycode = key as Key
+		ev.unicode = letter
+		ev.pressed = true
+		host.get_viewport().push_input(ev)
+	screen.set_open(true)
+	assert_false((screen._category_buttons.christmas as Button).visible, "not in this season")
+	screen.show_category("food")
+	assert_true(screen.book_rows.clover_tea.visible and not screen.book_rows.chest.visible)
+	screen.search.grab_focus()
+	for l in "chest":
+		press.call(l.to_upper().unicode_at(0), l.unicode_at(0))
+	await host.get_tree().process_frame  # (the box tells of its new text a moment later)
+	assert_eq([screen.is_open(), screen.search.text, screen.category], [true, "chest", "all"], "C and E are letters here")
+	assert_true(screen.book_rows.chest.visible and not screen.book_rows.clover_tea.visible)
+	press.call(KEY_ENTER)
+	assert_eq([screen.chosen, screen.search.has_focus()], ["chest", false], "Enter picks it")
+	screen.search.grab_focus()
+	press.call(KEY_ESCAPE)
+	assert_eq([screen.is_open(), screen.search.text, screen.search.has_focus()], [true, "", false], "Esc: out of the search first")
+	screen.search.grab_focus()
+	press.call(KEY_TAB)
+	assert_false(screen.is_open(), "Tab closes it from there too")
+	assert_true(host.get_viewport().gui_get_focus_owner() == null)
+	screen.set_open(true)
+	screen.search.text = "zzz"
+	screen._on_search("zzz")
+	assert_true(screen._nothing.visible)
+	screen.set_open(false)
+	screen.free()
+	craft.free()
+	Input.mouse_mode = mode
+
+
 func test_e_opens_the_inventory_only_with_nothing_to_interact_with() -> void:
 	var inv := _inv()
 	var screen := InventoryScreen.new()
