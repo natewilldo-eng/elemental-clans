@@ -35,12 +35,22 @@ static func can_eat(item: String) -> bool:
 
 ## How much of a stomach (Hunger.FULL) `item` fills.
 static func fill(item: String) -> float:
-	return clampf(float(JsonUtil.int_or(_raw().get(item, _food(item).get("fill")), 0)), 0.0, Hunger.FULL)
+	return clampf(float(JsonUtil.int_or(_food(item).get("fill"), 0)), 0.0, Hunger.FULL)
 
 
 static func _raw() -> Dictionary:
 	var r: Variant = data().get("raw")
 	return r if r is Dictionary else {}
+
+
+## S7-22: how long eating `item` takes (seconds): a snack is soon gone.
+static func eat_seconds(item: String) -> float:
+	return 1.0 if fill(item) <= 10.0 else 1.7
+
+
+## True for what is drunk, not chewed.
+static func is_drink(item: String) -> bool:
+	return look(item).in == "cup"
 
 
 ## Half hearts that `item` gives back at once.
@@ -110,7 +120,7 @@ static func look(item: String) -> Dictionary:
 
 
 static func _food(item: String) -> Dictionary:
-	var f: Variant = (data().foods as Dictionary).get(item)
+	var f: Variant = (data().foods as Dictionary).get(item, _raw().get(item))
 	return f if f is Dictionary else {}
 
 

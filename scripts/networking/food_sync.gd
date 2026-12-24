@@ -79,6 +79,13 @@ func forget(peer: int) -> void:
 	_last.erase(peer)
 
 
+## This peer: whether eating `item` would do this player any good, as far as they can see (the host has the last word).
+func may_eat(item: String) -> bool:
+	var mortal := health != null and not health.peaceful
+	return Meals.would_help(item, mine, health.points if health != null else Hearts.MAX, mortal) \
+		or (mortal and hunger != null and Hunger.has_room({"food": hunger.halves * Hunger.FULL / Hunger.HALVES}, Meals.fill(item)))
+
+
 ## This player eats what is in slot `slot` of their pack.
 func request_eat(slot: int, item: String) -> void:
 	if is_host:

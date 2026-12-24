@@ -1244,6 +1244,8 @@ func _setup_local_player() -> void:
 		if why == "":
 			edit_sync.request_bag(slot)
 		prompt.show_message(Strings.t(why) if why != "" else Strings.t("ui.inventory.back_on", {"pack": registry.display_name(pack), "n": registry.room(pack)})))
+	interactor.may_eat = food.may_eat
+	interactor.not_hungry.connect(func() -> void: prompt.show_message(Strings.t(FoodSync.ERRORS.full)))
 	interactor.food_used.connect(food.request_eat)
 	hunger.told.connect(func(what: String) -> void: prompt.show_message(Strings.t("hunger.%s" % what)))
 	health.hearts_changed.connect(func(_points: int, cause: String) -> void:
@@ -1261,7 +1263,7 @@ func _setup_local_player() -> void:
 		elif interactor.selected_item() == BoatSync.ITEM:
 			prompt.show_message(Strings.t("boat.hint"))
 		elif Meals.can_eat(interactor.selected_item()) and (Meals.is_food(interactor.selected_item()) or not health.peaceful):
-			prompt.show_message(Strings.t("meal.hint", {"dish": registry.display_name(interactor.selected_item()), "does": Meals.line(interactor.selected_item())}))
+			prompt.show_message(Strings.t("meal.hint_drink" if Meals.is_drink(interactor.selected_item()) else "meal.hint", {"dish": registry.display_name(interactor.selected_item()), "does": Meals.line(interactor.selected_item())}))
 		elif my_inventory.uses_left(interactor.selected) == 0:
 			prompt.show_message(Strings.t("tool.worn_out", {"tool": registry.display_name(interactor.selected_item())})))
 	interactor.tool_worn_out.connect(func(item: String) -> void:

@@ -14,6 +14,8 @@ const ELBOW := Vector3(0.72, -1.25, 0.1)
 const LEAN := Vector3(-0.32, 0.42, -0.1)
 const RAISE := 0.62
 const STRIKE := 0.72
+## S7-22: where the hand is while eating: just under the mouth.
+const AT_MOUTH := Vector3(0.1, -0.3, -0.6)
 ## One swing when nothing is being dug (seconds).
 const ONE_SWING := 0.3
 const CHIPS := 9
@@ -31,6 +33,8 @@ var _single := -1.0  # 0..1 through one swing, or -1
 var _turn := 0.0     # where the swing is: 1 raised, -1 landed, 0 at rest
 var _up := 0.0       # 0..1: how far a newly taken thing has come into view
 var _bob := 0.0
+var _eat := 0.0      # 0..1: how far the hand is up at the mouth
+var _chew := 0.0
 
 
 func setup(p: PlayerController, p_interactor: BlockInteractor) -> void:
@@ -38,6 +42,7 @@ func setup(p: PlayerController, p_interactor: BlockInteractor) -> void:
 	interactor = p_interactor
 	interactor.struck.connect(_on_struck)
 	interactor.tapped.connect(swing_once)
+	interactor.bitten.connect(_on_bitten)
 
 
 func _ready() -> void:
@@ -117,17 +122,24 @@ func _process(delta: float) -> void:
 	player.digging = at >= 0.0 and visible
 	var want := HeldTool.swing(at) if at >= 0.0 else 0.0
 	_turn = lerpf(_turn, want, 1.0 - exp(-delta * (38.0 if at >= 0.0 else 12.0)))
-	pose(_turn, smoothstep(0.0, 1.0, _up), _walk_bob(delta))
+	var eats := interactor.eating >= 0.0 and visible
+	player.eating = eats
+	_eat = move_toward(_eat, 1.0 if eats else 0.0, delta * 6.0)
+	_chew = _chew + delta if eats else 0.0
+	tool.scale = Vector3.ONE * (1.0 - 0.35 * maxf(interactor.eating, 0.0)) if eats and not Meals.is_drink(tool.item) else Vector3.ONE  # (less of it with each bite)
+	pose(_turn, smoothstep(0.0, 1.0, _up), _walk_bob(delta), smoothstep(0.0, 1.0, _eat))
 
 
-## Puts the arm where it belongs: `turn` as in HeldTool.swing, `up` 0..1 into view, `bob` for walking.
-func pose(turn: float, up: float, bob: Vector3) -> void:
+## Puts the arm where it belongs: `turn` as in HeldTool.swing, `up` 0..1 into view, `bob` for walking, `eat` 0..1 up at the mouth.
+func pose(turn: float, up: float, bob: Vector3, eat: float = 0.0) -> void:
 	var raised := maxf(turn, 0.0)
 	var landed := maxf(-turn, 0.0)
 	var hand := PLACE + Vector3(0, (up - 1.0) * 0.5, 0) + bob + Vector3(0.02, 0.02, -0.14) * raised + Vector3(-0.3, 0.06, -0.14) * landed
+	if eat > 0.0:  # up to the mouth, and a nod towards it with each bite
+		hand = hand.lerp(AT_MOUTH + Vector3(0, absf(sin(_chew * PI / BlockInteractor.BITE_SECONDS)) * (0.02 if player != null and player.comfort else 0.06), 0), eat)
 	position = hand * SCALE
 	var lean := LEAN if HeldTool.has_shape(tool.item) else Vector3(0.0, 0.25, 0.0)
-	rotation = Vector3(lean.x + raised * RAISE - landed * STRIKE, lean.y, lean.z + landed * 0.18)
+	rotation = Vector3(lean.x + raised * RAISE - landed * STRIKE, lean.y, lean.z + landed * 0.18) + Vector3(0.45 if Meals.is_drink(tool.item) else 0.2, -0.1, 0.12) * eat
 	var up_arm := (hand - ELBOW).normalized()
 	var side := up_arm.cross(Vector3.BACK).normalized()
 	_arm.basis = Basis.from_euler(rotation).inverse() * Basis(side, up_arm, side.cross(up_arm))
@@ -141,6 +153,20 @@ func _walk_bob(delta: float) -> Vector3:
 	else:
 		_bob += delta * minf(speed, 8.0) * 1.5
 	return Vector3(sin(_bob) * 0.018, -absf(sin(_bob)) * 0.022, 0.0)
+
+
+## S7-22: a bite: a munch (or a gulp), and crumbs.
+func _on_bitten(food: String) -> void:
+	var cam := interactor.camera.global_transform
+	bite_effects(interactor.controller, cam * Vector3(0.05, -0.16, -0.5), food, -9.0)
+
+
+## A bite of `food` at `at`, seen and heard.
+static func bite_effects(parent: Node, at: Vector3, food: String, loud: float) -> void:
+	var drink := Meals.is_drink(food)
+	BlockEffects.sound(parent, at, BlockSfx.bite(drink), loud)
+	if not drink:
+		BlockEffects.burst(parent, at, Meals.look(food).color, 6, 0.9, 0.018, 0.03)
 
 
 ## A blow landed on block `id` in `cell`: chips of wood, crumbs of earth, or sparks from stone, and a soft knock.

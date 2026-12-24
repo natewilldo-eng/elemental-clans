@@ -75,6 +75,42 @@ static func _make(kind: String, block_id: int) -> AudioStreamWAV:
 	return wav
 
 
+## S7-22: a bite of something to eat: a few quick crunches; or, for a `drink`, a gulp.
+static func bite(drink: bool) -> AudioStreamWAV:
+	var key := "gulp" if drink else "munch"
+	if _cache.has(key):
+		return _cache[key]
+	var n := int((0.2 if drink else 0.22) * MIX_RATE)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	var lp := 0.0
+	var phase := 0.0
+	for i in range(n):
+		var t := float(i) / MIX_RATE
+		var s := 0.0
+		if drink:
+			phase += TAU * lerpf(150.0, 420.0, pow(t / 0.2, 2.0)) / MIX_RATE  # the pitch runs up as it goes down
+			s = sin(phase) * sin(PI * t / 0.2) * 0.7
+		else:
+			lp = lerpf(rng.randf_range(-1.0, 1.0), lp, 0.45)
+			for k in 3:
+				var u := t - k * 0.055
+				if u >= 0.0:
+					s += lp * exp(-55.0 * u) * minf(1.0, u * 900.0) * (1.0 - k * 0.22)
+			s += sin(TAU * 130.0 * t) * exp(-30.0 * t) * minf(1.0, t * 400.0) * 0.3
+			s *= minf(1.0, (0.22 - t) * 60.0)  # (it ends in silence)
+		data.encode_s16(i * 2, int(clampf(s * 0.7, -1.0, 1.0) * 32767.0))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = MIX_RATE
+	wav.stereo = false
+	wav.data = data
+	_cache[key] = wav
+	return wav
+
+
 ## A soft rising three-note chime, for something finished together (S4-11: a ruin rebuilt).
 static func chime() -> AudioStreamWAV:
 	if _cache.has("chime"):

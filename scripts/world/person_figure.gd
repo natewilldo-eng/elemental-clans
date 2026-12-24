@@ -25,6 +25,8 @@ var sitting := false
 var arms_up := false
 ## S6-18: true while swinging what is in the right hand.
 var swinging := false
+## S7-22: true while eating what is in the right hand.
+var eating := false
 ## How fast the legs go (1 at a walk).
 var pace := 1.0
 ## What it was last built from.
@@ -41,6 +43,7 @@ var _to_blink := 1.0
 var _held: HeldTool
 var _held_word := ""
 var _swing_at := 0.0
+var _chew := 0.0
 var _reach := 0.0  # how far the right arm is out in front (radians)
 
 static var _mat: StandardMaterial3D
@@ -115,7 +118,10 @@ func hold(word: String) -> void:
 func _reach_now(delta: float) -> float:
 	_swing_at = fmod(_swing_at + delta / BlockInteractor.SWING_SECONDS, 1.0) if swinging else 0.0
 	var want := 1.15 + HeldTool.swing(_swing_at) * 0.75 if swinging else (0.5 if _held != null and _held.item != "" else 0.0)
-	_reach = lerpf(_reach, want, 1.0 - exp(-delta * (30.0 if swinging else 10.0)))
+	_chew = _chew + delta if eating else 0.0
+	if eating:
+		want = 1.82 + absf(sin(_chew * PI / BlockInteractor.BITE_SECONDS)) * 0.22  # up at the mouth
+	_reach = lerpf(_reach, want, 1.0 - exp(-delta * (30.0 if swinging else 14.0 if eating else 10.0)))
 	return _reach
 
 
@@ -128,7 +134,10 @@ func _process(delta: float) -> void:
 		_arms[i].rotation.x = PI * 0.95 if arms_up else (0.7 if sitting else -swing * 0.8)
 	if _arms.size() > 1 and not arms_up:
 		var reach := _reach_now(delta)
-		_arms[1].rotation.x = _arms[1].rotation.x * (1.0 - minf(reach, 0.8)) + reach
+		_arms[1].rotation.x = _arms[1].rotation.x * (1.0 - clampf(reach, 0.0, 1.0 if eating else 0.8)) + reach
+		var soon := 1.0 - exp(-delta * 12.0)  # S7-22: in towards the mouth; it has no elbow, so it draws in a little instead
+		_arms[1].rotation.z = lerpf(_arms[1].rotation.z, -0.75 if eating else 0.0, soon)
+		_arms[1].scale.y = lerpf(_arms[1].scale.y, 0.75 if eating else 1.0, soon)
 	if _skirt != null:  # it gives a little with each step, and lies over the knees of someone sitting
 		_skirt.scale = Vector3(1.0, 0.5, 1.7) if sitting else Vector3(1.0, 1.0, 1.0 + absf(sin(_anim)) * _swing * 0.35)
 		_skirt.position.z = -0.14 if sitting else 0.0

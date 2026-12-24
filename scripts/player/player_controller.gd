@@ -155,6 +155,8 @@ var held_still := false
 ## which shows it on their body.
 var held := ""
 var digging := false
+## S7-22: eating what is in the hand (synced, for the others to see).
+var eating := false
 ## S4-15: true while dazed after running out of hearts: no walking or jumping.
 var dazed := false
 ## S4-15: walking speed scale in the dark mist (DarkMist.speed_scale); 1 outside it.

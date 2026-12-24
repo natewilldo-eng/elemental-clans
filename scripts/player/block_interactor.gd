@@ -21,8 +21,11 @@ signal chest_used(cell: Vector3i)
 signal tool_used(item: String)
 ## S6-13: right click with a pack in the hand: put it on.
 signal pack_used(slot: int)
-## Emitted when the player right-clicks holding a dish (S7-5; the world asks FoodSync).
+## Emitted when the player has eaten up what they hold (S7-5; the world asks FoodSync): right click, held (S7-22).
 signal food_used(slot: int, item: String)
+## S7-22: one more bite taken of `item`; and right click on food that would do nothing now.
+signal bitten(item: String)
+signal not_hungry
 ## S7-18: a rowboat in hand, on the water below `cell` (null: no water in reach), facing `yaw`.
 signal boat_used(slot: int, cell: Variant, yaw: float)
 ## S6-8: a right click on a chair, a sign, a tape player or a waystone.
@@ -37,6 +40,8 @@ signal tool_worn_out(item: String)
 signal struck(cell: Vector3i, id: int)
 signal tapped
 
+## S7-22: from one bite to the next (seconds).
+const BITE_SECONDS := 0.3
 ## About how long one swing takes while digging (seconds).
 const SWING_SECONDS := 0.36
 const REACH := 6.0
@@ -66,6 +71,13 @@ var dig_cell := Vector3i(0, -10000, 0)
 var dig_held := 0.0
 ## S6-18: how far through a swing the hand is while digging, 0..1 (a blow lands at 1); -1 when not.
 var swing := -1.0
+## S7-22: how far through eating what is in the hand, 0..1; -1 when not.
+var eating := -1.0
+## Callable(item) -> bool: would eating it do any good (FoodSync.may_eat)? Unset: always.
+var may_eat: Callable
+var _eat_item := ""
+var _eat_slot := -1
+var _bites := 0
 var _blows := 0
 var _since_break := 1.0
 var _hand := [-1, "", -1]  # the slot held, what is in it, its uses left
@@ -127,6 +139,7 @@ func _in_jeep() -> bool:
 
 
 func _process(_delta: float) -> void:
+	eat_step(_delta, Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
 	if _in_jeep():
 		has_target = false
 		breaking = false
@@ -171,7 +184,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if holding_pack():
 			pack_used.emit(selected)
 		elif Meals.can_eat(selected_item()):
-			food_used.emit(selected, selected_item())
+			start_eating()
 		else:
 			tool_used.emit(selected_item())  # tools work anywhere, even pointing at the sky
 		get_viewport().set_input_as_handled()
@@ -207,6 +220,38 @@ func _unhandled_input(event: InputEvent) -> void:
 			else:
 				place_selected()
 			get_viewport().set_input_as_handled()
+
+
+## S7-22: begins to eat what is in the hand, if that would do any good.
+func start_eating() -> void:
+	if may_eat.is_valid() and not may_eat.call(selected_item()):
+		not_hungry.emit()
+		return
+	_eat_item = selected_item()
+	_eat_slot = selected
+	eating = 0.0
+	_bites = 0
+
+
+## S7-22: one frame of eating. It goes on while right click is `held` and the same food is in the hand, bite by bite, and is
+## given up otherwise, with nothing eaten. When it is gone the next one follows, as long as it would do any good.
+func eat_step(delta: float, held: bool) -> void:
+	if eating < 0.0:
+		return
+	var p := body as PlayerController
+	if not held or selected != _eat_slot or selected_item() != _eat_item or (p != null and (p.riding or p.dazed or p.held_still or p.sleeping)) \
+			or (may_eat.is_valid() and not may_eat.call(_eat_item)):
+		eating = -1.0
+		return
+	var whole := Meals.eat_seconds(_eat_item)
+	eating += delta / whole
+	if int(eating * whole / BITE_SECONDS) > _bites and eating < 1.0:
+		_bites += 1
+		bitten.emit(_eat_item)
+	if eating >= 1.0:
+		food_used.emit(_eat_slot, _eat_item)
+		eating = 0.0
+		_bites = 0
 
 
 ## S4-3: one frame of holding to break. While `breaking` and the button is down, the time on the

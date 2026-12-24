@@ -3,7 +3,7 @@
   "_comment": "S7-5: what players can eat (Meals). fill: how much of a stomach (100) it fills (S7-20, Hunger). raw: what can be eaten just as it is, and only fills. hearts: half hearts given back at once. quick and warm: how many seconds each lasts. quick: walking and running this many times as fast. warm: hearts come back refill times as fast, and the dark mist wears them down at mist times its pace. A dish is an item with the same id, made at a hearth (data/recipes.json). look: what it is served in (cup, bowl, plate or loaf), the colour of what is in it, and of what lies on top (none: left out).",
   "quick": 1.12,
   "warm": {"refill": 2.0, "mist": 0.5},
-  "raw": {"berries": 8},
+  "raw": {"berries": {"fill": 8, "look": {"color": [0.8, 0.14, 0.2]}}},
   "foods": {
     "clover_tea":   {"fill": 10, "quick": 120, "look": {"in": "cup", "color": [0.62, 0.72, 0.34], "bits": [0.93, 0.78, 0.85]}},
     "berry_tart":   {"fill": 30, "quick": 240, "look": {"in": "plate", "color": [0.85, 0.62, 0.36], "bits": [0.8, 0.18, 0.2]}},
