@@ -17,7 +17,7 @@ func setup(p_food: FoodSync) -> void:
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_label.offset_left = 384.0  # over the hotbar's right end, as the hearts
 	_label.offset_right = 384.0
-	_label.offset_top = -(HeartsBar.BOTTOM + HeartsBar.HEART)
+	_label.offset_top = -(HeartsBar.BOTTOM + HeartsBar.HEART * 2.0 + 5.0)  # (over the loaves: HungerBar)
 	_label.offset_bottom = _label.offset_top
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_label.add_theme_font_size_override("font_size", 16)

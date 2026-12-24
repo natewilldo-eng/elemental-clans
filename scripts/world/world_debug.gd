@@ -23,6 +23,7 @@ func register(console: DebugConsole) -> void:
 	console.add_command("found", cmd_found)
 	console.add_command("hearts", cmd_hearts)
 	console.add_command("hurt", cmd_hurt)
+	console.add_command("hunger", cmd_hunger)
 	console.add_command("mist", cmd_mist)
 	console.add_command("weather", cmd_weather)
 	console.add_command("wildlife", func() -> String: return Strings.t("debug.wildlife", w.wildlife.showing()))
@@ -427,6 +428,14 @@ func cmd_hearts(_args: PackedStringArray) -> String:
 	if w.health.peaceful:
 		return Strings.t("debug.hearts.peaceful")
 	return Strings.t("debug.hearts", {"points": w.health.points, "max": Hearts.MAX})
+
+
+## `/hunger`: what is left in your stomach. `/hunger N` (host, debug builds): makes that N of 100.
+func cmd_hunger(args: PackedStringArray) -> String:
+	if args.size() == 1 and args[0].is_valid_int() and OS.is_debug_build() and w.edit_sync.is_host:
+		w.hunger.kept[w.health._pid(w.hunger.local_peer)] = Hunger.clean([args[0].to_int(), 0, 0])
+		w.hunger.tick(0.0)
+	return Strings.t("debug.hunger", {"halves": w.hunger.halves, "max": Hunger.HALVES})
 
 
 ## `/hurt N` (host, debug builds): take N half hearts, to try the daze.

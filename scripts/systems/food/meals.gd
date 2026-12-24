@@ -1,7 +1,7 @@
 class_name Meals
 extends RefCounted
-## S7-5: what eating does (data/foods.json). Pure functions; FoodSync is the host doing it. Nobody is ever hungry: a dish
-## helps for a while, and going without costs nothing.
+## S7-5: what eating does (data/foods.json). Pure functions; FoodSync is the host doing it. A dish helps for a while;
+## everything that can be eaten also fills the stomach (S7-20, Hunger).
 
 const PATH := "res://data/foods.json"
 ## What a dish can give for a while.
@@ -26,6 +26,21 @@ static func ids() -> Array:
 
 static func is_food(item: String) -> bool:
 	return (data().foods as Dictionary).has(item)
+
+
+## True for whatever can be eaten: the dishes, and what is eaten just as it is (berries).
+static func can_eat(item: String) -> bool:
+	return is_food(item) or _raw().has(item)
+
+
+## How much of a stomach (Hunger.FULL) `item` fills.
+static func fill(item: String) -> float:
+	return clampf(float(JsonUtil.int_or(_raw().get(item, _food(item).get("fill")), 0)), 0.0, Hunger.FULL)
+
+
+static func _raw() -> Dictionary:
+	var r: Variant = data().get("raw")
+	return r if r is Dictionary else {}
 
 
 ## Half hearts that `item` gives back at once.
@@ -74,6 +89,9 @@ static func warm_mist() -> float:
 ## "Quick feet for 4 minutes, 1 heart back": what `item` does, for the player.
 static func line(item: String) -> String:
 	var parts := PackedStringArray()
+	var f := fill(item)
+	if f > 0.0:
+		parts.append(Strings.t("meal.fill.little" if f <= 10.0 else "meal.fill.some" if f < 35.0 else "meal.fill.well"))
 	for effect in EFFECTS:
 		var s := seconds(item, effect)
 		if s > 0.0:

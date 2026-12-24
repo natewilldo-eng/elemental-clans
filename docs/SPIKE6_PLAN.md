@@ -46,6 +46,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S7-17 | One look for every window, the hotbar and the compass: parchment and leather | Built |
 | S7-18 | Rowboats: made at a workbench, launched on any open water, two seats and a pet in the bow | Built |
 | S7-19 | Cut trees fall over, and their logs are chopped on the ground (asked for 2026-12-24); winning a jeep paint is announced where it is seen | Built |
+| S7-20 | Hunger (asked for 2026-12-24): five loaves over the hearts; an empty stomach slows you, then costs half a heart at a time, three hearts at most | Built |
 | S7-12 | Tidying: the debug commands moved out of world.gd | Built |
 | S7-11 | Light puzzles: each old city square has one of five, some with prisms and several stones to light | Built |
 | S7-10 | The Lantern Walk (Christmas): a village's light, carried to the next one by night; three villages joined bring a star and a star lantern for everyone | Built |
@@ -264,6 +265,16 @@ hand (stone: 4), 1200 uses (stone: 400), mended with one skystone. Pale blue hea
 Look at a player within 4 blocks while holding something: **R** gives them one, **Shift+R** the whole stack. Both are told. The
 host moves it in one step (`GiveSync`, `Inventory.hand_to`): what does not fit stays with the giver, and tools keep their wear
 and enchantments. Pets and village people in view keep R for themselves.
+
+### S7-20: Hunger (2026-12-24)
+
+- The host keeps how full everyone is, by player ID, and saves it. A full stomach lasts 30 minutes of play on Normal, 45 on Gentle and
+  21 on Bold; nobody is hungry in a Peaceful world. It stands still on a break, during the daze, and for someone who has not moved
+  for three minutes. Everyone starts full, in older worlds too.
+- Running low: a message. Empty: 70% speed and hearts do not come back; after two minutes half a heart, then one each minute, three
+  hearts at most until they eat, and never the last half heart. Any food ends it. Nearly full: hearts come back a quarter faster.
+- Every dish fills some of it (`fill` in data/foods.json), and berries can be eaten just as they are (`raw`).
+- The numbers are in data/hunger.json. Protocol 63, save format 35. `/hunger N` (host, debug builds) sets your own.
 
 ### S6-18: Tools in the hand (2026-12-23)
 

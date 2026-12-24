@@ -70,7 +70,7 @@ func show_slot(slot: Dictionary, registry: ItemRegistry, key: String = "") -> vo
 	if enchanted:
 		tooltip_text += "\n" + Enchantments.line(slot.ench)
 	queue_redraw()
-	if Meals.is_food(_item):
+	if Meals.can_eat(_item):
 		tooltip_text += "\n" + Meals.line(_item)
 		if Meals.seconds(_item, "warm") > 0.0:
 			tooltip_text += "\n" + Strings.t("meal.warm_means")

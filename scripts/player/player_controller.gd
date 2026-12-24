@@ -161,6 +161,8 @@ var dazed := false
 var mist_slow := 1.0
 ## S7-5: walking speed scale from what this player ate (Meals.speed); 1 without.
 var meal_speed := 1.0
+## S7-20: walking speed scale of an empty stomach (HungerSync.speed); 1 otherwise.
+var hunger_slow := 1.0
 
 ## The player pressed a movement key or jump while in bed: they want to get up.
 signal wants_to_get_up
@@ -499,7 +501,7 @@ func _physics_process(delta: float) -> void:
 	# Sprint only forwards-ish, like most first-person games.
 	var sprinting := not typing and (Input.is_action_pressed("sprint") or tap_sprint) and input.y < -0.1
 	stagger = maxf(stagger - delta, 0.0)
-	var speed := move_speed(sprinting, stagger > 0.0) * mist_slow * meal_speed
+	var speed := move_speed(sprinting, stagger > 0.0) * mist_slow * meal_speed * hunger_slow
 	var glide := should_glide(is_on_floor(), velocity.y, not typing and Input.is_action_pressed("jump"),
 		can_glide.is_valid() and can_glide.call(), gliding)
 	updraft_left = maxf(updraft_left - delta, 0.0)

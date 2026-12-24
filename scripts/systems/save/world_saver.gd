@@ -66,6 +66,8 @@ var saplings: Callable
 var discoveries: Callable
 ## Returns HealthSync.to_save() (S4-15), saved as "health".
 var health: Callable
+## Returns HungerSync.to_save() (S7-20), saved as "hunger".
+var hunger: Callable
 ## Returns PlaceSync.to_save(), saved as "places".
 var places: Callable
 
@@ -297,6 +299,8 @@ func _envelope() -> Dictionary:
 		extras["discoveries"] = discoveries.call()
 	if health.is_valid():
 		extras["health"] = health.call()
+	if hunger.is_valid():
+		extras["hunger"] = hunger.call()
 	if places.is_valid():
 		extras["places"] = places.call()
 	if jeeps.is_valid():

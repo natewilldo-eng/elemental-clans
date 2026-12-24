@@ -163,14 +163,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		tapped.emit()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
-			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and (holding_tool() or holding_pack() or Meals.is_food(selected_item())) \
+			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and (holding_tool() or holding_pack() or Meals.can_eat(selected_item())) \
 			and not (has_target and (_voxel_tool.get_voxel(target) in [BlockLibrary.WORKBENCH, BlockLibrary.KILN, BlockLibrary.HEARTH, BlockLibrary.BED, BlockLibrary.BED_HEAD] \
 				or BlockLibrary.is_chest(_voxel_tool.get_voxel(target)) \
 				or BlockLibrary.is_chair(_voxel_tool.get_voxel(target)) or BlockLibrary.is_sign(_voxel_tool.get_voxel(target)) or _voxel_tool.get_voxel(target) == BlockLibrary.WAYSTONE or BlockLibrary.is_tape_player(_voxel_tool.get_voxel(target)) or FestiveShapes.is_present(_voxel_tool.get_voxel(target)) \
 				or BlockLibrary.usable(_voxel_tool.get_voxel(target)))):
 		if holding_pack():
 			pack_used.emit(selected)
-		elif Meals.is_food(selected_item()):
+		elif Meals.can_eat(selected_item()):
 			food_used.emit(selected, selected_item())
 		else:
 			tool_used.emit(selected_item())  # tools work anywhere, even pointing at the sky

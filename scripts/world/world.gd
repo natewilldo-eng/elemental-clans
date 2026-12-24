@@ -85,6 +85,7 @@ var compass_bar: CompassBar
 var health: HealthSync
 var food: FoodSync
 var meal_bar: MealBar
+var hunger: HungerSync
 ## Where each player left off.
 var places: PlaceSync
 var hearts_bar: HeartsBar
@@ -405,6 +406,15 @@ func _start(p_seed: int) -> void:
 	food.setup(building, health, 1 if edit_sync.is_host else 0)
 	health.warm = food.is_warm
 	add_child(food)
+	hunger = HungerSync.new()  # S7-20
+	hunger.name = "HungerSync"  # same path on every peer: its RPCs depend on it
+	hunger.setup(health, 1 if edit_sync.is_host else 0)
+	if not save.is_empty():
+		hunger.load_saved(save.envelope.get("hunger"))
+	hunger.player_for = func(peer: int) -> Node3D: return players.get_node_or_null(str(peer)) as Node3D
+	health.fed = hunger.refill_of
+	food.hunger = hunger
+	add_child(hunger)
 	places = PlaceSync.new()
 	places.name = "PlaceSync"  # same path on every peer: its RPCs depend on it
 	places.setup(1 if edit_sync.is_host else 0)
@@ -645,6 +655,7 @@ func _start(p_seed: int) -> void:
 		saver.memory = memory.to_save
 		saver.discoveries = compass.to_save
 		saver.health = health.to_save
+		saver.hunger = hunger.to_save
 		saver.places = places.to_save
 		saver.jeeps = jeeps.to_save
 		saver.settle = func() -> void: tree_faller.fall(0.0, true)
@@ -885,6 +896,12 @@ func _setup_mist() -> void:
 
 ## Player bodies by peer id (never pets).
 ## True while player `peer` is on a break (their screen says so: PlayerController.held_still).
+func _slow_the_hungry() -> void:
+	var me := local_player as PlayerController
+	if me != null:
+		me.hunger_slow = hunger.speed()
+
+
 func _is_resting(peer: int) -> bool:
 	var p := players.get_node_or_null(str(peer)) as PlayerController
 	return p != null and p.held_still
@@ -1071,6 +1088,12 @@ func _setup_local_player() -> void:
 		meal_bar.name = "MealBar"
 		meal_bar.setup(food)
 		add_child(meal_bar)
+		var hunger_bar := HungerBar.new()
+		hunger_bar.name = "HungerBar"
+		hunger_bar.setup(hunger)
+		add_child(hunger_bar)
+		hunger.changed.connect(_slow_the_hungry)
+		health.hearts_changed.connect(func(_points: int, _cause: String) -> void: _slow_the_hungry())  # (or the world became Peaceful)
 		food.changed.connect(func() -> void:
 			var me := local_player as PlayerController
 			if me != null:
@@ -1084,6 +1107,7 @@ func _setup_local_player() -> void:
 			if me != null:
 				me.dazed = false
 				me.respawn(at))
+	_slow_the_hungry()
 	p.landed.connect(health.report_fall)
 	prompt.held_item = interactor.selected_item
 	prompt.tapes = tapes
@@ -1221,6 +1245,10 @@ func _setup_local_player() -> void:
 			edit_sync.request_bag(slot)
 		prompt.show_message(Strings.t(why) if why != "" else Strings.t("ui.inventory.back_on", {"pack": registry.display_name(pack), "n": registry.room(pack)})))
 	interactor.food_used.connect(food.request_eat)
+	hunger.told.connect(func(what: String) -> void: prompt.show_message(Strings.t("hunger.%s" % what)))
+	health.hearts_changed.connect(func(_points: int, cause: String) -> void:
+		if cause == "hunger":
+			prompt.show_message(Strings.t("hunger.hurts")))
 	interactor.boat_used.connect(boats.request_launch)
 	food.ate.connect(func(item: String) -> void: prompt.show_message(Strings.t("meal.ate", {"dish": registry.display_name(item), "does": Meals.line(item)})))
 	food.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(FoodSync.ERRORS[why])))
@@ -1232,7 +1260,7 @@ func _setup_local_player() -> void:
 			prompt.show_message(Strings.t(hint))
 		elif interactor.selected_item() == BoatSync.ITEM:
 			prompt.show_message(Strings.t("boat.hint"))
-		elif Meals.is_food(interactor.selected_item()):
+		elif Meals.can_eat(interactor.selected_item()) and (Meals.is_food(interactor.selected_item()) or not health.peaceful):
 			prompt.show_message(Strings.t("meal.hint", {"dish": registry.display_name(interactor.selected_item()), "does": Meals.line(interactor.selected_item())}))
 		elif my_inventory.uses_left(interactor.selected) == 0:
 			prompt.show_message(Strings.t("tool.worn_out", {"tool": registry.display_name(interactor.selected_item())})))

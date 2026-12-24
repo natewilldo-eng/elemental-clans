@@ -110,6 +110,8 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | H -> C | `tapes_now`, `tape_now`, `tape_told` | [[cell, tape, seconds]] / cell, tape, seconds / what, tape | Which tape is in each player and how far it has played (-1: stopped); a message |
 | C -> H | `req_eat` | slot, item | FoodSync (S7-5, protocol 57): eat the dish in that slot. Refused (`meal_refused`: `full`, `no_item`) if it would do nothing or has moved. |
 | H -> C | `meal_now` | left, item | What the player has left of what they ate: `{"quick": seconds, "warm": seconds}`. Each peer counts it down by itself. |
+| C -> H | `req_hunger` | - | HungerSync (S7-20): sent once the peer's world is ready. |
+| H -> C | `hunger_now` | halves | What this player has left in their stomach (0-10), whenever that changes. At 0 their own peer walks slower. The half hearts it costs arrive as `health_now` (cause "hunger"). |
 | C -> H | `req_hand` | to, slot, item, whole | GiveSync (S6-19, protocol 56): hand one of what is in my slot, or the whole stack, to player `to`. The host checks that both play, are near each other, and that `item` is still in the slot, then moves it in one step; what does not fit stays. |
 | H -> C | `handed`, `not_handed` | peer, item, n, giving; why | To both players: what changed hands. To the giver: why not (`too_far`, `no_space`, `changed`). |
 | C -> H | `req_sit`, `req_rise`, `req_seats` | cell; (none); (none) | SeatSync (S6-8, protocol 52): sit on the chair there (the host checks reach and that it is free); get up; who sits? |

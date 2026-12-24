@@ -1,0 +1,11 @@
+{
+  "format_version": 1,
+  "_comment": "S7-20: hunger (Hunger). Someone full lasts lasts_seconds of playing (by how hard the world is; peaceful has none: nobody is hungry there). An empty stomach slows walking and running to empty_speed; after first_seconds of that it costs half a heart, and another every next_seconds, at most most_points half hearts until they eat, and never the last one. Hearts do not come back on an empty stomach, and come back well_fed times as fast above well_fed_from (of 100). What each food fills: fill in data/foods.json.",
+  "lasts_seconds": {"gentle": 2700, "normal": 1800, "bold": 1260},
+  "empty_speed": 0.7,
+  "first_seconds": 120,
+  "next_seconds": 60,
+  "most_points": 6,
+  "well_fed": 1.25,
+  "well_fed_from": 80
+}

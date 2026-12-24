@@ -69,7 +69,8 @@ extends Node
 ## 60: waystones (S7-13: WaystoneSync, block 208).
 ## 61: rowboats (S7-18: BoatSync).
 ## 62: trees tip over and their logs lie on the ground (S7-19: TreeFaller.tree_falls, blocks 209 to 216).
-const PROTOCOL_VERSION := 62
+## 63: hunger (S7-20: HungerSync).
+const PROTOCOL_VERSION := 63
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.

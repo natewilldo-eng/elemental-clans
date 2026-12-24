@@ -19,6 +19,8 @@ const ERRORS := {"full": "meal.full", "no_item": "meal.no_item"}
 var is_host := true
 var building: BuildingController
 var health: HealthSync
+## HOST. S7-20: how hungry everyone is. Null: nobody is.
+var hunger: HungerSync
 var local_peer := 1
 ## This player's: effect -> seconds left.
 var mine: Dictionary = {}
@@ -87,7 +89,7 @@ func request_eat(slot: int, item: String) -> void:
 
 ## HOST. Returns "" or why not: one of ERRORS, or "malformed", "too_fast", "no_player".
 func handle_eat(peer: int, slot: Variant, item: Variant, now_msec: int = -1) -> String:
-	if building == null or not slot is int or not item is String or not Meals.is_food(item):
+	if building == null or not slot is int or not item is String or not Meals.can_eat(item):
 		return "malformed"
 	var inv: Inventory = building.inventories.get(peer)
 	if inv == null or (health != null and (health.daze_left.has(peer) or health.is_resting(peer))):
@@ -100,13 +102,15 @@ func handle_eat(peer: int, slot: Variant, item: Variant, now_msec: int = -1) -> 
 		return _refuse(peer, "no_item")  # (it moved meanwhile)
 	var has: Dictionary = left.get(peer, {})
 	var points: int = health.hearts.get(peer, Hearts.MAX) if health != null else Hearts.MAX
-	if not Meals.would_help(item, has, points, health != null and not health.peaceful):
+	if not Meals.would_help(item, has, points, health != null and not health.peaceful) and not (hunger != null and hunger.has_room(peer, Meals.fill(item))):
 		return _refuse(peer, "full")
 	if not inv.take_from(slot, 1):
 		return _refuse(peer, "no_item")
 	left[peer] = Meals.after(item, has)
 	if health != null:
 		health.heal(peer, Meals.hearts(item))
+	if hunger != null:
+		hunger.feed(peer, Meals.fill(item))
 	if peer == local_peer and not transport.is_valid():
 		receive_meal(left[peer], item)
 	else:
@@ -123,7 +127,7 @@ func _refuse(peer: int, why: String) -> String:
 
 
 func receive_meal(now: Variant, item: Variant) -> void:
-	if not now is Dictionary or not item is String or not Meals.is_food(item):
+	if not now is Dictionary or not item is String or not Meals.can_eat(item):
 		return
 	mine = {}
 	for effect in Meals.EFFECTS:

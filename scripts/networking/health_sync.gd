@@ -59,6 +59,8 @@ var bed_check: Callable
 var resting: Callable
 ## HOST. Callable(peer) -> bool: true while a player is warm from what they ate (S7-5): hearts come back faster.
 var warm: Callable
+## HOST. Callable(peer) -> float: how many times as fast hearts come back to someone as hungry as that (S7-20); 0: not at all.
+var fed: Callable
 ## This peer's own id (1 on the host).
 var local_peer := 1
 
@@ -195,7 +197,7 @@ func tick(delta: float) -> void:
 			continue
 		var p: int = hearts[peer]
 		if p < Hearts.MAX:
-			var r := Hearts.refill(p, float(since_hurt[peer]), delta, float(carry[peer]), Difficulty.refill(level) * (Meals.warm_refill() if warm.is_valid() and warm.call(peer) else 1.0))
+			var r := Hearts.refill(p, float(since_hurt[peer]), delta, float(carry[peer]), Difficulty.refill(level) * (Meals.warm_refill() if warm.is_valid() and warm.call(peer) else 1.0) * (float(fed.call(peer)) if fed.is_valid() else 1.0))
 			carry[peer] = r[1]
 			if int(r[0]) != p:
 				hearts[peer] = int(r[0])

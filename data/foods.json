@@ -1,16 +1,17 @@
 {
   "format_version": 1,
-  "_comment": "S7-5: what players can eat (Meals). Nothing here is ever needed: there is no hunger. hearts: half hearts given back at once. quick and warm: how many seconds each lasts. quick: walking and running this many times as fast. warm: hearts come back refill times as fast, and the dark mist wears them down at mist times its pace. A dish is an item with the same id, made at a hearth (data/recipes.json). look: what it is served in (cup, bowl, plate or loaf), the colour of what is in it, and of what lies on top (none: left out).",
+  "_comment": "S7-5: what players can eat (Meals). fill: how much of a stomach (100) it fills (S7-20, Hunger). raw: what can be eaten just as it is, and only fills. hearts: half hearts given back at once. quick and warm: how many seconds each lasts. quick: walking and running this many times as fast. warm: hearts come back refill times as fast, and the dark mist wears them down at mist times its pace. A dish is an item with the same id, made at a hearth (data/recipes.json). look: what it is served in (cup, bowl, plate or loaf), the colour of what is in it, and of what lies on top (none: left out).",
   "quick": 1.12,
   "warm": {"refill": 2.0, "mist": 0.5},
+  "raw": {"berries": 8},
   "foods": {
-    "clover_tea":   {"quick": 120, "look": {"in": "cup", "color": [0.62, 0.72, 0.34], "bits": [0.93, 0.78, 0.85]}},
-    "berry_tart":   {"quick": 240, "look": {"in": "plate", "color": [0.85, 0.62, 0.36], "bits": [0.8, 0.18, 0.2]}},
-    "berry_snow":   {"quick": 180, "hearts": 1, "look": {"in": "bowl", "color": [0.93, 0.96, 1.0], "bits": [0.72, 0.2, 0.45]}},
-    "shore_salad":  {"quick": 240, "hearts": 2, "look": {"in": "bowl", "color": [0.45, 0.68, 0.36], "bits": [0.93, 0.86, 0.6]}},
-    "reed_bread":   {"hearts": 2, "look": {"in": "loaf", "color": [0.82, 0.58, 0.32]}},
-    "pine_tea":     {"warm": 180, "look": {"in": "cup", "color": [0.72, 0.55, 0.22], "bits": [0.24, 0.42, 0.27]}},
-    "glowcap_soup": {"warm": 300, "hearts": 2, "look": {"in": "bowl", "color": [0.88, 0.8, 0.62], "bits": [0.5, 0.85, 0.78]}},
-    "winter_stew":  {"warm": 420, "quick": 420, "hearts": 4, "look": {"in": "bowl", "color": [0.55, 0.3, 0.16], "bits": [0.95, 0.72, 0.36]}}
+    "clover_tea":   {"fill": 10, "quick": 120, "look": {"in": "cup", "color": [0.62, 0.72, 0.34], "bits": [0.93, 0.78, 0.85]}},
+    "berry_tart":   {"fill": 30, "quick": 240, "look": {"in": "plate", "color": [0.85, 0.62, 0.36], "bits": [0.8, 0.18, 0.2]}},
+    "berry_snow":   {"fill": 20, "quick": 180, "hearts": 1, "look": {"in": "bowl", "color": [0.93, 0.96, 1.0], "bits": [0.72, 0.2, 0.45]}},
+    "shore_salad":  {"fill": 35, "quick": 240, "hearts": 2, "look": {"in": "bowl", "color": [0.45, 0.68, 0.36], "bits": [0.93, 0.86, 0.6]}},
+    "reed_bread":   {"fill": 40, "hearts": 2, "look": {"in": "loaf", "color": [0.82, 0.58, 0.32]}},
+    "pine_tea":     {"fill": 10, "warm": 180, "look": {"in": "cup", "color": [0.72, 0.55, 0.22], "bits": [0.24, 0.42, 0.27]}},
+    "glowcap_soup": {"fill": 45, "warm": 300, "hearts": 2, "look": {"in": "bowl", "color": [0.88, 0.8, 0.62], "bits": [0.5, 0.85, 0.78]}},
+    "winter_stew":  {"fill": 70, "warm": 420, "quick": 420, "hearts": 4, "look": {"in": "bowl", "color": [0.55, 0.3, 0.16], "bits": [0.95, 0.72, 0.36]}}
   }
 }
