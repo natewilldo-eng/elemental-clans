@@ -149,6 +149,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/ui/{host_screen,player_times}.gd | S5-20: the screen of a parent who hosts without playing (MultiplayerManager.keeping, World._setup_keeping), and the list of who is playing with its buttons |
 | scripts/networking/storage_sync.gd, scripts/ui/storage_screen.gd | S5-27: the players' chests: the host keeps what is in them (saved as `storage`); the screen, shared live |
 | scripts/systems/npcs/favors.gd, scripts/networking/village_sync.gd, data/favors.json | S6-9: villages: favors (from the seed and how many were done), news of mended places, thanks, and what the square gains; host decides and saves (`villages`) |
+| scripts/systems/food/meals.gd, scripts/networking/food_sync.gd, scripts/ui/meal_bar.gd, data/foods.json | S6-28: eating: what each dish does (pure functions), the host doing it (never saved, never needed), and what is left of it over the hearts |
 | scripts/networking/give_sync.gd | S6-19: R hands what you hold to the player you look at: the host moves it between the inventories |
 | scripts/networking/seat_sync.gd | S6-8: sitting on chairs: the host keeps who sits where; everyone sees it |
 | scripts/networking/sign_sync.gd, scripts/ui/sign_panel.gd | S6-8: signs: the host keeps and checks the words (saved as `signs`); each peer draws those near; the window to write in |

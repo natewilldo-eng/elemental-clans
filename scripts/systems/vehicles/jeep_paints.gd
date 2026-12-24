@@ -1,7 +1,7 @@
 class_name JeepPaints
 extends RefCounted
 ## S5-38: the colours a mended jeep can be painted (data/jeep_paints.json). Each is won by finishing real-world tasks
-## (RewardSync) or by remembering verses (MemorySync), and then stays that player's (AccessoryStore): paint is never used up. "" is the jeep's own green,
+## (RewardSync) or by solving memory stones (MemorySync), and then stays that player's (AccessoryStore): paint is never used up. "" is the jeep's own green,
 ## which nobody has to win.
 
 const PATH := "res://data/jeep_paints.json"
@@ -29,7 +29,7 @@ static func read(raw: Variant) -> Dictionary:
 	return out
 
 
-## How many verses have to be remembered for each paint they win, smallest first.
+## How many memory stones have to be solved for each paint they win, smallest first.
 static func verse_steps() -> Array[int]:
 	if _steps.is_empty():
 		var raw: Variant = JsonUtil.read_file(PATH)
@@ -41,7 +41,7 @@ static func verse_steps() -> Array[int]:
 	return _steps
 
 
-## How many paints `verses` remembered are worth.
+## How many paints solving `verses` memory stones is worth.
 static func won_by_verses(verses: int) -> int:
 	return verse_steps().filter(func(n: int) -> bool: return n <= verses).size()
 

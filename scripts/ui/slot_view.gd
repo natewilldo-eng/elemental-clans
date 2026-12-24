@@ -71,6 +71,8 @@ func show_slot(slot: Dictionary, registry: ItemRegistry, key: String = "") -> vo
 	if enchanted:
 		tooltip_text += "\n" + Enchantments.line(slot.ench)
 	queue_redraw()
+	if Meals.is_food(_item):
+		tooltip_text += "\n" + Meals.line(_item)
 	var tip := "item.tip." + _item
 	if Strings.has(tip):  # what it does, for things that do not show it by themselves
 		tooltip_text += "\n" + Strings.t(tip)

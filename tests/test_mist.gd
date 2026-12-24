@@ -148,3 +148,18 @@ func test_the_banks_you_see() -> void:
 	assert_eq(banks.place(at, 12.0), 0, "none by day")
 	assert_eq(banks.place(Vector3(0, 40, 0), 23.0), 0, "none at the spawn")
 	banks.free()
+
+
+func test_a_warm_player_minds_it_half_as_much() -> void:
+	var body := Node3D.new()
+	host.add_child(body)
+	var w := _watch(false, body)
+	w.warm = func(peer: int) -> bool: return peer == 4
+	body.global_position = _bank(w.mist)
+	var lost := 0
+	for i in int(DarkMist.HURT_SECONDS * 4.0 / 0.5):
+		lost += w.check(0.5).size()
+	assert_eq(lost, 2, "S6-28: half a heart every HURT_SECONDS without")
+	w.health.free()
+	w.free()
+	body.free()

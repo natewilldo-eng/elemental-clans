@@ -13,8 +13,8 @@ extends Node
 ## of the player (the host measures from where it sees that player).
 ## The world adds this node (named "CraftSync") from its first frame and calls attach() later.
 
-## Station blocks -> the station name recipes use (S4-5: the kiln).
-const STATION_BLOCKS := {BlockLibrary.WORKBENCH: "workbench", BlockLibrary.KILN: "kiln"}
+## Station blocks -> the station name recipes use (S4-5: the kiln; S7-5: the hearth).
+const STATION_BLOCKS := {BlockLibrary.WORKBENCH: "workbench", BlockLibrary.KILN: "kiln", BlockLibrary.HEARTH: "hearth"}
 
 ## Emitted on the asking peer when a craft finished (host: at once; client: when the host answers).
 ## `error` is "" on success, else a Crafter.can_craft() code, or "too_fast" / "no_player".

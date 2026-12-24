@@ -354,17 +354,19 @@ func test_six_verses_come_round_until_they_are_known() -> void:
 	assert_eq(asked.slice(0, 6), asked.slice(24, 30))
 	for id: String in asked.slice(0, 6):
 		assert_eq(MemoryChallenge.find(id).level, 1, "easy ones to start with")
-	assert_eq([charms, s.remembered["gwen-id"]], [6, asked.slice(0, 6)], "a keepsake each, and all six known")
+	assert_eq([charms, s.remembered["gwen-id"]], [30, asked.slice(0, 6)], "a keepsake for every step, and all six known")
+	assert_eq(s.solved["gwen-id"], 30)
 	var next := s._round_for("gwen-id", KEY)
 	assert_true(not asked.has(next.id) and next.step == 0 and next.learning.size() == 6, "new ones take their places")
 	# Kept after a save, and the same for the guest's own copy.
 	_answer(s, "gwen-id", KEY, now + 5000)
 	var s2 := MemorySync.new()
 	s2.load_saved(JSON.parse_string(JSON.stringify(s.to_save())))
-	assert_eq([s2.remembered, s2.learning], [s.remembered, s.learning])
+	assert_eq([s2.remembered, s2.learning, s2.solved], [s.remembered, s.learning, {"gwen-id": 31}])
 	s2.is_host = false
 	s2.spots = s.spots
-	s2.memory_progress(s.remembered["gwen-id"], s.learning["gwen-id"])
+	s2.memory_progress(s.remembered["gwen-id"], s.learning["gwen-id"], 31)
+	assert_eq(s2.my_solved(), 31)
 	for key: String in s.spots.keys().slice(0, 20):
 		var a := s._round_for("gwen-id", key)
 		var b := s2.my_round(key)
@@ -391,6 +393,7 @@ func test_looking_or_many_slips_repeat_the_step() -> void:
 	assert_eq([wrong.correct, wrong.more.wrong], [false, [1, 2]], "which ones to try again")
 	var fixed := _answer(s, "gwen-id", KEY, 5000)
 	assert_eq([fixed.correct, fixed.more.moved, fixed.more.step, fixed.charm != ""], [true, false, 0, true], "flowers and keepsake all the same")
+	assert_eq(s.solved.get("gwen-id", 0), 0, "only a step on counts towards paint")
 	assert_eq(s.learning["gwen-id"][-1].id, "john_1_5", "the others come before it is asked again")
 	_free(h)
 
@@ -432,7 +435,7 @@ func test_the_panel_keeps_the_right_words_and_hides_the_verse_later() -> void:
 	_free(h)
 
 
-func test_a_charm_the_first_time_only_and_kept_after_saving() -> void:
+func test_its_own_charm_the_first_time_only_and_kept_after_saving() -> void:
 	var h := _host(Vector3.ZERO)
 	var s: MemorySync = h.s
 	var reg: ItemRegistry = h.c.registry
@@ -454,14 +457,14 @@ func test_a_charm_the_first_time_only_and_kept_after_saving() -> void:
 		assert_eq(bag.count(c.charm_item()), had + 1)
 		now += 5000
 		var again := _answer(s, "gwen-id", KEY, now)
-		assert_eq([again.correct, again.charm], [true, ""], "but the charm comes only once")
+		assert_eq([again.correct, again.charm], [true, MemoryChallenge.LEVEL_CHARMS[c.level]], "a further step brings its level's charm")
 	assert_eq(MemoryChallenge.find("isaiah_40_31").charm_item(), "updraft_charm", "\"wings like eagles\"")
 	assert_true(bag.count("updraft_charm") == 1)
 	# Its stone starts it for someone new, whatever its level.
 	assert_eq(MemoryDrill.round_at([], [], "isaiah_40_31").id, "isaiah_40_31")
 	var s2 := MemorySync.new()
 	s2.load_saved({"x": {"known": ["not_a_verse", 3, "john_1_5", "john_1_5"], "learning": "odd"}, 5: {"known": []}, "y": "nope", "z": ["john_1_5"]})
-	assert_eq([s2.remembered, s2.learning], [{"x": ["john_1_5"]}, {"x": []}], "unknown and malformed entries are dropped")
+	assert_eq([s2.remembered, s2.learning, s2.solved], [{"x": ["john_1_5"]}, {"x": []}, {"x": 1}], "unknown and malformed entries are dropped")
 	s2.free()
 	# A full bag: it can be practised, but it is done only once there is room for its keepsake.
 	var full := Inventory.new(reg)

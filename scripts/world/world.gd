@@ -75,6 +75,8 @@ var compass: CompassSync
 var compass_bar: CompassBar
 ## S4-15: hearts (host decides), and the hearts on screen.
 var health: HealthSync
+var food: FoodSync
+var meal_bar: MealBar
 ## Where each player left off.
 var places: PlaceSync
 var hearts_bar: HeartsBar
@@ -366,6 +368,11 @@ func _start(p_seed: int) -> void:
 	sleep.went_to_bed.connect(health.remember_bed)
 	compass.home_for = health.wake_point
 	add_child(health)
+	food = FoodSync.new()
+	food.name = "FoodSync"  # same path on every peer: its RPCs depend on it
+	food.setup(building, health, 1 if edit_sync.is_host else 0)
+	health.warm = food.is_warm
+	add_child(food)
 	places = PlaceSync.new()
 	places.name = "PlaceSync"  # same path on every peer: its RPCs depend on it
 	places.setup(1 if edit_sync.is_host else 0)
@@ -810,6 +817,7 @@ func _setup_mist() -> void:
 		mist_watch.name = "MistWatch"
 		mist_watch.mist = dark_mist
 		mist_watch.health = health
+		mist_watch.warm = food.is_warm
 		mist_watch.lights = chooser
 		mist_watch.ranges = ranges
 		mist_watch.hour = func() -> float: return day_night.clock.hour
@@ -1014,6 +1022,14 @@ func _setup_local_player() -> void:
 		hearts_bar.name = "HeartsBar"
 		hearts_bar.setup(health)
 		add_child(hearts_bar)
+		meal_bar = MealBar.new()
+		meal_bar.name = "MealBar"
+		meal_bar.setup(food)
+		add_child(meal_bar)
+		food.changed.connect(func() -> void:
+			var me := local_player as PlayerController
+			if me != null:
+				me.meal_speed = Meals.speed(food.mine))
 		health.fainted.connect(func() -> void:
 			var me := local_player as PlayerController
 			if me != null:
@@ -1141,12 +1157,17 @@ func _setup_local_player() -> void:
 		if why == "":
 			edit_sync.request_bag(slot)
 		prompt.show_message(Strings.t(why) if why != "" else Strings.t("ui.inventory.back_on", {"pack": registry.display_name(pack), "n": registry.room(pack)})))
+	interactor.food_used.connect(food.request_eat)
+	food.ate.connect(func(item: String) -> void: prompt.show_message(Strings.t("meal.ate", {"dish": registry.display_name(item), "does": Meals.line(item)})))
+	food.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(FoodSync.ERRORS[why])))
 	interactor.tool_used.connect(func(item: String) -> void: elements.request_use(item, -camera.global_basis.z))
 	p.can_glide = func() -> bool: return registry.tool_kind(interactor.selected_item()) == "air"
 	interactor.selection_changed.connect(func(_i: int) -> void:
 		var hint: String = TOOL_HINTS.get(registry.tool_kind(interactor.selected_item()), "")
 		if hint != "":
 			prompt.show_message(Strings.t(hint))
+		elif Meals.is_food(interactor.selected_item()):
+			prompt.show_message(Strings.t("meal.hint", {"dish": registry.display_name(interactor.selected_item()), "does": Meals.line(interactor.selected_item())}))
 		elif my_inventory.uses_left(interactor.selected) == 0:
 			prompt.show_message(Strings.t("tool.worn_out", {"tool": registry.display_name(interactor.selected_item())})))
 	interactor.tool_worn_out.connect(func(item: String) -> void:

@@ -32,6 +32,8 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-25 | Speed: Medium, storms, catacombs, guests, long sessions; swimming pets and the autosave | Done (docs/PERFORMANCE.md) |
 | S6-26 | The workbenches in villages can be used: crafting, mending and enchanting | Done |
 | S6-27 | The jeep takes two pets in the back, and a third in the passenger seat while no player sits there | Built |
+| S6-28 | Cooking: a hearth, eight dishes that give quick feet, warmth or hearts for a while; nobody is ever hungry | Built |
+| S6-29 | Memory stone prizes as fast as before the verses were learned by heart: a keepsake for every step, paint for every ten stones solved | Built |
 
 Seasonal packs have a plan of their own: docs/SEASONS_PLAN.md.
 

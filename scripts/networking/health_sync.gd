@@ -57,6 +57,8 @@ var players_info: Callable
 var bed_check: Callable
 ## HOST. Callable(peer) -> bool: is that player on a break (they cannot move, so nothing hurts them)?
 var resting: Callable
+## HOST. Callable(peer) -> bool: true while a player is warm from what they ate (S7-5): hearts come back faster.
+var warm: Callable
 ## This peer's own id (1 on the host).
 var local_peer := 1
 
@@ -140,6 +142,17 @@ func hurt(peer: int, amount: int, cause: String) -> int:
 	return before - hearts[peer]
 
 
+## HOST. Gives `amount` points back to `peer`, up to all of them. Returns how many that were.
+func heal(peer: int, amount: int) -> int:
+	if peaceful or amount <= 0 or not hearts.has(peer) or daze_left.has(peer):
+		return 0
+	var before: int = hearts[peer]
+	hearts[peer] = mini(before + amount, Hearts.MAX)
+	if hearts[peer] != before:
+		_tell(peer, &"health_now", [hearts[peer], "meal", peaceful])
+	return hearts[peer] - before
+
+
 ## HOST. `sender` reports landing at `speed` m/s. Returns the points it cost.
 func handle_fall(sender: int, speed: Variant) -> int:
 	if not (speed is float or speed is int):
@@ -182,7 +195,7 @@ func tick(delta: float) -> void:
 			continue
 		var p: int = hearts[peer]
 		if p < Hearts.MAX:
-			var r := Hearts.refill(p, float(since_hurt[peer]), delta, float(carry[peer]), Difficulty.refill(level))
+			var r := Hearts.refill(p, float(since_hurt[peer]), delta, float(carry[peer]), Difficulty.refill(level) * (Meals.warm_refill() if warm.is_valid() and warm.call(peer) else 1.0))
 			carry[peer] = r[1]
 			if int(r[0]) != p:
 				hearts[peer] = int(r[0])

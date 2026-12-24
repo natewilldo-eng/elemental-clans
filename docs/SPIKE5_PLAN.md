@@ -580,4 +580,4 @@ A verse takes five right answers, with more of its words gone each time: twice w
 without, and at last every word from memory (a long verse in pieces of a few words). Wrong words are marked and tried
 again; after many slips, or after looking at the verse again, the same step comes once more. A verse known from memory
 joins the player's list and a new one takes its place, easy ones first. Its keepsake comes the first time, as before;
-jeep paint counts the verses known. What was remembered before stays remembered (save version 20). V shows the set.
+jeep paint counts the verses known (since S6-29: every stone solved). What was remembered before stays remembered (save version 20). V shows the set.

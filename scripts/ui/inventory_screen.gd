@@ -475,12 +475,15 @@ func _show_tool(near: Array) -> void:
 
 
 ## Strings for each crafting station (S4-5: the kiln).
-const STATION_TAGS := {"workbench": "ui.craft.workbench_tag", "kiln": "ui.craft.kiln_tag"}
-const NEEDS_STATION := {"workbench": "ui.craft.needs_workbench", "kiln": "ui.craft.needs_kiln"}
+const STATION_TAGS := {"workbench": "ui.craft.workbench_tag", "kiln": "ui.craft.kiln_tag", "hearth": "ui.craft.hearth_tag"}
+const NEEDS_STATION := {"workbench": "ui.craft.needs_workbench", "kiln": "ui.craft.needs_kiln", "hearth": "ui.craft.needs_hearth"}
 
 
-## The line saying which stations are near ("workbench", "kiln"; S4-5).
+## The line saying which stations are near ("workbench", "kiln"; S4-5; "hearth"; S7-5).
 static func station_line(near: Array) -> String:
+	if near.has("hearth"):
+		var others: Array = near.filter(func(s: String) -> bool: return s != "hearth")
+		return Strings.t("ui.craft.at_hearth") if others.is_empty() else station_line(others) + " " + Strings.t("ui.craft.hearth_too")
 	if near.has("workbench") and near.has("kiln"):
 		return Strings.t("ui.craft.at_both")
 	if near.has("kiln"):
@@ -508,6 +511,8 @@ static func row_text(crafter: Crafter, e: Dictionary) -> String:
 			line = Strings.t(NEEDS_STATION.get(r.station, "ui.craft.needs_workbench"))
 		elif e.error == "no_space":
 			line = Strings.t("craft.error.no_space")
+		if Meals.is_food((r.outputs as Dictionary).keys()[0]):
+			head += "\n" + Meals.line((r.outputs as Dictionary).keys()[0])
 		return head + "\n" + line
 	return head + "\n" + Strings.t("ui.craft.still_needs", {"items": list.call(e.missing)})
 

@@ -21,6 +21,8 @@ signal chest_used(cell: Vector3i)
 signal tool_used(item: String)
 ## S6-13: right click with a pack in the hand: put it on.
 signal pack_used(slot: int)
+## Emitted when the player right-clicks holding a dish (S7-5; the world asks FoodSync).
+signal food_used(slot: int, item: String)
 ## S6-8: a right click on a chair or a sign.
 signal furniture_used(cell: Vector3i)
 ## S6-10: a right click on a present, or on a Christmas tree with something to hang on it.
@@ -160,13 +162,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		tapped.emit()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
-			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and (holding_tool() or holding_pack()) \
-			and not (has_target and (_voxel_tool.get_voxel(target) in [BlockLibrary.WORKBENCH, BlockLibrary.KILN, BlockLibrary.BED, BlockLibrary.BED_HEAD] \
+			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and (holding_tool() or holding_pack() or Meals.is_food(selected_item())) \
+			and not (has_target and (_voxel_tool.get_voxel(target) in [BlockLibrary.WORKBENCH, BlockLibrary.KILN, BlockLibrary.HEARTH, BlockLibrary.BED, BlockLibrary.BED_HEAD] \
 				or BlockLibrary.is_chest(_voxel_tool.get_voxel(target)) \
 				or BlockLibrary.is_chair(_voxel_tool.get_voxel(target)) or BlockLibrary.is_sign(_voxel_tool.get_voxel(target)) or FestiveShapes.is_present(_voxel_tool.get_voxel(target)) \
 				or BlockLibrary.usable(_voxel_tool.get_voxel(target)))):
 		if holding_pack():
 			pack_used.emit(selected)
+		elif Meals.is_food(selected_item()):
+			food_used.emit(selected, selected_item())
 		else:
 			tool_used.emit(selected_item())  # tools work anywhere, even pointing at the sky
 		get_viewport().set_input_as_handled()
@@ -183,7 +187,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			var id: int = _voxel_tool.get_voxel(target)
-			if id == BlockLibrary.WORKBENCH or id == BlockLibrary.KILN:  # a kiln opens crafting too (S4-5)
+			if id in [BlockLibrary.WORKBENCH, BlockLibrary.KILN, BlockLibrary.HEARTH]:  # (each opens crafting)
 				workbench_used.emit()
 			elif id == BlockLibrary.BED or id == BlockLibrary.BED_HEAD:
 				bed_used.emit(target)

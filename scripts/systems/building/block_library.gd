@@ -84,7 +84,9 @@ const PET_BED := 164
 ## high end (else the low one) + 1 if swung to the high side of its line (else the low one). BuildingController.gate_swing.
 const GATE_SWUNG := 165   # 165-172
 ## 173-201: the Christmas blocks (FestiveShapes, S6-10).
-const LAST_ID := FestiveShapes.LAST
+## S7-5: a hearth to cook at: a pot over a small fire (a crafting station, and it gives light).
+const HEARTH := 203
+const LAST_ID := HEARTH
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE}
@@ -207,6 +209,7 @@ const COLORS := {
 	193: Color(0.78, 0.14, 0.15), 194: Color(0.78, 0.14, 0.15), 195: Color(0.78, 0.14, 0.15), 196: Color(0.78, 0.14, 0.15),
 	197: Color(0.78, 0.14, 0.15), 198: Color(0.95, 0.96, 0.99), 199: Color(0.78, 0.14, 0.15), 200: Color(0.2, 0.46, 0.25),
 	201: Color(0.2, 0.42, 0.78), 202: Color(0.95, 0.75, 0.27),
+	HEARTH: Color(0.52, 0.47, 0.43),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -914,6 +917,11 @@ static func tiles_for(id: int) -> Array[int]:
 				k[side] = BlockTextures.Tile.KILN_SIDE
 			k[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.KILN_TOP
 			return k
+		HEARTH:
+			var h: Array[int] = all.call(BlockTextures.Tile.HEARTH_SIDE)
+			h[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.HEARTH_TOP
+			h[VoxelBlockyModel.SIDE_NEGATIVE_Y] = BlockTextures.Tile.STONE_BRICKS
+			return h
 		WORKBENCH:
 			var w: Array[int] = all.call(BlockTextures.Tile.WORKBENCH_SIDE)
 			w[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.WORKBENCH_TOP

@@ -58,7 +58,7 @@ Christmas was built as one piece: `ChristmasSync` (632 lines) holds the calendar
 | **S7-2** | **Challenges and keepsakes.** One small interface (begin, progress for the world and for each player, done, prize), shown on a page of the booklet. Prizes go into the wardrobe, which today only holds what finished tasks win; seasonal ones are kept in the world by player ID. | Medium |
 | **S7-3** | **First Light** with the Sleeping Garden | Large |
 | **S7-4** | **High Summer** with the Regatta | Medium |
-| **S7-5** | **Cooking**, small: a hearth, eight dishes, a dish gives a little warmth or speed and is never needed | Medium |
+| **S7-5** (built as S6-28) | **Cooking**, small: a hearth, eight dishes, a dish gives a little warmth or speed and is never needed | Medium |
 | **S7-6** | **Harvest** with the Long Table | Medium |
 | **S7-7** | **The Lantern Walk**, for next Christmas | Medium |
 

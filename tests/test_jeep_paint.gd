@@ -113,7 +113,7 @@ func test_only_who_won_it_paints_a_mended_jeep_they_are_beside() -> void:
 		n.free()
 
 
-func test_verses_remembered_win_paints() -> void:
+func test_stones_solved_win_paints() -> void:
 	assert_eq(JeepPaints.verse_steps()[0], 10, "the first at ten")
 	assert_eq([9, 10, 19, 20, 100, 500].map(JeepPaints.won_by_verses), [0, 1, 1, 2, 10, 10])
 	var all := MemoryChallenge.all().map(func(c: MemoryChallenge) -> String: return c.id)
@@ -125,7 +125,8 @@ func test_verses_remembered_win_paints() -> void:
 	host.add_child(s)
 	var told: Array = []
 	s.paints_given.connect(func(peer: int) -> void: told.append(peer))
-	s.remembered[ANN] = all.slice(0, 25)
+	s.load_saved({ANN: {"known": all.slice(0, 20), "learning": [{"id": all[30], "step": 3, "charm": true}, {"id": all[31], "step": 2, "charm": true}]}})
+	assert_eq(s.solved[ANN], 25, "an older world: what was known, and the steps since")
 	s.give_paints(7)
 	assert_eq(sent, [], "nowhere to keep them: none given")
 	s.accessories = AccessoryStore.new()
@@ -137,7 +138,7 @@ func test_verses_remembered_win_paints() -> void:
 	var again := AccessoryStore.new()
 	assert_true(again.read({"format_version": 2, "players": {ANN: {"owned": [], "worn": [], "paints": ["sky"], "verse_paints": 2}}}))
 	assert_eq(again.give_for_verses(ANN, 2, RandomNumberGenerator.new()), [] as Array[String], "nor after a restart")
-	s.remembered[ANN] = all
+	s.solved[ANN] = 100
 	s.give_paints(7)
 	assert_eq(s.accessories.missing_paints(ANN).size(), 0)
 	var got: Array = []
@@ -226,3 +227,18 @@ func test_the_wardrobe_offers_the_paints_beside_a_jeep() -> void:
 	Input.mouse_mode = mouse
 	for n: Node in [panel, sync, j, w.b, w.c]:
 		n.free()
+
+
+func test_ten_stones_solved_are_a_paint() -> void:
+	var h := MemorySync.new()
+	h.transport = func(_p: int, _m: StringName, _a: Array) -> void: pass
+	h.player_id_for = func(_peer: int) -> String: return ANN
+	h.accessories = AccessoryStore.new()
+	host.add_child(h)
+	for i in 10:
+		assert_eq(h.accessories.paints(ANN).size(), 0, "after %d" % i)
+		h.learning[ANN] = MemoryDrill.round_at(h.learning.get(ANN, []), h.remembered.get(ANN, []), "john_1_5").learning
+		(h.learning[ANN] as Array)[0].charm = true
+		h._practised(7, ANN, true, {})
+	assert_eq(h.accessories.paints(ANN).size(), 1)
+	h.free()

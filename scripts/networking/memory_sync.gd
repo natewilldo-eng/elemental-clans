@@ -3,16 +3,17 @@ extends Node3D
 ## Memory stones (S2-8, S3-10): the "memory_stone" markers in data/structures/*.json (each names a
 ## verse of its own) and the small stones in the meadow and the grove (StonePlacer), each with a Bible verse from
 ## data/verses/ (MemoryChallenge). Read the stone, then pick its missing words; get them right and
-## flowers bloom around it for everyone. The first time a player remembers a verse they get its
-## charm, a keepsake (saved by player ID). S5-41: what a stone asks is up to MemoryDrill: a set of verses for
+## flowers bloom around it for everyone. The first time a player gets a verse right they find its
+## charm, a keepsake (saved by player ID), and another each time they bring it a step on (S6-29). S5-41: what a stone asks is up to MemoryDrill: a set of verses for
 ## each player that keeps coming back with fewer words left, until they know it. Entirely optional: nothing is lost for skipping or getting
 ## it wrong, and each player can hide every stone (GameSettings).
 ##
 ##   C -> H   req_memory_answer(key, words, helped)   host checks the player is near and the words
 ##   H -> C   memory_result(key, error, right, charm, more) to the player who asked (charm: the item given, or
 ##            ""; more: see last_answer)
-##   H -> C   memory_progress(verses, learning)    which they know, and the set they are learning
-##   H -> C   memory_paint(ids)    S5-38: paints for the jeep, won by remembering enough verses
+##   H -> C   memory_progress(verses, learning, solved)    which they know, the set they are learning, and how many
+##            stones they have solved (S6-29)
+##   H -> C   memory_paint(ids)    S5-38: paints for the jeep, won by solving enough stones
 ##   H -> all memory_bloom(key, player)        sparkles at the stone (the flowers come as edits)
 ##
 ## The flowers are ordinary world edits made by the host (BuildingController.world_edit), so they
@@ -27,7 +28,7 @@ signal stone_opened(key: String)
 signal answer_finished(key: String, error: String, correct: bool, charm: String)
 ## S5-23: the list of verses this player has remembered changed (my_verses()).
 signal progress_changed
-## S5-38: this player won paints for the jeep (ids) by remembering verses.
+## S5-38: this player won paints for the jeep (ids) by solving stones.
 signal paint_won(ids: Array[String])
 ## HOST. `peer` won paints: they are in `accessories` already.
 signal paints_given(peer: int)
@@ -60,6 +61,8 @@ var stones_visible := true
 var remembered: Dictionary = {}
 ## HOST. S5-41. The set each player is learning: player ID -> as MemoryDrill has it (saved).
 var learning: Dictionary = {}
+## HOST. S6-29. How many stones each player has solved (right answers that brought a verse a step on): player ID -> number (saved).
+var solved: Dictionary = {}
 ## What else there is to say about the answer in answer_finished: {step: how far that verse is now (STEPS: known;
 ## -1: not kept), moved: whether it went a step on, wrong: [places of the wrong words]}.
 var last_answer: Dictionary = {}
@@ -74,6 +77,7 @@ var _rng := RandomNumberGenerator.new()
 var _mine: Array = []
 ## CLIENT. The set they are learning, from the host.
 var _my_set: Array = []
+var _my_solved := 0
 var _task := -1
 var _job: Dictionary = {}
 var _to_add: Array = []  # stones found, not yet in the world
@@ -155,6 +159,11 @@ func my_learning() -> Array:
 	return MemoryDrill.clean(learning.get(_player_id(BuildingController.LOCAL_PLAYER_ID), []) if is_host else _my_set, my_verses())
 
 
+## How many stones the player at this PC has solved.
+func my_solved() -> int:
+	return int(solved.get(_player_id(BuildingController.LOCAL_PLAYER_ID), 0)) if is_host else _my_solved
+
+
 ## What stone `key` asks of the player at this PC: {challenge, step} (step -1: nothing is kept, as nobody knows
 ## who they are).
 func my_round(key: String) -> Dictionary:
@@ -187,16 +196,16 @@ func send_progress(peer: int) -> void:
 		progress_changed.emit()
 	else:
 		var pid := _player_id(peer)
-		_send(peer, &"memory_progress", [(remembered.get(pid, []) as Array).duplicate(), (learning.get(pid, []) as Array).duplicate(true)])
+		_send(peer, &"memory_progress", [(remembered.get(pid, []) as Array).duplicate(), (learning.get(pid, []) as Array).duplicate(true), int(solved.get(pid, 0))])
 
 
-## HOST. Gives `peer` the paints they have earned by now and not had yet: when they remember a verse, and when they
-## join (they may have remembered many before there was paint).
+## HOST. Gives `peer` the paints they have earned by now and not had yet: when they solve a stone, and when they
+## join (they may have solved many before there was paint).
 func give_paints(peer: int) -> void:
 	if accessories == null:
 		return
 	var id := _player_id(peer)
-	var won := accessories.give_for_verses(id, JeepPaints.won_by_verses((remembered.get(id, []) as Array).size()), _rng)
+	var won := accessories.give_for_verses(id, JeepPaints.won_by_verses(int(solved.get(id, 0))), _rng)
 	if won.is_empty():
 		return
 	paints_given.emit(peer)
@@ -206,11 +215,11 @@ func give_paints(peer: int) -> void:
 		_send(peer, &"memory_paint", [Array(won)])
 
 
-## HOST. What to save: {player ID: {known: [verse IDs], learning: their set (MemoryDrill)}}.
+## HOST. What to save: {player ID: {known: [verse IDs], learning: their set (MemoryDrill), solved: how many stones}}.
 func to_save() -> Dictionary:
 	var out := {}
 	for pid: String in remembered.keys() + learning.keys():
-		out[pid] = {"known": (remembered.get(pid, []) as Array).duplicate(), "learning": (learning.get(pid, []) as Array).duplicate(true)}
+		out[pid] = {"known": (remembered.get(pid, []) as Array).duplicate(), "learning": (learning.get(pid, []) as Array).duplicate(true), "solved": int(solved.get(pid, 0))}
 	return out
 
 
@@ -218,6 +227,7 @@ func to_save() -> Dictionary:
 func load_saved(d: Variant) -> void:
 	remembered = {}
 	learning = {}
+	solved = {}
 	if not d is Dictionary:
 		return
 	var known := {}
@@ -234,6 +244,7 @@ func load_saved(d: Variant) -> void:
 				list.append(v)
 		remembered[pid] = list
 		learning[pid] = MemoryDrill.clean(d[pid].get("learning"), list)
+		solved[pid] = maxi(JsonUtil.int_or(d[pid].get("solved"), 0), MemoryDrill.solved_at_least(list, learning[pid]))
 
 
 ## Shows or hides every stone for this player.
@@ -397,7 +408,8 @@ func req_memory_progress() -> void:
 
 ## H -> C.
 @rpc("authority", "call_remote", "reliable")
-func memory_progress(verses: Variant, set_now: Variant) -> void:
+func memory_progress(verses: Variant, set_now: Variant, stones: Variant = 0) -> void:
+	_my_solved = maxi(JsonUtil.int_or(stones, 0), 0)
 	_mine = []
 	if verses is Array:
 		for v: Variant in verses:
@@ -429,14 +441,16 @@ func _ready() -> void:
 
 ## HOST. `sender` (player ID `pid`) got the first verse of their set right: it goes to the back of the set, a step
 ## on if it `moves`, and after the last step it is theirs. Its charm comes the first time there is room for it in
-## their bag, and a verse is not done before that. Fills in `more`; returns the charm given, or "".
+## their bag, and a verse is not done before that. S6-29: each further step on brings the charm of its level too, if there
+## is room, and counts towards paint. Fills in `more`; returns the charm given, or "".
 func _practised(sender: int, pid: String, moves: bool, more: Dictionary) -> String:
 	var set_now: Array = learning[pid]
 	if set_now.is_empty():  # (they know them all)
 		more.step = MemoryDrill.STEPS
 		return ""
 	var e: Dictionary = set_now.pop_front()
-	var item := "" if e.charm else MemoryChallenge.find(e.id).charm_item()
+	var verse := MemoryChallenge.find(e.id)
+	var item: String = verse.charm_item() if not e.charm else str(MemoryChallenge.LEVEL_CHARMS.get(verse.level, "")) if moves else ""
 	var inv: Inventory = building.inventories.get(sender) if building != null else null
 	if item != "" and inv != null and inv.can_add(item, 1):
 		inv.add(item, 1)
@@ -449,11 +463,13 @@ func _practised(sender: int, pid: String, moves: bool, more: Dictionary) -> Stri
 	if more.step < MemoryDrill.STEPS:
 		e.step = more.step
 		set_now.append(e)
-		return item
-	if not remembered.has(pid):
-		remembered[pid] = []
-	(remembered[pid] as Array).append(e.id)
-	give_paints(sender)
+	else:
+		if not remembered.has(pid):
+			remembered[pid] = []
+		(remembered[pid] as Array).append(e.id)
+	if more.moved:
+		solved[pid] = int(solved.get(pid, 0)) + 1
+		give_paints(sender)
 	return item
 
 

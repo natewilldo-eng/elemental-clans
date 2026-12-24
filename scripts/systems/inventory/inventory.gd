@@ -195,6 +195,18 @@ func add(item: String, amount: int) -> int:
 	return left
 
 
+## Removes `amount` of what is in slot `i`, or nothing (S7-5: what is in the hand is eaten, not another like it).
+func take_from(i: int, amount: int) -> bool:
+	var s := slot(i)
+	if amount <= 0 or s.is_empty() or int(s.count) < amount:
+		return false
+	_slots[i].count = int(s.count) - amount
+	if int(_slots[i].count) == 0:
+		_slots[i] = {}
+	changed.emit()
+	return true
+
+
 ## Removes exactly `amount` or nothing. Takes from the highest slots first (keeps the hotbar stable).
 func remove(item: String, amount: int) -> bool:
 	if amount <= 0:

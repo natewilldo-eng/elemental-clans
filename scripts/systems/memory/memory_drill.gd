@@ -50,6 +50,11 @@ static func moves_on(step: int, gaps: int, wrong: int, helped: bool) -> bool:
 	return wrong * SLIP_SHARE <= gaps and not (helped and step >= READ_FIRST)
 
 
+## S6-29: how many stones someone with this has solved at the least, for worlds from before that was counted.
+static func solved_at_least(known: Array, learning: Array) -> int:
+	return learning.reduce(func(n: int, e: Dictionary) -> int: return n + int(e.step), known.size())
+
+
 ## `v` (from a save or the network) as a set: real verses, each once, none that is `known` already.
 static func clean(v: Variant, known: Array = []) -> Array:
 	var out: Array = []

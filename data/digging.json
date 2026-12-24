@@ -22,6 +22,7 @@
     "workbench":     [1.2, "axe"],
     "chest":         [1.2, "axe"],
     "kiln":          [2.4, "pick"],
+    "hearth":        [2.4, "pick"],
     "snow":          [0.4, "shovel"],
     "skystone":      [3.0, "pick"],
     "sea_stone":     [2.4, "pick"],

@@ -73,6 +73,8 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _charm(item)
 	if PetCare.wear_slot(item) != "":
 		return _pet_wear(item)
+	if Meals.is_food(item):
+		return _dish(Meals.look(item))
 	return _unknown()
 
 
@@ -338,6 +340,57 @@ static func _catnip() -> Image:
 	for p: Vector2 in [Vector2(24, 9), Vector2(21, 12), Vector2(27, 12)]:
 		_disc(img, p, 2.4, Color(0.78, 0.66, 0.92))  # small lavender flowers
 	return img
+
+
+## S7-5: something to eat (Meals.look): in a cup, in a bowl, on a plate, or a loaf.
+static func _dish(look: Dictionary) -> Image:
+	var img := _blank()
+	var c: Color = look.color
+	var clay := Color(0.74, 0.5, 0.36)
+	var at := Vector2(24, 22)
+	var wide := 15.0
+	match str(look.in):
+		"loaf":
+			for x in range(13, 36, 2):
+				_disc(img, Vector2(x, 28), 10.0, c.darkened(0.35))
+			for x in range(13, 36, 2):
+				_disc(img, Vector2(x, 27), 8.8, c)
+			for x in [15.0, 24.0, 33.0]:
+				_line(img, Vector2(x - 3, 27), Vector2(x + 3, 20), 1.5, c.lightened(0.4))
+			return img
+		"plate":
+			_oval(img, Vector2(24, 32), 20.0, 8.0, Color(0.62, 0.7, 0.78))
+			_oval(img, Vector2(24, 30.5), 19.0, 7.0, Color(0.88, 0.92, 0.95))
+			_oval(img, Vector2(24, 28), 14.5, 7.5, c.darkened(0.3))
+			at = Vector2(24, 24)
+			wide = 14.0
+		"cup":
+			_disc(img, Vector2(37, 28), 6.5, clay.darkened(0.25))
+			_disc(img, Vector2(37, 28), 3.6, Color(0, 0, 0, 0))
+			_poly(img, PackedVector2Array([Vector2(12, 20), Vector2(36, 20), Vector2(33, 40), Vector2(15, 40)]), clay)
+			_line(img, Vector2(20, 12), Vector2(22, 5), 1.0, Color(1, 1, 1, 0.7))
+			_line(img, Vector2(28, 12), Vector2(26, 5), 1.0, Color(1, 1, 1, 0.7))
+			at = Vector2(24, 20)
+			wide = 12.0
+		_:
+			_poly(img, PackedVector2Array([Vector2(6, 22), Vector2(42, 22), Vector2(37, 34), Vector2(30, 40), Vector2(18, 40), Vector2(11, 34)]), clay)
+			_line(img, Vector2(17, 40), Vector2(31, 40), 1.5, clay.darkened(0.3))
+			at = Vector2(24, 22)
+			wide = 18.0
+	_oval(img, at, wide, wide * 0.42, clay.darkened(0.2) if look.in != "plate" else c.darkened(0.2))
+	_oval(img, at, wide - 2.0, wide * 0.42 - 1.4, c)
+	if look.bits is Color:
+		for b: Vector2 in [Vector2(-0.45, -0.1), Vector2(0.05, 0.16), Vector2(0.48, -0.04), Vector2(0.02, -0.2)]:
+			_disc(img, at + b * wide, 2.7, (look.bits as Color).darkened(0.15))
+			_disc(img, at + b * wide - Vector2(0.4, 0.5), 1.9, look.bits)
+	return img
+
+
+static func _oval(img: Image, at: Vector2, rx: float, ry: float, color: Color) -> void:
+	var points := PackedVector2Array()
+	for i in 28:
+		points.append(at + Vector2(cos(TAU * i / 28.0) * rx, sin(TAU * i / 28.0) * ry))
+	_poly(img, points, color)
 
 
 ## A sprig of three-leaf clover with a pink-white flower head.

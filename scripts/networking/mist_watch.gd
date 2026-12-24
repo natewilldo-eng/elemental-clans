@@ -16,6 +16,8 @@ var bodies: Callable
 ## The light blocks and their ranges (BlockLights), or null.
 var lights: LightChooser
 var ranges: Dictionary = {}
+## Callable(peer) -> bool: warm from what they ate (S7-5): the mist wears them down slower.
+var warm: Callable
 
 ## Seconds each peer has stood in the mist towards the next half heart.
 var exposure: Dictionary = {}
@@ -49,7 +51,7 @@ func check(elapsed: float) -> Array:
 		if d < DarkMist.IN_MIST:
 			exposure[peer] = maxf(float(exposure.get(peer, 0.0)) - elapsed, 0.0)
 			continue
-		var t := float(exposure.get(peer, 0.0)) + elapsed
+		var t := float(exposure.get(peer, 0.0)) + elapsed * (Meals.warm_mist() if warm.is_valid() and warm.call(peer) else 1.0)
 		if t >= Difficulty.mist_seconds(health.level):
 			t -= Difficulty.mist_seconds(health.level)
 			if health.hurt(peer, 1, "mist") > 0:

@@ -39,7 +39,7 @@ func test_every_recipe_output_is_reachable() -> void:
 		"birch_log": true, "pine_log": true, "elder_log": true, "moss": true, "fern": true, "glowcap": true, "driftwood": true, "fallen_log": true,
 		"sea_stone": true, "city_stone": true, "vines": true, "bush": true, "berries": true,
 		"tall_grass": true, "clover": true, "skystone": true,
-		"sapling": true, "pine_sapling": true, "pine_needles": true}  # (clover: a bonus from grass blocks; skystone: the Highlands)
+		"reeds": true, "beach_grass": true, "snow": true, "sapling": true, "pine_sapling": true, "pine_needles": true}  # (clover: a bonus from grass blocks; skystone: the Highlands)
 	var changed := true
 	while changed:
 		changed = false

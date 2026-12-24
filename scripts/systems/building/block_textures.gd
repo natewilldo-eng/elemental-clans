@@ -48,8 +48,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# Spike 6: a bowl for pets
 	BOWL_SIDE, BOWL_TOP, BOWL_FULL,
 	# Spike 6: furniture
-	FABRIC, BOOKS, RUG_RED, RUG_VIOLET, RUG_GREEN, LAMP, SIGN, PET_BED_TOP }
-const TILE_COUNT := 87
+	FABRIC, BOOKS, RUG_RED, RUG_VIOLET, RUG_GREEN, LAMP, SIGN, PET_BED_TOP,
+	# The hearth (S7-5)
+	HEARTH_SIDE, HEARTH_TOP }
+const TILE_COUNT := 89
 
 ## S5-1: tiles whose green parts take the colour of the biome they grow in (BiomeTint).
 const TINTED: Array[int] = [Tile.GRASS_TOP, Tile.GRASS_SIDE, Tile.LEAVES, Tile.BIRCH_LEAVES, Tile.PINE_NEEDLES,
@@ -132,6 +134,10 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_door(img, rng, true)
 		Tile.WATER:
 			_water(img, rng)
+		Tile.HEARTH_SIDE:
+			_hearth_side(img, rng)
+		Tile.HEARTH_TOP:
+			_hearth_top(img, rng)
 		Tile.KILN_SIDE:
 			_kiln(img, rng, false)
 		Tile.KILN_TOP:
@@ -393,6 +399,44 @@ static func _kiln(img: Image, rng: RandomNumberGenerator, top: bool) -> void:
 					var heat := clampf(float(y - 12) / 16.0, 0.0, 1.0)
 					var c := soot.lerp(Color(1.0, 0.55, 0.15), heat * 0.85)
 					img.set_pixel(x, y, c.lightened(rng.randf_range(0.0, 0.1)))
+
+
+## S7-5: the hearth from the side: a wide low opening in the stones, with logs burning in it.
+static func _hearth_side(img: Image, rng: RandomNumberGenerator) -> void:
+	CleanTiles._bricks(img, rng)
+	for y in range(TILE):
+		for x in range(TILE):
+			var dx := absf(x - TILE / 2.0 + 0.5)
+			if y < 4:  # the slab the pot stands on
+				img.set_pixel(x, y, Color(0.36, 0.33, 0.31).lightened(rng.randf_range(0.0, 0.05)))
+			elif y >= 11 and y < TILE - 3 and dx < 12.0:
+				var c := Color(0.13, 0.1, 0.09)
+				var flame := 9.0 + 5.0 * absf(sin(x * 0.75)) - dx * 0.45  # how high the fire is here
+				var up := TILE - 6.0 - y
+				if y >= TILE - 7:
+					c = Color(0.38, 0.22, 0.12) if (x + y) % 7 != 0 else Color(0.95, 0.45, 0.12)
+				elif up < flame:
+					c = Color(1.0, 0.86, 0.42).lerp(Color(0.95, 0.4, 0.1), clampf(up / flame, 0.0, 1.0))
+				img.set_pixel(x, y, c.lightened(rng.randf_range(0.0, 0.05)))
+
+
+## S7-5: the hearth from above: an iron pot of something good.
+static func _hearth_top(img: Image, rng: RandomNumberGenerator) -> void:
+	CleanTiles._bricks(img, rng)
+	for y in range(TILE):
+		for x in range(TILE):
+			var d := Vector2(x - TILE / 2.0 + 0.5, y - TILE / 2.0 + 0.5).length()
+			if d < 13.0:
+				var c := Color(0.2, 0.2, 0.22)  # the pot's rim
+				if d < 10.5:
+					c = Color(0.72, 0.4, 0.18)
+				if d >= 10.5 and x < TILE / 2 and y < TILE / 2:
+					c = Color(0.36, 0.36, 0.39)
+				img.set_pixel(x, y, c.lightened(rng.randf_range(0.0, 0.05)))
+	for bit: Array in [[10, 12, Color(0.93, 0.62, 0.2)], [19, 10, Color(0.5, 0.68, 0.32)], [15, 18, Color(0.95, 0.85, 0.6)], [21, 18, Color(0.93, 0.62, 0.2)], [11, 20, Color(0.5, 0.68, 0.32)]]:
+		for y in 3:
+			for x in 3:
+				img.set_pixel(int(bit[0]) + x, int(bit[1]) + y, bit[2])
 
 
 ## S5-27: a chest: warm boards in a dark frame, a line where the lid closes, and a brass clasp on its front. (Its box
