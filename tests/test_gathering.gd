@@ -237,6 +237,29 @@ func _free_host_craft(h: Dictionary) -> void:
 	h.c.free()
 
 
+## A village's own workbench is part of the land, not something a player placed.
+func test_a_village_workbench_is_one_to_craft_at() -> void:
+	var h := _host_craft({"planks": 4, "glass": 4, "stick": 1, "wood_pickaxe": 1})
+	var v: Dictionary = Villages.near(SEED, Vector2.ZERO, 2600.0)[0]
+	var p: StructurePlacer.Placement = v.structures[0]
+	var benches: Array = p.structure.blocks.keys().filter(func(cell: Vector3i) -> bool: return p.structure.blocks[cell] == BlockLibrary.WORKBENCH)
+	assert_true(benches.size() > 0, "the village has a workbench")
+	var bench: Vector3i = p.origin + benches[0]
+	assert_eq(TerrainGenerator.block_at(SEED, bench.x, bench.y, bench.z), BlockLibrary.WORKBENCH)
+	h.body.global_position = Vector3(bench) + Vector3(1.5, 0.0, 0.5)
+	assert_true(CraftSync.stations_near(h.c, h.body.global_position).has("workbench"))
+	var r: Dictionary = h.s.handle_craft(2, "lantern")
+	assert_true(r.ok, str(r))
+	var slot := range(Inventory.HOTBAR_SIZE).filter(func(i: int) -> bool: return h.guest.slot(i).get("item", "") == "wood_pickaxe")[0] as int
+	h.guest.wear(slot)
+	assert_eq(h.s.handle_mend(2, slot).error, "", "tools are mended there too")
+	# Broken up, it is one no more.
+	for cell: Vector3i in benches:
+		h.c.world_edit(p.origin + cell, TerrainGenerator.AIR)
+	assert_false(CraftSync.stations_near(h.c, h.body.global_position).has("workbench"), "broken up")
+	_free_host_craft(h)
+
+
 func test_lantern_needs_a_workbench_nearby() -> void:
 	var h := _host_craft({"planks": 2, "glass": 4})
 	var s: CraftSync = h.s

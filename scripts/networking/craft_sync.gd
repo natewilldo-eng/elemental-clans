@@ -125,17 +125,16 @@ static func why_not_mend(inv: Inventory, slot: int, stations: Array) -> String:
 	return ""
 
 
-## Stations within STATION_RADIUS blocks of `where` (e.g. ["workbench", "kiln"]). Stations only exist
-## as player edits, so only the edit log is searched. Clients use this too, to grey out the panel.
+## Stations within STATION_RADIUS blocks of `where` (e.g. ["workbench", "kiln"]). Those that
+## players placed and those the world came with (the villages' workbenches). Clients use this too, to grey out the panel.
 static func stations_near(p_building: BuildingController, where: Vector3) -> Array:
 	var center := Vector3i(where.floor())
 	var r := STATION_RADIUS
-	var log := p_building.edit_log
 	var found: Array = []
 	for y in range(center.y - r, center.y + r + 1):
 		for z in range(center.z - r, center.z + r + 1):
 			for x in range(center.x - r, center.x + r + 1):
-				var station: String = STATION_BLOCKS.get(log.get_block(Vector3i(x, y, z)), "")
+				var station: String = STATION_BLOCKS.get(p_building.block_at(Vector3i(x, y, z)), "")
 				if station != "" and not found.has(station):
 					found.append(station)
 	return found
