@@ -44,7 +44,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S7-11 | Light puzzles: each old city square has one of five, some with prisms and several stones to light | Built |
 | S7-10 | The Lantern Walk (Christmas): a village's light, carried to the next one by night; three villages joined bring a star and a star lantern for everyone | Built |
 
-Seasonal packs have a plan of their own: docs/SEASONS_PLAN.md.
+Seasonal packs have a plan of their own: docs/SEASONS_PLAN.md. What could look better is in docs/GRAPHICS_AUDIT.md.
 
 Later: other kinds of puzzles (the rest of S5-17), and the lists at the end of docs/SPIKE4_PLAN.md and docs/SPIKE5_PLAN.md.
 
