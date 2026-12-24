@@ -56,6 +56,8 @@ var held_item: Callable
 var puzzles: PuzzleSync
 ## Optional: the jeeps (S5-14): put parts in, get in, get out.
 var jeep: JeepFleet
+## Optional: the boats (S7-18): get in, get out, take one up.
+var boats: BoatSync
 ## S7-0.
 var sleigh: SleighSync
 ## S7-10.
@@ -147,6 +149,11 @@ func _process(delta: float) -> void:
 			_target = {"type": "jeep_out", "key": "jeep", "driving": jeep.driving()}
 		elif _target.is_empty():
 			_target = jeep.spot_in_view(eye, forward, _blocked)
+	if boats != null:
+		if boats.riding():
+			_target = {"type": "boat_out", "key": "boat"}
+		elif _target.is_empty():
+			_target = boats.spot_in_view(eye, forward, _blocked)
 	if _target.is_empty() and sleigh != null:
 		_target = sleigh.spot_in_view(eye, forward, _blocked)
 	if _target.is_empty() and lantern != null:
@@ -194,7 +201,7 @@ func _process(delta: float) -> void:
 
 ## The player that R would hand something to (0: none). Pets and village people in view come first, R is theirs.
 func person_in_view(eye: Vector3, forward: Vector3) -> int:
-	if giving == null or _holding() == "" or _target.get("type", "") in ["cat", "npc", "jeep_out"]:
+	if giving == null or _holding() == "" or _target.get("type", "") in ["cat", "npc", "jeep_out", "boat_out", "boat"]:
 		return 0
 	return giving.player_in_view(eye, forward, _blocked)
 
@@ -285,6 +292,10 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 	if spot.type == "door":
 		var what := "gate" if spot.get("gate", false) else "door"
 		return Strings.t("ui.interact.%s_%s" % ["close" if spot.get("open", false) else "open", what])
+	if spot.type == "boat_out":
+		return Strings.t("ui.interact.jeep_out")
+	if spot.type == "boat":
+		return Strings.t("ui.interact.boat_empty" if spot.get("empty", false) else ("ui.interact.jeep_full" if spot.get("full", false) else "ui.interact.jeep_in"))
 	if spot.type == "jeep_out":
 		return Strings.t("ui.interact.jeep_out_driver" if spot.get("driving", false) else "ui.interact.jeep_out")
 	if spot.type == "jeep":
@@ -396,6 +407,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.physical_keycode == KEY_R and _target.get("type") == "npc" and villages != null and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		villages.request_give(str(_target.key))  # S6-9
 		get_viewport().set_input_as_handled()
+	elif event.physical_keycode == KEY_R and _target.get("type") == "boat" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		boats.request_take()  # S7-18
+		get_viewport().set_input_as_handled()
 	elif event.physical_keycode == KEY_R and _person != 0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		giving.request_hand(_person, held_slot.call(), _holding(), event.shift_pressed)  # S6-19
 		get_viewport().set_input_as_handled()
@@ -418,6 +432,8 @@ func interact(spot: Dictionary) -> void:
 			_pet.request_interact(_holding(), str(spot.key))
 	elif spot.type == "jeep" or spot.type == "jeep_out":
 		jeep.request_use()
+	elif spot.type == "boat" or spot.type == "boat_out":
+		boats.request_use()
 	elif spot.type == "sleigh":
 		sleigh.request_use()
 	elif spot.type == "lantern":

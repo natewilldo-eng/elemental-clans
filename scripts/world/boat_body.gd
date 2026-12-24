@@ -1,0 +1,144 @@
+class_name BoatBody
+extends Node3D
+## S7-18: a rowboat as you see and hear it: planks (PetShape's bevelled boxes), two oars that pull in time with how fast it
+## goes and a soft splash at each stroke. It rocks on the water, more in a storm. A plain box stands
+## where it is, so that players bump into it. Everything here is worked out on each peer.
+
+const WOOD := Color("#a5774a")
+const RIM := Color("#6d4527")
+const FLOOR := Color("#8a6038")
+const OAR := Color("#c49a66")
+const DRAW_DISTANCE := 140.0
+## Seconds from one pull of the oars to the next, at full speed.
+const STROKE := 1.15
+const MIX_RATE := 22050
+
+## How hard it rocks (1: calm). BoatSync sets it from the weather.
+var swell := 1.0
+var _oars: Array[Node3D] = []
+var _box: AnimatableBody3D
+var _sound: AudioStreamPlayer3D
+var _phase := 0.0
+var _age := 0.0
+
+static var _mesh: ArrayMesh
+static var _oar_mesh: ArrayMesh
+static var _mat: StandardMaterial3D
+static var _splash: AudioStreamWAV
+
+
+func _ready() -> void:
+	top_level = true
+	if _mesh == null:
+		_mesh = PetShape.mesh(hull())
+		_oar_mesh = PetShape.mesh([PetShape.box(Vector3(0.06, 0.06, 1.5), Vector3(0, 0, -0.35), OAR), PetShape.box(Vector3(0.05, 0.2, 0.42), Vector3(0, 0, -1.2), OAR.darkened(0.1))])
+		_mat = StandardMaterial3D.new()
+		_mat.vertex_color_use_as_albedo = true
+		_mat.vertex_color_is_srgb = true
+		_mat.roughness = 0.9
+	add_child(_part(_mesh, true))
+	for side: float in [-1.0, 1.0]:
+		var o := Node3D.new()
+		o.position = Vector3(side * 0.66, 0.5, 0.0)
+		o.set_meta(&"side", side)
+		o.add_child(_part(_oar_mesh, false))
+		add_child(o)
+		_oars.append(o)
+	_box = AnimatableBody3D.new()
+	_box.sync_to_physics = false
+	_box.collision_layer = JeepBody.LAYER
+	_box.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = Vector3(1.25, 0.6, 2.5)
+	shape.shape = b
+	shape.position.y = 0.15
+	_box.add_child(shape)
+	add_child(_box)
+	_sound = AudioStreamPlayer3D.new()
+	_sound.stream = splash()
+	_sound.volume_db = -13.0
+	_sound.max_distance = 30.0
+	add_child(_sound)
+	_age = randf() * 10.0
+
+
+static func _part(m: Mesh, shadow: bool) -> MeshInstance3D:
+	var out := MeshInstance3D.new()
+	out.mesh = m
+	out.material_override = _mat
+	out.visibility_range_end = DRAW_DISTANCE
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return out
+
+
+## The boat's boxes, from the middle of the water's surface under it, bow along -z. Its floor lies just over the water, or
+## the water would show inside.
+static func hull() -> Array:
+	var out := [
+		PetShape.box(Vector3(1.06, 0.4, 1.7), Vector3(0, -0.08, 0.2), FLOOR),
+		PetShape.box(Vector3(0.8, 0.38, 0.5), Vector3(0, -0.07, -0.85), FLOOR),
+		PetShape.box(Vector3(0.4, 0.34, 0.3), Vector3(0, -0.04, -1.15), FLOOR),
+		PetShape.box(Vector3(1.14, 0.42, 0.1), Vector3(0, 0.24, 1.08), WOOD),                           # stern
+		PetShape.box(Vector3(1.22, 0.07, 0.15), Vector3(0, 0.47, 1.08), RIM),
+		PetShape.box(Vector3(0.14, 0.5, 0.16), Vector3(0, 0.3, -1.32), RIM),                            # stem
+		PetShape.box(Vector3(1.08, 0.08, 0.34), Vector3(0, 0.31, 0.22), WOOD.lightened(0.12)),          # seats
+		PetShape.box(Vector3(1.08, 0.08, 0.3), Vector3(0, 0.31, 0.88), WOOD.lightened(0.12))]
+	for side: float in [-1.0, 1.0]:
+		out.append(PetShape.box(Vector3(0.09, 0.42, 1.75), Vector3(side * 0.57, 0.24, 0.24), WOOD))
+		out.append(PetShape.box(Vector3(0.15, 0.07, 1.8), Vector3(side * 0.58, 0.47, 0.24), RIM))
+		var in_turn := Vector3(0, side * 0.72, 0)
+		out.append(PetShape.box(Vector3(0.09, 0.42, 0.82), Vector3(side * 0.31, 0.24, -0.96), WOOD, in_turn))
+		out.append(PetShape.box(Vector3(0.14, 0.07, 0.86), Vector3(side * 0.31, 0.47, -0.96), RIM, in_turn))
+		out.append(PetShape.box(Vector3(0.08, 0.12, 0.08), Vector3(side * 0.62, 0.55, 0.0), RIM.darkened(0.2)))  # what the oars turn in
+	return out
+
+
+## Stands it as `at` says ({pos, yaw, speed}); `rowed`: somebody is at the oars.
+func show_at(at: Dictionary, delta: float, rowed: bool) -> void:
+	_age += delta
+	global_transform = placed(at)
+	var fast := clampf(absf(float(at.speed)) / BoatMotion.SPEED, 0.0, 1.0)
+	var rowing := rowed and fast > 0.05
+	var was := _phase
+	if rowing:
+		_phase = fposmod(_phase + delta / STROKE * (0.55 + 0.45 * fast) * signf(at.speed), 1.0)
+		if absf(_phase - was) > 0.5 and _sound.is_inside_tree():
+			_sound.pitch_scale = randf_range(0.9, 1.12)
+			_sound.play()
+	for o in _oars:
+		var side: float = o.get_meta(&"side")
+		var pull := sin(_phase * TAU) * 0.55 if rowing else 0.0
+		var dip := -0.42 - 0.16 * cos(_phase * TAU) if rowing else (-0.3 if rowed else -0.12)
+		# At rest they lie along the sides; in use they reach out over the water.
+		var out := -side * (PI / 2.0 + pull * 1.0) if rowed else -side * 0.12
+		var goal := Quaternion(Basis(Vector3.UP, out) * Basis(Vector3.RIGHT, dip))
+		o.quaternion = o.quaternion.slerp(goal, clampf(delta * 12.0, 0.0, 1.0))
+
+
+## Where it is with its rocking.
+func placed(at: Dictionary) -> Transform3D:
+	var rock := swell * 0.022
+	var basis := Basis(Vector3.UP, at.yaw) * Basis(Vector3.RIGHT, sin(_age * 1.3) * rock + float(at.speed) * 0.006) * Basis(Vector3.BACK, sin(_age * 0.9 + 1.0) * rock * 1.6)
+	return Transform3D(basis, (at.pos as Vector3) + Vector3(0, sin(_age * 1.1) * 0.02 * swell, 0))
+
+
+## A soft splash: noise that swells and dies away. Made in code: nothing to license.
+static func splash() -> AudioStreamWAV:
+	if _splash != null:
+		return _splash
+	var n := int(MIX_RATE * 0.55)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var low := 0.0
+	for i in n:
+		var t := float(i) / n
+		low = lerpf(low, rng.randf_range(-1.0, 1.0), lerpf(0.32, 0.07, t))
+		data.encode_s16(i * 2, int(clampf(low * smoothstep(0.0, 0.12, t) * pow(1.0 - t, 2.0) * 1.6, -1.0, 1.0) * 32767.0))
+	_splash = AudioStreamWAV.new()
+	_splash.format = AudioStreamWAV.FORMAT_16_BITS
+	_splash.mix_rate = MIX_RATE
+	_splash.data = data
+	return _splash

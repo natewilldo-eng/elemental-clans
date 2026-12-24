@@ -23,6 +23,8 @@ signal tool_used(item: String)
 signal pack_used(slot: int)
 ## Emitted when the player right-clicks holding a dish (S7-5; the world asks FoodSync).
 signal food_used(slot: int, item: String)
+## S7-18: a rowboat in hand, on the water below `cell` (null: no water in reach), facing `yaw`.
+signal boat_used(slot: int, cell: Variant, yaw: float)
 ## S6-8: a right click on a chair, a sign, a tape player or a waystone.
 signal furniture_used(cell: Vector3i)
 ## S6-10: a right click on a present, or on a Christmas tree with something to hang on it.
@@ -174,6 +176,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			food_used.emit(selected, selected_item())
 		else:
 			tool_used.emit(selected_item())  # tools work anywhere, even pointing at the sky
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
+			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and selected_item() == BoatSync.ITEM:
+		boat_used.emit(selected, water_top_in_view(controller.block_at, camera.global_position, -camera.global_basis.z, REACH), camera.global_rotation.y)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and place_lily():

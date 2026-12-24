@@ -124,6 +124,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/world/weather_view.gd | S5-10: rain that stops at roofs, leaves and water, snow on the peaks, fog banks, the sound of rain; only looks |
 | scripts/world/light_shafts.gd | S5-10: shafts of light under the trees of a wood at golden hour, from the seed's trees (none at Low) |
 | scripts/world/place_sounds.gd | S5-10: waves by the sea, birdsong by day, wind in Ruinwood's leaves; made in code on a worker thread |
+| scripts/systems/vehicles/boat_motion.gd, scripts/networking/boat_sync.gd, scripts/world/boat_body.gd | S7-18: rowboats: how they go over water (host, on the blocks); launching, seats, a pet in the bow, taking one up (saved as `boats`); how they look, rock and sound |
 | scripts/world/jeep_body.gd | S5-14: how the jeep looks and sounds, all made in code |
 | scripts/systems/building/plant_grower.gd | S5-6 (host): grass spreads onto bare dirt, hung vines grow down, picked berry bushes ripen; all as world edits |
 | scripts/systems/building/tree_faller.gd | S6-15 (host): what hangs over a cut trunk fades away, as world edits; which blocks are one tree is known from the seed or the sapling |

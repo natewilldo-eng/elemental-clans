@@ -55,6 +55,7 @@ var structures: StructureSync
 var pet_sync: PetSync
 var pet_care: PetCareSync
 var jeeps: JeepFleet
+var boats: BoatSync
 ## NPCs who live at structures, and talking to them.
 var npc_sync: NpcSync
 var homecoming: Homecoming
@@ -188,7 +189,7 @@ func _ready() -> void:
 	chairs.bodies = _player_bodies
 	chairs.busy = func(peer: int) -> bool:
 		var b := players.get_node_or_null(str(peer)) as PlayerController
-		return b == null or b.sleeping or (jeeps != null and jeeps.is_riding(peer))
+		return b == null or b.sleeping or (jeeps != null and jeeps.is_riding(peer)) or (boats != null and boats.is_riding(peer))
 	add_child(chairs)
 	giving = GiveSync.new()
 	giving.name = "GiveSync"  # same path on every peer: its RPCs depend on it
@@ -436,9 +437,25 @@ func _start(p_seed: int) -> void:
 	jeeps.give(&"has_paint", func(peer: int, id: String) -> bool:
 		var game := get_node_or_null("/root/MultiplayerManager")
 		return game != null and game.accessories != null and game.accessories.paints(game.id_of(peer)).has(id))
-	pet_sync.rides = jeeps.pet_seat
-	pet_sync.is_riding = jeeps.is_riding
+	pet_sync.rides = func(id: String) -> Variant:
+		var seat: Variant = jeeps.pet_seat(id)
+		return seat if seat != null else boats.pet_seat(id)
+	pet_sync.is_riding = func(peer: int) -> bool: return jeeps.is_riding(peer) or boats.is_riding(peer)
 	add_child(jeeps)
+	# S7-18: the players' rowboats.
+	boats = BoatSync.new()
+	boats.name = "BoatSync"  # same path on every peer: its RPCs depend on it
+	boats.bodies = _player_bodies
+	boats.player_for = edit_sync.player_for
+	boats.pets = pet_sync
+	boats.local_player = func() -> PlayerController: return local_player as PlayerController if is_instance_valid(local_player) else null
+	boats.busy = func(peer: int) -> bool:
+		var b := players.get_node_or_null(str(peer)) as PlayerController
+		return b == null or b.sleeping or b.on_chair or jeeps.is_riding(peer)
+	boats.swell = func() -> float: return 1.0 + 2.0 * day_night.storm_amount if day_night != null else 1.0
+	boats.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("boats") if not save.is_empty() else null)
+	jeeps.boats = boats
+	add_child(boats)
 	# S5-35: going to another player, or bringing them here.
 	travel = TravelSync.new()
 	travel.name = "TravelSync"  # same path on every peer: its RPCs depend on it
@@ -630,6 +647,7 @@ func _start(p_seed: int) -> void:
 		saver.health = health.to_save
 		saver.places = places.to_save
 		saver.jeeps = jeeps.to_save
+		saver.boats = boats.to_save
 		saver.puzzles = puzzles.to_save
 		saver.trails = trails.to_save
 		saver.storage = storage.to_save
@@ -1021,6 +1039,7 @@ func _setup_local_player() -> void:
 		var cam: Camera3D = p.get_node("Head/Camera3D")
 		compass_bar.setup(compass, players, func() -> Camera3D: return cam if is_instance_valid(cam) else null)
 		compass_bar.jeeps_at = jeeps.found_places
+		compass_bar.boats_at = boats.places_near
 		compass_bar.waystones = waystones
 		compass_bar.sleigh_at = func() -> Variant: return sleigh.pos if sleigh.here and sleigh.found else null
 		compass_bar.lantern_to = func() -> Variant: return lantern.goal if lantern.carrier != 0 and lantern.carrier == lantern.local_peer else null
@@ -1183,6 +1202,7 @@ func _setup_local_player() -> void:
 			edit_sync.request_bag(slot)
 		prompt.show_message(Strings.t(why) if why != "" else Strings.t("ui.inventory.back_on", {"pack": registry.display_name(pack), "n": registry.room(pack)})))
 	interactor.food_used.connect(food.request_eat)
+	interactor.boat_used.connect(boats.request_launch)
 	food.ate.connect(func(item: String) -> void: prompt.show_message(Strings.t("meal.ate", {"dish": registry.display_name(item), "does": Meals.line(item)})))
 	food.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(FoodSync.ERRORS[why])))
 	interactor.tool_used.connect(func(item: String) -> void: elements.request_use(item, -camera.global_basis.z))
@@ -1191,6 +1211,8 @@ func _setup_local_player() -> void:
 		var hint: String = TOOL_HINTS.get(registry.tool_kind(interactor.selected_item()), "")
 		if hint != "":
 			prompt.show_message(Strings.t(hint))
+		elif interactor.selected_item() == BoatSync.ITEM:
+			prompt.show_message(Strings.t("boat.hint"))
 		elif Meals.is_food(interactor.selected_item()):
 			prompt.show_message(Strings.t("meal.hint", {"dish": registry.display_name(interactor.selected_item()), "does": Meals.line(interactor.selected_item())}))
 		elif my_inventory.uses_left(interactor.selected) == 0:
@@ -1236,6 +1258,8 @@ func _setup_local_player() -> void:
 	# Beds (S3-11, S3-17): E or a right click on a bed at night lies down; when everyone is in bed they
 	# rest a few seconds (the veil darkens), then it is morning.
 	prompt.jeep = jeeps
+	prompt.boats = boats
+	boats.message.connect(prompt.show_message)
 	jeeps.message.connect(prompt.show_message)
 	if weather_events != null:
 		weather_events.message.connect(prompt.show_message)

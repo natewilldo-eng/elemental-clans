@@ -159,12 +159,14 @@ func _travel(asker: int, other: int, kind: String) -> String:
 		if resting.is_valid() and resting.call(peer):
 			return _tell(asker, "resting", peer)
 	var body := player_for.call(to) as Node3D
-	var at: Variant = spot_beside(body.global_position, jeeps != null and jeeps.is_riding(to))
+	var at: Variant = spot_beside(body.global_position, jeeps != null and (jeeps.is_riding(to) or jeeps.is_afloat(to)))
 	if at == null:
 		return _tell(asker, "no_room", to)
 	if jeeps != null:
 		for j in jeeps.jeeps:
 			j.get_out(who)
+		if jeeps.boats != null:
+			jeeps.boats.get_out(who)
 	var way := body.global_position - (at as Vector3)
 	way.y = 0.0
 	var yaw := atan2(-way.x, -way.z) if way.length() > 0.1 else body.global_rotation.y  # facing them

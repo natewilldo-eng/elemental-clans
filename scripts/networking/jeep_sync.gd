@@ -319,7 +319,7 @@ func handle_use(peer: int, now_msec: int = -1) -> String:
 	if peer in seats:
 		get_out(peer)
 		return "out"
-	if fleet != null and fleet.is_riding(peer):
+	if fleet != null and (fleet.is_riding(peer) or fleet.is_afloat(peer)):
 		return ""  # (one seat each)
 	if not can_reach(peer):
 		return ""
@@ -408,15 +408,19 @@ func _clear_front() -> void:
 
 ## HOST. The next pet that hops in with `peer`: the nearest that is following them and is well, or "".
 func _pet_for(peer: int) -> String:
-	if pets == null:
-		return ""
+	return follower_near(pets, peer, motion.pos, PET_REACH, _rides) if pets != null else ""
+
+
+## HOST. The nearest pet within `reach` of `at` that is following `peer` and is well, or "". `rides`: Callable(id) ->
+## bool, those that sit in something already (else as PetSync knows). Also for the boats (S7-18).
+static func follower_near(pets: PetSync, peer: int, at: Vector3, reach: float, rides: Callable = Callable()) -> String:
 	var best := ""
-	var best_d := PET_REACH
+	var best_d := reach
 	for p: PetSync.Pet in pets.pets.values():
-		if _rides(p.id) or p.wild or p.body == null or p.brain == null or p.brain.sitting or not p.is_owned() and p != pets.first \
+		if (rides.is_valid() and rides.call(p.id)) or (pets.rides.is_valid() and pets.rides.call(p.id) != null) or p.wild or p.body == null or p.brain == null or p.brain.sitting or not p.is_owned() and p != pets.first \
 				or p.brain.machine.state != PetStateMachine.State.FOLLOWING or pets.owner_away(p) or pets.leader_peer_of(p) != peer:
 			continue
-		var d := p.body.global_position.distance_to(motion.pos)
+		var d := p.body.global_position.distance_to(at)
 		if d < best_d:
 			best_d = d
 			best = p.id
@@ -546,7 +550,7 @@ func _seat_riders(turned: float) -> void:
 	var all: Dictionary = bodies.call() if bodies.is_valid() else {}
 	for peer: int in all:
 		if is_instance_valid(all[peer]) and all[peer] is PlayerController:
-			(all[peer] as PlayerController).seated = fleet.is_riding(peer) if fleet != null else peer in seats
+			(all[peer] as PlayerController).seated = fleet.is_riding(peer) or fleet.is_afloat(peer) if fleet != null else peer in seats
 	for i in 2:
 		var b: Variant = all.get(seats[i]) if seats[i] != 0 else null
 		if b is Node3D and is_instance_valid(b) and (b != me or me.riding):

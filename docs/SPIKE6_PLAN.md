@@ -44,6 +44,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S7-15 | What grows moves in the wind: grass, flowers and vines sway, leaves rustle; stronger in rain and storms | Built |
 | S7-16 | Snow on plants, richer daylight, and smooth edges and glowing lamps on Medium and High | Built |
 | S7-17 | One look for every window, the hotbar and the compass: parchment and leather | Built |
+| S7-18 | Rowboats: made at a workbench, launched on any open water, two seats and a pet in the bow | Built |
 | S7-12 | Tidying: the debug commands moved out of world.gd | Built |
 | S7-11 | Light puzzles: each old city square has one of five, some with prisms and several stones to light | Built |
 | S7-10 | The Lantern Walk (Christmas): a village's light, carried to the next one by night; three villages joined bring a star and a star lantern for everyone | Built |

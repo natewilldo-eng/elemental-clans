@@ -63,6 +63,8 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _berries()
 		"pet_biscuit", "pet_brush", "play_ball":
 			return _pet_thing(item)
+		"rowboat":
+			return _rowboat()
 		"breeze_fan":
 			return _fan()
 		"dawn_lens":
@@ -486,6 +488,18 @@ static func _backpack(big: bool) -> Image:
 	_line(img, Vector2(24, top + 9), Vector2(24, top + 15), 1.6, strap)
 	_disc(img, Vector2(24, top + 15), 2.2, Color(0.86, 0.72, 0.36))
 	_line(img, Vector2(19, 37), Vector2(29, 37), 3.4, cloth.lightened(0.12))  # a pocket
+	return img
+
+
+static func _rowboat() -> Image:
+	var img := _blank()
+	_line(img, Vector2(33, 6), Vector2(13, 34), 1.4, Color("#c49a66"))  # an oar, leaning over it
+	_line(img, Vector2(13, 34), Vector2(10, 38), 2.6, Color("#b0854f"))
+	_line(img, Vector2(13, 33), Vector2(35, 33), 4.4, Color("#8a6038"))
+	_line(img, Vector2(9, 28), Vector2(39, 28), 4.0, Color("#a5774a"))
+	_line(img, Vector2(5, 23), Vector2(43, 23), 1.9, Color("#6d4527"))  # its rim
+	_line(img, Vector2(43, 23), Vector2(38, 31), 1.9, Color("#6d4527"))
+	_line(img, Vector2(6, 40), Vector2(42, 40), 1.4, Color(0.45, 0.72, 0.85))  # water
 	return img
 
 

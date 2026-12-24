@@ -140,6 +140,7 @@
     "skystone_pickaxe": {"name": "Skystone Pickaxe", "max_stack": 1, "dig": {"kind": "pick", "speed": 6.5}, "uses": 1200, "mend": {"skystone": 1}},
     "skystone_axe":     {"name": "Skystone Axe",     "max_stack": 1, "dig": {"kind": "axe", "speed": 6.5}, "uses": 1200, "mend": {"skystone": 1}},
     "skystone_shovel":  {"name": "Skystone Shovel",  "max_stack": 1, "dig": {"kind": "shovel", "speed": 6.5}, "uses": 1200, "mend": {"skystone": 1}},
+    "rowboat":         {"name": "Rowboat",          "max_stack": 1},
     "sickle":          {"name": "Sickle",           "max_stack": 1, "dig": {"kind": "sickle", "speed": 1.0}, "uses": 200, "mend": {"stone": 1}},
     "builders_hammer": {"name": "Builder's Hammer", "max_stack": 1, "dig": {"kind": "hammer", "speed": 1.0}, "uses": 300, "mend": {"stone": 1}},
     "sprout_charm":  {"name": "Sprout Charm",  "max_stack": 64},

@@ -117,6 +117,11 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | C -> H | `req_sign_write`, `req_signs` | cell, text; (none) | SignSync (S6-8): write on the sign there ("" wipes it; the host tidies the text and checks reach and kind words); all signs, please. |
 | C -> H | `req_waystones`, `req_waystone_name`, `req_waystone_tie` | (none); cell, text; cell, on | WaystoneSync (S7-13): the names and my ties, please; name the waystone there; tie my compass to it or let it go. |
 | H -> C | `waystones_now`, `waystone_now`, `waystone_ties`, `waystone_refused` | [[cell, name], ...]; cell, name; [cell, ...]; why | Names go to everyone, ties only to their own player. |
+| C -> H | `req_boats`, `req_boat_launch`, `req_boat_use`, `req_boat_take`, `req_boat_leave` | (none); slot, cell, yaw; id; id; (none) | BoatSync (S7-18, protocol 61): all boats, please; launch the one in my slot on the water there; E: get in or out; take up the empty one; I was taken elsewhere. The host checks reach, the water, the seats and the inventory. |
+| C -> H | `req_boat_row` | throttle, steer | The rower's keys, 20 a second (unreliable). Ignored from anyone else; let go after half a second of silence. |
+| H -> C | `boat_now`, `boat_gone` | id, position, yaw, rower, passenger, pet; id | A boat, at each change and to late joiners; it was taken up. |
+| H -> C | `boat_pose`, `boat_stands` | id, position, yaw, speed | 20 a second while it moves (unreliable); once when it rests (sure to arrive). |
+| H -> C | `boat_out`, `boat_event` | position; kind | You are out of it, standing there; a message (BoatSync.EVENTS). |
 | H -> C | `signs_now`, `sign_now`, `sign_refused` | [[cell, text], ...]; cell, text; why | What signs say. |
 | C -> H | `req_pet_care`, `req_fill_bowl`, `req_pet_cares` | id, what, item; x, y, z, item; (none) | PetCareSync (S6-5, protocol 51): feed, brush, stroke, ball, dress or undress (item: the slot); food into a bowl; tell me how every pet is. The host checks reach, the item, and who owns the pet for dressing. |
 | H -> C | `pet_care`, `care_event`, `ball_thrown` | id, shown; id, kind, player, item; id, from, to | How a pet is (food, company, coat in fifths, its wish, bond level, neck, head) when that changes; something to say and show; a ball to draw. |

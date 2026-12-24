@@ -10,6 +10,8 @@ const COUNT := 4
 signal message(text: String)
 
 var jeeps: Array[JeepSync] = []
+## The boats (S7-18), or null: nobody sits in both.
+var boats: BoatSync
 var _aimed: JeepSync
 
 
@@ -64,6 +66,11 @@ func driving() -> bool:
 ## True while `peer` rides in any of them.
 func is_riding(peer: int) -> bool:
 	return jeeps.any(func(j: JeepSync) -> bool: return j.is_riding(peer))
+
+
+## True while `peer` sits in a boat (S7-18).
+func is_afloat(peer: int) -> bool:
+	return boats != null and boats.is_riding(peer)
 
 
 ## Where pet `id` sits (Transform3D) if it rides in one of them, or null.
