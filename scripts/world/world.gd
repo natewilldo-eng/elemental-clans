@@ -60,6 +60,8 @@ var homecoming: Homecoming
 var villages: VillageSync
 var christmas: ChristmasSync
 var sleigh: SleighSync
+## S7-10: carrying the villages' light from one to the next, at Christmas.
+var lantern: LanternSync
 var tapes: TapeSync
 var characters: CharacterSync
 var snow: SnowCover
@@ -227,6 +229,10 @@ func _ready() -> void:
 	sleigh.name = "SleighSync"  # same path on every peer: its RPCs depend on it
 	sleigh.allow = storage.allow
 	add_child(sleigh)
+	lantern = LanternSync.new()
+	lantern.name = "LanternSync"  # same path on every peer: its RPCs depend on it
+	lantern.allow = storage.allow
+	add_child(lantern)
 	tapes = TapeSync.new()
 	tapes.name = "TapeSync"  # same path on every peer: its RPCs depend on it
 	tapes.player_for = edit_sync.player_for
@@ -332,6 +338,8 @@ func _start(p_seed: int) -> void:
 		reward_sync.accessory_won.connect(accessory_sync.tell)
 		sleigh.accessories = mm.accessories
 		sleigh.keepsake_given.connect(accessory_sync.tell)
+		lantern.accessories = mm.accessories
+		lantern.keepsake_given.connect(accessory_sync.tell)
 		memory.accessories = mm.accessories
 		memory.paints_given.connect(accessory_sync.tell)
 		accessory_sync.attach(mm.accessories, 1 if edit_sync.is_host else 0)
@@ -567,6 +575,7 @@ func _start(p_seed: int) -> void:
 	sleigh_view.name = "SleighView"
 	sleigh_view.setup(sleigh, func() -> DayClock: return day_night.clock)
 	add_child(sleigh_view)
+	_setup_lantern(sleigh_saved.get("lantern") if sleigh_saved is Dictionary else null)
 	if edit_sync.is_host:
 		if not save.is_empty():
 			booklet.load_saved(save.envelope.get("booklets"))
@@ -592,6 +601,7 @@ func _start(p_seed: int) -> void:
 	console.add_command("time", _debug_time)
 	console.add_command("christmas", _debug_christmas)
 	console.add_command("sleigh", _debug_sleigh)
+	console.add_command("lantern", _debug_lantern)
 	console.add_command("tower", _debug_tower)
 	console.add_command("grove", _debug_grove)
 	console.add_command("landmarks", _debug_landmarks)
@@ -663,7 +673,7 @@ func _start(p_seed: int) -> void:
 		saver.signs = signs.to_save
 		saver.tapes = tapes.to_save
 		saver.villages = villages.to_save
-		saver.christmas = func() -> Dictionary: return christmas.to_save().merged({"sleigh": sleigh.to_save()})
+		saver.christmas = func() -> Dictionary: return christmas.to_save().merged({"sleigh": sleigh.to_save(), "lantern": lantern.to_save()})
 		saver.characters = characters.to_save
 		saver.booklets = booklet.to_save
 		saver.saplings = grower.to_save
@@ -864,6 +874,8 @@ func _setup_mist() -> void:
 			me.push(impulse)
 	if edit_sync.is_host:
 		elements.light_used.connect(func(eye: Vector3) -> void: shadows.lens_shone(eye))
+	lantern.wisps_near = func(at: Vector3) -> int: return shadows.near_count(at, LanternWalk.WISP_NEAR)
+	lantern.by_lamp = func(at: Vector3) -> bool: return DarkMist.light_clear(at, chooser, ranges, 1.0) <= 0.0
 	shadow_view = ShadowView.new()
 	shadow_view.name = "ShadowView"
 	shadow_view.setup(shadows, func() -> Camera3D: return get_viewport().get_camera_3d())
@@ -1045,6 +1057,7 @@ func _setup_local_player() -> void:
 		compass_bar.setup(compass, players, func() -> Camera3D: return cam if is_instance_valid(cam) else null)
 		compass_bar.jeeps_at = jeeps.found_places
 		compass_bar.sleigh_at = func() -> Variant: return sleigh.pos if sleigh.here and sleigh.found else null
+		compass_bar.lantern_to = func() -> Variant: return lantern.goal if lantern.carrier != 0 and lantern.carrier == lantern.local_peer else null
 		add_child(compass_bar)
 	if hearts_bar == null:
 		hearts_bar = HeartsBar.new()
@@ -1074,6 +1087,8 @@ func _setup_local_player() -> void:
 	tapes.told.connect(func(text: String) -> void: prompt.show_message(text))
 	prompt.sleigh = sleigh
 	sleigh.told.connect(func(text: String) -> void: prompt.show_message(text))
+	prompt.lantern = lantern
+	lantern.told.connect(func(text: String) -> void: prompt.show_message(text))
 	prompt.care = pet_care
 	prompt.chairs = chairs
 	prompt.giving = giving
@@ -1531,6 +1546,34 @@ func _debug_christmas(args: PackedStringArray) -> String:
 		christmas.forced = args[0] == "on"
 		christmas.tick()
 	return Strings.t("debug.christmas", {"on": christmas.on})
+
+
+## S7-10: the Lantern Walk; `saved`: from LanternSync.to_save(), or null.
+func _setup_lantern(saved: Variant) -> void:
+	lantern.local_peer = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
+	lantern.awake = func() -> Dictionary: return villages.awake
+	lantern.season = sleigh.season
+	lantern.bodies = _player_bodies
+	lantern.hour = func() -> float: return day_night.clock.hour
+	lantern.name_for = func(peer: int) -> String: return str(compass.roster[peer].name) if compass != null and compass.roster.has(peer) else pet_sync._player_name(peer)
+	lantern.id_for = booklet._id_of
+	lantern.setup(building, 1 if edit_sync.is_host else 0, saved)
+	var view := LanternView.new()
+	view.name = "LanternView"
+	view.setup(lantern, func() -> float: return DarkMist.night_amount(day_night.clock.hour))
+	add_child(view)
+
+
+## S7-10: /lantern says how the Lantern Walk stands. Host: /lantern done joins three villages at once.
+func _debug_lantern(args: PackedStringArray) -> String:
+	if args.size() > 0 and args[0] == "done":
+		if not edit_sync.is_host:
+			return Strings.t("debug.host_only")
+		for id: String in villages.awake.keys() + ["one", "two", "three"]:
+			if lantern.joined.size() < LanternWalk.villages() and not lantern.joined.has(id):
+				lantern.joined.append(id)
+		lantern._tell_all()
+	return Strings.t("debug.lantern", {"n": lantern.joined.size(), "who": lantern.carrier, "light": roundi(lantern.light * 100.0)})
 
 
 ## S7-0: /sleigh says where it is. Host: /sleigh new makes another one come down here.

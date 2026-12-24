@@ -26,7 +26,7 @@ Rules, from what we have decided already:
 
 | Season | When | Look | The challenge | To keep |
 |---|---|---|---|---|
-| **Christmas** (built) | 1 Dec to 5 Jan | Snow, trees, dressed villages | *Now: presents.* To add: **the Lantern Walk** | A star lantern to carry |
+| **Christmas** (built) | 1 Dec to 5 Jan | Snow, trees, dressed villages | Presents, the sleigh, **the Lantern Walk** (S7-10, built) | A star lantern to carry |
 | **First Light** (spring, Easter) | Palm Sunday to two weeks after Easter | Blossom on the trees, flowers by the paths, more butterflies | **The Sleeping Garden** | A flower crown |
 | **High Summer** | 21 Jun to 20 Jul | Long golden evenings, fireflies, kites over villages | **The Regatta of the Sky** | A straw hat |
 | **Harvest** | 20 Sep to 31 Oct | Golden leaves, pumpkins, sheaves at doors | **The Long Table** | A leaf cloak |

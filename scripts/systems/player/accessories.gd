@@ -7,7 +7,7 @@ extends RefCounted
 
 const PATH := "res://data/accessories.json"
 ## One thing is worn in each.
-const SLOTS: Array[String] = ["head", "face", "neck", "back", "badge"]
+const SLOTS: Array[String] = ["head", "face", "neck", "back", "badge", "belt"]
 const BOX_NUMBERS := 9
 ## How a prize message names an accessory rather than an item: "wear:<id>".
 const PRIZE_PREFIX := "wear:"

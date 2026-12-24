@@ -25,6 +25,8 @@ var players: Node
 var jeeps_at: Callable
 ## Optional: Callable() -> Vector3 or null: the Christmas sleigh, once somebody has found it (S7-0).
 var sleigh_at: Callable
+## Optional: Callable() -> Vector3 or null: where the village light this player carries is to go (S7-10).
+var lantern_to: Callable
 ## Callable() -> Camera3D (or null).
 var camera: Callable
 var _draw_node: Control
@@ -121,6 +123,13 @@ func marks(from: Vector3, forward: Vector3) -> Array:
 			var near := absf(at) <= NAME_NEAR
 			out.append({"kind": "landmark", "at": at, "color": Color(1.0, 0.75, 0.7), "near": near,
 				"text": Strings.t("compass.sleigh_far", {"distance": roundi(Vector2(sleigh.x - from.x, sleigh.z - from.z).length())}) if near else Strings.t("compass.sleigh")})
+	var next: Variant = lantern_to.call() if lantern_to.is_valid() else null
+	if next is Vector3:
+		var at := CompassMath.offset_of(from, forward, next)
+		if at != INF:
+			var near := absf(at) <= NAME_NEAR
+			out.append({"kind": "landmark", "at": at, "color": Color(1.0, 0.86, 0.45), "near": near,
+				"text": Strings.t("compass.lantern_far", {"distance": roundi(Vector2(next.x - from.x, next.z - from.z).length())}) if near else Strings.t("compass.lantern")})
 	if players != null:
 		for body: Node in players.get_children():
 			var peer := int(str(body.name)) if str(body.name).is_valid_int() else 0

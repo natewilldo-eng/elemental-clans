@@ -1,0 +1,12 @@
+{
+  "format_version": 1,
+  "_comment": "S7-10: the Lantern Walk of the Christmas season (LanternWalk). villages: how many are to share one light. Everything else is in shares of a full light (1) for each second: run, fall and wisp (each gloomwisp near) dim it, kept brings it back (standing by a lamp, or near a friend who carries one). too_fast: blocks a second that count as running. friend_lights: items of a friend that keep it. keepsake: something to wear (data/accessories.json).",
+  "villages": 3,
+  "run": 0.05,
+  "fall": 0.3,
+  "wisp": 0.06,
+  "kept": 0.12,
+  "too_fast": 7.2,
+  "friend_lights": ["lantern", "sunrise_lantern", "torch", "lamp_charm"],
+  "keepsake": "star_lantern"
+}

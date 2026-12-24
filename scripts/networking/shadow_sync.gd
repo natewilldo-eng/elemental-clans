@@ -285,11 +285,13 @@ func tick(delta: float) -> void:
 			w.level = p.y
 
 
-## HOST. Gloomwisps (not fading) within follow_reach of `at`.
-func near_count(at: Vector3) -> int:
+## HOST. Gloomwisps (not fading) within `reach` of `at` (0: follow_reach).
+func near_count(at: Vector3, reach := 0.0) -> int:
+	if reach <= 0.0:
+		reach = rules.num("follow_reach")
 	var n := 0
 	for w: Wisp in wisps.values():
-		if w.fading < 0.0 and w.pos.distance_to(at) < rules.num("follow_reach"):
+		if w.fading < 0.0 and w.pos.distance_to(at) < reach:
 			n += 1
 	return n
 

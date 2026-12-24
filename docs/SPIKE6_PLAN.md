@@ -39,6 +39,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S7-7 | Smoother arrival at villages and other places: people, chests, puzzles and Christmas dressing come a little each frame (docs/PERFORMANCE.md) | Built |
 | S7-8 | The recipe book: a search box (names, and what things are made of) and categories (`category` in data/recipes.json), and what can be made now | Built |
 | S7-9 | Overgrown hedge mazes in the meadows and groves of the wider world (terrain version 10), with a chest in the middle | Built |
+| S7-10 | The Lantern Walk (Christmas): a village's light, carried to the next one by night; three villages joined bring a star and a star lantern for everyone | Built |
 
 Seasonal packs have a plan of their own: docs/SEASONS_PLAN.md.
 
