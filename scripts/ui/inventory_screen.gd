@@ -38,8 +38,8 @@ const ERROR_KEYS := {
 const CATEGORIES: Array[String] = ["all", "ready", "materials", "building", "home", "tools", "food", "pets", "christmas"]
 const DIM := Color(1, 1, 1, 0.45)
 
-## Emitted with (from, to) when the player moves a slot. The world sends it on to the host.
-signal move_requested(from: int, to: int)
+## Emitted when the player moves a slot, or only `amount` of it (0: all). The world sends it on to the host.
+signal move_requested(from: int, to: int, amount: int)
 ## S6-13: put on the pack in `slot`, or (-1) take off the one that is worn.
 signal bag_requested(slot: int)
 
@@ -57,6 +57,8 @@ var _back_note: Label
 var _shown_bag := "?"
 ## The slot picked up by a click, or -1.
 var held := -1
+## S7-21: how many of it are picked up (0: all).
+var held_amount := 0
 ## The recipe in the crafting area, or "".
 var chosen := ""
 ## Recipe ID -> its row (Button) in the recipe book.
@@ -190,6 +192,7 @@ func _ready() -> void:
 	for i in Inventory.SLOT_COUNT + Inventory.MAX_ROOM:
 		var s := SlotView.new(i, true, SLOT_SIZE)
 		s.clicked.connect(click)
+		s.right_clicked.connect(right_click)
 		s.dropped.connect(func(from: int, to: int) -> void:
 			held = -1
 			_move(from, to))
@@ -233,9 +236,9 @@ func _make_back() -> Control:
 
 
 ## Asks for a move between two slots, one of which may be the back.
-func _move(from: int, to: int) -> void:
+func _move(from: int, to: int, amount: int = 0) -> void:
 	if from != BACK and to != BACK:
-		move_requested.emit(from, to)
+		move_requested.emit(from, to, amount)
 		return
 	if from == to:
 		return
@@ -410,12 +413,24 @@ func click(index: int) -> void:
 	elif held < 0:
 		if not _inventory.slot(index).is_empty():
 			held = index
+			held_amount = 0
 	elif held == index:
 		held = -1
-	else:
+	elif index == BACK or held_amount == 0 or held_amount >= int(_inventory.slot(held).count) or SlotView.takes(_inventory.slot(index), _inventory.slot(held), _registry):
 		var from := held
 		held = -1
-		_move(from, index)
+		_move(from, index, held_amount)
+	refresh()
+
+
+## S7-21: a right click on slot `index` (SlotView.right_click).
+func right_click(index: int, half: bool = false) -> void:
+	var from := held
+	var r := SlotView.right_click(held, held_amount, index, _inventory.slot(index), _inventory.slot(held), half, _registry)
+	held = r[0]
+	held_amount = r[1]
+	if int(r[2]) > 0:
+		_move(from, index, r[2])
 	refresh()
 
 
@@ -492,6 +507,8 @@ func refresh() -> void:
 		_slots[i].visible = i < _inventory.slot_count()
 		_slots[i].show_slot(_inventory.slot(i), _registry, str(i + 1) if i < Inventory.HOTBAR_SIZE else "")
 		_slots[i].set_mark("held" if i == held else "")
+		if i == held and held_amount > 0:
+			_slots[i].show_some(mini(held_amount, int(_inventory.slot(i).count)), int(_inventory.slot(i).count))
 	if _craft != null:
 		_refresh_crafting()
 

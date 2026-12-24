@@ -113,10 +113,10 @@ func test_the_rare_gift() -> void:
 	w.e.luck = func() -> float: return 0.0
 	assert_true(w.e.handle_enchant(1, 0, "lasting").gift)
 	assert_eq(w.b.without_gift(1), 0)
-	assert_eq(inv.uses_left(0), 150, "whole again")
+	assert_eq(inv.uses_left(0), 75, "whole again")
 	for i in 500:
 		inv.wear(0)
-	assert_eq(inv.uses_left(0), 150, "for good")
+	assert_eq(inv.uses_left(0), 75, "for good")
 	assert_false(w.e.handle_enchant(1, 0, "swift").gift, "once a tool")
 	_free(w)
 
@@ -133,18 +133,18 @@ func test_what_they_do() -> void:
 	inv.enchant(0, "lasting")
 	for i in 100:
 		inv.wear(0, i / 100.0)
-	assert_eq(inv.uses_left(0), 100, "half as fast")
+	assert_eq(inv.uses_left(0), 25, "half as fast")
 	assert_false(CharmSync.glows(inv))
 	inv.enchant(0, "glowing")
 	assert_true(CharmSync.glows(inv))
 	w.e.mend_all()
-	assert_eq(inv.uses_left(0), 100)
+	assert_eq(inv.uses_left(0), 25)
 	inv.enchant(0, "mending")
 	w.e.mend_all()
-	assert_eq(inv.uses_left(0), 101)
+	assert_eq(inv.uses_left(0), 26)
 	for i in 60:
 		w.e.mend_all()
-	assert_eq(inv.uses_left(0), 150)
+	assert_eq(inv.uses_left(0), 75)
 	# It is saved, and goes along into a chest.
 	var back := Inventory.from_dict(JSON.parse_string(JSON.stringify(inv.to_dict())), inv.registry)
 	assert_eq(back.enchantments(0), {"swift": 1, "lasting": 1, "mending": 1, "glowing": 1})

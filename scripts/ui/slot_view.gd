@@ -6,6 +6,8 @@ extends PanelContainer
 
 ## Left click on this slot.
 signal clicked(index: int)
+## S7-21: right click on this slot; `half`: with Shift.
+signal right_clicked(index: int, half: bool)
 ## A slot was dragged from `from` and dropped on this one (`to`).
 signal dropped(from: int, to: int)
 
@@ -120,6 +122,34 @@ func _gui_input(event: InputEvent) -> void:
 	if interactive and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		clicked.emit(index)
 		accept_event()
+	elif interactive and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+		right_clicked.emit(index, event.shift_pressed)
+		accept_event()
+
+
+## "3 of 40": that only `amount` of the `count` here are picked up.
+func show_some(amount: int, count: int) -> void:
+	_label.text = Strings.t("ui.inventory.some", {"n": amount, "count": count})
+
+
+## S7-21: what a right click on slot `index` does while `amount` (0: all) of slot `held` (-1: nothing) are picked up: picks up one
+## (or `half`), one more of the same, or puts one down. `here`, `from`: what is in the two slots. Returns [held, amount, how many go to `index`].
+static func right_click(held: int, amount: int, index: int, here: Dictionary, from: Dictionary, half: bool, registry: ItemRegistry) -> Array:
+	var count := int(here.get("count", 0))
+	if held < 0:
+		return [-1, 0, 0] if count == 0 else [index, ceili(count / 2.0) if half else 1, 0]
+	if held == index:
+		return [held, 0 if amount == 0 or amount + 1 >= count else amount + 1, 0]
+	if not takes(here, from, registry):
+		return [held, amount, 0]
+	if amount == 1 or int(from.count) == 1:
+		return [-1, 0, 1]
+	return [held, maxi(amount - 1, 0), 1]
+
+
+## True if some of `from` can go where `here` is without swapping.
+static func takes(here: Dictionary, from: Dictionary, registry: ItemRegistry) -> bool:
+	return not from.is_empty() and (here.is_empty() or (here.item == from.item and int(here.count) < registry.max_stack(here.item)))
 
 
 func _get_drag_data(_at: Vector2) -> Variant:

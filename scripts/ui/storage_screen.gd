@@ -1,6 +1,6 @@
 class_name StorageScreen
 extends CanvasLayer
-## S5-27: looking in a chest (StorageSync): its slots above, your pack and hotbar below. Click a slot, then click where
+## S5-27: looking in a chest (StorageSync): its slots above, your pack and hotbar below. Right click picks up one, or puts one down (S7-21). Click a slot, then click where
 ## it goes, or drag it; Shift and a click sends the whole stack to the other side. Every move is asked of the
 ## host, and shows once it says what is in the chest and the pack now. E, Tab, I or Esc closes.
 
@@ -10,6 +10,8 @@ const SLOT_SIZE := Vector2(62, 58)
 var storage: StorageSync
 ## The slot picked up by a click (numbered as in StorageSync), or -1.
 var held := -1
+## S7-21: how many of it are picked up (0: all).
+var held_amount := 0
 ## The slots shown, by their number: the pack's, then the chest's.
 var slots: Array[SlotView] = []
 
@@ -53,6 +55,7 @@ func _ready() -> void:
 	for i in StorageSync.CHEST_FROM + StorageSync.SLOTS:
 		var s := SlotView.new(i, true, SLOT_SIZE)
 		s.clicked.connect(func(index: int) -> void: click(index, Input.is_key_pressed(KEY_SHIFT)))
+		s.right_clicked.connect(right_click)
 		s.dropped.connect(func(from: int, to: int) -> void:
 			held = -1
 			storage.request_move(from, to))
@@ -113,12 +116,24 @@ func click(index: int, shift: bool = false) -> void:
 	elif held < 0:
 		if not slot(index).is_empty():
 			held = index
+			held_amount = 0
 	elif held == index:
 		held = -1
-	else:
+	elif held_amount == 0 or held_amount >= int(slot(held).count) or SlotView.takes(slot(index), slot(held), _registry):
 		var from := held
 		held = -1
-		storage.request_move(from, index)
+		storage.request_move(from, index, held_amount)
+	refresh()
+
+
+## S7-21: a right click on slot `index` (SlotView.right_click).
+func right_click(index: int, half: bool = false) -> void:
+	var from := held
+	var r := SlotView.right_click(held, held_amount, index, slot(index), slot(held) if held >= 0 else {}, half, _registry)
+	held = r[0]
+	held_amount = r[1]
+	if int(r[2]) > 0:
+		storage.request_move(from, index, r[2])
 	refresh()
 
 
@@ -136,6 +151,8 @@ func refresh() -> void:
 		slots[i].visible = i < _pack.slot_count() or i >= StorageSync.CHEST_FROM
 		slots[i].show_slot(slot(i), _registry, str(i + 1) if i < Inventory.HOTBAR_SIZE else "")
 		slots[i].set_mark("held" if i == held else "")
+		if i == held and held_amount > 0:
+			slots[i].show_some(mini(held_amount, int(slot(i).count)), int(slot(i).count))
 
 
 ## Heard before the inventory screen, which would open with the same keys (this one is added after it).

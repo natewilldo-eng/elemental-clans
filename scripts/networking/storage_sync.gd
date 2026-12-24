@@ -5,7 +5,7 @@ extends Node
 ## StructureSync's.)
 ##
 ##   C -> H   req_storage_open(cell)             look inside
-##   C -> H   req_storage_move(from, to)         move a slot of the chest being looked in, or of the pack
+##   C -> H   req_storage_move(from, to, amount)  move a slot of the chest being looked in, or of the pack (0: all of it)
 ##   C -> H   req_storage_send(from)             that whole stack to the other side
 ##   C -> H   req_storage_close()                done looking
 ##   H -> C   storage_now(cell, contents)        what is in it: on opening, and at each change while looking
@@ -76,11 +76,11 @@ func request_open(cell: Vector3i) -> void:
 		_send(1, &"req_storage_open", [cell])
 
 
-func request_move(from: int, to: int) -> void:
+func request_move(from: int, to: int, amount: int = 0) -> void:
 	if is_host:
-		handle_move(BuildingController.LOCAL_PLAYER_ID, from, to)
+		handle_move(BuildingController.LOCAL_PLAYER_ID, from, to, amount)
 	else:
-		_send(1, &"req_storage_move", [from, to])
+		_send(1, &"req_storage_move", [from, to, amount])
 
 
 func request_send(from: int) -> void:
@@ -139,12 +139,12 @@ func handle_open(peer: int, cell: Variant) -> String:
 
 
 ## HOST. Returns whether anything moved.
-func handle_move(peer: int, from: Variant, to: Variant) -> bool:
-	if not from is int or not to is int or not _may_reach_in(peer):
+func handle_move(peer: int, from: Variant, to: Variant, amount: Variant = 0) -> bool:
+	if not from is int or not to is int or not amount is int or not _may_reach_in(peer):
 		return false
 	var a := _side(peer, from)
 	var b := _side(peer, to)
-	return (a[0] as Inventory).move_to(a[1], b[0], b[1])
+	return (a[0] as Inventory).move_to(a[1], b[0], b[1], amount)
 
 
 ## HOST. The whole stack in `from` goes to the other side. Returns whether any of it did.
@@ -251,9 +251,9 @@ func req_storage_open(cell: Variant) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func req_storage_move(from: Variant, to: Variant) -> void:
+func req_storage_move(from: Variant, to: Variant, amount: Variant) -> void:
 	if is_host:
-		handle_move(multiplayer.get_remote_sender_id(), from, to)
+		handle_move(multiplayer.get_remote_sender_id(), from, to, amount)
 
 
 @rpc("any_peer", "call_remote", "reliable")

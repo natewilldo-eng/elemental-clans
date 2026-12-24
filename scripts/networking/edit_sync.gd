@@ -10,7 +10,7 @@ extends Node
 ##   H -> C   edit_rejected(error)          only to the player who asked
 ##   H -> C   inventory_sync(dict)          that player's inventory after it changed
 ##   C -> H   req_bag(slot)                S6-13: put on the pack in that slot, or (-1) take off the one worn
-##   C -> H   req_move_slot(from, to)       rearrange our own inventory (Inventory.move); refused
+##   C -> H   req_move_slot(from, to, amount)  (0: all of it) rearrange our own inventory (Inventory.move); refused
 ##                                          moves are answered with inventory_sync, so the view is right
 ##   H -> C   snapshot_packet(packet)       the whole edit log on join (header first, in order)
 ##   C -> H   resync(have_seq)              "I missed something": host sends the missing deltas
@@ -210,12 +210,12 @@ func handle_work(sender: int, cell: Variant, held: Variant) -> Dictionary:
 
 ## Moves inventory slot `from` onto `to` for the local player (the inventory screen). The host does
 ## it at once; a client asks the host, and the result arrives as inventory_sync.
-func request_move(from: int, to: int) -> void:
+func request_move(from: int, to: int, amount: int = 0) -> void:
 	if is_host:
 		if building.inventory != null:
-			building.inventory.move(from, to)
+			building.inventory.move(from, to, amount)
 	else:
-		_send(1, &"req_move_slot", [from, to])
+		_send(1, &"req_move_slot", [from, to, amount])
 
 
 ## S6-13: the local player puts on the pack in `slot`, or (-1) takes off the one they wear.
@@ -239,13 +239,13 @@ func handle_bag(sender: int, slot: Variant) -> bool:
 
 
 ## HOST. `sender` asks to move a slot in their own inventory. Returns whether it moved.
-func handle_move(sender: int, from: Variant, to: Variant) -> bool:
-	if building == null or not _is_joined(sender) or not (from is int and to is int):
+func handle_move(sender: int, from: Variant, to: Variant, amount: Variant = 0) -> bool:
+	if building == null or not _is_joined(sender) or not (from is int and to is int and amount is int):
 		return false
 	var inv: Inventory = building.inventories.get(sender)
 	if inv == null or not allow_rate(sender, Time.get_ticks_msec()):
 		return false
-	return inv.move(from, to)
+	return inv.move(from, to, amount)
 
 
 ## HOST. Answers `resync(have_seq)` from `sender`: the deltas after have_seq, or a full snapshot
@@ -329,11 +329,11 @@ func req_bag(slot: Variant) -> void:
 
 ## C -> H.
 @rpc("any_peer", "call_remote", "reliable")
-func req_move_slot(from: Variant, to: Variant) -> void:
+func req_move_slot(from: Variant, to: Variant, amount: Variant) -> void:
 	if not is_host:
 		return
 	var sender := _sender()
-	if not handle_move(sender, from, to):
+	if not handle_move(sender, from, to, amount):
 		_send_inventory(sender)  # put their view right
 
 

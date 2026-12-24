@@ -47,6 +47,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S7-18 | Rowboats: made at a workbench, launched on any open water, two seats and a pet in the bow | Built |
 | S7-19 | Cut trees fall over, and their logs are chopped on the ground (asked for 2026-12-24); winning a jeep paint is announced where it is seen | Built |
 | S7-20 | Hunger (asked for 2026-12-24): five loaves over the hearts; an empty stomach slows you, then costs half a heart at a time, three hearts at most | Built |
+| S7-21 | Right click in the pack and in chests picks up one of a stack or puts one down, Shift + right click half (asked for 2026-12-24); tools wear out twice as soon | Built |
 | S7-12 | Tidying: the debug commands moved out of world.gd | Built |
 | S7-11 | Light puzzles: each old city square has one of five, some with prisms and several stones to light | Built |
 | S7-10 | The Lantern Walk (Christmas): a village's light, carried to the next one by night; three villages joined bring a star and a star lantern for everyone | Built |
@@ -67,7 +68,7 @@ the record (`Booklet`, `data/booklet.json`) and never go down.
 
 ### S6-2: Tools wear out and can be repaired (2026-12-23)
 
-A wooden pickaxe, axe or shovel breaks 150 blocks of its own kind before it is worn out, a stone one 400 (`uses` in
+A wooden pickaxe, axe or shovel breaks 150 blocks of its own kind before it is worn out, a stone one 400 (since S7-21 half that: 75, 200 and, skystone, 600; `uses` in
 `data/items.json`). Only blocks it is made for wear it. A bar under its picture shows how much is left. A worn-out tool is
 **never lost**: it stays in the pack and digs like a bare hand until it is mended. Mending: open the pack beside a workbench,
 click the tool, then Mend (2 planks or 2 stone; 1 for a shovel). Which slot a guest holds is now sent with each edit, so the

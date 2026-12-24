@@ -16,7 +16,8 @@ signal bag_changed()
 signal changed()
 
 ## 3: a pack that is worn ("bag"), and the slots it adds after the usual ones (S6-13).
-const FORMAT_VERSION := 3
+## 4: tools have half as many uses (S7-21): what was worn before counts half, so none is more worn than it was.
+const FORMAT_VERSION := 4
 const SLOT_COUNT := 36
 ## The most slots a worn pack adds (ItemRegistry.room).
 const MAX_ROOM := 18
@@ -256,13 +257,16 @@ func hand_to(other: Inventory, i: int, whole: bool) -> int:
 ## Moves slot `from` onto slot `to`: into an empty slot, onto a stack of the same item (as much as
 ## fits; the rest stays behind), or swapping with a different item. Returns false (and changes
 ## nothing) if either index is out of range, `from` is empty, or they are the same slot.
-func move(from: int, to: int) -> bool:
+## S7-21: `amount`: only so many of the stack (0: all of it); these never swap.
+func move(from: int, to: int, amount: int = 0) -> bool:
 	if from < 0 or to < 0 or from >= _slots.size() or to >= _slots.size() or from == to:
 		return false
 	var a: Dictionary = _slots[from]
 	var b: Dictionary = _slots[to]
-	if a.is_empty():
+	if a.is_empty() or amount < 0:
 		return false
+	if amount > 0 and amount < int(a["count"]):
+		return _move_some(from, self, to, amount)
 	if not b.is_empty() and b["item"] == a["item"]:
 		var put := mini(registry.max_stack(a["item"]) - int(b["count"]), int(a["count"]))
 		if put <= 0:
@@ -283,14 +287,36 @@ func move(from: int, to: int) -> bool:
 	return true
 
 
+## `amount` (fewer than all) of slot `from` go to slot `to` of `other`, as many as fit: an empty slot or the same item.
+func _move_some(from: int, other: Inventory, to: int, amount: int) -> bool:
+	var a: Dictionary = _slots[from]
+	var b: Dictionary = other._slots[to]
+	if not b.is_empty() and b["item"] != a["item"]:
+		return false
+	var there := int(b.get("count", 0))
+	var put := mini(amount, registry.max_stack(a["item"]) - there)
+	if put <= 0:
+		return false
+	other._slots[to] = {"item": a["item"], "count": there + put}
+	a["count"] = int(a["count"]) - put
+	changed.emit()
+	if other != self:
+		other.changed.emit()
+	return true
+
+
 ## Moves slot `from` of this onto slot `to` of `other` (a chest and a pack), as move() does within one: into an empty
 ## slot, onto the same item as far as it fits, or swapping. False (and nothing changes) if it cannot.
-func move_to(from: int, other: Inventory, to: int) -> bool:
+func move_to(from: int, other: Inventory, to: int, amount: int = 0) -> bool:
 	if other == self:
-		return move(from, to)
+		return move(from, to, amount)
 	if from < 0 or to < 0 or from >= _slots.size() or to >= other._slots.size() or (_slots[from] as Dictionary).is_empty():
 		return false
 	var a: Dictionary = _slots[from]
+	if amount < 0:
+		return false
+	if amount > 0 and amount < int(a["count"]):
+		return _move_some(from, other, to, amount)
 	var b: Dictionary = other._slots[to]
 	if not b.is_empty() and b["item"] == a["item"]:
 		var put := mini(registry.max_stack(a["item"]) - int(b["count"]), int(a["count"]))
@@ -353,6 +379,7 @@ func to_dict() -> Dictionary:
 
 static func from_dict(d: Dictionary, p_registry: ItemRegistry, slot_count: int = SLOT_COUNT) -> Inventory:
 	var inv := Inventory.new(p_registry, slot_count)
+	var old_uses := JsonUtil.int_or(d.get("format_version"), FORMAT_VERSION) < 4
 	if p_registry.room(str(d.get("bag", ""))) > 0:
 		inv.bag = str(d.bag)
 		for k in p_registry.room(inv.bag):
@@ -367,7 +394,7 @@ static func from_dict(d: Dictionary, p_registry: ItemRegistry, slot_count: int =
 			var n := JsonUtil.int_or(s.get("count"), 0)
 			if n > 0 and p_registry.has_item(item):
 				inv._slots[i] = {"item": item, "count": mini(n, p_registry.max_stack(item))}
-				var worn := clampi(JsonUtil.int_or(s.get("wear"), 0), 0, p_registry.uses(item))
+				var worn := clampi(JsonUtil.int_or(s.get("wear"), 0) / (2 if old_uses else 1), 0, p_registry.uses(item))
 				if worn > 0:
 					inv._slots[i]["wear"] = worn
 				var ench := Enchantments.clean(s.get("ench")) if p_registry.uses(item) > 0 else {}
