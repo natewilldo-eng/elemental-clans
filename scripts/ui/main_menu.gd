@@ -46,6 +46,7 @@ func _ready() -> void:
 
 func _build() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	theme = HavenLook.night()
 	var bg := ColorRect.new()
 	bg.color = Color(0.11, 0.14, 0.18)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -63,6 +64,7 @@ func _build() -> void:
 	title.text = Strings.t("ui.title")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 36)
+	title.add_theme_color_override("font_color", HavenLook.GOLD)
 	box.add_child(title)
 
 	# Errors and status, right under the title so they are never off screen.
@@ -168,11 +170,7 @@ func _build_games() -> void:
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	panel.position.x -= 24
 	panel.custom_minimum_size = Vector2(300, 0)
-	var look := StyleBoxFlat.new()
-	look.bg_color = Color(0.15, 0.18, 0.23)
-	look.set_corner_radius_all(8)
-	look.set_content_margin_all(14)
-	panel.add_theme_stylebox_override("panel", look)
+	HavenLook.dress(panel, 14)
 	add_child(panel)
 	_games_box = VBoxContainer.new()
 	_games_box.add_theme_constant_override("separation", 8)
@@ -253,11 +251,7 @@ func _over(panel: Control) -> Control:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.add_child(center)
-	var solid := StyleBoxFlat.new()  # (or the menu shows through it)
-	solid.bg_color = Color(0.15, 0.18, 0.23)
-	solid.set_corner_radius_all(8)
-	solid.set_content_margin_all(16)
-	panel.add_theme_stylebox_override("panel", solid)
+	HavenLook.dress(panel, 16)
 	center.add_child(panel)
 	return shade
 

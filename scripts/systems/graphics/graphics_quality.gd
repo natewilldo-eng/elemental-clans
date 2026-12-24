@@ -31,14 +31,16 @@ const LABELS := {LOW: "ui.graphics.low", MEDIUM: "ui.graphics.medium", HIGH: "ui
 ##   wildlife         how much of the birds, fish, butterflies and crabs is drawn (S5-9, 0 to 1)
 ##   rain             raindrops for each block around you (S5-10)
 ##   shafts           shafts of light for each tree in a wood at golden hour (S5-10)
+##   smooth           edges are smoothed (FXAA) (S7-16)
+##   glow             a soft glow round lamps, glowcaps and other bright things (S7-16)
 ##   radiance         the size of the sky reflection map
 const PRESETS := {
 	LOW: {"shadows": false, "shadow_distance": 0.0, "shadow_size": 1024, "ssao": false, "view_distance": 64,
-		"clouds": false, "water_waves": false, "lights": 6, "wildlife": 0.5, "rain": 1, "shafts": 0, "radiance": Sky.RADIANCE_SIZE_32},
+		"clouds": false, "water_waves": false, "lights": 6, "wildlife": 0.5, "rain": 1, "shafts": 0, "smooth": false, "glow": false, "radiance": Sky.RADIANCE_SIZE_32},
 	MEDIUM: {"shadows": true, "shadow_distance": 80.0, "shadow_size": 2048, "ssao": false, "view_distance": 96,
-		"clouds": true, "water_waves": true, "lights": 12, "wildlife": 1.0, "rain": 2, "shafts": 1, "radiance": Sky.RADIANCE_SIZE_64},
+		"clouds": true, "water_waves": true, "lights": 12, "wildlife": 1.0, "rain": 2, "shafts": 1, "smooth": true, "glow": true, "radiance": Sky.RADIANCE_SIZE_64},
 	HIGH: {"shadows": true, "shadow_distance": 140.0, "shadow_size": 4096, "ssao": false, "view_distance": 128,
-		"clouds": true, "water_waves": true, "lights": 16, "wildlife": 1.0, "rain": 3, "shafts": 2, "radiance": Sky.RADIANCE_SIZE_128},
+		"clouds": true, "water_waves": true, "lights": 16, "wildlife": 1.0, "rain": 3, "shafts": 2, "smooth": true, "glow": true, "radiance": Sky.RADIANCE_SIZE_128},
 }
 
 
@@ -63,9 +65,19 @@ static func save(level: String) -> void:
 		GameSettings.set_value(GameSettings.GRAPHICS_QUALITY, level)
 
 
+## Only what is brighter than sunlit snow glows: the bright pixels of lamps, glowcaps and stars, not the sky or the ground.
+static func _set_glow(env: Environment, on: bool) -> void:
+	env.glow_enabled = on
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	env.glow_hdr_threshold = 1.3
+	env.glow_hdr_scale = 2.0  # (DayNight sets how strong it is: most in the dark)
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.0
+
+
 ## Sets `level` on whichever renderer parts `to` has:
 ##   env: Environment, sun: DirectionalLight3D, moon: DirectionalLight3D, viewer: VoxelViewer,
-##   sky: Sky, sky_material: ShaderMaterial (Haven's sky), water and surf: ShaderMaterial, lights: BlockLights
+##   viewport: Viewport, sky: Sky, sky_material: ShaderMaterial (Haven's sky), water and surf: ShaderMaterial, lights: BlockLights
 static func apply(level: Variant, to: Dictionary) -> Dictionary:
 	var p := preset(level)
 	var sun: Variant = to.get("sun")
@@ -81,6 +93,10 @@ static func apply(level: Variant, to: Dictionary) -> Dictionary:
 	var env: Variant = to.get("env")
 	if env is Environment:
 		(env as Environment).ssao_enabled = p.ssao
+		_set_glow(env as Environment, p.glow)
+	var viewport: Variant = to.get("viewport")
+	if viewport is Viewport:
+		(viewport as Viewport).screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if p.smooth else Viewport.SCREEN_SPACE_AA_DISABLED
 	var viewer: Variant = to.get("viewer")
 	if viewer != null and is_instance_valid(viewer) and "view_distance" in viewer:
 		viewer.view_distance = int(p.view_distance)

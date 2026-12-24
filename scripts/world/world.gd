@@ -878,7 +878,7 @@ func _setting_changed(key: String) -> void:
 
 func apply_graphics(level: String) -> void:
 	var env: Environment = $WorldEnvironment.environment
-	var to := {"env": env, "sun": $Sun, "sky": env.sky, "water": BlockLibrary.last_water, "surf": BlockLibrary.last_surf, "shadow_atlas": true}
+	var to := {"env": env, "sun": $Sun, "sky": env.sky, "water": BlockLibrary.last_water, "surf": BlockLibrary.last_surf, "shadow_atlas": true, "viewport": get_viewport()}
 	if env.sky != null:
 		to.sky_material = env.sky.sky_material
 	if day_night != null:

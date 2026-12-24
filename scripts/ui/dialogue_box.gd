@@ -32,6 +32,7 @@ func _ready() -> void:
 	_panel.position.y -= 140  # above the hotbar and the hints
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.visible = false
+	HavenLook.dress(_panel, 4)
 	add_child(_panel)
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
@@ -40,7 +41,7 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	margin.add_child(column)
 	_name = Label.new()
-	_name.add_theme_color_override("font_color", Color(1, 0.9, 0.6))
+	_name.add_theme_color_override("font_color", HavenLook.TITLE)
 	column.add_child(_name)
 	_line = Label.new()
 	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

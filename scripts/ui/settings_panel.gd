@@ -21,11 +21,7 @@ signal difficulty_chosen(level: String)
 
 func _ready() -> void:
 	name = "SettingsPanel"
-	var solid := StyleBoxFlat.new()
-	solid.bg_color = Color(0.15, 0.18, 0.23)
-	solid.set_corner_radius_all(8)
-	solid.set_content_margin_all(20)
-	add_theme_stylebox_override("panel", solid)
+	HavenLook.dress(self, 20)
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(420, 0)
 	box.add_theme_constant_override("separation", 12)

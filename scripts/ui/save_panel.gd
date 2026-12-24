@@ -29,6 +29,7 @@ func _ready() -> void:
 	box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	box.position = Vector2(-12, 12)
 	box.alignment = BoxContainer.ALIGNMENT_END
+	box.theme = HavenLook.night()
 	add_child(box)
 	_button = Button.new()
 	_button.text = Strings.t("ui.save")

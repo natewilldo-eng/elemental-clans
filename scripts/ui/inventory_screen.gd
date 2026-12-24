@@ -159,13 +159,7 @@ func _ready() -> void:
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.2, 0.17, 0.13, 0.96)  # a worn leather satchel
-	style.border_color = Color(0.55, 0.42, 0.26)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(16)
-	panel.add_theme_stylebox_override("panel", style)
+	HavenLook.dress(panel, 16)
 	_root.add_child(panel)
 	var sides := HBoxContainer.new()
 	sides.add_theme_constant_override("separation", 22)
@@ -211,7 +205,7 @@ func _ready() -> void:
 	var open_hint := Label.new()
 	_open_hint = open_hint
 	open_hint.text = Strings.t("ui.craft.open_hint")
-	open_hint.modulate = Color(1, 1, 1, 0.7)
+	HavenLook.chip(open_hint)
 	open_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	open_hint.position += Vector2(16, -128)  # above the hotbar and the name of what is held
 	add_child(open_hint)
@@ -264,7 +258,7 @@ func _say_back(why: String = "") -> void:
 	var worn := _inventory.bag != ""
 	_back_note.text = Strings.t("ui.inventory.back") + ": " + (Strings.t(why) if why != "" else
 		_registry.display_name(_inventory.bag) + ". " + Strings.t("ui.inventory.back_worn") if worn else Strings.t("ui.inventory.back_empty"))
-	_back_note.modulate = Color(1.0, 0.8, 0.5) if why != "" else Color(1, 1, 1, 0.75)
+	_back_note.add_theme_color_override("font_color", HavenLook.WARN if why != "" else HavenLook.FAINT)
 
 
 ## The right side: the crafting area above the recipe book.
@@ -274,11 +268,7 @@ func _make_crafting() -> Control:
 	column.custom_minimum_size = Vector2(380, 0)
 	column.add_child(_title("ui.craft.title"))
 	var area := PanelContainer.new()
-	var area_style := StyleBoxFlat.new()
-	area_style.bg_color = Color(0.32, 0.26, 0.18)  # a little worktable
-	area_style.set_corner_radius_all(6)
-	area_style.set_content_margin_all(10)
-	area.add_theme_stylebox_override("panel", area_style)
+	area.add_theme_stylebox_override("panel", HavenLook.box(HavenLook.TAN, 10, 6, HavenLook.LEATHER, 1))  # a little worktable
 	column.add_child(area)
 	var inner := VBoxContainer.new()
 	inner.add_theme_constant_override("separation", 6)
@@ -332,8 +322,6 @@ func _make_crafting() -> Control:
 		b.toggle_mode = true
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 13)
-		for state: String in ["font_pressed_color", "font_hover_pressed_color"]:
-			b.add_theme_color_override(state, Color(1.0, 0.8, 0.35))
 		b.pressed.connect(show_category.bind(c))
 		_category_buttons[c] = b
 		_category_row.add_child(b)
@@ -530,7 +518,7 @@ func _refresh_crafting() -> void:
 		row.text = row_text(_craft.crafter, e)
 		row.modulate = Color.WHITE if e.ready else DIM
 		row.button_pressed = false
-		row.add_theme_color_override("font_color", Color(1.0, 0.92, 0.6) if e.id == chosen else Color(0.95, 0.95, 0.95))
+		row.add_theme_color_override("font_color", HavenLook.TITLE if e.id == chosen else HavenLook.INK)
 	# The crafting area.
 	for c in _area_inputs.get_children():
 		_area_inputs.remove_child(c)
@@ -719,7 +707,7 @@ func _title(key: String) -> Label:
 	var l := Label.new()
 	l.text = Strings.t(key)
 	l.add_theme_font_size_override("font_size", 22)
-	l.add_theme_color_override("font_color", Color(0.95, 0.86, 0.66))
+	l.add_theme_color_override("font_color", HavenLook.TITLE)
 	return l
 
 

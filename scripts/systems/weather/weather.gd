@@ -91,7 +91,7 @@ static func with_rain(look: Dictionary, a: float) -> Dictionary:
 	if a <= 0.0:
 		return look
 	var out := look.duplicate()
-	var light := clampf(float(look.ambient), 0.12, 1.0)
+	var light := clampf(DayClock.daylight(float(look.ambient)), 0.12, 1.0)
 	var grey := Color(0.62, 0.68, 0.74) * light
 	grey.a = 1.0
 	out.sky_top = (look.sky_top as Color).lerp(grey.darkened(0.22), a * 0.8)
@@ -111,7 +111,7 @@ static func with_fog(look: Dictionary, a: float) -> Dictionary:
 	if a <= 0.0:
 		return look
 	var out := look.duplicate()
-	var pale := Color(0.88, 0.9, 0.92) * clampf(float(look.ambient) * 1.05, 0.14, 1.0)
+	var pale := Color(0.88, 0.9, 0.92) * clampf(DayClock.daylight(float(look.ambient)) * 1.05, 0.14, 1.0)
 	pale.a = 1.0
 	out.fog_color = (look.fog_color as Color).lerp(pale, a * 0.85)
 	out.fog_density = lerpf(float(look.fog_density), maxf(float(look.fog_density), 0.032), a)

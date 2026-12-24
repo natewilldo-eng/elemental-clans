@@ -23,12 +23,7 @@ var _settings: Dictionary = {}  # the controls that hold on, limit and break
 func _ready() -> void:
 	if timer == null:
 		timer = BreakTime.load_saved(GameSettings.local_player_id())
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.15, 0.18, 0.24)
-	style.border_color = Color(0.45, 0.52, 0.66)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(8)
-	add_theme_stylebox_override("panel", style)
+	HavenLook.dress(self, 4)
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 18)
@@ -287,7 +282,7 @@ func _choose_people(c: Dictionary) -> void:
 func _footer() -> void:
 	_note = Label.new()
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_note.add_theme_color_override("font_color", Color(1.0, 0.8, 0.5))
+	_note.add_theme_color_override("font_color", HavenLook.WARN)
 	_box.add_child(_note)
 	var privacy := Label.new()
 	privacy.text = Strings.t("ui.parent.privacy")

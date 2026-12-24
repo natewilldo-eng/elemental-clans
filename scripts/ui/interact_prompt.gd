@@ -104,11 +104,7 @@ func _ready() -> void:
 	_note.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_note.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_note.visible = false
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.93, 0.88, 0.74)  # old paper
-	style.set_corner_radius_all(4)
-	style.set_content_margin_all(24)
-	_note.add_theme_stylebox_override("panel", style)
+	HavenLook.dress(_note, 24)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
 	_note.add_child(column)

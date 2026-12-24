@@ -9,7 +9,7 @@ extends CanvasLayer
 ##   bar.setup(compass_sync, players_node, camera_fn)
 
 const WIDTH := 560.0
-const HEIGHT := 30.0
+const HEIGHT := 36.0
 const TOP := 8.0
 ## A dot this near the middle (as a part of the half-width) shows its player's name and distance.
 const NAME_NEAR := 0.12
@@ -166,8 +166,8 @@ func _draw_bar() -> void:
 	var left := (view.x - WIDTH) * 0.5
 	var mid := view.x * 0.5
 	var font := ThemeDB.fallback_font
-	_draw_node.draw_rect(Rect2(left, TOP, WIDTH, HEIGHT), Color(0.05, 0.06, 0.1, 0.45))
-	_draw_node.draw_line(Vector2(mid, TOP), Vector2(mid, TOP + 5), Color(1, 1, 1, 0.8), 2.0)
+	_draw_node.draw_style_box(HavenLook.slot(""), Rect2(left, TOP, WIDTH, HEIGHT))
+	_draw_node.draw_line(Vector2(mid, TOP + HEIGHT - 6), Vector2(mid, TOP + HEIGHT), HavenLook.GOLD, 2.0)
 	# Small ticks every 15 degrees.
 	var facing := CompassMath.bearing(forward)
 	for i in 24:
@@ -191,18 +191,18 @@ func _draw_bar() -> void:
 			"dir":
 				var size := 16 if (m.text as String).length() == 1 else 12
 				var w := font.get_string_size(m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-				_draw_node.draw_string(font, Vector2(x - w * 0.5, TOP + 20), m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size,
-					Color(1, 1, 1, 0.9 * fade))
+				_draw_node.draw_string(font, Vector2(x - w * 0.5, TOP + HEIGHT - 6), m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size,
+					Color(HavenLook.CREAM, 0.95 * fade))
 			"landmark", "home", "waystone":
 				var col: Color = m.color
 				col.a = fade
-				var pts := PackedVector2Array([Vector2(x, TOP + 3), Vector2(x + 4, TOP + 7), Vector2(x, TOP + 11), Vector2(x - 4, TOP + 7)])
+				var pts := PackedVector2Array([Vector2(x, TOP + 3 + 3), Vector2(x + 4, TOP + 3 + 7), Vector2(x, TOP + 3 + 11), Vector2(x - 4, TOP + 3 + 7)])
 				if m.kind == "home":  # a roof on a wall
-					pts = PackedVector2Array([Vector2(x, TOP + 1), Vector2(x + 7, TOP + 7), Vector2(x + 4.5, TOP + 7), Vector2(x + 4.5, TOP + 12),
-						Vector2(x - 4.5, TOP + 12), Vector2(x - 4.5, TOP + 7), Vector2(x - 7, TOP + 7)])
+					pts = PackedVector2Array([Vector2(x, TOP + 3 + 1), Vector2(x + 7, TOP + 3 + 7), Vector2(x + 4.5, TOP + 3 + 7), Vector2(x + 4.5, TOP + 3 + 12),
+						Vector2(x - 4.5, TOP + 3 + 12), Vector2(x - 4.5, TOP + 3 + 7), Vector2(x - 7, TOP + 3 + 7)])
 				elif m.kind == "waystone":  # a standing stone on its foot
-					pts = PackedVector2Array([Vector2(x - 2, TOP + 1), Vector2(x + 2, TOP + 1), Vector2(x + 3, TOP + 9), Vector2(x + 5, TOP + 9),
-						Vector2(x + 5, TOP + 12), Vector2(x - 5, TOP + 12), Vector2(x - 5, TOP + 9), Vector2(x - 3, TOP + 9)])
+					pts = PackedVector2Array([Vector2(x - 2, TOP + 3 + 1), Vector2(x + 2, TOP + 3 + 1), Vector2(x + 3, TOP + 3 + 9), Vector2(x + 5, TOP + 3 + 9),
+						Vector2(x + 5, TOP + 3 + 12), Vector2(x - 5, TOP + 3 + 12), Vector2(x - 5, TOP + 3 + 9), Vector2(x - 3, TOP + 3 + 9)])
 				_draw_node.draw_colored_polygon(pts, col)
 				var w := font.get_string_size(m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 				var box := Rect2(x - w * 0.5 - 4, TOP + HEIGHT, w + 8, 14)

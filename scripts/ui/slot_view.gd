@@ -11,9 +11,6 @@ signal dropped(from: int, to: int)
 
 const SIZE := Vector2(80, 76)
 const ICON_SIZE := Vector2(44, 44)
-const NORMAL_COLOR := Color(1, 1, 1, 0.75)
-const SELECTED_COLOR := Color(1, 0.92, 0.6)
-const HELD_COLOR := Color(0.6, 0.9, 1.0)
 
 ## The inventory slot this shows.
 var index := 0
@@ -32,6 +29,7 @@ func _init(p_index: int = 0, p_interactive: bool = true, p_size: Vector2 = SIZE)
 	index = p_index
 	interactive = p_interactive
 	custom_minimum_size = p_size
+	set_mark("")
 	mouse_filter = Control.MOUSE_FILTER_STOP if interactive else Control.MOUSE_FILTER_IGNORE
 	var stack := VBoxContainer.new()
 	stack.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -50,6 +48,7 @@ func _init(p_index: int = 0, p_interactive: bool = true, p_size: Vector2 = SIZE)
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_label.custom_minimum_size = Vector2(p_size.x - 8, 0)
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_label.add_theme_color_override("font_color", HavenLook.CREAM)
 	stack.add_child(_label)
 
 
@@ -114,13 +113,7 @@ static func text_for(slot: Dictionary, registry: ItemRegistry, key: String = "",
 
 ## Highlight: "selected" (hotbar choice), "held" (picked up in the inventory screen) or "".
 func set_mark(mark: String) -> void:
-	match mark:
-		"held":
-			modulate = HELD_COLOR
-		"selected":
-			modulate = SELECTED_COLOR
-		_:
-			modulate = NORMAL_COLOR
+	add_theme_stylebox_override("panel", HavenLook.slot(mark))
 
 
 func _gui_input(event: InputEvent) -> void:

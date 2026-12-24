@@ -163,7 +163,7 @@ func _process(delta: float) -> void:
 	for i in _nodes.size():
 		_nodes[i].visible = falling > 0.0
 	if falling > 0.0:
-		var light := clampf(day_night.clock.sample(day_night.clock.hour).ambient, 0.18, 1.0)
+		var light := clampf(DayClock.daylight(day_night.clock.sample(day_night.clock.hour).ambient), 0.18, 1.0)
 		for m in _mats:
 			m.set_shader_parameter("amount", falling)
 			m.set_shader_parameter("light", light)
@@ -320,7 +320,7 @@ func place_puffs(at: Vector3, moved: Vector2) -> int:
 		_grounds.clear()
 	else:
 		var asked: Array[Vector2i] = []
-		var light := clampf(day_night.clock.sample(day_night.clock.hour).ambient * 1.05, 0.14, 1.0)
+		var light := clampf(DayClock.daylight(day_night.clock.sample(day_night.clock.hour).ambient) * 1.05, 0.14, 1.0)
 		var cells := int(RADIUS / STEP)
 		var mid := Vector2i(floori((at.x - moved.x) / STEP), floori((at.z - moved.y) / STEP))
 		for iz in range(-cells, cells + 1):

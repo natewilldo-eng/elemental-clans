@@ -26,11 +26,8 @@ func _ready() -> void:
 	_row.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_row.position.y = 3
 	_row.visible = false
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.2, 0.17, 0.13, 0.97)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(3)
-	_row.add_theme_stylebox_override("panel", style)
+	_row.theme = HavenLook.paper()
+	_row.add_theme_stylebox_override("panel", HavenLook.box(HavenLook.DARK, 4, 7, HavenLook.LEATHER, 2))
 	add_child(_row)
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 3)

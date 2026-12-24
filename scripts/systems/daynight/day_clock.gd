@@ -163,6 +163,12 @@ func advance(seconds: float) -> void:
 	hour = h
 
 
+## How much it is day (0..1) with this much ambient light: what fog, clouds and rain are lit by. By day the ambient light
+## is kept low so that shade shows (S7-16), which must not dim those.
+static func daylight(ambient: float) -> float:
+	return clampf(ambient + 0.3 * smoothstep(0.45, 0.68, ambient), 0.0, 1.0)
+
+
 ## The look at `at_hour`, blended between the two keys around it (wrapping past midnight).
 ## Returns the same fields as a key: numbers as floats, colours as Color.
 func sample(at_hour: float) -> Dictionary:

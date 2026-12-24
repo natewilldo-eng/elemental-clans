@@ -52,6 +52,7 @@ func _ready() -> void:
 	layer = 30  # above every panel
 	_root = ColorRect.new()
 	(_root as ColorRect).color = Color(0.1, 0.12, 0.2, 0.92)
+	_root.theme = HavenLook.night()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	_root.visible = false

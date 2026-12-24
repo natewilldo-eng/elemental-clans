@@ -130,11 +130,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 static func _box(margin: int) -> PanelContainer:
 	var p := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.17, 0.22, 0.27, 0.96)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(margin)
-	p.add_theme_stylebox_override("panel", style)
+	HavenLook.dress(p, margin)
 	return p
 
 

@@ -28,18 +28,14 @@ func _ready() -> void:
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.36, 0.37, 0.35)  # weathered stone, like the stones' own panel
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(24)
-	panel.add_theme_stylebox_override("panel", style)
+	HavenLook.dress(panel, 24)
 	_root.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
 	panel.add_child(column)
-	var title := _label(Strings.t("ui.verses.title"), 24, Color(0.92, 0.88, 0.75))
+	var title := _label(Strings.t("ui.verses.title"), 24, HavenLook.TITLE)
 	column.add_child(title)
-	_count = _label("", 18, Color(1.0, 0.94, 0.7))
+	_count = _label("", 18, HavenLook.INK)
 	_count.name = "Count"
 	column.add_child(_count)
 	_bar = ProgressBar.new()
@@ -55,7 +51,7 @@ func _ready() -> void:
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 6)
 	scroll.add_child(_list)
-	column.add_child(_label(Strings.t("ui.verses.hint"), 14, Color(1, 1, 1, 0.6)))
+	column.add_child(_label(Strings.t("ui.verses.hint"), 14, HavenLook.FAINT))
 	_sync.progress_changed.connect(refresh)
 
 
@@ -88,28 +84,28 @@ func refresh() -> void:
 	_bar.value = mine.size()
 	for n in JeepPaints.verse_steps():
 		if n > _sync.my_solved():
-			_list.add_child(_label(Strings.t("ui.verses.paint", {"count": n, "done": _sync.my_solved()}), 14, Color(1, 1, 1, 0.75)))
+			_list.add_child(_label(Strings.t("ui.verses.paint", {"count": n, "done": _sync.my_solved()}), 14, HavenLook.FAINT))
 			break
 	var set_now := _sync.my_learning()
 	if not set_now.is_empty():
-		_list.add_child(_label(Strings.t("ui.verses.learning"), 17, Color(0.92, 0.88, 0.75)))
+		_list.add_child(_label(Strings.t("ui.verses.learning"), 17, HavenLook.TITLE))
 		for e: Dictionary in set_now:
 			var c := MemoryChallenge.find(e.id)
-			_list.add_child(_label("%s   (%s)" % [c.reference, MemoryPanel.far_text(e.step)], 16, Color(1.0, 0.94, 0.7)))
-			_list.add_child(_label(c.full_text(), 15, Color(0.95, 0.95, 0.9, 0.85)))
+			_list.add_child(_label("%s   (%s)" % [c.reference, MemoryPanel.far_text(e.step)], 16, HavenLook.INK))
+			_list.add_child(_label(c.full_text(), 15, HavenLook.FAINT))
 	if not mine.is_empty():
-		_list.add_child(_label(Strings.t("ui.verses.known"), 17, Color(0.92, 0.88, 0.75)))
+		_list.add_child(_label(Strings.t("ui.verses.known"), 17, HavenLook.TITLE))
 	var left := PackedStringArray()
 	for c: MemoryChallenge in all:
 		if not mine.has(c.id):
 			if not set_now.any(func(e: Dictionary) -> bool: return e.id == c.id):
 				left.append(c.reference)
 			continue
-		_list.add_child(_label(c.reference, 17, Color(1.0, 0.94, 0.7)))
-		_list.add_child(_label(c.full_text(), 16, Color(0.95, 0.95, 0.9)))
+		_list.add_child(_label(c.reference, 17, HavenLook.INK))
+		_list.add_child(_label(c.full_text(), 16, HavenLook.FAINT))
 	if not left.is_empty():
-		_list.add_child(_label(Strings.t("ui.verses.left"), 17, Color(0.92, 0.88, 0.75)))
-		_list.add_child(_label("  ·  ".join(left), 14, Color(1, 1, 1, 0.6)))
+		_list.add_child(_label(Strings.t("ui.verses.left"), 17, HavenLook.TITLE))
+		_list.add_child(_label("  ·  ".join(left), 14, HavenLook.FAINT))
 
 
 func _unhandled_input(event: InputEvent) -> void:

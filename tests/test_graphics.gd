@@ -93,6 +93,25 @@ func test_the_dark_is_never_pure_black_outside() -> void:
 	assert_near(HandView.own_light(0.16), HandView.OWN_LIGHT, 0.0001, "what you hold shows in the dark")
 
 
+func test_smooth_edges_and_glow_come_with_medium() -> void:
+	var env := Environment.new()
+	var view := SubViewport.new()
+	GraphicsQuality.apply(GraphicsQuality.LOW, {"env": env, "viewport": view})
+	assert_false(env.glow_enabled)
+	assert_eq(view.screen_space_aa, Viewport.SCREEN_SPACE_AA_DISABLED)
+	for level: String in [GraphicsQuality.MEDIUM, GraphicsQuality.HIGH]:
+		GraphicsQuality.apply(level, {"env": env, "viewport": view})
+		assert_true(env.glow_enabled)
+		assert_eq(view.screen_space_aa, Viewport.SCREEN_SPACE_AA_FXAA)
+	GraphicsQuality.apply(GraphicsQuality.LOW, {"env": env, "viewport": view})
+	assert_false(env.glow_enabled, "and go with it")
+	assert_eq(view.screen_space_aa, Viewport.SCREEN_SPACE_AA_DISABLED)
+	assert_true(DayNight.glow_for(0.18) > 5.0 * DayNight.glow_for(0.7), "lamps glow in the dark, hardly by day")
+	assert_near(DayNight.white_for(0.18), 1.0, 0.0001, "nights are as bright as they were")
+	assert_true(DayNight.white_for(0.7) > 1.5)
+	view.free()
+
+
 func test_low_uses_fewer_lantern_lights() -> void:
 	var lights := BlockLights.new()
 	var data := BlockLightData.load_file(ItemRegistry.load_file())

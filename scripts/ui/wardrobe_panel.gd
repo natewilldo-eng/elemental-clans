@@ -32,17 +32,13 @@ func _ready() -> void:
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.15, 0.17, 0.23)
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(22)
-	panel.add_theme_stylebox_override("panel", style)
+	HavenLook.dress(panel, 22)
 	_root.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
 	panel.add_child(column)
-	column.add_child(VersesPanel._label(Strings.t("ui.wear.title"), 24, Color.WHITE))
-	_count = VersesPanel._label("", 16, Color(1.0, 0.94, 0.7))
+	column.add_child(VersesPanel._label(Strings.t("ui.wear.title"), 24, HavenLook.TITLE))
+	_count = VersesPanel._label("", 16, HavenLook.TITLE)
 	_count.name = "Count"
 	column.add_child(_count)
 	var row := HBoxContainer.new()
@@ -58,7 +54,7 @@ func _ready() -> void:
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 6)
 	scroll.add_child(_list)
-	column.add_child(VersesPanel._label(Strings.t("ui.wear.hint"), 14, Color(1, 1, 1, 0.6)))
+	column.add_child(VersesPanel._label(Strings.t("ui.wear.hint"), 14, HavenLook.FAINT))
 	_sync.changed.connect(refresh)
 
 
@@ -87,7 +83,7 @@ func refresh() -> void:
 		c.queue_free()
 	_count.text = Strings.t("ui.wear.count", {"count": _sync.mine.size(), "total": Accessories.all().size()})
 	if _sync.mine.is_empty():
-		_list.add_child(VersesPanel._label(Strings.t("ui.wear.none"), 16, Color(0.9, 0.9, 0.9)))
+		_list.add_child(VersesPanel._label(Strings.t("ui.wear.none"), 16, HavenLook.INK))
 	for slot in Accessories.SLOTS:
 		var titled := false
 		for id in _sync.mine:
@@ -95,7 +91,7 @@ func refresh() -> void:
 				continue
 			if not titled:
 				titled = true
-				_list.add_child(VersesPanel._label(Strings.t("ui.wear.slot.%s" % slot), 14, Color(1, 1, 1, 0.6)))
+				_list.add_child(VersesPanel._label(Strings.t("ui.wear.slot.%s" % slot), 14, HavenLook.FAINT))
 			var b := CheckBox.new()
 			b.name = id.to_pascal_case()
 			b.text = Accessories.name_of(id)
@@ -112,7 +108,7 @@ func refresh() -> void:
 ## The colours for the jeep: its own green, and those won.
 func _show_paints() -> void:
 	var jeep: JeepSync = _shown_jeep[0]
-	_list.add_child(VersesPanel._label(Strings.t("ui.paint.title"), 14, Color(1, 1, 1, 0.6)))
+	_list.add_child(VersesPanel._label(Strings.t("ui.paint.title"), 14, HavenLook.FAINT))
 	var row := HFlowContainer.new()
 	row.name = "Paints"
 	_list.add_child(row)
@@ -128,7 +124,7 @@ func _show_paints() -> void:
 			b.add_theme_stylebox_override(state, look)
 		b.pressed.connect(func() -> void: jeep.request_paint(id), CONNECT_DEFERRED)
 		row.add_child(b)
-	var hint := VersesPanel._label(Strings.t("ui.paint.far" if jeep == null else "ui.paint.near"), 14, Color(1.0, 0.94, 0.7))
+	var hint := VersesPanel._label(Strings.t("ui.paint.far" if jeep == null else "ui.paint.near"), 14, HavenLook.TITLE)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_list.add_child(hint)
 

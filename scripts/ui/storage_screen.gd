@@ -36,13 +36,7 @@ func _ready() -> void:
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.2, 0.17, 0.13, 0.96)
-	style.border_color = Color(0.55, 0.42, 0.26)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(14)
-	panel.add_theme_stylebox_override("panel", style)
+	HavenLook.dress(panel, 14)
 	_root.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
@@ -80,7 +74,7 @@ func _ready() -> void:
 func _grid(into: Control, title: String) -> GridContainer:
 	var l := Label.new()
 	l.text = Strings.t(title)
-	l.add_theme_color_override("font_color", Color(0.95, 0.86, 0.66))
+	l.add_theme_color_override("font_color", HavenLook.TITLE)
 	into.add_child(l)
 	var g := GridContainer.new()
 	g.columns = COLUMNS

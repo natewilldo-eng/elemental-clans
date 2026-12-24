@@ -120,7 +120,13 @@ void fragment() {
 		if (world_normal.y > 0.5) {
 			cover = mix(step(snow_sea, world_pos.y), step(top - 0.2, world_pos.y), near);
 		} else {
-#ifdef CUTOUT
+#ifdef STANDING
+			// S7-16: snow lies on plants: a cap where nothing of the plant is right above, and a dusting lower down.
+			float up = fract(in_tile.y);
+			float over = up < 0.1 ? 0.0 : textureGrad(atlas, uv - vec2(0.0, (2.5 + grain) / 32.0 / tiles.y), dx, dy).a;
+			cover = max(1.0 - step(0.5, over), 0.3 * step(0.6, grain)) * step(top - 0.2, world_pos.y) * step(snow_sea, world_pos.y) * near;
+			cover = mix(cover, 0.55 * step(snow_sea, world_pos.y), 1.0 - near); // far off: simply paler
+#elif defined(CUTOUT)
 			cover = 0.0;
 #else
 			// A rim over the edge of the topmost block.

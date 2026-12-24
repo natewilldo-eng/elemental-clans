@@ -2,7 +2,7 @@
 
 Asked for on 2026-12-24. Haven was looked at in some thirty pictures: every biome, village, ruin and weather, by day and night, on Low and
 High, with the Christmas snow and without it. Costs were measured on the family laptop (Adreno X1-85, Direct3D 12) at 1280x720 in the Ancient Grove on High,
-where a frame takes the graphics chip 7.25 ms. (60 frames a second leaves 16.6 ms.) Done since: F1 to F4 (S7-14) and P1 (S7-15).
+where a frame takes the graphics chip 7.25 ms. (60 frames a second leaves 16.6 ms.) Done since: F1 to F4 (S7-14), P1 (S7-15), P4 (S7-17), and P2, P3, P5 and P6 (S7-16; `daylight.jpg`: before, as chosen, and two brighter versions).
 
 What already looks good and should stay: the skies and sunsets, the sea, Ruinwood, the grove by day, the cat, warm lamplight in villages.
 

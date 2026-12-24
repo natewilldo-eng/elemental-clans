@@ -79,6 +79,8 @@ func setup(p_clock: DayClock, env: Environment, sun: DirectionalLight3D, host_mo
 		# Fog fades distant land into the air colour, but must not paint over the sky itself (it
 		# would hide the sky gradient, the sun and the stars).
 		env.fog_sky_affect = 0.15
+		env.adjustment_enabled = true  # S7-16: a little richer
+		env.adjustment_saturation = 1.1
 	if env != null and env.sky != null and env.sky.sky_material is ProceduralSkyMaterial:
 		_sky = env.sky.sky_material
 		_sky.sky_cover = star_texture()
@@ -163,7 +165,7 @@ static func with_grove(look: Dictionary, grove: Dictionary, amount: float) -> Di
 	var a := clampf(amount, 0.0, 1.0)
 	var tint: Color = grove.light_tint
 	var m: float = grove.mix * a
-	var fog: Color = (grove.fog_color as Color) * clampf(float(look.ambient), 0.15, 1.0)
+	var fog: Color = (grove.fog_color as Color) * clampf(DayClock.daylight(float(look.ambient)), 0.15, 1.0)
 	fog.a = 1.0
 	out.fog_color = (look.fog_color as Color).lerp(fog, a)
 	out.fog_density = lerpf(float(look.fog_density), maxf(float(look.fog_density), float(grove.fog_density)), a)
@@ -217,7 +219,7 @@ static func with_place(look: Dictionary, place: Dictionary, amount: float) -> Di
 		return look
 	var out := look.duplicate()
 	var a := clampf(amount, 0.0, 1.0)
-	var light := clampf(float(look.ambient), 0.15, 1.0)
+	var light := clampf(DayClock.daylight(float(look.ambient)), 0.15, 1.0)
 	var m: float = place.mix * a
 	var by_day := m * smoothstep(0.45, 0.95, light)
 	var fog: Color = (place.fog_color as Color) * light
@@ -247,7 +249,7 @@ static func with_mist(look: Dictionary, mist: Dictionary, h: float, amount: floa
 	if a <= 0.0:
 		return look
 	var out := look.duplicate()
-	var fog: Color = (mist.fog_color as Color) * clampf(float(look.ambient) * 1.15, 0.2, 1.0)
+	var fog: Color = (mist.fog_color as Color) * clampf(DayClock.daylight(float(look.ambient)) * 1.15, 0.2, 1.0)
 	fog.a = 1.0
 	out.fog_color = (look.fog_color as Color).lerp(fog, a)
 	out.fog_density = lerpf(float(look.fog_density), maxf(float(look.fog_density), float(mist.fog_density)), a)
@@ -262,7 +264,7 @@ static func with_highlands(look: Dictionary, hl: Dictionary, amount: float) -> D
 	var out := look.duplicate()
 	var a := clampf(amount, 0.0, 1.0)
 	var m: float = hl.mix * a
-	var fog: Color = (hl.fog_color as Color) * clampf(float(look.ambient), 0.15, 1.0)
+	var fog: Color = (hl.fog_color as Color) * clampf(DayClock.daylight(float(look.ambient)), 0.15, 1.0)
 	fog.a = 1.0
 	out.fog_color = (look.fog_color as Color).lerp(fog, m)
 	out.fog_density = lerpf(float(look.fog_density), minf(float(look.fog_density), float(hl.fog_density)), a)
@@ -303,6 +305,8 @@ func apply() -> void:
 		_env.fog_density = look.fog_density
 		_env.ambient_light_energy = look.ambient
 		_env.ambient_light_color = NIGHT_AMBIENT
+		_env.tonemap_white = white_for(float(look.ambient))
+		_env.glow_intensity = glow_for(float(look.ambient))
 		_env.ambient_light_sky_contribution = 1.0 - night_floor(float(look.ambient), maxf(underground, dark_mist_amount))
 
 
@@ -310,6 +314,16 @@ func apply() -> void:
 ## the unlit side of a room was pure black. `closed` 0..1: down in the catacombs or in the dark mist, which stay dark.
 static func night_floor(ambient: float, closed: float) -> float:
 	return 0.5 * (1.0 - smoothstep(0.2, 0.6, ambient)) * (1.0 - clampf(closed, 0.0, 1.0))
+
+
+## S7-16: how bright something must be to show as white: by day there is so much light that sunlit grass was washed out.
+static func white_for(ambient: float) -> float:
+	return lerpf(1.0, 1.7, smoothstep(0.45, 0.68, ambient))
+
+
+## S7-16: how strong the glow round bright things is: soft halos in the dark, next to nothing by day.
+static func glow_for(ambient: float) -> float:
+	return lerpf(1.3, 0.1, smoothstep(0.2, 0.7, ambient))
 
 
 ## S6-24: a falling star, from `tail` to `head` (directions), this bright (0: none).
@@ -323,7 +337,7 @@ func show_streak(tail: Vector3, head: Vector3, bright: float) -> void:
 ## Sets Haven's sky shader (S4-13) for `look` (an hour's look), the sun's direction and how far the
 ## clouds have drifted.
 static func sky_shader_look(mat: ShaderMaterial, look: Dictionary, to_sun: Vector3, drift: Vector2) -> void:
-	var day := clampf(float(look.ambient), 0.0, 1.0)
+	var day := clampf(DayClock.daylight(float(look.ambient)), 0.0, 1.0)
 	var sun: Color = look.sun_color
 	var horizon: Color = look.sky_horizon
 	mat.set_shader_parameter("sky_top", look.sky_top)
