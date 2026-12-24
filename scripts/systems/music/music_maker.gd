@@ -307,6 +307,114 @@ static func _tone(pitch: int) -> PackedFloat32Array:
 	return out
 
 
+# --- The choir ------------------------------------------------------------------------------------------
+
+## How far apart three singers of one note are (as a share of its pitch), and how loud the partials of a voice are for "oo" and
+## "ah": the middles (Hz), widths and strengths of what a mouth lets through.
+static var SINGERS: Array[float] = [-0.0042, 0.0007, 0.0051]
+static var OO: Array[Array] = [[330.0, 130.0, 1.0], [820.0, 160.0, 0.3], [2400.0, 300.0, 0.03]]
+static var AH: Array[Array] = [[680.0, 190.0, 1.0], [1120.0, 220.0, 0.55], [2650.0, 350.0, 0.09]]
+const WAVE := 1024
+
+
+## What each voice of a choir sings of carol `id`: as compose(), but only the tune, the voice under it and a bass; the second
+## voice and the bass come in the second time.
+static func choir_notes(id: String) -> Array:
+	var notes := _carol(id)
+	var half: float = (float(notes[-1][0]) - 0.6) * 0.5
+	var out: Array = []
+	for n: Array in notes:
+		if float(n[2]) >= 5.0:
+			continue  # (the piano's last chord)
+		var loud := float(n[3])
+		if loud > 0.46:
+			out.append([n[0], n[1], n[2], 0.5, 0])
+		elif loud == 0.27:
+			out.append([n[0], n[1], n[2], 0.34, 1])
+		elif loud == 0.34 and float(n[0]) > half:
+			out.append([n[0], int(n[1]) + (12 if int(n[1]) < 41 else 0), n[2], 0.4, 2])
+	return out
+
+
+## Carol `id` sung without words, over a soft piano.
+static func make_choir(id: String) -> AudioStreamWAV:
+	var notes := _carol(id)
+	var n := int((float(notes[-1][0]) + 7.5) * RATE)
+	var dry := PackedFloat32Array()
+	dry.resize(n)
+	var tones := {}
+	for note: Array in notes:
+		var pitch := int(note[1])
+		if not tones.has(pitch):
+			tones[pitch] = _tone(pitch)
+		var tone: PackedFloat32Array = tones[pitch]
+		var from := int(float(note[0]) * RATE)
+		var held := mini(tone.size(), int((float(note[2]) + 0.35) * RATE))
+		var loud := float(note[3]) * 0.3
+		for i in mini(held, n - from):
+			dry[from + i] += tone[i] * loud * minf(1.0, float(held - i) / (0.3 * RATE))
+	var waves := {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(CAROLS[id].seed)
+	for note: Array in choir_notes(id):
+		_sing(dry, note, waves, rng)
+	return _finish(dry, int(CAROLS[id].seed))
+
+
+## Three singers on one note: it swells, trembles a little once it is held, and opens from "oo" towards "ah".
+static func _sing(dry: PackedFloat32Array, note: Array, waves: Dictionary, rng: RandomNumberGenerator) -> void:
+	var pitch := int(note[1])
+	var f := 440.0 * pow(2.0, (pitch - 69) / 12.0)
+	if not waves.has(pitch):
+		waves[pitch] = [_voice(f, OO), _voice(f, AH)]
+	var oo: PackedFloat32Array = waves[pitch][0]
+	var ah: PackedFloat32Array = waves[pitch][1]
+	var from := int(float(note[0]) * RATE)
+	var held := float(note[2]) * 0.96
+	var long := mini(int((held + 0.22) * RATE), dry.size() - from)
+	var open := rng.randf_range(0.35, 0.9)
+	for detune in SINGERS:
+		var at := rng.randf() * WAVE
+		var late := rng.randf_range(0.0, 0.03)
+		var shake := rng.randf() * TAU
+		var rate := rng.randf_range(4.8, 5.6)
+		var step := f * (1.0 + detune) * WAVE / RATE
+		var bend := 1.0
+		var loud := 0.0
+		var mix := 0.0
+		for i in long:
+			if i % 32 == 0:
+				var s := float(i) / RATE
+				bend = 1.0 + 0.0055 * smoothstep(0.25, 0.8, s) * sin(shake + TAU * rate * s)
+				loud = float(note[3]) * 0.34 * smoothstep(late, late + 0.11, s) * (1.0 - smoothstep(held - 0.04, held + 0.2, s)) * (0.8 + 0.2 * sin(PI * minf(s / held, 1.0)))
+				mix = open * smoothstep(0.03, 0.3, s)
+			at += step * bend
+			if at >= WAVE:
+				at -= WAVE
+			var k := int(at)
+			dry[from + i] += lerpf(oo[k], ah[k], mix) * loud
+
+
+## One turn of a voice at `f` Hz whose mouth lets through `shape` (OO or AH), evenly loud.
+static func _voice(f: float, shape: Array[Array]) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(WAVE)
+	var h := 1
+	var power := 0.0
+	while f * h < 4500.0:
+		var a := 0.0
+		for m: Array in shape:
+			a += float(m[2]) * exp(-pow((f * h - float(m[0])) / float(m[1]), 2.0) * 0.5)
+		a = (a + (0.25 if h == 1 else 0.02)) / pow(h, 0.6)
+		power += a * a * 0.5
+		for i in WAVE:
+			out[i] += a * sin(TAU * h * i / WAVE + h * h * 0.7)
+		h += 1
+	for i in WAVE:
+		out[i] /= sqrt(power)
+	return out
+
+
 ## The room round the piano, the wear of the tape, and an even loudness.
 static func _finish(dry: PackedFloat32Array, p_seed: int) -> AudioStreamWAV:
 	var n := dry.size()

@@ -36,6 +36,11 @@ static func villages() -> int:
 	return maxi(2, int(num("villages", 3.0)))
 
 
+## S8-5: how long the villagers' song takes from their being called: coming together, singing, and a breath after it.
+static func song_length() -> float:
+	return num("gather", 10.0) + num("song_seconds", 60.0) + 1.5
+
+
 static func is_dark(hour: float) -> bool:
 	var h := fposmod(hour, 24.0)
 	return h >= FROM_HOUR or h < TO_HOUR

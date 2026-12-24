@@ -113,7 +113,7 @@ func cmd_christmas(args: PackedStringArray) -> String:
 	return Strings.t("debug.christmas", {"on": w.christmas.on})
 
 
-## S7-10: /lantern says how the Lantern Walk stands. Host: /lantern done joins three villages at once.
+## S7-10: /lantern says how the Lantern Walk stands. Host: /lantern done joins three villages at once, /lantern sing has the people of the nearest one sing.
 func cmd_lantern(args: PackedStringArray) -> String:
 	if args.size() > 0 and args[0] == "done":
 		if not w.edit_sync.is_host:
@@ -122,6 +122,8 @@ func cmd_lantern(args: PackedStringArray) -> String:
 			if w.lantern.joined.size() < LanternWalk.villages() and not w.lantern.joined.has(id):
 				w.lantern.joined.append(id)
 		w.lantern._tell_all()
+	if args.size() > 0 and args[0] == "sing" and w.edit_sync.is_host and not w.villages.awake.is_empty():
+		w.lantern.sing(w.villages.awake.keys()[0])
 	return Strings.t("debug.lantern", {"n": w.lantern.joined.size(), "who": w.lantern.carrier, "light": roundi(w.lantern.light * 100.0)})
 
 

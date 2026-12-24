@@ -26,6 +26,7 @@ signal trade_chosen(key: String)
 signal nothing_in_view
 
 const MESSAGE_SECONDS := 5.0
+const MESSAGE_WIDTH := 720.0
 ## The page of a note or book: over the hearts (6), under the break screen (30). Books have longer texts.
 const PAGE_LAYER := 7
 const NOTE_WIDTH := 460.0
@@ -104,6 +105,9 @@ func setup(sync: StructureSync, camera: Camera3D, terrain: VoxelTerrain, pet: Pe
 func _ready() -> void:
 	_prompt = _centered_label(48)
 	_message = _centered_label(84)
+	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # (a long one ran off both sides of the screen)
+	_message.offset_left = -MESSAGE_WIDTH / 2.0
+	_message.offset_right = MESSAGE_WIDTH / 2.0
 
 	_note = PanelContainer.new()
 	_note.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -539,7 +543,8 @@ const CHEST_ERROR_KEYS := {
 func show_message(text: String) -> void:
 	_found_key = ""
 	_message.text = text
-	_message_left = MESSAGE_SECONDS
+	_message.size.y = 0.0  # (no taller than this one needs)
+	_message_left = maxf(MESSAGE_SECONDS, text.length() / 14.0)  # (long enough to read)
 	_message.visible = true
 
 

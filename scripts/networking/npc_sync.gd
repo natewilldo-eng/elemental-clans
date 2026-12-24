@@ -22,6 +22,8 @@ signal talk_started(key: String, display_name: String)
 
 ## Walking pace along a route (blocks per real second).
 const WALK_SPEED := 1.4
+## Those who are called somewhere hurry.
+const CALLED_SPEED := 3.2
 const TALK_REACH := 4.5
 const HOST_REACH_SLACK := 1.5
 ## A player waits this long between questions (the host drops faster ones).
@@ -55,6 +57,7 @@ var _hour_override := -1.0  # tests: a fixed hour instead of day_night
 var _busy: Dictionary = {}  # peer -> true while their line is being made
 var _last_ask: Dictionary = {}  # peer -> msec of their last accepted question
 var _last_talk: Dictionary = {}  # "peer/key" -> msec, for greet vs chat
+var _called: Dictionary = {}  # key -> {pos, facing, walking, way: Array[Vector3] still to go, face: where to look, there, home: on their way back}
 var _face_left := 0.0
 var _face_key := ""
 var _face_at := Vector3.ZERO
@@ -146,7 +149,59 @@ func blocks_per_hour() -> float:
 
 ## Where resident `key` is now: as NpcRoute.at().
 func where(key: String) -> Dictionary:
+	return _called[key] if _called.has(key) else _by_day(key)
+
+
+func _by_day(key: String) -> Dictionary:
 	return (residents[key].route as NpcRoute).at(hour(), blocks_per_hour())
+
+
+## S8-5: calls resident `key` away from their day (on every peer): they walk `way`, then stand there looking at `look_at` until
+## send_back(). `there`: they have been there for a while already.
+func call_to(key: String, way: Array[Vector3], look_at: Vector3, there: bool = false) -> void:
+	if not residents.has(key) or way.is_empty():
+		return
+	var now := where(key)
+	_called[key] = {"pos": way.back() if there else now.pos, "facing": now.facing, "walking": not there, "way": [] if there else way.duplicate(), "face": look_at, "home": false}
+
+
+## They walk back along `way`, and to where they would be at this hour.
+func send_back(key: String, way: Array[Vector3]) -> void:
+	if _called.has(key):
+		_called[key].way = way.duplicate()
+		_called[key].home = true
+
+
+## True if resident `key` has been called away and has come to where they were called.
+func has_come(key: String) -> bool:
+	return _called.has(key) and not _called[key].home and (_called[key].way as Array).is_empty()
+
+
+func _walk_called(delta: float) -> void:
+	for key: String in _called.keys():
+		var c: Dictionary = _called[key]
+		var left := CALLED_SPEED * delta
+		while left > 0.0:
+			if (c.way as Array).is_empty():
+				if not c.home:
+					break
+				c.way.append(_by_day(key).pos)
+			var to: Vector3 = c.way[0]
+			var step := to - (c.pos as Vector3)
+			if Vector2(step.x, step.z).length() > 0.01:
+				c.facing = Vector3(step.x, 0, step.z).normalized()
+			if step.length() > left:
+				c.pos += step.normalized() * left
+				break
+			left -= step.length()
+			c.pos = to
+			c.way.pop_front()
+			if c.home and c.way.is_empty() and (c.pos as Vector3).distance_to(_by_day(key).pos) < 0.05:
+				_called.erase(key)
+				break
+		c.walking = not (c.way as Array).is_empty()
+		if not c.walking and not c.home:
+			c.facing = Vector3(c.face.x - c.pos.x, 0, c.face.z - c.pos.z).normalized()
 
 
 ## The NPC the camera points at within TALK_REACH, as {type: "npc", key, name, distance}, or {}.
@@ -283,6 +338,7 @@ func npc_line(key: String, line: String, _emotion: String) -> void:
 
 func _place_all(delta: float) -> void:
 	_face_left -= delta
+	_walk_called(delta)
 	for key: String in residents:
 		var body: NpcBody = residents[key].body
 		var w := where(key)

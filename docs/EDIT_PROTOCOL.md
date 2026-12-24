@@ -105,7 +105,7 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | C -> H | `req_sleigh`, `req_sleigh_use`, `req_deer` | none / none / index | SleighSync (S7-0, protocol 58): how the Christmas sleigh stands; E at it; E at a reindeer |
 | H -> C | `sleigh_state`, `sleigh_told` | {pos, yaw, parts, found, deer: [[state, pos, yaw]]} or {} / what, params | How it stands; a message |
 | H -> C | `deer_at` | index, pos, yaw, speed | A reindeer somebody leads, 10 times a second (unreliable) |
-| C -> H | `req_lantern`, `req_lantern_use`, `req_lantern_hand` | none / village id / none | LanternSync (S7-10, protocol 59): how the Lantern Walk stands; E at a village's light; E at whoever carries one. The host answers with `lantern_state` (also twice a second while a light is carried) and `lantern_told` |
+| C -> H | `req_lantern`, `req_lantern_use`, `req_lantern_hand` | none / village id / none | LanternSync (S7-10, protocol 59): how the Lantern Walk stands; E at a village's light; E at whoever carries one. The host answers with `lantern_state` (also twice a second while a light is carried) (S8-5: with `song`: [village id, seconds since its people were called]) and `lantern_told` |
 | C -> H | `req_tape`, `req_tapes` | cell, slot, piece heard / none | TapeSync (S7-6, protocol 58): E at a tape player; a guest who is ready asks for all |
 | H -> C | `tapes_now`, `tape_now`, `tape_told` | [[cell, tape, seconds]] / cell, tape, seconds / what, tape | Which tape is in each player and how far it has played (-1: stopped); a message |
 | C -> H | `req_eat` | slot, item | FoodSync (S7-5, protocol 57): eat the dish in that slot. Refused (`meal_refused`: `full`, `no_item`) if it would do nothing or has moved. |

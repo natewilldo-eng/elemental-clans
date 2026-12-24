@@ -8,5 +8,9 @@
   "kept": 0.12,
   "too_fast": 7.2,
   "friend_lights": ["lantern", "sunrise_lantern", "torch", "lamp_charm"],
-  "keepsake": "star_lantern"
+  "keepsake": "star_lantern",
+  "_song_comment": "S8-5: what the villagers sing when the walk is done (data/music, made by MusicMaker.make_choir), how long it is, and how long they take to come together.",
+  "song": "choir_silent_night",
+  "song_seconds": 117.0,
+  "gather": 10.0
 }

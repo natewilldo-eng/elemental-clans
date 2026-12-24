@@ -27,6 +27,8 @@ var arms_up := false
 var swinging := false
 ## S7-22: true while eating what is in the right hand.
 var eating := false
+## S8-5: true while singing: the mouth opens and closes, and they sway a little.
+var singing := false
 ## How fast the legs go (1 at a walk).
 var pace := 1.0
 ## What it was last built from.
@@ -44,6 +46,8 @@ var _held: HeldTool
 var _held_word := ""
 var _swing_at := 0.0
 var _chew := 0.0
+var _mouth: MeshInstance3D
+var _sung := randf() * 10.0
 var _reach := 0.0  # how far the right arm is out in front (radians)
 
 static var _mat: StandardMaterial3D
@@ -84,6 +88,7 @@ func build(p_look: Dictionary, wear: Array[String] = []) -> void:
 	_held.rotation.x = -PI / 2.0
 	_arms[1].add_child(_held)
 	_held.show_word(_held_word)
+	_mouth = null
 	_head = Node3D.new()
 	_head.position = Vector3(0, 1.6, 0)
 	add_child(_head)
@@ -141,11 +146,26 @@ func _process(delta: float) -> void:
 	if _skirt != null:  # it gives a little with each step, and lies over the knees of someone sitting
 		_skirt.scale = Vector3(1.0, 0.5, 1.7) if sitting else Vector3(1.0, 1.0, 1.0 + absf(sin(_anim)) * _swing * 0.35)
 		_skirt.position.z = -0.14 if sitting else 0.0
+	if singing or _mouth != null:
+		_sing(delta)
 	_to_blink -= delta
 	if _eyes != null:
 		_eyes.scale.y = 0.12 if _to_blink < BLINK else 1.0
 	if _to_blink <= 0.0:
 		_to_blink = BLINK_EVERY + randf() * 2.5
+
+
+func _sing(delta: float) -> void:
+	if _head == null:
+		return
+	if _mouth == null:
+		_mouth = _part([_soft(Vector3(0.075, 0.07, 0.012), Vector3.ZERO, Color(0.32, 0.08, 0.09))])
+		_mouth.position = Vector3(0, -0.108, -0.171)
+		_head.add_child(_mouth)
+	_sung += delta
+	_mouth.visible = singing
+	_mouth.scale.y = 0.35 + 0.65 * absf(sin(_sung * 2.1) * cos(_sung * 0.77))
+	_head.rotation.z = lerpf(_head.rotation.z, sin(_sung * 1.4) * 0.07 if singing else 0.0, 1.0 - exp(-delta * 5.0))
 
 
 ## A floating name, `height` above the feet.

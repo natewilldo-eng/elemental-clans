@@ -1587,6 +1587,12 @@ func _setup_lantern(saved: Variant) -> void:
 	view.name = "LanternView"
 	view.setup(lantern, func() -> float: return DarkMist.night_amount(day_night.clock.hour))
 	add_child(view)
+	var choir := VillageChoir.new()  # S8-5
+	choir.name = "VillageChoir"
+	choir.setup(lantern, npc_sync)
+	choir.volume = func() -> float: return music.volume if music != null else 0.0
+	tapes.others_play = choir.heard_here
+	add_child(choir)
 
 
 ## HOST. Where NPC lines come from: the AI when config/secrets.cfg (or GEMINI_API_KEY) has a key,

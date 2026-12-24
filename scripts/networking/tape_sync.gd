@@ -33,6 +33,8 @@ var allow: Callable
 var christmas: Callable
 ## This player's own music, if any.
 var music: MusicPlayer
+## S8-5: optional, Callable() -> bool: something else is to be heard here now (people singing).
+var others_play: Callable
 ## Optional (tests): Callable(peer, method, args) instead of RPCs.
 var transport: Callable
 ## Cell -> {tape: item, on: is it playing, since: ticks (ms) when it began (before this game was started, maybe)}.
@@ -196,7 +198,7 @@ func listen(ear: Vector3) -> void:
 			ResourceLoader.load_threaded_request(MusicPlayer.DIR + Tapes.piece_of(players[cell].tape) + ".res")
 		_keep_playing(cell)
 	if music != null:
-		music.hushed = not near.is_empty()
+		music.hushed = not near.is_empty() or (others_play.is_valid() and others_play.call())
 
 
 func _keep_playing(cell: Vector3i) -> void:
@@ -230,12 +232,17 @@ func _make_sound(cell: Vector3i) -> AudioStreamPlayer3D:
 	s.attenuation_filter_cutoff_hz = 20500.0
 	add_child(s)
 	s.global_position = Vector3(cell) + Vector3(0.5, 0.5, 0.5)
-	var notes := CPUParticles3D.new()  # little notes rising from it
+	s.add_child(make_notes(Tapes.all()[players[cell].tape].color))
+	return s
+
+
+## Little notes of this colour rising from where music comes from (not yet: set `emitting`).
+static func make_notes(color: Color) -> CPUParticles3D:
+	var notes := CPUParticles3D.new()
 	var paint := StandardMaterial3D.new()
 	paint.vertex_color_use_as_albedo = true
 	paint.vertex_color_is_srgb = true
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var color: Color = Tapes.all()[players[cell].tape].color
 	var mesh := PetShape.mesh([PetShape.box(Vector3(0.09, 0.07, 0.05), Vector3(-0.035, 0, 0), color),
 		PetShape.box(Vector3(0.025, 0.2, 0.03), Vector3(0, 0.1, 0), color), PetShape.box(Vector3(0.08, 0.035, 0.03), Vector3(0.035, 0.19, 0), color)])
 	mesh.surface_set_material(0, paint)
@@ -256,8 +263,7 @@ func _make_sound(cell: Vector3i) -> AudioStreamPlayer3D:
 	fade.add_point(Vector2(1, 0))
 	notes.scale_amount_curve = fade
 	notes.emitting = false
-	s.add_child(notes)
-	return s
+	return notes
 
 
 # --- Saving and messages ----------------------------------------------------------------------------

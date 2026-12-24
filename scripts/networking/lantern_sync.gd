@@ -6,6 +6,9 @@ extends Node
 ## When three villages share one light, a star stands over the first meadow until the season ends, and there is a star
 ## lantern for everybody who comes to one of their lights. The HOST decides everything.
 ##
+## S8-5: when the last village is joined, its people come out and sing by the light (VillageChoir), and again whenever
+## somebody presses E at a light that is shared.
+##
 ##   C -> H   req_lantern()              how does it stand?
 ##   C -> H   req_lantern_use(id)        E at the light of village `id`: carry it, or take one's keepsake
 ##   C -> H   req_lantern_hand()         E at whoever carries it: take it over
@@ -26,6 +29,10 @@ const ARRIVED := 14.0
 ## A friend this near helps it.
 const FRIEND := 6.0
 const LOW := 0.35
+## S8-5: a player is told of the walk this many seconds after they came in (once a season), and what to do at a light when
+## they come this near to one (once each time they play, for each thing there is to do).
+const TELL_AFTER := 40.0
+const HINT_NEAR := 16.0
 const TOLD := {"take": "lantern.take", "take_far": "lantern.take_far", "day": "lantern.day", "busy": "lantern.busy", "low": "lantern.low", "out": "lantern.out",
 	"gone": "lantern.gone", "hand": "lantern.hand", "arrive": "lantern.arrive", "again": "lantern.again", "done": "lantern.done", "gift": "lantern.gift", "had": "lantern.had"}
 
@@ -67,8 +74,14 @@ var from := ""
 var light := 1.0
 var goal: Variant = null
 
+## Which village's people are singing ("": none), and since when (ticks, ms; the walk to the square is part of it).
+var song := ""
+var song_from := 0
+
 var _from_at := Vector2.ZERO
 var _was: Variant = null
+var _here_for := 0.0
+var _hinted: Dictionary = {}
 var _low_told := false
 var _again_told := ""
 var _since := 0.0
@@ -103,7 +116,26 @@ func stands_at(id: String) -> Variant:
 	return Vector3(all[id].origin) + LanternWalk.STANDS if all.has(id) else null
 
 
+## Seconds since the people of village `song` were called together, -1 if nobody sings.
+func song_seconds() -> float:
+	return (Time.get_ticks_msec() - song_from) / 1000.0 if song != "" else -1.0
+
+
+## HOST. The people of village `id` come together and sing, unless some are singing.
+func sing(id: String) -> bool:
+	if song != "" or not _awake().has(id):
+		return false
+	song = id
+	song_from = Time.get_ticks_msec()
+	_tell_all()
+	return true
+
+
 func _process(delta: float) -> void:
+	if song != "" and song_seconds() > LanternWalk.song_length():
+		song = ""
+		changed.emit()
+	_hint(delta)
 	if building == null or not is_host:
 		return
 	if _job >= 0 and WorkerThreadPool.is_task_completed(_job):
@@ -114,6 +146,36 @@ func _process(delta: float) -> void:
 		_since = 0.0
 
 
+## Tells this player what there is to do, for nobody finds it by themselves.
+func _hint(delta: float) -> void:
+	var body := _body(local_peer)
+	if not on or body == null or carrier == local_peer:
+		return
+	_here_for += delta
+	if _here_for < TELL_AFTER * 0.25:
+		return
+	for id: String in _awake():
+		if id == from or (stands_at(id) as Vector3).distance_to(body.global_position) > HINT_NEAR:
+			continue
+		var what := "near_day" if hour.is_valid() and not LanternWalk.is_dark(hour.call()) else "near"
+		if is_done():
+			what = "near_done"
+			if not joined.has(id):
+				continue
+		elif carrier != 0:
+			continue
+		if not _hinted.has(what):
+			_hinted[what] = true
+			told.emit(Strings.t("lantern.%s" % what))
+			return
+	if _here_for >= TELL_AFTER and not _hinted.has("about"):
+		_hinted["about"] = true
+		var this_year := float(Christmas.year_of(Time.get_date_dict_from_system()))
+		if not is_done() and GameSettings.get_float(GameSettings.LANTERN_TOLD) != this_year:
+			GameSettings.set_value(GameSettings.LANTERN_TOLD, this_year)
+			told.emit(Strings.t("lantern.about"))
+
+
 ## HOST. The calendar, and how the light that is being carried fares.
 func tick(seconds: float) -> void:
 	var now: int = season.call() if season.is_valid() else 0
@@ -122,6 +184,7 @@ func tick(seconds: float) -> void:
 		joined.clear()
 		given.clear()
 		_put_down()
+		song = ""
 		on = year != 0
 		_tell_all()
 	if carrier == 0:
@@ -179,6 +242,7 @@ func _arrive(id: String) -> void:
 	_tell_all()
 	if is_done():
 		_say_all("done", {"name": _name(who)})
+		sing(id)
 	else:
 		_say_all("arrive", {"name": _name(who), "left": LanternWalk.villages() - joined.size()})
 
@@ -219,7 +283,10 @@ func handle_use(peer: int, id: Variant) -> String:
 	if not at is Vector3 or body.global_position.distance_to(at) > REACH:
 		return "too_far"
 	if is_done():
-		return _give(peer) if joined.has(id) else "not_joined"
+		if not joined.has(id):
+			return "not_joined"
+		sing(id)
+		return _give(peer)
 	if carrier != 0:
 		_say(peer, "busy", {"name": _name(carrier)})
 		return "busy"
@@ -341,7 +408,7 @@ static func _looks_at(eye: Vector3, forward: Vector3, at: Vector3, near: float, 
 # --- Saving and telling -----------------------------------------------------------------------------
 
 func state() -> Dictionary:
-	return {"on": on, "joined": joined.duplicate(), "carrier": carrier, "from": from, "light": light, "goal": goal}
+	return {"on": on, "joined": joined.duplicate(), "carrier": carrier, "from": from, "light": light, "goal": goal, "song": [song, song_seconds()]}
 
 
 ## (A light on its way is not saved: it burns in its village again.)
@@ -374,14 +441,27 @@ func receive_state(s: Variant) -> void:
 	_put_down()
 	on = false
 	joined.clear()
+	if not s is Dictionary:
+		song = ""
 	if s is Dictionary:
 		on = s.get("on") is bool and s.on
 		joined = _ids(s.get("joined"))
 		carrier = JsonUtil.int_or(s.get("carrier"), 0)
 		from = s.from if s.get("from") is String else ""
 		light = clampf(s.light, 0.0, 1.0) if s.get("light") is float and is_finite(s.light) else 1.0
+		_take_song(s.get("song"))
 		goal = s.goal if s.get("goal") is Vector3 and (s.goal as Vector3).is_finite() else null
 	changed.emit()
+
+
+func _take_song(v: Variant) -> void:
+	if not v is Array or (v as Array).size() != 2 or not v[0] is String or not v[1] is float or not is_finite(v[1]) or v[1] < 0.0 or v[1] > LanternWalk.song_length():
+		song = ""
+		return
+	# (A message takes a moment: the same song is not begun anew.)
+	if song != v[0] or absf(song_seconds() - v[1]) > 2.0:
+		song = v[0]
+		song_from = Time.get_ticks_msec() - int(v[1] * 1000.0)
 
 
 func _tell_all() -> void:

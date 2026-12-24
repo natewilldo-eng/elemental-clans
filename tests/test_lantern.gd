@@ -114,9 +114,25 @@ func test_three_villages_share_one_light() -> void:
 	_go(w, A, "c")
 	assert_eq(s.joined, ["b", "a", "c"] if s.joined[0] == "b" else ["a", "b", "c"])
 	assert_true(s.is_done() and "done" in _told(w, B))
+	assert_true(s.song == "c" and s.song_seconds() >= 0.0, "S8-5: its people sing")
+	assert_false(s.sing("b"), "one song at a time")
+	var g := LanternSync.new()
+	g.receive_state(bytes_to_var(var_to_bytes(s.state())))
+	assert_eq(g.song, "c")
+	var began := g.song_from
+	g.receive_state(s.state())
+	assert_eq(g.song_from, began, "not begun anew by every message")
+	for bad: Variant in [null, 5, ["c"], [1, 2.0], ["c", NAN], ["c", 1.0e9], ["", -1.0]]:
+		g._take_song(bad)
+		assert_eq(g.song, "")
+	g.free()
 	# Everyone gets one, whoever carried it, at any light that shares it, by day too.
 	w.hour = 12.0
 	assert_eq([s.handle_use(B, "c"), s.handle_use(B, "c")], ["gift", "had"])
+	s.song_from -= int(LanternWalk.song_length() * 1000.0) + 100
+	s._process(0.0)
+	assert_eq(s.song, "", "it ends")
+	assert_eq([s.handle_use(B, "c"), s.song], ["had", "c"], "and may be asked for again")
 	assert_eq(s.accessories.owned("id%d" % B), ["star_lantern"] as Array[String])
 	_stand(w, A, "d")
 	assert_eq(s.handle_use(A, "d"), "not_joined")
@@ -234,3 +250,48 @@ func test_a_guest_sees_it_and_nonsense_does_no_harm() -> void:
 	view.free()
 	g.free()
 	_free(w)
+
+
+## S8-5: nobody finds the walk by themselves: a word soon after coming in, once a season, and one near a light.
+func test_players_are_told_of_it() -> void:
+	var was := GameSettings.path
+	GameSettings.path = "user://test_lantern_hint.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameSettings.path))
+	var w := _world()
+	var s: LanternSync = w.s
+	s.local_peer = A
+	var heard: Array[String] = []
+	s.told.connect(func(text: String) -> void: heard.append(text))
+	var hears := func(what: String) -> bool: return heard.size() == 1 and heard[0] == Strings.t("lantern." + what)
+	w.bodies[A].global_position = Vector3(150, 40, 0)
+	for i in 100:
+		s._hint(1.0)
+	assert_true(hears.call("about"), "once")
+	assert_true(Strings.t("lantern.about") != "lantern.about")
+	heard.clear()
+	s._hinted.clear()
+	s._hint(1.0)
+	assert_eq(heard.size(), 0, "not again this season")
+	_stand(w, A, "a")
+	w.hour = 12.0
+	for i in 5:
+		s._hint(1.0)
+	assert_true(hears.call("near_day"))
+	heard.clear()
+	w.hour = 21.0
+	for i in 5:
+		s._hint(1.0)
+	assert_true(hears.call("near"))
+	heard.clear()
+	s.joined.assign(["a", "b", "c"])
+	for i in 5:
+		s._hint(1.0)
+	assert_true(hears.call("near_done"))
+	heard.clear()
+	s._hinted.clear()
+	s.on = false
+	s._hint(1.0)
+	assert_eq(heard.size(), 0, "nothing after Christmas")
+	_free(w)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameSettings.path))
+	GameSettings.path = was
