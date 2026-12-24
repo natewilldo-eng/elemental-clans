@@ -36,14 +36,15 @@ extends RefCounted
 ## landmark in the same square of the Highlands or the coast may have given way to one.
 ## Version 9 (S5-36): the halls under Ruinwood's old cities (Catacombs). It only adds to version 8, so a world
 ## made with that is given them when it is opened (WorldSave.with_catacombs), except where someone has built.
+## Version 10 (S7-9): hedge mazes in the meadows and groves (Mazes). It only adds to version 9, in the same way.
 ##
 ## The next version can be built up the same way: raise DRAFT_VERSION alone (only use_draft() turns it on,
 ## and no save or guest can use it), and to release it raise VERSION and add its golden values.
 
 ## The newest terrain version: new worlds are made with it.
-const VERSION := 9
+const VERSION := 10
 ## The version being built, or VERSION when none is. Not a supported version until VERSION reaches it.
-const DRAFT_VERSION := 9
+const DRAFT_VERSION := 10
 ## The oldest version this game can still build. Worlds from before it (v1, v2: Spike 1 and the first
 ## Spike 2 builds) are refused with a clear message.
 const OLDEST_SUPPORTED := 3
@@ -618,6 +619,8 @@ static func column_at(world_seed: int, x: int, z: int) -> Dictionary:
 			part.merge(halls, true)
 			made["ruin"] = part
 			made["deep"] = true
+		if version >= 10:
+			Mazes.shape(world_seed, made, x, z)
 		return made
 	var h := height_at(world_seed, x, z)
 	var tree := tree_in_cell(world_seed, floori(float(x) / TREE_CELL), floori(float(z) / TREE_CELL))

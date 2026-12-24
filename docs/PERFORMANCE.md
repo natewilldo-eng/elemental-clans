@@ -202,4 +202,8 @@ In a window afterwards (Low, vsync off, one run each, 170 blocks in 22 s up to t
 | Standing there | 143 -> 118 fps | 23 -> 24 ms | 76 -> 60 ms | 2 -> 1 |
 
 So the scripts' share of arriving is gone, but the few longest frames are as they were: they are not made by it. The one caught while
-standing in the village (87 ms in 20 s) had 3 ms of scripts and 78 ms inside Godot's drawing. What the drawing waits for is not known yet.
+standing in the village (87 ms in 20 s) had 3 ms of scripts and 78 ms inside Godot's drawing. 
+**The 30-80 ms stall every 1.5 seconds is not Haven's.** On this laptop (Adreno X1-85, D3D12) it comes on a steady beat of about 1.5 s, mostly
+inside the drawing, and stayed with the crash watcher off, all of the world's scripts frozen, the land hidden, everything but the land
+hidden, and no sky (12-14 s each). A plain Godot project with 2,500 spheres and nothing of ours has it on the same beat (11 in 18 s); an
+empty scene does not. So it is the driver, or something else on the PC, once the graphics chip has work. Other PCs were not tried.

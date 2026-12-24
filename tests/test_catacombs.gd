@@ -96,7 +96,7 @@ func test_an_older_world_is_given_them_except_where_someone_built() -> void:
 	assert_eq(int(env.terrain_version), 8)
 	var save := {"envelope": WorldSave.migrate(env).envelope, "log": WorldEditLog.from_dict(env.world).log}
 	assert_true(WorldSave.use_terrain_of(save))
-	assert_eq(T.version, 9)
+	assert_eq(T.version, T.VERSION)
 	assert_eq(Catacombs.closed.keys(), [mine.heart])
 	assert_eq(Catacombs.column(SEED, mine.entry.x, mine.entry.z), {})
 	assert_eq(Catacombs.by_id(SEED, mine.id), {})

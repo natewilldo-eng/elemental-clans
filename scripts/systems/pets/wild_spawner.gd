@@ -36,7 +36,7 @@ static func spots_in_region(world_seed: int, rx: int, rz: int, species_by_biome:
 		var x := rx * REGION + 4 + int(TerrainGenerator.roll(world_seed ^ 0x27d4eb2f, rx * 31 + slot, rz) * (REGION - 8))
 		var z := rz * REGION + 4 + int(TerrainGenerator.roll(world_seed ^ 0x165667b1, rx, rz * 31 + slot) * (REGION - 8))
 		if Vector2(x, z).length() < SPAWN_CLEAR or StructurePlacer.near(world_seed, x, z, 4) \
-				or TerrainGenerator.is_wet(world_seed, x, z) or Ruins.occupied(world_seed, x, z) or Wilds.occupied(world_seed, x, z):
+				or TerrainGenerator.is_wet(world_seed, x, z) or Ruins.occupied(world_seed, x, z) or Wilds.occupied(world_seed, x, z) or Mazes.occupied(world_seed, x, z):
 			continue
 		var biome := TerrainGenerator.biome_at(world_seed, x, z)
 		var ground := TerrainGenerator.height_at(world_seed, x, z)
@@ -53,7 +53,7 @@ static func spots_in_region(world_seed: int, rx: int, rz: int, species_by_biome:
 			var mx := x + (mr % 5) - 2 + (2 if m % 2 == 1 else -2)
 			var mz := z + ((mr >> 8) % 5) - 2
 			if TerrainGenerator.biome_at(world_seed, mx, mz) != biome or TerrainGenerator.is_wet(world_seed, mx, mz) or Ruins.occupied(world_seed, mx, mz) \
-					or Wilds.occupied(world_seed, mx, mz):
+					or Wilds.occupied(world_seed, mx, mz) or Mazes.occupied(world_seed, mx, mz):
 				continue
 			out.append({"key": key_for(rx, rz, pack_slot(slot, m)), "pos": Vector3(mx + 0.5, TerrainGenerator.height_at(world_seed, mx, mz) + 1.05, mz + 0.5),
 				"species": kind.id, "biome": biome, "coat_roll": (mr >> 4) & 0xffff})

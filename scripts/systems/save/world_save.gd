@@ -16,7 +16,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 31
+const FORMAT_VERSION := 32
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -34,6 +34,7 @@ static func build_envelope(log: WorldEditLog, pets: Array = [], treasure: Dictio
 		"pets": pet_dicts,
 		"structures": {"treasure": treasure.duplicate(true)},
 		"closed_catacombs": Catacombs.closed.keys(),  # city squares with no halls under them in this world (S5-36)
+		"closed_mazes": Mazes.closed.keys(),  # hedge mazes that are not there (S7-9)
 	}
 
 
@@ -213,7 +214,13 @@ static func migrate(env: Dictionary) -> Dictionary:
 		if not data.get("tapes") is Array:
 			data["tapes"] = []
 		data["format_version"] = 31
-	# if v < 32: ...future migration steps go here, in order...
+	if v < 32:
+		# v31 -> v32: hedge mazes that are not in this world (S7-9): use_terrain_of() works it out for older ground.
+		# And the Lantern Walk (S7-10), in "christmas": older worlds have not begun it.
+		if not data.get("closed_mazes") is Array:
+			data["closed_mazes"] = []
+		data["format_version"] = 32
+	# if v < 33: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 
@@ -285,19 +292,24 @@ static func terrain_version_of(envelope: Dictionary) -> int:
 	return WorldEditLog.int_or(envelope.get("terrain_version"), TerrainGenerator.VERSION)
 
 
-## S5-36: gives the world in `save` (a successful load()) the catacombs if its terrain is version 8: version 9 only
-## adds to it. Squares where someone has built or dug in the way keep the ground they have. Sets
-## TerrainGenerator.version and Catacombs.closed for the world. Returns false if its terrain cannot be built.
+## Gives the world in `save` (a successful load()) the catacombs if its terrain is version 8 (S5-36), and the hedge mazes
+## if it is 9 (S7-9): those versions only add to the one before. Where someone has built or dug in the way, the land stays
+## as it is. Sets TerrainGenerator.version, Catacombs.closed and Mazes.closed for the world. Returns false if its terrain cannot be built.
 static func use_terrain_of(save: Dictionary) -> bool:
 	var env: Dictionary = save.envelope
-	if terrain_version_of(env) == 8 and TerrainGenerator.use_version(9):
+	var made_with := terrain_version_of(env)
+	if made_with in [8, 9]:
 		var log: WorldEditLog = save.log
 		var changed: Array = []
 		for key: Variant in log.chunk_keys():
 			changed.append_array(log.chunk_edits(key).keys())
-		env["closed_catacombs"] = Catacombs.closed_by(log.world_seed, changed)
-		env["terrain_version"] = 9
+		if made_with == 8 and TerrainGenerator.use_version(9):
+			env["closed_catacombs"] = Catacombs.closed_by(log.world_seed, changed)
+		if TerrainGenerator.use_version(10):
+			env["closed_mazes"] = Mazes.closed_by(log.world_seed, changed)
+			env["terrain_version"] = 10
 	Catacombs.close(env.get("closed_catacombs"))
+	Mazes.close(env.get("closed_mazes"))
 	return TerrainGenerator.use_version(terrain_version_of(env))
 
 

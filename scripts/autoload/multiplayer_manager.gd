@@ -65,11 +65,12 @@ extends Node
 ## 55: packs to wear (S6-13: req_bag; inventory_sync has a "bag" and more slots; players_shown carries it; chests are numbered from 54).
 ## 57: three pets in a jeep (S6-27: jeep_state); eating and the hearth (S7-5: FoodSync, block 203); memory_progress says how many stones were solved (S6-29).
 ## 58: the Christmas sleigh (S7-0: SleighSync); tape players (S7-6: TapeSync, blocks 204-207).
-const PROTOCOL_VERSION := 58
+## 59: terrain version 10 and the hedge mazes (S7-9: welcome says which are not there).
+const PROTOCOL_VERSION := 59
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.
-const TERRAIN_VERSION := 9
+const TERRAIN_VERSION := 10
 const DEFAULT_PORT := 7777
 const DEFAULT_WORLD_SEED := 12345
 const MAX_CLIENTS := 8
@@ -189,6 +190,7 @@ func host(port: int = DEFAULT_PORT, p_name: String = "", p_seed: int = DEFAULT_W
 		p_seed = save.log.world_seed
 	if save.is_empty():
 		Catacombs.close([])
+		Mazes.close([])
 		TerrainGenerator.use_version(TerrainGenerator.VERSION)
 	elif not WorldSave.use_terrain_of(save):
 		return ERR_INVALID_DATA  # WorldSave.load() already refuses such saves
@@ -331,7 +333,7 @@ func hello(protocol_version: Variant, who: Variant) -> void:
 		return
 	var n := clean_name(str(info.get("name")) if info.get("name") is String else "")
 	players[id] = {"name": n, "id": p_id, "look": PlayerLook.clean(info.get("look"), p_id)}
-	welcome.rpc_id(id, PROTOCOL_VERSION, world_seed, terrain_version, Catacombs.closed.keys())
+	welcome.rpc_id(id, PROTOCOL_VERSION, world_seed, terrain_version, Catacombs.closed.keys() + Mazes.closed.keys())
 	print("MultiplayerManager: %s joined as peer %d" % [n, id])
 	peer_joined.emit(id, n)
 	tell_people()
@@ -402,6 +404,7 @@ func welcome(host_protocol: int, p_seed: int, p_terrain: int, p_closed: Array = 
 		return
 	terrain_version = p_terrain
 	Catacombs.close(p_closed)
+	Mazes.close(p_closed)
 	TerrainGenerator.use_version(p_terrain)
 	world_seed = p_seed
 	welcomed = true

@@ -68,6 +68,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/building/sky_islands.gd | S5-5 (terrain v6): floating rock near the Highlands, with its trees and springs |
 | scripts/systems/building/grottoes.gd, scripts/world/grotto_effects.gd | S5-11 (terrain v7): hidden grottoes in the sea cliffs, from the seed; their glow-worms and glow |
 | scripts/systems/building/catacombs.gd | S5-36 (terrain v9): the halls under Ruinwood's old cities, from the seed: stairwell, maze, lamps, sealed vault, walled-up room with messages only the Dawn Lens shows. Added to v8 worlds when opened, except where someone built (`closed_catacombs`) |
+| scripts/systems/building/mazes.gd | S7-9 (terrain v10): hedge mazes in the open country, from the seed: exactly one way to the middle, a chest there. Added to v8 and v9 worlds when opened, except where someone built (`closed_mazes`). They keep clear of every spot a memory stone may stand on |
 | scripts/world/lighthouse_light.gd | S5-11: a relit lighthouse's sweeping beams (lit by a light block on its stand: StructureSync.lamps) |
 | scripts/systems/puzzles/light_beam.gd, scripts/networking/puzzle_sync.gd | S5-11: the mirror puzzles in the old city squares: how light goes, turning mirrors (host), saved as `puzzles` |
 | scripts/systems/building/villages.gd, data/structures/village | S5-12 (terrain v8): villages: levelled ground, pieces turned to face a square, everyone's daily route |

@@ -108,7 +108,7 @@ static func is_place_key(key: String) -> bool:
 	var id := key.get_slice("/", 0)
 	if id == Coast.FIRST_CAVE or id == Grottoes.FIRST or key.length() <= 80 and Trails.is_id(id):  # (a trail, S6-4)
 		return true
-	if not (id.begins_with("q") or id.begins_with("s") or id.begins_with("h") or id.begins_with("g")) or key.length() > 80:  # (s: a sea cave, Coast; h: a city heart, Ruins; g: a grotto)
+	if not (id.begins_with("q") or id.begins_with("s") or id.begins_with("h") or id.begins_with("g") or id.begins_with("m")) or key.length() > 80:  # (s: a sea cave, Coast; h: a city heart, Ruins; g: a grotto; m: a maze)
 		return false
 	var parts := id.substr(1).split("_")
 	return parts.size() == 2 and parts[0].is_valid_int() and parts[1].is_valid_int()

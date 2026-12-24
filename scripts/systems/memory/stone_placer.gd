@@ -22,6 +22,22 @@ static var _cache: Dictionary = {}
 static var _mutex := Mutex.new()
 
 
+static func _spot(world_seed: int, rx: int, rz: int) -> Vector2i:
+	return Vector2i(rx * REGION + 8 + int(TerrainGenerator.roll(world_seed ^ 0x510e527f, rx, rz) * (REGION - 16)),
+		rz * REGION + 8 + int(TerrainGenerator.roll(world_seed ^ 0x1f83d9ab, rz, rx) * (REGION - 16)))
+
+
+## True if a stone might stand in `area` (x, z), if nothing is in its way. (Mazes keep clear of all of these: verses are
+## dealt out along the stones, so one more or less would change them all.)
+static func may_be_in(world_seed: int, area: Rect2i) -> bool:
+	for rz in range(floori(area.position.y / float(REGION)), floori(area.end.y / float(REGION)) + 1):
+		for rx in range(floori(area.position.x / float(REGION)), floori(area.end.x / float(REGION)) + 1):
+			if maxi(absi(rx), absi(rz)) <= ceili(FIELD_RADIUS / REGION) and TerrainGenerator._unit(TerrainGenerator._hash(world_seed ^ 0x6a09e667, rx, rz)) < CHANCE \
+					and area.has_point(_spot(world_seed, rx, rz)):
+				return true
+	return false
+
+
 ## Every stone of the world made from `world_seed`, with `verse_count` verses to share out:
 ## [{key: "s<rx>_<rz>", cell: Vector3i (the stone stands in this air cell, on the ground),
 ##   verse_index: int (0..verse_count-1)}], in a fixed order. The first time takes some seconds (it looks at
@@ -42,11 +58,11 @@ static func stones(world_seed: int, verse_count: int, job: Dictionary = {}) -> A
 		if job.get("stop", false):
 			return []
 		for rz in range(-r, r + 1):
-			var h := TerrainGenerator._hash(world_seed ^ 0x6a09e667, rx, rz)
-			if TerrainGenerator._unit(h) >= CHANCE:
+			if TerrainGenerator._unit(TerrainGenerator._hash(world_seed ^ 0x6a09e667, rx, rz)) >= CHANCE:
 				continue
-			var x := rx * REGION + 8 + int(TerrainGenerator.roll(world_seed ^ 0x510e527f, rx, rz) * (REGION - 16))
-			var z := rz * REGION + 8 + int(TerrainGenerator.roll(world_seed ^ 0x1f83d9ab, rz, rx) * (REGION - 16))
+			var spot := _spot(world_seed, rx, rz)
+			var x := spot.x
+			var z := spot.y
 			var d := Vector2(x, z).length()
 			if d < SPAWN_CLEAR or d > FIELD_RADIUS or StructurePlacer.near(world_seed, x, z, STRUCTURE_MARGIN):
 				continue

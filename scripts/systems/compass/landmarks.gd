@@ -73,6 +73,8 @@ static func around(world_seed: int, pos: Vector3) -> Array:
 			out.append(_of_place(under))
 		for g: Dictionary in Grottoes.near(world_seed, Vector2(pos.x, pos.z), 40.0):
 			out.append(_of_place(g))
+		for m: Dictionary in Mazes.near(world_seed, Vector2(pos.x, pos.z), 40.0):
+			out.append(_of_place(m))
 	return out
 
 
@@ -93,6 +95,8 @@ static func far(world_seed: int, id: String) -> Dictionary:
 		p = Grottoes.by_id(world_seed, id)
 	if p.is_empty():
 		p = Catacombs.by_id(world_seed, id)
+	if p.is_empty():
+		p = Mazes.by_id(world_seed, id)
 	return _of_place(p) if not p.is_empty() and p.built else {}
 
 
