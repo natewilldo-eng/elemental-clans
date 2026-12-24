@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "comment": "block_id links an item to a WorldEditLog block id (BlockLibrary draws ids 0-207; items of blocks that face a way name the first id of their run, and the host turns it to face the way the player looks). bonus_drop: breaking that block may also give another item. tool: an elemental tool (air or light), used with right click (ElementSync). dig: a pickaxe, axe or shovel: breaks its kind of block (data/digging.json) speed times faster. uses: how many of those blocks until it is worn out; mend: what mending it at a workbench takes.",
+  "comment": "block_id links an item to a WorldEditLog block id (BlockLibrary draws ids 0-208; items of blocks that face a way name the first id of their run, and the host turns it to face the way the player looks). bonus_drop: breaking that block may also give another item. tool: an elemental tool (air or light), used with right click (ElementSync). dig: a pickaxe, axe or shovel: breaks its kind of block (data/digging.json) speed times faster. uses: how many of those blocks until it is worn out; mend: what mending it at a workbench takes.",
   "items": {
     "grass_block":   {"name": "Grass Block",   "max_stack": 64, "block_id": 1, "bonus_drop": {"item": "clover", "chance": 0.15}},
     "dirt":          {"name": "Dirt",          "max_stack": 64, "block_id": 2},
@@ -97,6 +97,7 @@
     "violet_rug":    {"name": "Violet Rug",    "max_stack": 64, "block_id": 153},
     "green_rug":     {"name": "Green Rug",     "max_stack": 64, "block_id": 154},
     "skystone_lamp": {"name": "Skystone Lamp", "max_stack": 16, "block_id": 155},
+    "waystone":      {"name": "Waystone",      "max_stack": 16, "block_id": 208},
     "sign":          {"name": "Sign",          "max_stack": 16, "block_id": 156},
     "pet_bed":       {"name": "Pet Bed",       "max_stack": 4,  "block_id": 164},
     "christmas_tree": {"name": "Christmas Tree", "max_stack": 16, "block_id": 173},

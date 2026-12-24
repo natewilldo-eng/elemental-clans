@@ -12,6 +12,8 @@ extends CanvasLayer
 signal bed_chosen(cell: Vector3i)
 ## The player opens the chest (BlockLibrary.CHEST) at `cell`.
 signal chest_chosen(cell: Vector3i)
+## The player opens the waystone at `cell` (S7-13).
+signal waystone_chosen(cell: Vector3i)
 ## The player writes on the sign at `cell` (S6-8).
 signal sign_chosen(cell: Vector3i)
 ## The player looks at the present at `cell`, or hangs what they hold on the tree there (S6-10).
@@ -60,6 +62,8 @@ var sleigh: SleighSync
 var lantern: LanternSync
 ## S7-6.
 var tapes: TapeSync
+## Optional: the waystones' names (S7-13).
+var waystones: WaystoneSync
 ## Optional: beds you look at can be slept in (S3-11).
 var sleep: SleepSync
 ## Optional: doors and gates you look at open and shut (S4-2).
@@ -256,6 +260,8 @@ func door_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 		return {"type": "chair", "key": "chair", "cell": hit.position, "taken": chairs != null and hit.position in chairs.seats.values()}
 	if BlockLibrary.is_sign(id):
 		return {"type": "sign", "key": "sign", "cell": hit.position}
+	if id == BlockLibrary.WAYSTONE:
+		return {"type": "waystone", "key": "waystone", "cell": hit.position, "name": waystones.names.get(hit.position, "") if waystones != null else ""}
 	if BlockLibrary.is_tape_player(id) and tapes != null:
 		return {"type": "tapes", "key": "tapes", "cell": hit.position, "words": tapes.prompt_for(hit.position, _holding())}
 	if FestiveShapes.is_present(id):
@@ -309,6 +315,8 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 		return Strings.t("ui.interact.chair_up")
 	if spot.type == "present" or spot.type == "trim":
 		return Strings.t("ui.interact.present" if spot.type == "present" else "ui.interact.trim")
+	if spot.type == "waystone":
+		return Strings.t("ui.interact.waystone") if spot.get("name", "") == "" else Strings.t("ui.interact.waystone_named", {"name": spot.name})
 	if spot.type == "sign":
 		return Strings.t("ui.interact.sign")
 	if spot.type == "bowl":
@@ -440,6 +448,8 @@ func interact(spot: Dictionary) -> void:
 		chairs.request_rise()
 	elif spot.type == "tapes":
 		tapes.request_use(spot.cell, held_slot.call())
+	elif spot.type == "waystone":
+		waystone_chosen.emit(spot.cell)
 	elif spot.type == "sign":
 		sign_chosen.emit(spot.cell)
 	elif spot.type == "present" or spot.type == "trim":

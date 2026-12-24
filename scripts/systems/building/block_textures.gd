@@ -52,8 +52,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# The hearth (S7-5)
 	HEARTH_SIDE, HEARTH_TOP,
 	# The tape player (S7-6)
-	TAPE_FRONT, TAPE_CASE }
-const TILE_COUNT := 91
+	TAPE_FRONT, TAPE_CASE,
+	# The waystone (S7-13)
+	WAYSTONE }
+const TILE_COUNT := 92
 
 ## S5-1: tiles whose green parts take the colour of the biome they grow in (BiomeTint).
 const TINTED: Array[int] = [Tile.GRASS_TOP, Tile.GRASS_SIDE, Tile.LEAVES, Tile.BIRCH_LEAVES, Tile.PINE_NEEDLES,
@@ -142,6 +144,8 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_hearth_top(img, rng)
 		Tile.TAPE_FRONT, Tile.TAPE_CASE:
 			_tape_player(img, rng, kind == Tile.TAPE_FRONT)
+		Tile.WAYSTONE:
+			_waystone(img, rng)
 		Tile.KILN_SIDE:
 			_kiln(img, rng, false)
 		Tile.KILN_TOP:
@@ -472,6 +476,25 @@ static func _tape_player(img: Image, rng: RandomNumberGenerator, front: bool) ->
 				if y >= 28 and y <= 29 and x >= 12 and x <= 19 and x % 3 != 2:
 					c = cream
 			img.set_pixel(x, y, c.lightened(rng.randf_range(0.0, 0.05)))
+
+
+## S7-13: a waystone: dark, weathered stone with a compass star let into it, which shines (block.gdshader, GLOW: only bright
+## pixels do). The star is in the middle of the stone's face (BlockLibrary.boxes).
+static func _waystone(img: Image, rng: RandomNumberGenerator) -> void:
+	for y in range(TILE):
+		for x in range(TILE):
+			var c := Color(0.43, 0.46, 0.52)
+			if y < 6 or y >= TILE - 4:
+				c = Color(0.36, 0.39, 0.45)  # the top and the foot
+			elif y == 6:
+				c = Color(0.5, 0.53, 0.58)
+			var dx := absf(x - 15.5)
+			var dy := absf(y - 16.5)
+			if dx * dy < 3.2 and dx + dy < 8.0:  # four points
+				c = Color(0.45, 0.8, 0.98)
+			elif dx * dy < 6.5 and dx + dy < 9.5:
+				c = Color(0.27, 0.32, 0.4)  # cut into the stone
+			img.set_pixel(x, y, c.lightened(rng.randf_range(0.0, 0.06)))
 
 
 ## S5-27: a chest: warm boards in a dark frame, a line where the lid closes, and a brass clasp on its front. (Its box

@@ -16,7 +16,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 32
+const FORMAT_VERSION := 33
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -220,7 +220,12 @@ static func migrate(env: Dictionary) -> Dictionary:
 		if not data.get("closed_mazes") is Array:
 			data["closed_mazes"] = []
 		data["format_version"] = 32
-	# if v < 33: ...future migration steps go here, in order...
+	if v < 33:
+		# v32 -> v33: waystones, their names and who tied a compass to them (S7-13). Older worlds have none.
+		if not data.get("waystones") is Dictionary:
+			data["waystones"] = {}
+		data["format_version"] = 33
+	# if v < 34: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 

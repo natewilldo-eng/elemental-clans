@@ -65,6 +65,7 @@
     "violet_rug":    [0.2, ""],
     "green_rug":     [0.2, ""],
     "skystone_lamp": [0.3, ""],
+    "waystone":      [1.6, "pick"],
     "sign":          [0.3, "axe"],
     "pet_bed":       [0.4, ""],
     "christmas_tree": [0.4, "axe"],

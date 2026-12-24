@@ -23,6 +23,8 @@ var sync: CompassSync
 var players: Node
 ## Optional: Callable() -> Array of Vector3: the jeeps found so far (S5-14).
 var jeeps_at: Callable
+## Optional: the waystones this player's compass is tied to (S7-13).
+var waystones: WaystoneSync
 ## Optional: Callable() -> Vector3 or null: the Christmas sleigh, once somebody has found it (S7-0).
 var sleigh_at: Callable
 ## Optional: Callable() -> Vector3 or null: where the village light this player carries is to go (S7-10).
@@ -87,7 +89,7 @@ func _process(delta: float) -> void:
 		_draw_node.queue_redraw()
 
 
-## What the bar shows from `from` facing along `forward`: [{kind: "dir" | "landmark" | "home" | "player",
+## What the bar shows from `from` facing along `forward`: [{kind: "dir" | "landmark" | "home" | "waystone" | "player",
 ## at: -1..1, text: String, color: Color, near: bool (a player's dot near the middle)}].
 func marks(from: Vector3, forward: Vector3) -> Array:
 	var out: Array = []
@@ -116,6 +118,13 @@ func marks(from: Vector3, forward: Vector3) -> Array:
 			var near := absf(at) <= NAME_NEAR
 			out.append({"kind": "landmark", "at": at, "color": Color(0.75, 0.9, 1.0), "near": near,
 				"text": Strings.t("compass.jeep_far", {"distance": roundi(Vector2(car.x - from.x, car.z - from.z).length())}) if near else Strings.t("compass.jeep")})
+	for cell: Vector3i in (waystones.mine if waystones != null else [] as Array[Vector3i]):
+		var at := CompassMath.offset_of(from, forward, Vector3(cell) + Vector3(0.5, 0.5, 0.5))
+		if at != INF:
+			var near := absf(at) <= NAME_NEAR
+			var called := waystones.title_of(cell)
+			out.append({"kind": "waystone", "at": at, "color": Color(0.68, 0.92, 1.0), "near": near,
+				"text": Strings.t("compass.waystone_far", {"name": called, "distance": roundi(Vector2(cell.x + 0.5 - from.x, cell.z + 0.5 - from.z).length())}) if near else called})
 	var sleigh: Variant = sleigh_at.call() if sleigh_at.is_valid() else null
 	if sleigh is Vector3:
 		var at := CompassMath.offset_of(from, forward, sleigh)
@@ -168,10 +177,11 @@ func _draw_bar() -> void:
 			_draw_node.draw_line(Vector2(x, TOP + HEIGHT - 7), Vector2(x, TOP + HEIGHT - 2), Color(1, 1, 1, 0.35), 1.0)
 	var all := marks(c.global_position, forward)
 	# Names nearest the middle first; a name that would overlap one already drawn is left out (its
-	# diamond still shows). Home comes before any of them.
+	# diamond still shows). Home comes before any of them, then the player's own waystones.
+	var rank := {"home": 0, "waystone": 1}
 	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		if (a.kind == "home") != (b.kind == "home"):
-			return a.kind == "home"
+		if rank.get(a.kind, 2) != rank.get(b.kind, 2):
+			return rank.get(a.kind, 2) < rank.get(b.kind, 2)
 		return absf(float(a.at)) < absf(float(b.at)))
 	var taken: Array[Rect2] = []
 	for m: Dictionary in all:
@@ -183,13 +193,16 @@ func _draw_bar() -> void:
 				var w := font.get_string_size(m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 				_draw_node.draw_string(font, Vector2(x - w * 0.5, TOP + 20), m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size,
 					Color(1, 1, 1, 0.9 * fade))
-			"landmark", "home":
+			"landmark", "home", "waystone":
 				var col: Color = m.color
 				col.a = fade
 				var pts := PackedVector2Array([Vector2(x, TOP + 3), Vector2(x + 4, TOP + 7), Vector2(x, TOP + 11), Vector2(x - 4, TOP + 7)])
 				if m.kind == "home":  # a roof on a wall
 					pts = PackedVector2Array([Vector2(x, TOP + 1), Vector2(x + 7, TOP + 7), Vector2(x + 4.5, TOP + 7), Vector2(x + 4.5, TOP + 12),
 						Vector2(x - 4.5, TOP + 12), Vector2(x - 4.5, TOP + 7), Vector2(x - 7, TOP + 7)])
+				elif m.kind == "waystone":  # a standing stone on its foot
+					pts = PackedVector2Array([Vector2(x - 2, TOP + 1), Vector2(x + 2, TOP + 1), Vector2(x + 3, TOP + 9), Vector2(x + 5, TOP + 9),
+						Vector2(x + 5, TOP + 12), Vector2(x - 5, TOP + 12), Vector2(x - 5, TOP + 9), Vector2(x - 3, TOP + 9)])
 				_draw_node.draw_colored_polygon(pts, col)
 				var w := font.get_string_size(m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 				var box := Rect2(x - w * 0.5 - 4, TOP + HEIGHT, w + 8, 14)

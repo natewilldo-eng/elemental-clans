@@ -23,7 +23,7 @@ signal tool_used(item: String)
 signal pack_used(slot: int)
 ## Emitted when the player right-clicks holding a dish (S7-5; the world asks FoodSync).
 signal food_used(slot: int, item: String)
-## S6-8: a right click on a chair or a sign.
+## S6-8: a right click on a chair, a sign, a tape player or a waystone.
 signal furniture_used(cell: Vector3i)
 ## S6-10: a right click on a present, or on a Christmas tree with something to hang on it.
 signal festive_used(cell: Vector3i)
@@ -165,7 +165,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and (holding_tool() or holding_pack() or Meals.is_food(selected_item())) \
 			and not (has_target and (_voxel_tool.get_voxel(target) in [BlockLibrary.WORKBENCH, BlockLibrary.KILN, BlockLibrary.HEARTH, BlockLibrary.BED, BlockLibrary.BED_HEAD] \
 				or BlockLibrary.is_chest(_voxel_tool.get_voxel(target)) \
-				or BlockLibrary.is_chair(_voxel_tool.get_voxel(target)) or BlockLibrary.is_sign(_voxel_tool.get_voxel(target)) or BlockLibrary.is_tape_player(_voxel_tool.get_voxel(target)) or FestiveShapes.is_present(_voxel_tool.get_voxel(target)) \
+				or BlockLibrary.is_chair(_voxel_tool.get_voxel(target)) or BlockLibrary.is_sign(_voxel_tool.get_voxel(target)) or _voxel_tool.get_voxel(target) == BlockLibrary.WAYSTONE or BlockLibrary.is_tape_player(_voxel_tool.get_voxel(target)) or FestiveShapes.is_present(_voxel_tool.get_voxel(target)) \
 				or BlockLibrary.usable(_voxel_tool.get_voxel(target)))):
 		if holding_pack():
 			pack_used.emit(selected)
@@ -193,7 +193,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				bed_used.emit(target)
 			elif BlockLibrary.is_chest(id):
 				chest_used.emit(target)
-			elif BlockLibrary.is_chair(id) or BlockLibrary.is_sign(id) or BlockLibrary.is_tape_player(id):
+			elif BlockLibrary.is_chair(id) or BlockLibrary.is_sign(id) or BlockLibrary.is_tape_player(id) or id == BlockLibrary.WAYSTONE:
 				furniture_used.emit(target)
 			elif FestiveShapes.is_present(id) or ChristmasSync.trimmed(id, selected_item()) >= 0:
 				festive_used.emit(target)

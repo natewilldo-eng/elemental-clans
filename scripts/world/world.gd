@@ -43,6 +43,7 @@ var storage: StorageSync
 var chairs: SeatSync
 var giving: GiveSync
 var signs: SignSync
+var waystones: WaystoneSync
 ## Host only: grows planted saplings into trees.
 var grower: SaplingGrower
 ## Host only: spreads grass, grows vines down and ripens berries (S5-6).
@@ -199,6 +200,12 @@ func _ready() -> void:
 	signs.player_for = edit_sync.player_for
 	signs.allow = storage.allow
 	add_child(signs)
+	waystones = WaystoneSync.new()
+	waystones.name = "WaystoneSync"  # same path on every peer: its RPCs depend on it
+	waystones.player_for = edit_sync.player_for
+	waystones.allow = storage.allow
+	waystones.id_for = MultiplayerManager.id_of
+	add_child(waystones)
 	pet_sync = PetSync.new()
 	pet_sync.name = "PetSync"
 	pet_sync.player_for = edit_sync.player_for
@@ -354,6 +361,7 @@ func _start(p_seed: int) -> void:
 	chairs.setup(building, 1 if edit_sync.is_host else 0)
 	giving.setup(building, 1 if edit_sync.is_host else 0)
 	signs.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("signs") if not save.is_empty() else null)
+	waystones.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("waystones") if not save.is_empty() else null)
 	puzzles.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("puzzles") if not save.is_empty() else null)
 	memory.setup(world_seed, building, 1 if edit_sync.is_host else 0, GameSettings.get_bool(GameSettings.SHOW_MEMORY_STONES), true)
 	if not save.is_empty():
@@ -626,6 +634,7 @@ func _start(p_seed: int) -> void:
 		saver.trails = trails.to_save
 		saver.storage = storage.to_save
 		saver.signs = signs.to_save
+		saver.waystones = waystones.to_save
 		saver.tapes = tapes.to_save
 		saver.villages = villages.to_save
 		saver.christmas = func() -> Dictionary: return christmas.to_save().merged({"sleigh": sleigh.to_save(), "lantern": lantern.to_save()})
@@ -1012,6 +1021,7 @@ func _setup_local_player() -> void:
 		var cam: Camera3D = p.get_node("Head/Camera3D")
 		compass_bar.setup(compass, players, func() -> Camera3D: return cam if is_instance_valid(cam) else null)
 		compass_bar.jeeps_at = jeeps.found_places
+		compass_bar.waystones = waystones
 		compass_bar.sleigh_at = func() -> Variant: return sleigh.pos if sleigh.here and sleigh.found else null
 		compass_bar.lantern_to = func() -> Variant: return lantern.goal if lantern.carrier != 0 and lantern.carrier == lantern.local_peer else null
 		add_child(compass_bar)
@@ -1063,9 +1073,18 @@ func _setup_local_player() -> void:
 	sign_panel.setup(signs)
 	add_child(sign_panel)
 	prompt.sign_chosen.connect(sign_panel.write_on)
+	var waystone_panel := WaystonePanel.new()
+	waystone_panel.name = "WaystonePanel"
+	waystone_panel.setup(waystones)
+	add_child(waystone_panel)
+	prompt.waystones = waystones
+	prompt.waystone_chosen.connect(waystone_panel.open_at)
+	waystones.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(WaystoneSync.ERRORS[why])))
 	interactor.furniture_used.connect(func(cell: Vector3i) -> void:
 		if BlockLibrary.is_sign(building.block_at(cell)):
 			sign_panel.write_on(cell)
+		elif building.block_at(cell) == BlockLibrary.WAYSTONE:
+			waystone_panel.open_at(cell)
 		elif BlockLibrary.is_tape_player(building.block_at(cell)):
 			tapes.request_use(cell, interactor.selected)
 		else:

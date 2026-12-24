@@ -88,7 +88,9 @@ const GATE_SWUNG := 165   # 165-172
 const HEARTH := 203
 ## S7-6: a tape player (TapeSync), its front towards whoever put it down, as CHEST.
 const TAPE_PLAYER := 204        # 204-207
-const LAST_ID := TAPE_PLAYER + 3
+## S7-13: a waystone (WaystoneSync): a standing stone to name and tie a compass to.
+const WAYSTONE := 208
+const LAST_ID := WAYSTONE
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE}
@@ -213,6 +215,7 @@ const COLORS := {
 	201: Color(0.2, 0.42, 0.78), 202: Color(0.95, 0.75, 0.27),
 	HEARTH: Color(0.52, 0.47, 0.43),
 	204: Color(0.66, 0.24, 0.22), 205: Color(0.66, 0.24, 0.22), 206: Color(0.66, 0.24, 0.22), 207: Color(0.66, 0.24, 0.22),
+	WAYSTONE: Color(0.44, 0.47, 0.52),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -512,6 +515,10 @@ static func boxes(id: int) -> Array[AABB]:
 			out.append(AABB(Vector3(0.3, 0.0, 0.3), Vector3(0.4, 0.08, 0.4)))
 			out.append(AABB(Vector3(0.45, 0.08, 0.45), Vector3(0.1, 0.5, 0.1)))
 			out.append(AABB(Vector3(0.24, 0.5625, 0.24), Vector3(0.52, 0.4375, 0.52)))
+		WAYSTONE:  # a foot, the stone, and a narrower top
+			out.append(AABB(Vector3(0.125, 0.0, 0.125), Vector3(0.75, 0.125, 0.75)))
+			out.append(AABB(Vector3(0.21875, 0.125, 0.21875), Vector3(0.5625, 0.6875, 0.5625)))
+			out.append(AABB(Vector3(0.3125, 0.8125, 0.3125), Vector3(0.375, 0.1875, 0.375)))
 		SIGN:
 			out.append(AABB(Vector3(0.4375, 0.0, 0.4375), Vector3(0.125, 0.45, 0.125)))
 			out.append(AABB(Vector3(0.45, 0.4, 0.03), Vector3(0.1, 0.56, 0.94)) if DIRS[way].x != 0 else AABB(Vector3(0.03, 0.4, 0.45), Vector3(0.94, 0.56, 0.1)))
@@ -712,7 +719,7 @@ static func shaped_model(id: int, opaque: Material, cutout: Material, glow: Mate
 		var moved := SurfaceTool.new()
 		moved.append_from(boxes_mesh(_gate_across(way), tiles_for(id)), 0, Transform3D(Basis.IDENTITY, Vector3(gate_swing_dir(way)) * 0.5))
 		m.mesh = moved.commit()
-	m.set_material_override(0, glow if id == TORCH or id == SKYSTONE_LAMP else (cutout if is_ladder(id) or is_vine(id) else opaque))
+	m.set_material_override(0, glow if id in [TORCH, SKYSTONE_LAMP, WAYSTONE] else (cutout if is_ladder(id) or is_vine(id) else opaque))
 	m.collision_aabbs = parts
 	m.culls_neighbors = false
 	if id == TORCH or is_vine(id):
@@ -1082,6 +1089,8 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.FABRIC)
 		SKYSTONE_LAMP:
 			return all.call(BlockTextures.Tile.LAMP)
+		WAYSTONE:
+			return all.call(BlockTextures.Tile.WAYSTONE)
 		SIGN, WALL_SIGN:
 			return all.call(BlockTextures.Tile.SIGN)
 		RUG_RED:

@@ -66,7 +66,8 @@ extends Node
 ## 57: three pets in a jeep (S6-27: jeep_state); eating and the hearth (S7-5: FoodSync, block 203); memory_progress says how many stones were solved (S6-29).
 ## 58: the Christmas sleigh (S7-0: SleighSync); tape players (S7-6: TapeSync, blocks 204-207).
 ## 59: terrain version 10 and the hedge mazes (S7-9: welcome says which are not there); the Lantern Walk (S7-10: LanternSync); squares have different light puzzles (S7-11).
-const PROTOCOL_VERSION := 59
+## 60: waystones (S7-13: WaystoneSync, block 208).
+const PROTOCOL_VERSION := 60
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.

@@ -157,6 +157,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/music/tapes.gd, scripts/networking/tape_sync.gd, data/tapes.json | S7-6: cassette tapes (what is on each) and tape players: the host keeps which tape is in each (saved as `tapes`), every peer plays those near it, in step |
 | scripts/networking/give_sync.gd | S6-19: R hands what you hold to the player you look at: the host moves it between the inventories |
 | scripts/networking/seat_sync.gd | S6-8: sitting on chairs: the host keeps who sits where; everyone sees it |
+| scripts/networking/waystone_sync.gd, scripts/ui/waystone_panel.gd | S7-13: waystones: the host keeps their names and which ones each player's compass is tied to (saved as `waystones`); the window to name and tie; the compass bar draws them |
 | scripts/networking/sign_sync.gd, scripts/ui/sign_panel.gd | S6-8: signs: the host keeps and checks the words (saved as `signs`); each peer draws those near; the window to write in |
 | scripts/systems/season/{christmas,festive_shapes}.gd, scripts/networking/christmas_sync.gd, scripts/ui/present_panel.gd, data/christmas.json | S6-10: the Christmas season (1 December to 5 January by the host's calendar): how its blocks look; the host putting it up and taking it down, trees, presents (saved as `christmas`), dressed villages; recipes with a `season` |
 | scripts/world/snow_cover.gd | S6-10: snow lying on what is open to the sky, in the block shader; only looks |

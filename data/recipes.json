@@ -72,6 +72,7 @@
     {"id": "violet_rug",       "category": "home", "station": "hand",      "inputs": {"tall_grass": 4, "wildflower": 1}, "outputs": {"violet_rug": 2}},
     {"id": "green_rug",        "category": "home", "station": "hand",      "inputs": {"tall_grass": 4, "leaves": 1}, "outputs": {"green_rug": 2}},
     {"id": "skystone_lamp",    "category": "home", "station": "workbench", "inputs": {"skystone": 1, "glass": 1, "stick": 1}, "outputs": {"skystone_lamp": 1}},
+    {"id": "waystone",         "category": "home", "station": "workbench", "inputs": {"stone_bricks": 3, "glass": 1}, "outputs": {"waystone": 1}},
     {"id": "sign",             "category": "home", "station": "workbench", "inputs": {"planks": 1, "stick": 1},    "outputs": {"sign": 2}},
     {"id": "pet_bed",          "category": "pets", "station": "workbench", "inputs": {"planks": 2, "tall_grass": 8}, "outputs": {"pet_bed": 1}},
     {"id": "pet_biscuit",      "category": "pets", "station": "hand",      "inputs": {"berries": 2, "tall_grass": 1}, "outputs": {"pet_biscuit": 4}},
