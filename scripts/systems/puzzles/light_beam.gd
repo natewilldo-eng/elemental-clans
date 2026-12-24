@@ -5,7 +5,10 @@ extends RefCounted
 ##   0 facing z, 1 slanted "/", 2 facing x, 3 slanted "\". Slanted, it sends light off to the side; facing the
 ##   light it sends it back; edge-on it lets it by.
 
-const MOST := 64
+## S7-11: a prism is glass that never turns: whatever comes in goes off to both its sides.
+
+## So many cells in all, whatever happens.
+const MOST := 400
 
 
 ## Which way (x or z, one block a step) light going `dir` goes on from a mirror at `step`.
@@ -20,25 +23,55 @@ static func reflect(dir: Vector3i, step: int) -> Vector3i:
 	return Vector3i(dir.z, 0, dir.x)
 
 
-## Follows the light from cell `from` going `dir`. `mirrors`: cell -> step. `blocked`: Callable(cell) -> bool, true
-## where a block stands in the way. Returns {points: Array of Vector3i (where it starts, each mirror it turns
-## at, where it ends), hit: true if it ends at `goal`}.
-static func trace(from: Vector3i, dir: Vector3i, mirrors: Dictionary, goal: Vector3i, blocked: Callable) -> Dictionary:
-	var points: Array[Vector3i] = [from]
-	var at := from
-	for i in MOST:
-		if at == goal:
-			points.append(at)
-			return {"points": points, "hit": true}
-		if blocked.call(at):
-			break
-		if mirrors.has(at):
-			var next := reflect(dir, int(mirrors[at]))
-			if next != dir:
-				points.append(at)
-			if next == -dir:
-				return {"points": points, "hit": false}  # straight back the way it came
-			dir = next
-		at += dir
-	points.append(at)
-	return {"points": points, "hit": false}
+## Follows the light from cell `from` going `dir`. `mirrors`: cell -> step; `prisms`: cells; `goals`: the stones, where
+## light ends. `blocked`: Callable(cell) -> bool, true where a block stands in the way. Returns {lines: [[cell, cell], ..]
+## (each straight stretch), lit: the goals it reaches, hit: true if those are all of them}.
+static func shine(from: Vector3i, dir: Vector3i, mirrors: Dictionary, prisms: Array, goals: Array, blocked: Callable) -> Dictionary:
+	var lines: Array = []
+	var lit: Array[Vector3i] = []
+	var todo: Array = [[from, dir]]
+	var been := {}  # [cell, way]: light that comes round again goes nowhere new
+	var left := MOST
+	while not todo.is_empty() and left > 0:
+		var one: Array = todo.pop_front()
+		var start: Vector3i = one[0]
+		var way: Vector3i = one[1]
+		var at := start
+		while left > 0:
+			left -= 1
+			if at in goals:
+				if not at in lit:
+					lit.append(at)
+				break
+			if blocked.call(at) or been.has([at, way]):
+				break
+			been[[at, way]] = true
+			if at != start or at == from:
+				if at in prisms:
+					todo.append([at, Vector3i(way.z, 0, way.x)])
+					todo.append([at, Vector3i(-way.z, 0, -way.x)])
+					break
+				if mirrors.has(at):
+					var next := reflect(way, int(mirrors[at]))
+					if next == -way:
+						break  # straight back the way it came
+					if next != way:
+						todo.append([at, next])
+						break
+			at += way
+		lines.append([start, at])
+	return {"lines": lines, "lit": lit, "hit": not goals.is_empty() and lit.size() == goals.size()}
+
+
+## How the mirrors (cells, in order) are to stand so that every goal has light: their steps, or [] if they never can.
+static func solution(from: Vector3i, dir: Vector3i, mirrors: Array, prisms: Array, goals: Array) -> Array:
+	var none := func(_c: Vector3i) -> bool: return false
+	for n in 1 << (2 * mirrors.size()):
+		var steps: Array = []
+		var now := {}
+		for i in mirrors.size():
+			steps.append((n >> (2 * i)) & 3)
+			now[mirrors[i]] = steps[i]
+		if shine(from, dir, now, prisms, goals, none).hit:
+			return steps
+	return []

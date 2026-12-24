@@ -484,7 +484,10 @@ func test_a_mended_square_opens_the_chest_and_brings_the_wardens() -> void:
 func test_the_wardens_rounds_are_clear_of_everything_in_the_square() -> void:
 	var s := StructurePlacer.structure(Ruins.HEART)
 	var t := Homecoming.template(Ruins.HEART)
-	var things: Array = s.markers.filter(func(m: Dictionary) -> bool: return m.type in ["chest", "note", "mirror", "light_stone"]).map(func(m: Dictionary) -> Vector3i: return m.pos)
+	var things: Array = s.markers.filter(func(m: Dictionary) -> bool: return m.type in ["chest", "note"]).map(func(m: Dictionary) -> Vector3i: return m.pos)
+	for plan: Dictionary in PuzzleSync.layouts("city"):
+		for c: Array in plan.mirrors + plan.prisms + plan.stones:
+			things.append(Vector3i(int(c[0]), 1, int(c[1])))
 	for m: Dictionary in s.markers:
 		if m.type in ["chest", "note"]:
 			assert_eq(s.block_at(m.pos), 0, "%s stands in the open" % m.id)

@@ -187,10 +187,10 @@ func test_every_city_heart_has_a_light_puzzle_that_can_be_solved() -> void:
 	var key := "%s/heart/light" % hearts[0].id
 	assert_true(h.puzzles.has(key) and Regions.is_place_key(key))
 	assert_false(h.light_of(key).hit)
-	assert_eq((h.puzzles[key].mirrors as Array).size(), 3)
+	assert_eq(h.puzzles[key].mirrors, g.puzzles[key].mirrors, "the same on every peer")
 	body.global_position = Vector3(500, 0, 500)
 	assert_eq(h.handle_turn(7, key, 0), "far")
-	assert_eq([h.handle_turn(7, key, 3), h.handle_turn(7, "nothing", 0), h.handle_turn(7, 5, "x")], ["unknown", "unknown", "unknown"])
+	assert_eq([h.handle_turn(7, key, 9), h.handle_turn(7, "nothing", 0), h.handle_turn(7, 5, "x")], ["unknown", "unknown", "unknown"])
 	# The sealed chest.
 	var sync := StructureSync.new()
 	sync.unlocked = h.is_solved
@@ -203,11 +203,13 @@ func test_every_city_heart_has_a_light_puzzle_that_can_be_solved() -> void:
 	assert_eq(sync.is_sealed("%s/heart/chest" % hearts[0].id), false, "the other chest is as before")
 	var won: Array = []
 	g.solved.connect(func(k: String) -> void: won.append(k))
-	for turn: Array in [[0, 1], [1, 3], [2, 3]]:  # (the guest turns them all)
-		body.global_position = Vector3(h.puzzles[key].mirrors[turn[0]])
-		for i in int(turn[1]):
+	var q: Dictionary = h.puzzles[key]
+	var want := LightBeam.solution(q.beam, q.dir, q.mirrors, q.prisms, q.stones)
+	for m in want.size():  # (the guest turns them all)
+		body.global_position = Vector3(q.mirrors[m])
+		for i in posmod(int(want[m]) - int(q.start[m]), 4):
 			assert_false(h.is_solved(key))
-			g.request_turn(key, turn[0])
+			g.request_turn(key, m)
 			assert_eq(g.state_of(key), h.state_of(key))
 	assert_true(h.is_solved(key) and g.is_solved(key))
 	assert_eq(won, [key])
@@ -226,11 +228,11 @@ func test_every_city_heart_has_a_light_puzzle_that_can_be_solved() -> void:
 func test_a_block_in_the_way_stops_the_light() -> void:
 	T.use_version(T.VERSION)
 	var clear := func(_c: Vector3i) -> bool: return false
-	var straight := LightBeam.trace(Vector3i.ZERO, Vector3i(0, 0, 1), {}, Vector3i(0, 0, 9), clear)
+	var straight := LightBeam.shine(Vector3i.ZERO, Vector3i(0, 0, 1), {}, [], [Vector3i(0, 0, 9)], clear)
 	assert_true(straight.hit)
-	assert_false(LightBeam.trace(Vector3i.ZERO, Vector3i(0, 0, 1), {}, Vector3i(0, 0, 9), func(c: Vector3i) -> bool: return c.z == 4).hit)
-	assert_true(LightBeam.trace(Vector3i.ZERO, Vector3i(0, 0, 1), {Vector3i(0, 0, 3): 2}, Vector3i(0, 0, 9), clear).hit, "edge-on it goes by")
-	assert_false(LightBeam.trace(Vector3i.ZERO, Vector3i(0, 0, 1), {Vector3i(0, 0, 3): 0}, Vector3i(0, 0, 9), clear).hit, "face-on it goes back")
+	assert_false(LightBeam.shine(Vector3i.ZERO, Vector3i(0, 0, 1), {}, [], [Vector3i(0, 0, 9)], func(c: Vector3i) -> bool: return c.z == 4).hit)
+	assert_true(LightBeam.shine(Vector3i.ZERO, Vector3i(0, 0, 1), {Vector3i(0, 0, 3): 2}, [], [Vector3i(0, 0, 9)], clear).hit, "edge-on it goes by")
+	assert_false(LightBeam.shine(Vector3i.ZERO, Vector3i(0, 0, 1), {Vector3i(0, 0, 3): 0}, [], [Vector3i(0, 0, 9)], clear).hit, "face-on it goes back")
 	# Mirrors in a ring never hold it for ever.
 	var ring := {Vector3i(0, 0, 3): 3, Vector3i(3, 0, 3): 1, Vector3i(3, 0, 0): 3, Vector3i(0, 0, 0): 1}
-	assert_false(LightBeam.trace(Vector3i(0, 0, 1), Vector3i(0, 0, 1), ring, Vector3i(9, 0, 9), clear).hit)
+	assert_false(LightBeam.shine(Vector3i(0, 0, 1), Vector3i(0, 0, 1), ring, [], [Vector3i(9, 0, 9)], clear).hit)

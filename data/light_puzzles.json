@@ -1,0 +1,11 @@
+{
+  "format_version": 1,
+  "_comment": "S7-11: the light puzzles of the old city squares (PuzzleSync, LightBeam). Which one a square has comes from its name. Cells are those of data/structures/ruinwood/heart.json, all at y 1; the beam comes in through the arch at (10, 0), going along z. mirrors: [x, z, how it stands at first (0-3)], turned by players. prisms: [x, z], glass that never turns and sends light off to both its sides. stones: [x, z]; all of them must have light at once. tests/test_light_puzzles.gd checks that each can be solved, is not solved to begin with, and that nothing of the square is in the light's way.",
+  "city": [
+    {"mirrors": [[10, 5, 2], [15, 5, 0], [15, 15, 2]], "prisms": [], "stones": [[5, 15]]},
+    {"mirrors": [[5, 5, 0], [15, 5, 2], [15, 15, 0]], "prisms": [[10, 5]], "stones": [[5, 14], [12, 15]]},
+    {"mirrors": [[10, 5, 0], [5, 5, 2], [5, 15, 3], [15, 15, 0]], "prisms": [], "stones": [[15, 8]]},
+    {"mirrors": [[10, 5, 1], [15, 5, 0], [5, 15, 2], [17, 15, 0]], "prisms": [[15, 15]], "stones": [[5, 8], [17, 12]]},
+    {"mirrors": [[5, 5, 2], [15, 5, 1], [15, 16, 0], [8, 15, 0]], "prisms": [[10, 5], [5, 15]], "stones": [[3, 15], [8, 17], [12, 16]]}
+  ]
+}

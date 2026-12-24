@@ -1,17 +1,16 @@
 class_name PuzzleSync
 extends Node3D
-## S5-11: the light puzzles in Ruinwood's old city squares. A beam of light falls through the archway; three
+## S5-11: the light puzzles in Ruinwood's old city squares. A beam of light falls through the archway;
 ## standing mirrors can be turned (E or right click) until it reaches a carved stone, which brightens and
-## unseals a chest. Anyone can turn them, everybody sees the same, and a solved one stays solved (saved).
+## unseals a chest. S7-11: the squares differ (data/light_puzzles.json), and some have prisms and several stones. Anyone can turn them, everybody sees the same, and a solved one stays solved (saved).
 ## Nothing ever depends on one.
 ##
 ##   C -> H   req_puzzles()               my world is ready
 ##   C -> H   req_turn(key, mirror)       turn that mirror one step; the host checks they stand by it
 ##   H -> C   puzzle_state(states)        {key: {steps: [..], solved}} of what changed (all of them on joining)
 ##
-## A puzzle is made from its structure's markers, so it needs no blocks of its own: "beam" (id, pos, dir), its
-## "mirror"s (puzzle, index, pos, step: how each stands at first) and "light_stone" (puzzle, pos). Its key is
-## "<place>/<beam's id>". A block put in the light's way stops it; taking that away lets it through again.
+## A puzzle needs no blocks of its own: its structure has a "beam" marker (id, pos, dir, layouts: which list of
+## data/light_puzzles.json it is from). Its key is "<place>/<beam's id>". A block put in the light's way stops it; taking that away lets it through again.
 
 ## On every peer, when a puzzle is solved while this peer is in the game.
 signal solved(key: String)
@@ -21,18 +20,21 @@ signal refused(reason: String)
 const REACH := 4.5
 const HOST_REACH_SLACK := 1.5
 const MAX_SAVED := 500
+const LAYOUTS := "res://data/light_puzzles.json"
 
 var is_host := true
 var building: BuildingController
 var player_for: Callable
 ## Optional (tests), as in the other syncs.
 var transport: Callable
-## key -> {beam: cell, dir, mirrors: Array[Vector3i], stone: cell} of the puzzles near someone.
+## key -> {beam: cell, dir, mirrors: Array[Vector3i], prisms, stones: the same, start: their steps} of the puzzles near someone.
 var puzzles: Dictionary = {}
 ## key -> {steps: Array, solved: bool}, of every puzzle anyone has touched.
 var states: Dictionary = {}
 
-var _views: Dictionary = {}  # key -> {root, mirrors: Array[Node3D], beam: Node3D, stone: StandardMaterial3D, glow: OmniLight3D}
+static var _layouts: Dictionary = {}
+
+var _views: Dictionary = {}  # key -> {root, mirrors: Array[Node3D], beam: Node3D, marks: Array[StandardMaterial3D], glows: Array[OmniLight3D]}
 var _cells: Dictionary = {}  # cells a beam may cross -> key
 
 
@@ -62,18 +64,19 @@ func steps_for(p: StructurePlacer.Placement) -> Array[Callable]:
 		var key := "%s/%s" % [p.id, b.id]
 		if puzzles.has(key):
 			continue
-		var mirrors: Array[Vector3i] = []
-		var steps: Array = []
-		for m in p.structure.markers_of("mirror"):
-			if m.get("puzzle") == b.id:
-				mirrors.append(p.to_world(m.pos))
-				steps.append(JsonUtil.int_or(m.get("step"), 0))
-		var stone := Vector3i.ZERO
-		for m in p.structure.markers_of("light_stone"):
-			if m.get("puzzle") == b.id:
-				stone = p.to_world(m.pos)
+		var plan := layout_for(key, str(b.get("layouts", "")))
+		if plan.is_empty():
+			continue
+		var y: int = b.pos.y
+		var cells := func(list: Array) -> Array[Vector3i]:
+			var found: Array[Vector3i] = []
+			for c: Array in list:
+				found.append(p.to_world(Vector3i(int(c[0]), y, int(c[1]))))
+			return found
+		var steps: Array = (plan.mirrors as Array).map(func(m: Array) -> int: return int(m[2]))
 		var d: Array = b.get("dir", [0, 0, 1])
-		puzzles[key] = {"beam": p.to_world(b.pos), "dir": Vector3i(int(d[0]), 0, int(d[2])), "mirrors": mirrors, "stone": stone, "start": steps}
+		puzzles[key] = {"beam": p.to_world(b.pos), "dir": Vector3i(int(d[0]), 0, int(d[2])), "mirrors": cells.call(plan.mirrors),
+			"prisms": cells.call(plan.prisms), "stones": cells.call(plan.stones), "start": steps}
 		for x in range(p.origin.x, p.origin.x + p.structure.size.x):
 			for z in range(p.origin.z, p.origin.z + p.structure.size.z):
 				_cells[Vector3i(x, p.to_world(b.pos).y, z)] = key
@@ -82,10 +85,29 @@ func steps_for(p: StructurePlacer.Placement) -> Array[Callable]:
 	return out
 
 
+## The puzzles of data/light_puzzles.json called `list`.
+static func layouts(list: String) -> Array:
+	if _layouts.is_empty():
+		_layouts = JsonUtil.read_file(LAYOUTS)
+	return _layouts.get(list, [])
+
+
+## The one that `key` has: always the same, on every peer.
+static func layout_for(key: String, list: String) -> Dictionary:
+	var all := layouts(list)
+	return all[posmod(key.hash(), all.size())] if not all.is_empty() else {}
+
+
 ## How the mirrors of `key` stand now, and whether it is solved.
 func state_of(key: String) -> Dictionary:
 	var s: Variant = states.get(key)
-	if s is Dictionary and (s.steps as Array).size() == (puzzles[key].mirrors as Array).size():
+	var p: Dictionary = puzzles[key]
+	if s is Dictionary and s.solved:
+		# (Solved before S7-11, when every square had the same puzzle: it stays solved, whatever stands there now.)
+		if (s.steps as Array).size() != (p.mirrors as Array).size() or not _shine(p, s.steps, func(_c: Vector3i) -> bool: return false).hit:
+			s.steps = LightBeam.solution(p.beam, p.dir, p.mirrors, p.prisms, p.stones)
+		return s
+	if s is Dictionary and (s.steps as Array).size() == (p.mirrors as Array).size():
 		return s
 	return {"steps": (puzzles[key].start as Array).duplicate(), "solved": false}
 
@@ -94,14 +116,16 @@ func is_solved(key: String) -> bool:
 	return states.has(key) and states[key].solved == true
 
 
-## The way the light of `key` goes now (LightBeam.trace).
-func light_of(key: String) -> Dictionary:
-	var p: Dictionary = puzzles[key]
-	var now := state_of(key)
+static func _shine(p: Dictionary, steps: Array, blocked: Callable) -> Dictionary:
 	var mirrors := {}
 	for i in (p.mirrors as Array).size():
-		mirrors[p.mirrors[i]] = now.steps[i]
-	return LightBeam.trace(p.beam, p.dir, mirrors, p.stone, func(c: Vector3i) -> bool:
+		mirrors[p.mirrors[i]] = steps[i]
+	return LightBeam.shine(p.beam, p.dir, mirrors, p.prisms, p.stones, blocked)
+
+
+## The way the light of `key` goes now (LightBeam.shine).
+func light_of(key: String) -> Dictionary:
+	return _shine(puzzles[key], state_of(key).steps, func(c: Vector3i) -> bool:
 		return building != null and building.block_at(c) != TerrainGenerator.AIR)
 
 
@@ -268,11 +292,57 @@ func _make_view(key: String) -> void:
 		turn.add_child(StructureSync._box(Vector3(0.86, 0.98, 0.06), bronze))
 		turn.add_child(StructureSync._box(Vector3(0.74, 0.86, 0.08), glass))
 		stands.append(turn)
+	for c: Vector3i in p.prisms:
+		root.add_child(_make_prism(c, bronze))
 	var rock := StandardMaterial3D.new()
 	rock.albedo_color = Color(0.6, 0.57, 0.5)
 	rock.roughness = 0.9
+	var marks: Array[StandardMaterial3D] = []
+	var glows: Array[OmniLight3D] = []
+	for c: Vector3i in p.stones:
+		_make_stone(c, rock, root, marks, glows)
+	var beam := Node3D.new()
+	root.add_child(beam)
+	_views[key] = {"root": root, "mirrors": stands, "beam": beam, "marks": marks, "glows": glows}
+
+
+## S7-11: a wedge of clear glass on a foot: one edge towards each side, a little rainbow in it.
+static func _make_prism(c: Vector3i, bronze: Material) -> Node3D:
+	var out := Node3D.new()
+	out.position = Vector3(c) + Vector3(0.5, 0, 0.5)
+	var foot := StructureSync._box(Vector3(0.6, 0.3, 0.6), bronze)
+	foot.position.y = 0.15
+	out.add_child(foot)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.85, 0.95, 1.0, 0.45)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.roughness = 0.05
+	glass.emission_enabled = true
+	glass.emission = Color(0.7, 0.85, 1.0)
+	glass.emission_energy_multiplier = 0.35
+	var block := StructureSync._box(Vector3(0.5, 1.05, 0.5), glass)
+	block.position.y = 0.83
+	block.rotation.y = PI / 4.0
+	out.add_child(block)
+	var hues: Array[Color] = [Color(0.95, 0.4, 0.4), Color(0.98, 0.85, 0.4), Color(0.45, 0.85, 0.5), Color(0.45, 0.6, 0.98)]
+	for i in hues.size():
+		var tint := StandardMaterial3D.new()
+		tint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		tint.albedo_color = hues[i]
+		var band := StructureSync._box(Vector3(0.24, 0.05, 0.24), tint)
+		band.position.y = 0.55 + i * 0.05
+		band.rotation.y = PI / 4.0
+		out.add_child(band)
+	var cap := StructureSync._box(Vector3(0.42, 0.06, 0.42), bronze)
+	cap.position.y = 1.38
+	cap.rotation.y = PI / 4.0
+	out.add_child(cap)
+	return out
+
+
+static func _make_stone(c: Vector3i, rock: Material, root: Node3D, marks: Array[StandardMaterial3D], glows: Array[OmniLight3D]) -> void:
 	var stone := StructureSync._box(Vector3(0.7, 1.5, 0.7), rock)
-	stone.position = Vector3(p.stone) + Vector3(0.5, 0.75, 0.5)
+	stone.position = Vector3(c) + Vector3(0.5, 0.75, 0.5)
 	root.add_child(stone)
 	var mark := StandardMaterial3D.new()  # a carved sun on each face
 	mark.albedo_color = Color(0.5, 0.47, 0.4)
@@ -295,9 +365,8 @@ func _make_view(key: String) -> void:
 	glow.omni_range = 7.0
 	glow.light_energy = 0.0
 	root.add_child(glow)
-	var beam := Node3D.new()
-	root.add_child(beam)
-	_views[key] = {"root": root, "mirrors": stands, "beam": beam, "mark": mark, "glow": glow}
+	marks.append(mark)
+	glows.append(glow)
 
 
 ## The yaw a mirror at `step` stands at: its glass faces z at 0, then a quarter of a half turn a step.
@@ -311,14 +380,15 @@ func _show(key: String, light: Dictionary) -> void:
 	for i in (v.mirrors as Array).size():
 		(v.mirrors[i] as Node3D).rotation.y = yaw_of(int(now.steps[i]))
 	var done: bool = now.solved
-	(v.mark as StandardMaterial3D).emission_energy_multiplier = 2.2 if done else 0.0
-	(v.glow as OmniLight3D).light_energy = 1.4 if done else 0.0
+	for i in (v.marks as Array).size():  # (one that has light while others wait shines a little)
+		var has_light: bool = puzzles[key].stones[i] in light.lit
+		(v.marks[i] as StandardMaterial3D).emission_energy_multiplier = 2.2 if done else 1.0 if has_light else 0.0
+		(v.glows[i] as OmniLight3D).light_energy = 1.4 if done else 0.5 if has_light else 0.0
 	for c in (v.beam as Node3D).get_children():
 		c.queue_free()
-	var points: Array = light.points
-	for i in points.size() - 1:
-		var a := Vector3(points[i]) + Vector3(0.5, 0.95, 0.5)
-		var b := Vector3(points[i + 1]) + Vector3(0.5, 0.95, 0.5)
+	for line: Array in light.lines:
+		var a := Vector3(line[0]) + Vector3(0.5, 0.95, 0.5)
+		var b := Vector3(line[1]) + Vector3(0.5, 0.95, 0.5)
 		if a.distance_to(b) < 0.1:
 			continue
 		for wide: float in [0.07, 0.22]:
@@ -335,4 +405,5 @@ func _show(key: String, light: Dictionary) -> void:
 
 
 func _celebrate(key: String) -> void:
-	StructureSync.celebrate(self, Vector3(puzzles[key].stone) + Vector3(0.5, 1.2, 0.5))
+	for c: Vector3i in puzzles[key].stones:
+		StructureSync.celebrate(self, Vector3(c) + Vector3(0.5, 1.2, 0.5))
