@@ -539,9 +539,9 @@ func _start(p_seed: int) -> void:
 			return 0.0
 		var hp := local_player.global_position
 		return TerrainGenerator.highland_weight(world_seed, floori(hp.x), floori(hp.z))
-	day_night.in_halls = func() -> bool:  # S5-36: the catacombs are dark at every hour
+	day_night.in_halls = func() -> bool:  # S5-36, S8-2: the catacombs and the caves are dark at every hour
 		var cam := get_viewport().get_camera_3d()
-		return cam != null and not Catacombs.at(world_seed, cam.global_position).is_empty()
+		return cam != null and not (Catacombs.at(world_seed, cam.global_position).is_empty() and Caves.at(world_seed, cam.global_position).is_empty())
 	day_night.grove_weight = func() -> float:
 		if local_player == null:
 			return 0.0

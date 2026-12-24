@@ -117,7 +117,7 @@ func test_an_older_world_is_given_them_except_where_someone_built() -> void:
 		var save := {"envelope": WorldSave.migrate(env).envelope, "log": log}
 		assert_eq([save.envelope.format_version, save.envelope.closed_mazes], [WorldSave.FORMAT_VERSION, []])
 		assert_true(WorldSave.use_terrain_of(save))
-		assert_eq([T.version, int(save.envelope.terrain_version)], [10, 10])
+		assert_eq([T.version, int(save.envelope.terrain_version)], [T.VERSION, T.VERSION])
 		assert_eq(Mazes.closed.keys(), [mine.id])
 		assert_eq(Mazes.by_id(SEED, mine.id), {})
 		assert_false(Mazes.occupied(SEED, mine.center.x, mine.center.y))

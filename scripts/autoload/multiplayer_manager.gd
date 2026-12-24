@@ -71,12 +71,12 @@ extends Node
 ## 62: trees tip over and their logs lie on the ground (S7-19: TreeFaller.tree_falls, blocks 209 to 216).
 ## 63: hunger (S7-20: HungerSync).
 ## 64: others see a player eating (S7-22: PlayerController.eating).
-## 65: swapping with village people (S8-1: TradeSync).
+## 65: swapping with village people (S8-1: TradeSync), and terrain version 11 (S8-2: caves).
 const PROTOCOL_VERSION := 65
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.
-const TERRAIN_VERSION := 10
+const TERRAIN_VERSION := 11
 const DEFAULT_PORT := 7777
 const DEFAULT_WORLD_SEED := 12345
 const MAX_CLIENTS := 8
@@ -197,6 +197,7 @@ func host(port: int = DEFAULT_PORT, p_name: String = "", p_seed: int = DEFAULT_W
 	if save.is_empty():
 		Catacombs.close([])
 		Mazes.close([])
+		Caves.close([])
 		TerrainGenerator.use_version(TerrainGenerator.VERSION)
 	elif not WorldSave.use_terrain_of(save):
 		return ERR_INVALID_DATA  # WorldSave.load() already refuses such saves
@@ -339,7 +340,7 @@ func hello(protocol_version: Variant, who: Variant) -> void:
 		return
 	var n := clean_name(str(info.get("name")) if info.get("name") is String else "")
 	players[id] = {"name": n, "id": p_id, "look": PlayerLook.clean(info.get("look"), p_id)}
-	welcome.rpc_id(id, PROTOCOL_VERSION, world_seed, terrain_version, Catacombs.closed.keys() + Mazes.closed.keys())
+	welcome.rpc_id(id, PROTOCOL_VERSION, world_seed, terrain_version, Catacombs.closed.keys() + Mazes.closed.keys() + Caves.closed.keys())
 	print("MultiplayerManager: %s joined as peer %d" % [n, id])
 	peer_joined.emit(id, n)
 	tell_people()
@@ -411,6 +412,7 @@ func welcome(host_protocol: int, p_seed: int, p_terrain: int, p_closed: Array = 
 	terrain_version = p_terrain
 	Catacombs.close(p_closed)
 	Mazes.close(p_closed)
+	Caves.close(p_closed)
 	TerrainGenerator.use_version(p_terrain)
 	world_seed = p_seed
 	welcomed = true

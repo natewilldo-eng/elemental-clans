@@ -214,6 +214,8 @@ func tick(delta: float) -> void:
 	for peer: int in all:
 		var body: Node3D = all[peer]
 		under[peer] = Catacombs.at(world_seed, body.global_position) if body != null and is_instance_valid(body) else {}
+		if (under[peer] as Dictionary).is_empty() and body != null and is_instance_valid(body):
+			under[peer] = Caves.at(world_seed, body.global_position)  # S8-2
 	# Fading, and reasons to fade.
 	for w: Wisp in wisps.values():
 		w.age += delta

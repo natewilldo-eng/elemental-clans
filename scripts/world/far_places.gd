@@ -88,6 +88,7 @@ static func _look_ahead(p_seed: int, at: Array[Vector3]) -> void:
 		for g: Dictionary in Grottoes.near(p_seed, c, REACH + AHEAD):
 			Grottoes.things_of(g)
 		Mazes.near(p_seed, c, REACH + AHEAD)
+		Caves.near(p_seed, c, REACH + AHEAD)
 		for u: Dictionary in Catacombs.near(p_seed, c, REACH + AHEAD):  # (the land round its lamps: _check_lamp asks for it)
 			for m: Dictionary in u.markers:
 				if m.type == "lamp":
@@ -155,6 +156,13 @@ func wake_near(pos: Vector3, most: int = 0) -> int:
 		if not awake.has(m.id):
 			awake[m.id] = true
 			_do(structures.steps_for(Mazes.things_of(m)))
+			if enough.call():
+				return awake.size() - before
+	for c: Dictionary in Caves.near(world_seed, Vector2(pos.x, pos.z), REACH):
+		if not awake.has(c.id):
+			awake[c.id] = true
+			_do(structures.steps_for(Caves.things_of(c)))
+			_do([func() -> void: add_child(GrottoEffects.for_cave(world_seed, c))])
 			if enough.call():
 				return awake.size() - before
 	for g: Dictionary in Grottoes.near(world_seed, Vector2(pos.x, pos.z), REACH):

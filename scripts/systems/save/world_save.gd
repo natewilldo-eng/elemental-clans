@@ -35,6 +35,7 @@ static func build_envelope(log: WorldEditLog, pets: Array = [], treasure: Dictio
 		"structures": {"treasure": treasure.duplicate(true)},
 		"closed_catacombs": Catacombs.closed.keys(),  # city squares with no halls under them in this world (S5-36)
 		"closed_mazes": Mazes.closed.keys(),  # hedge mazes that are not there (S7-9)
+		"closed_caves": Caves.closed.keys(),  # nor these caves (S8-2)
 	}
 
 
@@ -239,6 +240,9 @@ static func migrate(env: Dictionary) -> Dictionary:
 		# v35 -> v36: what village people have swapped today (S8-1). Older worlds: nothing yet.
 		if not data.get("trades") is Dictionary:
 			data["trades"] = {}
+		# And caves that are not in this world (S8-2): use_terrain_of() works it out for older ground.
+		if not data.get("closed_caves") is Array:
+			data["closed_caves"] = []
 		data["format_version"] = 36
 	# if v < 37: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
@@ -312,24 +316,27 @@ static func terrain_version_of(envelope: Dictionary) -> int:
 	return WorldEditLog.int_or(envelope.get("terrain_version"), TerrainGenerator.VERSION)
 
 
-## Gives the world in `save` (a successful load()) the catacombs if its terrain is version 8 (S5-36), and the hedge mazes
-## if it is 9 (S7-9): those versions only add to the one before. Where someone has built or dug in the way, the land stays
-## as it is. Sets TerrainGenerator.version, Catacombs.closed and Mazes.closed for the world. Returns false if its terrain cannot be built.
+## Gives the world in `save` (a successful load()) the catacombs if its terrain is version 8 (S5-36), the hedge mazes
+## if it is 9 (S7-9), and the caves if it is 10 (S8-2): those versions only add to the one before. Where someone has built or dug in the way, the land stays
+## as it is. Sets TerrainGenerator.version, Catacombs.closed, Mazes.closed and Caves.closed for the world. Returns false if its terrain cannot be built.
 static func use_terrain_of(save: Dictionary) -> bool:
 	var env: Dictionary = save.envelope
 	var made_with := terrain_version_of(env)
-	if made_with in [8, 9]:
+	if made_with in [8, 9, 10]:
 		var log: WorldEditLog = save.log
 		var changed: Array = []
 		for key: Variant in log.chunk_keys():
 			changed.append_array(log.chunk_edits(key).keys())
 		if made_with == 8 and TerrainGenerator.use_version(9):
 			env["closed_catacombs"] = Catacombs.closed_by(log.world_seed, changed)
-		if TerrainGenerator.use_version(10):
+		if made_with <= 9 and TerrainGenerator.use_version(10):
 			env["closed_mazes"] = Mazes.closed_by(log.world_seed, changed)
-			env["terrain_version"] = 10
+		if TerrainGenerator.use_version(11):
+			env["closed_caves"] = Caves.closed_by(log.world_seed, changed)
+			env["terrain_version"] = 11
 	Catacombs.close(env.get("closed_catacombs"))
 	Mazes.close(env.get("closed_mazes"))
+	Caves.close(env.get("closed_caves"))
 	return TerrainGenerator.use_version(terrain_version_of(env))
 
 

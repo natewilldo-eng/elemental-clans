@@ -11,7 +11,7 @@
   "aliases": {"bridge_ruin_long": "bridge_ruin"},
   "pages": {
     "kinds": ["structure.watchtower", "structure.library", "structure.bridge_ruin", "structure.shrine", "landmark.grove", "landmark.falls",
-      "landmark.glade", "landmark.village", "structure.lighthouse", "structure.sea_cave", "landmark.grotto", "landmark.city_heart", "landmark.catacombs", "landmark.maze"],
+      "landmark.glade", "landmark.village", "structure.lighthouse", "structure.sea_cave", "landmark.grotto", "landmark.city_heart", "landmark.catacombs", "landmark.maze", "landmark.cave"],
     "friends": ["cat", "wild_dog", "hopper", "mosspuff", "skerrel", "duskwing", "vinetail", "tidewhisk", "cragling"],
     "mends": ["bridge_ruin", "library", "watchtower", "lighthouse", "ruinwood/heart", "jeep"]
   },
@@ -19,7 +19,7 @@
     {"id": "first_steps", "fact": "places", "at": 3},
     {"id": "wayfarer", "fact": "places", "at": 12},
     {"id": "far_walker", "fact": "places", "at": 30},
-    {"id": "seen_it_all", "fact": "kinds", "at": 14},
+    {"id": "seen_it_all", "fact": "kinds", "at": 15},
     {"id": "good_company", "fact": "friends", "at": 1},
     {"id": "friend_of_the_wild", "fact": "friends", "at": 4},
     {"id": "every_kind", "fact": "friends", "at": 9},

@@ -30,6 +30,41 @@ static func make(world_seed: int, g: Dictionary) -> GrottoEffects:
 	return e
 
 
+## S8-2: the same over the pool in the great hall of cave `c` (Caves).
+static func for_cave(world_seed: int, c: Dictionary) -> GrottoEffects:
+	var e := GrottoEffects.new()
+	e.name = "Cave_" + str(c.id)
+	e.position = c.hall.at
+	var glow := OmniLight3D.new()
+	glow.position = Vector3(0, float(c.hall.height) * 0.6, 0)
+	glow.light_color = Color(0.4, 0.8, 0.85)
+	glow.omni_range = 15.0
+	glow.light_energy = 0.9
+	glow.shadow_enabled = false
+	glow.distance_fade_enabled = true
+	glow.distance_fade_begin = DRAW_DISTANCE - 15.0
+	glow.distance_fade_length = 15.0
+	e.add_child(glow)
+	var spots: Array[Vector3] = []
+	for i in WORMS * 2:
+		if spots.size() >= WORMS:
+			break
+		var r := sqrt(TerrainGenerator.roll(world_seed ^ 0xca7e5, i, 2)) * float(c.hall.radius)
+		var p := Vector2.from_angle(TerrainGenerator.roll(world_seed ^ 0xca7e5, i, 1) * TAU) * r + Vector2(c.hall.at.x, c.hall.at.z)
+		var column: Dictionary = (c.columns as Dictionary).get(Vector2i(p.floor()), {})
+		var y := int(c.hall.at.y) + 2
+		if column.get(y) != TerrainGenerator.AIR or sin(p.x * 0.9) + cos(p.y * 1.1) < -0.9:
+			continue
+		while column.get(y + 1) == TerrainGenerator.AIR:
+			y += 1
+		spots.append(Vector3(p.x, y + 0.94 - TerrainGenerator.roll(world_seed ^ 0xca7e5, i, 3) * 0.3, p.y) - e.position)
+	e.add_child(_lights_at(world_seed, spots))
+	var drops := _drops()
+	drops.position.y = float(c.hall.height) - 1.0
+	e.add_child(drops)
+	return e
+
+
 ## Points of light under the ceiling, thicker in some places than others.
 static func _worms(world_seed: int, g: Dictionary) -> MultiMeshInstance3D:
 	var hall: Vector2 = g.hall
@@ -45,6 +80,10 @@ static func _worms(world_seed: int, g: Dictionary) -> MultiMeshInstance3D:
 			continue
 		var drop := 0.06 + TerrainGenerator.roll(world_seed ^ 0x61077, i, 3) * 0.3
 		spots.append(Vector3(p.x - hall.x - 0.5, c.y + 1.0 - drop - (TerrainGenerator.SEA_LEVEL + 1.0), p.y - hall.y - 0.5))
+	return _lights_at(world_seed, spots)
+
+
+static func _lights_at(world_seed: int, spots: Array[Vector3]) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	var quad := QuadMesh.new()

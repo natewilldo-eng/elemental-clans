@@ -116,7 +116,7 @@ func density(pos: Vector3, hour: float, lights: LightChooser = null, ranges: Dic
 	if n <= 0.0:
 		return 0.0
 	var b := bank_at(pos.x, pos.z) * n
-	if b <= 0.0 or not Catacombs.at(_seed, pos).is_empty():  # (it lies on the land, not in the halls under it)
+	if b <= 0.0 or not Catacombs.at(_seed, pos).is_empty() or not Caves.at(_seed, pos).is_empty():  # (it lies on the land, not in the halls under it)
 		return 0.0
 	for l in lamps:
 		b *= clampf((l.distance_to(pos) - LAMP_RANGE) / CLEAR_EDGE, 0.0, 1.0)

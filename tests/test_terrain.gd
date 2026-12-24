@@ -93,6 +93,20 @@ const GOLDEN := {
 			"grotto": "4ac3aa841de20e4ac8a792a681307be002ef1e63ff556d5e0087aa7675af21b8", "village": "ae56dd41aced49d055e3fe2fb2d43df8c336cf25fc26902beb167ff9977c7597",
 			"maze": "93eb2142508f39987013fecd38052bb20ba1385af630e9263ed66c45f5f087bb"},
 	},
+	11: {  # (version 10 with the caves: only they differ)
+		"heights": {12345: [28, 24, 17, 31, 28], 777: [28, 26, 10, 27, 16]},
+		"blocks": {12345: "2b86223f885c224c4b204b047ae8a7b6506cea504bbb296cd9e5b355ec4b4018",
+			777: "6bbcd0f84e5df3254a18b5a76999622ed454980594d68097f0dd4ef01c0e14b1"},
+		"grove_blocks": {12345: "a68da226ae258404544946da46338ba5f41ab05468efd56d20b85fee7140d610",
+			777: "4494330432ce5f054a01f8445063701b34fe7cfe97cb3a5a6b647240b40b41e8"},
+		"places": {"ruinwood": "d392dfd388c5b295c5c9970e1a0697dc5cc03c4a209f37098398aa67f69b74fb",
+			"highlands": "9662c487d4ad8d0b85b062ff44f8163d4a03118e3bdfd4105407a34fff2ea0e9",
+			"shore": "ae85d186c9f69284d173aaebdfb28cacd68af1bf841f6a83622dc2a12597e50f",
+			"island": "860cbd000a66f71d3c6cece7ab4cb7352811827615c1957a7d3355125478b66c",
+			"lighthouse": "e1b9708bf0534444f7b14234058f05a0332f0954314d245d1e8d43f66ca4f09b",
+			"grotto": "4ac3aa841de20e4ac8a792a681307be002ef1e63ff556d5e0087aa7675af21b8", "village": "ae56dd41aced49d055e3fe2fb2d43df8c336cf25fc26902beb167ff9977c7597",
+			"maze": "93eb2142508f39987013fecd38052bb20ba1385af630e9263ed66c45f5f087bb", "cave": "d498209549ca93844718ebab0cf3f940a99ca03e96764bd83ba258b0a9ee84b4"},
+	},
 }
 
 
@@ -135,6 +149,10 @@ func _place(id: String) -> Vector2i:
 		"maze":
 			TerrainGenerator.use_version(10)
 			return Mazes.near(12345, Vector2.ZERO, 1500.0)[0].center
+		"cave":
+			TerrainGenerator.use_version(11)
+			var c: Vector3i = Caves.near(12345, Vector2.ZERO, 1500.0)[0].mouth
+			return Vector2i(c.x, c.z)
 		"village":
 			return Villages.near(12345, Vector2.ZERO, 900.0)[0].center
 	var island := SkyIslands.first(12345)
