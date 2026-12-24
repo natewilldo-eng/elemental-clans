@@ -129,7 +129,7 @@ static func _car(rules: JeepRules, parts: Dictionary, done: bool, color: Color) 
 		PetShape.box(Vector3(0.5, 0.16, 0.5), Vector3(0.4, 0.7, 0.26), WOOD),
 		PetShape.box(Vector3(0.5, 0.5, 0.12), Vector3(-0.4, 0.98, 0.54), WOOD, Vector3(0.12, 0, 0)),
 		PetShape.box(Vector3(0.5, 0.5, 0.12), Vector3(0.4, 0.98, 0.54), WOOD, Vector3(0.12, 0, 0)),
-		PetShape.box(Vector3(1.5, 0.12, 0.84), Vector3(0, 0.76, 1.04), WOOD.darkened(0.1)),   # the bed, where the pet rides
+		PetShape.box(Vector3(1.5, 0.12, 0.84), Vector3(0, 0.76, 1.04), WOOD.darkened(0.1)),   # the bed, where pets ride
 		PetShape.box(Vector3(1.5, 0.24, 0.08), Vector3(0, 0.92, 1.45), paint),
 		PetShape.box(Vector3(0.06, 0.56, 0.06), Vector3(-0.7, 1.28, -0.52), DARK, Vector3(-0.18, 0, 0)),  # windscreen posts
 		PetShape.box(Vector3(0.06, 0.56, 0.06), Vector3(0.7, 1.28, -0.52), DARK, Vector3(-0.18, 0, 0)),

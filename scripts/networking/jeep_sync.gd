@@ -1,13 +1,13 @@
 class_name JeepSync
 extends Node
 ## S5-14: one jeep (S5-24: a world has several, kept by JeepFleet). The HOST owns it: where it is, what has been put into mending it, who sits
-## in it and which pet rides along. The driver's peer only sends what they press. Every peer draws it
+## in it and which pets ride along. The driver's peer only sends what they press. Every peer draws it
 ## (JeepBody) from what the host sends, and sits the riders in it.
 ##
 ##   C -> H   req_jeep()                    my world is ready: tell me about it
 ##   C -> H   req_jeep_use()                E: put parts in, get in, or get out
 ##   C -> H   req_jeep_drive(throttle, steer, brake)  the driver's keys, DRIVE_HZ times a second (unreliable)
-##   H -> C   jeep_state(parts, found, driver, passenger, pet)  when any of it changes
+##   H -> C   jeep_state(parts, found, driver, passenger, pets, paint)  when any of it changes
 ##   H -> C   jeep_pose(pos, yaw, pitch, roll, speed)  POSE_HZ times a second while it moves
 ##   H -> C   jeep_stands(...)              the same, but sure to arrive: once it has stopped, and on joining
 ##   H -> C   jeep_out(at)                  you are out of it, standing at `at`
@@ -33,9 +33,13 @@ const RESCUE_SECONDS := 3.0
 const REST_CHECK := 0.5
 ## How often creatures in its way are nudged aside.
 const ASIDE_SECONDS := 0.6
-## Where riders sit (their feet) and the pet, from the middle of its underside: right, up, back.
+## Where riders sit (their feet), from the middle of its underside: right, up, back.
 const SEATS := [Vector3(-0.4, 0.42, 0.2), Vector3(0.4, 0.42, 0.2)]
-const PET_SEAT := Vector3(0.0, 0.86, 1.02)
+## Where pets sit (S6-27): two in the back, and one in the passenger's seat while no player has it. One alone in the back
+## has the middle.
+const PET_SEATS := [Vector3(-0.36, 0.86, 1.02), Vector3(0.36, 0.86, 1.02), Vector3(0.4, 0.78, 0.14)]
+const PET_ALONE := Vector3(0.0, 0.86, 1.02)
+const FRONT := 2
 const USES_PER_SECOND := 4.0
 const EVENTS := {"found": "jeep.found", "parts": "jeep.parts", "nothing": "jeep.nothing", "mended": "jeep.mended",
 	"full": "jeep.full", "drive": "jeep.drive", "ride": "jeep.ride", "rescued": "jeep.rescued", "water": "jeep.water",
@@ -58,8 +62,8 @@ var found := false
 var paint := ""
 ## Peer ids: [driver, passenger], 0 for nobody.
 var seats: Array[int] = [0, 0]
-## The id of the pet riding along, or "".
-var pet_id := ""
+## The ids of the pets riding along, as PET_SEATS; "" for an empty place.
+var pet_ids: Array[String] = ["", "", ""]
 ## True once this peer knows where it is.
 var known := false
 ## Where it is drawn (smoothed towards what the host says).
@@ -212,7 +216,7 @@ func _others() -> Array:
 			out.append((all[peer] as Node3D).global_position)
 	if pets != null:
 		for p: PetSync.Pet in pets.pets.values():
-			if p.id != pet_id and p.body != null and p.body.visible and p.body.global_position.distance_to(motion.pos) < 24.0:
+			if not p.id in pet_ids and p.body != null and p.body.visible and p.body.global_position.distance_to(motion.pos) < 24.0:
 				out.append(p.body.global_position)
 	if bystanders.is_valid():
 		out.append_array(bystanders.call())
@@ -237,7 +241,7 @@ func _ask_aside() -> void:
 
 ## True if pet `id` sits in this one or another.
 func _rides(id: String) -> bool:
-	return id == pet_id or (fleet != null and fleet.pet_seat(id) != null)
+	return id in pet_ids or (fleet != null and fleet.pet_seat(id) != null)
 
 
 func _look_for_finders() -> void:
@@ -329,8 +333,9 @@ func handle_use(peer: int, now_msec: int = -1) -> String:
 	if seat == 0:
 		_keys = [0.0, 0.0, false]
 		_keys_age = 0.0
-	if pet_id == "":
-		pet_id = _pet_for(peer)
+	else:
+		_clear_front()
+	_let_pets_in(peer)
 	_state_changed()
 	_tell(peer, "drive" if seat == 0 else "ride")
 	return "drive" if seat == 0 else "ride"
@@ -379,7 +384,29 @@ func _mend(peer: int) -> String:
 	return "parts"
 
 
-## HOST. The pet that hops in with `peer`: the nearest that is following them and is well, or "".
+## HOST. The pets of `peer` that are near hop in, as far as there is room.
+func _let_pets_in(peer: int) -> void:
+	for i in PET_SEATS.size():
+		if pet_ids[i] == "" and (i != FRONT or seats[1] == 0):
+			pet_ids[i] = _pet_for(peer)
+
+
+## HOST. A player takes the passenger's seat: a pet there moves to the back, or if that is full hops down beside it and waits.
+func _clear_front() -> void:
+	var id := pet_ids[FRONT]
+	pet_ids[FRONT] = ""
+	if id == "":
+		return
+	var back := pet_ids.find("")
+	if back < FRONT:
+		pet_ids[back] = id
+		return
+	var p: PetSync.Pet = pets.pet(id) if pets != null else null
+	if p != null and p.body != null:
+		p.body.global_position = motion.way_out(1.0)  # (not under it: it would never drive off)
+
+
+## HOST. The next pet that hops in with `peer`: the nearest that is following them and is well, or "".
 func _pet_for(peer: int) -> String:
 	if pets == null:
 		return ""
@@ -417,13 +444,17 @@ func leave(peer: int) -> void:
 	seats[seat] = 0
 	if seat == 0:
 		_keys = [0.0, 0.0, true]
-	if pet_id != "" and (seats == [0, 0] or _pet_follows(peer)):
-		pet_id = ""
+	for i in pet_ids.size():
+		if pet_ids[i] != "" and (seats == [0, 0] or _pet_follows(pet_ids[i], peer)):
+			pet_ids[i] = ""
+	for other in seats:
+		if other != 0:
+			_let_pets_in(other)  # (there may be room now for one that was waiting)
 	_state_changed()
 
 
-func _pet_follows(peer: int) -> bool:
-	var p: PetSync.Pet = pets.pet(pet_id) if pets != null else null
+func _pet_follows(id: String, peer: int) -> bool:
+	var p: PetSync.Pet = pets.pet(id) if pets != null else null
 	return p == null or pets.leader_peer_of(p) == peer
 
 
@@ -434,11 +465,17 @@ func is_riding(peer: int) -> bool:
 
 ## Where pet `id` sits (Transform3D) while it rides, or null.
 func pet_seat(id: String) -> Variant:
-	return seat_transform(PET_SEAT) if id != "" and id == pet_id else null
+	var i := pet_ids.find(id) if id != "" else -1
+	return seat_transform(_pet_place(i)) if i >= 0 else null
+
+
+## Where the pet in place `i` sits.
+func _pet_place(i: int) -> Vector3:
+	return PET_ALONE if i != FRONT and pet_ids[1 - i] == "" else PET_SEATS[i]
 
 
 func _state() -> Array:
-	return [parts, found, seats[0], seats[1], pet_id, paint]
+	return [parts, found, seats[0], seats[1], pet_ids.duplicate(), paint]
 
 
 func _state_changed() -> void:
@@ -514,10 +551,10 @@ func _seat_riders(turned: float) -> void:
 		var b: Variant = all.get(seats[i]) if seats[i] != 0 else null
 		if b is Node3D and is_instance_valid(b) and (b != me or me.riding):
 			(b as Node3D).global_position = seat_transform(SEATS[i]).origin
-	if pet_id != "" and pets != null:
-		var p: PetSync.Pet = pets.pet(pet_id)
+	for i in pet_ids.size():
+		var p: PetSync.Pet = pets.pet(pet_ids[i]) if pet_ids[i] != "" and pets != null else null
 		if p != null and p.body != null:
-			p.body.ride(seat_transform(PET_SEAT))
+			p.body.ride(seat_transform(_pet_place(i)))
 
 
 ## A place in it (right, up, back from the middle of its underside) as it is drawn now.
@@ -571,13 +608,14 @@ func list_items(items: Variant) -> String:
 	return ", ".join(out)
 
 
-func receive_state(p_parts: Variant, p_found: Variant, driver: Variant, passenger: Variant, p_pet: Variant, p_paint: Variant) -> void:
-	if not (p_found is bool and driver is int and passenger is int and p_pet is String):
+func receive_state(p_parts: Variant, p_found: Variant, driver: Variant, passenger: Variant, p_pets: Variant, p_paint: Variant) -> void:
+	if not (p_found is bool and driver is int and passenger is int and p_pets is Array and (p_pets as Array).size() == PET_SEATS.size() \
+			and (p_pets as Array).all(func(id: Variant) -> bool: return id is String)):
 		return
 	parts = rules.clean_parts(p_parts)
 	found = p_found
 	seats = [driver, passenger]
-	pet_id = p_pet
+	pet_ids.assign(p_pets)
 	paint = JeepPaints.clean(p_paint)
 	_refresh()
 
@@ -672,8 +710,8 @@ func req_jeep_drive(throttle: Variant, steer: Variant, brake: Variant) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func jeep_state(p_parts: Variant, p_found: Variant, driver: Variant, passenger: Variant, p_pet: Variant, p_paint: Variant) -> void:
-	receive_state(p_parts, p_found, driver, passenger, p_pet, p_paint)
+func jeep_state(p_parts: Variant, p_found: Variant, driver: Variant, passenger: Variant, p_pets: Variant, p_paint: Variant) -> void:
+	receive_state(p_parts, p_found, driver, passenger, p_pets, p_paint)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")

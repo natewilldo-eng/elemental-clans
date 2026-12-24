@@ -242,11 +242,9 @@ func test_way_out_avoids_walls() -> void:
 	assert_true(absf(m.way_out(-1.0).z - 0.5) > 1.5, "behind it")
 
 
-func test_a_pet_rides_along_and_the_others_wait() -> void:
-	var sent: Array = []
-	var w := _world(sent)
+## Pets for `w`, who know its jeep. Biscuit is there already.
+func _pets(w: Dictionary) -> PetSync:
 	var j: JeepSync = w.j
-	_mend(j)
 	var s := PetSync.new()
 	s.player_for = j.player_for
 	s.player_positions = func() -> Array: return [w.a.global_position]
@@ -257,11 +255,28 @@ func test_a_pet_rides_along_and_the_others_wait() -> void:
 	j.pets = s
 	s.rides = j.pet_seat
 	s.is_riding = j.is_riding
+	return s
+
+
+func _owned(s: PetSync, species: String, at: Vector3, called: String) -> PetSync.Pet:
+	var p: PetSync.Pet = s.spawn_pet(species, at, called)
+	p.owner_name = "Ada"
+	return p
+
+
+func test_pets_ride_along_and_the_others_wait() -> void:
+	var sent: Array = []
+	var w := _world(sent)
+	var j: JeepSync = w.j
+	_mend(j)
+	var s := _pets(w)
 	var cat: PetSync.Pet = s.first
 	cat.body.global_position = Vector3(-3, 10, 2)
-	var dog: PetSync.Pet = s.spawn_pet("wild_dog", Vector3(-6, 10, 4), "Rex")
+	var two: PetSync.Pet = _owned(s, "mosspuff", Vector3(-3.5, 10, 2), "Moss")
+	var three: PetSync.Pet = _owned(s, "skerrel", Vector3(-4, 10, 2), "Nut")
+	var dog: PetSync.Pet = _owned(s, "wild_dog", Vector3(-6, 10, 4), "Rex")
 	assert_eq(j.handle_use(1, 1000), "drive")
-	assert_eq(j.pet_id, cat.id, "the nearest one hops in")
+	assert_eq(j.pet_ids, [cat.id, two.id, three.id] as Array[String], "the nearest hop in, one of them up front")
 	j.motion.pos = Vector3(200, 10, 0)  # far away in no time
 	w.a.global_position = Vector3(200, 10, 0)
 	var stayed := dog.body.global_position
@@ -270,10 +285,62 @@ func test_a_pet_rides_along_and_the_others_wait() -> void:
 	assert_eq(dog.brain.machine.state, PetStateMachine.State.FOLLOWING, "the other waits and is not lost")
 	assert_true(dog.body.global_position.distance_to(stayed) < 3.0 or dog.body.global_position.y < 9.0)
 	j._seat_riders(0.0)
-	assert_eq(cat.body.pose, "sit")
-	assert_near(cat.body.global_position.distance_to(j.seat_transform(JeepSync.PET_SEAT).origin), 0.0, 0.01)
+	for i in 3:
+		var p: PetSync.Pet = [cat, two, three][i]
+		assert_eq(p.body.pose, "sit")
+		assert_near(p.body.global_position.distance_to(j.seat_transform(JeepSync.PET_SEATS[i]).origin), 0.0, 0.01)
 	j.handle_use(1, 5000)
-	assert_eq(j.pet_id, "", "and hops out again")
+	assert_eq(j.pet_ids, ["", "", ""] as Array[String], "and hop out again")
+	s.free()
+	_free(w)
+
+
+## S6-27: the passenger's seat is a player's first.
+func test_a_player_takes_the_seat_a_pet_had() -> void:
+	var sent: Array = []
+	var w := _world(sent)
+	var j: JeepSync = w.j
+	_mend(j)
+	var s := _pets(w)
+	var cat: PetSync.Pet = s.first
+	cat.body.global_position = Vector3(-3, 10, 2)
+	assert_eq(j.handle_use(1, 1000), "drive")
+	assert_eq(j.pet_ids, [cat.id, "", ""] as Array[String])
+	assert_eq((j.pet_seat(cat.id) as Transform3D).origin, j.seat_transform(JeepSync.PET_ALONE).origin, "alone, it has the middle")
+	j.handle_use(1, 2000)
+	var two: PetSync.Pet = _owned(s, "mosspuff", Vector3(-3.5, 10, 2), "Moss")
+	var three: PetSync.Pet = _owned(s, "skerrel", Vector3(-4, 10, 2), "Nut")
+	cat.body.global_position = Vector3(-3, 10, 2)
+	j.handle_use(1, 3000)
+	assert_eq(j.pet_ids, [cat.id, two.id, three.id] as Array[String])
+	assert_eq(j.handle_use(7, 4000), "ride", "a pet up front does not keep a player out")
+	assert_eq(j.seats, [1, 7] as Array[int])
+	assert_eq(j.pet_ids, [cat.id, two.id, ""] as Array[String])
+	assert_eq(j.pet_seat(three.id), null)
+	var beside := three.body.global_position
+	assert_true(absf(beside.x - j.motion.pos.x) > 1.2 and absf(beside.y - 10.0) < 0.1, "it stands beside it")
+	w.a.global_position = j.motion.pos
+	w.b.global_position = j.motion.pos
+	var from := j.motion.pos
+	for i in 120:
+		s._physics_process(STEP)
+		j.take_keys(1, 1.0, 0.0, false)
+		j.tick(STEP)
+	assert_true(j.motion.pos.distance_to(from) > 5.0, "the one that hopped down is not in its way")
+	assert_eq(three.brain.machine.state, PetStateMachine.State.FOLLOWING, "it waits, and is not lost")
+	# Back where it waits, the passenger gets out: there is room for it again.
+	j.motion.pos = from
+	three.body.global_position = beside  # (there is no ground in this test: it fell)
+	j.handle_use(7, 9000)
+	assert_eq(j.pet_ids, [cat.id, two.id, three.id] as Array[String], "it hops up again")
+	# With room in the back, the one up front moves there.
+	j.pet_ids.assign([cat.id, "", three.id])
+	two.brain.sitting = true
+	j.handle_use(7, 11000)
+	assert_eq(j.pet_ids, [cat.id, three.id, ""] as Array[String])
+	# The driver leaves the game: nobody is left to look after them but the passenger, who has none.
+	j.leave(1)
+	assert_eq(j.pet_ids, ["", "", ""] as Array[String])
 	s.free()
 	_free(w)
 
@@ -363,6 +430,11 @@ func test_guests_draw_what_the_host_sends() -> void:
 	assert_eq(g.shown.pos, w.j.motion.pos)
 	g.receive_pose(Vector3.INF, 0.0, 0.0, 0.0, 0.0)
 	g.receive_state("x", 1, 2, 3, 4, 5)
+	g.receive_state({}, true, 7, 0, ["cat"], "")
+	g.receive_state({}, true, 7, 0, ["cat", 2, ""], "")
+	assert_eq(g.seats, [0, 0] as Array[int])
+	g.receive_state({}, true, 7, 0, ["cat", "dog", ""], "")
+	assert_eq(g.pet_ids, ["cat", "dog", ""] as Array[String], "a guest knows who rides where")
 	assert_eq(g._net.pos, w.j.motion.pos, "nonsense changes nothing")
 	var spot := g.spot_in_view(Vector3(-2.5, 11.5, 0.5), Vector3(1, -0.3, 0).normalized())
 	assert_eq([spot.get("type"), spot.get("mended")], ["jeep", false])

@@ -63,7 +63,8 @@ extends Node
 ## 52: furniture (S6-8: blocks 139-164; SeatSync, SignSync).
 ## 54: Christmas (S6-10: ChristmasSync, blocks 173-202), and switching computers (S6-11: CharacterSync).
 ## 55: packs to wear (S6-13: req_bag; inventory_sync has a "bag" and more slots; players_shown carries it; chests are numbered from 54).
-const PROTOCOL_VERSION := 56
+## 57: three pets in a jeep (S6-27: jeep_state).
+const PROTOCOL_VERSION := 57
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.

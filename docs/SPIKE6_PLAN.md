@@ -31,6 +31,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-7 | A second performance review | Done; the rest was measured in S6-25 |
 | S6-25 | Speed: Medium, storms, catacombs, guests, long sessions; swimming pets and the autosave | Done (docs/PERFORMANCE.md) |
 | S6-26 | The workbenches in villages can be used: crafting, mending and enchanting | Done |
+| S6-27 | The jeep takes two pets in the back, and a third in the passenger seat while no player sits there | Built |
 
 Seasonal packs have a plan of their own: docs/SEASONS_PLAN.md.
 

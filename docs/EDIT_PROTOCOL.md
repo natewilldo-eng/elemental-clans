@@ -72,7 +72,7 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | C -> H | `req_jeep_drive` | throttle, steer, brake | The driver's keys, 20 a second (unreliable). Ignored from anyone else; let go after half a second of silence. |
 | C -> H | `req_jeep_leave` | - | This player was taken elsewhere (woke in their bed): their seat is free. |
 | C -> H | `req_jeep_paint` | paint id, or "" for its own green | S5-38 (protocol 47): paint this mended jeep. The host checks that the player has won that paint and stands beside it. |
-| H -> all | `jeep_state` | parts, found, driver, passenger, pet, paint | Whenever any of it changes, and to late joiners. |
+| H -> all | `jeep_state` | parts, found, driver, passenger, pets (three ids, "" for an empty place), paint | Whenever any of it changes, and to late joiners. |
 | H -> all | `jeep_pose` | position, yaw, pitch, roll, speed | 20 a second while it moves (unreliable). `jeep_stands` (protocol 42) says the same, but is sure to arrive: once when it stops, and to late joiners. |
 | H -> C | `jeep_out` | position | They are out of the jeep, standing there. |
 | H -> C | `jeep_event` | kind, params | A message for the player (JeepSync.EVENTS). |
