@@ -85,6 +85,33 @@ func test_library_still_has_one_model_per_block_id() -> void:
 	assert_eq(lib.models.size(), BlockLibrary.block_ids().size())
 
 
+func test_what_grows_moves_in_the_wind() -> void:
+	for kind: int in [BlockLibrary.Kind.PLANT, BlockLibrary.Kind.VINE]:
+		assert_true(BlockLibrary.material(kind).shader.code.contains("#define SWAY "), "kind %d moves" % kind)
+	for kind: int in [BlockLibrary.Kind.OPAQUE, BlockLibrary.Kind.CUTOUT, BlockLibrary.Kind.GLOW, BlockLibrary.Kind.GLASS]:
+		assert_false(BlockLibrary.material(kind).shader.code.contains("#define SWAY "), "kind %d stands still" % kind)
+	var lib := BlockLibrary.build()
+	var code := func(id: int) -> String: return ((lib.models[id] as VoxelBlockyModel).get_material_override(0) as ShaderMaterial).shader.code
+	assert_true(code.call(TerrainGenerator.TALL_GRASS).contains("#define STANDING"), "grass bends from the root")
+	assert_false(code.call(TerrainGenerator.LEAVES).contains("#define SWAY "), "solid blocks stay put, or gaps open beside the trunk")
+	var rows := BlockLibrary.leaf_rows()
+	assert_eq(rows.size(), 8, "as many as the shader takes")
+	for id: int in BlockLibrary.block_ids():
+		if id != TerrainGenerator.AIR:
+			assert_eq(rows.has(BlockLibrary.tiles_for(id)[0]), BlockLibrary.is_leaves(id), "block %d: only leaves rustle" % id)
+	assert_false(code.call(TerrainGenerator.WATER_LILY).contains("#define SWAY "), "lilies lie on the water")
+	# The shader tells root from tip by where a corner is in its tile.
+	var mesh := BlockLibrary.cross_mesh(BlockTextures.Tile.TALL_GRASS).surface_get_arrays(0)
+	for i in range((mesh[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()):
+		var along := fposmod(mesh[Mesh.ARRAY_TEX_UV][i].y * BlockTextures.atlas_size().y, 1.0)
+		assert_near(1.0 - along, mesh[Mesh.ARRAY_VERTEX][i].y, 0.01)
+	BlockLibrary.set_wind(2.0)
+	for m in BlockLibrary.last_materials:
+		assert_eq(m.get_shader_parameter("wind"), 2.0)
+	assert_near(WeatherEventsView.wind_strength(0.0, 0.0), 1.0)
+	assert_true(WeatherEventsView.wind_strength(1.0, 1.0) > 2.0, "storms blow harder")
+
+
 func test_grove_blocks_and_saplings() -> void:
 	var reg := ItemRegistry.load_file()
 	for id: int in range(15, 27):

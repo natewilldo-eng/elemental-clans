@@ -41,6 +41,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S7-9 | Overgrown hedge mazes in the meadows and groves of the wider world (terrain version 10), with a chest in the middle | Built |
 | S7-13 | Waystones: a marker stone to put anywhere, name, and tie your compass to (up to five) | Built |
 | S7-14 | The faults the graphics audit found: black flashes on High, tan lines between stones, the outline's shadow, pure black hands and rooms at night | Built |
+| S7-15 | What grows moves in the wind: grass, flowers and vines sway, leaves rustle; stronger in rain and storms | Built |
 | S7-12 | Tidying: the debug commands moved out of world.gd | Built |
 | S7-11 | Light puzzles: each old city square has one of five, some with prisms and several stones to light | Built |
 | S7-10 | The Lantern Walk (Christmas): a village's light, carried to the next one by night; three villages joined bring a star and a star lantern for everyone | Built |

@@ -42,6 +42,7 @@ var _from := Vector3.UP
 var _to := Vector3.UP
 var _sound: AudioStreamPlayer
 var _started := false
+var _wind := 1.0  # (what the shader starts with)
 
 static var _thunder: AudioStreamWAV
 
@@ -57,12 +58,21 @@ func storm() -> float:
 	return 0.0 if christmas else day_night.weather_amount(Weather.STORM)
 
 
+## S7-15: how hard the wind blows on what grows: a light breeze, more in rain, most in a storm.
+static func wind_strength(storm_now: float, rain_now: float) -> float:
+	return 1.0 + 0.4 * rain_now + 1.2 * storm_now
+
+
 func _process(delta: float) -> void:
 	if day_night == null:
 		return
 	var clock := day_night.clock
 	var a := storm()
 	day_night.storm_amount = move_toward(day_night.storm_amount, a, delta / 5.0)
+	var wind := wind_strength(day_night.storm_amount, day_night.rain_amount)
+	if not is_equal_approx(wind, _wind):
+		_wind = wind
+		BlockLibrary.set_wind(wind)
 	if a > 0.4 and clock.day == _day and clock.hour > _hour and clock.hour - _hour < 0.1:
 		var s := WeatherEvents.strike_between(world_seed, clock.day, _hour, clock.hour)
 		if not s.is_empty():

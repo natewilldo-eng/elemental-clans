@@ -250,7 +250,8 @@ const BEACH := [SAND, TerrainGenerator.SHELL_SAND]
 const SHADER_PATH := "res://scripts/systems/building/block.gdshader"
 
 ## Material kinds for material().
-enum Kind { OPAQUE, GLASS, CUTOUT, GLOW, WATER, SURF }
+## PLANT and VINE are CUTOUT that moves in the wind (S7-15). Leaves are OPAQUE like any cube, and only their picture ripples.
+enum Kind { OPAQUE, GLASS, CUTOUT, GLOW, WATER, SURF, PLANT, VINE }
 
 
 ## Every block id the library can draw, air included. Use it as WorldEditLog.allowed_block_ids so
@@ -611,6 +612,8 @@ static func build() -> VoxelBlockyLibrary:
 	var opaque := material(Kind.OPAQUE)
 	var see_through := material(Kind.GLASS)
 	var cutout := material(Kind.CUTOUT)
+	var plant := material(Kind.PLANT)
+	var vine := material(Kind.VINE)
 	var glow := material(Kind.GLOW)
 	var water := material(Kind.WATER)
 	last_water = water
@@ -626,7 +629,7 @@ static func build() -> VoxelBlockyLibrary:
 		if id == TerrainGenerator.WATER_LILY:
 			model = lily_model(cutout)
 		elif id in PLANTS:
-			model = plant_model(tiles_for(id)[0], glow if id in GLOWING else cutout)
+			model = plant_model(tiles_for(id)[0], glow if id in GLOWING else plant)
 		elif SMALL.has(id):
 			model = small_model(SMALL[id], tiles_for(id), glow if id in GLOWING_SMALL else opaque)
 		elif FestiveShapes.has(id):
@@ -634,7 +637,7 @@ static func build() -> VoxelBlockyLibrary:
 		elif is_water(id):
 			model = water_model(surf if id == TerrainGenerator.SURF else water)
 		elif not boxes(id).is_empty():
-			model = shaped_model(id, opaque, cutout, glow)
+			model = shaped_model(id, opaque, vine if is_vine(id) else cutout, glow)
 		else:
 			var cube := VoxelBlockyModelCube.new()
 			cube.color = Color.WHITE  # the texture gives the colour; vertex colour only carries occlusion
@@ -851,6 +854,7 @@ static func cross_mesh(tile: int) -> ArrayMesh:
 	var u1 := 1.0 / size.x
 	var v0 := float(tile) / size.y
 	var v1 := float(tile + 1) / size.y
+	var e := 0.004 / size.y  # inside the tile by a hair: the shader tells root from tip by it (S7-15)
 	var verts := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var normals := PackedVector3Array()
@@ -866,7 +870,7 @@ static func cross_mesh(tile: int) -> ArrayMesh:
 		for face_normal in [normal, -normal]:
 			var start := verts.size()
 			verts.append_array([a, b, b + Vector3.UP, a + Vector3.UP])
-			uvs.append_array([Vector2(u0, v1), Vector2(u1, v1), Vector2(u1, v0), Vector2(u0, v0)])
+			uvs.append_array([Vector2(u0, v1 - e), Vector2(u1, v1 - e), Vector2(u1, v0 + e), Vector2(u0, v0 + e)])
 			for i in range(4):
 				normals.append(face_normal)
 				colors.append(Color.WHITE)
@@ -1134,17 +1138,40 @@ static func _log_tiles(sides: Array[int], top: int) -> Array[int]:
 	return sides
 
 
+## What the shader is told about each kind that moves in the wind.
+const SWAY := {Kind.PLANT: "#define SWAY 0.085\n#define STANDING", Kind.VINE: "#define SWAY 0.05\n#define HANGING"}
+
+
+## The atlas rows of every kind of leaves, filled up to the shader's 8 with -1.
+static func leaf_rows() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for id: int in COLORS:
+		if is_leaves(id):
+			out.append(tiles_for(id)[0])
+	while out.size() < 8:
+		out.append(-1)
+	return out
+
+
+## S7-15: how hard the wind blows on everything that grows (1: a light breeze).
+static func set_wind(strength: float) -> void:
+	for m in last_materials:
+		m.set_shader_parameter("wind", strength)
+
+
 ## The block material: the shared atlas through block.gdshader, compiled for `kind` (a Kind):
 ## OPAQUE for solid blocks, GLASS (see-through, defines SEE_THROUGH), CUTOUT for plants (defines
 ## CUTOUT, drawn from both sides).
 static func material(kind: int) -> ShaderMaterial:
 	var code := (load(SHADER_PATH) as Shader).code
+	if SWAY.has(kind):
+		code = code.replace("shader_type spatial;", "shader_type spatial;\n" + String(SWAY[kind]))
 	match kind:
 		Kind.OPAQUE:
-			code = code.replace("shader_type spatial;", "shader_type spatial;\n#define TINT")
+			code = code.replace("shader_type spatial;", "shader_type spatial;\n#define TINT\n#define RUSTLE")
 		Kind.GLASS:
 			code = code.replace("shader_type spatial;", "shader_type spatial;\n#define SEE_THROUGH")
-		Kind.CUTOUT:
+		Kind.CUTOUT, Kind.PLANT, Kind.VINE:
 			code = code.replace("shader_type spatial;", "shader_type spatial;\n#define CUTOUT\n#define TINT")
 		Kind.GLOW:
 			code = code.replace("shader_type spatial;", "shader_type spatial;\n#define CUTOUT\n#define GLOW")
@@ -1157,7 +1184,9 @@ static func material(kind: int) -> ShaderMaterial:
 	mat.shader = shader
 	mat.set_shader_parameter("atlas", BlockTextures.atlas())
 	mat.set_shader_parameter("variants", BlockTextures.VARIANTS)
-	if kind == Kind.OPAQUE or kind == Kind.CUTOUT:  # (S5-5: tall grass and bushes match the ground)
+	if kind in [Kind.OPAQUE, Kind.CUTOUT, Kind.PLANT, Kind.VINE]:  # (S5-5: tall grass and bushes match the ground)
 		mat.set_shader_parameter("tint_mask", BlockTextures.tint_mask())
+	if kind == Kind.OPAQUE:
+		mat.set_shader_parameter("leaf_rows", leaf_rows())
 	last_materials.append(mat)
 	return mat

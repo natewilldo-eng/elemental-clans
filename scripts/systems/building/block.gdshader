@@ -32,12 +32,35 @@ uniform float glow = 2.4;
 uniform float waves = 1.0;
 #endif
 
+#if defined(SWAY) || defined(RUSTLE)
+// S7-15: what grows moves in the wind (BlockLibrary.set_wind). SWAY is how far, in blocks; plants (STANDING) bend from the
+// root. It only looks at where a corner is in the world, so corners that touch stay together, in every chunk.
+// Leaves are solid blocks, and moving those opens gaps along the trunk: their picture and light ripple instead (RUSTLE).
+uniform float wind = 1.0;
+#endif
+#ifdef RUSTLE
+uniform int leaf_rows[8]; // the leaf tiles' rows in the atlas
+#endif
+
 varying vec3 world_pos;
 varying vec3 world_normal;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+#ifdef SWAY
+	vec3 p = world_pos;
+	float gust = 0.65 + 0.35 * sin(TIME * 0.45 + p.x * 0.06 + p.z * 0.09);
+	vec3 push = vec3(sin(TIME * 1.7 + p.x * 0.7 + p.z * 0.4 + p.y * 0.3), 0.0, 0.7 * sin(TIME * 1.3 + p.z * 0.8 - p.x * 0.3 + p.y * 0.4));
+	push *= SWAY * gust * wind;
+#ifdef STANDING
+	push *= 1.0 - fract(UV.y * float(textureSize(atlas, 0).y) / 32.0);
+#endif
+#ifdef HANGING
+	push -= world_normal * dot(push, world_normal); // along the wall it hangs on, never into it
+#endif
+	VERTEX += push;
+#endif
 }
 
 void fragment() {
@@ -58,7 +81,22 @@ void fragment() {
 	vec2 in_tile = UV * tiles;
 	vec2 spread = min(fwidth(in_tile) * 0.5 + 0.51 / 32.0, vec2(0.5));
 	vec2 tile = floor(in_tile);
-	vec2 uv = (tile + clamp(in_tile - tile, spread, 1.0 - spread)) / tiles + vec2(column / float(variants), 0.0);
+	vec2 inside_tile = in_tile - tile;
+#ifdef RUSTLE
+	float ripple = 0.0;
+	int row = int(tile.y);
+	for (int i = 0; i < 8; i++) {
+		if (leaf_rows[i] == row) {
+			vec3 q = world_pos;
+			float gust = 0.65 + 0.35 * sin(TIME * 0.45 + q.x * 0.06 + q.z * 0.09);
+			vec2 push = vec2(sin(TIME * 1.7 + q.x * 0.9 + q.z * 0.6 + q.y * 0.5), 0.6 * sin(TIME * 1.3 + q.z * 1.1 - q.x * 0.5 + q.y * 0.8));
+			inside_tile = fract(inside_tile + push * gust * wind * 1.4 / 32.0);
+			ripple = sin(TIME * 1.1 + q.x * 0.35 + q.z * 0.5 + q.y * 0.4) * gust * min(wind, 2.0) * 0.05;
+			break;
+		}
+	}
+#endif
+	vec2 uv = (tile + clamp(inside_tile, spread, 1.0 - spread)) / tiles + vec2(column / float(variants), 0.0);
 	// The variant jumps from one block to the next, so `uv` has no true slope at block edges: taken from
 	// it, the mip level there is far too blurred (a tan line, the average of the whole atlas).
 	// Scaled down for a slightly sharper mip level: the pixel tiles look soft otherwise (Direct3D 12 most of all).
@@ -66,6 +104,9 @@ void fragment() {
 	vec2 dy = dFdy(UV) * SHARPER;
 	vec4 tex = textureGrad(atlas, uv, dx, dy);
 	ALBEDO = tex.rgb * COLOR.rgb;
+#ifdef RUSTLE
+	ALBEDO *= 1.0 + ripple;
+#endif
 #ifdef TINT
 	vec2 at = ((world_pos.xz - tint_origin) / tint_scale.x + 0.5) / tint_scale.y;
 	ALBEDO *= mix(vec3(1.0), texture(tint_map, at).rgb * 2.0, textureGrad(tint_mask, uv, dx, dy).r * tint_amount);
