@@ -28,7 +28,7 @@ func test_each_level_says_everything_and_low_is_lightest() -> void:
 	assert_true(low.view_distance < med.view_distance and med.view_distance < high.view_distance)
 	assert_true(low.lights < med.lights and med.lights <= high.lights)
 	assert_true(med.shadows and high.shadows)
-	assert_true(high.ssao, "High: soft shading from the screen")
+	assert_false(med.ssao or high.ssao, "it makes the picture flash black on some graphics chips")
 	assert_eq(med.view_distance, 96, "Medium is today's view")
 	assert_eq(GraphicsQuality.checked("ultra"), GraphicsQuality.DEFAULT)
 	assert_eq(GraphicsQuality.checked(3), GraphicsQuality.DEFAULT)
@@ -70,7 +70,8 @@ func test_the_quality_setting_reaches_the_renderer() -> void:
 	GraphicsQuality.apply(GraphicsQuality.HIGH, to)
 	assert_true(sun.shadow_enabled)
 	assert_near(sun.directional_shadow_max_distance, 140.0)
-	assert_true(env.ssao_enabled)
+	assert_false(env.ssao_enabled)
+	env.ssao_enabled = true
 	assert_eq(viewer.view_distance, 128)
 	assert_eq(sky_mat.get_shader_parameter("clouds_on"), true)
 	assert_eq(water.get_shader_parameter("waves"), 1.0)
@@ -82,6 +83,14 @@ func test_the_quality_setting_reaches_the_renderer() -> void:
 	moon.free()
 	viewer.free()
 	lights.free()
+
+
+func test_the_dark_is_never_pure_black_outside() -> void:
+	assert_near(DayNight.night_floor(1.0, 0.0), 0.0, 0.0001, "by day the sky lights everything")
+	assert_near(DayNight.night_floor(0.18, 0.0), 0.5, 0.0001)
+	assert_near(DayNight.night_floor(0.18, 1.0), 0.0, 0.0001, "catacombs and dark mist stay dark")
+	assert_near(HandView.own_light(1.0), 0.0, 0.0001)
+	assert_near(HandView.own_light(0.16), HandView.OWN_LIGHT, 0.0001, "what you hold shows in the dark")
 
 
 func test_low_uses_fewer_lantern_lights() -> void:

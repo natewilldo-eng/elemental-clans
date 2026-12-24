@@ -17,11 +17,15 @@ const STRIKE := 0.72
 ## One swing when nothing is being dug (seconds).
 const ONE_SWING := 0.3
 const CHIPS := 9
+## A faint light of its own in the dark, so that the hand and what it holds never go pure black. Only things on LAYER take it.
+const LAYER := 1 << 19
+const OWN_LIGHT := 0.35
 
 var player: PlayerController
 var interactor: BlockInteractor
 var tool := HeldTool.new()
 var _arm := Node3D.new()
+var _light := OmniLight3D.new()
 var _word := "?"
 var _single := -1.0  # 0..1 through one swing, or -1
 var _turn := 0.0     # where the swing is: 1 raised, -1 landed, 0 at rest
@@ -40,6 +44,13 @@ func _ready() -> void:
 	scale = Vector3.ONE * SCALE
 	add_child(tool)
 	add_child(_arm)
+	_light.light_cull_mask = LAYER
+	_light.light_color = Color(0.78, 0.84, 1.0)
+	_light.light_specular = 0.0
+	_light.omni_range = 3.0
+	_light.position = Vector3(-1.2, 1.6, 2.0)  # over the shoulder
+	_light.light_energy = 0.0
+	add_child(_light)
 	_dress()
 	MultiplayerManager.people_changed.connect(_dress)
 
@@ -58,11 +69,17 @@ func _dress() -> void:
 	_plain(_arm)
 
 
-## No shadows from what only this player sees.
+## How strong the hand's own light is with this much light around (Environment.ambient_light_energy).
+static func own_light(ambient: float) -> float:
+	return OWN_LIGHT * (1.0 - smoothstep(0.2, 0.7, ambient))
+
+
+## No shadows from what only this player sees; and the hand's own light falls on it.
 func _plain(n: Node) -> void:
 	for c in n.get_children():
 		if c is GeometryInstance3D:
 			(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			(c as GeometryInstance3D).layers = 1 | LAYER
 		_plain(c)
 
 
@@ -81,6 +98,8 @@ func _process(delta: float) -> void:
 	if player == null or interactor == null:
 		return
 	visible = not (player.sleeping or player.riding or player.gliding or player.dazed or player.held_still)
+	var env := get_world_3d().environment
+	_light.light_energy = own_light(env.ambient_light_energy) if env != null else 0.0
 	var item := interactor.selected_item()
 	var word := HeldTool.word(item, not interactor.inventory.enchantments(interactor.selected).is_empty() if interactor.inventory != null else false)
 	if word != _word:

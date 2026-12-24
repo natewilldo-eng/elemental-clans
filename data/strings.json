@@ -944,7 +944,7 @@
     "graphics.lost": "This PC's graphics driver stopped working, so Haven has to close. If you were hosting, your world has been saved.\n\nNext time Haven starts with Low graphics. If this happens again, start it with \"Start Haven (Vulkan)\" in the Haven folder.",
     "graphics.lost_on_low": "This PC's graphics driver stopped working, so Haven has to close. If you were hosting, your world has been saved.\n\nPlease restart the PC, then start Haven with \"Start Haven (Vulkan)\" in the Haven folder. If you did that already, start Haven.exe instead, and update the graphics driver.",
     "ui.menu.graphics": "Graphics",
-    "ui.menu.graphics_tip": "Low runs smoothly on slower computers (no shadows, a shorter view). High adds softer shading and a longer view.",
+    "ui.menu.graphics_tip": "Low runs smoothly on slower computers (no shadows, a shorter view). High adds finer shadows and the longest view.",
     "ui.graphics.low": "Low",
     "ui.graphics.medium": "Medium",
     "ui.graphics.high": "High",

@@ -52,10 +52,11 @@ void fragment() {
 	column = 0.0; // one calm tile: neighbouring water cells that differ look like a checkerboard
 #endif
 	// S5-1: keep the whole sampled footprint inside this face's tile, or a thin line of the next tile in
-	// the atlas shows along block edges.
+	// the atlas shows along block edges. Never less than half a pixel of the tile at full size: closer to the edge the
+	// sampler's rounding can still pick the neighbour (tan lines between stone blocks, seen close up).
 	vec2 tiles = vec2(textureSize(atlas, 0)) / 32.0;
 	vec2 in_tile = UV * tiles;
-	vec2 spread = min(fwidth(in_tile) * 0.5 + 0.002, vec2(0.5));
+	vec2 spread = min(fwidth(in_tile) * 0.5 + 0.51 / 32.0, vec2(0.5));
 	vec2 tile = floor(in_tile);
 	vec2 uv = (tile + clamp(in_tile - tile, spread, 1.0 - spread)) / tiles + vec2(column / float(variants), 0.0);
 	// The variant jumps from one block to the next, so `uv` has no true slope at block edges: taken from

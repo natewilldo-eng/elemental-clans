@@ -22,7 +22,8 @@ const LABELS := {LOW: "ui.graphics.low", MEDIUM: "ui.graphics.medium", HIGH: "ui
 ##   shadows          the sun and moon cast shadows
 ##   shadow_distance  how far from the camera shadows are drawn (blocks)
 ##   shadow_size      the sun's shadow map (pixels a side)
-##   ssao             soft dark corners from the screen (the mesher's own corner shading is always on)
+##   ssao             soft dark corners from the screen. Off at every level: on the family's PC it drew a black shape over
+##                    part of the picture for one frame in about a thousand. (The mesher's own corner shading is always on.)
 ##   view_distance    how far terrain is loaded and drawn (blocks)
 ##   clouds           clouds drift across the sky
 ##   water_waves      the water surface moves
@@ -36,7 +37,7 @@ const PRESETS := {
 		"clouds": false, "water_waves": false, "lights": 6, "wildlife": 0.5, "rain": 1, "shafts": 0, "radiance": Sky.RADIANCE_SIZE_32},
 	MEDIUM: {"shadows": true, "shadow_distance": 80.0, "shadow_size": 2048, "ssao": false, "view_distance": 96,
 		"clouds": true, "water_waves": true, "lights": 12, "wildlife": 1.0, "rain": 2, "shafts": 1, "radiance": Sky.RADIANCE_SIZE_64},
-	HIGH: {"shadows": true, "shadow_distance": 140.0, "shadow_size": 4096, "ssao": true, "view_distance": 128,
+	HIGH: {"shadows": true, "shadow_distance": 140.0, "shadow_size": 4096, "ssao": false, "view_distance": 128,
 		"clouds": true, "water_waves": true, "lights": 16, "wildlife": 1.0, "rain": 3, "shafts": 2, "radiance": Sky.RADIANCE_SIZE_128},
 }
 

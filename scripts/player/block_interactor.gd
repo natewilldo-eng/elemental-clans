@@ -100,6 +100,7 @@ func _ready() -> void:
 	lines.surface_end()
 	_outline = MeshInstance3D.new()
 	_outline.mesh = lines
+	_outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_outline.top_level = true
 	_outline.visible = false
 	add_child(_outline)

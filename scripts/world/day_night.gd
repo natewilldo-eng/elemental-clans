@@ -65,6 +65,7 @@ static var _stars: ImageTexture
 var in_halls: Callable
 var underground := 0.0
 static var _clouds: NoiseTexture2D
+const NIGHT_AMBIENT := Color(0.36, 0.42, 0.6)
 const SKY_SHADER := "res://scripts/world/sky.gdshader"
 
 
@@ -301,6 +302,14 @@ func apply() -> void:
 		_env.fog_light_color = look.fog_color
 		_env.fog_density = look.fog_density
 		_env.ambient_light_energy = look.ambient
+		_env.ambient_light_color = NIGHT_AMBIENT
+		_env.ambient_light_sky_contribution = 1.0 - night_floor(float(look.ambient), maxf(underground, dark_mist_amount))
+
+
+## How much of the ambient light is NIGHT_AMBIENT rather than the sky's own: at night the sky gives next to nothing, and
+## the unlit side of a room was pure black. `closed` 0..1: down in the catacombs or in the dark mist, which stay dark.
+static func night_floor(ambient: float, closed: float) -> float:
+	return 0.5 * (1.0 - smoothstep(0.2, 0.6, ambient)) * (1.0 - clampf(closed, 0.0, 1.0))
 
 
 ## S6-24: a falling star, from `tail` to `head` (directions), this bright (0: none).
