@@ -20,6 +20,8 @@ signal sign_chosen(cell: Vector3i)
 signal festive_chosen(cell: Vector3i)
 ## The player here has opened a note, a carving or a book (StructureSync.spots).
 signal note_opened(key: String)
+## The player here wants to see what resident `key` of a village has to swap.
+signal trade_chosen(key: String)
 ## E was pressed with nothing to interact with in view (the world opens the inventory).
 signal nothing_in_view
 
@@ -39,6 +41,8 @@ var care: PetCareSync
 var chairs: SeatSync
 ## S6-9: the favors of village people (null: none).
 var villages: VillageSync
+## S8-1: what they swap (null: nothing).
+var trades: TradeSync
 ## S6-19: handing things to other players (null: nobody else).
 var giving: GiveSync
 ## Callable() -> int: the hotbar slot that is selected. Needed for `giving`.
@@ -192,11 +196,21 @@ func _process(delta: float) -> void:
 				var have := pack.count(f.item) if pack != null else 0
 				_prompt.text += "\n" + (Strings.t("ui.interact.favor_give", {"items": villages.items_text(f)}) if have >= f.count \
 					else Strings.t("ui.interact.favor", {"items": villages.items_text(f), "have": have}))
+			if trades != null and trades.person(_target.key) >= 0 and not _can_give(_target.key):
+				_prompt.text += "\n" + Strings.t("ui.interact.trade")
 		if p != null and care != null and not p.wild:
 			_prompt.text += "   " + Strings.t("ui.interact.pet_stroke")
 	if _person != 0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_prompt.text = (_prompt.text + "\n" if _prompt.visible else "") + give_text()
 		_prompt.visible = true
+	# A message stands under the prompt, however many lines that has.
+	_message.position.y = _prompt.position.y + (maxf(36.0, _prompt.get_minimum_size().y + 8.0) if _prompt.visible else 36.0)
+
+
+## True if resident `key` asks for something the player here has with them: then R gives it.
+func _can_give(key: String) -> bool:
+	var f := villages.favor_at(key)
+	return not f.is_empty() and pack != null and pack.count(f.item) >= f.count
 
 
 ## The player that R would hand something to (0: none). Pets and village people in view come first, R is theirs.
@@ -405,7 +419,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		care.request(str(_target.key), "stroke")  # S6-5
 		get_viewport().set_input_as_handled()
 	elif event.physical_keycode == KEY_R and _target.get("type") == "npc" and villages != null and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		villages.request_give(str(_target.key))  # S6-9
+		if _can_give(str(_target.key)) or trades == null or trades.person(str(_target.key)) < 0:
+			villages.request_give(str(_target.key))  # S6-9
+		else:
+			_npc.face(str(_target.key), _camera.global_position)
+			trade_chosen.emit(str(_target.key))  # S8-1
 		get_viewport().set_input_as_handled()
 	elif event.physical_keycode == KEY_R and _target.get("type") == "boat" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		boats.request_take()  # S7-18

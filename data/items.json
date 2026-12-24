@@ -119,6 +119,8 @@
     "reed_bread":    {"name": "Reed Bread",    "max_stack": 16},
     "pine_tea":      {"name": "Pine Needle Tea", "max_stack": 16},
     "glowcap_soup":  {"name": "Glowcap Soup",  "max_stack": 16},
+    "honey":         {"name": "Honey",         "max_stack": 16},
+    "smoked_fish":   {"name": "Smoked Fish",   "max_stack": 16},
     "winter_stew":   {"name": "Long Winter Stew", "max_stack": 16},
     "pet_biscuit":   {"name": "Pet Biscuit",   "max_stack": 64},
     "pet_brush":     {"name": "Pet Brush",     "max_stack": 1},

@@ -60,6 +60,8 @@ var boats: BoatSync
 var npc_sync: NpcSync
 var homecoming: Homecoming
 var villages: VillageSync
+## S8-1: swapping things with village people.
+var trades: TradeSync
 var christmas: ChristmasSync
 var sleigh: SleighSync
 ## S7-10: carrying the villages' light from one to the next, at Christmas.
@@ -231,6 +233,11 @@ func _ready() -> void:
 	villages.allow = storage.allow
 	villages.signs = signs
 	add_child(villages)
+	trades = TradeSync.new()
+	trades.name = "TradeSync"  # same path on every peer: its RPCs depend on it
+	trades.player_for = edit_sync.player_for
+	trades.allow = storage.allow
+	add_child(trades)
 	christmas = ChristmasSync.new()
 	christmas.name = "ChristmasSync"  # same path on every peer: its RPCs depend on it
 	christmas.player_for = edit_sync.player_for
@@ -583,6 +590,7 @@ func _start(p_seed: int) -> void:
 	villages.id_for = booklet._id_of
 	villages.name_for = pet_sync._player_name
 	villages.setup(world_seed, building, npc_sync, 1 if edit_sync.is_host else 0, save.envelope.get("villages") if not save.is_empty() else null)
+	trades.setup(world_seed, building, villages, 1 if edit_sync.is_host else 0, save.envelope.get("trades") if not save.is_empty() else null)
 	charms.bodies = _player_bodies
 	charms.night = func() -> float: return maxf(block_lights.data.strength_at(day_night.clock.hour), day_night.underground) if block_lights != null else 0.0
 	charms.setup(building, dark_mist, 1 if edit_sync.is_host else 0)
@@ -667,6 +675,7 @@ func _start(p_seed: int) -> void:
 		saver.waystones = waystones.to_save
 		saver.tapes = tapes.to_save
 		saver.villages = villages.to_save
+		saver.trades = trades.to_save
 		saver.christmas = func() -> Dictionary: return christmas.to_save().merged({"sleigh": sleigh.to_save(), "lantern": lantern.to_save()})
 		saver.characters = characters.to_save
 		saver.booklets = booklet.to_save
@@ -1127,6 +1136,12 @@ func _setup_local_player() -> void:
 			hand.swing_once())
 	giving.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(GiveSync.ERRORS[why])))
 	prompt.villages = villages
+	prompt.trades = trades
+	var trade_panel := TradePanel.new()
+	trade_panel.name = "TradePanel"
+	trade_panel.setup(trades, registry, my_inventory)
+	add_child(trade_panel)
+	prompt.trade_chosen.connect(trade_panel.open_for)
 	prompt.pack = my_inventory
 	villages.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(VillageSync.REFUSED[why])))
 	var sign_panel := SignPanel.new()

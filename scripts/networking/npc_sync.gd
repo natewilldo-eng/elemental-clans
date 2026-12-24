@@ -174,14 +174,19 @@ func display_name(key: String) -> String:
 func request_talk(key: String, player_pos: Vector3) -> void:
 	if not residents.has(key):
 		return
-	_face_key = key  # turn to the player while they talk (drawn on this peer only)
-	_face_at = player_pos
-	_face_left = 6.0
+	face(key, player_pos)
 	talk_started.emit(key, display_name(key))
 	if is_host:
 		handle_talk(BuildingController.LOCAL_PLAYER_ID, key)
 	else:
 		_send(1, &"req_talk", [key])
+
+
+## Resident `key` turns to a player at `player_pos` while they talk (drawn on this peer only).
+func face(key: String, player_pos: Vector3) -> void:
+	_face_key = key
+	_face_at = player_pos
+	_face_left = 6.0
 
 
 ## HOST. `sender` talks to resident `key`. Returns {ok, error ("" or "unknown_npc", "no_player",

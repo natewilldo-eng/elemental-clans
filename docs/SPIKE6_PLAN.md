@@ -49,6 +49,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S7-20 | Hunger (asked for 2026-12-24): five loaves over the hearts; an empty stomach slows you, then costs half a heart at a time, three hearts at most | Built |
 | S7-21 | Right click in the pack and in chests picks up one of a stack or puts one down, Shift + right click half (asked for 2026-12-24); tools wear out twice as soon | Built |
 | S7-22 | Eating takes a moment (asked for 2026-12-24): hold right click; the food goes to the mouth, bite by bite, with munching or gulping and crumbs, for everyone near | Built |
+| S8-1 | Trading (asked for 2026-12-24): village people swap what players gather for other things, new offers every day; honey and smoked fish come only from them | Built |
 | S7-12 | Tidying: the debug commands moved out of world.gd | Built |
 | S7-11 | Light puzzles: each old city square has one of five, some with prisms and several stones to light | Built |
 | S7-10 | The Lantern Walk (Christmas): a village's light, carried to the next one by night; three villages joined bring a star and a star lantern for everyone | Built |
