@@ -60,6 +60,7 @@ var homecoming: Homecoming
 var villages: VillageSync
 var christmas: ChristmasSync
 var sleigh: SleighSync
+var tapes: TapeSync
 var characters: CharacterSync
 var snow: SnowCover
 ## S5-33: what the memory stones' keepsakes do.
@@ -226,6 +227,11 @@ func _ready() -> void:
 	sleigh.name = "SleighSync"  # same path on every peer: its RPCs depend on it
 	sleigh.allow = storage.allow
 	add_child(sleigh)
+	tapes = TapeSync.new()
+	tapes.name = "TapeSync"  # same path on every peer: its RPCs depend on it
+	tapes.player_for = edit_sync.player_for
+	tapes.allow = storage.allow
+	add_child(tapes)
 	characters = CharacterSync.new()
 	characters.name = "CharacterSync"  # same path on every peer: its RPCs depend on it
 	add_child(characters)
@@ -549,6 +555,8 @@ func _start(p_seed: int) -> void:
 	villages.season_line = christmas.line_for
 	christmas.changed.connect(_on_christmas)
 	christmas.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("christmas") if not save.is_empty() else null)
+	tapes.christmas = func() -> bool: return christmas.on
+	tapes.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("tapes") if not save.is_empty() else null)
 	sleigh.id_for = booklet._id_of
 	sleigh.name_for = pet_sync._player_name
 	sleigh.bodies = _player_bodies
@@ -653,6 +661,7 @@ func _start(p_seed: int) -> void:
 		saver.trails = trails.to_save
 		saver.storage = storage.to_save
 		saver.signs = signs.to_save
+		saver.tapes = tapes.to_save
 		saver.villages = villages.to_save
 		saver.christmas = func() -> Dictionary: return christmas.to_save().merged({"sleigh": sleigh.to_save()})
 		saver.characters = characters.to_save
@@ -677,7 +686,7 @@ func _start(p_seed: int) -> void:
 func _setup_keeping() -> void:
 	get_viewport().disable_3d = true
 	Engine.max_fps = KEEPING_FPS
-	for n: Node in [wildlife, weather, light_shafts, place_sounds, music, mist_banks, shadow_view, biome_tints, snow, get_node_or_null("WindSound")]:
+	for n: Node in [wildlife, weather, light_shafts, place_sounds, music, tapes, mist_banks, shadow_view, biome_tints, snow, get_node_or_null("WindSound")]:
 		if n != null:
 			n.process_mode = Node.PROCESS_MODE_DISABLED
 	var rules := BreakTime.load_saved()
@@ -830,6 +839,7 @@ func _setup_mist() -> void:
 	music.name = "Music"
 	music.christmas = christmas.on
 	add_child(music)
+	tapes.music = music
 	if edit_sync.is_host:
 		mist_watch = MistWatch.new()
 		mist_watch.name = "MistWatch"
@@ -1060,6 +1070,8 @@ func _setup_local_player() -> void:
 				me.respawn(at))
 	p.landed.connect(health.report_fall)
 	prompt.held_item = interactor.selected_item
+	prompt.tapes = tapes
+	tapes.told.connect(func(text: String) -> void: prompt.show_message(text))
 	prompt.sleigh = sleigh
 	sleigh.told.connect(func(text: String) -> void: prompt.show_message(text))
 	prompt.care = pet_care
@@ -1083,6 +1095,8 @@ func _setup_local_player() -> void:
 	interactor.furniture_used.connect(func(cell: Vector3i) -> void:
 		if BlockLibrary.is_sign(building.block_at(cell)):
 			sign_panel.write_on(cell)
+		elif BlockLibrary.is_tape_player(building.block_at(cell)):
+			tapes.request_use(cell, interactor.selected)
 		else:
 			chairs.request_sit(cell))
 	var present_panel := PresentPanel.new()
@@ -1291,6 +1305,8 @@ func _setup_local_player() -> void:
 			prompt.show_message(Strings.t("storage.full"))
 		elif why == "present_full":
 			prompt.show_message(Strings.t("christmas.present_full"))
+		elif why == "tape_inside":
+			prompt.show_message(Strings.t("tape.inside"))
 		elif why == "out_of_season":
 			prompt.show_message(Strings.t("christmas.out_of_season")))
 	puzzles.solved.connect(func(_key: String) -> void: prompt.show_message(Strings.t("puzzle.solved")))

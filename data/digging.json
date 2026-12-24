@@ -23,6 +23,7 @@
     "chest":         [1.2, "axe"],
     "kiln":          [2.4, "pick"],
     "hearth":        [2.4, "pick"],
+    "tape_player":   [0.5, "axe"],
     "snow":          [0.4, "shovel"],
     "skystone":      [3.0, "pick"],
     "sea_stone":     [2.4, "pick"],

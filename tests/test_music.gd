@@ -41,6 +41,8 @@ func test_the_carols_are_whole_and_only_for_christmas() -> void:
 			for n: Array in p.bars[i]:
 				beats += float(n[1])
 			assert_near(beats, float(p.bar), 0.001, "%s bar %d is full" % [id, i + 1])
+			if p.bars[i][0][0] == null:
+				continue  # (it begins with a rest)
 			var first: Array = MusicMaker._chord(p, p.chords[i][0]).map(func(n: int) -> int: return n % 12)
 			assert_true(MusicMaker._scale(p, int(p.bars[i][0][0])) % 12 in first, "%s bar %d: its first note belongs to its chord" % [id, i + 1])
 	var m := MusicPlayer.new()

@@ -82,6 +82,8 @@ var folk: Callable
 var storage: Callable
 ## Returns SignSync.to_save() (S6-8), saved as "signs".
 var signs: Callable
+## Returns TapeSync.to_save() (S7-6), saved as "tapes".
+var tapes: Callable
 ## Returns VillageSync.to_save() (S6-9), saved as "villages".
 var villages: Callable
 ## Returns ChristmasSync.to_save() (S6-10), saved as "christmas".
@@ -301,6 +303,8 @@ func _envelope() -> Dictionary:
 		extras["storage"] = storage.call()
 	if signs.is_valid():
 		extras["signs"] = signs.call()
+	if tapes.is_valid():
+		extras["tapes"] = tapes.call()
 	if villages.is_valid():
 		extras["villages"] = villages.call()
 	if christmas.is_valid():

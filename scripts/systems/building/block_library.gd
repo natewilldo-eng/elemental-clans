@@ -86,7 +86,9 @@ const GATE_SWUNG := 165   # 165-172
 ## 173-201: the Christmas blocks (FestiveShapes, S6-10).
 ## S7-5: a hearth to cook at: a pot over a small fire (a crafting station, and it gives light).
 const HEARTH := 203
-const LAST_ID := HEARTH
+## S7-6: a tape player (TapeSync), its front towards whoever put it down, as CHEST.
+const TAPE_PLAYER := 204        # 204-207
+const LAST_ID := TAPE_PLAYER + 3
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE}
@@ -100,7 +102,7 @@ const RUNS := {PLANK_STAIRS: 4, STONE_STAIRS: 4, LADDER: 4, FENCE: 2, GATE: 2, G
 	DOOR_TOP: 4, DOOR_OPEN: 4, DOOR_OPEN_TOP: 4, DOOR_MIRRORED: 4, DOOR_MIRRORED_TOP: 4,
 	DOOR_MIRRORED_OPEN: 4, DOOR_MIRRORED_OPEN_TOP: 4, TerrainGenerator.DRIFTWOOD: 2, TerrainGenerator.VINES: 4, TerrainGenerator.FALLEN_LOG: 2,
 	TerrainGenerator.FLOWERING_VINES: 4, SEA_STAIRS: 4, CITY_STAIRS: 4, MOSSY_CITY_STAIRS: 4, CHEST: 4,
-	CHAIR: 4, ARMCHAIR: 4, BOOKSHELF: 4, SIGN: 4, WALL_SIGN: 4, GATE_SWUNG: 8,
+	CHAIR: 4, ARMCHAIR: 4, BOOKSHELF: 4, SIGN: 4, WALL_SIGN: 4, TAPE_PLAYER: 4, GATE_SWUNG: 8,
 	FestiveShapes.TREE: 8, FestiveShapes.WREATH: 4, FestiveShapes.GARLAND: 4, FestiveShapes.STRING_LIGHTS: 4, FestiveShapes.STOCKING: 4}
 ## How thick a door is.
 const DOOR_THICKNESS := 0.125
@@ -210,6 +212,7 @@ const COLORS := {
 	197: Color(0.78, 0.14, 0.15), 198: Color(0.95, 0.96, 0.99), 199: Color(0.78, 0.14, 0.15), 200: Color(0.2, 0.46, 0.25),
 	201: Color(0.2, 0.42, 0.78), 202: Color(0.95, 0.75, 0.27),
 	HEARTH: Color(0.52, 0.47, 0.43),
+	204: Color(0.66, 0.24, 0.22), 205: Color(0.66, 0.24, 0.22), 206: Color(0.66, 0.24, 0.22), 207: Color(0.66, 0.24, 0.22),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -280,7 +283,7 @@ static func way_of(id: int) -> int:
 ## wall stays as it hangs.)
 static func turned(id: int) -> int:
 	var start := run_start(id)
-	if not (STAIRS.has(start) or start in [FENCE, GATE, CHEST, CHAIR, ARMCHAIR, BOOKSHELF, SIGN, TerrainGenerator.DRIFTWOOD, TerrainGenerator.FALLEN_LOG,
+	if not (STAIRS.has(start) or start in [FENCE, GATE, CHEST, TAPE_PLAYER, CHAIR, ARMCHAIR, BOOKSHELF, SIGN, TerrainGenerator.DRIFTWOOD, TerrainGenerator.FALLEN_LOG,
 			DOOR, DOOR_TOP, DOOR_OPEN, DOOR_OPEN_TOP, DOOR_MIRRORED, DOOR_MIRRORED_TOP, DOOR_MIRRORED_OPEN, DOOR_MIRRORED_OPEN_TOP]):
 		return -1
 	if int(RUNS[start]) == 2:
@@ -316,7 +319,7 @@ static func placed(block: int, dir: Vector3i) -> int:
 	if STAIRS.has(block):
 		return block + i
 	match block:
-		LADDER, DOOR, CHEST, CHAIR, ARMCHAIR, BOOKSHELF, SIGN, FestiveShapes.WREATH, FestiveShapes.GARLAND, FestiveShapes.STRING_LIGHTS, FestiveShapes.STOCKING, TerrainGenerator.VINES, TerrainGenerator.FLOWERING_VINES:
+		LADDER, DOOR, CHEST, TAPE_PLAYER, CHAIR, ARMCHAIR, BOOKSHELF, SIGN, FestiveShapes.WREATH, FestiveShapes.GARLAND, FestiveShapes.STRING_LIGHTS, FestiveShapes.STOCKING, TerrainGenerator.VINES, TerrainGenerator.FLOWERING_VINES:
 			return block + i
 		TerrainGenerator.DRIFTWOOD, TerrainGenerator.FALLEN_LOG:
 			return block + (0 if dir.x != 0 else 1)  # lies the way the player looks
@@ -356,6 +359,11 @@ static func is_ladder(id: int) -> bool:
 ## True for a chest facing any way.
 static func is_chest(id: int) -> bool:
 	return run_start(id) == CHEST
+
+
+## True for a tape player facing any way (S7-6, TapeSync).
+static func is_tape_player(id: int) -> bool:
+	return run_start(id) == TAPE_PLAYER
 
 
 ## True for a chair or armchair facing any way (S6-8, SeatSync).
@@ -472,6 +480,11 @@ static func boxes(id: int) -> Array[AABB]:
 		CHEST:  # the box, and its lid a little wider
 			out.append(AABB(Vector3(0.0625, 0, 0.0625), Vector3(0.875, 0.5625, 0.875)))
 			out.append(AABB(Vector3(0.03125, 0.5625, 0.03125), Vector3(0.9375, 0.28125, 0.9375)))
+		TAPE_PLAYER:  # a long low case with a handle over it
+			var case: Array[AABB] = [AABB(Vector3(0.0625, 0, 0.3125), Vector3(0.875, 0.5, 0.375)), AABB(Vector3(0.1875, 0.5, 0.46), Vector3(0.0625, 0.125, 0.08)),
+				AABB(Vector3(0.75, 0.5, 0.46), Vector3(0.0625, 0.125, 0.08)), AABB(Vector3(0.1875, 0.625, 0.46), Vector3(0.625, 0.0625, 0.08))]
+			for b in case:
+				out.append(b if DIRS[way].x == 0 else AABB(Vector3(b.position.z, b.position.y, b.position.x), Vector3(b.size.z, b.size.y, b.size.x)))
 		CHAIR, ARMCHAIR:
 			var soft := start == ARMCHAIR
 			var back: Vector3i = DIRS[way]
@@ -1055,6 +1068,11 @@ static func tiles_for(id: int) -> Array[int]:
 			var fronts: Array[int] = [VoxelBlockyModel.SIDE_NEGATIVE_X, VoxelBlockyModel.SIDE_POSITIVE_X, VoxelBlockyModel.SIDE_NEGATIVE_Z, VoxelBlockyModel.SIDE_POSITIVE_Z]
 			c[fronts[way_of(id)]] = BlockTextures.Tile.CHEST_FRONT
 			return c
+		TAPE_PLAYER:
+			var p: Array[int] = all.call(BlockTextures.Tile.TAPE_CASE)
+			var faces: Array[int] = [VoxelBlockyModel.SIDE_NEGATIVE_X, VoxelBlockyModel.SIDE_POSITIVE_X, VoxelBlockyModel.SIDE_NEGATIVE_Z, VoxelBlockyModel.SIDE_POSITIVE_Z]
+			p[faces[way_of(id)]] = BlockTextures.Tile.TAPE_FRONT
+			return p
 		BOOKSHELF:
 			var b: Array[int] = all.call(BlockTextures.Tile.PLANKS)
 			var fronts: Array[int] = [VoxelBlockyModel.SIDE_NEGATIVE_X, VoxelBlockyModel.SIDE_POSITIVE_X, VoxelBlockyModel.SIDE_NEGATIVE_Z, VoxelBlockyModel.SIDE_POSITIVE_Z]

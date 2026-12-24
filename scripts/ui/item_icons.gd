@@ -75,6 +75,8 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 		return _pet_wear(item)
 	if Meals.is_food(item):
 		return _dish(Meals.look(item))
+	if item == Tapes.BLANK or Tapes.is_tape(item):
+		return _tape(Color(0.93, 0.92, 0.88) if item == Tapes.BLANK else Tapes.all()[item].color as Color)
 	return _unknown()
 
 
@@ -230,6 +232,8 @@ static func _building_block(block: int, tiles: Array[int]) -> Image:
 	match BlockLibrary.run_start(block):
 		BlockLibrary.CHAIR, BlockLibrary.ARMCHAIR, BlockLibrary.TABLE, BlockLibrary.SKYSTONE_LAMP, BlockLibrary.SIGN:
 			return boxes_picture(BlockLibrary.boxes(BlockLibrary.run_start(block) + (3 if BlockLibrary.RUNS.has(BlockLibrary.run_start(block)) else 0)), tiles)
+		BlockLibrary.TAPE_PLAYER:
+			return _tape_player()
 		BlockLibrary.BOOKSHELF:
 			return flat_tile(BlockTextures.Tile.BOOKS)
 		BlockLibrary.PET_BED:
@@ -256,6 +260,34 @@ static func _building_block(block: int, tiles: Array[int]) -> Image:
 		BlockLibrary.FENCE, BlockLibrary.GATE:
 			return _fence(BlockLibrary.run_start(block) == BlockLibrary.GATE)
 	return box_picture(tiles, Vector3.ONE)
+
+
+## S7-6: a tape player from the front.
+static func _tape_player() -> Image:
+	var img := _blank()
+	for l: Array in [[Vector2(11, 20), Vector2(11, 10)], [Vector2(11, 10), Vector2(37, 10)], [Vector2(37, 10), Vector2(37, 20)]]:
+		_line(img, l[0], l[1], 1.8, Color(0.27, 0.24, 0.25))
+	var front := BlockTextures.make_tile(BlockTextures.Tile.TAPE_FRONT, 0).get_region(Rect2i(2, 16, 28, 16))
+	front.resize(42, 24, Image.INTERPOLATE_NEAREST)
+	img.blit_rect(front, Rect2i(0, 0, 42, 24), Vector2i(3, 17))
+	return img
+
+
+## S7-6: a cassette with a label in `color`.
+static func _tape(color: Color) -> Image:
+	var img := _blank()
+	var rect := func(a: Vector2, b: Vector2, c: Color) -> void:
+		_poly(img, PackedVector2Array([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)]), c)
+	rect.call(Vector2(4, 10), Vector2(44, 39), Color(0.12, 0.12, 0.14))
+	rect.call(Vector2(5.5, 11.5), Vector2(42.5, 37.5), Color(0.33, 0.33, 0.37))
+	rect.call(Vector2(8, 14), Vector2(40, 31), color)
+	rect.call(Vector2(8, 14), Vector2(40, 17.5), color.lerp(Color.WHITE, 0.55))
+	rect.call(Vector2(12, 20), Vector2(36, 28.5), Color(0.12, 0.12, 0.14))
+	for x: float in [17.5, 30.5]:
+		_disc(img, Vector2(x, 24.2), 3.4, Color(0.95, 0.94, 0.9))
+		_disc(img, Vector2(x, 24.2), 1.4, Color(0.12, 0.12, 0.14))
+	_poly(img, PackedVector2Array([Vector2(14, 33), Vector2(34, 33), Vector2(36.5, 37.5), Vector2(11.5, 37.5)]), Color(0.2, 0.2, 0.23))
+	return img
 
 
 static func _fence(gate: bool) -> Image:

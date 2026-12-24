@@ -22,6 +22,8 @@ var volume := 0.5
 
 ## S6-16: it is the Christmas season: every other piece is a carol, beginning with one.
 var christmas := false
+## S7-6: a tape is playing near this player: whatever plays by itself fades away, and nothing begins.
+var hushed := false
 
 var _carol_next := true
 var _carols: Array[String] = []
@@ -64,22 +66,25 @@ func pick() -> String:
 		_carol_next = not _carol_next
 		if not _carol_next:
 			if _carols.is_empty():
-				_carols = carols()
-				if _carols[-1] == _last_carol or (_last_carol == "" and _rng.randf() < 0.5):
-					_carols.reverse()  # (in turn, from either)
+				_carols = _mixed(carols(), _last_carol)
 			_last_carol = _carols.pop_back()
 			return _last_carol
 	if _bag.is_empty():
-		_bag = pieces()
-		for i in range(_bag.size() - 1, 0, -1):
-			var j := _rng.randi_range(0, i)
-			var held := _bag[i]
-			_bag[i] = _bag[j]
-			_bag[j] = held
-		if _bag[-1] == _last:
-			_bag.push_front(_bag.pop_back())
+		_bag = _mixed(pieces(), _last)
 	_last = _bag.pop_back()
 	return _last
+
+
+## `list` in a random order, `last` not at its end (which is taken first).
+func _mixed(list: Array[String], last: String) -> Array[String]:
+	for i in range(list.size() - 1, 0, -1):
+		var j := _rng.randi_range(0, i)
+		var held := list[i]
+		list[i] = list[j]
+		list[j] = held
+	if list[-1] == last:
+		list.push_front(list.pop_back())
+	return list
 
 
 ## Sets how loud (0..1) and remembers it.
@@ -97,10 +102,10 @@ func next() -> void:
 func _process(delta: float) -> void:
 	if playing == "":
 		quiet -= delta
-		if quiet <= 0.0 and volume > 0.0:
+		if quiet <= 0.0 and volume > 0.0 and not hushed:
 			_start(pick())
 		return
-	var target := 0.0 if _stopping or volume <= 0.0 else 1.0
+	var target := 0.0 if _stopping or volume <= 0.0 or hushed else 1.0
 	_level = move_toward(_level, target, delta / FADE)
 	_player.volume_db = linear_to_db(maxf(_level * volume * LOUDEST, 0.0001))
 	if _level <= 0.0 and target == 0.0:

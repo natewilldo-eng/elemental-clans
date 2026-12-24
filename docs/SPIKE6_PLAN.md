@@ -35,6 +35,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S6-28 | Cooking: a hearth, eight dishes that give quick feet, warmth or hearts for a while; nobody is ever hungry | Built |
 | S6-29 | Memory stone prizes as fast as before the verses were learned by heart: a keepsake for every step, paint for every ten stones solved | Built |
 | S7-0 | The Christmas sleigh: it comes down broken near the players once a season, is mended, and its three reindeer are led home; a present for everyone, and it flies over at night; gone on 6 January | Built |
+| S7-6 | Four more carols; a tape player and cassette tapes: blank ones record the music you hear or copy another tape, carols are made in the season; everyone near hears the same | Built |
 
 Seasonal packs have a plan of their own: docs/SEASONS_PLAN.md.
 

@@ -209,6 +209,9 @@ static func migrate(env: Dictionary) -> Dictionary:
 		data["format_version"] = 30
 	if v < 31:
 		# v30 -> v31: the Christmas sleigh (S7-0), in "christmas". Older worlds have none yet: one comes down.
+		# And the tapes in tape players (S7-6): none.
+		if not data.get("tapes") is Array:
+			data["tapes"] = []
 		data["format_version"] = 31
 	# if v < 32: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}

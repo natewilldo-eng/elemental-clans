@@ -1,0 +1,18 @@
+{
+  "format_version": 1,
+  "_comment": "S7-6: cassette tapes (Tapes): the item, the piece of music on it (MusicMaker) and the colour of its label.",
+  "tapes": {
+    "tape_first_light":      {"piece": "first_light",      "color": "#e8b04a"},
+    "tape_slow_river":       {"piece": "slow_river",       "color": "#4f8fc0"},
+    "tape_empty_chapel":     {"piece": "empty_chapel",     "color": "#8f86a8"},
+    "tape_snow_letters":     {"piece": "snow_letters",     "color": "#bfe0ee"},
+    "tape_lamplight":        {"piece": "lamplight",        "color": "#d9793c"},
+    "tape_old_garden":       {"piece": "old_garden",       "color": "#6fa052"},
+    "tape_silent_night":     {"piece": "silent_night",     "color": "#2f4a86"},
+    "tape_joy":              {"piece": "joy_to_the_world", "color": "#f2d25c"},
+    "tape_jingle_bells":     {"piece": "jingle_bells",     "color": "#c8343a"},
+    "tape_deck_the_halls":   {"piece": "deck_the_halls",   "color": "#2f7d47"},
+    "tape_first_noel":       {"piece": "the_first_noel",   "color": "#a45fc0"},
+    "tape_faithful":         {"piece": "o_come_all_ye_faithful", "color": "#e7ddc6"}
+  }
+}

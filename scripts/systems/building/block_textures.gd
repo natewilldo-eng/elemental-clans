@@ -50,8 +50,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# Spike 6: furniture
 	FABRIC, BOOKS, RUG_RED, RUG_VIOLET, RUG_GREEN, LAMP, SIGN, PET_BED_TOP,
 	# The hearth (S7-5)
-	HEARTH_SIDE, HEARTH_TOP }
-const TILE_COUNT := 89
+	HEARTH_SIDE, HEARTH_TOP,
+	# The tape player (S7-6)
+	TAPE_FRONT, TAPE_CASE }
+const TILE_COUNT := 91
 
 ## S5-1: tiles whose green parts take the colour of the biome they grow in (BiomeTint).
 const TINTED: Array[int] = [Tile.GRASS_TOP, Tile.GRASS_SIDE, Tile.LEAVES, Tile.BIRCH_LEAVES, Tile.PINE_NEEDLES,
@@ -138,6 +140,8 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_hearth_side(img, rng)
 		Tile.HEARTH_TOP:
 			_hearth_top(img, rng)
+		Tile.TAPE_FRONT, Tile.TAPE_CASE:
+			_tape_player(img, rng, kind == Tile.TAPE_FRONT)
 		Tile.KILN_SIDE:
 			_kiln(img, rng, false)
 		Tile.KILN_TOP:
@@ -446,6 +450,28 @@ static func _hearth_top(img: Image, rng: RandomNumberGenerator) -> void:
 		for y in 3:
 			for x in 3:
 				img.set_pixel(int(bit[0]) + x, int(bit[1]) + y, bit[2])
+
+
+## S7-6: a tape player: a red case with a cream rim; on its front two speakers, a little window with two reels, and keys.
+## (The case fills the rows below y 16; its handle, above, is dark.)
+static func _tape_player(img: Image, rng: RandomNumberGenerator, front: bool) -> void:
+	var red := Color(0.7, 0.23, 0.2)
+	var cream := Color(0.92, 0.85, 0.7)
+	for y in range(TILE):
+		for x in range(TILE):
+			var c := red if y >= 16 else Color(0.27, 0.24, 0.25)
+			if y == 16 or y == 17 or y == TILE - 1:
+				c = cream
+			if front and y >= 16:
+				for middle: float in [7.5, 23.5]:
+					var d := Vector2(x - middle, y - 24.5).length()
+					if d < 4.7:
+						c = cream if d > 3.7 else (Color(0.2, 0.18, 0.19) if d > 1.5 else Color(0.45, 0.42, 0.42))
+				if x >= 12 and x <= 19 and y >= 20 and y <= 25:
+					c = cream if (y == 22 or y == 23) and x in [13, 14, 17, 18] else Color(0.16, 0.17, 0.2)
+				if y >= 28 and y <= 29 and x >= 12 and x <= 19 and x % 3 != 2:
+					c = cream
+			img.set_pixel(x, y, c.lightened(rng.randf_range(0.0, 0.05)))
 
 
 ## S5-27: a chest: warm boards in a dark frame, a line where the lid closes, and a brass clasp on its front. (Its box

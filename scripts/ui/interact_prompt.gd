@@ -56,6 +56,8 @@ var puzzles: PuzzleSync
 var jeep: JeepFleet
 ## S7-0.
 var sleigh: SleighSync
+## S7-6.
+var tapes: TapeSync
 ## Optional: beds you look at can be slept in (S3-11).
 var sleep: SleepSync
 ## Optional: doors and gates you look at open and shut (S4-2).
@@ -250,6 +252,8 @@ func door_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 		return {"type": "chair", "key": "chair", "cell": hit.position, "taken": chairs != null and hit.position in chairs.seats.values()}
 	if BlockLibrary.is_sign(id):
 		return {"type": "sign", "key": "sign", "cell": hit.position}
+	if BlockLibrary.is_tape_player(id) and tapes != null:
+		return {"type": "tapes", "key": "tapes", "cell": hit.position, "words": tapes.prompt_for(hit.position, _holding())}
 	if FestiveShapes.is_present(id):
 		return {"type": "present", "key": "present", "cell": hit.position}
 	if ChristmasSync.trimmed(id, _holding()) >= 0:
@@ -287,6 +291,8 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 		if not spot.get("mended", false):
 			return Strings.t("ui.interact.sleigh_mend", {"missing": str(spot.get("missing_text", ""))})
 		return Strings.t("ui.interact.sleigh_gift" if spot.get("ready", false) else "ui.interact.sleigh_tracks")
+	if spot.type == "tapes":
+		return str(spot.get("words", ""))
 	if spot.type == "storage":
 		return Strings.t("ui.interact.open_chest")
 	if spot.type == "chair":
@@ -420,6 +426,8 @@ func interact(spot: Dictionary) -> void:
 			chairs.request_sit(spot.cell)
 	elif spot.type == "chair_up":
 		chairs.request_rise()
+	elif spot.type == "tapes":
+		tapes.request_use(spot.cell, held_slot.call())
 	elif spot.type == "sign":
 		sign_chosen.emit(spot.cell)
 	elif spot.type == "present" or spot.type == "trim":
