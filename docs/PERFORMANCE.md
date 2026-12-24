@@ -207,3 +207,17 @@ standing in the village (87 ms in 20 s) had 3 ms of scripts and 78 ms inside God
 inside the drawing, and stayed with the crash watcher off, all of the world's scripts frozen, the land hidden, everything but the land
 hidden, and no sky (12-14 s each). A plain Godot project with 2,500 spheres and nothing of ours has it on the same beat (11 in 18 s); an
 empty scene does not. So it is the driver, or something else on the PC, once the graphics chip has work. Other PCs were not tried.
+
+## S8-4, distant hills (2026-12-24)
+Same laptop, 1280x720, vsync off, a new world, standing. Off, on, off and on again, 2-3 s each; the same scene swings by 20-40 fps between
+runs, so a cost smaller than that cannot be seen this way.
+
+| Scene | Off | On |
+|-------|-----|----|
+| Low, meadow | 108, 149 fps | 152, 124 fps |
+| Low, Highlands | 128, 158 fps | 161, 148 fps |
+| Medium, meadow at sunset | 95, 126 fps | 82, 144 fps |
+| Medium, by a lake at sunset | 91, 94 fps | 85, 93 fps |
+
+No difference beyond the noise. 66-83 tiles are made on a worker thread in 1.5-3 s, 6 s after a world opens, at 82-136 fps meanwhile with no
+frame over 33 ms. The first tile froze the picture for about 240 ms while the driver readied its shader; that now happens as the world opens.

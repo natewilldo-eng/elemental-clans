@@ -64,6 +64,8 @@ static var _stars: ImageTexture
 ## S5-36: optional Callable() -> bool: the camera is down in the catacombs; and how far that has faded in (0..1).
 var in_halls: Callable
 var underground := 0.0
+## The sky's colour at the horizon just now (FarLand fades into it).
+var horizon := Color(0.7, 0.8, 0.9)
 static var _clouds: NoiseTexture2D
 const NIGHT_AMBIENT := Color(0.36, 0.42, 0.6)
 const SKY_SHADER := "res://scripts/world/sky.gdshader"
@@ -281,6 +283,7 @@ func apply() -> void:
 	look = WeatherEvents.with_flash(look, flash)
 	look = with_dark_mist(look, dark_mist_amount)
 	look = with_halls(look, underground)
+	horizon = look.sky_horizon
 	var to_sun := DayClock.sun_direction(clock.hour)
 	if _sun != null:
 		_sun.light_color = look.sun_color

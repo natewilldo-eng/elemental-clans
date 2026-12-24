@@ -1,0 +1,35 @@
+shader_type spatial;
+// S8-4: the land beyond the loaded land (FarLand), fading into the colour of the sky at the horizon.
+render_mode cull_back, diffuse_lambert, specular_disabled, shadows_disabled;
+
+uniform float near = 64.0;
+uniform float reach = 512.0;
+uniform vec3 horizon : source_color = vec3(0.7, 0.8, 0.9);
+uniform vec3 haze_color : source_color = vec3(0.7, 0.8, 0.9);
+uniform float haze_density = 0.001;
+uniform float snow = 0.0;
+
+varying vec2 off;
+varying vec3 up;
+
+void vertex() {
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	off = w.xz - CAMERA_POSITION_WORLD.xz;
+	// Under the real land where the two meet.
+	VERTEX.y -= 4.0 * (1.0 - smoothstep(near + 8.0, near + 56.0, max(abs(off.x), abs(off.y))));
+	up = NORMAL;
+}
+
+void fragment() {
+	if (max(abs(off.x), abs(off.y)) < near - 20.0) {
+		discard;
+	}
+	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	c = mix(c, vec3(0.66, 0.72, 0.82), snow * smoothstep(0.3, 0.8, up.y) * COLOR.a);
+	ALBEDO = c;
+	ROUGHNESS = 1.0;
+	float d = length(off);
+	float haze = 1.0 - exp(-haze_density * d);
+	float gone = smoothstep(reach * 0.35, reach * 0.98, d);
+	FOG = vec4(mix(haze_color, horizon, gone), max(haze, gone));
+}

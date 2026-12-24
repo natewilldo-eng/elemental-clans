@@ -94,6 +94,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/ui/haven_look.gd | S7-17: how every window looks (parchment, leather buttons, dark slots with gold round the chosen one): HavenLook.dress(panel, margin); colours for text on paper are its constants |
 | scripts/ui/{settings_panel,settings_window}.gd | S5-25: this player's settings, in the main menu and in a world (F2) with the way back to the menu |
 | scripts/world/far_places.gd | S5-2: notes, chests, mist and glow of far places, made as a player comes near |
+| scripts/world/far_land.{gd,gdshader} | S8-4: the hills, trees and sea beyond the loaded land, in the haze, from the seed: made a tile at a time on a worker thread; only looks |
 | scripts/systems/structures/{structure,structure_placer}.gd | Hand-built structures from data/structures (overlay, turning) and where each stands: tower, nook, landmarks (S4-11) |
 | scripts/world/glade_effects.gd | Each glade's dusk glow and night fireflies |
 | scripts/systems/lights/{block_light_data,light_chooser}.gd | S4-12: which blocks give light (data/lights.json), dusk and dawn fade, choosing the nearest for the few real lights |

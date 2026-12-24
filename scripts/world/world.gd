@@ -102,6 +102,7 @@ var light_shafts: LightShafts
 var place_sounds: PlaceSounds
 var music: MusicPlayer
 var biome_tints: BiomeTintMap
+var far_land: FarLand
 var mist_watch: MistWatch
 var shadows: ShadowSync
 var shadow_view: ShadowView
@@ -699,7 +700,7 @@ func _start(p_seed: int) -> void:
 func _setup_keeping() -> void:
 	get_viewport().disable_3d = true
 	Engine.max_fps = KEEPING_FPS
-	for n: Node in [wildlife, weather, light_shafts, place_sounds, music, tapes, mist_banks, shadow_view, biome_tints, snow, get_node_or_null("WindSound")]:
+	for n: Node in [wildlife, weather, light_shafts, place_sounds, music, tapes, mist_banks, shadow_view, biome_tints, snow, far_land, get_node_or_null("WindSound")]:
 		if n != null:
 			n.process_mode = Node.PROCESS_MODE_DISABLED
 	var rules := BreakTime.load_saved()
@@ -956,7 +957,9 @@ func apply_graphics(level: String) -> void:
 		to.shafts = light_shafts
 	if local_player != null:
 		to.viewer = local_player.get_node_or_null("VoxelViewer")
-	GraphicsQuality.apply(level, to)
+	var p := GraphicsQuality.apply(level, to)
+	if far_land != null:
+		far_land.near = float(p.view_distance)
 
 
 ## Gives the terrain its mesher, generator (seed + edits) and bounds. Host: at once. Client: when
@@ -969,6 +972,14 @@ func _start_terrain() -> void:
 	biome_tints.name = "BiomeTintMap"
 	biome_tints.setup(world_seed, BlockLibrary.last_materials, func() -> Camera3D: return get_viewport().get_camera_3d())
 	add_child(biome_tints)
+	if DisplayServer.get_name() != "headless":  # S8-4: the hills beyond it (nobody would see them otherwise)
+		far_land = FarLand.new()
+		far_land.name = "FarLand"
+		far_land.setup(world_seed)
+		far_land.camera = biome_tints.camera
+		far_land.environment = $WorldEnvironment.environment
+		far_land.look = func() -> Array: return [day_night.horizon, snow.amount * SnowCover.COVER if snow != null else 0.0]
+		add_child(far_land)
 	snow = SnowCover.new()  # S6-10
 	snow.name = "SnowCover"
 	snow.camera = func() -> Camera3D: return get_viewport().get_camera_3d()
