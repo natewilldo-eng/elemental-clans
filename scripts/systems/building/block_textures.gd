@@ -403,7 +403,7 @@ static func _kiln(img: Image, rng: RandomNumberGenerator, top: bool) -> void:
 
 ## S7-5: the hearth from the side: a wide low opening in the stones, with logs burning in it.
 static func _hearth_side(img: Image, rng: RandomNumberGenerator) -> void:
-	CleanTiles._bricks(img, rng)
+	_sooty_bricks(img, rng)
 	for y in range(TILE):
 		for x in range(TILE):
 			var dx := absf(x - TILE / 2.0 + 0.5)
@@ -420,20 +420,29 @@ static func _hearth_side(img: Image, rng: RandomNumberGenerator) -> void:
 				img.set_pixel(x, y, c.lightened(rng.randf_range(0.0, 0.05)))
 
 
+## Bricks too dark to glow (block.gdshader, GLOW: only bright pixels do).
+static func _sooty_bricks(img: Image, rng: RandomNumberGenerator) -> void:
+	CleanTiles._bricks(img, rng)
+	for y in range(TILE):
+		for x in range(TILE):
+			var c := img.get_pixel(x, y)
+			img.set_pixel(x, y, c * Color(0.78, 0.75, 0.73) if c.v < 0.68 else c * Color(0.5 / c.v, 0.49 / c.v, 0.48 / c.v))
+
+
 ## S7-5: the hearth from above: an iron pot of something good.
 static func _hearth_top(img: Image, rng: RandomNumberGenerator) -> void:
-	CleanTiles._bricks(img, rng)
+	_sooty_bricks(img, rng)
 	for y in range(TILE):
 		for x in range(TILE):
 			var d := Vector2(x - TILE / 2.0 + 0.5, y - TILE / 2.0 + 0.5).length()
 			if d < 13.0:
 				var c := Color(0.2, 0.2, 0.22)  # the pot's rim
 				if d < 10.5:
-					c = Color(0.72, 0.4, 0.18)
+					c = Color(0.6, 0.33, 0.15)
 				if d >= 10.5 and x < TILE / 2 and y < TILE / 2:
 					c = Color(0.36, 0.36, 0.39)
 				img.set_pixel(x, y, c.lightened(rng.randf_range(0.0, 0.05)))
-	for bit: Array in [[10, 12, Color(0.93, 0.62, 0.2)], [19, 10, Color(0.5, 0.68, 0.32)], [15, 18, Color(0.95, 0.85, 0.6)], [21, 18, Color(0.93, 0.62, 0.2)], [11, 20, Color(0.5, 0.68, 0.32)]]:
+	for bit: Array in [[10, 12, Color(0.68, 0.45, 0.14)], [19, 10, Color(0.4, 0.56, 0.26)], [15, 18, Color(0.68, 0.6, 0.42)], [21, 18, Color(0.68, 0.45, 0.14)], [11, 20, Color(0.4, 0.56, 0.26)]]:
 		for y in 3:
 			for x in 3:
 				img.set_pixel(int(bit[0]) + x, int(bit[1]) + y, bit[2])

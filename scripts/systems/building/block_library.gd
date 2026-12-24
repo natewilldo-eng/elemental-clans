@@ -626,7 +626,7 @@ static func build() -> VoxelBlockyLibrary:
 				cube.transparency_index = 1
 				cube.set_material_override(0, see_through)
 			else:
-				cube.set_material_override(0, opaque)
+				cube.set_material_override(0, glow if id == HEARTH else opaque)  # (its fire shows at night, and melts the snow on it)
 			model = cube
 		var index := library.add_model(model)
 		assert(index == id, "BlockLibrary model order must match block ids")
