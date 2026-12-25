@@ -56,6 +56,35 @@ func test_every_world_has_caves_one_can_walk_to_the_end_of() -> void:
 			assert_eq(T.block_at(sd, c.mouth.x, c.mouth.y + 1, c.mouth.z), T.AIR)
 
 
+func test_words_and_a_chest_that_only_the_dawn_lens_shows() -> void:
+	_begin()
+	var with := 0
+	var all := 0
+	var said := {}
+	for sd: int in SEEDS:
+		for c: Dictionary in Caves.near(sd, Vector2.ZERO, 1200.0):
+			all += 1
+			var dawn: Array = (c.markers as Array).filter(func(m: Dictionary) -> bool: return m.get("hidden", false))
+			if dawn.is_empty():
+				continue
+			with += 1
+			assert_eq(dawn.map(func(m: Dictionary) -> String: return m.id), ["dawn_words", "dawn"])
+			var spots := {}
+			for m: Dictionary in c.markers:
+				assert_false(spots.has(m.pos), "%s: two things at one place" % c.id)
+				spots[m.pos] = true
+			for m: Dictionary in dawn:
+				assert_eq(T.block_at(sd, m.pos.x, m.pos.y, m.pos.z), T.AIR)
+				assert_true(BuildingController.is_solid(T.block_at(sd, m.pos.x, m.pos.y - 1, m.pos.z)), "a floor")
+			var on: Vector3i = dawn[0].pos + StructureSync._wall_dir(dawn[0])
+			assert_true(BuildingController.is_solid(T.block_at(sd, on.x, on.y, on.z)), "a wall")
+			assert_true(Vector3(dawn[0].pos).distance_to(c.hall.at) < float(c.hall.radius) + 3.0, "in the great hall")
+			assert_true(Strings.has(dawn[0].text) and Strings.has(dawn[0].title), dawn[0].text)
+			said[dawn[0].text] = true
+	assert_true(with >= all * 0.9, "%d of %d" % [with, all])
+	assert_eq(said.size(), 3, "not the same words everywhere")
+
+
 func test_rock_over_it_and_no_water_near() -> void:
 	_begin()
 	for sd: int in SEEDS:

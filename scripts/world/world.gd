@@ -65,6 +65,8 @@ var trades: TradeSync
 var christmas: ChristmasSync
 var sleigh: SleighSync
 var sleigh_ride: SleighRide
+var fishing: FishingSync
+var hand_view: HandView
 ## S7-10: carrying the villages' light from one to the next, at Christmas.
 var lantern: LanternSync
 ## The commands of the debug console.
@@ -196,6 +198,10 @@ func _ready() -> void:
 		var b := players.get_node_or_null(str(peer)) as PlayerController
 		return b == null or b.sleeping or (jeeps != null and (jeeps.is_riding(peer) or jeeps.is_afloat(peer)))
 	add_child(chairs)
+	fishing = FishingSync.new()  # S8-9
+	fishing.name = "FishingSync"  # same path on every peer: its RPCs depend on it
+	fishing.bodies = _player_bodies
+	add_child(fishing)
 	giving = GiveSync.new()
 	giving.name = "GiveSync"  # same path on every peer: its RPCs depend on it
 	giving.player_for = edit_sync.player_for
@@ -374,6 +380,16 @@ func _start(p_seed: int) -> void:
 	storage.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("storage") if not save.is_empty() else null)
 	chairs.setup(building, 1 if edit_sync.is_host else 0)
 	giving.setup(building, 1 if edit_sync.is_host else 0)
+	fishing.local_peer = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
+	fishing.hour = func() -> float: return day_night.clock.hour
+	fishing.raining = func() -> bool: return day_night.weather_amount(Weather.RAIN) > 0.3
+	fishing.setup(building, 1 if edit_sync.is_host else 0)
+	var fishing_view := FishingView.new()
+	fishing_view.name = "FishingView"
+	fishing_view.bodies = _player_bodies
+	fishing_view.hand = func() -> HandView: return hand_view if is_instance_valid(hand_view) else null
+	fishing_view.setup(fishing)
+	add_child(fishing_view)
 	signs.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("signs") if not save.is_empty() else null)
 	waystones.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("waystones") if not save.is_empty() else null)
 	puzzles.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("puzzles") if not save.is_empty() else null)
@@ -1085,6 +1101,7 @@ func _setup_local_player() -> void:
 	p.add_child(interactor)
 	var hand := HandView.new()  # S6-18
 	hand.name = "HandView"
+	hand_view = hand
 	hand.setup(p, interactor)
 	p.get_node("Head/Camera3D").add_child(hand)
 	var hotbar := Hotbar.new()
@@ -1296,6 +1313,7 @@ func _setup_local_player() -> void:
 		if cause == "hunger":
 			prompt.show_message(Strings.t("hunger.hurts")))
 	interactor.boat_used.connect(boats.request_launch)
+	interactor.rod_used.connect(fishing.use)
 	food.ate.connect(func(item: String) -> void: prompt.show_message(Strings.t("meal.ate", {"dish": registry.display_name(item), "does": Meals.line(item)})))
 	food.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(FoodSync.ERRORS[why])))
 	interactor.tool_used.connect(func(item: String) -> void: elements.request_use(item, -camera.global_basis.z))
@@ -1353,6 +1371,7 @@ func _setup_local_player() -> void:
 	prompt.jeep = jeeps
 	prompt.boats = boats
 	boats.message.connect(prompt.show_message)
+	fishing.told.connect(func(text: String) -> void: prompt.show_message(text))
 	jeeps.message.connect(prompt.show_message)
 	if weather_events != null:
 		weather_events.message.connect(prompt.show_message)

@@ -29,6 +29,8 @@ func test_each_lives_only_in_its_own_biome_and_dogs_in_packs() -> void:
 	var counts := {}
 	var dogs_by_spot := {}
 	for s: Dictionary in WildSpawner.spots_near(SEED, Vector3.ZERO, 400.0, biomes):
+		if s.biome == WildSpawner.CAVE:
+			continue  # (under any of them: test_glimmole.gd)
 		counts[s.species] = counts.get(s.species, 0) + 1
 		var in_grove := TerrainGenerator.is_grove(SEED, floori(s.pos.x), floori(s.pos.z))
 		assert_eq(s.species == "mosspuff", in_grove, "%s at %s" % [s.species, s.pos])
@@ -53,7 +55,7 @@ func test_each_lives_only_in_its_own_biome_and_dogs_in_packs() -> void:
 	assert_true(packs > 0, "dogs roam in packs")
 	# Old keys still work, and weights pick some kinds more often.
 	assert_true(WildSpawner.is_valid_key("w1_2_0") and WildSpawner.is_valid_key("w1_2_%d" % WildSpawner.pack_slot(2, 3)))
-	assert_false(WildSpawner.is_valid_key("w1_2_%d" % (WildSpawner.SLOTS * (WildSpawner.PACK_MAX + 1))))
+	assert_false(WildSpawner.is_valid_key("w1_2_%d" % (WildSpawner.SLOTS * (WildSpawner.PACK_MAX + 1) + WildSpawner.CAVE_SLOTS)))
 	var picks := {"a": 0, "b": 0}
 	for i in 100:
 		picks[WildSpawner._pick([{"id": "a", "weight": 3.0, "pack": 1}, "b"], i / 100.0).id] += 1

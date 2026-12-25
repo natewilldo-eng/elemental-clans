@@ -65,6 +65,14 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _pet_thing(item)
 		"rowboat":
 			return _rowboat()
+		"fishing_rod":
+			return _rod()
+		"brook_trout":
+			return _fish(Color(0.62, 0.5, 0.3), Color(0.95, 0.72, 0.5), Color(0.85, 0.3, 0.25))
+		"sea_bream":
+			return _fish(Color(0.45, 0.6, 0.74), Color(0.9, 0.95, 0.98), Color(0.98, 0.78, 0.4))
+		"moonfish":
+			return _fish(Color(0.42, 0.4, 0.78), Color(0.93, 0.93, 1.0), Color(1.0, 0.96, 0.72))
 		"breeze_fan":
 			return _fan()
 		"dawn_lens":
@@ -500,6 +508,36 @@ static func _rowboat() -> Image:
 	_line(img, Vector2(5, 23), Vector2(43, 23), 1.9, Color("#6d4527"))  # its rim
 	_line(img, Vector2(43, 23), Vector2(38, 31), 1.9, Color("#6d4527"))
 	_line(img, Vector2(6, 40), Vector2(42, 40), 1.4, Color(0.45, 0.72, 0.85))  # water
+	return img
+
+
+## S8-9: a rod with its line and float.
+static func _rod() -> Image:
+	var img := _blank()
+	_line(img, Vector2(7, 42), Vector2(16, 30), 2.6, Color(0.82, 0.72, 0.52))
+	_line(img, Vector2(16, 30), Vector2(38, 5), 1.3, Color(0.6, 0.42, 0.24))
+	_disc(img, Vector2(19, 31), 3.4, Color(0.56, 0.57, 0.6))
+	_line(img, Vector2(38, 5), Vector2(40, 32), 0.6, Color(0.93, 0.94, 0.96))
+	_disc(img, Vector2(40, 35), 3.8, Color(0.96, 0.94, 0.89))
+	_poly(img, PackedVector2Array([Vector2(36.2, 35), Vector2(37.5, 32), Vector2(40, 31), Vector2(42.5, 32), Vector2(43.8, 35)]), Color(0.85, 0.25, 0.18))
+	return img
+
+
+## S8-9: a fish: its back, its belly and its spots.
+static func _fish(back: Color, belly: Color, spots: Color) -> Image:
+	var img := _blank()
+	var edge := back.darkened(0.45)
+	_poly(img, PackedVector2Array([Vector2(32, 24), Vector2(45, 13), Vector2(42, 24), Vector2(45, 36)]), edge)
+	_poly(img, PackedVector2Array([Vector2(33, 24), Vector2(43, 15.5), Vector2(40.5, 24), Vector2(43, 33.5)]), back)
+	_poly(img, PackedVector2Array([Vector2(16, 15), Vector2(24, 8), Vector2(30, 17)]), edge)
+	_oval(img, Vector2(20, 24), 17.0, 10.5, edge)
+	_oval(img, Vector2(20, 24), 15.4, 9.0, back)
+	_oval(img, Vector2(20, 28), 13.0, 4.8, belly)
+	for at: Vector2 in [Vector2(20, 19), Vector2(26, 21), Vector2(31, 23), Vector2(23, 24)]:
+		_disc(img, at, 1.5, spots)
+	_line(img, Vector2(14, 18), Vector2(14, 30), 0.8, edge)
+	_disc(img, Vector2(9, 21.5), 2.4, Color.WHITE)
+	_disc(img, Vector2(8.6, 21.5), 1.3, Color(0.08, 0.08, 0.1))
 	return img
 
 

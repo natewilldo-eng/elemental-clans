@@ -1,0 +1,33 @@
+{
+  "format_version": 1,
+  "_comment": "The glimmole (S8-8): a stout, velvety digger that lives in the great halls of the caves. Small crystals grow along its back, and shine by day too, where no day comes. It is won over with what glows or glitters. Its home biome, cave, is no biome of the land: WildSpawner puts it in the caves of Caves. See cat.json for the fields.",
+  "id": "glimmole",
+  "name_key": "pet.species.glimmole",
+  "default_name_key": "pet.default_name.glimmole",
+  "home_biome": "cave",
+  "size": 1.15,
+  "speeds": {"walk": 3.6, "run": 7.5},
+  "jump_velocity": 6.8,
+  "look": {
+    "build": "digger",
+    "fur": "#4a4766",
+    "chest": "#c9b8d6",
+    "eyes": "#15131c",
+    "nose": "#e39aa6",
+    "snout": "whiskers",
+    "feet": "claws",
+    "ears": "round",
+    "tail": "short",
+    "glow": "#5f8fd8",
+    "crystals": "#8fe3ff",
+    "coats": [
+      {"fur": "#5d4a3d", "chest": "#d8c2a4"},
+      {"fur": "#3c5560", "chest": "#b9d4d6"},
+      {"fur": "#6a6a72", "chest": "#e2dfe4"}
+    ]
+  },
+  "gait": "waddle",
+  "temperament": "curious",
+  "taming": {"method": "food", "treats": ["skystone", "glowcap"]},
+  "wild": {"weight": 1.0}
+}

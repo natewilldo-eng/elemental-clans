@@ -34,17 +34,17 @@ func _free(w: Dictionary) -> void:
 func test_every_dish_is_an_item_made_at_a_hearth_that_does_something() -> void:
 	var reg := ItemRegistry.load_file()
 	var crafter := Crafter.load_file(reg)
-	assert_eq(Meals.ids().size(), 10)
+	assert_eq(Meals.ids().size(), 11)
 	var pictures := {}
 	for id: String in Meals.ids():
 		assert_true(reg.has_item(id), id)
 		assert_eq(reg.block_id(id), -1)
-		assert_true(id in ["honey", "smoked_fish"] or crafter.recipes[id].station == "hearth", "%s: cooked, or from a village (S8-1)" % id)
+		assert_true(id == "honey" or crafter.recipes[id if id != "smoked_fish" else "smoked_trout"].station == "hearth", "%s: cooked, or from a village (S8-1)" % id)
 		assert_true(Meals.hearts(id) > 0 or Meals.EFFECTS.any(func(e: String) -> bool: return Meals.seconds(id, e) > 0.0), "%s does something" % id)
 		assert_true(Meals.line(id) != "" and not Meals.line(id).contains("{"), Meals.line(id))
 		assert_true(not crafter.recipes.has(id) or InventoryScreen.row_text(crafter, {"id": id, "ready": true, "missing": {}, "error": ""}).contains(Meals.line(id)))
 		pictures[ItemIcons.image_for(id, reg).get_data()] = true
-	assert_eq(pictures.size(), 10, "each has its own picture")
+	assert_eq(pictures.size(), 11, "each has its own picture")
 	assert_false(Meals.is_food("berries") or Meals.is_food("") or Meals.is_food("pet_biscuit"))
 	assert_true(Meals.speed({"quick": 1.0}) > 1.0 and Meals.speed({"quick": 1.0}) <= 1.2, "a little")
 	assert_eq(Meals.speed({"warm": 5.0}), 1.0)

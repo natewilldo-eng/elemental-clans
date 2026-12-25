@@ -440,9 +440,43 @@ static func _make(world_seed: int, q: Vector2i, m: Vector2i, nth: int) -> Dictio
 		{"type": "chest", "id": "chest", "pos": chest, "loot": {"skystone": 8, "glowcap": 8, "sunrise_lantern": 1, "carved_stone": 8}},
 		{"type": "note", "id": "first", "pos": note, "title": "note.cave.title", "text": "note.cave.first"},
 		{"type": "note", "id": "last", "pos": words, "title": "note.cave.title", "text": "note.cave.last"}]
+	markers.append_array(_dawn(world_seed, cells, reached, [hall, pocket], [chest, note, words]))
 	return {"id": "c%d_%d" % [q.x, q.y], "center": Vector2i((hall.at as Vector2).floor()), "mouth": mouth, "way": way, "columns": columns, "surface": surface,
 		"rim": rim, "rect": rect, "hall": {"at": Vector3(hall.at.x, level + 1, hall.at.y), "radius": hall.radius, "height": hall.height}, "open": open.filter(func(c: Vector3i) -> bool: return reached.has(c)),
 		"markers": markers, "chest": chest, "name_key": "landmark.cave", "radius": 14.0, "below": float(ground - 6), "built": true}
+
+
+## S8-10: what only the Dawn Lens shows: words on a wall of the great hall, and what they tell of, a chest in the glittering
+## pocket. They change nothing about the rock. [] where there is no fitting wall.
+static func _dawn(world_seed: int, cells: Dictionary, reached: Dictionary, places: Array, taken: Array) -> Array[Dictionary]:
+	var at: Array[Vector3i] = []
+	var wall := Vector3i.ZERO
+	for i in places.size():
+		var fit: Array = []
+		for c: Vector3i in reached:
+			if cells.get(c) != TerrainGenerator.AIR or taken.has(c) or Vector2(c.x + 0.5, c.z + 0.5).distance_to(places[i].at) > float(places[i].radius) + 1.0:
+				continue
+			if c.y != int(places[i].y) + 1:
+				continue
+			for side: Vector3i in SIDES:
+				if _is_rock(cells, c + side) and _is_rock(cells, c + side + Vector3i.UP) and _is_rock(cells, c + Vector3i.DOWN):
+					fit.append([c, side])
+					break
+		if fit.is_empty():
+			return []
+		fit.sort()
+		var one: Array = fit[posmod(hash([world_seed, floori(places[i].at.x), floori(places[i].at.y), i]), fit.size())]
+		at.append(one[0])
+		if i == 0:
+			wall = one[1]
+	var words := posmod(hash([world_seed, at[0]]), 3)
+	return [{"type": "inscription", "id": "dawn_words", "pos": at[0], "wall": [wall.x, wall.y, wall.z], "title": "inscription.dawn.title", "text": "inscription.dawn.cave%d" % words, "hidden": true},
+		{"type": "chest", "id": "dawn", "pos": at[1], "hidden": true, "loot": {"skystone": 4, "glowcap": 4, "lantern": 2}}]
+
+
+## True if nothing was hollowed out of the hill at `c`, and nothing grows there.
+static func _is_rock(cells: Dictionary, c: Vector3i) -> bool:
+	return not int(cells.get(c, TerrainGenerator.STONE)) in [TerrainGenerator.AIR, TerrainGenerator.GLOWCAP, TerrainGenerator.WATER]
 
 
 ## Where one can walk from `from` through the hollow of `cells`, up and down one step: cell -> true.

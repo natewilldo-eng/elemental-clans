@@ -119,6 +119,11 @@ func hold(word: String) -> void:
 			_held.show_word(word)
 
 
+## What is in the right hand, or null.
+func held_tool() -> HeldTool:
+	return _held
+
+
 ## The angle of the right arm while it holds or swings something; its other movements are added to it.
 func _reach_now(delta: float) -> float:
 	_swing_at = fmod(_swing_at + delta / BlockInteractor.SWING_SECONDS, 1.0) if swinging else 0.0

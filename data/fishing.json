@@ -1,0 +1,14 @@
+{
+  "format_version": 1,
+  "_comment": "S8-9: fishing (Fishing, FishingSync). wait: seconds until a bite, from and to; in the rain that many times as long (rain). open: seconds a bite lasts. reach: how far one can cast (blocks). water: how many of the 49 columns round the float must be water. catch: what bites, [item, how often] , in fresh water (ponds, rivers) and in the sea; night: what bites besides after dark.",
+  "wait": [4.0, 12.0],
+  "rain": 0.6,
+  "open": 1.7,
+  "reach": 15.0,
+  "water": 14,
+  "catch": {
+    "fresh": [["brook_trout", 78], ["reeds", 9], ["stick", 5], ["water_lily", 5], ["glowcap", 3]],
+    "sea": [["sea_bream", 74], ["driftwood", 9], ["shell_sand", 7], ["sea_glass", 10]],
+    "night": [["moonfish", 22]]
+  }
+}

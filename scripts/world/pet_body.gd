@@ -327,7 +327,7 @@ func _animate(delta: float, watched: Variant = null) -> void:
 		_glow_left -= delta
 		_visual.set_glow(Color(1.0, 0.9, 0.6), maxf(_glow_left, 0.0) * 1.5)
 	elif species.glows:
-		_visual.set_glow(species.glow_color, night * NIGHT_GLOW * (0.85 + 0.15 * sin(_glow_time * 0.8)))
+		_visual.set_glow(species.glow_color, (0.3 if species.has_crystals else night) * NIGHT_GLOW * (0.85 + 0.15 * sin(_glow_time * 0.8)))
 	else:
 		_visual.set_glow(Color.BLACK, 0.0)
 

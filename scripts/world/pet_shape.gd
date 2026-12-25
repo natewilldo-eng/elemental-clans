@@ -31,6 +31,10 @@ const BUILDS := {
 	"moth": {"body": Vector3(0.15, 0.15, 0.3), "body_y": 0.26, "head": Vector3(0.16, 0.14, 0.13), "head_at": Vector3(0, 0.31, -0.2),
 		"leg": 0.13, "leg_w": 0.028, "hip_x": 0.05, "hip_z": Vector2(-0.09, 0.03), "muzzle": Vector3(0.05, 0.03, 0.03),
 		"tail_at": Vector3(0, 0.26, 0.17), "height": 0.45, "wing_at": Vector3(0.05, 0.33, -0.08)},
+	# S8-8: stout and low, with a digger's shoulders.
+	"digger": {"body": Vector3(0.32, 0.23, 0.44), "body_y": 0.21, "head": Vector3(0.2, 0.16, 0.2), "head_at": Vector3(0, 0.25, -0.3),
+		"leg": 0.1, "leg_w": 0.085, "hip_x": 0.11, "hip_z": Vector2(-0.15, 0.14), "muzzle": Vector3(0.1, 0.07, 0.11),
+		"tail_at": Vector3(0, 0.2, 0.23), "height": 0.4},
 }
 ## How much of a box's shortest side its bevel takes.
 const BEVEL := 0.28
@@ -70,7 +74,7 @@ static func tail_length(species: PetSpecies) -> float:
 static func look(species: PetSpecies, coat: int) -> Look:
 	var c := species.coat(coat)
 	var key := hash([species.build, species.ears, species.tail, species.snout, species.feet, species.mane, species.wings,
-		species.nose, species.horn_color, c.fur, c.chest, c.eyes])
+		species.nose, species.horn_color, species.has_crystals, species.crystals, c.fur, c.chest, c.eyes])
 	var kept: WeakRef = _made.get(key)
 	var old: Look = kept.get_ref() if kept != null else null
 	if old != null:
@@ -142,6 +146,9 @@ static func _body(species: PetSpecies, b: Dictionary, fur: Color, chest: Color) 
 		out.append(box(Vector3(s.x * 0.92, s.y * 0.9, s.z * 0.22), Vector3(0, s.y * 0.42, -s.z * 0.38), chest, Vector3(-0.35, 0, 0)))
 		for i in 3:
 			out.append(box(Vector3(s.x * 0.34, 0.08, 0.1), Vector3(0, s.y * 0.6 - i * 0.012, -s.z * 0.22 + i * 0.11), chest, Vector3(0.35, 0, 0)))
+	if species.has_crystals:
+		for c: Array in [[Vector3(0, 0.58, -0.2), 0.13, 0.25], [Vector3(-0.22, 0.52, 0.02), 0.1, 0.1], [Vector3(0.2, 0.55, 0.12), 0.15, -0.15], [Vector3(-0.08, 0.56, 0.3), 0.11, -0.35]]:
+			out.append(box(Vector3(0.05, c[1], 0.05), (c[0] as Vector3) * s + Vector3(0, float(c[1]) * 0.3, 0), species.crystals, Vector3(c[2], 0.6, -(c[0] as Vector3).x * 1.6)))
 	if species.build == "round":
 		# Moss on its back, in soft lumps.
 		for at: Vector3 in [Vector3(0, 0.5, -0.12), Vector3(-0.2, 0.47, 0.12), Vector3(0.21, 0.48, 0.08), Vector3(0.02, 0.5, 0.3)]:
@@ -266,6 +273,12 @@ static func _shin(feet: String, half: float, w: float, back: bool, fur: Color, c
 			out.append(box(Vector3(w * 1.02, 0.045, w * 1.1), Vector3(0, -half + 0.022, -0.004), chest.darkened(0.7)))
 		"webbed":
 			out.append(box(Vector3(w * 1.75, 0.026, w * 1.9), Vector3(0, -half + 0.013, -w * 0.4), chest.darkened(0.35) if w > 0.05 else Color("#e39a4a")))
+		"claws":
+			# Broad front paws to dig with, three pale claws on each.
+			var broad := w * (1.2 if back else 1.6)
+			out.append(box(Vector3(broad, 0.045, w * 1.4), Vector3(0, -half + 0.022, -w * 0.2), fur.lightened(0.15)))
+			for k in ([] if back else [-1, 0, 1]):
+				out.append(box(Vector3(w * 0.3, 0.03, w * 0.7), Vector3(k * w * 0.5, -half + 0.017, -w * 1.1), chest.lightened(0.3)))
 		"big":
 			# Long hind feet to bound with, small front paws.
 			var l := w * (2.1 if back else 1.25)

@@ -10,13 +10,13 @@ extends RefCounted
 const DIR := "res://data/pets"
 const EARS := ["pointed", "floppy", "round", "long", "horns", "antlers", "crest", "feelers"]
 const TAILS := ["long", "short", "bushy", "puff", "rudder", "fan"]
-const BUILDS := ["slim", "round", "compact", "sturdy", "sleek", "bird", "moth"]
+const BUILDS := ["slim", "round", "compact", "sturdy", "sleek", "bird", "moth", "digger"]
 const SNOUTS := ["short", "long", "narrow", "soft", "button", "whiskers", "beak", "fuzzy"]
-const FEET := ["paws", "hooves", "big", "webbed"]
+const FEET := ["paws", "hooves", "big", "webbed", "claws"]
 const GAITS := ["trot", "hop", "waddle", "fly", "flutter"]
 const WINGS := ["", "feather", "moth"]
 const FOLLOW_STYLES := ["beside", "ahead"]
-const BIOMES := ["meadow", "grove", "highlands", "coast", "ruinwood"]
+const BIOMES := ["meadow", "grove", "highlands", "coast", "ruinwood", "cave"]
 const TAMING := ["food", "patience", "return", "fetch"]
 const NEEDS := {"food": 1.0, "patience": 20.0, "return": 3.0, "fetch": 3.0}
 const TEMPERAMENTS := ["curious", "shy", "playful", "calm"]
@@ -60,6 +60,9 @@ var gift := ""
 ## Glows softly at night, in glow_color.
 var glows := false
 var glow_color := Color("#a6e07a")
+## S8-8: small crystals along its back, of this colour. With them it glows by day too.
+var has_crystals := false
+var crystals := Color("#8fe3ff")
 ## Horns (when ears is "horns") are this colour; a mane is a fluffy ruff of the chest colour (S4-7).
 var horn_color := Color("#d9ccb0")
 var mane := false
@@ -162,6 +165,9 @@ static func from_dict(raw: Variant, expected_id: String = "") -> PetSpecies:
 	if look.has("glow"):
 		s.glows = true
 		s.glow_color = s._color(look, "glow", s.glow_color)
+	if look.has("crystals"):
+		s.has_crystals = true
+		s.crystals = s._color(look, "crystals", s.crystals)
 	var wild: Dictionary = d.get("wild") if d.get("wild") is Dictionary else {}
 	if wild.has("weight"):
 		s.wild_weight = s._number(wild, "weight", 1.0, 0.1, 10.0)

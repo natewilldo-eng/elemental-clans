@@ -102,7 +102,7 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if player == null or interactor == null:
 		return
-	visible = not (player.sleeping or player.riding or player.gliding or player.dazed or player.held_still)
+	visible = not (player.sleeping or (player.riding and interactor.selected_item() != Fishing.ROD) or player.gliding or player.dazed or player.held_still)
 	var env := get_world_3d().environment
 	_light.light_energy = own_light(env.ambient_light_energy) if env != null else 0.0
 	var item := interactor.selected_item()

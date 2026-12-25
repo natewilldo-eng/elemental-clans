@@ -43,6 +43,11 @@ func test_every_recipe_output_is_reachable() -> void:
 	var changed := true
 	while changed:
 		changed = false
+		if obtainable.has(Fishing.ROD):  # S8-9: what bites, once one can make a rod
+			for item: String in Fishing.things():
+				if not obtainable.has(item):
+					obtainable[item] = true
+					changed = true
 		for id in _crafter.recipe_ids():
 			var r: Dictionary = _crafter.recipes[id]
 			var ok := true

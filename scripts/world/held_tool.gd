@@ -14,6 +14,9 @@ const SKY := Color(0.5, 0.74, 0.95)
 const GOLD := Color(0.9, 0.73, 0.36)
 const CORD := Color(0.82, 0.72, 0.52)
 
+## S8-9: where a fishing rod's line starts.
+const ROD_TIP := Vector3(0, 1.3, -0.62)
+
 static var _registry: ItemRegistry
 static var _meshes: Dictionary = {}  # item -> ArrayMesh
 static var _mat: StandardMaterial3D
@@ -57,14 +60,14 @@ func show_word(p_word: String) -> void:
 	add_child(s)
 
 
-## True for what has a shape of its own: tools that dig, and the stick.
+## True for what has a shape of its own: tools that dig, the stick and the fishing rod.
 static func has_shape(p_item: String) -> bool:
-	return p_item == "stick" or _registry != null and _registry.dig_kind(p_item) != ""
+	return p_item == "stick" or p_item == Fishing.ROD or _registry != null and _registry.dig_kind(p_item) != ""
 
 
 static func _mesh_of(p_item: String) -> ArrayMesh:
 	if not _meshes.has(p_item):
-		_meshes[p_item] = PetShape.mesh(boxes(p_item, _registry.dig_kind(p_item)))
+		_meshes[p_item] = PetShape.mesh(_rod() if p_item == Fishing.ROD else boxes(p_item, _registry.dig_kind(p_item)))
 	return _meshes[p_item]
 
 
@@ -100,6 +103,21 @@ void fragment() {
 ## What a tool's head is made of, by its colour: wood, stone or skystone (S6-20).
 static func head_color(p_item: String) -> Color:
 	return SKY if p_item.begins_with("skystone") else ROCK if p_item.begins_with("stone") or p_item in ["sickle", "builders_hammer"] else PALE
+
+
+## S8-9: a fishing rod: a cork grip, a little reel, and a long pole that bends forward to its tip (ROD_TIP).
+static func _rod() -> Array:
+	var out := [PetShape.box(Vector3(0.055, 0.3, 0.055), Vector3(0, 0.02, 0), CORD), PetShape.box(Vector3(0.062, 0.04, 0.062), Vector3(0, -0.14, 0), WOOD.darkened(0.3)),
+		PetShape.box(Vector3(0.09, 0.09, 0.05), Vector3(0.0, 0.2, -0.055), ROCK), PetShape.box(Vector3(0.05, 0.02, 0.02), Vector3(0.06, 0.2, -0.055), GOLD)]
+	var at := Vector3(0, 0.15, 0)
+	for i in 6:
+		var u := (i + 1) / 6.0
+		var to := Vector3(0, lerpf(0.15, ROD_TIP.y, u), ROD_TIP.z * u * u)
+		var way := to - at
+		var thick := lerpf(0.036, 0.014, u)
+		out.append(PetShape.box(Vector3(thick, way.length() + 0.012, thick), (at + to) / 2.0, WOOD.lightened(0.05 + u * 0.12), Vector3(-atan2(-way.z, way.y), 0, 0)))
+		at = to
+	return out
 
 
 ## The boxes `p_item` is made of. `kind`: one of Digging.KINDS, or "" for a stick.

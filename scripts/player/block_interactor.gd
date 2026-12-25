@@ -28,6 +28,8 @@ signal bitten(item: String, how: String)
 signal not_hungry
 ## S7-18: a rowboat in hand, on the water below `cell` (null: no water in reach), facing `yaw`.
 signal boat_used(slot: int, cell: Variant, yaw: float)
+## S8-9: a right click with a fishing rod, at the water below `top` (null: none in reach).
+signal rod_used(top: Variant)
 ## S6-8: a right click on a chair, a sign, a tape player or a waystone.
 signal furniture_used(cell: Vector3i)
 ## S6-10: a right click on a present, or on a Christmas tree with something to hang on it.
@@ -166,6 +168,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 		select(scrolled(selected, -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1, Inventory.HOTBAR_SIZE))
 		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
+			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and selected_item() == Fishing.ROD and not at_something():
+		rod_used.emit(water_top_in_view(controller.block_at, camera.global_position, -camera.global_basis.z, Fishing.reach()))
+		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and _in_jeep():
 		pass
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
@@ -175,10 +181,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and (holding_tool() or holding_pack() or Meals.can_eat(selected_item())) \
-			and not (has_target and (_voxel_tool.get_voxel(target) in [BlockLibrary.WORKBENCH, BlockLibrary.KILN, BlockLibrary.HEARTH, BlockLibrary.BED, BlockLibrary.BED_HEAD] \
-				or BlockLibrary.is_chest(_voxel_tool.get_voxel(target)) \
-				or BlockLibrary.is_chair(_voxel_tool.get_voxel(target)) or BlockLibrary.is_sign(_voxel_tool.get_voxel(target)) or _voxel_tool.get_voxel(target) == BlockLibrary.WAYSTONE or BlockLibrary.is_tape_player(_voxel_tool.get_voxel(target)) or FestiveShapes.is_present(_voxel_tool.get_voxel(target)) \
-				or BlockLibrary.usable(_voxel_tool.get_voxel(target)))):
+			and not at_something():
 		if holding_pack():
 			pack_used.emit(selected)
 		elif Meals.can_eat(selected_item()):
@@ -218,6 +221,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			else:
 				place_selected()
 			get_viewport().set_input_as_handled()
+
+
+## True if a right click on the block in view does something of its own, whatever is in the hand.
+func at_something() -> bool:
+	if not has_target:
+		return false
+	var id: int = _voxel_tool.get_voxel(target)
+	return id in [BlockLibrary.WORKBENCH, BlockLibrary.KILN, BlockLibrary.HEARTH, BlockLibrary.BED, BlockLibrary.BED_HEAD, BlockLibrary.WAYSTONE] \
+		or BlockLibrary.is_chest(id) or BlockLibrary.is_chair(id) or BlockLibrary.is_sign(id) or BlockLibrary.is_tape_player(id) or FestiveShapes.is_present(id) or BlockLibrary.usable(id)
 
 
 ## S7-22: begins to eat what is in the hand, if that would do any good.

@@ -18,6 +18,9 @@ const SLOT_CHANCE := 0.75
 const SPAWN_CLEAR := 20.0
 ## Most creatures in one pack (PetSpecies.pack): the leader at the spot, the rest close by.
 const PACK_MAX := 4
+## S8-8: how many creatures live in the great hall of a cave (Caves), and the biome they are told by.
+const CAVE_SLOTS := 3
+const CAVE := "cave"
 ## Most regions a caller of spots_near remembers.
 const MAX_KNOWN := 2048
 
@@ -58,8 +61,35 @@ static func spots_in_region(world_seed: int, rx: int, rz: int, species_by_biome:
 				continue
 			out.append({"key": key_for(rx, rz, pack_slot(slot, m)), "pos": Vector3(mx + 0.5, TerrainGenerator.height_at(world_seed, mx, mz) + 1.05, mz + 0.5),
 				"species": kind.id, "biome": biome, "coat_roll": (mr >> 4) & 0xffff})
+	if species_by_biome.has(CAVE):
+		_in_caves(world_seed, rx, rz, species_by_biome[CAVE], out)
 	return out
 
+
+## S8-8: the creatures of a cave whose great hall is in this region. They stand about in its chambers, well apart.
+static func _in_caves(world_seed: int, rx: int, rz: int, kinds: Array, out: Array) -> void:
+	var middle := Vector2(rx + 0.5, rz + 0.5) * REGION
+	for c: Dictionary in Caves.near(world_seed, middle, REGION):
+		if floori(float(c.center.x) / REGION) != rx or floori(float(c.center.y) / REGION) != rz:
+			continue
+		var stood: Array[Vector3] = []
+		for i in CAVE_SLOTS:
+			var r := TerrainGenerator._hash(world_seed ^ 0x3a8f05c5, rx * CAVE_SLOTS + i, rz)
+			for tries in 12:
+				var cell: Vector3i = c.open[(r + tries * 7919) % (c.open as Array).size()]
+				var at := Vector3(cell) + Vector3(0.5, 0.05, 0.5)
+				if stood.any(func(o: Vector3) -> bool: return o.distance_to(at) < 5.0) or not _dry(world_seed, cell):
+					continue
+				stood.append(at)
+				var kind := _pick(kinds, TerrainGenerator._unit(r))
+				out.append({"key": key_for(rx, rz, SLOTS + SLOTS * PACK_MAX + i), "pos": at, "species": kind.id, "biome": CAVE, "coat_roll": (r >> 4) & 0xffff})
+				break
+		return
+
+
+static func _dry(world_seed: int, cell: Vector3i) -> bool:
+	return not BlockLibrary.is_water(TerrainGenerator.block_at(world_seed, cell.x, cell.y, cell.z)) \
+		and BuildingController.is_solid(TerrainGenerator.block_at(world_seed, cell.x, cell.y - 1, cell.z))
 
 ## S5-8: whether a creature can stand at column x, z on its ground: the coast has rocks, stacks and caves over
 ## its ground, and Ruinwood fallen stones. (Not asked in the older biomes, whose creatures stay where they are.)
@@ -158,4 +188,4 @@ static func is_valid_key(key: String) -> bool:
 		return false
 	var parts := key.substr(1).split("_")
 	return parts.size() == 3 and parts[0].is_valid_int() and parts[1].is_valid_int() and parts[2].is_valid_int() \
-		and int(parts[2]) >= 0 and int(parts[2]) < SLOTS + SLOTS * PACK_MAX
+		and int(parts[2]) >= 0 and int(parts[2]) < SLOTS + SLOTS * PACK_MAX + CAVE_SLOTS

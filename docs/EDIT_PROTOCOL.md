@@ -105,6 +105,9 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | C -> H | `req_sleigh`, `req_sleigh_use`, `req_deer` | none / none / index | SleighSync (S7-0, protocol 58): how the Christmas sleigh stands; E at it; E at a reindeer |
 | H -> C | `sleigh_state`, `sleigh_told` | {pos, yaw, parts, found, deer: [[state, pos, yaw]]} or {} / what, params | How it stands; a message |
 | C -> H, H -> C | `req_ride_leave` / `ride_state` | none / {riders: [peer or 0 x 4], at: seconds since it left} or {} | SleighRide (S8-7, protocol 66): climbing out; who rides (climbing in is `req_sleigh_use`). `sleigh_state` also has `last` (its last evening) and `had` (you had your present) |
+| C -> H | `req_cast` / `req_reel` | the open cell over the water / none | FishingSync (S8-9, protocol 66): a right click with a fishing rod |
+| H -> C | `line_out` / `line_bite` / `line_in` | peer, where the float lies / peer / peer, item ("": nothing) | everyone sees the lines |
+| H -> C | `fishing_told` | what (FishingSync.TOLD) | a message |
 | H -> C | `deer_at` | index, pos, yaw, speed | A reindeer somebody leads, 10 times a second (unreliable) |
 | C -> H | `req_lantern`, `req_lantern_use`, `req_lantern_hand` | none / village id / none | LanternSync (S7-10, protocol 59): how the Lantern Walk stands; E at a village's light; E at whoever carries one. The host answers with `lantern_state` (also twice a second while a light is carried) (S8-5: with `song`: [village id, seconds since its people were called]) and `lantern_told` |
 | C -> H | `req_tape`, `req_tapes` | cell, slot, piece heard / none | TapeSync (S7-6, protocol 58): E at a tape player; a guest who is ready asks for all |
