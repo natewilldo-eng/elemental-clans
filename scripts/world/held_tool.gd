@@ -14,6 +14,7 @@ const SKY := Color(0.5, 0.74, 0.95)
 const GOLD := Color(0.9, 0.73, 0.36)
 const CORD := Color(0.82, 0.72, 0.52)
 
+const IRON := Color(0.74, 0.77, 0.82)
 ## S8-9: where a fishing rod's line starts.
 const ROD_TIP := Vector3(0, 1.3, -0.62)
 
@@ -100,9 +101,9 @@ void fragment() {
 	return _glow
 
 
-## What a tool's head is made of, by its colour: wood, stone or skystone (S6-20).
+## What a tool's head is made of, by its colour: wood, stone, iron (S8-12) or skystone (S6-20).
 static func head_color(p_item: String) -> Color:
-	return SKY if p_item.begins_with("skystone") else ROCK if p_item.begins_with("stone") or p_item in ["sickle", "builders_hammer"] else PALE
+	return SKY if p_item.begins_with("skystone") else IRON if p_item.begins_with("iron") else ROCK if p_item.begins_with("stone") or p_item in ["sickle", "builders_hammer"] else PALE
 
 
 ## S8-9: a fishing rod: a cork grip, a little reel, and a long pole that bends forward to its tip (ROD_TIP).

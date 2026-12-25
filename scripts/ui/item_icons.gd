@@ -51,9 +51,13 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _stick()
 		"charcoal":
 			return _charcoal()
+		"coal":
+			return _coal()
+		"iron_ingot":
+			return _ingot()
 		"baubles":
 			return _baubles()
-		"wood_pickaxe", "wood_axe", "wood_shovel", "stone_pickaxe", "stone_axe", "stone_shovel", "skystone_pickaxe", "skystone_axe", "skystone_shovel", "sickle", "builders_hammer":
+		"wood_pickaxe", "wood_axe", "wood_shovel", "stone_pickaxe", "stone_axe", "stone_shovel", "iron_pickaxe", "iron_axe", "iron_shovel", "skystone_pickaxe", "skystone_axe", "skystone_shovel", "sickle", "builders_hammer":
 			return _dig_tool(registry.dig_kind(item), HeldTool.head_color(item))
 		"catnip":
 			return _catnip()
@@ -359,6 +363,26 @@ static func _charcoal() -> Image:
 	_disc(img, Vector2(30, 22), 9.0, Color(0.17, 0.16, 0.15))
 	_disc(img, Vector2(27, 31), 6.0, Color(0.22, 0.2, 0.19))
 	_disc(img, Vector2(17, 24), 2.0, Color(0.36, 0.32, 0.3))  # a glint
+	return img
+
+
+## S8-12: a cut lump of coal, with lit facets.
+static func _coal() -> Image:
+	var img := _blank()
+	_poly(img, PackedVector2Array([Vector2(9, 27), Vector2(16, 13), Vector2(29, 9), Vector2(40, 20), Vector2(37, 34), Vector2(22, 40)]), Color(0.07, 0.07, 0.09))
+	_poly(img, PackedVector2Array([Vector2(11, 27), Vector2(17, 15), Vector2(24, 25), Vector2(22, 37)]), Color(0.17, 0.18, 0.21))
+	_poly(img, PackedVector2Array([Vector2(18, 14), Vector2(29, 11), Vector2(37, 20), Vector2(25, 24)]), Color(0.36, 0.38, 0.44))
+	_poly(img, PackedVector2Array([Vector2(26, 26), Vector2(38, 22), Vector2(35, 33), Vector2(24, 37)]), Color(0.12, 0.12, 0.15))
+	return img
+
+
+## S8-12: a bar of iron.
+static func _ingot() -> Image:
+	var img := _blank()
+	_poly(img, PackedVector2Array([Vector2(4, 31), Vector2(12, 17), Vector2(37, 13), Vector2(44, 26), Vector2(36, 34), Vector2(9, 38)]), Color(0.27, 0.29, 0.33))
+	_poly(img, PackedVector2Array([Vector2(13, 18.5), Vector2(36, 14.5), Vector2(38.5, 21), Vector2(12, 25.5)]), Color(0.9, 0.92, 0.95))
+	_poly(img, PackedVector2Array([Vector2(11.5, 27), Vector2(38, 22.5), Vector2(35.5, 32.5), Vector2(10, 36.5)]), Color(0.68, 0.71, 0.76))
+	_poly(img, PackedVector2Array([Vector2(39.5, 22), Vector2(42.5, 26), Vector2(37, 31.5)]), Color(0.5, 0.53, 0.58))
 	return img
 
 

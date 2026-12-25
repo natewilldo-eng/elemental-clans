@@ -56,8 +56,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# The waystone (S7-13)
 	WAYSTONE,
 	# Logs lying down (S7-19)
-	LOG_LYING, BIRCH_LYING, PINE_LYING, ELDER_LYING }
-const TILE_COUNT := 96
+	LOG_LYING, BIRCH_LYING, PINE_LYING, ELDER_LYING,
+	# Coal and iron (S8-12)
+	COAL_ORE, IRON_ORE }
+const TILE_COUNT := 98
 ## Bark on its side -> the bark it is.
 const LYING_OF := {Tile.LOG_LYING: Tile.LOG_SIDE, Tile.BIRCH_LYING: Tile.BIRCH_SIDE, Tile.PINE_LYING: Tile.PINE_SIDE, Tile.ELDER_LYING: Tile.ELDER_SIDE}
 
@@ -577,7 +579,7 @@ static func _furniture(img: Image, rng: RandomNumberGenerator, kind: int) -> voi
 				Tile.LAMP:
 					c = Color(0.35, 0.38, 0.44)  # the stand
 					if y < 14:
-						c = Color(0.82, 0.96, 1.0) if x > 9 and x < 22 else Color(0.66, 0.86, 0.96)
+						c = Color(0.63, 0.79, 0.87) if x > 9 and x < 22 else Color(0.54, 0.72, 0.82)  # (S8-11: a soft light, not a glare)
 						if y < 2 or y > 11:
 							c = Color(0.35, 0.38, 0.44)
 				Tile.SIGN:

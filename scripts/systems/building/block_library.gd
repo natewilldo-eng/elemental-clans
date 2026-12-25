@@ -95,7 +95,8 @@ const LYING_LOG := 209          # 209-210
 const LYING_BIRCH := 211        # 211-212
 const LYING_PINE := 213         # 213-214
 const LYING_ELDER := 215        # 215-216
-const LAST_ID := 216
+## 217 and 218: coal and iron in the rock (TerrainGenerator.COAL_ORE, IRON_ORE; S8-12).
+const LAST_ID := 218
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE}
@@ -223,6 +224,7 @@ const COLORS := {
 	WAYSTONE: Color(0.44, 0.47, 0.52),
 	209: Color(0.42, 0.31, 0.19), 210: Color(0.42, 0.31, 0.19), 211: Color(0.86, 0.84, 0.78), 212: Color(0.86, 0.84, 0.78),
 	213: Color(0.42, 0.27, 0.18), 214: Color(0.42, 0.27, 0.18), 215: Color(0.33, 0.31, 0.25), 216: Color(0.33, 0.31, 0.25),
+	TerrainGenerator.COAL_ORE: Color(0.36, 0.36, 0.36), TerrainGenerator.IRON_ORE: Color(0.6, 0.51, 0.45),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -946,6 +948,10 @@ static func tiles_for(id: int) -> Array[int]:
 			return s
 		TerrainGenerator.SKYSTONE:
 			return all.call(BlockTextures.Tile.SKYSTONE)
+		TerrainGenerator.COAL_ORE:
+			return all.call(BlockTextures.Tile.COAL_ORE)
+		TerrainGenerator.IRON_ORE:
+			return all.call(BlockTextures.Tile.IRON_ORE)
 		TerrainGenerator.PATH:
 			var p: Array[int] = all.call(BlockTextures.Tile.DIRT)
 			p[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.PATH_TOP

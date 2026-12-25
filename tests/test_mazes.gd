@@ -68,6 +68,7 @@ func test_every_world_has_mazes_that_lead_to_their_middle() -> void:
 func test_they_only_add_to_the_land_as_it_was() -> void:
 	_begin()
 	var m := _first()
+	T.use_version(10)
 	var c: Vector2i = m.center
 	for i in 400:
 		var x := c.x - 34 + (i * 7) % 69

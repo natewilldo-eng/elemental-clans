@@ -530,7 +530,7 @@ func _give_drops(inv: Inventory, old_id: int, pos: Vector3i, seq: int) -> void:
 	var drop := registry.item_for_block(block)
 	if drop == "":
 		return
-	inv.add(drop, 1)
+	inv.add(registry.drop_of(drop), 1)
 	if FestiveShapes.is_tree(old_id):  # (and what hung on it)
 		for item: String in Christmas.TRIMMINGS:
 			if (old_id - FestiveShapes.TREE) & int(Christmas.TRIMMINGS[item]):

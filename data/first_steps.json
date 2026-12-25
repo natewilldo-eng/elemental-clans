@@ -7,7 +7,7 @@
     {"id": "menu", "words": "first.menu", "opened": "InventoryScreen"},
     {"id": "workbench", "words": "first.workbench", "fact": "made", "any": ["workbench"]},
     {"id": "place", "words": "first.place", "fact": "placed", "at": 1},
-    {"id": "tool", "words": "first.tool", "fact": "made", "any": ["wood_pickaxe", "stone_pickaxe", "wood_axe", "stone_axe", "wood_shovel", "stone_shovel", "skystone_pickaxe", "skystone_axe", "skystone_shovel"]},
+    {"id": "tool", "words": "first.tool", "fact": "made", "any": ["wood_pickaxe", "stone_pickaxe", "wood_axe", "stone_axe", "wood_shovel", "stone_shovel", "iron_pickaxe", "iron_axe", "iron_shovel", "skystone_pickaxe", "skystone_axe", "skystone_shovel"]},
     {"id": "bed", "words": "first.bed", "fact": "made", "any": ["bed"]},
     {"id": "friend", "words": "first.friend", "fact": "friends", "at": 1},
     {"id": "booklet", "words": "first.booklet", "opened": "BookletPanel"}

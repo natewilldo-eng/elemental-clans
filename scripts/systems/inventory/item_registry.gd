@@ -32,6 +32,7 @@ static func from_dict(d: Dictionary) -> ItemRegistry:
 					"max_stack": clampi(JsonUtil.int_or(def.get("max_stack"), 64), 1, 9999),
 					"block_id": JsonUtil.int_or(def.get("block_id"), -1),
 					"bonus_drop": _bonus(def.get("bonus_drop")),
+					"gives": str(def.get("gives", "")),
 					"tool": str(def.get("tool", "")) if def.get("tool") in TOOL_KINDS else "",
 					"dig_kind": _dig_kind(def.get("dig")),
 					"dig_speed": _dig_speed(def.get("dig")),
@@ -110,6 +111,12 @@ static func _dig_speed(v: Variant) -> float:
 	if v is Dictionary and (v.get("speed") is float or v.get("speed") is int) and _dig_kind(v) != "":
 		return clampf(float(v.get("speed")), 1.0, 100.0)
 	return 1.0
+
+
+## S8-12: what breaking this item's block gives: the item itself, or what it says in `gives` (coal ore gives coal).
+func drop_of(id: String) -> String:
+	var other: String = _items[id]["gives"] if _items.has(id) else ""
+	return other if _items.has(other) else id
 
 
 ## Extra item breaking this item's block may give: {item, chance (0-1)}, or {} if none.

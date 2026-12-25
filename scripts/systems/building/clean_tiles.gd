@@ -79,6 +79,10 @@ static func paint(img: Image, kind: int, variant: int) -> bool:
 			_fringe(img, shared, own, SNOW, 4, 5)
 		BlockTextures.Tile.SKYSTONE:
 			_skystone(img, shared, own)
+		BlockTextures.Tile.COAL_ORE:
+			_ore(img, shared, own, Color(0.13, 0.13, 0.15), Color(0.3, 0.31, 0.35))
+		BlockTextures.Tile.IRON_ORE:
+			_ore(img, shared, own, Color(0.72, 0.45, 0.3), Color(0.9, 0.68, 0.52))
 		BlockTextures.Tile.PATH_TOP:
 			_tones(img, shared, own, Color(0.61, 0.48, 0.33), 3, 0.025)
 			_specks(img, own, 5, Color(0.68, 0.62, 0.52))
@@ -275,6 +279,23 @@ static func _skystone(img: Image, shared: RandomNumberGenerator, own: RandomNumb
 				img.set_pixel(x, y, Color(0.78, 0.92, 1.0))
 			elif v < 0.045:
 				img.set_pixel(x, y, Color(0.47, 0.73, 0.95))
+
+
+## S8-12: stone with lumps of ore in it, each with a lit facet and a dark edge. They keep off the tile's edges.
+static func _ore(img: Image, shared: RandomNumberGenerator, own: RandomNumberGenerator, ore: Color, glint: Color) -> void:
+	_stone(img, shared, own, STONE)
+	var spots: Array[Vector2i] = [Vector2i(8, 8), Vector2i(22, 7), Vector2i(15, 16), Vector2i(7, 23), Vector2i(24, 22)]
+	for spot in spots:
+		var at := spot + Vector2i(own.randi_range(-2, 2), own.randi_range(-2, 2))
+		var rx := own.randf_range(2.6, 4.2)
+		var ry := own.randf_range(2.4, 3.8)
+		for y in range(maxi(at.y - 5, 1), mini(at.y + 6, T - 1)):
+			for x in range(maxi(at.x - 5, 1), mini(at.x + 6, T - 1)):
+				var far := absf(x - at.x) / rx + absf(y - at.y) / ry  # (cut like a gem)
+				if far <= 1.0:
+					img.set_pixel(x, y, glint if x + y < at.x + at.y - 1 and far < 0.75 else ore)
+				elif far <= 1.32:
+					img.set_pixel(x, y, STONE.darkened(0.28))
 
 
 ## S5-4: old city stone: two courses of big, pale, worn blocks.

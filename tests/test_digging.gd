@@ -3,7 +3,7 @@ extends "res://tests/base_test.gd"
 ## of block (test_tool_wear.gd: they wear out); the host refuses breaks faster than the best tool allows.
 
 const SEED := 12345
-const TOOLS := ["wood_pickaxe", "wood_axe", "wood_shovel", "stone_pickaxe", "stone_axe", "stone_shovel", "skystone_pickaxe", "skystone_axe", "skystone_shovel"]
+const TOOLS := ["wood_pickaxe", "wood_axe", "wood_shovel", "stone_pickaxe", "stone_axe", "stone_shovel", "iron_pickaxe", "iron_axe", "iron_shovel", "skystone_pickaxe", "skystone_axe", "skystone_shovel"]
 
 
 func _digging() -> Digging:

@@ -106,6 +106,7 @@ func test_rock_over_it_and_no_water_near() -> void:
 func test_they_only_add_to_the_land_as_it_was() -> void:
 	_begin()
 	var c := _first()
+	T.use_version(11)
 	var r: Rect2i = c.rect
 	for i in 700:
 		var x := r.position.x - 12 + (i * 7) % (r.size.x + 24)
@@ -152,7 +153,7 @@ func test_an_older_world_is_given_them_except_where_someone_built() -> void:
 	var save := {"envelope": WorldSave.migrate(env).envelope, "log": log}
 	assert_eq([save.envelope.format_version, save.envelope.closed_caves], [WorldSave.FORMAT_VERSION, []])
 	assert_true(WorldSave.use_terrain_of(save))
-	assert_eq([T.version, int(save.envelope.terrain_version)], [11, 11])
+	assert_eq([T.version, int(save.envelope.terrain_version)], [T.VERSION, T.VERSION])
 	assert_eq(Caves.closed.keys(), [mine.id])
 	assert_eq(Caves.by_id(SEED, mine.id), {})
 	assert_eq(T.block_at(SEED, mine.mouth.x, mine.mouth.y - 1, mine.mouth.z), T.block_in_column(T._column_v4(SEED, mine.mouth.x, mine.mouth.z), mine.mouth.x, mine.mouth.y - 1, mine.mouth.z), "the land is as it was")

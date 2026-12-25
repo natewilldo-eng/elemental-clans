@@ -38,14 +38,16 @@ extends RefCounted
 ## made with that is given them when it is opened (WorldSave.with_catacombs), except where someone has built.
 ## Version 10 (S7-9): hedge mazes in the meadows and groves (Mazes). It only adds to version 9, in the same way.
 ## Version 11 (S8-2): natural caves in the meadows, groves and mountains (Caves). It only adds to version 10, in the same way.
+## Version 12 (S8-12): veins of coal and iron deep in the rock (Ores). They only take the place of plain stone, so every world of
+## version 8 or later is given them when it is opened.
 ##
 ## The next version can be built up the same way: raise DRAFT_VERSION alone (only use_draft() turns it on,
 ## and no save or guest can use it), and to release it raise VERSION and add its golden values.
 
 ## The newest terrain version: new worlds are made with it.
-const VERSION := 11
+const VERSION := 12
 ## The version being built, or VERSION when none is. Not a supported version until VERSION reaches it.
-const DRAFT_VERSION := 11
+const DRAFT_VERSION := 12
 ## The oldest version this game can still build. Worlds from before it (v1, v2: Spike 1 and the first
 ## Spike 2 builds) are refused with a clear message.
 const OLDEST_SUPPORTED := 3
@@ -111,6 +113,9 @@ const WATER_LILY := 117
 ## Highlands (S4-7): snow on the peaks and the rare skystone in cliff faces.
 const SNOW := 85
 const SKYSTONE := 86
+## Coal and iron in the rock (S8-12).
+const COAL_ORE := 217
+const IRON_ORE := 218
 ## Version 5: open low ground fills with still water up to this height (S4-5 on).
 const SEA_LEVEL := 22
 
@@ -624,6 +629,10 @@ static func column_at(world_seed: int, x: int, z: int) -> Dictionary:
 			Mazes.shape(world_seed, made, x, z)
 		if version >= 11:
 			Caves.shape(world_seed, made, x, z)
+		if version >= 12:
+			var ore := Ores.column(world_seed, x, z, int(made.h))
+			if not ore.is_empty():
+				made["ore"] = ore
 		return made
 	var h := height_at(world_seed, x, z)
 	var tree := tree_in_cell(world_seed, floori(float(x) / TREE_CELL), floori(float(z) / TREE_CELL))
@@ -645,7 +654,7 @@ static func block_in_column(col: Dictionary, x: int, y: int, z: int) -> int:
 	if col.has("ruin"):  # v6: a ruin of the old cities, a log, a boulder, vines or floating rock
 		var part: Variant = (col.ruin as Dictionary).get(y)
 		if part != null:
-			return part
+			return _rock(col, y) if part == STONE and y < h else part  # (a cave's walls have ore in them too)
 	var site: StructurePlacer.Placement = col.site
 	if site != null and site.structure.overlay:
 		# Standing over the ground (S4-11, the bridge ruin): its blocks and carved cells; the rest of its
@@ -670,7 +679,7 @@ static func block_in_column(col: Dictionary, x: int, y: int, z: int) -> int:
 			return GRASS
 		if y >= base - 4:
 			return DIRT
-		return STONE if y <= h else DIRT
+		return _rock(col, y) if y <= h else DIRT
 	if y <= h:
 		if y == h:
 			return col.get("ground", GRASS)  # v4: moss in the grove
@@ -686,8 +695,9 @@ static func block_in_column(col: Dictionary, x: int, y: int, z: int) -> int:
 			var sky: Vector2i = col.sky
 			if y >= sky.x and y <= sky.y and posmod(x * 3 + y * 5 + z * 7, 3) != 0:
 				return SKYSTONE
-			return col.get("rock_block", STONE)
-		return DIRT if y >= h - 3 else STONE
+			var rock: int = col.get("rock_block", STONE)
+			return _rock(col, y) if rock == STONE else rock
+		return DIRT if y >= h - 3 else _rock(col, y)
 	var tree: Dictionary = col.tree
 	if not tree.is_empty():
 		var part := tree_block(tree, x, y, z)
@@ -718,6 +728,11 @@ static func block_in_column(col: Dictionary, x: int, y: int, z: int) -> int:
 		if y >= falling.x and y <= falling.y:
 			return WATERFALL
 	return AIR
+
+
+## Version 12: plain stone at height y of column `col`, or the ore in its place.
+static func _rock(col: Dictionary, y: int) -> int:
+	return (col.ore as Dictionary).get(y, STONE) if col.has("ore") else STONE
 
 
 ## The tree in square (cx, cz) of TREE_CELL columns, or {} if it has none:

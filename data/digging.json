@@ -26,6 +26,8 @@
     "tape_player":   [0.5, "axe"],
     "snow":          [0.4, "shovel"],
     "skystone":      [3.0, "pick"],
+    "coal_ore":      [2.6, "pick"],
+    "iron_ore":      [3.0, "pick"],
     "sea_stone":     [2.4, "pick"],
     "shell_sand":    [0.5, "shovel"],
     "driftwood":     [1.4, "axe"],

@@ -59,6 +59,8 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S8-8 | A creature of the caves | The glimmole: a stout digger with big claws and glowing crystals on its back, up to three in each cave's great hall. Tamed like the others (it likes skystone and glowcaps), counts in the booklet, finds things for you. |
 | S8-9 | Fishing | A fishing rod (workbench). Right click on a pond, a river or the sea casts; when the float dips under, right click again. Trout in fresh water, bream in the sea, now and then a moonfish after dark, and odds and ends. Faster in the rain. Fish are smoked or baked at a hearth, and pets like them raw. The host decides what bites (FishingSync). |
 | S8-10 | Dawn Lens secrets in the caves | In each cave's great hall, words on a wall that only the Dawn Lens shows; they tell of a chest in the glittering pocket that only its light shows, too. |
+| S8-11 | A softer skystone lamp (asked for 2026-12-24): less light at night, and its panes glow instead of glaring | Built |
+| S8-12 | Coal and iron in the rock (asked for 2026-12-24, terrain version 12): coal at every depth, iron deep down, only in place of plain stone, so older worlds get them too. Coal makes torches and melts iron ore in a kiln; iron tools stand between stone and skystone | Built |
 | S7-12 | Tidying: the debug commands moved out of world.gd | Built |
 | S7-11 | Light puzzles: each old city square has one of five, some with prisms and several stones to light | Built |
 | S7-10 | The Lantern Walk (Christmas): a village's light, carried to the next one by night; three villages joined bring a star and a star lantern for everyone | Built |

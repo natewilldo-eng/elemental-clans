@@ -317,12 +317,12 @@ static func terrain_version_of(envelope: Dictionary) -> int:
 
 
 ## Gives the world in `save` (a successful load()) the catacombs if its terrain is version 8 (S5-36), the hedge mazes
-## if it is 9 (S7-9), and the caves if it is 10 (S8-2): those versions only add to the one before. Where someone has built or dug in the way, the land stays
+## if it is 9 (S7-9), the caves if it is 10 (S8-2), and coal and iron in the rock if it is 11 (S8-12): those versions only add to the one before. Where someone has built or dug in the way, the land stays
 ## as it is. Sets TerrainGenerator.version, Catacombs.closed, Mazes.closed and Caves.closed for the world. Returns false if its terrain cannot be built.
 static func use_terrain_of(save: Dictionary) -> bool:
 	var env: Dictionary = save.envelope
 	var made_with := terrain_version_of(env)
-	if made_with in [8, 9, 10]:
+	if made_with in [8, 9, 10, 11]:
 		var log: WorldEditLog = save.log
 		var changed: Array = []
 		for key: Variant in log.chunk_keys():
@@ -331,9 +331,9 @@ static func use_terrain_of(save: Dictionary) -> bool:
 			env["closed_catacombs"] = Catacombs.closed_by(log.world_seed, changed)
 		if made_with <= 9 and TerrainGenerator.use_version(10):
 			env["closed_mazes"] = Mazes.closed_by(log.world_seed, changed)
-		if TerrainGenerator.use_version(11):
+		if made_with <= 10 and TerrainGenerator.use_version(11):
 			env["closed_caves"] = Caves.closed_by(log.world_seed, changed)
-			env["terrain_version"] = 11
+		env["terrain_version"] = 12  # (S8-12: ore only where there was plain stone: nothing to keep clear of)
 	Catacombs.close(env.get("closed_catacombs"))
 	Mazes.close(env.get("closed_mazes"))
 	Caves.close(env.get("closed_caves"))
