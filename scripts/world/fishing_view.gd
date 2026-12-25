@@ -15,6 +15,9 @@ var _floats: Dictionary = {}  # peer -> {node, line, at, age, bite}
 var _flying: Array[Dictionary] = []  # what is on its way in: {node, from, peer, age}
 
 
+static var _plop: AudioStreamWAV
+
+
 func setup(p_sync: FishingSync) -> void:
 	sync = p_sync
 	sync.cast.connect(_on_cast)
@@ -65,7 +68,7 @@ func _on_reeled(peer: int, item: String) -> void:
 
 
 func _splash(at: Vector3, loud: float) -> void:
-	BlockEffects.sound(self, at, BoatBody.splash(), loud)
+	BlockEffects.sound(self, at, splash(), loud)
 	BlockEffects.burst(self, at, Color(0.8, 0.92, 1.0), 10, 1.6, 0.03, 0.05)
 
 
@@ -138,3 +141,24 @@ func _draw(line: MeshInstance3D, a: Vector3, b: Vector3, sag: float) -> void:
 		var u := i / 12.0
 		m.surface_add_vertex(a.lerp(b, u) - Vector3(0, sin(u * PI) * low * (0.6 + 0.4 * u), 0))
 	m.surface_end()
+
+
+## A soft splash: noise that swells and dies away. Made in code: nothing to license.
+static func splash() -> AudioStreamWAV:
+	if _plop != null:
+		return _plop
+	var n := int(BlockSfx.MIX_RATE * 0.55)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var low := 0.0
+	for i in n:
+		var t := float(i) / n
+		low = lerpf(low, rng.randf_range(-1.0, 1.0), lerpf(0.32, 0.07, t))
+		data.encode_s16(i * 2, int(clampf(low * smoothstep(0.0, 0.12, t) * pow(1.0 - t, 2.0) * 1.6, -1.0, 1.0) * 32767.0))
+	_plop = AudioStreamWAV.new()
+	_plop.format = AudioStreamWAV.FORMAT_16_BITS
+	_plop.mix_rate = BlockSfx.MIX_RATE
+	_plop.data = data
+	return _plop

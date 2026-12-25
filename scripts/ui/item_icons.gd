@@ -83,7 +83,7 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _lens()
 		"travel_pack", "big_travel_pack":
 			return _backpack(item == "big_travel_pack")
-		"sprout_charm", "lamp_charm", "star_charm", "updraft_charm":
+		"sprout_charm", "lamp_charm", "star_charm", "updraft_charm", "cloudbell_charm":
 			return _charm(item)
 	if PetCare.wear_slot(item) != "":
 		return _pet_wear(item)
@@ -597,6 +597,11 @@ static func _charm(item: String) -> Image:
 			_line(img, c + Vector2(0, -9), c + Vector2(0, 9), 1.6, Color(1.0, 0.92, 0.55))
 			_line(img, c + Vector2(-9, 0), c + Vector2(9, 0), 1.6, Color(1.0, 0.92, 0.55))
 			_disc(img, c, 3.2, Color(1.0, 0.97, 0.8))
+		"cloudbell_charm":  # a pale bell
+			_disc(img, c + Vector2(0, -3), 4.6, Color(0.86, 0.92, 1.0))
+			_poly(img, PackedVector2Array([c + Vector2(-4.6, -3), c + Vector2(4.6, -3), c + Vector2(7.5, 6), c + Vector2(-7.5, 6)]), Color(0.86, 0.92, 1.0))
+			_line(img, c + Vector2(-7, 6), c + Vector2(7, 6), 1.2, Color(0.6, 0.72, 0.95))
+			_disc(img, c + Vector2(0, 8), 2.0, Color(1.0, 0.93, 0.6))
 		"updraft_charm":  # streaks of wind rising
 			for i in 3:
 				var x := -6.0 + i * 6.0

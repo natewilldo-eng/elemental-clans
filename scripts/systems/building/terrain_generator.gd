@@ -116,6 +116,8 @@ const SKYSTONE := 86
 ## Coal and iron in the rock (S8-12).
 const COAL_ORE := 217
 const IRON_ORE := 218
+## The flower of the sky islands (S8-13). Never made here: Cloudbells grows them.
+const CLOUDBELL := 219
 ## Version 5: open low ground fills with still water up to this height (S4-5 on).
 const SEA_LEVEL := 22
 

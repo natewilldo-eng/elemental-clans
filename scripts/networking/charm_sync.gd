@@ -6,6 +6,7 @@ extends Node3D
 ##                 whoever walks beside them (DarkMist.lamps). Gloomwisps do not mind it.
 ##                 A glowing tool (S6-3) does the same.
 ##   Star Charm    wild creatures trust its carrier as easily as in an enchanted grove (PetSync.taming_needs)
+##   Cloudbell Charm  no fall costs its carrier hearts (S8-13: HealthSync.soft). Made from the sky islands' flowers.
 ## Carrying more than one changes nothing. The HOST looks in the packs; only who carries a lamp has to be known by
 ## everyone, since each peer works out the mist and the glow for itself:
 ##
@@ -16,6 +17,7 @@ extends Node3D
 const SPROUT := "sprout_charm"
 const LAMP := "lamp_charm"
 const STAR := "star_charm"
+const CLOUD := "cloudbell_charm"
 const CHECK_SECONDS := 0.5
 const MAX_PEERS := 64
 ## The glow: how far it reaches (blocks; a little more than the mist is kept back) and how bright.

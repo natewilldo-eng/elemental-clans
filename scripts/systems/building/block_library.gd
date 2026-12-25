@@ -96,7 +96,8 @@ const LYING_BIRCH := 211        # 211-212
 const LYING_PINE := 213         # 213-214
 const LYING_ELDER := 215        # 215-216
 ## 217 and 218: coal and iron in the rock (TerrainGenerator.COAL_ORE, IRON_ORE; S8-12).
-const LAST_ID := 218
+## 219: the Cloudbell (TerrainGenerator.CLOUDBELL; S8-13).
+const LAST_ID := 219
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE}
@@ -225,15 +226,16 @@ const COLORS := {
 	209: Color(0.42, 0.31, 0.19), 210: Color(0.42, 0.31, 0.19), 211: Color(0.86, 0.84, 0.78), 212: Color(0.86, 0.84, 0.78),
 	213: Color(0.42, 0.27, 0.18), 214: Color(0.42, 0.27, 0.18), 215: Color(0.33, 0.31, 0.25), 216: Color(0.33, 0.31, 0.25),
 	TerrainGenerator.COAL_ORE: Color(0.36, 0.36, 0.36), TerrainGenerator.IRON_ORE: Color(0.6, 0.51, 0.45),
+	TerrainGenerator.CLOUDBELL: Color(0.8, 0.86, 1.0),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
 ## Small plants drawn as two crossed pictures. You walk through them; you can still break them.
 const PLANTS := [TerrainGenerator.FLOWER, SAPLING, TerrainGenerator.FERN, TerrainGenerator.GLOWCAP,
 	BIRCH_SAPLING, PINE_SAPLING, ELDER_SAPLING, TerrainGenerator.BEACH_GRASS, TerrainGenerator.TALL_GRASS, TerrainGenerator.REEDS,
-	TerrainGenerator.BUSH, TerrainGenerator.BERRY_BUSH, TerrainGenerator.RIPE_BERRY_BUSH, TerrainGenerator.WATER_LILY]
+	TerrainGenerator.BUSH, TerrainGenerator.BERRY_BUSH, TerrainGenerator.RIPE_BERRY_BUSH, TerrainGenerator.WATER_LILY, TerrainGenerator.CLOUDBELL]
 ## Plants that glow softly (drawn with the GLOW material: bright pixels give off light).
-const GLOWING := [TerrainGenerator.GLOWCAP]
+const GLOWING := [TerrainGenerator.GLOWCAP, TerrainGenerator.CLOUDBELL]
 ## Lanterns glow by their texture too (S4-12): their bright panes give off light, so a lantern too far
 ## away for one of BlockLights' real lights still shows at night.
 const GLOWING_SMALL := [LANTERN, SUNRISE_LANTERN]
@@ -1029,6 +1031,8 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.FERN)
 		TerrainGenerator.GLOWCAP:
 			return all.call(BlockTextures.Tile.GLOWCAP)
+		TerrainGenerator.CLOUDBELL:
+			return all.call(BlockTextures.Tile.CLOUDBELL)
 		BIRCH_SAPLING:
 			return all.call(BlockTextures.Tile.BIRCH_SAPLING)
 		PINE_SAPLING:

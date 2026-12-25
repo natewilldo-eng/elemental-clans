@@ -1,7 +1,7 @@
 class_name BoatBody
 extends Node3D
 ## S7-18: a rowboat as you see and hear it: planks (PetShape's bevelled boxes), two oars that pull in time with how fast it
-## goes and a soft splash at each stroke. It rocks on the water, more in a storm. A plain box stands
+## goes and a soft wash of water at each stroke. It rocks on the water, more in a storm. A plain box stands
 ## where it is, so that players bump into it. Everything here is worked out on each peer.
 
 const WOOD := Color("#a5774a")
@@ -11,7 +11,8 @@ const OAR := Color("#c49a66")
 const DRAW_DISTANCE := 140.0
 ## Seconds from one pull of the oars to the next, at full speed.
 const STROKE := 1.15
-const MIX_RATE := 22050
+## Different strokes to hear.
+const VARIANTS := 4
 
 ## How hard it rocks (1: calm). BoatSync sets it from the weather.
 var swell := 1.0
@@ -24,7 +25,7 @@ var _age := 0.0
 static var _mesh: ArrayMesh
 static var _oar_mesh: ArrayMesh
 static var _mat: StandardMaterial3D
-static var _splash: AudioStreamWAV
+static var _strokes: Array[AudioStreamWAV] = []
 
 
 func _ready() -> void:
@@ -56,8 +57,7 @@ func _ready() -> void:
 	_box.add_child(shape)
 	add_child(_box)
 	_sound = AudioStreamPlayer3D.new()
-	_sound.stream = splash()
-	_sound.volume_db = -13.0
+	_sound.volume_db = -15.0
 	_sound.max_distance = 30.0
 	add_child(_sound)
 	_age = randf() * 10.0
@@ -104,7 +104,8 @@ func show_at(at: Dictionary, delta: float, rowed: bool) -> void:
 	if rowing:
 		_phase = fposmod(_phase + delta / STROKE * (0.55 + 0.45 * fast) * signf(at.speed), 1.0)
 		if absf(_phase - was) > 0.5 and _sound.is_inside_tree():
-			_sound.pitch_scale = randf_range(0.9, 1.12)
+			_sound.stream = strokes()[(strokes().find(_sound.stream) + 1 + randi() % (VARIANTS - 1)) % VARIANTS]  # (never the same twice running)
+			_sound.pitch_scale = randf_range(0.94, 1.06)
 			_sound.play()
 	for o in _oars:
 		var side: float = o.get_meta(&"side")
@@ -123,22 +124,37 @@ func placed(at: Dictionary) -> Transform3D:
 	return Transform3D(basis, (at.pos as Vector3) + Vector3(0, sin(_age * 1.1) * 0.02 * swell, 0))
 
 
-## A soft splash: noise that swells and dies away. Made in code: nothing to license.
-static func splash() -> AudioStreamWAV:
-	if _splash != null:
-		return _splash
-	var n := int(MIX_RATE * 0.55)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	var low := 0.0
-	for i in n:
-		var t := float(i) / n
-		low = lerpf(low, rng.randf_range(-1.0, 1.0), lerpf(0.32, 0.07, t))
-		data.encode_s16(i * 2, int(clampf(low * smoothstep(0.0, 0.12, t) * pow(1.0 - t, 2.0) * 1.6, -1.0, 1.0) * 32767.0))
-	_splash = AudioStreamWAV.new()
-	_splash.format = AudioStreamWAV.FORMAT_16_BITS
-	_splash.mix_rate = MIX_RATE
-	_splash.data = data
-	return _splash
+## The sounds of a stroke, made in code (nothing to license): the blade drawn slowly through the water, which swells and
+## sinks with no edge to it, and a few drops falling off as it lifts. (S8-14: it was a short burst of noise, which
+## sounded like a block breaking.)
+static func strokes() -> Array[AudioStreamWAV]:
+	if _strokes.is_empty():
+		for n in VARIANTS:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 700 + n
+			var s := EatingSfx._noise(rng, 1.15, rng.randf_range(300.0, 380.0), 0.7, func(t: float) -> float: return _swell(t, 0.0, 0.95))
+			EatingSfx._add(s, EatingSfx._noise(rng, 0.8, rng.randf_range(700.0, 900.0), 0.9, func(t: float) -> float: return _swell(t, 0.0, 0.75)), 0.12, 0.22)
+			var at := rng.randf_range(0.6, 0.68)
+			while at < 1.0:
+				EatingSfx._add(s, _drop(rng.randf_range(520.0, 980.0)), at, rng.randf_range(0.05, 0.13))
+				at += rng.randf_range(0.06, 0.15)
+			_strokes.append(EatingSfx._wav(s, 0.4))
+	return _strokes
+
+
+## Evenly up and down again, from `start` for `long` seconds.
+static func _swell(t: float, start: float, long: float) -> float:
+	var u := (t - start) / long
+	return pow(sin(PI * u), 2.0) if u > 0.0 and u < 1.0 else 0.0
+
+
+## One drop on the water: a tiny round note that slides up.
+static func _drop(hz: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(int(0.07 * EatingSfx.RATE))
+	var phase := 0.0
+	for i in out.size():
+		var t := float(i) / EatingSfx.RATE
+		phase += TAU * hz * (1.0 + t * 7.0) / EatingSfx.RATE
+		out[i] = sin(phase) * minf(1.0, t * 250.0) * exp(-55.0 * t)
+	return out

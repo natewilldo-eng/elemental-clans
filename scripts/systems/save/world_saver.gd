@@ -96,6 +96,8 @@ var tapes: Callable
 var villages: Callable
 ## Returns TradeSync.to_save() (S8-1), saved as "trades".
 var trades: Callable
+## Returns Cloudbells.to_save() (S8-13), saved as "cloudbells".
+var cloudbells: Callable
 ## Returns ChristmasSync.to_save() (S6-10), saved as "christmas".
 var christmas: Callable
 ## Returns CharacterSync.to_save() (S6-11), saved as "characters".
@@ -327,6 +329,8 @@ func _envelope() -> Dictionary:
 		extras["villages"] = villages.call()
 	if trades.is_valid():
 		extras["trades"] = trades.call()
+	if cloudbells.is_valid():
+		extras["cloudbells"] = cloudbells.call()
 	if christmas.is_valid():
 		extras["christmas"] = christmas.call()
 	if characters.is_valid():

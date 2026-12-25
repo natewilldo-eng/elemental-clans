@@ -48,6 +48,8 @@ var waystones: WaystoneSync
 var grower: SaplingGrower
 ## Host only: spreads grass, grows vines down and ripens berries (S5-6).
 var plants: PlantGrower
+## HOST. S8-13: the flowers of the sky islands.
+var cloudbells: Cloudbells
 var tree_faller: TreeFaller
 ## Notes and chests in structures (the watchtower).
 var structures: StructureSync
@@ -433,6 +435,7 @@ func _start(p_seed: int) -> void:
 	food.name = "FoodSync"  # same path on every peer: its RPCs depend on it
 	food.setup(building, health, 1 if edit_sync.is_host else 0)
 	health.warm = food.is_warm
+	health.soft = func(peer: int) -> bool: return charms.carries(peer, CharmSync.CLOUD)
 	add_child(food)
 	hunger = HungerSync.new()  # S7-20
 	hunger.name = "HungerSync"  # same path on every peer: its RPCs depend on it
@@ -612,6 +615,15 @@ func _start(p_seed: int) -> void:
 	villages.name_for = pet_sync._player_name
 	villages.setup(world_seed, building, npc_sync, 1 if edit_sync.is_host else 0, save.envelope.get("villages") if not save.is_empty() else null)
 	trades.setup(world_seed, building, villages, 1 if edit_sync.is_host else 0, save.envelope.get("trades") if not save.is_empty() else null)
+	if edit_sync.is_host:
+		cloudbells = Cloudbells.new()
+		cloudbells.name = "Cloudbells"
+		cloudbells.now = func() -> float: return day_night.clock.day + day_night.clock.hour / 24.0
+		cloudbells.players = func() -> Array:
+			return _player_bodies().values().filter(func(b: Variant) -> bool: return is_instance_valid(b)).map(func(b: Node3D) -> Vector3: return b.global_position)
+		cloudbells.setup(building, save.envelope.get("cloudbells") if not save.is_empty() else null)
+		cloudbells.picked.connect(func(peer: int, id: String) -> void: booklet.note(peer, "cloudbells", id))
+		add_child(cloudbells)
 	charms.bodies = _player_bodies
 	charms.night = func() -> float: return maxf(block_lights.data.strength_at(day_night.clock.hour), day_night.underground) if block_lights != null else 0.0
 	charms.setup(building, dark_mist, 1 if edit_sync.is_host else 0)
@@ -711,6 +723,7 @@ func _start(p_seed: int) -> void:
 		saver.tapes = tapes.to_save
 		saver.villages = villages.to_save
 		saver.trades = trades.to_save
+		saver.cloudbells = cloudbells.to_save
 		saver.christmas = func() -> Dictionary: return christmas.to_save().merged({"sleigh": sleigh.to_save(), "lantern": lantern.to_save()})
 		saver.characters = characters.to_save
 		saver.booklets = booklet.to_save

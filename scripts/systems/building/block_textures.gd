@@ -58,8 +58,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# Logs lying down (S7-19)
 	LOG_LYING, BIRCH_LYING, PINE_LYING, ELDER_LYING,
 	# Coal and iron (S8-12)
-	COAL_ORE, IRON_ORE }
-const TILE_COUNT := 98
+	COAL_ORE, IRON_ORE,
+	# The flower of the sky islands (S8-13)
+	CLOUDBELL }
+const TILE_COUNT := 99
 ## Bark on its side -> the bark it is.
 const LYING_OF := {Tile.LOG_LYING: Tile.LOG_SIDE, Tile.BIRCH_LYING: Tile.BIRCH_SIDE, Tile.PINE_LYING: Tile.PINE_SIDE, Tile.ELDER_LYING: Tile.ELDER_SIDE}
 
@@ -210,6 +212,8 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_lily(img, rng, variant)
 		Tile.GLOWCAP:
 			_glowcap(img, rng)
+		Tile.CLOUDBELL:
+			_cloudbell(img, rng)
 		Tile.BIRCH_SAPLING:
 			_young_tree(img, rng, Color(0.82, 0.8, 0.74), Color(0.47, 0.66, 0.29), "round")
 		Tile.PINE_SAPLING:
@@ -880,6 +884,37 @@ static func _glowcap(img: Image, rng: RandomNumberGenerator) -> void:
 					var p := Vector2i(cx + dx, top + dy)
 					if p.x >= 0 and p.x < TILE and p.y >= 0:
 						img.set_pixelv(p, Color(0.9, 1.0, 0.95) if rng.randf() < 0.15 else cap.darkened(rng.randf_range(0.0, 0.1)))
+
+
+## S8-13: a tall arched stem with pale blue bells hanging from it, lit from inside (GLOW), over a few silvery leaves.
+static func _cloudbell(img: Image, rng: RandomNumberGenerator) -> void:
+	img.fill(Color(0, 0, 0, 0))
+	var stem := Color(0.36, 0.5, 0.46)
+	for leaf: Array in [[-1, 8], [1, 9], [-1, 5], [1, 4]]:
+		for i in int(leaf[1]):
+			var y := TILE - 1 - int(i * (1.3 if i < 5 else 0.7))
+			for w in 2:
+				img.set_pixel(16 + int(leaf[0]) * (i + 1), clampi(y + w, 0, TILE - 1), Color(0.44, 0.6, 0.54).lightened(rng.randf_range(0.0, 0.12)))
+	var at := Vector2(16, TILE - 1)
+	for i in 60:  # up, and over to one side
+		var t := i / 59.0
+		at = Vector2(15.5 - 3.0 * sin(t * PI) + 9.0 * t * t * t, 31.0 - 27.0 * sin(t * PI * 0.56))
+		img.set_pixelv(Vector2i(at), stem)
+		if t < 0.7:
+			img.set_pixelv(Vector2i(at) + Vector2i(1, 0), stem.darkened(0.15))
+	for i in 6:  # the short stalk of the bell on the other side
+		img.set_pixel(9 + i, 8 if i < 3 else 9, stem)
+	for bell: Array in [[25, 6, 6], [19, 5, 5], [9, 9, 6], [16, 14, 5]]:
+		var h: int = bell[2]
+		for dy in h + 1:
+			var half := 1 if dy < 2 else (2 if dy < h else 3)
+			for dx in range(-half, half + 1):
+				if dy == h and absi(dx) % 2 == 0 and absi(dx) != 0:
+					continue  # a scalloped hem
+				var p := Vector2i(int(bell[0]) + dx, int(bell[1]) + dy)
+				if p.x >= 0 and p.x < TILE:
+					img.set_pixelv(p, Color(0.78, 0.87, 1.0) if absi(dx) == half else Color(0.94, 0.97, 1.0))
+		img.set_pixel(int(bell[0]), int(bell[1]) + h, Color(1.0, 0.95, 0.7))
 
 
 ## A young tree on a transparent background: a `stem` with leaves of colour `leaf`, shaped "round"

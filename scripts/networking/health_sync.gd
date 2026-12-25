@@ -59,6 +59,8 @@ var bed_check: Callable
 var resting: Callable
 ## HOST. Callable(peer) -> bool: true while a player is warm from what they ate (S7-5): hearts come back faster.
 var warm: Callable
+## HOST. Callable(peer) -> bool: true while a player lands softly from any height (S8-13: the Cloudbell Charm).
+var soft: Callable
 ## HOST. Callable(peer) -> float: how many times as fast hearts come back to someone as hungry as that (S7-20); 0: not at all.
 var fed: Callable
 ## This peer's own id (1 on the host).
@@ -158,6 +160,8 @@ func heal(peer: int, amount: int) -> int:
 ## HOST. `sender` reports landing at `speed` m/s. Returns the points it cost.
 func handle_fall(sender: int, speed: Variant) -> int:
 	if not (speed is float or speed is int):
+		return 0
+	if soft.is_valid() and bool(soft.call(sender)):
 		return 0
 	return hurt(sender, Difficulty.fall_points(level, Hearts.fall_points(float(speed))), "fall")
 

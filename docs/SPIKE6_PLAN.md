@@ -61,6 +61,8 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S8-10 | Dawn Lens secrets in the caves | In each cave's great hall, words on a wall that only the Dawn Lens shows; they tell of a chest in the glittering pocket that only its light shows, too. |
 | S8-11 | A softer skystone lamp (asked for 2026-12-24): less light at night, and its panes glow instead of glaring | Built |
 | S8-12 | Coal and iron in the rock (asked for 2026-12-24, terrain version 12): coal at every depth, iron deep down, only in place of plain stone, so older worlds get them too. Coal makes torches and melts iron ore in a kiln; iron tools stand between stone and skystone | Built |
+| S8-13 | Cloudbells (asked for 2026-12-24): a glowing flower that grows only on the sky islands, one to each, again three days after it is picked. Plant it at home, or make three into a charm that takes the hurt out of falls | Built |
+| S8-14 | A gentle sound for rowing (asked for 2026-12-24): water drawn past the blade and a few drops, instead of a burst of noise like a breaking block | Built |
 | S7-12 | Tidying: the debug commands moved out of world.gd | Built |
 | S7-11 | Light puzzles: each old city square has one of five, some with prisms and several stones to light | Built |
 | S7-10 | The Lantern Walk (Christmas): a village's light, carried to the next one by night; three villages joined bring a star and a star lantern for everyone | Built |

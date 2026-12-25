@@ -100,6 +100,7 @@
     {"id": "travel_pack",      "category": "tools", "station": "workbench", "inputs": {"tall_grass": 12, "stick": 4}, "outputs": {"travel_pack": 1}},
     {"id": "big_travel_pack",  "category": "tools", "station": "workbench", "inputs": {"tall_grass": 32, "stick": 8, "skystone": 6}, "outputs": {"big_travel_pack": 1}},
     {"id": "breeze_fan",       "category": "tools", "station": "workbench", "inputs": {"stick": 2, "leaves": 4},  "outputs": {"breeze_fan": 1}},
+    {"id": "cloudbell_charm",  "category": "tools", "station": "workbench", "inputs": {"cloudbell": 3, "skystone": 1, "vines": 1}, "outputs": {"cloudbell_charm": 1}},
     {"id": "dawn_lens",        "category": "tools", "station": "workbench", "inputs": {"glass": 2, "stick": 1, "wildflower": 1}, "outputs": {"dawn_lens": 1}},
     {"id": "christmas_tree", "category": "christmas", "station": "workbench", "season": "christmas", "inputs": {"sapling": 1, "leaves": 6}, "outputs": {"christmas_tree": 1}},
     {"id": "christmas_tree_pine", "category": "christmas", "station": "workbench", "season": "christmas", "inputs": {"pine_sapling": 1, "pine_needles": 6}, "outputs": {"christmas_tree": 1}},
