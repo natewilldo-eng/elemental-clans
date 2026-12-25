@@ -31,6 +31,12 @@ extends CharacterBody3D
 
 const WALK_SPEED := 5.0
 const SPRINT_SPEED := 8.0
+## The group every player is in, on every peer.
+const PLAYERS := &"players"
+## Two players nearer than INSIDE (blocks, across) are in each other; from APART on they are not any more.
+const INSIDE := 0.6
+const APART := 0.75
+const BODY_HEIGHT := 1.6
 ## About 1.5 m at the top: over one block, never two (walls of two keep things out; S3-13).
 const JUMP_VELOCITY := 5.4
 ## Landing faster than this (about a 6-block drop) is a "big fall" with a soft landing.
@@ -172,6 +178,7 @@ signal wants_to_get_up
 signal landed(fall_speed: float)
 
 var _buried := 0.0      # seconds with the feet and head inside solid blocks
+var _passing: Array = []  # the players this one is let through (_pass_through_others)
 var _fall_speed := 0.0  # downward speed in the last airborne frame
 var _was_on_floor := true
 var _dip := 0.0         # how far the camera is pushed down by a landing
@@ -366,6 +373,7 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	add_to_group(PLAYERS)
 	_kite = _make_kite()
 	add_child(_kite)
 	if not is_local():
@@ -374,6 +382,7 @@ func _ready() -> void:
 	ensure_input_actions()
 	apply_view_settings()
 	collision_mask |= JeepBody.LAYER  # bumps into the jeep
+	platform_floor_layers = JeepBody.LAYER  # carried along by a jeep or a boat, never by another player
 	# Walking down onto something half a block lower keeps the feet on it instead of a tiny fall.
 	floor_snap_length = STEP_HEIGHT
 	($Body as PlayerBody).own = true
@@ -576,6 +585,7 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor() and water == 0:
 		_fall_speed = maxf(-velocity.y, 0.0)
 	var walk := Vector3(velocity.x, 0.0, velocity.z) * delta
+	_pass_through_others()
 	move_and_slide()
 	# Walking into something low: step up onto it (S4-1). Not while flying, gliding or rising.
 	if dir != Vector3.ZERO and is_on_floor() and is_on_wall() and velocity.y <= 0.0 and not flying and not gliding:
@@ -592,6 +602,25 @@ func _physics_process(delta: float) -> void:
 	_step_ease = move_toward(_step_ease, 0.0, delta * STEP_EASE_SPEED)
 	head.position.y = _head_height - _dip - _step_ease
 	_show_underwater(_camera_in_water())
+
+
+## S8-16: whoever stands inside this player (put down on the same spot by a sleigh, a boat or a journey) is let through
+## until they are apart. Pushed out of each other, two players would throw each other high into the air.
+func _pass_through_others() -> void:
+	for node in get_tree().get_nodes_in_group(PLAYERS):
+		var other := node as PlayerController
+		if other == null or other == self:
+			continue
+		var off := other.global_position - global_position
+		var passing := other in _passing
+		var inside := Vector2(off.x, off.z).length() < (APART if passing else INSIDE) and absf(off.y) < BODY_HEIGHT
+		if inside and not passing:
+			_passing.append(other)
+			add_collision_exception_with(other)
+		elif passing and not inside:
+			_passing.erase(other)
+			remove_collision_exception_with(other)
+	_passing = _passing.filter(func(p: Variant) -> bool: return is_instance_valid(p))
 
 
 ## Called when the player touches ground after being airborne, `fall_speed` m/s downwards.

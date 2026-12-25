@@ -185,3 +185,19 @@ func test_whoever_rides_really_sits_in_it() -> void:
 	me.free()
 	w.bodies.erase(A)
 	_free(w)
+
+
+func test_everybody_gets_out_at_a_place_of_their_own() -> void:
+	var w := _world()
+	var r: SleighRide = w.r
+	for turn in 16:
+		w.s.yaw = turn * TAU / 16.0
+		(w.bodies[6] as Node3D).global_position = AT + Vector3(50, 0, 0)
+		var at: Array = range(4).map(func(seat: int) -> Vector3: return r.stand_by(seat))
+		(w.bodies[6] as Node3D).global_position = at[1]  # (someone who is watching)
+		at.append(r.stand_by(1))
+		for i in at.size():
+			assert_true(at[i].distance_to(AT) < 6.5 and at[i].distance_to(AT) > 1.0, str(at[i]))
+			for k in i:
+				assert_true(at[i].distance_to(at[k]) > 0.95, "%d and %d at turn %d" % [i, k, turn])
+	_free(w)

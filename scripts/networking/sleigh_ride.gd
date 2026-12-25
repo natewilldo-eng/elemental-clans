@@ -36,6 +36,8 @@ var _route: Dictionary = {}
 var _told_lift := false
 var _had_me := false
 var _turned_from := 0.0
+var _my_seat := 0
+var _rode: Array[int] = []  # who sat in it just now: each of them has a place of their own
 
 
 func setup(p_sync: SleighSync, host_mode: int) -> void:
@@ -187,25 +189,56 @@ func _refresh() -> void:
 	var mine := is_riding(local_peer)
 	if me != null and mine and not _had_me:
 		_turned_from = sync.yaw
+		_my_seat = riders.find(local_peer)
 		me.start_riding(sync.yaw)
 	elif me != null and not mine and _had_me and me.riding:
-		me.stop_riding(stand_by())
+		me.stop_riding(stand_by(_my_seat))
 		if not is_active() and _told_lift:
 			sync.show_told("down", {})
 	_had_me = mine
+	_rode.assign(riders.filter(func(p: int) -> bool: return p != 0))
 	if not is_active():
 		_route = {}
 		_told_lift = false
 
 
-## A place to stand beside it.
-func stand_by() -> Vector3:
-	for out: Vector3 in [Vector3(-1.7, 0, 0.3), Vector3(1.7, 0, 0.3), Vector3(-1.7, 0, 1.4), Vector3(1.7, 0, 1.4), Vector3(0, 0, 2.4), Vector3(-2.7, 0, 0), Vector3(2.7, 0, 0)]:
-		var p := sync.pos + out.rotated(Vector3.UP, sync.yaw)
-		var y: Variant = Sleigh.stand(sync.building.block_at, floori(p.x), floori(p.z), roundi(sync.pos.y))
-		if y is int:
-			return Vector3(floorf(p.x) + 0.5, int(y) + 0.05, floorf(p.z) + 0.5)
-	return sync.pos + Vector3(0, 1.8, 0)
+## A place to stand beside it for whoever sat in `seat`: another one for each seat (S8-16), where nobody else is standing.
+func stand_by(seat: int = 0) -> Vector3:
+	var spots := _spots()
+	var i := seat
+	while i < spots.size():
+		if not _is_taken(spots[i]):
+			return spots[i]
+		i += SEATS.size()  # (so that two seats never choose the same one)
+	if seat < spots.size():
+		return spots[seat]
+	return sync.pos + Vector3(-0.4 if seat % 2 == 0 else 0.4, 1.8, -0.5 if seat < 2 else 0.5).rotated(Vector3.UP, sync.yaw)
+
+
+## Everywhere around it that one can stand, nearest first, each in a block of its own.
+func _spots() -> Array[Vector3]:
+	var found: Array[Vector3] = []
+	var cells := {}
+	for wider: float in [0.0, 1.2, 2.4]:
+		for out: Vector3 in [Vector3(-1.7, 0, 0.3), Vector3(1.7, 0, 0.3), Vector3(-1.7, 0, 1.5), Vector3(1.7, 0, 1.5), Vector3(0, 0, 2.4), Vector3(-1.7, 0, -1.0), Vector3(1.7, 0, -1.0)]:
+			var p := sync.pos + (out + out.normalized() * wider).rotated(Vector3.UP, sync.yaw)
+			var cell := Vector2i(floori(p.x), floori(p.z))
+			if cells.has(cell):
+				continue
+			cells[cell] = true
+			var y: Variant = Sleigh.stand(sync.building.block_at, cell.x, cell.y, roundi(sync.pos.y))
+			if y is int:
+				found.append(Vector3(cell.x + 0.5, int(y) + 0.05, cell.y + 0.5))
+	return found
+
+
+func _is_taken(spot: Vector3) -> bool:
+	var all: Dictionary = bodies.call() if bodies.is_valid() else {}
+	for peer: int in all:
+		var body: Variant = all[peer]
+		if peer != local_peer and not peer in _rode and body is Node3D and is_instance_valid(body) and (body as Node3D).global_position.distance_to(spot) < 0.9:
+			return true
+	return false
 
 
 @rpc("any_peer", "call_remote", "reliable")

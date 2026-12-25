@@ -256,3 +256,40 @@ func test_ground_is_found_when_standing_a_hair_under_its_surface() -> void:
 	p.global_position = Vector3(0, 300, 0)
 	assert_false(p._ground_below(), "nothing within reach below")
 	_clean()
+
+
+func test_players_on_one_spot_do_not_throw_each_other_up() -> void:
+	# S8-16: three got out of the sleigh on the same spot. The other two are copies that follow a little late.
+	_floor()
+	var me := _player(Vector3(0, 0.05, 0))
+	var others: Array[PlayerController] = []
+	for i in 2:
+		var o := _player(Vector3(3.0 + i * 3.0, 0.05, 0))
+		o.set_physics_process(false)
+		others.append(o)
+	await _frames(3)
+	me.global_position = Vector3(0, 0.05, 0)  # (new players are all at the world's middle for a moment)
+	me.velocity = Vector3.ZERO
+	var trail: Array[Vector3] = []
+	var highest := 0.0
+	for i in 60:
+		trail.append(me.global_position)
+		highest = maxf(highest, me.global_position.y)
+		for o in others:
+			o.global_position = trail[maxi(i - 3, 0)]
+		await _frames(1)
+	assert_true(highest < 0.2, "thrown up to %.2f" % highest)
+	assert_eq(me.get_collision_exceptions().size(), 2)
+	for o in others:
+		o.global_position = Vector3(1.0, 0.0, 0)
+	await _frames(2)
+	assert_eq(me.get_collision_exceptions().size(), 0, "solid again once they are apart")
+	# On somebody's head one stands, and is not carried off when they are suddenly elsewhere.
+	others[0].global_position = Vector3(0, 0, 0)
+	me.global_position = Vector3(0, 1.8, 0)
+	await _frames(10)
+	assert_true(me.global_position.y > 1.6)
+	others[0].global_position = Vector3(0, 8, 0)
+	await _frames(20)
+	assert_true(me.global_position.y < 2.0 and Vector2(me.global_position.x, me.global_position.z).length() < 1.0, str(me.global_position))
+	_clean()
