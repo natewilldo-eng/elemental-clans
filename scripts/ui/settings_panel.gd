@@ -66,6 +66,12 @@ func _ready() -> void:
 		hard.add_child(hard_label)
 		hard.add_child(Difficulty.button(difficulty, func(level: String) -> void: difficulty_chosen.emit(level)))
 		box.add_child(hard)
+	if in_world:
+		var hint := Label.new()
+		hint.name = "ViewHint"
+		hint.text = Strings.t("ui.settings.view_hint")
+		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(hint)
 	var done := Button.new()
 	done.name = "Done"
 	done.text = Strings.t("ui.look.done")

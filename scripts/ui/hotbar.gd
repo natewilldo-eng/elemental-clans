@@ -10,6 +10,7 @@ var _inventory: Inventory
 var _registry: ItemRegistry
 var _slots: Array[SlotView] = []
 var _name: Label
+var _crosshair := Label.new()
 
 
 ## Call once before adding to the tree.
@@ -20,9 +21,11 @@ func setup(interactor: BlockInteractor, inventory: Inventory, registry: ItemRegi
 
 
 func _ready() -> void:
-	var crosshair := Label.new()
+	var crosshair := _crosshair
 	crosshair.text = "+"
 	crosshair.add_theme_font_size_override("font_size", 28)
+	crosshair.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))  # (else it is lost on snow)
+	crosshair.add_theme_constant_override("outline_size", 5)
 	crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	crosshair.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -54,6 +57,18 @@ func _ready() -> void:
 	_inventory.changed.connect(refresh)
 	_interactor.selection_changed.connect(func(_i: int) -> void: refresh())
 	refresh()
+
+
+## S8-15: from behind, the crosshair stands on what the player's eyes aim at; from in front there is none.
+func _process(_delta: float) -> void:
+	var p := _interactor.body as PlayerController
+	_crosshair.visible = p == null or not p.sees_own_face()
+	var at := _crosshair.get_viewport_rect().size * 0.5
+	if p != null and not p.sees_from_eyes() and _crosshair.visible:
+		var aim := _interactor.aim_point()
+		if not p.view.is_position_behind(aim):
+			at = p.view.unproject_position(aim)
+	_crosshair.position = at - _crosshair.size * 0.5
 
 
 ## Redraws the slots and the selection highlight.

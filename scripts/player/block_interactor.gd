@@ -138,9 +138,14 @@ func _in_jeep() -> bool:
 	return body is PlayerController and (body as PlayerController).riding
 
 
+## S8-15: no aiming while the player looks at themselves from in front.
+func _no_aim() -> bool:
+	return body is PlayerController and (body as PlayerController).sees_own_face()
+
+
 func _process(_delta: float) -> void:
 	eat_step(_delta, Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
-	if _in_jeep():
+	if _in_jeep() or _no_aim():
 		has_target = false
 		breaking = false
 		_outline.visible = false
@@ -168,6 +173,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 		select(scrolled(selected, -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1, Inventory.HOTBAR_SIZE))
 		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and _no_aim() and not Meals.can_eat(selected_item()):
+		pass
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and selected_item() == Fishing.ROD and not at_something():
 		rod_used.emit(water_top_in_view(controller.block_at, camera.global_position, -camera.global_basis.z, Fishing.reach()))
@@ -221,6 +228,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			else:
 				place_selected()
 			get_viewport().set_input_as_handled()
+
+
+## S8-15: what the player aims at, as a point in the world: on the block in view, else as far as they reach.
+func aim_point() -> Vector3:
+	var eye := camera.global_position
+	var end := eye - camera.global_basis.z * REACH
+	if has_target:
+		var hit: Variant = AABB(Vector3(target), Vector3.ONE).grow(0.01).intersects_segment(eye, end)
+		if hit is Vector3:
+			return hit
+	return end
 
 
 ## True if a right click on the block in view does something of its own, whatever is in the hand.

@@ -83,6 +83,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/player/player_look.gd, scripts/ui/character_panel.gd | How a player looks (boy, girl or man, hair style, beard, outfit, and colours for skin, hair, eyes, top, trousers, boots; S5-40): saved per player, checked by the host, chosen in the main menu |
 | BuildingController.{cut_around,host_work}, BlockLibrary.turned | S6-21: what a sickle, a shovel and a builder's hammer do besides breaking faster |
 | scripts/world/held_tool.gd, scripts/player/hand_view.gd | S6-18: tools as shapes, held by the figures others see and by the player's own arm in front of the camera; swings in time with digging (BlockInteractor.swing, struck) |
+| scripts/player/view_camera.gd | S8-15: F5: seeing yourself from behind or in front. Head/Camera3D stays the eyes, and everything that aims uses it; the viewport's current camera is only for what is drawn |
 | scripts/world/{person_figure,player_body}.gd | The person that NPCs and players share, built of PetShape's bevelled boxes (S5-40: boys and girls, hair styles, outfits, blinking); a player's body as others see it, with its name |
 | scripts/systems/music/{music_maker,music_player}.gd, tools/make_music.gd, data/music | S5-22: Haven's own piano pieces: written in code, rendered once by the tool, played at random with long quiet between |
 | scripts/ui/verses_panel.gd | S5-23: V: the verses you have remembered, and how many of all |

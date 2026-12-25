@@ -1,6 +1,6 @@
 class_name PlayerController
 extends CharacterBody3D
-## First-person player: WASD to move, Shift (or W tapped twice quickly) to sprint, mouse to look, Space
+## The player, seen through their own eyes or from outside (F5, ViewCamera): WASD to move, Shift (or W tapped twice quickly) to sprint, mouse to look, Space
 ## to jump, Esc to free the
 ## mouse (click to capture it again).
 ##
@@ -191,6 +191,8 @@ var comfort := false
 ## The field of view in degrees. Read from GameSettings.
 var base_fov := CAMERA_FOV
 var _kite: Node3D
+## S8-15: the outside views (F5); null for other players.
+var view: ViewCamera
 @onready var head: Node3D = $Head
 @onready var _head_height: float = $Head.position.y
 @onready var _camera: Camera3D = $Head/Camera3D
@@ -374,9 +376,31 @@ func _ready() -> void:
 	collision_mask |= JeepBody.LAYER  # bumps into the jeep
 	# Walking down onto something half a block lower keeps the feet on it instead of a tiny fall.
 	floor_snap_length = STEP_HEIGHT
-	$Body.visible = false  # the camera sits inside it
-	_camera.current = true
+	($Body as PlayerBody).own = true
+	show_own_body(false)  # the camera sits inside it
+	_dress()
+	MultiplayerManager.people_changed.connect(_dress)
+	view = ViewCamera.new()
+	view.name = "ViewCamera"
+	view.setup(self, _camera)
+	add_child(view)
+	view.show_view(ViewCamera.remembered(int(GameSettings.get_float(GameSettings.CAMERA_VIEW))), false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## S8-15: this player's own figure, seen only from outside.
+func show_own_body(on: bool) -> void:
+	($Body as Node3D).visible = on
+
+
+## True while this player sees through their own eyes (ViewCamera).
+func sees_from_eyes() -> bool:
+	return view == null or view.mode == ViewCamera.EYES
+
+
+## True while they look at themselves from in front: nothing can be aimed at.
+func sees_own_face() -> bool:
+	return view != null and view.mode == ViewCamera.FRONT
 
 
 ## True for the player this peer controls.
@@ -408,6 +432,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not sleeping:
 		rotate_y(-event.relative.x * MOUSE_SENSITIVITY)
 		head.rotation.x = clampf(head.rotation.x - event.relative.y * MOUSE_SENSITIVITY, -PI / 2 + 0.01, PI / 2 - 0.01)
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F5 and view != null:
+		view.show_view(ViewCamera.next(view.mode))
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif grabs_mouse(event) and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -641,8 +667,10 @@ func _water_at(height: float) -> bool:
 
 
 func _camera_in_water() -> bool:
-	return block_at.is_valid() and _camera != null \
-		and BlockLibrary.is_water(int(block_at.call(Vector3i(_camera.global_position.floor()))))
+	if not block_at.is_valid() or _camera == null:
+		return false
+	var at := _camera.global_position if sees_from_eyes() else view.global_position
+	return BlockLibrary.is_water(int(block_at.call(Vector3i(at.floor()))))
 
 
 ## Tints the whole view blue-green while the eyes are under water (made on first use).

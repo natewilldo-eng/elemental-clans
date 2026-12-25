@@ -17,6 +17,8 @@ const HAZE_ALPHA := 0.32
 var sync: ShadowSync
 ## Callable() -> Camera3D or null.
 var camera: Callable
+## Optional: Callable() -> Camera3D or null: the player's eyes, to swing from (S8-15); null: they cannot aim now.
+var eyes: Callable
 
 var _bodies: Dictionary = {}  # id -> Node3D
 var _time := 0.0
@@ -149,7 +151,7 @@ func _input(event: InputEvent) -> void:
 	if sync == null or not (event is InputEventMouseButton) or not event.pressed \
 			or event.button_index != MOUSE_BUTTON_LEFT or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
-	var cam: Camera3D = camera.call() if camera.is_valid() else null
+	var cam: Camera3D = eyes.call() if eyes.is_valid() else (camera.call() if camera.is_valid() else null)
 	if cam == null:
 		return
 	var forward := -cam.global_transform.basis.z

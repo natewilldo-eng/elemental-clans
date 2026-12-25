@@ -1117,6 +1117,8 @@ func _setup_local_player() -> void:
 	hand_view = hand
 	hand.setup(p, interactor)
 	p.get_node("Head/Camera3D").add_child(hand)
+	if shadow_view != null:
+		shadow_view.eyes = func() -> Camera3D: return null if p.sees_own_face() else p.get_node("Head/Camera3D")
 	var hotbar := Hotbar.new()
 	hotbar.setup(interactor, my_inventory, registry)
 	add_child(hotbar)
@@ -1178,6 +1180,7 @@ func _setup_local_player() -> void:
 	_slow_the_hungry()
 	p.landed.connect(health.report_fall)
 	prompt.held_item = interactor.selected_item
+	p.view.changed.connect(func(mode: int) -> void: prompt.show_message(Strings.t(["view.eyes", "view.behind", "view.front"][mode])))
 	prompt.tapes = tapes
 	tapes.told.connect(func(text: String) -> void: prompt.show_message(text))
 	prompt.sleigh = sleigh

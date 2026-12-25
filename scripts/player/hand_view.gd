@@ -102,7 +102,8 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if player == null or interactor == null:
 		return
-	visible = not (player.sleeping or (player.riding and interactor.selected_item() != Fishing.ROD) or player.gliding or player.dazed or player.held_still)
+	var at_work := not (player.sleeping or (player.riding and interactor.selected_item() != Fishing.ROD) or player.gliding or player.dazed or player.held_still)
+	visible = at_work and player.sees_from_eyes()  # (S8-15: from outside it is the figure that holds it)
 	var env := get_world_3d().environment
 	_light.light_energy = own_light(env.ambient_light_energy) if env != null else 0.0
 	var item := interactor.selected_item()
@@ -119,10 +120,10 @@ func _process(delta: float) -> void:
 		if _single >= 1.0:
 			_single = -1.0
 	var at := interactor.swing if interactor.swing >= 0.0 else _single
-	player.digging = at >= 0.0 and visible
+	player.digging = at >= 0.0 and at_work
 	var want := HeldTool.swing(at) if at >= 0.0 else 0.0
 	_turn = lerpf(_turn, want, 1.0 - exp(-delta * (38.0 if at >= 0.0 else 12.0)))
-	var eats := interactor.eating >= 0.0 and visible
+	var eats := interactor.eating >= 0.0 and at_work
 	player.eating = eats
 	_eat = move_toward(_eat, 1.0 if eats else 0.0, delta * 6.0)
 	var at_food := interactor.eating * Meals.eat_seconds(tool.item) if eats else 0.0

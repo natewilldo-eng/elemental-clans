@@ -152,7 +152,8 @@ func _place_carried(cam: Camera3D, dark: float) -> void:
 		add_child(_carried)
 	_carried.visible = true
 	var swing := Basis(Vector3.BACK, sin(_spin * 2.2) * 0.07)
-	if sync.carrier == sync.local_peer:
+	var me := body as PlayerController
+	if sync.carrier == sync.local_peer and (me == null or me.sees_from_eyes()):
 		var at := cam.global_transform * Vector3(-0.72, -0.5, -1.05)
 		_carried.global_transform = Transform3D(Basis(Vector3.UP, cam.global_rotation.y) * swing * Basis.from_scale(Vector3.ONE * 0.62), at)
 	else:

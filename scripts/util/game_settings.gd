@@ -26,7 +26,9 @@ const FIRST_STEPS := "first_steps"
 const SHOW_FIRST_STEPS := "show_first_steps"
 ## S8-5: the year of the last Christmas this player was told of the Lantern Walk.
 const LANTERN_TOLD := "lantern_told"
-const DEFAULTS := {LANTERN_TOLD: 0.0, FIRST_STEPS: -1.0, SHOW_FIRST_STEPS: true, MUSIC_VOLUME: 0.5, SHOW_MEMORY_STONES: true, COMFORT_VIEW: false, FIELD_OF_VIEW: 80.0, GRAPHICS_QUALITY: "low",
+## S8-15: the view this player last chose with F5 (ViewCamera.EYES or BEHIND).
+const CAMERA_VIEW := "camera_view"
+const DEFAULTS := {CAMERA_VIEW: 0.0, LANTERN_TOLD: 0.0, FIRST_STEPS: -1.0, SHOW_FIRST_STEPS: true, MUSIC_VOLUME: 0.5, SHOW_MEMORY_STONES: true, COMFORT_VIEW: false, FIELD_OF_VIEW: 80.0, GRAPHICS_QUALITY: "low",
 	PEACEFUL_NEW_WORLDS: false}
 const SECTION := "settings"
 

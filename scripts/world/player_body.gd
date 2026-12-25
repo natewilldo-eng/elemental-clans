@@ -11,6 +11,8 @@ const WALKING := 0.6
 const TELEPORT := 4.0
 
 var figure := PersonFigure.new()
+## This peer's own player, seen in an outside view (S8-15): no name over it, and HandView makes the sounds of eating.
+var own := false
 var _tag: Label3D
 var _last := Vector3.INF
 var _speed := 0.0
@@ -54,11 +56,11 @@ func _process(delta: float) -> void:
 	figure.eating = p.eating and Meals.can_eat(p.held)
 	var before := _eat_at
 	_eat_at = _eat_at + delta if figure.eating else 0.0
-	if figure.eating:  # S7-22: heard and seen by those near
+	if figure.eating and not own:  # S7-22: heard and seen by those near
 		for m: Array in Meals.moments(p.held):
 			if before < float(m[0]) and _eat_at >= float(m[0]):
 				HandView.bite_effects(p, p.head.global_transform * Vector3(0, -0.12, -0.28), p.held, m[1], -12.0)
 		if _eat_at >= Meals.eat_seconds(p.held):
 			_eat_at = 0.0
 	figure.look_up(p.head.rotation.x if p.head != null and not p.sleeping else 0.0)
-	_tag.visible = not p.sleeping
+	_tag.visible = not p.sleeping and not own

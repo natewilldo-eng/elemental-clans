@@ -52,6 +52,7 @@ IF THE PICTURE FREEZES OR HAVEN SAYS THE GRAPHICS DRIVER STOPPED
 - Windows Update > Advanced options > Optional updates may have a newer driver.
 
 GOOD TO KNOW
+- F5 changes the view: through your own eyes, from behind you, or looking at yourself.
 - Graphics start on Low. On a stronger PC, try Medium or High in the settings (F2).
 - Everyone gets their own break timer and tasks if the host's parent settings
   (F4 while hosting) turn them on. A finished task can win something to wear:
