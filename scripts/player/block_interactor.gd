@@ -23,8 +23,8 @@ signal tool_used(item: String)
 signal pack_used(slot: int)
 ## Emitted when the player has eaten up what they hold (S7-5; the world asks FoodSync): right click, held (S7-22).
 signal food_used(slot: int, item: String)
-## S7-22: one more bite taken of `item`; and right click on food that would do nothing now.
-signal bitten(item: String)
+## S7-22: one more bite taken of `item` (`how`: as in Meals.moments); and right click on food that would do nothing now.
+signal bitten(item: String, how: String)
 signal not_hungry
 ## S7-18: a rowboat in hand, on the water below `cell` (null: no water in reach), facing `yaw`.
 signal boat_used(slot: int, cell: Variant, yaw: float)
@@ -40,8 +40,6 @@ signal tool_worn_out(item: String)
 signal struck(cell: Vector3i, id: int)
 signal tapped
 
-## S7-22: from one bite to the next (seconds).
-const BITE_SECONDS := 0.3
 ## About how long one swing takes while digging (seconds).
 const SWING_SECONDS := 0.36
 const REACH := 6.0
@@ -245,9 +243,10 @@ func eat_step(delta: float, held: bool) -> void:
 		return
 	var whole := Meals.eat_seconds(_eat_item)
 	eating += delta / whole
-	if int(eating * whole / BITE_SECONDS) > _bites and eating < 1.0:
+	var all := Meals.moments(_eat_item)
+	if _bites < all.size() and eating * whole >= float(all[_bites][0]):
 		_bites += 1
-		bitten.emit(_eat_item)
+		bitten.emit(_eat_item, str(all[_bites - 1][1]))
 	if eating >= 1.0:
 		food_used.emit(_eat_slot, _eat_item)
 		eating = 0.0

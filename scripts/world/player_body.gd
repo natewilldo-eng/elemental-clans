@@ -14,7 +14,7 @@ var figure := PersonFigure.new()
 var _tag: Label3D
 var _last := Vector3.INF
 var _speed := 0.0
-var _to_bite := 0.0
+var _eat_at := 0.0
 
 
 func _ready() -> void:
@@ -52,9 +52,13 @@ func _process(delta: float) -> void:
 	figure.hold(p.held if not p.sleeping and not p.seated and not p.gliding else "")
 	figure.swinging = p.digging
 	figure.eating = p.eating and Meals.can_eat(p.held)
-	_to_bite = _to_bite - delta if figure.eating else BlockInteractor.BITE_SECONDS
-	if _to_bite <= 0.0:  # S7-22: heard and seen by those near
-		_to_bite += BlockInteractor.BITE_SECONDS
-		HandView.bite_effects(p, p.head.global_transform * Vector3(0, -0.12, -0.28), p.held, -12.0)
+	var before := _eat_at
+	_eat_at = _eat_at + delta if figure.eating else 0.0
+	if figure.eating:  # S7-22: heard and seen by those near
+		for m: Array in Meals.moments(p.held):
+			if before < float(m[0]) and _eat_at >= float(m[0]):
+				HandView.bite_effects(p, p.head.global_transform * Vector3(0, -0.12, -0.28), p.held, m[1], -12.0)
+		if _eat_at >= Meals.eat_seconds(p.held):
+			_eat_at = 0.0
 	figure.look_up(p.head.rotation.x if p.head != null and not p.sleeping else 0.0)
 	_tag.visible = not p.sleeping

@@ -54,6 +54,8 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S8-3 | One more ready-made character (asked for 2026-12-24): a woman in a draped raspberry top, with a new hair style, hair colour, top and figure that everyone can choose | Built |
 | S8-4 | Distant hills (asked for as a trial, 2026-12-24): hills, trees and sea out to 512 blocks in the haze, at every graphics level; measured in docs/PERFORMANCE.md | Built |
 | S8-5 | The villagers sing when the Lantern Walk is done (asked for 2026-12-24): they walk to the light and sing a carol without words, again whenever someone presses E at a shared light; players are told of the walk when they come in and near a light | Built |
+| S8-6 | Eating sounds like eating (reported 2026-12-24: "like a machine gun"): a bite, slower chews and a swallow, never evenly apart nor the same twice running, crisp or soft by the food | Built |
+| S8-7 | Riding in the Christmas sleigh: after dark up to four climb in, and the reindeer fly them a wide round over the land and back; on the last evening of the season it circles twice and says goodbye | Built |
 | S7-12 | Tidying: the debug commands moved out of world.gd | Built |
 | S7-11 | Light puzzles: each old city square has one of five, some with prisms and several stones to light | Built |
 | S7-10 | The Lantern Walk (Christmas): a village's light, carried to the next one by night; three villages joined bring a star and a star lantern for everyone | Built |

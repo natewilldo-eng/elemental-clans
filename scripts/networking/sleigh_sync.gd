@@ -34,7 +34,8 @@ const LED := 1
 const HOME := 2
 const TOLD := {"fell": "sleigh.fell", "hint": "sleigh.hint", "found": "sleigh.found", "parts": "sleigh.parts", "nothing": "sleigh.nothing", "mended": "sleigh.mended",
 	"tracks": "sleigh.tracks", "comes": "sleigh.comes", "waits": "sleigh.waits", "home": "sleigh.home", "ready": "sleigh.ready",
-	"gift": "sleigh.gift", "gift_again": "sleigh.gift_again", "had": "sleigh.had", "no_space": "christmas.no_space"}
+	"gift": "sleigh.gift", "gift_again": "sleigh.gift_again", "had": "sleigh.had", "no_space": "christmas.no_space",
+	"rest": "sleigh.rest", "full": "sleigh.full", "aboard": "sleigh.aboard", "lifts": "sleigh.lifts", "down": "sleigh.down", "farewell": "sleigh.farewell"}
 
 var building: BuildingController
 var is_host := true
@@ -51,6 +52,17 @@ var allow: Callable
 var accessories: AccessoryStore
 var transport: Callable
 var rules: JeepRules
+## S8-7: riding in it. Null: there is only the present.
+var ride: SleighRide
+## The shared clock (Callable() -> float). While it is off over the sky nobody can use it.
+var hour: Callable
+## HOST. Callable() -> bool: is this the last evening of the season?
+var last_evening: Callable
+## Every peer: it is, so its flight tonight is its goodbye.
+var last := false
+## This player had their present.
+var had := false
+var _said_goodbye := false
 
 ## HOST. The season it belongs to; 0: none.
 var year := 0
@@ -84,6 +96,13 @@ func setup(p_building: BuildingController, host_mode: int, saved: Variant = null
 
 func is_mended() -> bool:
 	return rules != null and rules.is_mended(parts)
+
+
+## True while it crosses the sky by itself, or with somebody in it.
+func is_away() -> bool:
+	if ride != null and ride.is_active():
+		return ride.is_flying()
+	return is_ready() and hour.is_valid() and Sleigh.flight(hour.call()) >= 0.0 and (last or ride == null or not ride.flew_tonight())
 
 
 func all_home() -> bool:
@@ -122,6 +141,13 @@ func tick(seconds: float) -> void:
 		_tell_all()
 	if year == 0:
 		return
+	var ends: bool = last_evening.is_valid() and last_evening.call()
+	if ends != last:
+		last = ends
+		_tell_all()
+	if last and is_away() and not _said_goodbye and not (ride != null and ride.is_active()):
+		_said_goodbye = true
+		_say_all("farewell", {})
 	var people: Dictionary = bodies.call() if bodies.is_valid() else {}
 	if people.is_empty():
 		return
@@ -306,6 +332,8 @@ func handle_use(peer: int) -> String:
 
 func _give(peer: int, inv: Inventory) -> String:
 	var id: String = id_for.call(peer) if id_for.is_valid() else ""
+	if given.has(id) and ride != null:
+		return ride.board(peer)
 	if id == "" or given.has(id):
 		_say(peer, "had", {})
 		return "had"
@@ -318,6 +346,7 @@ func _give(peer: int, inv: Inventory) -> String:
 	for item: String in gift:
 		inv.add(item, int(gift[item]))
 	given.append(id)
+	_tell(peer)
 	var keepsake := str(Sleigh.data().get("keepsake", ""))
 	var is_new := accessories != null and accessories.give(id, keepsake)
 	if is_new:
@@ -330,7 +359,9 @@ func _give(peer: int, inv: Inventory) -> String:
 
 ## What the camera points at within reach: {type "sleigh", ...} or {type "deer", index, ...}, or {}.
 func spot_in_view(eye: Vector3, forward: Vector3, blocked: Callable = Callable()) -> Dictionary:
-	if not here:
+	if ride != null and ride.is_riding(ride.local_peer):
+		return {"type": "sleigh_out", "key": "sleigh_out"} if ride.may_leave() else {"type": "sleigh_fly", "key": "sleigh_fly"}
+	if not here or is_away():
 		return {}
 	for i in deer.size():
 		var d := deer[i]
@@ -342,7 +373,7 @@ func spot_in_view(eye: Vector3, forward: Vector3, blocked: Callable = Callable()
 	var hit: Variant = AABB(Vector3(-0.8, 0.0, -1.5), Vector3(1.6, 1.7, 3.0)).intersects_ray(inside * eye, inside.basis * forward)
 	if not hit is Vector3 or (inside * eye).distance_to(hit) > HAND or (blocked.is_valid() and blocked.call(eye, inside.affine_inverse() * (hit as Vector3))):
 		return {}
-	return {"type": "sleigh", "key": "sleigh", "mended": is_mended(), "ready": is_ready(), "missing_text": list_items(rules.missing(parts))}
+	return {"type": "sleigh", "key": "sleigh", "mended": is_mended(), "ready": is_ready(), "had": had and ride != null, "missing_text": list_items(rules.missing(parts))}
 
 
 func list_items(items: Variant) -> String:
@@ -359,7 +390,7 @@ func list_items(items: Variant) -> String:
 func state() -> Dictionary:
 	if not here:
 		return {}
-	return {"pos": pos, "yaw": yaw, "parts": parts.duplicate(), "found": found,
+	return {"pos": pos, "yaw": yaw, "parts": parts.duplicate(), "found": found, "last": last,
 		"deer": deer.map(func(d: Dictionary) -> Array: return [d.state, d.pos, d.yaw])}
 
 
@@ -409,10 +440,22 @@ static func _number(v: Variant) -> float:
 
 
 func _tell_all() -> void:
+	had = _had(BuildingController.LOCAL_PLAYER_ID)
 	changed.emit()
 	for peer: int in building.inventories:
-		if peer != BuildingController.LOCAL_PLAYER_ID:
-			_send(peer, &"sleigh_state", [state()])
+		_tell(peer)
+
+
+func _had(peer: int) -> bool:
+	return id_for.is_valid() and given.has(id_for.call(peer))
+
+
+## HOST. How it stands, and whether `peer` had their present.
+func _tell(peer: int) -> void:
+	if peer == BuildingController.LOCAL_PLAYER_ID:
+		had = _had(peer)
+	else:
+		_send(peer, &"sleigh_state", [state().merged({"had": true} if _had(peer) else {})])
 
 
 func _say_all(what: String, params: Dictionary) -> void:
@@ -454,6 +497,8 @@ func receive_state(s: Variant) -> void:
 			yaw = _number(s.get("yaw"))
 			parts = rules.clean_parts(s.get("parts"))
 			found = s.get("found") is bool and s.found
+			last = s.get("last") is bool and s.last
+			had = s.get("had") is bool and s.had
 			deer = list
 	changed.emit()
 
@@ -478,7 +523,9 @@ func _name(peer: int) -> String:
 @rpc("any_peer", "call_remote", "reliable")
 func req_sleigh() -> void:
 	if is_host and building != null:
-		_send(multiplayer.get_remote_sender_id(), &"sleigh_state", [state()])
+		_tell(multiplayer.get_remote_sender_id())
+		if ride != null and ride.is_active():
+			ride._send(multiplayer.get_remote_sender_id(), &"ride_state", [ride.state()])
 
 
 @rpc("any_peer", "call_remote", "reliable")

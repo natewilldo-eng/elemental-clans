@@ -198,3 +198,86 @@ static func in_the_sky(anchor: Vector3, day: int, share: float) -> Dictionary:
 	var yaw := fposmod(day * 2.4, TAU)
 	var ahead := Vector3.FORWARD.rotated(Vector3.UP, yaw)
 	return {"pos": anchor + ahead * lerpf(-130.0, 130.0, share) + ahead.cross(Vector3.UP) * 14.0 + Vector3(0, 30.0 + sin(share * PI) * 9.0 + sin(share * 40.0) * 0.5, 0), "yaw": yaw}
+
+
+# --- S8-7: riding in it, and its last flight ----------------------------------------------------------
+
+## How long a ride takes, and how long it takes to get up to speed (seconds).
+const RIDE_SECONDS := 84.0
+const RIDE_START := 9.0
+## First it goes straight up, and at the end straight down, for so long: there are trees about.
+const RIDE_LIFT := 3.5
+## This far above the highest ground on its way it flies.
+const RIDE_ABOVE := 30.0
+const RIDE_ROUNDS := [120.0, 100.0, 140.0, 80.0]
+
+
+## The round it flies from `pos` (facing `yaw`) and back again, clear of hills and floating islands. The same on every peer.
+static func route(world_seed: int, pos: Vector3, yaw: float) -> Dictionary:
+	var ahead := Vector3.FORWARD.rotated(Vector3.UP, yaw)
+	var right := ahead.cross(Vector3.UP)
+	var best: Dictionary = {}
+	for radius: float in RIDE_ROUNDS:
+		for side: float in [1.0, -1.0]:
+			var r := {"pos": pos, "yaw": yaw, "side": side, "radius": radius, "center": pos + right * side * radius, "top": pos.y + RIDE_ABOVE}
+			var free := true
+			for i in 72:
+				var p := _round(r, TAU * i / 72.0)
+				var x := floori(p.x)
+				var z := floori(p.z)
+				r.top = maxf(r.top, maxf(TerrainGenerator.height_at(world_seed, x, z), TerrainGenerator.SEA_LEVEL) + RIDE_ABOVE)
+				free = free and SkyIslands.at(world_seed, x, z).is_empty()
+			if free:
+				return r
+			if best.is_empty():
+				best = r
+	return best
+
+
+static func _round(r: Dictionary, turned: float) -> Vector3:
+	var center: Vector3 = r.center
+	return center + ((r.pos as Vector3) - center).rotated(Vector3.UP, -float(r.side) * turned)
+
+
+## How far round it is (0..TAU) `t` seconds after it left: slowly at first and at the end.
+static func _turned(t: float) -> float:
+	t = clampf(t - RIDE_LIFT, 0.0, RIDE_SECONDS - 2.0 * RIDE_LIFT)
+	var long := RIDE_SECONDS - 2.0 * RIDE_LIFT
+	var all := long - RIDE_START
+	var gone := t - RIDE_START / 2.0
+	if t < RIDE_START:
+		gone = t * t / (2.0 * RIDE_START)
+	elif t > all:
+		gone = all - pow(long - t, 2.0) / (2.0 * RIDE_START)
+	return TAU * clampf(gone / all, 0.0, 1.0)
+
+
+static func _ride_height(r: Dictionary, t: float) -> float:
+	return lerpf((r.pos as Vector3).y, r.top, smoothstep(0.0, 14.0, t) * (1.0 - smoothstep(RIDE_SECONDS - 15.0, RIDE_SECONDS - 0.3, t)))
+
+
+## Which way it faces `t` seconds after it left.
+static func heading(r: Dictionary, t: float) -> float:
+	return float(r.yaw) - float(r.side) * _turned(t)
+
+
+## Where it is `t` seconds after it left: nose up as it climbs, leaning into its turn.
+static func on_route(r: Dictionary, t: float) -> Transform3D:
+	var p := _round(r, _turned(t))
+	p.y = _ride_height(r, t)
+	var on := smoothstep(0.0, RIDE_START, t) * (1.0 - smoothstep(RIDE_SECONDS - RIDE_START, RIDE_SECONDS - 0.5, t))
+	var climbs := _ride_height(r, minf(t + 0.25, RIDE_SECONDS)) - _ride_height(r, maxf(t - 0.25, 0.0))
+	climbs *= smoothstep(0.0, 2.0, t) * (1.0 - smoothstep(RIDE_SECONDS - 2.5, RIDE_SECONDS - 0.2, t))  # (level on the ground)
+	p.y += sin(t * 1.3) * 0.35 * on
+	return Transform3D(Basis(Vector3.UP, heading(r, t)) * Basis(Vector3.RIGHT, clampf(climbs * 0.12, -0.3, 0.3)) * Basis(Vector3.BACK, -float(r.side) * 0.1 * on), p)
+
+
+## Its flight on the last night of the season: twice round over whoever stands at `anchor`, and away.
+static func farewell(anchor: Vector3, day: int, share: float) -> Dictionary:
+	var a := day * 2.4 + minf(share, 0.75) / 0.75 * TAU * 2.0
+	var yaw := PI - a
+	var p := anchor + Vector3(cos(a) * 34.0, 22.0 + sin(share * 30.0) * 0.6, sin(a) * 34.0)
+	if share > 0.75:
+		var gone := (share - 0.75) / 0.25
+		p += Vector3.FORWARD.rotated(Vector3.UP, yaw) * gone * 200.0 + Vector3(0, gone * gone * 90.0, 0)
+	return {"pos": p, "yaw": wrapf(yaw, -PI, PI)}

@@ -325,7 +325,13 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 	if spot.type == "sleigh":
 		if not spot.get("mended", false):
 			return Strings.t("ui.interact.sleigh_mend", {"missing": str(spot.get("missing_text", ""))})
+		if spot.get("had", false):
+			return Strings.t("ui.interact.sleigh_ride")
 		return Strings.t("ui.interact.sleigh_gift" if spot.get("ready", false) else "ui.interact.sleigh_tracks")
+	if spot.type == "sleigh_out":
+		return Strings.t("ui.interact.sleigh_out")
+	if spot.type == "sleigh_fly":
+		return ""
 	if spot.type == "lantern_hand":
 		return Strings.t("ui.interact.lantern_hand", {"name": str(spot.get("name", ""))})
 	if spot.type == "lantern":
@@ -458,6 +464,8 @@ func interact(spot: Dictionary) -> void:
 		boats.request_use()
 	elif spot.type == "sleigh":
 		sleigh.request_use()
+	elif spot.type == "sleigh_out":
+		sleigh.ride.request_leave()
 	elif spot.type == "lantern":
 		lantern.request_use(str(spot.id))
 	elif spot.type == "lantern_hand":

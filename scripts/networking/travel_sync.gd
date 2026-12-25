@@ -167,6 +167,8 @@ func _travel(asker: int, other: int, kind: String) -> String:
 			j.get_out(who)
 		if jeeps.boats != null:
 			jeeps.boats.get_out(who)
+		if jeeps.sleigh != null:
+			jeeps.sleigh.get_out(who)
 	var way := body.global_position - (at as Vector3)
 	way.y = 0.0
 	var yaw := atan2(-way.x, -way.z) if way.length() > 0.1 else body.global_rotation.y  # facing them

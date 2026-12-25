@@ -12,6 +12,8 @@ signal message(text: String)
 var jeeps: Array[JeepSync] = []
 ## The boats (S7-18), or null: nobody sits in both.
 var boats: BoatSync
+## The Christmas sleigh (S8-7), or null: the same.
+var sleigh: SleighRide
 var _aimed: JeepSync
 
 
@@ -68,9 +70,9 @@ func is_riding(peer: int) -> bool:
 	return jeeps.any(func(j: JeepSync) -> bool: return j.is_riding(peer))
 
 
-## True while `peer` sits in a boat (S7-18).
+## True while `peer` sits in a boat (S7-18) or in the sleigh (S8-7).
 func is_afloat(peer: int) -> bool:
-	return boats != null and boats.is_riding(peer)
+	return (boats != null and boats.is_riding(peer)) or (sleigh != null and sleigh.is_riding(peer))
 
 
 ## Where pet `id` sits (Transform3D) if it rides in one of them, or null.

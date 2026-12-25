@@ -125,7 +125,7 @@ func _reach_now(delta: float) -> float:
 	var want := 1.15 + HeldTool.swing(_swing_at) * 0.75 if swinging else (0.5 if _held != null and _held.item != "" else 0.0)
 	_chew = _chew + delta if eating else 0.0
 	if eating:
-		want = 1.82 + absf(sin(_chew * PI / BlockInteractor.BITE_SECONDS)) * 0.22  # up at the mouth
+		want = 1.82 + Meals.nod(_held.item, fmod(_chew, Meals.eat_seconds(_held.item))) * 0.22 if _held != null else 1.82  # up at the mouth
 	_reach = lerpf(_reach, want, 1.0 - exp(-delta * (30.0 if swinging else 14.0 if eating else 10.0)))
 	return _reach
 

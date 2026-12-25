@@ -43,9 +43,40 @@ static func _raw() -> Dictionary:
 	return r if r is Dictionary else {}
 
 
-## S7-22: how long eating `item` takes (seconds): a snack is soon gone.
+## S7-22, S8-6: what is heard and seen while eating `item`, and when: [seconds, "bite", "chew", "sip" or "swallow"]. Nobody chews
+## like a clock, so they are not evenly apart; a snack is soon gone.
+static func moments(item: String) -> Array:
+	if is_drink(item):
+		return [[0.25, "sip"], [0.7, "swallow"], [1.2, "sip"], [1.7, "swallow"]]
+	if fill(item) <= 10.0:
+		return [[0.15, "bite"], [0.56, "chew"], [0.98, "swallow"]]
+	return [[0.2, "bite"], [0.68, "chew"], [1.04, "chew"], [1.52, "bite"], [2.02, "chew"], [2.44, "swallow"]]
+
+
+## How long eating `item` takes (seconds).
 static func eat_seconds(item: String) -> float:
-	return 1.0 if fill(item) <= 10.0 else 1.7
+	return moments(item).back()[0] + 0.22
+
+
+## How far the hand nods up to the mouth `at` seconds into eating `item`, 0..1: well up for a bite or a sip, hardly for a chew.
+static func nod(item: String, at: float) -> float:
+	var up := 0.0
+	for m: Array in moments(item):
+		var far := (at - float(m[0])) / 0.13
+		up = maxf(up, exp(-far * far) * (1.0 if m[1] == "bite" or m[1] == "sip" else 0.15))
+	return up
+
+
+## How much of `item` is left in the hand after `at` seconds, 1 to a third: each bite takes some.
+static func left(item: String, at: float) -> float:
+	var bites := moments(item).filter(func(m: Array) -> bool: return m[1] == "bite")
+	var gone := bites.filter(func(m: Array) -> bool: return at >= float(m[0])).size()
+	return 1.0 - 0.6 * gone / (bites.size() + 1.0)
+
+
+## What it is like to bite on: "crisp" (a crust, leaves) or "soft".
+static func feel(item: String) -> String:
+	return "crisp" if str(_food(item).get("feel", "")) == "crisp" else "soft"
 
 
 ## True for what is drunk, not chewed.

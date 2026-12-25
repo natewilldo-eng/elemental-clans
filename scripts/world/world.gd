@@ -64,6 +64,7 @@ var villages: VillageSync
 var trades: TradeSync
 var christmas: ChristmasSync
 var sleigh: SleighSync
+var sleigh_ride: SleighRide
 ## S7-10: carrying the villages' light from one to the next, at Christmas.
 var lantern: LanternSync
 ## The commands of the debug console.
@@ -193,7 +194,7 @@ func _ready() -> void:
 	chairs.bodies = _player_bodies
 	chairs.busy = func(peer: int) -> bool:
 		var b := players.get_node_or_null(str(peer)) as PlayerController
-		return b == null or b.sleeping or (jeeps != null and jeeps.is_riding(peer)) or (boats != null and boats.is_riding(peer))
+		return b == null or b.sleeping or (jeeps != null and (jeeps.is_riding(peer) or jeeps.is_afloat(peer)))
 	add_child(chairs)
 	giving = GiveSync.new()
 	giving.name = "GiveSync"  # same path on every peer: its RPCs depend on it
@@ -248,6 +249,9 @@ func _ready() -> void:
 	sleigh.name = "SleighSync"  # same path on every peer: its RPCs depend on it
 	sleigh.allow = storage.allow
 	add_child(sleigh)
+	sleigh_ride = SleighRide.new()
+	sleigh_ride.name = "SleighRide"  # same path on every peer: its RPCs depend on it
+	add_child(sleigh_ride)
 	lantern = LanternSync.new()
 	lantern.name = "LanternSync"  # same path on every peer: its RPCs depend on it
 	lantern.allow = storage.allow
@@ -458,7 +462,7 @@ func _start(p_seed: int) -> void:
 	pet_sync.rides = func(id: String) -> Variant:
 		var seat: Variant = jeeps.pet_seat(id)
 		return seat if seat != null else boats.pet_seat(id)
-	pet_sync.is_riding = func(peer: int) -> bool: return jeeps.is_riding(peer) or boats.is_riding(peer)
+	pet_sync.is_riding = func(peer: int) -> bool: return jeeps.is_riding(peer) or jeeps.is_afloat(peer)
 	add_child(jeeps)
 	# S7-18: the players' rowboats.
 	boats = BoatSync.new()
@@ -469,7 +473,7 @@ func _start(p_seed: int) -> void:
 	boats.local_player = func() -> PlayerController: return local_player as PlayerController if is_instance_valid(local_player) else null
 	boats.busy = func(peer: int) -> bool:
 		var b := players.get_node_or_null(str(peer)) as PlayerController
-		return b == null or b.sleeping or b.on_chair or jeeps.is_riding(peer)
+		return b == null or b.sleeping or b.on_chair or jeeps.is_riding(peer) or (sleigh_ride != null and sleigh_ride.is_riding(peer))
 	boats.swell = func() -> float: return 1.0 + 2.0 * day_night.storm_amount if day_night != null else 1.0
 	boats.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("boats") if not save.is_empty() else null)
 	jeeps.boats = boats
@@ -615,6 +619,20 @@ func _start(p_seed: int) -> void:
 	sleigh.name_for = pet_sync._player_name
 	sleigh.bodies = _player_bodies
 	sleigh.season = func() -> int: return Christmas.year_of(christmas.today.call()) if christmas.on else 0
+	sleigh.hour = func() -> float: return day_night.clock.hour
+	sleigh.last_evening = func() -> bool:
+		var today: Dictionary = christmas.today.call()
+		return int(today.month) == 1 and int(today.day) == 5
+	sleigh_ride.bodies = _player_bodies
+	sleigh_ride.local_player = func() -> PlayerController: return local_player as PlayerController if is_instance_valid(local_player) else null
+	sleigh_ride.local_peer = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
+	sleigh_ride.hour = sleigh.hour
+	sleigh_ride.day = func() -> int: return day_night.clock.day
+	sleigh_ride.busy = func(peer: int) -> bool:
+		var b := players.get_node_or_null(str(peer)) as PlayerController
+		return b == null or b.sleeping or b.on_chair or jeeps.is_riding(peer) or jeeps.is_afloat(peer)
+	sleigh_ride.setup(sleigh, 1 if edit_sync.is_host else 0)
+	jeeps.sleigh = sleigh_ride
 	var sleigh_saved: Variant = save.envelope.get("christmas") if not save.is_empty() else null
 	sleigh.setup(building, 1 if edit_sync.is_host else 0, sleigh_saved.get("sleigh") if sleigh_saved is Dictionary else null)
 	var sleigh_view := SleighView.new()

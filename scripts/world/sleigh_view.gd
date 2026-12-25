@@ -171,7 +171,10 @@ func _process(delta: float) -> void:
 	if cam == null:
 		return
 	var now: DayClock = clock.call() if clock.is_valid() else null
-	var share := Sleigh.flight(now.hour) if now != null and sync.is_ready() else -1.0
+	if sync.ride != null and sync.ride.is_flying() and sync.is_ready():
+		_put(sync.ride.at, sync.ride.seconds() / Sleigh.RIDE_SECONDS, delta)
+		return
+	var share := Sleigh.flight(now.hour) if now != null and sync.is_away() else -1.0
 	if share >= 0.0:
 		_fly(cam.global_position, now.day, share, delta)
 		return
@@ -215,15 +218,19 @@ func _ring(i: int, on: bool) -> void:
 func _fly(eye: Vector3, day: int, share: float, delta: float) -> void:
 	if _box.collision_layer != 0 or not has_meta("anchor"):
 		set_meta("anchor", eye)  # (its way stays put while you walk under it)
+	var at := Sleigh.farewell(get_meta("anchor"), day, share) if sync.last else Sleigh.in_the_sky(get_meta("anchor"), day, share)
+	_put(Transform3D(Basis(Vector3.UP, at.yaw), at.pos), share, delta)
+
+
+## In the air at `at`, its reindeer in front.
+func _put(at: Transform3D, share: float, delta: float) -> void:
 	_box.collision_layer = 0
 	_glow.visible = true
 	_glitter.emitting = true
-	var at := Sleigh.in_the_sky(get_meta("anchor"), day, share)
-	var turn := Basis(Vector3.UP, at.yaw)
-	_sleigh.global_transform = Transform3D(turn, at.pos)
+	_sleigh.global_transform = at
 	for i in _deer.size():
 		var h := _holder(i)
-		h.global_transform = Transform3D(turn, at.pos + turn * (Sleigh.HARNESS[i] as Vector3) + Vector3(0, sin(share * 90.0 + i) * 0.12, 0))
+		h.global_transform = Transform3D(at.basis, at * (Sleigh.HARNESS[i] as Vector3) + Vector3(0, sin(share * 90.0 + i) * 0.12, 0))
 		h.visible = true
 		_ring(i, true)
 		_deer[i].animate(delta, "walk", 9.0, false, null)
