@@ -22,28 +22,39 @@ no central server, and none to pay for. On Steam, friends join by invitation and
 list of games. A world is open only while its host plays. Copies from outside Steam keep to the home network. The limit today is a
 host and 8 others: set it to 6 in all for the public version, and test with 6.
 
+## Keeping control of copies (decided: Steam only)
+
+- Sell and test through Steam alone; no loose zips, no other shop. Closed test: Steam Playtest.
+- The game starts only through Steam, and the host checks with Steam that each guest owns it or has a Family Pass host. This is code to write.
+- Take out of the public build: the updater (it hands the whole game to guests), joining without Steam, and the zip packages.
+- Before anything is public: make the GitHub repository private, write the licence for players, ask a lawyer about registering copyright and the name.
+- No lock is perfect. Steam's own says it stops casual copying only, and advises features that need a real copy: here, playing together.
+  (https://partner.steamgames.com/doc/features/drm, https://partner.steamgames.com/doc/features/auth,
+  https://partner.steamgames.com/doc/features/playtest)
+
 ## Steps
 
 | # | Step | Who | Done when |
 |---|------|-----|-----------|
 | 1 | Choose the name; trademark search | You (a lawyer for the last word) | A name nobody else uses for games |
 | 2 | Decide who publishes: yourself or a company | You (ask an accountant) | Name, tax and bank papers agree |
-| 3 | Public build: no AI, no built-in updater, proper release program instead of the Godot editor program, crash notes | Claude | Runs on a PC that never had Godot |
-| 4 | Play on other PCs: different graphics cards, slow laptops, a first hour with someone who has never seen it | You and friends; Claude fixes | 5 to 10 families have played an evening |
-| 5 | Closed test on itch.io: only people with a key can get it | You (account); Claude (package, page text) | Feedback for a few weeks |
-| 6 | Internet play with invites | Claude; you test between two homes | An evening without a drop |
-| 7 | Steam account, papers and fee | You | Store page can be edited |
-| 8 | Store page: pictures, short film, description, age questions, AI questions | Both | "Coming soon" is public |
-| 9 | A free demo, perhaps in one of Steam's demo festivals | Both | People add it to their wishlists |
-| 10 | Release, then small updates and seasonal packs | Both | |
+| 3 | Make the GitHub repository private | You | Nobody else can open it |
+| 4 | Steam account, papers and fee | You | We have an app number to build with |
+| 5 | Public build: no AI, no built-in updater, proper release program instead of the Godot editor program, crash notes | Claude | Runs on a PC that never had Godot |
+| 6 | Steam in the game: starting through Steam, invites, connections between homes, checking that guests own it | Claude; you test between two homes | An evening without a drop |
+| 7 | Family Pass and the free guest edition, once Valve agrees | You ask Valve; Claude builds | One pass brings in 3 others, and no more |
+| 8 | Play on other PCs: different graphics cards, slow laptops, a first hour with someone who has never seen it | You and friends; Claude fixes | It runs well on all of them |
+| 9 | Closed test with Steam Playtest: you approve who gets in | Both | 5 to 10 families have played for a few weeks |
+| 10 | Store page: pictures, short film, description, age questions, AI questions | Both | "Coming soon" is public |
+| 11 | A free demo, perhaps in one of Steam's demo festivals | Both | People add it to their wishlists |
+| 12 | Release, then small updates and seasonal packs | Both | |
 
-The Mac version fits after step 5. It needs a Mac to test on.
+The Mac version fits after step 9. It needs a Mac to test on.
 
 ## What it costs and how long the stores take
 
 | What | Cost | Waiting |
 |------|------|---------|
-| itch.io | Free; you choose its share of sales (10% unless changed), plus the payment company's fee | None found |
 | Steam | $100 for each game, credited back after $1,000 of sales | Tax and identity check up to 30 days; "coming soon" page at least 2 weeks; each review 1 to 5 days; a wait after paying the fee (21 days on Steam's page when read directly, 30 in a search result) |
 | Apple (only for a Mac version without warnings) | $99 a year | |
 
@@ -61,7 +72,10 @@ The Mac version fits after step 5. It needs a Mac to test on.
 - **The code is public on GitHub.** Anyone can read it. Make it private before selling, or choose a licence on purpose.
 - **Licences.** Godot and Voxel Tools (both MIT) allow selling; their notices are already in the package. The Bible text (WEBBE)
   and the carols are in the public domain. Everything else was made by the project (ASSETS.md).
-- **Price.** Not decided. Families need a copy for each PC, so consider a low price or a family bundle.
+- **Price (planned).** $14.99 a person; a family pack for up to 4 players at $29.99. Steam does not let anyone create packages that hold several
+  copies of one game, so there the family pack would be the game plus a "Family Pass" extra for about $15: whoever has it can bring up to 3
+  others, who use a free edition that can only join. To check with Valve before building it.
+  (https://partner.steamgames.com/doc/store/application/packages)
 
 ## Sources
 
@@ -70,7 +84,6 @@ The Mac version fits after step 5. It needs a Mac to test on.
   https://partner.steamgames.com/steamdirect
 - https://store.steampowered.com/app/983970/Haven/
 - https://www.pcgamer.com/software/ai/steam-updates-ai-disclosure-form-to-specify-that-its-focused-on-ai-generated-content-that-is-consumed-by-players-not-efficiency-tools-used-behind-the-scenes/
-- https://itch.io/docs/creators/payments, https://www.itch.io/docs/creators/access-control, https://itch.io/updates/introducing-open-revenue-sharing
 - https://developer.apple.com/programs/
 - https://www.federalregister.gov/documents/2025/04/22/2025-05904/childrens-online-privacy-protection-rule
 - https://github.com/expressobits/steam-multiplayer-peer, https://github.com/GodotSteam/GodotSteam
