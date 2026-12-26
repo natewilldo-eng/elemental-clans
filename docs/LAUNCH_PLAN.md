@@ -15,6 +15,13 @@ Prices and rules were read on that day: look again before paying or signing anyt
    through Steam itself; there are Godot add-ons for that, still to be tried with Godot 4.4 and our own network code.
 4. **Updates.** The built-in updater takes updates from the host's PC. Stores update games themselves, so it is switched off there.
 
+## Decided: small worlds, no big server
+
+Haven is for 2 to 6 players: families and small groups of friends. Every world runs on the PC of whoever hosts it, as it does now; there is
+no central server, and none to pay for. On Steam, friends join by invitation and Steam carries the traffic between homes. No public
+list of games. A world is open only while its host plays. Copies from outside Steam keep to the home network. The limit today is a
+host and 8 others: set it to 6 in all for the public version, and test with 6.
+
 ## Steps
 
 | # | Step | Who | Done when |
