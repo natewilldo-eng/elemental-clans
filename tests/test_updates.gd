@@ -61,6 +61,8 @@ func test_when_an_update_is_offered() -> void:
 	assert_eq(GameUpdate.advice(m, 0), "", "never over the project")
 	assert_eq(GameUpdate.advice({}, 3), "")
 	assert_eq(GameUpdate.advice({"build": 12, "engine": "5"}, 11), "zip")
+	assert_eq(GameUpdate.advice(m, 11, true), "zip", "a Mac gets a whole new app")
+	assert_eq(GameUpdate.advice(m, 12, true), "")
 	assert_eq(GameUpdate.build(), 0, "the project itself is no package")
 
 

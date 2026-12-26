@@ -82,11 +82,11 @@ static func read_note(text: String, key: CryptoKey) -> Dictionary:
 
 
 ## What to do about the update `m` (read_note) for a copy of build `mine`: "" (nothing: not newer, or none),
-## "update", or "zip" (it needs a newer Haven.exe too).
-static func advice(m: Dictionary, mine: int) -> String:
+## "update", or "zip" (it needs a newer Haven.exe too; or this is a Mac, where the program and its files are one sealed thing, S9-6).
+static func advice(m: Dictionary, mine: int, on_mac: bool = OS.has_feature("macos")) -> String:
 	if mine <= 0 or m.is_empty() or int(m.build) <= mine:
 		return ""
-	return "update" if m.engine == ENGINE else "zip"
+	return "update" if m.engine == ENGINE and not on_mac else "zip"
 
 
 ## HOST. What this PC can hand on: {note: String, pack: String (a path)}, or {}. Only a version that can join this one.

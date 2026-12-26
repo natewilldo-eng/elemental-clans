@@ -1,0 +1,21 @@
+HAVEN ON A MAC
+Test version {VERSION}. Everyone who plays together needs the same version.
+Macs and Windows PCs can play in the same world.
+
+THE FIRST TIME
+1. Double click the zip. Drag Haven into your Applications folder.
+2. Double click Haven. macOS says that it cannot check it: this is a test version
+   that is not registered with Apple. Choose Done (not "Move to Trash").
+3. If you got it from the person who made it: open System Settings, Privacy &
+   Security, scroll down to Haven, choose Open Anyway, and open Haven again.
+   (On older Macs: right click Haven, choose Open, then Open.)
+4. Haven asks to find devices on your local network. Choose Allow, or it cannot see
+   the games at home.
+
+KEYS
+F2, F4 and F5 may need the fn key held down. A mouse is much easier than
+the trackpad.
+
+WHEN THERE IS A NEWER VERSION
+A Mac does not update itself from the host yet. Ask for the new zip, and put the new
+Haven in the place of the old one. Your worlds and settings stay.
