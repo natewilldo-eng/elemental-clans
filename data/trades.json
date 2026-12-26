@@ -9,32 +9,34 @@
     "berries": 2, "wildflower": 2, "fern": 2, "moss": 2, "reeds": 2, "vines": 2, "clover": 3, "snow": 3, "shell_sand": 2, "silver_leaves": 3,
     "glowcap": 4, "sea_glass": 4, "water_lily": 4, "flowering_vines": 4, "catnip": 5, "berry_bush": 10, "skystone": 14,
     "sapling": 3, "birch_sapling": 3, "pine_sapling": 3, "elder_sapling": 6,
+    "wheat_seeds": 1, "carrot_seeds": 1, "bean_seeds": 1, "wheat": 2, "carrots": 2, "beans": 2, "farm_bread": 4, "carrot_soup": 6, "bean_stew": 7, "honey_cake": 8,
     "honey": 6, "smoked_fish": 7, "reed_bread": 5, "berry_tart": 6, "clover_tea": 5, "lantern": 7, "sunrise_lantern": 24, "pet_biscuit": 2, "torch": 1
   },
   "offers": {
     "garden": [
       ["clover", 4, "berries", 6], ["moss", 6, "berry_bush", 1], ["snow", 2, "catnip", 1], ["stone", 12, "clover", 4], ["reeds", 4, "wildflower", 4],
-      ["glowcap", 3, "elder_sapling", 2], ["charcoal", 2, "fern", 3], ["sea_glass", 3, "berry_bush", 1]
+      ["glowcap", 3, "elder_sapling", 2], ["charcoal", 2, "fern", 3], ["sea_glass", 3, "berry_bush", 1],
+      ["stone", 6, "wheat_seeds", 5], ["berries", 3, "carrot_seeds", 5], ["wildflower", 3, "bean_seeds", 5]
     ],
     "hives": [
       ["wildflower", 6, "honey", 2], ["clover", 4, "honey", 2], ["planks", 12, "honey", 2], ["berries", 5, "clover", 3], ["snow", 4, "honey", 2],
-      ["vines", 4, "flowering_vines", 2], ["sea_glass", 3, "honey", 2]
+      ["vines", 4, "flowering_vines", 2], ["sea_glass", 3, "honey", 2], ["wheat", 7, "honey", 2]
     ],
     "yard": [
       ["stone", 12, "log", 4], ["reeds", 5, "pine_log", 3], ["clover", 4, "birch_log", 4], ["berries", 6, "elder_log", 3], ["charcoal", 2, "birch_sapling", 2],
-      ["moss", 3, "pine_sapling", 2], ["skystone", 1, "elder_log", 3], ["snow", 3, "planks", 9]
+      ["moss", 3, "pine_sapling", 2], ["skystone", 1, "elder_log", 3], ["snow", 3, "planks", 9], ["carrots", 7, "log", 4]
     ],
     "racks": [
       ["reeds", 7, "smoked_fish", 2], ["log", 5, "smoked_fish", 2], ["berries", 7, "smoked_fish", 2], ["stone", 12, "sea_glass", 3], ["clover", 3, "sea_glass", 2],
-      ["tall_grass", 9, "driftwood", 3], ["snow", 5, "smoked_fish", 2], ["wildflower", 3, "shell_sand", 3]
+      ["tall_grass", 9, "driftwood", 3], ["snow", 5, "smoked_fish", 2], ["beans", 8, "smoked_fish", 2], ["wildflower", 3, "shell_sand", 3]
     ],
     "stones": [
       ["log", 5, "skystone", 1], ["clover", 5, "skystone", 1], ["reeds", 4, "city_stone", 4], ["berries", 8, "skystone", 1], ["sea_glass", 4, "skystone", 1],
-      ["moss", 5, "carved_stone", 3], ["snow", 2, "stone", 6], ["glowcap", 4, "skystone", 1]
+      ["moss", 5, "carved_stone", 3], ["snow", 2, "stone", 6], ["beans", 8, "skystone", 1], ["glowcap", 4, "skystone", 1]
     ],
     "square": [
       ["reeds", 5, "reed_bread", 2], ["berries", 7, "berry_tart", 2], ["glowcap", 2, "lantern", 1], ["skystone", 2, "sunrise_lantern", 1], ["clover", 4, "clover_tea", 2],
-      ["charcoal", 4, "berry_tart", 2], ["snow", 4, "berry_tart", 2], ["shell_sand", 4, "lantern", 1]
+      ["charcoal", 4, "berry_tart", 2], ["snow", 4, "berry_tart", 2], ["shell_sand", 4, "lantern", 1], ["wheat", 6, "berry_tart", 2], ["carrots", 4, "lantern", 1]
     ]
   }
 }

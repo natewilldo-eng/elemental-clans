@@ -133,6 +133,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/vehicles/boat_motion.gd, scripts/networking/boat_sync.gd, scripts/world/boat_body.gd | S7-18: rowboats: how they go over water (host, on the blocks); launching, seats, a pet in the bow, taking one up (saved as `boats`); how they look, rock and sound |
 | scripts/world/jeep_body.gd | S5-14: how the jeep looks and sounds, all made in code |
 | scripts/systems/building/plant_grower.gd | S5-6 (host): grass spreads onto bare dirt, hung vines grow down, picked berry bushes ripen; all as world edits |
+| scripts/systems/building/farming.gd | S9-4: fields and crops: their blocks, stages, what they give, water near (pure functions). BuildingController hoes, waters and picks (host_work, host_pick); PlantGrower wets, dries and grows them |
 | scripts/systems/building/tree_faller.gd, scripts/world/tree_fall_view.gd | S6-15, S7-19: a cut tree tips over and its logs lie on the ground: which blocks are one tree (from the seed or the sapling) and where each log lands (host, as world edits); the fall as everyone sees it |
 | scripts/systems/building/water_flow.gd | Flowing water (host): water runs into places opened next to it, as world edits of FLOWING_WATER; still water stays still |
 | scripts/systems/inventory/{item_registry,inventory,crafter}.gd | Items, host-authoritative inventory, atomic data-driven crafting |

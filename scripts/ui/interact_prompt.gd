@@ -273,6 +273,8 @@ func door_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 	if hit == null:
 		return {}
 	var id := building.block_at(hit.position)
+	if Farming.is_ripe(id):
+		return {"type": "berries", "key": "crop", "cell": hit.position, "crop": true}
 	if id == TerrainGenerator.RIPE_BERRY_BUSH:
 		return {"type": "berries", "key": "berries", "cell": hit.position}
 	if id == BlockLibrary.PET_BOWL or id == BlockLibrary.PET_BOWL_FULL:
@@ -353,7 +355,7 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 	if spot.type == "bowl":
 		return Strings.t("ui.interact.bowl_full" if spot.get("full", false) else ("ui.interact.bowl_fill" if spot.get("held", false) else "ui.interact.bowl_empty"))
 	if spot.type == "berries":
-		return Strings.t("ui.interact.berries")
+		return Strings.t("ui.interact.crop" if spot.get("crop", false) else "ui.interact.berries")
 	if spot.type == "mirror":
 		return Strings.t("ui.interact.mirror_done" if spot.get("solved", false) else "ui.interact.mirror")
 	if spot.type == "lamp":

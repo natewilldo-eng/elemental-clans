@@ -9,7 +9,9 @@ func test_every_tool_has_a_shape_and_the_rest_a_picture() -> void:
 		t.show_word(id)
 		assert_eq(t.item, id)
 		assert_eq(t.get_child_count(), 1, id)
-		if reg.dig_kind(id) != "":
+		if reg.dig_kind(id) == "can":  # (hangs from the hand)
+			assert_true((t.get_child(0) as MeshInstance3D).mesh.get_aabb().position.y < -0.3)
+		elif reg.dig_kind(id) != "":
 			var m := (t.get_child(0) as MeshInstance3D).mesh
 			assert_true(m.get_aabb().size.y > 0.6, "%s is as long as a tool" % id)
 			assert_true(m.get_aabb().position.y < 0.0 and m.get_aabb().end.y > 0.5, "%s is held near its end" % id)

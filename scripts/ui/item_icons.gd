@@ -34,7 +34,7 @@ static func icon_for(item: String, registry: ItemRegistry) -> Texture2D:
 ## The picture for `item` as a SIZE x SIZE image, or null if there is none.
 static func image_for(item: String, registry: ItemRegistry) -> Image:
 	var block := registry.block_id(item)
-	if block > 0:
+	if block > 0 and not Farming.is_crop(block):  # (seeds look like seeds, not like what comes up)
 		if FestiveShapes.has(block):
 			return _festive(block)
 		var tiles := BlockLibrary.tiles_for(block)
@@ -57,10 +57,24 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _ingot()
 		"baubles":
 			return _baubles()
-		"wood_pickaxe", "wood_axe", "wood_shovel", "stone_pickaxe", "stone_axe", "stone_shovel", "iron_pickaxe", "iron_axe", "iron_shovel", "skystone_pickaxe", "skystone_axe", "skystone_shovel", "sickle", "builders_hammer":
+		"wood_pickaxe", "wood_axe", "wood_shovel", "stone_pickaxe", "stone_axe", "stone_shovel", "iron_pickaxe", "iron_axe", "iron_shovel", "skystone_pickaxe", "skystone_axe", "skystone_shovel", "sickle", "builders_hammer", "hoe":
 			return _dig_tool(registry.dig_kind(item), HeldTool.head_color(item))
 		"catnip":
 			return _catnip()
+		"watering_can":
+			return _can()
+		"wheat_seeds":
+			return _seeds(Color(0.86, 0.7, 0.36))
+		"carrot_seeds":
+			return _seeds(Color(0.72, 0.5, 0.32))
+		"bean_seeds":
+			return _seeds(Color(0.9, 0.86, 0.78))
+		"wheat":
+			return _wheat()
+		"carrots":
+			return _carrots()
+		"beans":
+			return _beans()
 		"clover":
 			return _clover()
 		"berries":
@@ -347,6 +361,11 @@ static func _dig_tool(kind: String, head: Color) -> Image:
 					var a := -0.2 - k * 0.36
 					var b := a - 0.36
 					_line(img, Vector2(25, 16) + Vector2(cos(a), sin(a)) * 11.0, Vector2(25, 16) + Vector2(cos(b), sin(b)) * 11.0, float(wide[0]) - k * 0.18, wide[1])
+		"hoe":
+			_line(img, Vector2(34, 14), Vector2(22, 6), 2.6, edge)
+			_poly(img, PackedVector2Array([Vector2(25, 5), Vector2(20, 1), Vector2(5, 19), Vector2(10, 23.5)]), edge)
+			_poly(img, PackedVector2Array([Vector2(23, 5.2), Vector2(20.2, 3), Vector2(7, 18.8), Vector2(10, 21.4)]), head)
+			_line(img, Vector2(6.6, 19.2), Vector2(9.8, 22), 0.8, head.lightened(0.4))
 		"hammer":
 			_line(img, Vector2(26, 7), Vector2(42, 20), 6.0, edge)
 			_line(img, Vector2(26, 7), Vector2(42, 20), 4.8, head)
@@ -354,6 +373,82 @@ static func _dig_tool(kind: String, head: Color) -> Image:
 		_:
 			_line(img, Vector2(32, 16), Vector2(40, 8), 5.0, edge)  # the spade
 			_line(img, Vector2(32, 16), Vector2(40, 8), 3.6, head)
+	return img
+
+
+## S9-4: a little heap of seeds.
+static func _seeds(c: Color) -> Image:
+	var img := _blank()
+	for p: Vector2 in [Vector2(14, 34), Vector2(24, 36), Vector2(34, 34), Vector2(19, 27), Vector2(29, 27), Vector2(24, 19)]:
+		_oval(img, p, 5.6, 4.4, c.darkened(0.45))
+		_oval(img, p + Vector2(-0.3, -0.4), 4.5, 3.4, c)
+		_oval(img, p + Vector2(-1.4, -1.4), 1.5, 1.0, c.lightened(0.5))
+	return img
+
+
+static func _wheat() -> Image:
+	var img := _blank()
+	var gold := Color(0.93, 0.74, 0.32)
+	for lean: float in [-10.0, 10.0, 0.0]:
+		var top := Vector2(24 + lean, 8 + absf(lean) * 0.3)
+		_line(img, Vector2(24 + lean * 0.1, 43), top, 1.2, gold.darkened(0.3))
+		for i in 5:
+			var at := top + (Vector2(24, 43) - top) * (i * 0.1)
+			for side: float in [-2.4, 2.4]:
+				_disc(img, at + Vector2(side, 0), 2.7, gold.darkened(0.35))
+				_disc(img, at + Vector2(side, -0.4), 2.0, gold.lightened(0.1))
+	_line(img, Vector2(19, 34), Vector2(29, 34), 1.8, Color(0.6, 0.3, 0.2))
+	return img
+
+
+static func _carrots() -> Image:
+	var img := _blank()
+	for c: Array in [[Vector2(15, 17), Vector2(23, 43)], [Vector2(33, 16), Vector2(25, 43)]]:
+		var top: Vector2 = c[0]
+		for d: Vector2 in [Vector2(-5, -10), Vector2(0, -13), Vector2(5, -10)]:
+			_line(img, top, top + d, 1.7, Color(0.33, 0.6, 0.26))
+		for i in 24:
+			_disc(img, top.lerp(c[1], i / 23.0), 5.8 * (1.0 - i / 25.0) + 0.9, Color(0.68, 0.3, 0.08))
+		for i in 24:
+			_disc(img, top.lerp(c[1], i / 23.0), 4.9 * (1.0 - i / 25.0) + 0.3, Color(0.96, 0.54, 0.17))
+		for i in 3:
+			var at := top.lerp(c[1], 0.12 + i * 0.22)
+			_line(img, at + Vector2(-3 + i, 0), at + Vector2(0, 0.6), 0.6, Color(0.76, 0.36, 0.1))
+	return img
+
+
+static func _beans() -> Image:
+	var img := _blank()
+	var green := Color(0.52, 0.74, 0.32)
+	for k in 3:
+		var from := Vector2(9 + k * 7, 13 + k * 3)
+		for wide: Array in [[3.9, green.darkened(0.4)], [2.9, green]]:
+			for i in 26:
+				var t := i / 25.0
+				_disc(img, from + Vector2(t * 21.0, t * 19.0 + sin(t * PI) * 5.0), wide[0] as float * (0.55 + 0.45 * sin(t * PI)), wide[1])
+		for t: float in [0.25, 0.5, 0.75]:
+			_disc(img, from + Vector2(t * 21.0, t * 19.0 + sin(t * PI) * 5.0) + Vector2(-0.5, -0.6), 1.5, green.lightened(0.3))
+	return img
+
+
+static func _can() -> Image:
+	var img := _blank()
+	var wood := Color(0.78, 0.6, 0.38)
+	var iron := Color(0.42, 0.43, 0.47)
+	_line(img, Vector2(18, 30), Vector2(6, 16), 2.4, wood.darkened(0.45))
+	_line(img, Vector2(18, 30), Vector2(6, 16), 1.4, wood.darkened(0.12))
+	_line(img, Vector2(2, 18), Vector2(9, 12), 2.0, iron)
+	for wide: Array in [[1.9, wood.darkened(0.5)], [1.0, wood.darkened(0.15)]]:
+		for i in 9:
+			var a := PI + i * PI / 9.0
+			var b := a + PI / 9.0
+			_line(img, Vector2(29, 20) + Vector2(cos(a) * 10.0, sin(a) * 13.0), Vector2(29, 20) + Vector2(cos(b) * 10.0, sin(b) * 13.0), wide[0], wide[1])
+	_poly(img, PackedVector2Array([Vector2(15, 19), Vector2(43, 19), Vector2(41, 42), Vector2(17, 42)]), wood.darkened(0.5))
+	_poly(img, PackedVector2Array([Vector2(16.5, 20), Vector2(41.5, 20), Vector2(39.6, 40.6), Vector2(18.4, 40.6)]), wood)
+	for x: float in [23.0, 29.0, 35.0]:
+		_line(img, Vector2(x, 20), Vector2(x, 40), 0.5, wood.darkened(0.25))
+	_line(img, Vector2(16.5, 25), Vector2(41.5, 25), 1.3, iron)
+	_line(img, Vector2(18, 36), Vector2(40, 36), 1.3, iron)
 	return img
 
 

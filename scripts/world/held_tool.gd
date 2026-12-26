@@ -103,7 +103,7 @@ void fragment() {
 
 ## What a tool's head is made of, by its colour: wood, stone, iron (S8-12) or skystone (S6-20).
 static func head_color(p_item: String) -> Color:
-	return SKY if p_item.begins_with("skystone") else IRON if p_item.begins_with("iron") else ROCK if p_item.begins_with("stone") or p_item in ["sickle", "builders_hammer"] else PALE
+	return SKY if p_item.begins_with("skystone") else IRON if p_item.begins_with("iron") else ROCK if p_item.begins_with("stone") or p_item in ["sickle", "builders_hammer", "hoe"] else PALE
 
 
 ## S8-9: a fishing rod: a cork grip, a little reel, and a long pole that bends forward to its tip (ROD_TIP).
@@ -121,6 +121,18 @@ static func _rod() -> Array:
 	return out
 
 
+## S9-4: a watering can of staves and two hoops, its handle in the hand and its long spout pointing forward.
+static func _can() -> Array:
+	var out := [PetShape.box(Vector3(0.04, 0.05, 0.24), Vector3(0, 0.0, -0.02), WOOD.darkened(0.2)),
+		PetShape.box(Vector3(0.04, 0.14, 0.04), Vector3(0, -0.07, 0.09), WOOD.darkened(0.2)), PetShape.box(Vector3(0.04, 0.14, 0.04), Vector3(0, -0.07, -0.13), WOOD.darkened(0.2)),
+		PetShape.box(Vector3(0.26, 0.24, 0.26), Vector3(0, -0.24, -0.02), PALE), PetShape.box(Vector3(0.2, 0.235, 0.3), Vector3(0, -0.24, -0.02), PALE.darkened(0.06)),
+		PetShape.box(Vector3(0.28, 0.028, 0.28), Vector3(0, -0.17, -0.02), ROCK.darkened(0.15)), PetShape.box(Vector3(0.28, 0.028, 0.28), Vector3(0, -0.32, -0.02), ROCK.darkened(0.15)),
+		PetShape.box(Vector3(0.19, 0.02, 0.19), Vector3(0, -0.122, -0.02), Color(0.4, 0.62, 0.82)),
+		PetShape.box(Vector3(0.05, 0.05, 0.27), Vector3(0, -0.2, -0.26), PALE.darkened(0.12), Vector3(0.62, 0, 0)),
+		PetShape.box(Vector3(0.11, 0.1, 0.035), Vector3(0, -0.118, -0.375), ROCK, Vector3(0.62, 0, 0))]
+	return out
+
+
 ## The boxes `p_item` is made of. `kind`: one of Digging.KINDS, or "" for a stick.
 static func boxes(p_item: String, kind: String) -> Array:
 	var head := head_color(p_item)
@@ -130,6 +142,8 @@ static func boxes(p_item: String, kind: String) -> Array:
 	if kind == "":
 		return [PetShape.box(Vector3(0.045, 0.36, 0.045), Vector3(0, 0.08, 0), WOOD), PetShape.box(Vector3(0.04, 0.3, 0.04), Vector3(0.012, 0.39, 0), WOOD.lightened(0.06), Vector3(0, 0, -0.09)),
 			PetShape.box(Vector3(0.025, 0.12, 0.025), Vector3(-0.045, 0.3, 0), WOOD.darkened(0.1), Vector3(0, 0, 0.75))]
+	if kind == "can":
+		return _can()
 	var out := [
 		PetShape.box(Vector3(0.05, 0.36, 0.058), Vector3(0, 0.04, 0), WOOD.darkened(0.08)),
 		PetShape.box(Vector3(0.046, 0.42, 0.054), Vector3(0, 0.39, -0.004), WOOD),
@@ -147,6 +161,11 @@ static func boxes(p_item: String, kind: String) -> Array:
 				var a := -0.5 + k * 0.42
 				var thin := 1.0 - k * 0.1
 				out.append(PetShape.box(Vector3(0.03 * thin + 0.01, 0.055 * thin + 0.012, 0.1), Vector3(0, 0.6 + 0.19 * sin(a + 0.5), -0.03 - 0.2 * (1.0 - cos(a + 0.5))), head if k < 5 else light, Vector3(PI / 2.0 - a - 0.5, 0, 0)))
+		"hoe":  # a neck forward from the top of the handle, and a broad blade turned down
+			out.append(PetShape.box(Vector3(0.075, 0.09, 0.08), Vector3(0, 0.58, 0), dark))
+			out.append(PetShape.box(Vector3(0.045, 0.045, 0.17), Vector3(0, 0.6, -0.1), dark, Vector3(0.12, 0, 0)))
+			out.append(PetShape.box(Vector3(0.21, 0.15, 0.032), Vector3(0, 0.53, -0.19), head, Vector3(-0.22, 0, 0)))
+			out.append(PetShape.box(Vector3(0.21, 0.03, 0.022), Vector3(0, 0.455, -0.172), light, Vector3(-0.22, 0, 0)))
 		"hammer":
 			out.append(PetShape.box(Vector3(0.12, 0.13, 0.2), Vector3(0, 0.56, 0), WOOD.lightened(0.12)))
 			for side: float in [-1.0, 1.0]:

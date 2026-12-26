@@ -523,6 +523,7 @@ func _start(p_seed: int) -> void:
 		add_child(grower)
 		plants = PlantGrower.new()
 		plants.name = "PlantGrower"
+		plants.raining = func() -> bool: return day_night != null and Weather.amount(world_seed, Weather.RAIN, day_night.clock.day, day_night.clock.hour) > 0.3
 		plants.setup(building)
 		add_child(plants)
 		tree_faller = TreeFaller.new()  # S6-15, S7-19: a cut tree falls over
@@ -680,6 +681,9 @@ func _start(p_seed: int) -> void:
 				booklet.note(peer, "made", item))
 		villages.helped.connect(func(peer: int, id: String, _gift: Dictionary) -> void: booklet.note(peer, "favors", id))
 		shadows.driven_off.connect(func(peer: int) -> void: booklet.count(peer, "wisps"))
+		building.harvested.connect(func(peer: int, _item: String, _count: int) -> void:
+			if peer != BuildingController.WORLD_ID:
+				booklet.count(peer, "harvested"))
 	# S4-0: F3 frame counter and /fps (host and guest).
 	var frames := FrameCounter.new()
 	frames.name = "FrameCounter"
@@ -1453,6 +1457,8 @@ func _setup_local_player() -> void:
 			prompt.show_message(Strings.t("christmas.present_full"))
 		elif why == "tape_inside":
 			prompt.show_message(Strings.t("tape.inside"))
+		elif why == "needs_farmland":
+			prompt.show_message(Strings.t("farm.needs_field"))
 		elif why == "out_of_season":
 			prompt.show_message(Strings.t("christmas.out_of_season")))
 	puzzles.solved.connect(func(_key: String) -> void: prompt.show_message(Strings.t("puzzle.solved")))

@@ -76,7 +76,8 @@ extends Node
 ## 67: terrain version 12: coal and iron in the rock (S8-12: Ores).
 ## 68: Cloudbells (S8-13: block 219).
 ## 69: waving, cheering, dancing, pointing (S9-3: PlayerController.emote).
-const PROTOCOL_VERSION := 69
+## 70: fields and crops (S9-4: blocks 220-233, Farming).
+const PROTOCOL_VERSION := 70
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.

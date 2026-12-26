@@ -10,7 +10,7 @@ extends RefCounted
 ## it, and nothing (being dazed, losing things) can take them away.
 
 const SETS: Array[String] = ["places", "kinds", "friends", "verses", "chests", "mended", "mends", "puzzles", "folk", "made", "trails", "favors", "dawn", "cloudbells"]
-const COUNTS: Array[String] = ["dug", "placed", "wisps", "enchanted"]
+const COUNTS: Array[String] = ["dug", "placed", "wisps", "enchanted", "harvested"]
 ## Numbers kept beside them that are worth nothing (S6-3): points spent on enchantments, and how many times of
 ## enchanting in a row have not brought the gift.
 ## S6-17: and how much of each SHARED set was there before this player first came: they see it, but it is not their doing.

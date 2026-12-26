@@ -3,7 +3,8 @@ extends Node
 ## HOST ONLY (S5-6). Slow growth in the world players have changed, one block at a time:
 ## - grass (or moss) spreads onto bare dirt beside it that is open to the sky,
 ## - vines a player hung, or cut short, grow down their wall,
-## - a berry bush whose berries were picked bears new ones.
+## - a berry bush whose berries were picked bears new ones,
+## - crops grow on wet soil, and fields get wet from water near them or rain, and dry out without (S9-4, Farming).
 ## Each change is an ordinary world edit (BuildingController.world_edit): saved, sent to everyone, and
 ## clients work nothing out. Land nobody has touched never changes, so a world stays its seed plus its edits.
 ##
@@ -15,6 +16,11 @@ extends Node
 const GRASS_SECONDS := 60.0
 const VINE_SECONDS := 90.0
 const BERRY_SECONDS := 240.0
+const CROP_SECONDS := 100.0  # for each stage
+const SOAK_SECONDS := 3.0
+const DRY_SECONDS := 260.0
+## Fields are looked at again this often: water may have come or gone, or rain.
+const FIELD_SECONDS := 10.0
 ## Seconds before a place where nothing could grow yet (dirt under a roof) is tried again.
 const RETRY_SECONDS := 60.0
 const STEP_SECONDS := 0.25
@@ -32,9 +38,15 @@ var building: BuildingController
 var top_of: Callable
 ## Places to look at (a set, in order), and places where something is growing -> when it is due (`_now`).
 var to_look: Dictionary = {}
+## The fields there are (a set of cells).
+var fields: Dictionary = {}
+## Callable() -> bool: whether it rains now. Optional.
+var raining: Callable
 var waiting: Dictionary = {}
 
 var _now := 0.0
+var _round: Array = []  # fields still to look at this time round
+var _round_at := 0.0
 var _since := 0.0
 
 
@@ -53,11 +65,15 @@ func setup(p_building: BuildingController) -> void:
 				to_look[pos + Vector3i.UP] = true
 			elif _grows(id):
 				to_look[pos] = true
+			if Farming.is_farmland(id):
+				fields[pos] = true
 	building.edit_applied.connect(_on_edit)
+	building.watered.connect(watered)
 
 
 func _process(delta: float) -> void:
 	look(LOOKS_PER_FRAME)
+	look_at_fields()
 	_since += delta
 	if _since >= STEP_SECONDS:
 		advance(_since)
@@ -78,6 +94,21 @@ func look(count: int) -> void:
 		var wait := _wait_for(building.block_at(pos))
 		if wait > 0.0 and not what_grows(pos).is_empty():
 			waiting[pos] = _now + wait * (1.0 + TerrainGenerator.roll(pos.x, pos.y, pos.z))
+
+
+## One field a frame, and all of them again after FIELD_SECONDS.
+func look_at_fields() -> void:
+	if not _round.is_empty():
+		to_look[_round.pop_back()] = true
+	elif not fields.is_empty() and _now >= _round_at:
+		_round = fields.keys()
+		_round_at = _now + FIELD_SECONDS
+
+
+## Somebody watered the field at `pos`: it is as wet as can be.
+func watered(pos: Vector3i) -> void:
+	waiting.erase(pos)
+	to_look[pos] = true
 
 
 ## `seconds` pass: grows what is due, at most TRIES_PER_STEP places. Returns how many grew.
@@ -116,7 +147,7 @@ func grow_all() -> int:
 	look(to_look.size())
 	var count := 0
 	for pos: Vector3i in waiting.keys():
-		if grow(pos):
+		if building.block_at(pos) != Farming.FARMLAND_WET and grow(pos):
 			count += 1
 	return count
 
@@ -127,6 +158,13 @@ func what_grows(pos: Vector3i) -> Dictionary:
 	var id := building.block_at(pos)
 	if id == TerrainGenerator.BERRY_BUSH:
 		return {"at": pos, "id": TerrainGenerator.RIPE_BERRY_BUSH}
+	if Farming.is_crop(id):
+		return {"at": pos, "id": id + 1} if not Farming.is_ripe(id) and building.block_at(pos + Vector3i.DOWN) == Farming.FARMLAND_WET else {}
+	if Farming.is_farmland(id):
+		var wet: bool = Farming.water_near(pos, building.block_at) or (raining.is_valid() and raining.call() and open_sky(pos))
+		if wet == (id == Farming.FARMLAND_WET):
+			return {}
+		return {"at": pos, "id": Farming.FARMLAND_WET if wet else Farming.FARMLAND}
 	if id == TerrainGenerator.DIRT:
 		var spread := _green_beside(pos) if _bare(building.block_at(pos + Vector3i.UP)) else TerrainGenerator.AIR
 		return {"at": pos, "id": spread} if spread != TerrainGenerator.AIR else {}
@@ -185,6 +223,10 @@ static func _wait_for(id: int) -> float:
 		return GRASS_SECONDS
 	if id == TerrainGenerator.BERRY_BUSH:
 		return BERRY_SECONDS
+	if Farming.is_crop(id):
+		return CROP_SECONDS if not Farming.is_ripe(id) else 0.0
+	if Farming.is_farmland(id):
+		return SOAK_SECONDS if id == Farming.FARMLAND else DRY_SECONDS
 	return VINE_SECONDS if BlockLibrary.is_vine(id) else 0.0
 
 
@@ -192,8 +234,12 @@ static func _wait_for(id: int) -> float:
 func _on_edit(delta: Dictionary) -> void:
 	var pos := Vector3i(int(delta.x), int(delta.y), int(delta.z))
 	var id := int(delta.id)
-	if _wait_for(id) <= 0.0:
+	if _wait_for(id) <= 0.0 or Farming.is_farmland(id) or Farming.is_crop(id):  # (what waits there was for the block before it)
 		waiting.erase(pos)
+	if Farming.is_farmland(id):
+		fields[pos] = true
+	else:
+		fields.erase(pos)
 	to_look[pos] = true
 	to_look[pos + Vector3i.DOWN] = true
 	to_look[pos + Vector3i.UP] = true

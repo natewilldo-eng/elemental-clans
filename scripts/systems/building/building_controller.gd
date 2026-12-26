@@ -25,6 +25,9 @@ signal block_changed(pos: Vector3i, old_id: int, new_id: int)
 signal edit_rejected(error: String)
 ## HOST. Player `player_id` has broken (`new_id` AIR) or placed a block themselves, with what `old_id` was.
 signal player_edited(player_id: int, old_id: int, new_id: int)
+## HOST. S9-4: a player picked `count` of `item` from a ripe crop; and watered the field at `cell`.
+signal harvested(player_id: int, item: String, count: int)
+signal watered(cell: Vector3i)
 
 ## Peer id of the local player. The ENet host is always peer 1.
 const LOCAL_PLAYER_ID := 1
@@ -143,7 +146,7 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 		if place_item == "" or inv.count(place_item) < 1:
 			return {"ok": false, "error": "no_item"}
 	if block_id in BlockLibrary.PLANTS and not BlockLibrary.can_grow(block_id, block_at(pos + Vector3i.DOWN)):
-		return {"ok": false, "error": "needs_water" if block_id == TerrainGenerator.WATER_LILY else "needs_soil"}
+		return {"ok": false, "error": "needs_water" if block_id == TerrainGenerator.WATER_LILY else "needs_farmland" if Farming.is_crop(block_id) else "needs_soil"}
 	# S4-2: stairs, ladders, doors, fences and gates face the way the player looks.
 	var facing := bed_direction(player_pos, pos)
 	if block_id != TerrainGenerator.AIR:
@@ -293,13 +296,19 @@ func _take_all(cells: Array[Vector3i], inv: Inventory, held: int, wears: bool) -
 
 
 ## S6-21. True if a right click with `item` does something to block `id`: a shovel treads a path (or loosens one again), a
-## builder's hammer turns what faces a way.
+## builder's hammer turns what faces a way, a hoe makes a field, a watering can wets it and a sickle picks what is ripe (S9-4).
 func workable(id: int, item: String) -> bool:
 	match registry.dig_kind(item):
 		"shovel":
 			return id in BlockLibrary.SOIL or id == TerrainGenerator.PATH
 		"hammer":
 			return BlockLibrary.turned(id) >= 0
+		"hoe":
+			return id in BlockLibrary.SOIL
+		"can":
+			return Farming.is_farmland(id) or Farming.is_crop(id)
+		"sickle":
+			return Farming.is_ripe(id)
 	return false
 
 
@@ -321,9 +330,14 @@ func host_work(player_id: int, cell: Vector3i, eye: Variant, inv: Inventory, hel
 	var id := block_at(cell)
 	if not workable(id, inv.working_item(held)):
 		return {"ok": false, "error": "no_use"}
-	var now := BlockLibrary.turned(id)
+	var kind := registry.dig_kind(inv.working_item(held))
+	if kind == "can":
+		return _water(player_id, cell if Farming.is_farmland(id) else cell + Vector3i.DOWN, eye, inv, held)
+	if kind == "sickle":
+		return _reap(player_id, cell, eye, inv, held)
+	var now := BlockLibrary.turned(id) if kind == "hammer" else -1
 	if now < 0:
-		now = TerrainGenerator.DIRT if id == TerrainGenerator.PATH else TerrainGenerator.PATH
+		now = Farming.FARMLAND if kind == "hoe" else TerrainGenerator.DIRT if id == TerrainGenerator.PATH else TerrainGenerator.PATH
 		if not BlockLibrary.walk_through(block_at(cell + Vector3i.UP)) or BlockLibrary.is_water(block_at(cell + Vector3i.UP)):
 			return {"ok": false, "error": "no_room"}
 	var partner: Variant = partner_of(cell)
@@ -336,9 +350,69 @@ func host_work(player_id: int, cell: Vector3i, eye: Variant, inv: Inventory, hel
 		if other.ok:
 			apply_delta(other.delta)
 	inv.wear(held, TerrainGenerator.roll(int(result.delta.seq), cell.z, cell.x * 7919 + cell.y))
-	if registry.dig_kind(str(inv.slot(held).get("item", ""))) == "shovel":
+	if kind == "shovel" or kind == "hoe":
 		_lose_footing(player_id, cell, now, inv)
 	return result
+
+
+## HOST. S9-4: water over the field at `cell` and those around it.
+func _water(player_id: int, cell: Vector3i, eye: Variant, inv: Inventory, held: int) -> Dictionary:
+	if not Farming.is_farmland(block_at(cell)):
+		return {"ok": false, "error": "no_use"}
+	var result := edit_log.request_edit(player_id, cell, Farming.FARMLAND_WET, eye)
+	if result.ok:
+		apply_delta(result.delta)
+	elif result.error == "no_change":  # (wet already, but maybe not for long, and those around it may be dry)
+		result = {"ok": true, "delta": {"seq": edit_log.seq}}
+	else:
+		return result
+	for x in range(-Farming.POUR, Farming.POUR + 1):
+		for z in range(-Farming.POUR, Farming.POUR + 1):
+			var at := cell + Vector3i(x, 0, z)
+			if block_at(at) == Farming.FARMLAND:
+				world_edit(at, Farming.FARMLAND_WET)
+			if block_at(at) == Farming.FARMLAND_WET:
+				watered.emit(at)
+	inv.wear(held, TerrainGenerator.roll(int(result.delta.seq), cell.z, cell.x * 7919 + cell.y))
+	return result
+
+
+## HOST. S9-4: a sickle picks everything ripe around `cell`, as far as it fits in the pack.
+func _reap(player_id: int, cell: Vector3i, eye: Variant, inv: Inventory, held: int) -> Dictionary:
+	var result := _pick(player_id, cell, eye, inv)
+	if not result.ok:
+		return result
+	for y: int in [0, 1, -1]:
+		for x in range(-Farming.REAP, Farming.REAP + 1):
+			for z in range(-Farming.REAP, Farming.REAP + 1):
+				var at := cell + Vector3i(x, y, z)
+				if Farming.is_ripe(block_at(at)):
+					_pick(WORLD_ID, at, null, inv, player_id)
+	inv.wear(held, TerrainGenerator.roll(int(result.delta.seq), cell.z, cell.x * 7919 + cell.y))
+	return result
+
+
+## HOST. S9-4: what is ripe at `cell` goes into `inv`, and the plant starts again. `by`: whose edit it is; `who`: who picked
+## (when that is another).
+func _pick(by: int, cell: Vector3i, eye: Variant, inv: Inventory, who: int = -1) -> Dictionary:
+	var id := block_at(cell)
+	var item := Farming.gives(id)
+	if not inv.can_add(item, Farming.MOST):
+		return {"ok": false, "error": "no_space"}
+	var result := edit_log.request_edit(by, cell, Farming.seed_of(id), eye)
+	if result.ok:
+		apply_delta(result.delta)
+		_give_crop(inv, id, cell, int(result.delta.seq), by if who < 0 else who, true)
+	return result
+
+
+## What the ripe crop `id` bears goes into `inv`, and now and then (`seeds`) a seed.
+func _give_crop(inv: Inventory, id: int, cell: Vector3i, seq: int, who: int, seeds: bool) -> void:
+	var count := Farming.how_many(TerrainGenerator.roll(seq, cell.x, cell.y * 7919 + cell.z))
+	inv.add(Farming.gives(id), count)
+	if seeds and TerrainGenerator.roll(seq, cell.z, cell.y * 7919 + cell.x) < Farming.SEED_CHANCE:
+		inv.add(registry.item_for_block(Farming.seed_of(id)), 1)
+	harvested.emit(who, Farming.gives(id), count)
 
 
 ## True for a block something can stand on or hang from: not air, a plant, a torch or another
@@ -399,7 +473,7 @@ func request_toggle(cell: Vector3i, eye: Variant = null) -> Dictionary:
 ## skips the reach check). Nothing is paid or given. Emits edit_applied for each half.
 ## S5-6: on a bush with ripe berries, picks them instead (host_pick).
 func host_toggle(player_id: int, cell: Vector3i, eye: Variant) -> Dictionary:
-	if block_at(cell) == TerrainGenerator.RIPE_BERRY_BUSH:
+	if block_at(cell) == TerrainGenerator.RIPE_BERRY_BUSH or Farming.is_ripe(block_at(cell)):
 		return host_pick(player_id, cell, eye)
 	var flip := BlockLibrary.toggled(block_at(cell))
 	if flip < 0:
@@ -449,6 +523,8 @@ func host_pick(player_id: int, cell: Vector3i, eye: Variant) -> Dictionary:
 	var inv: Inventory = inventories.get(player_id)
 	if inv == null:
 		return {"ok": false, "error": "no_inventory"}
+	if Farming.is_ripe(block_at(cell)):
+		return _pick(player_id, cell, eye, inv)
 	if not inv.can_add("berries", BERRIES_MAX):
 		return {"ok": false, "error": "no_space"}
 	var result := edit_log.request_edit(player_id, cell, TerrainGenerator.BERRY_BUSH, eye)
@@ -537,6 +613,8 @@ func _give_drops(inv: Inventory, old_id: int, pos: Vector3i, seq: int) -> void:
 				inv.add(item, 1)
 	if old_id == TerrainGenerator.RIPE_BERRY_BUSH:
 		inv.add("berries", _berries_at(pos, seq))
+	if Farming.is_ripe(old_id):  # (dug up instead of picked)
+		_give_crop(inv, old_id, pos, seq, WORLD_ID, false)
 	var bonus := registry.bonus_drop(drop)
 	if not bonus.is_empty() and TerrainGenerator.roll(seq, pos.x, pos.y * 7919 + pos.z) < float(bonus.chance):
 		inv.add(str(bonus.item), 1)

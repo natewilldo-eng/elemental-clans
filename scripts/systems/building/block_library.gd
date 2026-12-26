@@ -97,7 +97,8 @@ const LYING_PINE := 213         # 213-214
 const LYING_ELDER := 215        # 215-216
 ## 217 and 218: coal and iron in the rock (TerrainGenerator.COAL_ORE, IRON_ORE; S8-12).
 ## 219: the Cloudbell (TerrainGenerator.CLOUDBELL; S8-13).
-const LAST_ID := 219
+## 220-233: fields and what grows on them (Farming; S9-4).
+const LAST_ID := 233
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE}
@@ -227,13 +228,18 @@ const COLORS := {
 	213: Color(0.42, 0.27, 0.18), 214: Color(0.42, 0.27, 0.18), 215: Color(0.33, 0.31, 0.25), 216: Color(0.33, 0.31, 0.25),
 	TerrainGenerator.COAL_ORE: Color(0.36, 0.36, 0.36), TerrainGenerator.IRON_ORE: Color(0.6, 0.51, 0.45),
 	TerrainGenerator.CLOUDBELL: Color(0.8, 0.86, 1.0),
+	Farming.FARMLAND: Color(0.5, 0.36, 0.23), Farming.FARMLAND_WET: Color(0.31, 0.21, 0.13),
+	222: Color(0.45, 0.68, 0.3), 223: Color(0.45, 0.68, 0.3), 224: Color(0.6, 0.7, 0.32), 225: Color(0.88, 0.72, 0.32),
+	226: Color(0.36, 0.62, 0.28), 227: Color(0.36, 0.62, 0.28), 228: Color(0.36, 0.62, 0.28), 229: Color(0.9, 0.5, 0.2),
+	230: Color(0.32, 0.56, 0.27), 231: Color(0.32, 0.56, 0.27), 232: Color(0.32, 0.56, 0.27), 233: Color(0.4, 0.62, 0.3),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
 ## Small plants drawn as two crossed pictures. You walk through them; you can still break them.
 const PLANTS := [TerrainGenerator.FLOWER, SAPLING, TerrainGenerator.FERN, TerrainGenerator.GLOWCAP,
 	BIRCH_SAPLING, PINE_SAPLING, ELDER_SAPLING, TerrainGenerator.BEACH_GRASS, TerrainGenerator.TALL_GRASS, TerrainGenerator.REEDS,
-	TerrainGenerator.BUSH, TerrainGenerator.BERRY_BUSH, TerrainGenerator.RIPE_BERRY_BUSH, TerrainGenerator.WATER_LILY, TerrainGenerator.CLOUDBELL]
+	TerrainGenerator.BUSH, TerrainGenerator.BERRY_BUSH, TerrainGenerator.RIPE_BERRY_BUSH, TerrainGenerator.WATER_LILY, TerrainGenerator.CLOUDBELL,
+	222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233]
 ## Plants that glow softly (drawn with the GLOW material: bright pixels give off light).
 const GLOWING := [TerrainGenerator.GLOWCAP, TerrainGenerator.CLOUDBELL]
 ## Lanterns glow by their texture too (S4-12): their bright panes give off light, so a lantern too far
@@ -277,6 +283,8 @@ static func block_ids() -> Array:
 static func can_grow(plant: int, ground: int) -> bool:
 	if plant == TerrainGenerator.WATER_LILY:
 		return is_water(ground)
+	if Farming.is_crop(plant):
+		return Farming.is_farmland(ground)
 	return ground in SOIL or (plant in [TerrainGenerator.BEACH_GRASS, TerrainGenerator.REEDS] and ground in BEACH)
 
 
@@ -314,6 +322,10 @@ static func item_block(id: int) -> int:
 		return TerrainGenerator.BERRY_BUSH  # (its berries come too: BuildingController)
 	if id == PET_BOWL_FULL:
 		return PET_BOWL
+	if Farming.is_farmland(id):
+		return TerrainGenerator.DIRT
+	if Farming.is_crop(id):
+		return Farming.seed_of(id)  # (and what a ripe one bears: BuildingController)
 	var start := run_start(id)
 	if start in [DOOR_TOP, DOOR_OPEN_TOP, DOOR_MIRRORED_TOP, DOOR_MIRRORED_OPEN_TOP]:
 		return -1
@@ -396,7 +408,7 @@ static func is_sign(id: int) -> bool:
 ## True if a right click or E on block `id` does something to it: a door or gate opens or shuts, ripe
 ## berries are picked (BuildingController.host_toggle).
 static func usable(id: int) -> bool:
-	return toggled(id) >= 0 or id == TerrainGenerator.RIPE_BERRY_BUSH
+	return toggled(id) >= 0 or id == TerrainGenerator.RIPE_BERRY_BUSH or Farming.is_ripe(id)
 
 
 ## True for vines on a wall on any side (S5-4).
@@ -1039,6 +1051,12 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.PINE_SAPLING)
 		ELDER_SAPLING:
 			return all.call(BlockTextures.Tile.ELDER_SAPLING)
+	if Farming.is_farmland(id):
+		var f: Array[int] = all.call(BlockTextures.Tile.DIRT)
+		f[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.FARMLAND if id == Farming.FARMLAND else BlockTextures.Tile.FARMLAND_WET
+		return f
+	if Farming.is_crop(id):
+		return all.call(BlockTextures.Tile.WHEAT_0 + id - Farming.WHEAT)
 	match id:
 		TerrainGenerator.CITY_STONE:
 			return all.call(BlockTextures.Tile.CITY_STONE)

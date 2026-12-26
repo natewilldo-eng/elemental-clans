@@ -60,8 +60,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# Coal and iron (S8-12)
 	COAL_ORE, IRON_ORE,
 	# The flower of the sky islands (S8-13)
-	CLOUDBELL }
-const TILE_COUNT := 99
+	CLOUDBELL,
+	# Fields and crops, a tile for each stage in the order of their blocks (S9-4)
+	FARMLAND, FARMLAND_WET, WHEAT_0, WHEAT_1, WHEAT_2, WHEAT_3, CARROTS_0, CARROTS_1, CARROTS_2, CARROTS_3, BEANS_0, BEANS_1, BEANS_2, BEANS_3 }
+const TILE_COUNT := 113
 ## Bark on its side -> the bark it is.
 const LYING_OF := {Tile.LOG_LYING: Tile.LOG_SIDE, Tile.BIRCH_LYING: Tile.BIRCH_SIDE, Tile.PINE_LYING: Tile.PINE_SIDE, Tile.ELDER_LYING: Tile.ELDER_SIDE}
 
@@ -124,6 +126,9 @@ static func make_tile(kind: int, variant: int) -> Image:
 	rng.seed = 1000 + kind * 37 + variant * 7919
 	var img := Image.create(TILE, TILE, false, Image.FORMAT_RGBA8)
 	if CleanTiles.paint(img, kind, variant):  # S5-1: terrain and building blocks
+		return img
+	if kind >= Tile.WHEAT_0 and kind <= Tile.BEANS_3:
+		_crop(img, rng, (kind - Tile.WHEAT_0) / 4, (kind - Tile.WHEAT_0) % 4)
 		return img
 	match kind:
 		Tile.GLASS:
@@ -214,6 +219,8 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_glowcap(img, rng)
 		Tile.CLOUDBELL:
 			_cloudbell(img, rng)
+		Tile.FARMLAND, Tile.FARMLAND_WET:
+			_farmland(img, rng, kind == Tile.FARMLAND_WET)
 		Tile.BIRCH_SAPLING:
 			_young_tree(img, rng, Color(0.82, 0.8, 0.74), Color(0.47, 0.66, 0.29), "round")
 		Tile.PINE_SAPLING:
@@ -915,6 +922,111 @@ static func _cloudbell(img: Image, rng: RandomNumberGenerator) -> void:
 				if p.x >= 0 and p.x < TILE:
 					img.set_pixelv(p, Color(0.78, 0.87, 1.0) if absi(dx) == half else Color(0.94, 0.97, 1.0))
 		img.set_pixel(int(bell[0]), int(bell[1]) + h, Color(1.0, 0.95, 0.7))
+
+
+## S9-4: turned soil: four furrows, their ridges lit and their bottoms dark; wet soil is darker, with a few glints.
+static func _farmland(img: Image, rng: RandomNumberGenerator, wet: bool) -> void:
+	var soil := Color(0.34, 0.23, 0.15) if wet else Color(0.55, 0.4, 0.26)
+	for y in TILE:
+		var at := y % 8
+		var light: float = [-0.09, -0.06, 0.0, 0.05, 0.07, 0.04, -0.01, -0.06][at]
+		for x in TILE:
+			var c := _shade(soil, light * (0.8 if wet else 1.0) + rng.randf_range(-0.018, 0.018))
+			img.set_pixel(x, y, c)
+	for i in 14:  # clods
+		var p := Vector2i(rng.randi_range(0, TILE - 2), rng.randi_range(0, 3) * 8 + rng.randi_range(2, 5))
+		img.set_pixelv(p, soil.lightened(0.14))
+		img.set_pixelv(p + Vector2i(1, 0), soil.darkened(0.2))
+	if wet:
+		for i in 9:
+			img.set_pixel(rng.randi_range(0, TILE - 1), rng.randi_range(0, 3) * 8, Color(0.42, 0.42, 0.47))
+
+
+## S9-4: crop `crop` (0 wheat, 1 carrots, 2 beans) at `stage` 0 to 3 (ripe).
+static func _crop(img: Image, rng: RandomNumberGenerator, crop: int, stage: int) -> void:
+	img.fill(Color(0, 0, 0, 0))
+	match crop:
+		0:
+			_wheat(img, rng, stage)
+		1:
+			_carrots(img, rng, stage)
+		_:
+			_beans(img, rng, stage)
+
+
+static func _wheat(img: Image, rng: RandomNumberGenerator, stage: int) -> void:
+	var green := Color(0.42, 0.68, 0.28)
+	var stalk: Color = [green, green, green.lerp(Color(0.78, 0.72, 0.32), 0.45), Color(0.84, 0.66, 0.28)][stage]
+	for b in 7:
+		var root := 3 + b * 4 + rng.randi_range(0, 1)
+		var tall: int = [6, 13, 21, 25][stage] + rng.randi_range(-2, 2)
+		var lean := rng.randf_range(-2.0, 2.0) * tall / 26.0
+		for i in tall:
+			var t := float(i) / tall
+			_dot(img, Vector2i(root + int(lean * t * t), TILE - 1 - i), stalk.darkened(0.25 * (1.0 - t)))
+			if stage < 2 or i % 9 == 4:  # blades to the side
+				_dot(img, Vector2i(root + int(lean * t * t) + (1 if (i / 3 + b) % 2 == 0 else -1), TILE - 1 - i), stalk.lightened(0.08))
+		if stage >= 2:  # the ear: grains side by side, and a beard over them when ripe
+			var top := TILE - 1 - tall
+			var ear := Color(0.7, 0.74, 0.36) if stage == 2 else Color(0.95, 0.78, 0.36)
+			for i in (5 if stage == 2 else 8):
+				for w in [-1, 0, 1]:
+					_dot(img, Vector2i(root + int(lean) + w, top + i), ear.darkened(0.2) if (i + w) % 2 == 0 else ear)
+			if stage == 3:
+				for w in [-1, 1]:
+					_dot(img, Vector2i(root + int(lean) + w * 2, top - 1), ear)
+					_dot(img, Vector2i(root + int(lean) + w * 2, top + 2), ear.lightened(0.15))
+
+
+static func _carrots(img: Image, rng: RandomNumberGenerator, stage: int) -> void:
+	var green := Color(0.34, 0.62, 0.26)
+	for plant in 3:
+		var root := 6 + plant * 10 + rng.randi_range(-1, 1)
+		var ground := TILE - 1
+		if stage == 3:  # the tops of the carrots stand out of the soil
+			for y in 6:
+				for x in range(-2 if y > 1 else -1, 3 if y > 1 else 2):
+					_dot(img, Vector2i(root + x, ground - 5 + y), Color(0.95, 0.52, 0.16).darkened(0.14 if x > 0 else 0.0).lightened(0.15 if y == 2 and x < 0 else 0.0))
+			ground -= 5
+		for leaf in int([2, 4, 5, 6][stage]):  # feathery leaves, spread like a fan
+			var tall: float = [5.0, 10.0, 15.0, 17.0][stage] * rng.randf_range(0.8, 1.1)
+			var side: float = (leaf - (int([2, 4, 5, 6][stage]) - 1) / 2.0) * 0.32
+			for i in int(tall):
+				var t := i / tall
+				var p := Vector2i(root + int(side * i * (0.6 + 0.5 * t)), ground - i)
+				var c := green.darkened(0.22 * (1.0 - t))
+				_dot(img, p, c)
+				if i > 2 and i % 2 == 0:
+					_dot(img, p + Vector2i(1, 0), c.lightened(0.15))
+					_dot(img, p + Vector2i(-1, 1), c.lightened(0.08))
+
+
+## Beans climb a stick: leaves in threes, white flowers, then long pods.
+static func _beans(img: Image, rng: RandomNumberGenerator, stage: int) -> void:
+	var green := Color(0.32, 0.58, 0.27)
+	for plant in 2:
+		var root := 9 + plant * 14 + rng.randi_range(-2, 1)
+		var tall: int = [6, 14, 23, 25][stage] + rng.randi_range(-1, 2)
+		if stage > 0:
+			for i in 28:
+				_dot(img, Vector2i(root, TILE - 1 - i), Color(0.6, 0.45, 0.28).darkened(0.12 * (i % 3)))
+		for i in tall:
+			var x := root + int(round(sin(i * 0.7) * 1.6))
+			_dot(img, Vector2i(x, TILE - 1 - i), green.darkened(0.2))
+			if i % 4 == 3:
+				var side := -1 if (i / 4) % 2 == 0 else 1
+				var mid := Vector2i(x + side * rng.randi_range(3, 4), TILE - 1 - i)
+				for dy in range(-2, 3):
+					for dx in range(-2, 3):
+						if absi(dx) + absi(dy) <= 2:
+							_dot(img, mid + Vector2i(dx, dy), green.lightened(0.16) if dy < 0 else green)
+				if stage == 2:
+					_dot(img, mid + Vector2i(-side * 2, 1), Color(0.98, 0.96, 0.98))
+					_dot(img, mid + Vector2i(-side * 2, 2), Color(0.93, 0.82, 0.92))
+				if stage == 3:
+					for k in 7:
+						for w in 2:
+							_dot(img, mid + Vector2i(-side * 2 + w, 1 + k), Color(0.66, 0.82, 0.4).darkened(0.18 * w).lightened(0.12 if k % 2 == 0 else 0.0))
 
 
 ## A young tree on a transparent background: a `stem` with leaves of colour `leaf`, shaped "round"

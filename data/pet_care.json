@@ -5,7 +5,7 @@
   "rain": 4.0,
   "swim": 3.0,
   "favourite": 0.7,
-  "foods": {"pet_biscuit": 0.8, "brook_trout": 0.7, "sea_bream": 0.7, "moonfish": 1.0, "berries": 0.45, "clover": 0.35},
+  "foods": {"pet_biscuit": 0.8, "brook_trout": 0.7, "sea_bream": 0.7, "moonfish": 1.0, "carrots": 0.55, "berries": 0.45, "clover": 0.35},
   "finds": {
     "meadow": ["wildflower", "clover", "berries", "stick"],
     "grove": ["glowcap", "berries", "fern", "stick"],

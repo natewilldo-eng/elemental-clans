@@ -5,7 +5,7 @@ extends RefCounted
 ## BlockInteractor times the hold, and BuildingController (host) checks nobody breaks faster.
 
 ## Tool kinds a dig tool can be.
-const KINDS := ["pick", "axe", "shovel", "sickle", "hammer"]
+const KINDS := ["pick", "axe", "shovel", "sickle", "hammer", "hoe", "can"]
 
 var registry: ItemRegistry
 ## Seconds by hand and tool kind for blocks with no entry.
