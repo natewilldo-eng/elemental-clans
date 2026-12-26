@@ -134,7 +134,10 @@ func test_the_story_as_far_as_it_goes() -> void:
 	assert_true(Vector2(t.letter.x, t.letter.z).length() <= StorySync.LETTER_FAR + 1.0, "the letter is near home")
 	assert_true(a.s.spots.has(StorySync.LETTER))
 	assert_eq(a.told, [Strings.t("story.told.letter")])
-	assert_eq(t.goal(), null, "nobody has read it")
+	assert_eq(Vector3i((t.goal() as Vector3).floor()), t.letter, "the compass shows the letter first")
+	for dx in [-2, 0, 2]:
+		for dz in [-2, 0, 2]:
+			assert_eq(TerrainGenerator.height_at(SEED, t.letter.x + dx, t.letter.z + dz), t.letter.y - 1, "it stands on level ground")
 	var door := SilentValley.lamp_of(t.valley.doorstep)
 	var lane := SilentValley.lamp_of(t.valley.lane)
 	for p: StructurePlacer.Placement in [t.valley.doorstep, t.valley.lane]:

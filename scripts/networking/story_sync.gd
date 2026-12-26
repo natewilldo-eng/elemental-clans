@@ -26,6 +26,8 @@ const STAGES := {SilentValley.DOORSTEP: "doorstep", SilentValley.LANE: "lane"}
 ## The letter stands this far from the host's bed (or the start), at least and at most.
 const LETTER_NEAR := 5
 const LETTER_FAR := 22
+## How far round the letter the ground is level and untouched, so that it is seen.
+const LETTER_ROOM := 2
 const READ_REACH := StructureSync.REACH + StructureSync.HOST_REACH_SLACK
 ## Orsa speaks up to whoever is this near when a lamp is lit, this many seconds after.
 const EARSHOT := 60.0
@@ -191,10 +193,18 @@ func letter_spot() -> Vector3i:
 			var x := c.x + roundi(cos(a) * r)
 			var z := c.z + roundi(sin(a) * r)
 			var g := TerrainGenerator.height_at(world_seed, x, z)
-			if g > TerrainGenerator.SEA_LEVEL and not TerrainGenerator.is_wet(world_seed, x, z) and _is_open(Vector3i(x, g, z)):
+			if g > TerrainGenerator.SEA_LEVEL and not TerrainGenerator.is_wet(world_seed, x, z) and _has_room(Vector3i(x, g, z)):
 				return Vector3i(x, g + 1, z)
 	var y := TerrainGenerator.height_at(world_seed, c.x + LETTER_NEAR, c.z)
 	return Vector3i(c.x + LETTER_NEAR, y + 1, c.z)
+
+
+func _has_room(ground: Vector3i) -> bool:
+	for dz in range(-LETTER_ROOM, LETTER_ROOM + 1):
+		for dx in range(-LETTER_ROOM, LETTER_ROOM + 1):
+			if TerrainGenerator.height_at(world_seed, ground.x + dx, ground.z + dz) != ground.y or not _is_open(ground + Vector3i(dx, 0, dz)):
+				return false
+	return true
 
 
 func _is_open(ground: Vector3i) -> bool:
@@ -275,8 +285,10 @@ func opened(key: String) -> void:
 		_send(1, &"req_story_read", [])
 
 
-## Where the compass leads: Orsa's gate, once the letter has been read and until her lamp burns. Or null.
+## Where the compass leads: the letter until somebody has read it, then Orsa's gate until her lamp burns. Or null.
 func goal() -> Variant:
+	if not read and structures != null and structures.spots.has(LETTER):
+		return structures.spots[LETTER].center
 	if not read or valley.is_empty() or lit.has(SilentValley.DOORSTEP):
 		return null
 	return Vector3(SilentValley.lamp_of(valley.doorstep)) + Vector3(0.5, 0.5, 0.5)
