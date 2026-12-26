@@ -1734,6 +1734,7 @@ func _setup_story(saved: Variant) -> void:
 			for id: Variant in compass.found[who]:
 				out[id] = true
 		return out
+	story.relapse_days = func() -> float: return Difficulty.relapse_days(health.level)
 	silence = SilenceView.new()
 	silence.name = "SilenceView"
 	story.setup(world_seed, building, structures, npc_sync, 1 if edit_sync.is_host else 0, saved)
@@ -1778,7 +1779,14 @@ func _setup_heart() -> void:
 	heart.world_seed = world_seed
 	heart.bodies = _player_bodies
 	heart.block_at = building.block_at
-	heart.hardness = func() -> float: return Difficulty.hush(health.level)
+	heart.hardness = func() -> float: return Difficulty.snuffer(health.level)
+	heart.hurt = func(peer: int, points: int, least: int) -> void:
+		if int(health.hearts.get(peer, 0)) - points >= least:
+			health.hurt(peer, points, "snuffer")
+	heart.knocked.connect(func(impulse: Vector3) -> void:
+		var me := local_player as PlayerController
+		if me != null:
+			me.push(impulse))
 	heart.friend_of = func(peer: int) -> Array:
 		var body: Node3D = edit_sync.player_for.call(peer)
 		for p: PetSync.Pet in pet_sync.pets.values():

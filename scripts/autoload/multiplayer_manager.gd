@@ -80,7 +80,7 @@ extends Node
 ## 72: slabs in the upper half of a cell (S9-7: blocks 234-238).
 ## 75: rumors (S12-4: CompassSync.compass_rumors), and diving (S12-3: PlayerController.diving).
 ## 76: the story's last scene, to try out (S13-1: HeartSync).
-const PROTOCOL_VERSION := 76
+const PROTOCOL_VERSION := 77
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.

@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "_comment": "S11-4: sites: the other lamps of the lane, each with its small kindness (the structure's `task`) and who comes home when it is done: `first` in order, once to each player, then any of `then`. S10-1: The Last Small Light (docs/FIRST_REGION.md; SilentValley, StorySync). letter_hour: when the letter is found in the morning; first_day: not before this day of a new world. orsa: how she looks (colours #rrggbb) and what she says, always from here and never from the AI: `first` in order, once to each player, then any of `then`. dark: her lamp is out. doorstep: it burns. lane: the lane's lamp burns as well. some: one of the sites' too. all: every one of them. told: what she says by herself to whoever stands near when a lamp is lit.",
+  "_comment": "S11-4: sites: the other lamps of the lane, each with its small kindness (the structure's `task`) and who comes home when it is done: `first` in order, once to each player, then any of `then`. S10-1: The Last Small Light (docs/FIRST_REGION.md; SilentValley, StorySync). letter_hour: when the letter is found in the morning; first_day: not before this day of a new world. orsa: how she looks (colours #rrggbb) and what she says, always from here and never from the AI: `first` in order, once to each player, then any of `then`. dark: her lamp is out. doorstep: it burns. lane: the lane's lamp burns as well. some: one of the sites' too. all: every one of them. out: what she says, before anything else, while a lamp has been put out again; site_out: the same for whoever that lamp belongs to. told: what she says by herself to whoever stands near when a lamp is lit.",
   "letter_hour": 7.5,
   "first_day": 2,
   "orsa": {
@@ -11,8 +11,9 @@
       "first": [
         "You took your time. No, not you. Anybody.",
         "I am Orsa. You will be the one who got my letter. I wrote eleven. Eleven is a good many, for a woman with one pencil.",
-        "That is my lamp, there by the path. It went out in the autumn, and my hands shake too much now to see to it.",
-        "It wants a flame, that is all. A torch would do, or a lantern. Hold it up to the lamp."
+        "That is my lamp, there by the path. He put it out in the autumn. The Snuffer. A long man with a long iron pole, and he never even knocked.",
+        "He wants us in the dark. People who cannot see do as they are told. I never was much good at that.",
+        "It wants a flame, that is all. My hands shake too much now. A torch would do, or a lantern. Hold it up to the lamp."
       ],
       "then": [
         "No torch? A stick, and a bit of coal or charcoal. You will find both if you go back the way you came.",
@@ -39,7 +40,8 @@
       "told": "Two! I can see it from here. Two is how you know the first one was not an accident.",
       "first": [
         "Every door in this valley had a lamp once. You would come over the hill at night, and it was like looking down at the stars.",
-        "Beyond the lane is the city. Not yet. It is a long way in the dark, and there is no hurry. It has waited this long."
+        "He will not like it. He creeps back to a lamp when nobody has looked in on it for a week. So look in on them, when you can.",
+        "Beyond the lane is the city, and he lives under it. Not yet. Let us have a few more lamps between him and us first."
       ],
       "then": [
         "Do you hear it? There is a tune in it now. My mother used to hum that, doing the lamps.",
@@ -63,7 +65,7 @@
       "told": "That is all of them. Every one. Give me a moment. It is only the smoke.",
       "first": [
         "I counted them from the step last night, and then I counted them again, because I liked it.",
-        "That leaves the city. There is a lamp under it that is bigger than all of these. We will talk about that one. Not tonight."
+        "That leaves the city, and him. There is a lamp under it bigger than all of these, and he keeps it cold. We will talk about that one. Not tonight."
       ],
       "then": [
         "I have run out of people to write letters to. They keep coming home.",
@@ -71,6 +73,20 @@
         "Do you hear how many birds there are now? Quite unreasonable. I would not change it."
       ]
     }
+  },
+  "out": {
+    "first": [
+      "He has been. I heard the pole on the stones in the night, tap, tap, and in the morning there was a lamp gone.",
+      "He only comes where nobody has been for a while. That is the whole of his courage. Light it again, and let him see you do it."
+    ],
+    "then": [
+      "One of them is dark again. It does not matter how often he does it, so long as we do it once more.",
+      "He never touches mine. I sit up with a poker."
+    ]
+  },
+  "site_out": {
+    "first": ["He was here in the night, the long man with the pole. I put my chair against the door. In the morning the lamp was out."],
+    "then": ["Will you light it again? I would rather he saw that it was you.", "I am not going south this time. He can put out what he likes."]
   },
   "sites": {
     "story/well": {

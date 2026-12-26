@@ -26,6 +26,7 @@
     {"q": "What does the Dawn Lens do?", "a": "Hold it and right click. Its light shows words and other things that nobody can see without it, and drives gloomwisps away.", "items": ["dawn_lens"]},
     {"q": "How do I open a chest with a sun on its lid?", "a": "Turn the mirrors in the square with E until the light reaches the stone with the same sun."},
     {"q": "What are the points for?", "a": "Each new level brings one. Beside a workbench or in an enchanted grove, press E and click a tool to enchant it."},
+    {"q": "Why has a lamp in the silent valley gone dark again?", "a": "The Snuffer has been there. He comes by night to lamps that nobody has looked in on for about a week, and puts them out. Light it again with a torch or a lantern. He never comes in a Peaceful world.", "items": ["torch", "lantern"]},
     {"q": "Where do the leaves on the wind lead?", "a": "In the silent valley, to the next dark lamp. Stand still for a moment to call them. Elsewhere they come by themselves, when you are near something you have been looking for."}
   ]
 }

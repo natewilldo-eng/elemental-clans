@@ -1,19 +1,20 @@
 class_name HeartView
 extends Node3D
-## S13-1: how the last scene (HeartSync, Hush) looks and sounds to whoever is in it: the hall, the lamps, everybody's own small light, the
-## Hush, the dark, the answers and the dawn. All of it is made here and none of it is blocks: the hall is there only while the player here is in it.
+## S13-1, S13-2: how the last scene (HeartSync, Snuffer) looks and sounds to whoever is in it: the hall, the lamps, everybody's own small light, the
+## Snuffer and his shades, the dark, the answers and the dawn. All of it is made here and none of it is blocks: the hall is there only while the player here is in it.
 
 const R := 11.0
 const HIGH := 8.0
 const SIDES := 20
-const NIGHT_LAMP := Vector3(1.9, 0.8, -19.2)
+## The page on his table, and the candle beside it.
+const PAGE_AT := Vector3(1.9, 0.95, -18.6)
+const CANDLE_AT := Vector3(2.35, 0.95, -18.9)
 const FLAME := Color(1.0, 0.72, 0.36)
 const COLD := Color(0.5, 0.6, 0.85)
 ## How dark the dark is with the "softer dark" setting.
 const SOFT := 0.84
-const HUSH_TALL := 5.6
-## Mist round its hem.
-const WISPS := 9
+## The lanterns on the shelves of his den: rows, and how many in each.
+const SHELF := Vector2i(3, 7)
 
 var sync: HeartSync
 var species: Dictionary = {}
@@ -33,10 +34,22 @@ var _night: Dictionary
 var _stair: OmniLight3D
 var _beams: Array[MeshInstance3D] = []
 var _held: Dictionary = {}  # peer -> {flame, light}
-var _hush: Node3D
-var _skins: Array[ShaderMaterial] = []
-var _wisps: Array[MeshInstance3D] = []
-var _bow := Vector2.ZERO
+var _man: SnufferBody
+var _shades: ShadowView
+var _shade_bodies: Array[Node3D] = []
+var _had_shades := false
+var _wreck: Node3D
+var _act := ""
+var _fast := 0.0
+var _step_in := 0.0
+var _reels := 0
+var _outs := 0
+var _flash: Dictionary = {}  # peer -> 1..0: a light raised just now
+var _lights_were: Dictionary = {}
+var _his := Label.new()
+var _his_left := 0.0
+var _friend_in := 0.0
+var _stolen: StandardMaterial3D
 var _friends: Array[PetBody] = []
 var _friends_of: Array = []
 var _layer := CanvasLayer.new()
@@ -54,6 +67,7 @@ var _notes: Dictionary = {}  # how many -> stream (made on a worker thread)
 var _task := -1
 
 static var _stone_mat: Dictionary = {}
+static var _iron: AudioStreamWAV
 
 
 func setup(p_sync: HeartSync) -> void:
@@ -70,13 +84,14 @@ func setup(p_sync: HeartSync) -> void:
 	_words.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_words.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_words.offset_bottom = -190
-	_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_words.add_theme_font_override("font", HavenLook.heading())
-	_words.add_theme_font_size_override("font_size", 25)
-	_words.add_theme_color_override("font_color", Color(1.0, 0.93, 0.8))
-	_words.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	_words.add_theme_constant_override("outline_size", 7)
+	_words_look(_words)
 	_layer.add_child(_words)
+	_words_look(_his)
+	_his.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_his.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_his.offset_top = 96
+	_his.add_theme_color_override("font_color", Color(0.86, 0.36, 0.32))
+	_layer.add_child(_his)
 	_dot.color = Color(1, 1, 1, 0.45)
 	_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(_dot)
@@ -85,6 +100,19 @@ func setup(p_sync: HeartSync) -> void:
 	_dot.position -= Vector2(2, 2)
 	add_child(_tune)
 	_layer.visible = false
+	_shades = ShadowView.new()  # (only for how they look)
+	_shades.setup(null, func() -> Camera3D: return get_viewport().get_camera_3d())
+	add_child(_shades)
+	_shades.set_process(false)
+
+
+static func _words_look(l: Label) -> void:
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_override("font", HavenLook.heading())
+	l.add_theme_font_size_override("font_size", 25)
+	l.add_theme_color_override("font_color", Color(1.0, 0.93, 0.8))
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	l.add_theme_constant_override("outline_size", 7)
 
 
 func _exit_tree() -> void:
@@ -103,6 +131,12 @@ func _on_opened(is_open: bool) -> void:
 	_layer.visible = is_open
 	_dark.color.a = 0.0
 	_words.text = ""
+	_his.text = ""
+	_act = ""
+	_reels = 0
+	_had_shades = false
+	_flash.clear()
+	_lights_were = {}
 	_tune.stop()
 	for b in _friends:
 		b.queue_free()
@@ -163,21 +197,36 @@ func build(at: Vector3) -> void:
 		_box(Vector3(3.7, 0.5 * (s + 1), 0.75), Vector3(0, 0.25 * (s + 1), R + 2.6 + s * 0.75), stone)
 	_box(Vector3(3.7, 9, 1), Vector3(0, 4.5, R + 8.4), stone)
 	_box(Vector3(5.6, 1, 10), Vector3(0, 9.0, R + 5.0), stone)
-	# The quiet room.
+	# His den: a table, and shelf upon shelf of lanterns that were somebody's.
 	_box(Vector3(9.8, 5, 1), Vector3(0, 2.5, -R - 11.0), stone)
 	_box(Vector3(9.8, 1, 12), Vector3(0, 4.3, -R - 6.0), stone)
-	_box(Vector3(0.9, 0.45, 4.2), Vector3(-3.3, 0.22, -R - 7.4), _wood())
-	_box(Vector3(0.7, 0.75, 0.7), Vector3(NIGHT_LAMP.x, 0.37, NIGHT_LAMP.z), _wood())
-	_box(Vector3(3.4, 0.06, 4.4), Vector3(0, 0.03, Hush.BED.z), _plain(Color(0.36, 0.27, 0.42)))
+	_box(Vector3(1.7, 0.1, 1.0), Vector3(PAGE_AT.x, 0.85, PAGE_AT.z), _wood())
+	for x: float in [-0.7, 0.7]:
+		_box(Vector3(0.1, 0.8, 0.8), Vector3(PAGE_AT.x + x, 0.4, PAGE_AT.z), _wood())
+	_box(Vector3(0.26, 0.012, 0.34), PAGE_AT + Vector3(0, -0.04, 0), _plain(Color(0.88, 0.82, 0.66)), 0.25)
+	_box(Vector3(0.06, 0.12, 0.06), CANDLE_AT + Vector3(0, 0.0, 0), _plain(Color(0.9, 0.86, 0.74)))
+	_stolen = StandardMaterial3D.new()
+	_stolen.albedo_color = Color(0.16, 0.18, 0.2)
+	_stolen.emission_enabled = true
+	_stolen.emission = Color(1.0, 0.66, 0.28)
+	_stolen.emission_energy_multiplier = 0.0
+	var iron_mat := _plain(SnufferBody.IRON.darkened(0.3))
+	for row in SHELF.x:
+		_box(Vector3(0.55, 0.06, 6.2), Vector3(-3.55, 0.7 + row * 0.95, -R - 7.3), _wood())
+		for i in SHELF.y:
+			var spot := Vector3(-3.55 + 0.06 * ((i * 7 + row) % 3 - 1), 0.73 + row * 0.95, -R - 4.7 - i * 0.86)
+			_round(0.12, 0.13, 0.05, spot, iron_mat, false)
+			_round(0.085, 0.085, 0.22, spot + Vector3(0, 0.05, 0), _stolen, false)
+			_round(0.03, 0.13, 0.1, spot + Vector3(0, 0.27, 0), iron_mat, false)
 	_dais(carved)
 	_lamps.clear()
 	_beams.clear()
 	for i in 4:
-		_stand(Hush.LAMPS[i])
-		_lamps.append(_light(Hush.LAMPS[i] + Vector3(0, 1.42, 0), 1.0, 10.0))
-		_beams.append(_beam(Hush.LAMPS[i] + Vector3(0, 1.5, 0), Vector3(0, 2.5, 0)))
+		_stand(Snuffer.LAMPS[i])
+		_lamps.append(_light(Snuffer.LAMPS[i] + Vector3(0, 1.42, 0), 1.0, 10.0))
+		_beams.append(_beam(Snuffer.LAMPS[i] + Vector3(0, 1.5, 0), Vector3(0, 2.5, 0)))
 	_great = _light(Vector3(0, 2.2, 0), 4.2, 26.0)
-	_night = _light(NIGHT_LAMP, 0.7, 7.0)
+	_night = _light(CANDLE_AT + Vector3(0, 0.06, 0), 0.35, 11.0)
 	_stair = OmniLight3D.new()
 	_stair.light_color = Color(1.0, 0.85, 0.6)
 	_stair.omni_range = 26.0
@@ -192,7 +241,7 @@ func build(at: Vector3) -> void:
 	faint.omni_attenuation = 0.6
 	_hall.add_child(faint)
 	faint.position = Vector3(0, 6.5, 0)
-	_make_hush()
+	_make_man()
 
 
 func _box(size: Vector3, at: Vector3, mat: Material, turn := 0.0) -> void:
@@ -300,7 +349,7 @@ static func _flame_mesh(size: float) -> Mesh:
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.albedo_color = Color(1.0, 0.62, 0.2, 0.75) if k == 0 else Color(1.0, 0.95, 0.75)
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		mat.render_priority = 4  # (seen through the Hush)
+		mat.render_priority = 4  # (over the glow behind them)
 		if k == 0:
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
@@ -364,98 +413,146 @@ static func _metal() -> StandardMaterial3D:
 	return mat
 
 
-# --- The Hush -------------------------------------------------------------------------------------
+# --- The Snuffer ----------------------------------------------------------------------------------
 
-func _make_hush() -> void:
-	_hush = Node3D.new()
-	_hush.name = "Hush"
-	_hall.add_child(_hush)
-	_skins.clear()
-	_wisps.clear()
-	for k in 3:
-		var m := MeshInstance3D.new()
-		var mesh := CylinderMesh.new()
-		mesh.height = HUSH_TALL
-		mesh.radial_segments = 40
-		mesh.rings = 26
-		mesh.cap_top = false
-		mesh.cap_bottom = false
-		var mat := ShaderMaterial.new()
-		mat.shader = preload("res://scripts/world/hush.gdshader")
-		mat.set_shader_parameter("tall", HUSH_TALL * [1.0, 0.95, 0.88][k])
-		mat.set_shader_parameter("thick", [1.0, 0.78, 0.52][k])
-		mat.set_shader_parameter("color", [Color(0.5, 0.55, 0.66), Color(0.36, 0.4, 0.5), Color(0.2, 0.22, 0.3)][k])
-		mat.render_priority = 2 - k
-		mesh.material = mat
-		m.mesh = mesh
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		m.custom_aabb = AABB(Vector3(-5, -1, -5), Vector3(10, 8, 10))
-		_hush.add_child(m)
-		_skins.append(mat)
-	for k in WISPS:
-		var q := MeshInstance3D.new()
-		var quad := QuadMesh.new()
-		quad.size = Vector2(3.0, 1.5)
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
-		mat.albedo_texture = MistBanks._soft()
-		mat.albedo_color = Color(0.45, 0.5, 0.6, 0.2)
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		quad.material = mat
-		q.mesh = quad
-		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_hush.add_child(q)
-		_wisps.append(q)
-	_hush.position = sync.hush.pos
+func _make_man() -> void:
+	_man = SnufferBody.new()
+	_man.name = "Snuffer"
+	_hall.add_child(_man)
+	_man.position = sync.fight.pos
+	_man.rotation.y = PI
+	_shade_bodies.clear()
+	for i in Snuffer.SHADES:
+		var s := _shades.make_body()
+		s.visible = false
+		_hall.add_child(s)
+		_shade_bodies.append(s)
+	_wreck = null
 
 
-## How big it is: it draws itself up when it gathers, and grows small in the light.
-static func size_of(h: Hush) -> float:
-	match h.phase:
-		"gather":
-			return lerpf(1.0, 1.4, smoothstep(0.0, Hush.GATHER * 0.8, h.since))
-		"dawn":
-			return lerpf(1.0, 0.36, smoothstep(0.0, 6.0, h.since))
-		"rest":
-			return 0.36
-	return 1.0
+## Whom he looks at when he is not at a lamp: the nearest player.
+func _nearest(at: Vector3) -> Vector3:
+	var best := Vector3.INF
+	var all: Dictionary = bodies.call()
+	for peer in sync.inside:
+		if is_instance_valid(all.get(peer)):
+			var p := (all[peer] as Node3D).global_position - (sync.hall as Vector3)
+			if not best.is_finite() or p.distance_to(at) < best.distance_to(at):
+				best = p
+	return best
 
 
-func _move_hush(delta: float) -> void:
-	var h := sync.hush
-	_hush.visible = not h.phase in ["black", "friend", "answers"]
-	_hush.position = _hush.position.lerp(h.pos, 1.0 - exp(-delta * 7.0)) if _hush.position.distance_to(h.pos) < 6.0 else h.pos
-	var size := size_of(h)
-	var want := Vector2.ZERO
-	if h.leaning:
-		var to := Hush.LAMPS[h.target] - h.pos
-		want = Vector2(to.x, to.z).normalized() * 1.25
-	elif h.phase == "gather":
-		want = Vector2.ZERO
-	elif h.phase == "rest":
-		want = Vector2(0.0, 1.6)  # (lying down, as far as it can)
-	else:
-		var to := (Hush.beside(h.target) if h.target >= 0 else h.pos) - _hush.position
-		want = Vector2(to.x, to.z).limit_length(0.2) - Vector2(_hush.position.x, _hush.position.z).normalized() * 0.4
-	_bow = _bow.lerp(want, 1.0 - exp(-delta * 1.6))
-	var time := Time.get_ticks_msec() * 0.001
-	_hush.scale = Vector3(size, size * (0.55 if h.phase == "rest" else 1.0) * (1.0 + 0.015 * sin(time * 0.9)), size)
-	for mat in _skins:
-		mat.set_shader_parameter("lean", _bow)
-		mat.set_shader_parameter("fade", 0.75 if h.phase in ["dawn", "rest"] else 1.0)
-	for k in _wisps.size():
-		var a := TAU * k / WISPS + time * 0.12
-		_wisps[k].position = Vector3(cos(a), 0.0, sin(a)) * (1.7 + 0.4 * sin(time * 0.5 + k)) + Vector3(0, 0.45, 0)
+func _move_man(delta: float) -> void:
+	var h := sync.fight
+	var before := _man.position
+	_man.visible = not h.phase in ["black", "rest"] and not (h.phase == "dawn" and h.pos.z < Snuffer.GONE.z + 0.4)
+	_man.position = _man.position.lerp(h.pos, 1.0 - exp(-delta * 12.0)) if _man.position.distance_to(h.pos) < 6.0 else h.pos
+	var moved := _man.position - before
+	moved.y = 0.0
+	_fast = lerpf(_fast, moved.length() / maxf(delta, 0.001), 1.0 - exp(-delta * 8.0))
+	var going := _fast > 0.5
+	var look := _nearest(_man.position) - _man.position
+	if h.act in ["raise", "press"] and h.target >= 0:
+		look = Snuffer.LAMPS[h.target] - _man.position
+	elif h.act != "reel" and h.act != "swing" and going:
+		look = moved
+	if look.is_finite() and Vector2(look.x, look.z).length() > 0.001:
+		_man.rotation.y = lerp_angle(_man.rotation.y, atan2(-look.x, -look.z), 1.0 - exp(-delta * 9.0))
+	var act := h.act
+	var t := h.act_t
+	if h.phase == "gather":
+		act = "strike"
+		t = clampf(h.since / Snuffer.GATHER, 0.0, 1.0)
+	_man.show_act(act, t, going and act != "reel", h.braced() or h.phase in ["answers", "hands"] and h.answered() * 2 > h.answers or h.phase == "dawn")
+	_man.light_lanterns(smoothstep(Snuffer.BREAKS, Snuffer.BREAKS + 2.5, h.since) if h.phase == "dawn" else 0.0)
+	_step_in = maxf(_step_in - delta * _fast, 0.0)  # his pole rings on the floor as he walks
+	if going and act == "walk" and _step_in <= 0.0 and h.phase == "four":
+		_step_in = 2.4
+		_sound(iron(), h.pos, -13.0, 0.8)
+	if act == "run" and _wreck == null:
+		_wreck = Node3D.new()  # (his pole stays where it broke)
+		_hall.add_child(_wreck)
+		_man.leave_pole(_wreck)
+	_shades._time += delta
+	for i in _shade_bodies.size():
+		var s := _shade_bodies[i]
+		var there := h.shades[i] != Snuffer.NO_SHADE
+		var to := h.shades[i] + Vector3(0, 1.15, 0)
+		if there and not s.visible:
+			s.position = to
+		elif not there and s.visible:
+			_shades._motes(s.global_position)
+		s.visible = there
+		if there:
+			s.position = s.position.lerp(to, 1.0 - exp(-delta * 8.0))
+			_shades._animate(s, 1.0, i)
+
+
+## Something has just begun: what is heard of it, and what he says to it.
+func _watch_man() -> void:
+	var h := sync.fight
+	if h.act != _act:
+		match h.act:
+			"swing":
+				_sound(BreezeView.gust(), h.pos + Vector3(0, 1.5, 0), 2.0, 1.5)
+				_once("heart.say.swing")
+			"press":
+				_sound(iron(), h.pos + Vector3(0, 1.5, 0), -5.0, 1.5)
+				_once("heart.say.press")
+			"reel":
+				_sound(iron(), h.pos + Vector3(0, 1.0, 0), -2.0, 1.15)
+				taunt(["heart.he.light", "heart.he.light2"][_reels % 2], 2.6)
+				_reels += 1
+			"raise":
+				_once("heart.say.raise")
+			"broken":
+				_sound(iron(), h.pos + Vector3(0, 1.5, 0), 6.0, 0.62)
+				_sound(iron(), h.pos + Vector3(0, 0.5, 0), 2.0, 1.4)
+			"run":
+				taunt("heart.he.run", 5.0)
+		_act = h.act
+	var some := h.shades.any(func(s: Vector3) -> bool: return s != Snuffer.NO_SHADE)
+	if some and not _had_shades:
+		taunt("heart.he.shades", 4.0)
+		_once("heart.say.shades")
+	_had_shades = some
+	for peer: int in h.lights:  # somebody has raised their light
+		if float(_lights_were.get(peer, 0.0)) - float(h.lights[peer]) > 0.33 and h.phase == "four":
+			_flash[peer] = 1.0
+			_sound(BreezeView.gust(), Vector3.INF, -9.0, 1.9)
+	_lights_were = h.lights.duplicate()
+
+
+## What he says: over everybody's own words, in his own colour.
+func taunt(key: String, seconds: float) -> void:
+	_his.text = Strings.t("heart.he", {"line": Strings.t(key)})
+	_his_left = seconds
+
+
+## Iron on stone, made in code.
+static func iron() -> AudioStreamWAV:
+	if _iron == null:
+		var raw := PackedFloat32Array()
+		var rate := PlaceSounds.MIX_RATE
+		raw.resize(int(1.3 * rate))
+		var parts: Array[Vector3] = [Vector3(212, 0.5, 4.5), Vector3(587, 0.32, 6.0), Vector3(1130, 0.22, 9.0), Vector3(1873, 0.13, 13.0), Vector3(2790, 0.07, 18.0)]
+		for i in raw.size():
+			var at := float(i) / rate
+			var v := 0.0
+			for p in parts:
+				v += sin(TAU * p.x * at) * p.y * exp(-at * p.z)
+			raw[i] = v * minf(at * 900.0, 1.0)
+		_iron = PlaceSounds._loop(raw, raw.size(), 0)
+		_iron.loop_mode = AudioStreamWAV.LOOP_DISABLED
+	return _iron
 
 
 # --- Each frame -----------------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
-	if _hall == null or not sync.here() or sync.hush == null:
+	if _hall == null or not sync.here() or sync.fight == null:
 		return
-	var h := sync.hush
+	var h := sync.fight
 	if music != null:
 		music.silenced = true
 	if place_sounds != null:
@@ -472,7 +569,8 @@ func _process(delta: float) -> void:
 		_begin(h.phase)
 	_burn(delta)
 	_carry(delta)
-	_move_hush(delta)
+	_move_man(delta)
+	_watch_man()
 	_walk_friends()
 	_darken(delta)
 	_tell(delta)
@@ -483,34 +581,44 @@ func _begin(phase: String) -> void:
 	_phase = phase
 	match phase:
 		"four":
-			say("heart.say.four", {}, 9.0)
+			say("heart.say.four", {}, 6.0)
+			taunt("heart.he.four", 5.0)
 		"gather":
-			say("heart.say.gather", {}, 4.0)
+			_words_left = minf(_words_left, 0.5)
+			taunt("heart.he.gather", Snuffer.GATHER)
 			_sound(BreezeView.gust(), Vector3(0, 3, 0), 4.0, 0.45)
 		"black":
 			_mute(true)
 			_words.text = ""
 			_words_left = 0.0
+			_his_left = 0.0
 		"friend":
 			_mute(false)
-			var f := _my_friend()
-			_sound(small_sound(), Vector3.INF, -4.0, 1.0)
-			if not f.is_empty():
-				say("heart.say.friend", {"name": f[2] if f[2] != "" else Strings.t(species[f[0]].name_key)}, 4.6)
-			else:
-				say("heart.say.hand" if sync.inside.size() > 1 else "heart.say.alone", {}, 4.6)
+			taunt("heart.he.nobody", 3.6)
+			_friend_in = 3.2
 		"answers":
 			_mute(false)
 			_heard = 0
 		"hands":
+			taunt("heart.he.hands", 5.0)
 			say("heart.say.hands" if sync.inside.size() > 1 else "heart.say.hand_alone", {}, 12.0)
 		"dawn":
 			_tune.stream = load("res://data/music/valley_tune_4.res")
 			_tune.volume_db = linear_to_db(maxf((music.volume if music != null else 0.5) * 0.9, 0.0001))
 			_tune.play()
+			_his_left = 0.0
 			say("heart.say.dawn", {}, 6.0)
 		"rest":
 			say("heart.say.rest", {}, 10.0)
+
+
+func _speak_friend() -> void:
+	var f := _my_friend()
+	_sound(small_sound(), Vector3.INF, -4.0, 1.0)
+	if not f.is_empty():
+		say("heart.say.friend", {"name": f[2] if f[2] != "" else Strings.t(species[f[0]].name_key)}, 4.2)
+	else:
+		say("heart.say.hand" if sync.inside.size() > 1 else "heart.say.alone", {}, 4.2)
 
 
 ## Shows a line for `seconds` (also for those who play without sound).
@@ -520,30 +628,44 @@ func say(key: String, args: Dictionary, seconds: float) -> void:
 
 
 func _tell(delta: float) -> void:
-	var h := sync.hush
+	var h := sync.fight
 	_words_left -= delta
 	_words.modulate.a = clampf(_words_left * 2.0, 0.0, 1.0)
+	_his_left -= delta
+	_his.modulate.a = clampf(_his_left * 2.0, 0.0, 1.0)
+	if _friend_in > 0.0:
+		_friend_in -= delta
+		if _friend_in <= 0.0 and h.phase == "friend":
+			_speak_friend()
 	if h.phase == "answers":
+		if h.answered() * 2 > h.answers and not _said.has("doubt"):
+			_said["doubt"] = true
+			taunt("heart.he.doubt", 4.0)
+		elif h.answered() >= h.answers and not _said.has("stop"):
+			_said["stop"] = true
+			taunt("heart.he.stop", 3.0)
 		while _heard < mini(h.answered(), sync.names.size()):
 			say("heart.say.answer", {"name": str(sync.names[_heard]).left(1).to_upper() + str(sync.names[_heard]).substr(1)}, h.answer_gap() + 1.2)
 			if _notes.has(_heard % MusicMaker.VALLEY.size()):
 				_sound(_notes[_heard % MusicMaker.VALLEY.size()], Vector3.INF, lerpf(-12.0, 0.0, float(_heard) / maxf(sync.names.size() - 1, 1.0)), 1.0)
 			_heard += 1
-	if h.night_light and not _said.has("night"):
-		_said["night"] = true
-		say("heart.say.night", {}, 12.0)
+	if h.page and not _said.has("page"):
+		_said["page"] = true
+		say("heart.say.page", {}, 22.0)
 	if h.phase != "four":
 		return
 	for i in 4:
 		var out := h.flames[i] <= 0.0
 		if out and not _out[i] and h.since > 1.0 and _said.has("lit%d" % i):
-			_sound(BreezeView.gust(), Hush.LAMPS[i] + Vector3(0, 1.5, 0), -8.0, 0.8)
+			_sound(BreezeView.gust(), Snuffer.LAMPS[i] + Vector3(0, 1.5, 0), -8.0, 0.8)
+			_sound(iron(), Snuffer.LAMPS[i] + Vector3(0, 1.5, 0), -4.0, 0.9)
+			if _his_left <= 0.0:
+				taunt("heart.he.out%d" % (_outs % 4), 3.4)
+			_outs += 1
 			_once("heart.say.out")
 		if not out:
 			_said["lit%d" % i] = true
 		_out[i] = out
-	if h.leaning:
-		_once("heart.say.leans")
 	if h.all_burn():
 		_once("heart.say.join")
 	if float(h.lights.get(sync.local_peer, 1.0)) < 0.3:
@@ -558,7 +680,7 @@ func _once(key: String) -> void:
 
 ## The lamps, the threads between them, the great one and the light on the stair.
 func _burn(delta: float) -> void:
-	var h := sync.hush
+	var h := sync.fight
 	var time := Time.get_ticks_msec() * 0.001
 	for i in 4:
 		_flicker(_lamps[i], h.flames[i], 1.7, time + i * 2.3, delta)
@@ -572,7 +694,10 @@ func _burn(delta: float) -> void:
 	elif h.phase in ["dawn", "rest"]:
 		great = 1.0
 	_flicker(_great, great, 4.5, time * 0.8, delta * (0.4 if h.phase == "dawn" else 1.0))
-	_flicker(_night, 1.0 if h.night_light else 0.0, 1.2, time + 9.0, delta)
+	var over := smoothstep(Snuffer.RUNS, Snuffer.DAWN, h.since) if h.phase == "dawn" else 1.0 if h.phase == "rest" else 0.0
+	_flicker(_night, maxf(0.35, over), 1.8, time + 9.0, delta)
+	_stolen.emission_energy_multiplier = over * 2.4  # what he took burns again
+	_stolen.albedo_color = Color(0.16, 0.18, 0.2).lerp(Color(1.0, 0.75, 0.4), over)
 	var up := float(h.answered()) / maxf(h.answers, 1.0)
 	_stair.light_energy = move_toward(_stair.light_energy, up * 5.0 * (0.4 if h.phase in ["dawn", "rest"] else 1.0), delta * 1.5)
 
@@ -609,7 +734,8 @@ func _carry(delta: float) -> void:
 			at = p.head.global_transform * Vector3(0.34, -0.36, -0.72)
 		(_held[peer].flame as Node3D).global_position = at
 		(_held[peer].light as Node3D).global_position = at + Vector3(0, 0.3, 0)
-		_flicker(_held[peer], float(sync.hush.lights.get(peer, 1.0)), 1.0, Time.get_ticks_msec() * 0.001 + peer % 7, delta)
+		_flash[peer] = move_toward(float(_flash.get(peer, 0.0)), 0.0, delta * 1.6)
+		_flicker(_held[peer], float(sync.fight.lights.get(peer, 1.0)), 1.0 + 9.0 * float(_flash[peer]), Time.get_ticks_msec() * 0.001 + peer % 7, delta)
 
 
 ## The creature of the player here, or whoever's is there: [species, coat, name, peer], or [].
@@ -632,7 +758,7 @@ func _walk_friends() -> void:
 			add_child(b)
 			b.global_position = sync.hall + HeartSync.ENTRANCE
 			_friends.append(b)
-	var h := sync.hush
+	var h := sync.fight
 	var all: Dictionary = bodies.call()
 	for i in _friends.size():
 		var peer: int = _friends_of[i][3]
@@ -643,7 +769,7 @@ func _walk_friends() -> void:
 		var b: Node3D = owner_body
 		var to := b.global_position + b.global_basis * (Vector3(0.7, 0, -1.3) if h.phase in ["black", "friend", "answers"] else Vector3(1.2, 0, 1.0))
 		if h.phase == "four" and h.friend_at >= 0 and sync.inside.size() == 1:
-			to = (sync.hall as Vector3) + Hush.LAMPS[h.friend_at] * 1.16
+			to = (sync.hall as Vector3) + Snuffer.LAMPS[h.friend_at] * 1.16
 		to.y = sync.hall.y
 		var at := _friends[i].global_position
 		var way := to - at
@@ -656,19 +782,19 @@ func _walk_friends() -> void:
 
 
 func _darken(delta: float) -> void:
-	var h := sync.hush
+	var h := sync.fight
 	var most := SOFT if soft_dark.is_valid() and soft_dark.call() else 1.0
 	var to := 0.0
 	var quick := 1.2
 	match h.phase:
 		"gather":
-			to = most if h.since > Hush.GATHER - 0.9 else 0.25 * h.since / Hush.GATHER
+			to = most if h.since > Snuffer.GATHER - 0.9 else 0.25 * h.since / Snuffer.GATHER
 			quick = 2.6
 		"black":
 			to = most
 			quick = 8.0
 		"friend":
-			to = most * 0.9
+			to = most * 0.93
 			quick = 0.12
 		"answers":
 			to = most * lerpf(0.88, 0.12, float(h.answered()) / maxf(h.answers, 1.0))
@@ -679,6 +805,14 @@ func _darken(delta: float) -> void:
 	for i in _friends.size():
 		if glow and _friends[i]._glow_left < 0.5:
 			_friends[i].spirit_glow()
+
+
+## A swing with the light in the hand: it is raised against him, or his shades.
+func _input(event: InputEvent) -> void:
+	if _hall != null and sync.here() and sync.fight != null and sync.fight.phase == "four" and event is InputEventMouseButton and event.pressed \
+			and event.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		sync.request_use(Snuffer.FLARE)
+		get_viewport().set_input_as_handled()
 
 
 func _mute(on: bool) -> void:

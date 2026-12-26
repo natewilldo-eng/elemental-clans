@@ -45,16 +45,18 @@ Haven already says it, in the note in the old square: *"We did not lose the city
 
 - Beneath the city burned the **great lamp**. It kept the mist off the whole valley. Every household took a turn at tending it,
   and wrote its name in the **lamp book**.
-- One winter night the line in the book is blank. Nobody was wicked. Everybody thought somebody else had gone.
-- The lamp went out. The mist came in, and with it **the Hush**.
-- That night was the turn of **Orsa's family**. She has known it all her life. It is why she stayed when everyone else went
-  south, and why she is ashamed to tell you.
+- One winter night the page in the book is missing, and the lamp is out. The mist came in, and the valley went silent.
+- It was the turn of **Orsa's family**. Everyone said that the Wicks had forgotten. She has carried that all her life. It is why she stayed
+  when everyone else went south, and why she is ashamed to tell you.
+- **It was a lie.** The Wicks came, and the lamp burned. **The Snuffer** waited until they had gone home, put it out, and tore out the page.
 
-**The Hush** is not a monster and not evil. It is what gathers where a call goes unanswered. It takes sound first, then colour, then
-light. It is large, slow and sad. It can't be killed, and nobody tries.
+**The Snuffer** (Garrick Sable; decided 2026-12-26, in place of the Hush, a sad ghost that was nobody's enemy) is a man, and he is wicked on purpose.
+Frightened people in the dark do as they are told, and he means to be the one who tells them. A long black coat, an iron collar, a wide hat, an iron
+pole with a cap that puts out lamps, and at his belt the lanterns he has taken. The gloomwisps are his. He is a coward: he only comes where nobody
+has been for a while.
 
-**What the story is about:** small faithful things matter, nobody has to carry the light alone, and a mistake that is owned up to can be
-mended. It is never said outright. No one gives a speech about it.
+**What the story is about:** good against evil, and light against dark. Small faithful things matter, nobody has to carry the light alone, and a lie
+does not last once somebody lights a lamp. No one gives a speech about it.
 
 ## Who is in it
 
@@ -62,7 +64,7 @@ mended. It is never said outright. No one gives a speech about it.
 |-----|--------------------|--------------|
 | **Orsa Wick** | Old, dry, funny, stubborn. Can't walk far now. | Gives you the first lamp. Later tells you the truth. |
 | **Your creature** | One of three, chosen by whom you befriend | Opens ways that you can't, and stays with you in the dark |
-| **The Hush** | Never speaks. Known by the silence around it. | Puts lights out. In the end it is given a place to rest. |
+| **The Snuffer** | Proud, mocking, afraid of the light | Puts lamps out, creeps back to those nobody visits, and is beaten and driven out |
 | **The families who come home** | Each comes back to a lamp you lit | Bring sound, work and life back, one by one |
 
 Every line in the story is written by hand. AI villagers are not used, so it is the same in the family version and on Steam.
@@ -107,20 +109,20 @@ what they can **do** is new.
 
 ### 4. The city (75 to 120 minutes)
 
-- Here even your footsteps are silent. The music thins as you walk in. You are near the Hush, and see it once, far down a street.
+- Here even your footsteps are silent. The music thins as you walk in. You see the Snuffer once, far down a street, putting out a light.
 - **Three things to mend in the square**, in any order, which work best together:
   - **The mirrors:** one person turns, another calls out where the light falls.
   - **The columns and paving:** building, in any style you like. Missing places glow, so nobody has to guess.
   - **The bell:** two ropes pulled in time. Playing alone, your creature takes the second rope.
 - The mended bell rings. It is the first loud sound in an hour. The stair beneath the square opens.
-- At the foot of it lies the lamp book, open at the blank line. The name beside it is **Wick**.
+- At the foot of it lies the lamp book. One page has been torn out: midwinter, the night the lamp died. It was the turn of **Wick**.
 
 *What it must do: raise the question "does Orsa know?" and make the group want to go back and ask.*
 
 ### 5. The truth (120 to 135 minutes)
 
-- You bring Orsa the book. She is quiet for a while. *"My great-grandfather. He thought his brother had gone. I stayed so that somebody would
-  be here to say so."*
+- You bring Orsa the book. She is quiet for a while. *"My great-grandfather. They all said he forgot. I stayed so that somebody would
+  be here to say sorry for it."* (The torn page, in the Snuffer's den, clears his name.)
 - You choose what to say: something kind, something practical (*"Then let's go and light it"*), or nothing at all, and simply sit by her. All
   three are good answers, and she remembers which it was.
 - She takes the flame from her doorstep and puts it in your hands. *"It has only ever needed carrying."*
@@ -135,19 +137,21 @@ what they can **do** is new.
 
 ### 7. The heart (150 to 170 minutes)
 
-The great lamp stands in a round hall, with four smaller lamps around it. The Hush fills the room.
+The great lamp stands in a round hall, with four smaller lamps around it. The Snuffer is waiting.
 
-1. **Light the four.** The Hush drifts to one lamp at a time and leans over it. A light held beside a lamp keeps it burning. Players spread out,
-   call to each other and swap places. Alone, your creature guards a lamp, and the Hush moves more slowly.
-2. **It gathers.** With all four lit, it draws itself up and breathes out. **Every light goes out.** The screen is black. There is no sound at all.
+1. **Light the four, and fight for them.** He walks to one lamp at a time and caps it. A light held beside a lamp keeps him from it, until he swings
+   his pole; a light raised against him throws him back. Then he sends his shades. Players spread out, call to each other and swap places. Alone, your
+   creature guards a lamp, and he is slower.
+2. **His blow.** With all four lit, he strides to the middle and strikes the floor. **Every light goes out.** The screen is black, and there is no sound
+   at all. Then his voice: *"Nobody is coming."*
 3. **Your creature.** One small sound, close by. It has stayed. (The duskwing glows; the vinetail and the dog press against you.)
 4. **They answer.** Far up the stair, a note. Orsa's lamp. Then another, for each lamp you lit, one by one, each with its own instrument, until
    the whole tune is playing. Light comes down the steps. If you lit three, it is three. If you lit twelve, it is glorious.
    **Then, from much further away, every place you ever mended:** in the family's world the library, the old bridge and two city squares, each by name.
 5. **Everyone lights the great lamp together:** each player puts a hand to it. It doesn't start until all are there.
 
-The Hush doesn't burn or break. It grows small, and there is a door behind it: the **quiet room**, where, long ago, *"anyone who was sad could come,
-and nobody would ask why."* It goes in and lies down. You leave a light on for it.
+The great lamp blazes up. His pole breaks, his shades burn away, the lanterns at his belt light again, and he runs: *"There are other valleys! You
+cannot light them all!"* Behind his door is his den, where every light he ever took is burning, and on the table lies the torn page.
 
 *What it must do: be tense enough to remember, gentle enough for a six-year-old sitting beside a parent.*
 
@@ -164,9 +168,12 @@ and nobody would ask why."* It goes in and lies down. You leave a light on for i
   used up or broken.
 - **Losing costs a little time, never progress.** Out of hearts, you wake at the nearest lamp you lit. Creatures are never harmed.
 - **Everyone counts.** Someone who joins late or leaves early doesn't stop the others, and keeps what they helped with.
-- **The difficulty setting still works.** On Peaceful, the Hush puts out lamps but costs no hearts.
+- **The difficulty setting still works.** On Peaceful, the Snuffer puts out lamps and knocks you back, but costs no hearts. He never takes anyone's last heart.
+- **Lamps want looking in on** (built: S13-3). Where nobody has been near a lamp of the valley for some days (7; Gentle 10, Bold 4, Peaceful never) he
+  comes by night and puts it out: one a night, never Orsa's, and nothing else is touched. Whoever has come home stays. The compass leads to it, and a
+  torch lights it again. Once he is beaten this ends.
 - **Silence is shown as well as heard**, with colour, ripples and small words, for anyone who plays without sound.
-- **A little scary, never horrible.** No faces, no sudden jumps, no chasing. A "softer dark" switch keeps a glow in the blackout.
+- **A little scary, never horrible.** No blood, no sudden jumps, and nobody dies. A "softer dark" switch keeps a glow in the blackout.
 - **Subtle.** Light, stewardship and forgiveness are in what happens, not in what is said. One memory stone stands in the valley, and it is optional.
 - **Haven without the story stays whole.** Anyone can ignore it and simply build.
 
@@ -179,9 +186,9 @@ and nobody would ask why."* It goes in and lies down. You leave a light on for i
 | Sound | Piano pieces, birds, wind, all made in code | Silence that spreads, and one tune in layers. **The best place to pay a composer.** |
 | Creatures | All three, with taming and care | What each can do, and showing it clearly |
 | Mending | Buildings, squares, glowing hints, people who come back | Twelve small lamps, each with its own little task |
-| City and halls | Streets, square, mirrors, stair, lamps, quiet room | The bell, the lamp book, the great lamp's hall |
+| City and halls | Streets, square, mirrors, stair, lamps | The bell, the lamp book, the great lamp's hall |
 | Carrying a flame | The Lantern Walk | Using it outside Christmas |
-| The Hush | Gloomwisps, which are small and simple | All of it. **The biggest risk.** |
+| The Snuffer | The people of the world, and gloomwisps | How he looks, moves, fights and speaks. **The biggest risk.** |
 | Orsa and the story | People with daily routes and written lines | Remembering where the story stands, for everyone, saved |
 | A place in every world | Cities, halls and villages chosen by the world itself | Choosing the valley, adding its lamps and cottage only where nobody has built, and saving it |
 
@@ -195,13 +202,13 @@ Each step ends in something to play. **If a step isn't fun, we fix it or stop th
 1. **The doorstep.** (Built: S10-1.) Section 1 only: the silence, one lamp, the mist rolling back, the first notes. *Question: does lighting one lamp give people
    a thrill?* If it doesn't, the rest won't work either.
 2. **The heart, roughly.** (Built to try out: S13-1. Whoever hosts presses / and types `heart`; the others type it too to come along. It hangs in the air
-   over the host as a hall without blocks, so it changes nothing in the world. How it is played: Hush; numbers to turn: its constants. The real hall
-   under the city comes with step 4.) The Hush and the four lamps in a plain room, for one player and for four. It comes early because it is the riskiest part.
+   over the host as a hall without blocks, so it changes nothing in the world. How it is played: Snuffer; numbers to turn: its constants. S13-2 made it a fight with him. The real hall
+   under the city comes with step 4.) The Snuffer and the four lamps in a plain room, for one player and for four. It comes early because it is the riskiest part.
 3. **The lane and the three creatures.** (The lane is built: S11-4, with five lamps beyond the first two rather than ten, before step 2, so that there is
    more to do in the valley. What the wild dog and the duskwing can do is built, S11-5; the vinetail's latch comes with the city.)
 4. **The city, the truth and carrying the flame.**
 5. **Morning, and joining it all together.**
-6. **Polish:** music, the look of the Hush, Orsa's face and manner, the first five minutes again.
+6. **Polish:** music, the look of the Snuffer, Orsa's face and manner, the first five minutes again.
 
 **Strangers play after steps 1, 3 and 5:** two or three families who have never seen Haven, with nobody helping. We watch for four things:
 
@@ -214,7 +221,7 @@ Until the story works, no unrelated features. Fixes for your family's game carry
 
 ## What could go wrong
 
-- **The Hush looks silly or too frightening.** That is why it comes second, in a plain room, with children watching beside a parent.
+- **The Snuffer looks silly or too frightening.** That is why it comes second, in a plain room, with children watching beside a parent.
 - **It feels like a list of chores.** Then we cut lamps. Six good ones beat twelve.
 - **Playing alone feels lonely or slow.** We play every step alone as well as together.
 - **The chosen valley is dull or awkward in some worlds.** The game checks for open ground, a hill with a view and halls beneath, and we try it on many worlds.
@@ -226,5 +233,5 @@ Until the story works, no unrelated features. Fixes for your family's game carry
 Settled: it lives in the world people already have.
 
 1. **How scary?** I recommend the version above, with the "softer dark" switch.
-2. **Names:** Orsa Wick, the Hush, The Last Small Light. Change any you like; the valley itself still needs one.
-3. **Orsa's secret.** It is the heart of the story, and it is about guilt and forgiveness. Is it right for the families you have in mind?
+2. **Names:** Orsa Wick, Garrick Sable (the Snuffer), The Last Small Light. Change any you like; the valley itself still needs one.
+3. **Orsa's secret.** It is the heart of the story, and it is about a lie and a name made clean. Is it right for the families you have in mind?

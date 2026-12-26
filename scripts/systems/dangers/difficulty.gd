@@ -43,9 +43,14 @@ static func air_seconds(level: String) -> float:
 	return float(_of(level).get("air_seconds", Breath.HURT_SECONDS))
 
 
-## S13-1: how hard the Hush makes it (Hush.hard).
-static func hush(level: String) -> float:
-	return float(_of(level).get("hush", 1.0))
+## S13-2: how hard the Snuffer makes it (Snuffer.hard).
+static func snuffer(level: String) -> float:
+	return float(_of(level).get("snuffer", 1.0))
+
+
+## S13-3: after how many days without a visit he puts out a lamp of the valley again (0: never).
+static func relapse_days(level: String) -> float:
+	return float(_of(level).get("relapse_days", 7.0))
 
 
 ## How many times faster hearts come back.

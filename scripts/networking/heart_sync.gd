@@ -1,19 +1,22 @@
 class_name HeartSync
 extends Node
-## S13-1: the last scene of "The Last Small Light", to try out (docs/FIRST_REGION.md, "The heart, roughly"): a plain round hall that hangs in
+## S13-1, S13-2: the last scene of "The Last Small Light", to try out (docs/FIRST_REGION.md, "The heart, roughly"): a plain round hall that hangs in
 ## the empty air high over where the host stands, with no blocks at all, so that the world is not touched and nothing is saved. The command
-## /heart opens it (host) and takes whoever types it there; everyone goes back to where they stood. HOST decides (Hush); HeartView shows it.
+## /heart opens it (host) and takes whoever types it there; everyone goes back to where they stood. HOST decides (Snuffer); HeartView shows it.
 ##
 ##   C -> H   req_heart(come)           I should like to come (true), or I go back (false)
-##   C -> H   req_heart_use(what)       E at a lamp (0 to 3), the great lamp or the night light (Hush.GREAT, NIGHT_LIGHT)
+##   C -> H   req_heart_use(what)       E at a lamp (0 to 3), the great lamp, the page, or a light raised against him (Snuffer.GREAT, PAGE, FLARE)
 ##   H -> C   heart_come(at, place)     the hall hangs at `at`: come to `place` in it
 ##   H -> C   heart_told(names, friends, inside)   who answers in the dark, the creatures that came along ([species, coat, name, peer]), who is there
-##   H -> C   heart_state(state)        Hush.state(), ten times a second to everybody inside
+##   H -> C   heart_knock(impulse)     his pole or a shade has reached you
+##   H -> C   heart_state(state)        Snuffer.state(), ten times a second to everybody inside
 
 ## The player here goes to `at` (HeartView has built the hall there already), looking along `yaw`.
 signal go(at: Vector3, yaw: float)
 ## The hall opens round the player here, or they leave it.
 signal opened(is_open: bool)
+## The player here is knocked back.
+signal knocked(impulse: Vector3)
 ## Something to tell the player here.
 signal told(text: String)
 
@@ -24,6 +27,10 @@ const ROOM := Vector3i(14, 14, 24)
 ## Where people stand when they come in, and the way back.
 const ENTRANCE := Vector3(0, 0, 8.6)
 const WAY_OUT := Vector3(0, 1.2, 12.2)
+## How hard his pole and a shade knock (blocks a second), and the half hearts the pole costs: never the last ones.
+const KNOCK := {"pole": 8.5, "shade": 3.5}
+const POLE_HURTS := 1
+const LEAST_LEFT := 2
 const EYE_LEVEL := 1.4
 const REACH := 3.4
 const PLACES := 6
@@ -34,14 +41,16 @@ var world_seed := 0
 ## Every peer. Callable() -> {peer: Node3D}.
 var bodies: Callable
 ## HOST. Callable(cell) -> int. Callable(peer) -> Array: [species id, coat, name] of a creature that is with them, or []. Callable() -> Array[String]:
-## what answers in the dark. Callable() -> float: how hard (Hush.hard).
+## what answers in the dark. Callable() -> float: how hard (Snuffer.hard).
 var block_at: Callable
 var friend_of: Callable
 var mended: Callable
 var hardness: Callable
+## HOST. Optional. Callable(peer, half hearts, the least that must be left).
+var hurt: Callable
 var transport: Callable
 
-var hush: Hush
+var fight: Snuffer
 ## Where the hall hangs (the floor under the great lamp), or null.
 var hall: Variant = null
 var inside: Array[int] = []
@@ -80,13 +89,27 @@ func step(delta: float) -> void:
 	var people := {}
 	for peer in inside:
 		people[peer] = (all[peer] as Node3D).global_position - (hall as Vector3)
-	hush.step(delta, people)
+	fight.step(delta, people)
+	for hit: Array in fight.hits:
+		_knock(hit)
+	fight.hits.clear()
 	_since += delta
 	if _since >= EVERY:
 		_since = 0.0
 		for peer in inside:
 			if peer != local_peer:
-				_send(peer, &"heart_state", [hush.state()])
+				_send(peer, &"heart_state", [fight.state()])
+
+
+func _knock(hit: Array) -> void:
+	var peer: int = hit[0]
+	var impulse := (hit[1] as Vector3) * float(KNOCK[hit[2]]) + Vector3(0, 2.5 if hit[2] == "pole" else 0.0, 0)
+	if hit[2] == "pole" and hurt.is_valid():
+		hurt.call(peer, POLE_HURTS, LEAST_LEFT)
+	if peer == local_peer:
+		knocked.emit(impulse)
+	else:
+		_send(peer, &"heart_knock", [impulse])
 
 
 ## HOST. `peer` comes in, the hall opening over them if there is none, or goes back. "" or why not (a key in data/strings.json).
@@ -110,15 +133,15 @@ func handle(peer: int, come: bool) -> String:
 		if at == null:
 			return "heart.no_room"
 		hall = at
-		hush = Hush.new()
-		hush.hard = hardness.call() if hardness.is_valid() else 1.0
+		fight = Snuffer.new()
+		fight.hard = hardness.call() if hardness.is_valid() else 1.0
 		names = answers_of(mended.call() if mended.is_valid() else [])
-		hush.answers = names.size()
+		fight.answers = names.size()
 		friends = []
 	var friend: Array = friend_of.call(peer) if friend_of.is_valid() else []
 	if not friend.is_empty():
 		friends.append(friend + [peer])
-		hush.has_friend = true
+		fight.has_friend = true
 	inside.append(peer)
 	var place := ENTRANCE + Vector3((inside.size() - 1) % PLACES * 1.1 - 1.1, 0.05, 0)
 	if peer == local_peer:
@@ -163,7 +186,7 @@ func _tell_inside() -> void:
 
 func _close() -> void:
 	hall = null
-	hush = null
+	fight = null
 	inside.clear()
 	names = []
 	friends = []
@@ -172,7 +195,7 @@ func _close() -> void:
 ## HOST. `peer` uses `what`.
 func handle_use(peer: int, what: int) -> bool:
 	var body: Variant = (bodies.call() as Dictionary).get(peer)
-	return hall is Vector3 and inside.has(peer) and is_instance_valid(body) and hush.use(peer, what, (body as Node3D).global_position - (hall as Vector3))
+	return hall is Vector3 and inside.has(peer) and is_instance_valid(body) and fight.use(peer, what, (body as Node3D).global_position - (hall as Vector3))
 
 
 # --- Every peer -----------------------------------------------------------------------------------
@@ -205,8 +228,8 @@ func receive_come(at: Variant, place: Variant) -> void:
 		_back = (me as Node3D).global_position
 		_back_yaw = (me as Node3D).rotation.y
 	hall = at
-	if hush == null:
-		hush = Hush.new()
+	if fight == null:
+		fight = Snuffer.new()
 	if not inside.has(local_peer):
 		inside.append(local_peer)
 	opened.emit(true)
@@ -221,8 +244,8 @@ func receive_told(p_names: Variant, p_friends: Variant, p_inside: Variant) -> vo
 
 
 func receive_state(d: Variant) -> void:
-	if hall is Vector3 and hush != null:
-		hush.take(d)
+	if hall is Vector3 and fight != null:
+		fight.take(d)
 
 
 ## What E does for the player here, as InteractPrompt wants it: {type: "heart", key, text, what (-1: the way back)} or {}.
@@ -232,21 +255,23 @@ func spot_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 	var at: Vector3 = hall
 	if _looks_at(eye, forward, at + WAY_OUT, 1.2):
 		return {"type": "heart", "key": "heart_out", "what": -1, "text": "heart.use.out"}
-	if hush.phase == "four":
+	if fight.phase == "four":
 		for i in 4:
-			if hush.flames[i] < 0.35 and _looks_at(eye, forward, at + Hush.LAMPS[i] + Vector3(0, EYE_LEVEL, 0), 0.7):
-				return {"type": "heart", "key": "heart_%d" % i, "what": i, "text": "heart.use.lamp" if hush.flames[i] <= 0.0 else "heart.use.feed"}
-	elif hush.phase == "hands" and _looks_at(eye, forward, at + Vector3(0, 1.8, 0), 1.6):
-		return {"type": "heart", "key": "heart_great", "what": Hush.GREAT, "text": "heart.use.waiting" if hush.hands.has(local_peer) else "heart.use.great"}
-	elif hush.phase == "rest" and not hush.night_light and _looks_at(eye, forward, at + HeartView.NIGHT_LAMP, 0.8):
-		return {"type": "heart", "key": "heart_night", "what": Hush.NIGHT_LIGHT, "text": "heart.use.night"}
+			if fight.flames[i] < 0.35 and _looks_at(eye, forward, at + Snuffer.LAMPS[i] + Vector3(0, EYE_LEVEL, 0), 0.7):
+				return {"type": "heart", "key": "heart_%d" % i, "what": i, "text": "heart.use.lamp" if fight.flames[i] <= 0.0 else "heart.use.feed"}
+		if fight.can_throw_back(eye - at) and float(fight.lights.get(local_peer, 1.0)) >= Snuffer.FLARE_COSTS and _looks_at(eye, forward, at + fight.pos + Vector3(0, 1.5, 0), 1.2, Snuffer.FLARE_FAR):
+			return {"type": "heart", "key": "heart_flare", "what": Snuffer.FLARE, "text": "heart.use.flare"}
+	elif fight.phase == "hands" and _looks_at(eye, forward, at + Vector3(0, 1.8, 0), 1.6):
+		return {"type": "heart", "key": "heart_great", "what": Snuffer.GREAT, "text": "heart.use.waiting" if fight.hands.has(local_peer) else "heart.use.great"}
+	elif fight.phase == "rest" and not fight.page and _looks_at(eye, forward, at + HeartView.PAGE_AT, 0.9):
+		return {"type": "heart", "key": "heart_page", "what": Snuffer.PAGE, "text": "heart.use.page"}
 	return {}
 
 
-static func _looks_at(eye: Vector3, forward: Vector3, at: Vector3, near: float) -> bool:
+static func _looks_at(eye: Vector3, forward: Vector3, at: Vector3, near: float, far := REACH) -> bool:
 	var to := at - eye
 	var along := to.dot(forward)
-	return along > 0.0 and to.length() < REACH + near and (to - forward * along).length() < near
+	return along > 0.0 and to.length() < far + near and (to - forward * along).length() < near
 
 
 func request_use(what: int) -> void:
@@ -287,6 +312,12 @@ func heart_come(at: Variant, place: Variant) -> void:
 @rpc("authority", "call_remote", "reliable")
 func heart_told(p_names: Variant, p_friends: Variant, p_inside: Variant) -> void:
 	receive_told(p_names, p_friends, p_inside)
+
+
+@rpc("authority", "call_remote", "reliable")
+func heart_knock(impulse: Variant) -> void:
+	if here() and impulse is Vector3 and (impulse as Vector3).is_finite():
+		knocked.emit((impulse as Vector3).limit_length(12.0))
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")

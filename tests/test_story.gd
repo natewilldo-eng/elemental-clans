@@ -275,6 +275,83 @@ func test_the_lamps_beyond_the_lane() -> void:
 	c.free()
 
 
+## S13-3: where nobody looks in, the Snuffer puts a lamp out again.
+func test_lamps_nobody_visits_go_dark_again() -> void:
+	var c := _controller()
+	var time := [90.5]
+	var bodies := {1: _body(Vector3(0, 40, 0))}
+	var a := _peer(c, 1, time, bodies, {"city": _choice(), "letter": [5, 40, 5], "read": true, "lit": [], "due": 86.0})
+	var t: StorySync = a.t
+	var door := SilentValley.lamp_of(t.valley.doorstep)
+	var lane := SilentValley.lamp_of(t.valley.lane)
+	c.world_edit(door, BlockLibrary.LANTERN)
+	c.world_edit(lane, BlockLibrary.LANTERN)
+	for i in SilentValley.SITES.size() + 1:
+		t.tick()
+	assert_eq(t.lit, [SilentValley.DOORSTEP, SilentValley.LANE] as Array[String])
+	var guest := _peer(c, 0, time, bodies)
+	guest.t.receive_state(t.state(), "")
+	time[0] = 120.95
+	t.tick()
+	assert_eq(t.lit.size(), 2, "never in a Peaceful world, or where nobody says how long")
+	var days := [7.0]
+	t.relapse_days = func() -> float: return days[0]
+	t.seen[SilentValley.LANE] = 114.5
+	t.tick()
+	assert_eq(t.lit.size(), 2, "not before the days are over")
+	(bodies[1] as Node3D).global_position = Vector3(lane) + Vector3(30, 0, 0)
+	t.tick()
+	assert_eq(t.seen[SilentValley.LANE], 120.95, "somebody has looked in")
+	(bodies[1] as Node3D).global_position = Vector3(0, 40, 0)
+	time[0] = 128.5
+	t.tick()
+	assert_eq(t.lit.size(), 2, "only by night")
+	time[0] = 128.95
+	t.tick()
+	assert_eq(t.lit, [SilentValley.DOORSTEP] as Array[String], "and never Orsa's own")
+	assert_eq(c.block_at(lane), TerrainGenerator.AIR)
+	assert_eq(a.told[-1], Strings.t("story.told.out", {"lamp": Strings.t("heart.answer.lane")}))
+	assert_eq(Vector3i((t.goal() as Vector3).floor()), lane, "the compass leads there")
+	assert_eq(t.stage(), "lane", "what has happened has happened")
+	assert_eq(t.line_for(1), SilentValley.data().out.first[0])
+	guest.t.receive_state(t.state(), StorySync.OUT + SilentValley.LANE)
+	assert_eq([guest.t.lit, guest.t.snuffed], [t.lit, t.snuffed])
+	assert_eq(guest.told, [a.told[-1]])
+	# Saved like that, and lit again: by a torch, and the lantern he took is back.
+	var kept: Variant = JSON.parse_string(JSON.stringify(t.to_save()))
+	_free(a)
+	a = _peer(c, 1, time, bodies, kept)
+	t = a.t
+	assert_eq([t.lit.size(), t.snuffed.size()], [1, 1])
+	c.world_edit(lane, BlockLibrary.TORCH)
+	assert_eq(a.told, [Strings.t("story.told.again")])
+	guest.t.receive_state(t.state(), StorySync.AGAIN + SilentValley.LANE)
+	assert_true(guest.t.lit.has(SilentValley.LANE))
+	t.relapse_days = func() -> float: return days[0]
+	t.tick()
+	assert_eq([c.block_at(lane), t.snuffed, t.lit.size()], [BlockLibrary.LANTERN, {}, 2])
+	guest.t.receive_state(t.state(), "")
+	assert_eq(guest.t.state(), t.state())
+	# One a night, however long they were away.
+	for i in SilentValley.SITES.size():
+		t.tick()
+	t.lit.append_array(t.standing_sites())
+	for id: String in t.lit:
+		t.seen[id] = 100.0
+	time[0] = 140.95
+	t.tick()
+	t.tick()
+	assert_eq(t.snuffed.size(), 1)
+	time[0] = 141.95
+	t.tick()
+	assert_eq(t.snuffed.size(), 2)
+	assert_eq(t.site_line(1, str(t.snuffed.keys()[0]) + ":home"), SilentValley.data().site_out.first[0])
+	_free(a)
+	_free(guest)
+	(bodies[1] as Node3D).free()
+	c.free()
+
+
 func test_what_stands_beyond_the_lane() -> void:
 	for id: String in SilentValley.SITES:
 		var s := StructurePlacer.structure(id)
@@ -322,6 +399,12 @@ func test_the_silence() -> void:
 
 
 func test_orsas_words() -> void:
+	for part: String in ["out", "site_out"]:
+		for line: String in SilentValley.data()[part].first + SilentValley.data()[part].then:
+			assert_true(line.length() <= 180, "short enough to read: %s" % line)
+	for what: String in ["out", "again"]:
+		assert_true(Strings.has("story.told." + what))
+	assert_eq([Difficulty.relapse_days("peaceful"), Difficulty.relapse_days("normal")], [0.0, 7.0])
 	var orsa: Dictionary = SilentValley.data().orsa
 	for stage: String in ["dark", "doorstep", "lane", "some", "all"]:
 		assert_true((orsa[stage].first as Array).size() > 0 and (orsa[stage].then as Array).size() > 0)

@@ -105,9 +105,10 @@ func _on_changed(what: String) -> void:
 ## [Vector3(x, z, blocks)] for SilentValley.grey_at.
 func circles() -> Array:
 	var out: Array = []
-	var lamps := story.healed()
-	for id: String in lamps:
-		out.append(Vector3(lamps[id].x + 0.5, lamps[id].z + 0.5, float(spread.get(id, 0.0))))
+	for id: String in spread:  # (also one that has just been put out: the grey closes in again)
+		var cell: Variant = story.cell_of(id)
+		if cell != null:
+			out.append(Vector3(cell.x + 0.5, cell.z + 0.5, float(spread[id])))
 	return out
 
 
@@ -120,8 +121,13 @@ func here(at: Vector3) -> Vector2:
 
 
 func _process(delta: float) -> void:
-	for id: String in spread:
-		spread[id] = move_toward(spread[id], SilentValley.heal(story.lit.size()), SPREAD * delta)
+	for id: String in spread.keys():
+		var burns := story.lit.has(id)
+		spread[id] = move_toward(spread[id], SilentValley.heal(story.lit.size()) if burns else 0.0, SPREAD * delta)
+		if not burns and spread[id] <= 0.0:
+			spread.erase(id)
+			if lights != null and story.cell_of(id) != null:
+				lights.beacons.erase(story.cell_of(id) + Vector3i.UP)
 	var cam: Camera3D = camera.call() if camera.is_valid() else null
 	if cam == null or story == null:
 		return
@@ -172,9 +178,9 @@ func _color_blocks() -> void:
 func _keep_mist_out() -> void:
 	if lights == null:
 		return
-	var lamps := story.healed()
-	for id: String in lamps:
-		lights.beacons[lamps[id] + Vector3i.UP] = float(spread.get(id, 0.0))
+	for id: String in spread:
+		if story.cell_of(id) != null:
+			lights.beacons[story.cell_of(id) + Vector3i.UP] = float(spread[id])
 
 
 func _quieten() -> void:

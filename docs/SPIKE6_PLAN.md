@@ -78,6 +78,8 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S12-4 | Rumors: village people tell of caves, mazes and lighthouses nobody has shown you, up to three at a time, marked on your compass until you find them | Built |
 | S12-5 | "How do I...?": a page in the booklet with the questions players ask most | Built |
 | S12-6 | The breeze outside the valley: by itself, near a rumored place or (seldom) where a trail goes on | Built |
+| S13-2 | The Snuffer in place of the Hush (asked for 2026-12-26: good against evil, and a real man): the last scene as a fight, his figure, pole, shades and words, his den and the torn page | Built, to be tried |
+| S13-3 | Lamps of the silent valley that nobody visits go dark again (asked for 2026-12-26) | Built |
 | S13-1 | The Last Small Light, the heart, roughly (asked for 2026-12-26): the Hush, the four lamps, the great dark, everything ever mended answering by name, the great lamp and the quiet room, in a plain hall to try out (`/heart`) | Built, to be tried |
 | S8-7 | Riding in the Christmas sleigh: after dark up to four climb in, and the reindeer fly them a wide round over the land and back; on the last evening of the season it circles twice and says goodbye | Built |
 | S8-8 | A creature of the caves | The glimmole: a stout digger with big claws and glowing crystals on its back, up to three in each cave's great hall. Tamed like the others (it likes skystone and glowcaps), counts in the booklet, finds things for you. |
