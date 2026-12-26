@@ -24,6 +24,8 @@ var volume := 0.5
 var christmas := false
 ## S7-6: a tape is playing near this player: whatever plays by itself fades away, and nothing begins.
 var hushed := false
+## S10-1: the same in the silent valley (SilenceView).
+var silenced := false
 
 var _carol_next := true
 var _carols: Array[String] = []
@@ -102,10 +104,10 @@ func next() -> void:
 func _process(delta: float) -> void:
 	if playing == "":
 		quiet -= delta
-		if quiet <= 0.0 and volume > 0.0 and not hushed:
+		if quiet <= 0.0 and volume > 0.0 and not hushed and not silenced:
 			_start(pick())
 		return
-	var target := 0.0 if _stopping or volume <= 0.0 or hushed else 1.0
+	var target := 0.0 if _stopping or volume <= 0.0 or hushed or silenced else 1.0
 	_level = move_toward(_level, target, delta / FADE)
 	_player.volume_db = linear_to_db(maxf(_level * volume * LOUDEST, 0.0001))
 	if _level <= 0.0 and target == 0.0:

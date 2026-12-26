@@ -1,0 +1,232 @@
+extends "res://tests/base_test.gd"
+## S10-1: The Last Small Light: the letter, the silent valley, Orsa and the first two lamps.
+
+const SEED := 12345
+
+static var _city := ""
+
+
+func _choice() -> String:
+	if _city == "":
+		_city = SilentValley.choose(SEED, [], {})
+	return _city
+
+
+func _controller() -> BuildingController:
+	var reg := ItemRegistry.load_file()
+	var c := BuildingController.new()
+	c.setup(SEED, reg, Inventory.new(reg))
+	host.add_child(c)
+	return c
+
+
+## One peer's side of a world (sharing blocks with others through `c`).
+func _peer(c: BuildingController, mode: int, time: Array, bodies: Dictionary, saved: Variant = null) -> Dictionary:
+	var s := StructureSync.new()
+	s.light_data = BlockLightData.load_file(c.registry)
+	host.add_child(s)
+	s.setup(SEED, c, mode)
+	var n := NpcSync.new()
+	n.player_for = func(id: int) -> Node3D: return bodies.get(id)
+	host.add_child(n)
+	n._hour_override = 12.0
+	n.setup(SEED, null, DialogueService.new(null) if mode == 1 else null, mode)
+	var t := StorySync.new()
+	var sent: Array = []
+	var told: Array = []
+	t.transport = func(peer: int, method: StringName, args: Array) -> void: sent.append([peer, method, args])
+	t.now = func() -> float: return time[0]
+	t.bodies = func() -> Dictionary: return bodies
+	t.told.connect(func(text: String) -> void: told.append(text))
+	host.add_child(t)
+	t.setup(SEED, c, s, n, mode, saved)
+	return {"s": s, "n": n, "t": t, "sent": sent, "told": told}
+
+
+func _free(p: Dictionary) -> void:
+	for k: String in ["t", "n", "s"]:
+		(p[k] as Node).free()
+
+
+func _body(at: Vector3) -> Node3D:
+	var b := Node3D.new()
+	host.add_child(b)
+	b.global_position = at
+	return b
+
+
+func test_the_valley_is_one_nobody_has_been_near() -> void:
+	var first := _choice()
+	assert_true(first != "", "there is a valley")
+	assert_true(SilentValley.choose(SEED, [], {first: true}) != first, "not one somebody has found")
+	var c := Vector2(Ruins.heart_by_id(SEED, first).center as Vector2i)
+	assert_true(SilentValley.choose(SEED, [Vector3i(int(c.x) + 150, 30, int(c.y))], {}) != first, "not one somebody has built near")
+	assert_eq(SilentValley.choose(SEED, [], {}, {"now": true}), "", "it can be told to stop")
+	assert_eq(SilentValley.plan(SEED, "nonsense"), {})
+	assert_eq(SilentValley.plan(SEED, "h999999_4"), {})
+
+
+func test_how_it_is_laid_out() -> void:
+	var p := SilentValley.plan(SEED, _choice())
+	var c: Vector2 = p.center
+	for place: StructurePlacer.Placement in [p.doorstep, p.lane]:
+		var lamp := SilentValley.lamp_of(place)
+		var at := Vector2(lamp.x, lamp.z)
+		assert_true(SilentValley.inside(at, c) > 0.99, "%s stands in the silence" % place.id)
+		assert_true(absi(TerrainGenerator.height_at(SEED, lamp.x, lamp.z) + 2 - lamp.y) <= SilentValley.ROUGH + 1, "on the ground")
+	var a := SilentValley.lamp_of(p.doorstep)
+	var b := SilentValley.lamp_of(p.lane)
+	var apart := Vector2(a.x - b.x, a.z - b.z).length()
+	assert_true(apart > SilentValley.HEAL * 1.6 and apart < 60.0, "the second lamp is a walk from the first: %.0f" % apart)
+	var posts: Array[Vector3i] = p.posts
+	assert_true(posts.size() >= 4)
+	assert_eq(SilentValley.inside(Vector2(posts[0].x, posts[0].z), c), 0.0, "the first ribbon can be seen from outside")
+	for i in range(1, posts.size()):
+		assert_true(Vector2(posts[i].x - posts[i - 1].x, posts[i].z - posts[i - 1].z).length() < 24.0, "each ribbon is near the last")
+	var last := posts[posts.size() - 1]
+	assert_true(Vector2(last.x - a.x, last.z - a.z).length() < 22.0, "and they end at the gate")
+
+
+func test_grey_and_healed() -> void:
+	var c := Vector2(100, 50)
+	assert_eq(SilentValley.grey_at(c, c, []), 1.0)
+	assert_eq(SilentValley.grey_at(c + Vector2(SilentValley.RADIUS + 1.0, 0), c, []), 0.0)
+	var lamp := c + Vector2(80, 0)
+	assert_eq(SilentValley.grey_at(lamp, c, [Vector3(lamp.x, lamp.y, 0.0)]), 1.0, "it has only just been lit")
+	assert_eq(SilentValley.grey_at(lamp, c, [Vector3(lamp.x, lamp.y, SilentValley.HEAL)]), 0.0)
+	assert_eq(SilentValley.grey_at(lamp + Vector2(0, SilentValley.HEAL + 1.0), c, [Vector3(lamp.x, lamp.y, SilentValley.HEAL)]), 1.0)
+
+
+func test_a_cottage_faces_every_way() -> void:
+	var s := StructurePlacer.structure("story/cottage")
+	assert_true(s != null)
+	for way: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var t := SilentValley.facing(s, way)
+		assert_eq(t.blocks.size(), s.blocks.size())
+		var lamp: Vector3i = t.markers_of("lamp")[0].pos
+		var mid := Vector2(t.size.x, t.size.z) * 0.5
+		assert_true((Vector2(lamp.x + 0.5, lamp.z + 0.5) - mid).dot(Vector2(way)) > 1.0, "the lamp is on the side it faces: %s" % way)
+		for m in t.markers_of("stand"):
+			assert_true(BlockLibrary.walk_through(t.block_at(m.pos)) and BlockLibrary.walk_through(t.block_at(m.pos + Vector3i.UP)), "room to stand at %s, facing %s" % [m.id, way])
+
+
+func test_when_the_letter_comes() -> void:
+	var hour := float(SilentValley.data().letter_hour) / 24.0
+	assert_near(StorySync.letter_time(85.7), 86.0 + hour, 0.001, "the next morning")
+	assert_near(StorySync.letter_time(85.1), 85.0 + hour, 0.001, "before breakfast: the same morning")
+	assert_near(StorySync.letter_time(0.3), float(SilentValley.data().first_day) + hour, 0.001, "a new world gets to know itself first")
+
+
+func test_the_story_as_far_as_it_goes() -> void:
+	var c := _controller()
+	var time := [85.7]
+	var bodies := {1: _body(Vector3(0, 40, 0)), 2: _body(Vector3(0, 40, 0))}
+	var a := _peer(c, 1, time, bodies)
+	var t: StorySync = a.t
+	t.tick()
+	t.tick()
+	assert_eq(t.city, "", "not before the morning")
+	assert_eq(c.edit_log.edit_count(), 0, "and nothing has been built")
+	time[0] = 86.4
+	t.tick()
+	assert_eq(t.city, _choice())
+	assert_true(t.letter is Vector3i)
+	assert_true(Vector2(t.letter.x, t.letter.z).length() <= StorySync.LETTER_FAR + 1.0, "the letter is near home")
+	assert_true(a.s.spots.has(StorySync.LETTER))
+	assert_eq(a.told, [Strings.t("story.told.letter")])
+	assert_eq(t.goal(), null, "nobody has read it")
+	var door := SilentValley.lamp_of(t.valley.doorstep)
+	var lane := SilentValley.lamp_of(t.valley.lane)
+	for p: StructurePlacer.Placement in [t.valley.doorstep, t.valley.lane]:
+		for cell: Vector3i in p.structure.blocks:
+			assert_eq(c.block_at(p.to_world(cell)), int(p.structure.blocks[cell]))
+	assert_true(a.s.lamps.has("story/doorstep/lamp") and not a.s.lamps["story/doorstep/lamp"].lit)
+
+	# Reading it: only from beside it.
+	(bodies[2] as Node3D).global_position = Vector3(t.letter) + Vector3(90, 0, 0)
+	assert_eq(t.handle_read(2), "far")
+	(bodies[2] as Node3D).global_position = Vector3(t.letter) + Vector3(1, 0, 1)
+	assert_eq(t.handle_read(2), "")
+	assert_true(t.read)
+	assert_eq(Vector3i((t.goal() as Vector3).floor()), door)
+
+	# A guest who joins is told, and works out the rest.
+	var guest := _peer(c, 0, time, bodies)
+	assert_eq(guest.sent, [[1, &"req_story", []]])
+	guest.t.receive_state(t.state(), "")
+	assert_eq(guest.t.valley.posts, t.valley.posts)
+	assert_eq(guest.told, [], "nothing has just happened")
+	assert_true(guest.n.residents.has(StorySync.ORSA))
+	guest.t.receive_state("rubbish", "")
+	guest.t.receive_state({"city": 5, "lit": [3]}, "read")
+	assert_eq(guest.t.state(), t.state())
+
+	# Orsa: her own words, in order, to each player.
+	var orsa: Dictionary = SilentValley.data().orsa
+	assert_eq(a.n.say_instead.call(1, StorySync.ORSA, "greet"), orsa.dark.first[0])
+	assert_eq(t.line_for(1), orsa.dark.first[1])
+	assert_eq(t.line_for(2), orsa.dark.first[0])
+	for i in 12:
+		assert_true(t.line_for(1) != "")
+
+	# The lamp.
+	assert_true(c.world_edit(door, BlockLibrary.LANTERN).ok)
+	assert_eq(t.lit, [SilentValley.DOORSTEP] as Array[String])
+	assert_eq(t.goal(), null, "the ribbon has led where it leads")
+	assert_eq(t.line_for(1), orsa.doorstep.first[0])
+	assert_eq(t.healed(), {SilentValley.DOORSTEP: door})
+	c.world_edit(door, TerrainGenerator.AIR)
+	assert_eq(t.lit.size(), 1, "what is healed stays healed")
+	c.world_edit(door, BlockLibrary.LANTERN)
+	assert_eq(t.lit.size(), 1)
+	c.world_edit(lane, BlockLibrary.LANTERN)
+	assert_eq(t.stage(), "lane")
+	assert_eq(a.told.size(), 4, "letter, read, and each lamp once")
+
+	# Saved and loaded: nothing is built twice.
+	var kept: Variant = JSON.parse_string(JSON.stringify(t.to_save()))
+	var edits := c.edit_log.edit_count()
+	_free(a)
+	var again := _peer(c, 1, time, bodies, kept)
+	assert_eq(again.t.state().lit, [SilentValley.DOORSTEP, SilentValley.LANE])
+	again.t.tick()
+	assert_eq(c.edit_log.edit_count(), edits)
+	assert_eq(again.told, [])
+	_free(again)
+	_free(guest)
+	for b: Node3D in bodies.values():
+		b.free()
+	c.free()
+
+
+func test_a_broken_save_starts_afresh() -> void:
+	var c := _controller()
+	for bad: Variant in [null, 5, {}, {"city": ["x"], "due": "soon"}, {"city": "h999999_4", "letter": [1, "a", 2], "lit": {}}]:
+		var a := _peer(c, 1, [1.0], {}, bad)
+		assert_eq(a.t.valley, {})
+		a.t.tick()
+		_free(a)
+	c.free()
+
+
+func test_the_silence() -> void:
+	var look := {"fog_color": Color(0.7, 0.8, 0.9), "fog_density": 0.0035, "sun_energy": 1.0, "moon_energy": 0.0, "ambient": 1.0,
+		"sky_top": Color.BLUE, "sky_horizon": Color.CYAN, "stars": 0.0}
+	assert_eq(DayNight.with_silence(look, 0.0, 0.0), look, "outside nothing is different")
+	var grey := DayNight.with_silence(look, 1.0, 1.0)
+	var mended := DayNight.with_silence(look, 0.0, 1.0)
+	assert_true(grey.fog_density > mended.fog_density and mended.fog_density > look.fog_density)
+	assert_true(grey.sun_energy < mended.sun_energy)
+	assert_true(SilenceView.bird().get_length() > 1.0)
+
+
+func test_orsas_words() -> void:
+	var orsa: Dictionary = SilentValley.data().orsa
+	for stage: String in ["dark", "doorstep", "lane"]:
+		assert_true((orsa[stage].first as Array).size() > 0 and (orsa[stage].then as Array).size() > 0)
+		for line: String in orsa[stage].first + orsa[stage].then:
+			assert_true(line.length() <= 180, "short enough to read: %s" % line)
+	for what: String in ["letter", "read", "silence", "doorstep", "lane"]:
+		assert_true(Strings.t("story.told.%s" % what) != "story.told.%s" % what)
+	for i in StorySync.POST_NOTES:
+		assert_true(Strings.t("story.post.%d" % i) != "story.post.%d" % i)

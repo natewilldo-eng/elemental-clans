@@ -19,6 +19,8 @@ var world_seed := 0
 var day_night: DayNight
 ## Callable() -> Vector3 or null: the local player.
 var player_position: Callable
+## S10-1: 0..1: how much of it all is heard (the silent valley).
+var quiet := 1.0
 
 var _players: Dictionary = {}  # sound -> AudioStreamPlayer
 var _levels: Dictionary = {}
@@ -105,7 +107,7 @@ func _process(delta: float) -> void:
 	for s: String in _players:
 		var p: AudioStreamPlayer = _players[s]
 		_levels[s] = move_toward(float(_levels[s]), float(_targets[s]), FOLLOW * delta)
-		var level: float = _levels[s]
+		var level: float = float(_levels[s]) * quiet
 		if level <= 0.002:
 			if p.playing:
 				p.stop()

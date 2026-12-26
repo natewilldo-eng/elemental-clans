@@ -1,0 +1,25 @@
+{
+  "format_version": 1,
+  "id": "story/cottage",
+  "name": "landmark.silent_valley",
+  "comment": "S10-1: Orsa Wick's cottage: a small stone and timber house with a garden, a fence and a dark lamp by the way in. Its open side is +z (SilentValley.facing turns it). y = 0 is level with the ground. Added to a world as edits, once: changing it changes only worlds whose story has not begun.",
+  "overlay": true,
+  "size": [11, 8, 13],
+  "palette": {"1": "stone_stairs@2", "2": "stone_stairs@3", "B": "stone_bricks", "C": "carved_stone", "F": "wildflower", "G": "glass", "H": "hearth", "L": "log", "P": "planks", "R": "red_rug", "T": "table", "b": "bed", "h": "bed_head", "q": "grass_block", "p": "packed_dirt", "t": "stone_slab", "f": "fence", "s": "bookshelf@2"},
+  "markers": [
+    {"type": "lamp", "id": "lamp", "small": true, "story": true, "pos": [7, 2, 9]},
+    {"type": "stand", "id": "porch", "pos": [6, 1, 9]},
+    {"type": "stand", "id": "door", "pos": [5, 1, 8]},
+    {"type": "stand", "id": "gate", "pos": [5, 1, 11]}
+  ],
+  "layers": [
+    ["...........", ".BBBBBBBBB.", ".BPPPPPPPB.", ".BPPPPPPPB.", ".BPPPPPPPB.", ".BPPPPPPPB.", ".BPPPPPPPB.", ".BBBBPBBBB.", "qqqqqpqqqqq", "qqqqqppqqqq", "qqqqqpqqqqq", "qqqqqpqqqqq", "qqqqqpqqqqq"],
+    ["...........", ".LBBBBBBBL.", ".Bbh..sH.B.", ".B.......B.", ".B..RRR..B.", ".B..RRR.TB.", ".B.......B.", ".LBBB.BBBL.", ".FF.....F..", "F......C..F", "F.........F", ".F........F", "ffff...ffff"],
+    ["...........", ".LPPGPPBPL.", ".P.....B.P.", ".G.......G.", ".P.......P.", ".G.......G.", ".P.......P.", ".LPG...GPL.", "...........", "...........", "...........", "...........", "..........."],
+    ["11111111111", ".LLLLLLBLL.", ".L.....B.L.", ".L.......L.", ".L.......L.", ".L.......L.", ".L.......L.", ".LLLLLLLLL.", "22222222222", "...........", "...........", "...........", "..........."],
+    ["...........", "11111111111", ".P.....B.P.", ".P.......P.", ".P.......P.", ".P.......P.", ".P.......P.", "22222222222", "...........", "...........", "...........", "...........", "..........."],
+    ["...........", "...........", "1111111B111", ".P.......P.", ".P.......P.", ".P.......P.", "22222222222", "...........", "...........", "...........", "...........", "...........", "..........."],
+    ["...........", "...........", ".......B...", "11111111111", ".P.......P.", "22222222222", "...........", "...........", "...........", "...........", "...........", "...........", "..........."],
+    ["...........", "...........", ".......B...", "...........", "ttttttttttt", "...........", "...........", "...........", "...........", "...........", "...........", "...........", "..........."]
+  ]
+}

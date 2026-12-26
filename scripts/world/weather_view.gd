@@ -72,6 +72,8 @@ var _puffs_round := 0
 var _since := 1.0
 var _bank := 0.0
 var _sound: AudioStreamPlayer
+## S10-1: 0..1: how much of it is heard (the silent valley).
+var quiet := 1.0
 var _loud := 0.0
 
 static var _stream: AudioStreamWAV
@@ -359,7 +361,7 @@ func _play(at: Vector3, delta: float) -> void:
 	var target := 0.0
 	if rain > 0.0 and at.y < Weather.SNOW_HEIGHT and not christmas:
 		target = rain * (0.35 if sheltered(at) else 1.0)
-	_loud = move_toward(_loud, target, delta * 0.7)
+	_loud = move_toward(_loud, target * quiet, delta * 0.7)
 	if _loud <= 0.001:
 		if _sound.playing:
 			_sound.stop()

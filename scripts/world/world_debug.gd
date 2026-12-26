@@ -18,6 +18,7 @@ func register(console: DebugConsole) -> void:
 	console.add_command("sleigh", cmd_sleigh)
 	console.add_command("lantern", cmd_lantern)
 	console.add_command("tower", cmd_tower)
+	console.add_command("story", cmd_story)
 	console.add_command("grove", cmd_grove)
 	console.add_command("landmarks", cmd_landmarks)
 	console.add_command("found", cmd_found)
@@ -125,6 +126,16 @@ func cmd_lantern(args: PackedStringArray) -> String:
 	if args.size() > 0 and args[0] == "sing" and w.edit_sync.is_host and not w.villages.awake.is_empty():
 		w.lantern.sing(w.villages.awake.keys()[0])
 	return Strings.t("debug.lantern", {"n": w.lantern.joined.size(), "who": w.lantern.carrier, "light": roundi(w.lantern.light * 100.0)})
+
+
+## S10-1: /story says how far The Last Small Light has got. Host: /story letter brings the letter now.
+func cmd_story(args: PackedStringArray) -> String:
+	if args.size() > 0 and args[0] == "letter":
+		if not w.edit_sync.is_host:
+			return Strings.t("debug.host_only")
+		w.story.begin()
+	var gate: Variant = SilentValley.lamp_of(w.story.valley.doorstep) if not w.story.valley.is_empty() else "-"
+	return Strings.t("debug.story", {"city": w.story.city, "letter": w.story.letter, "read": w.story.read, "lit": w.story.lit.size(), "gate": gate})
 
 
 ## S7-0: /sleigh says where it is. Host: /sleigh new makes another one come down here.

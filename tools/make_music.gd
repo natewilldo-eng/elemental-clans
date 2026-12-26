@@ -4,9 +4,9 @@ extends SceneTree
 
 func _initialize() -> void:
 	var names := OS.get_cmdline_user_args()
-	for id: String in (names if not names.is_empty() else PackedStringArray(MusicMaker.PIECES.keys() + MusicMaker.CAROLS.keys() + ["choir_silent_night"])):
+	for id: String in (names if not names.is_empty() else PackedStringArray(MusicMaker.PIECES.keys() + MusicMaker.CAROLS.keys() + ["choir_silent_night", "valley_tune"])):
 		var plain := OS.get_temp_dir().path_join("haven_%s.wav" % id)
-		(MusicMaker.make_choir(id.trim_prefix("choir_")) if id.begins_with("choir_") else MusicMaker.make(id)).save_to_wav(plain)
+		(MusicMaker.play(MusicMaker.VALLEY, 101) if id == "valley_tune" else MusicMaker.make_choir(id.trim_prefix("choir_")) if id.begins_with("choir_") else MusicMaker.make(id)).save_to_wav(plain)
 		var small := AudioStreamWAV.load_from_file(plain, {"compress/mode": 2})  # (QOA)
 		DirAccess.remove_absolute(plain)
 		var to := "res://data/music/%s.res" % id

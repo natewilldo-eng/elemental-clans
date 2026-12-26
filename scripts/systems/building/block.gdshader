@@ -48,6 +48,13 @@ uniform int leaf_rows[8]; // the leaf tiles' rows in the atlas
 uniform vec4 loose_at = vec4(0.0);
 #endif
 
+// S10-1: the silent valley (SilenceView): x, z, how far it reaches, 1 if there is one; and round each lamp lit there: x, z, how far the
+// colour has come back. `hushed`: how grey, and how far inside (no snow lies there).
+uniform vec4 silent = vec4(0.0);
+uniform vec3 healed[8];
+uniform int healed_count = 0;
+varying vec2 hushed;
+
 varying vec3 world_pos;
 varying vec3 world_normal;
 
@@ -60,6 +67,16 @@ void vertex() {
 		world_normal = NORMAL;
 	}
 #endif
+	hushed = vec2(0.0);
+	if (silent.w > 0.5) {
+		hushed.y = 1.0 - smoothstep(silent.z - 14.0, silent.z, distance(world_pos.xz, silent.xy));
+		hushed.x = hushed.y;
+		if (hushed.x > 0.0) {
+			for (int i = 0; i < healed_count; i++) {
+				hushed.x *= healed[i].z > 0.0 ? smoothstep(healed[i].z - 5.0, healed[i].z, distance(world_pos.xz, healed[i].xy)) : 1.0;
+			}
+		}
+	}
 #ifdef SWAY
 	vec3 p = world_pos;
 	float gust = 0.65 + 0.35 * sin(TIME * 0.45 + p.x * 0.06 + p.z * 0.09);
@@ -146,9 +163,10 @@ void fragment() {
 			cover = step(top - 0.02, ceil(inside.y)) * step(edge, fract(inside.y)) * step(snow_sea, inside.y) * near;
 #endif
 		}
-		ALBEDO = mix(ALBEDO, vec3(0.66, 0.72, 0.82) * (0.93 + 0.07 * grain) * COLOR.rgb, cover * snow_amount);
+		ALBEDO = mix(ALBEDO, vec3(0.66, 0.72, 0.82) * (0.93 + 0.07 * grain) * COLOR.rgb, cover * snow_amount * (1.0 - hushed.y));
 	}
 #endif
+	ALBEDO = mix(ALBEDO, vec3(dot(ALBEDO, vec3(0.3, 0.59, 0.11))) * vec3(0.86, 0.9, 0.95), hushed.x * 0.93);
 	ROUGHNESS = 0.95;
 #ifdef SEE_THROUGH
 	ALPHA = tex.a; // glass only: BlockLibrary compiles a copy with SEE_THROUGH defined
@@ -192,6 +210,6 @@ void fragment() {
 	// Glowing plants (glowcaps): their bright pixels give off a soft light of their own colour, which
 	// shows most at night. Darker pixels (stems) do not glow.
 	float bright = max(tex.r, max(tex.g, tex.b));
-	EMISSION = tex.rgb * smoothstep(0.55, 0.85, bright) * glow;
+	EMISSION = tex.rgb * smoothstep(0.55, 0.85, bright) * glow * (1.0 - 0.8 * hushed.x);
 #endif
 }

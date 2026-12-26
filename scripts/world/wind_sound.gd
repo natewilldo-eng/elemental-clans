@@ -15,6 +15,8 @@ const LOOP_SECONDS := 8.0
 
 ## Callable() -> Vector3: where the local player is (set by the world). Unset: silent.
 var player_position: Callable
+## S10-1: 0..1: how much of it is heard (the silent valley).
+var quiet := 1.0
 var _level := 0.0
 
 static var _stream: AudioStreamWAV
@@ -29,7 +31,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var target := 0.0
 	if player_position.is_valid():
-		target = level_for_height((player_position.call() as Vector3).y)
+		target = level_for_height((player_position.call() as Vector3).y) * quiet
 	_level = move_toward(_level, target, FOLLOW * delta)
 	if _level <= 0.001:
 		if playing:

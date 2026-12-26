@@ -8,12 +8,16 @@ uniform vec3 horizon : source_color = vec3(0.7, 0.8, 0.9);
 uniform vec3 haze_color : source_color = vec3(0.7, 0.8, 0.9);
 uniform float haze_density = 0.001;
 uniform float snow = 0.0;
+// S10-1: the silent valley (SilenceView): x, z, how far it reaches, 1 if there is one.
+uniform vec4 silent = vec4(0.0);
 
 varying vec2 off;
 varying vec3 up;
+varying vec2 place;
 
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	place = w.xz;
 	off = w.xz - CAMERA_POSITION_WORLD.xz;
 	// Under the real land where the two meet.
 	VERTEX.y -= 4.0 * (1.0 - smoothstep(near + 8.0, near + 56.0, max(abs(off.x), abs(off.y))));
@@ -26,6 +30,10 @@ void fragment() {
 	}
 	vec3 c = pow(COLOR.rgb, vec3(2.2));
 	c = mix(c, vec3(0.66, 0.72, 0.82), snow * smoothstep(0.3, 0.8, up.y) * COLOR.a);
+	if (silent.w > 0.5) {
+		float hushed = 1.0 - smoothstep(silent.z - 14.0, silent.z, distance(place, silent.xy));
+		c = mix(c, mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), haze_color * 0.62, 0.55), hushed * 0.9);
+	}
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	float d = length(off);

@@ -67,6 +67,10 @@ var underground := 0.0
 ## The sky's colour at the horizon just now (FarLand fades into it).
 var horizon := Color(0.7, 0.8, 0.9)
 static var _clouds: NoiseTexture2D
+## S10-1: how grey it is where the camera is, and how far inside the silent valley (0..1, SilenceView); and the hour's ambient light.
+var grey_amount := 0.0
+var silence_amount := 0.0
+var brightness := 0.7
 const NIGHT_AMBIENT := Color(0.36, 0.42, 0.6)
 const SKY_SHADER := "res://scripts/world/sky.gdshader"
 
@@ -188,6 +192,27 @@ static func with_dark_mist(look: Dictionary, amount: float) -> Dictionary:
 	return out
 
 
+## S10-1: the look in the silent valley: `inside` it, pale, close air and a blank sky; where it is `grey`, hardly twenty steps to
+## see and the sun only a paleness. In the colour round a lit lamp it is brighter, with the mist standing round about.
+static func with_silence(look: Dictionary, grey: float, inside: float) -> Dictionary:
+	if inside <= 0.0:
+		return look
+	var out := look.duplicate()
+	var light := clampf(DayClock.daylight(float(look.ambient)), 0.05, 1.0)
+	var pale := Color(0.66, 0.69, 0.72) * light
+	pale.a = 1.0
+	var veil := inside * lerpf(0.55, 1.0, grey)
+	out.fog_color = (look.fog_color as Color).lerp(pale, veil)
+	out.fog_density = lerpf(float(look.fog_density), lerpf(0.018, 0.05, grey), inside)
+	out.sun_energy = float(look.sun_energy) * (1.0 - 0.75 * grey * inside)
+	out.moon_energy = float(look.moon_energy) * (1.0 - 0.6 * grey * inside)
+	out.sky_top = (look.sky_top as Color).lerp(pale, veil)
+	out.sky_horizon = (look.sky_horizon as Color).lerp(pale, veil)
+	out.stars = float(look.stars) * (1.0 - veil)
+	out.clouds = lerpf(float(look.get("clouds", 0.45)), 0.0, veil)
+	return out
+
+
 ## S5-36: the look down in the catacombs, blended in by `amount`: no sun or moon, close dark air, and just enough
 ## light to find the way.
 static func with_halls(look: Dictionary, amount: float) -> Dictionary:
@@ -281,6 +306,8 @@ func apply() -> void:
 	look = WeatherEvents.with_storm(look, storm_amount)
 	look = Weather.with_fog(look, fog_amount)
 	look = WeatherEvents.with_flash(look, flash)
+	brightness = float(look.ambient)
+	look = with_silence(look, grey_amount, silence_amount)
 	look = with_dark_mist(look, dark_mist_amount)
 	look = with_halls(look, underground)
 	horizon = look.sky_horizon
@@ -306,6 +333,7 @@ func apply() -> void:
 	if _env != null:
 		_env.fog_light_color = look.fog_color
 		_env.fog_density = look.fog_density
+		_env.adjustment_saturation = lerpf(1.1, 0.8, grey_amount)
 		_env.ambient_light_energy = look.ambient
 		_env.ambient_light_color = NIGHT_AMBIENT
 		_env.tonemap_white = white_for(float(look.ambient))

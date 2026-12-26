@@ -139,6 +139,9 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | H -> C | `trail_read` | id, notes read, player name | Somebody has read a note: the next post (or the chest) is there. |
 | C -> H | `req_puzzles`, `req_turn` | (none); key, mirror | PuzzleSync (S5-11, protocol 39): tell me about the light puzzles; turn a mirror one step (the host checks reach). |
 | H -> C | `puzzle_state` | {key: {steps, solved}} | What changed, or every touched puzzle on joining. |
+| C -> H | `req_story` | (none) | StorySync (S10-1, protocol 73): this guest's world is ready. The host answers with `story_state` if the story has begun. |
+| C -> H | `req_story_read` | (none) | S10-1: I have opened the letter. The host checks that they stand by it. |
+| H -> C | `story_state` | {city, letter, read, lit}, what | S10-1: how far The Last Small Light has got; `what` has just happened ("" for a guest who joins). Each peer works out the valley from the seed and the city. |
 | C -> H | `req_parent_state` | (none) | ParentSync (S5-18, protocol 38): this guest's world is ready. The host starts (or picks up) its clock, kept by player ID. |
 | H -> C | `parent_state` | {on, phase, left, task, number, total, minutes, codes, salt, nonce} | The host's parent controls for this guest, when something changes and every 10 s. `on` false: the guest's own settings hold. |
 | C -> H | `req_break_entry` | proof, code | What was typed on the guest's break screen: sha256(nonce:PIN hash) and the salted hash of an unlock code. The PIN and codes are never sent as typed, and each nonce is used once. (A short PIN could still be guessed by someone recording the family's network: this keeps honest players honest, no more.) |

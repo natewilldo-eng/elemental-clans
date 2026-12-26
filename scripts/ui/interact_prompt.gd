@@ -366,6 +366,8 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 	if spot.type == "mirror":
 		return Strings.t("ui.interact.mirror_done" if spot.get("solved", false) else "ui.interact.mirror")
 	if spot.type == "lamp":
+		if spot.marker.get("story", false):
+			return Strings.t("story.lamp_light" if spot.get("held", false) else "story.lamp_dark")
 		if spot.marker.get("small", false):
 			return Strings.t("ui.interact.small_lamp_light" if spot.get("held", false) else "ui.interact.small_lamp_dark")
 		return Strings.t("ui.interact.lamp_light" if spot.get("held", false) else "ui.interact.lamp_dark")
@@ -491,7 +493,7 @@ func interact(spot: Dictionary) -> void:
 		if _held_light() >= 0:
 			_sync.building.request_edit(spot.cell, _held_light(), _camera.global_position)
 		else:
-			show_message(Strings.t("ui.interact.small_lamp_dark" if spot.marker.get("small", false) else "ui.interact.lamp_dark"))
+			show_message(Strings.t("story.lamp_dark" if spot.marker.get("story", false) else "ui.interact.small_lamp_dark" if spot.marker.get("small", false) else "ui.interact.lamp_dark"))
 	elif spot.type == "chair":
 		if chairs != null:
 			chairs.request_sit(spot.cell)

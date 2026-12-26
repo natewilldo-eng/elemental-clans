@@ -74,6 +74,9 @@ var lantern: LanternSync
 ## The commands of the debug console.
 var debug: WorldDebug
 var tapes: TapeSync
+## S10-1: The Last Small Light: the letter, the silent valley and its lamps; and how the silence looks and sounds.
+var story: StorySync
+var silence: SilenceView
 var characters: CharacterSync
 var snow: SnowCover
 ## S5-33: what the memory stones' keepsakes do.
@@ -270,6 +273,11 @@ func _ready() -> void:
 	tapes.player_for = edit_sync.player_for
 	tapes.allow = storage.allow
 	add_child(tapes)
+	story = StorySync.new()
+	story.name = "StorySync"  # same path on every peer: its RPCs depend on it
+	story.in_background = true
+	story.bodies = _player_bodies
+	add_child(story)
 	characters = CharacterSync.new()
 	characters.name = "CharacterSync"  # same path on every peer: its RPCs depend on it
 	add_child(characters)
@@ -632,6 +640,7 @@ func _start(p_seed: int) -> void:
 	homecoming.now = func() -> float: return day_night.clock.day + day_night.clock.hour / 24.0
 	homecoming.setup(world_seed, structures, npc_sync, building, 1 if edit_sync.is_host else 0, save.envelope.get("folk") if not save.is_empty() else null)
 
+	_setup_story(save.envelope.get("story") if not save.is_empty() else null)
 	booklet.setup(1 if edit_sync.is_host else 0)
 	enchant.setup(building, booklet, world_seed, 1 if edit_sync.is_host else 0)
 	_setup_characters(save)
@@ -726,6 +735,7 @@ func _start(p_seed: int) -> void:
 		saver.signs = signs.to_save
 		saver.waystones = waystones.to_save
 		saver.tapes = tapes.to_save
+		saver.story = story.to_save
 		saver.villages = villages.to_save
 		saver.trades = trades.to_save
 		saver.cloudbells = cloudbells.to_save
@@ -752,7 +762,7 @@ func _start(p_seed: int) -> void:
 func _setup_keeping() -> void:
 	get_viewport().disable_3d = true
 	Engine.max_fps = KEEPING_FPS
-	for n: Node in [wildlife, weather, light_shafts, place_sounds, music, tapes, mist_banks, shadow_view, biome_tints, snow, far_land, get_node_or_null("WindSound")]:
+	for n: Node in [wildlife, weather, light_shafts, place_sounds, music, tapes, mist_banks, silence, shadow_view, biome_tints, snow, far_land, get_node_or_null("WindSound")]:
 		if n != null:
 			n.process_mode = Node.PROCESS_MODE_DISABLED
 	var rules := BreakTime.load_saved()
@@ -1070,6 +1080,8 @@ func _start_terrain() -> void:
 	if mist_banks != null:  # a guest's terrain starts after the mist (once the world has arrived)
 		mist_banks.lights = block_lights.chooser
 		mist_banks.ranges = block_lights.ranges()
+		if silence != null:
+			silence.lights = block_lights.chooser
 		shadows.lights = block_lights.chooser
 		shadows.ranges = block_lights.ranges()
 	terrain.generator = generator
@@ -1154,6 +1166,7 @@ func _setup_local_player() -> void:
 		compass_bar.boats_at = boats.places_near
 		compass_bar.waystones = waystones
 		compass_bar.lantern_to = func() -> Variant: return lantern.goal if lantern.carrier != 0 and lantern.carrier == lantern.local_peer else null
+		compass_bar.story_to = story.goal
 		add_child(compass_bar)
 	if hearts_bar == null:
 		hearts_bar = HeartsBar.new()
@@ -1450,6 +1463,8 @@ func _setup_local_player() -> void:
 		if Strings.has(done):
 			prompt.show_message(Strings.t(done)))
 	prompt.note_opened.connect(trails.read)
+	prompt.note_opened.connect(story.opened)
+	story.told.connect(func(text: String) -> void: prompt.show_message(text))
 	trails.moved_on.connect(func(_id: String, player: String) -> void:
 		if not prompt.is_reading():  # (whoever read it has it before them)
 			prompt.show_message(Strings.t("trail.someone_read", {"player": player})))
@@ -1481,6 +1496,8 @@ func _setup_local_player() -> void:
 			prompt.show_message(Strings.t(done)))
 	homecoming.came_back.connect(func(text: String) -> void: prompt.show_message(text))
 	structures.lamp_changed.connect(func(key: String, lit: bool, live: bool) -> void:
+		if structures.lamps[key].marker.get("story", false):
+			return  # (S10-1: StorySync says so)
 		if lit and live and structures.lamps[key].has("small"):
 			var dark := structures.lamps_dark(key.get_base_dir() + "/")
 			prompt.show_message(Strings.t("catacombs.lamp", {"left": dark}) if dark > 0 else Strings.t("catacombs.all_lit"))
@@ -1644,6 +1661,31 @@ func _on_christmas(on: bool) -> void:
 		weather_events.christmas = on
 	if music != null:
 		music.christmas = on
+
+
+## S10-1: The Last Small Light; `saved`: from StorySync.to_save(), or null.
+func _setup_story(saved: Variant) -> void:
+	story.now = homecoming.now
+	story.home = func() -> Variant: return health.wake_point(BuildingController.LOCAL_PLAYER_ID)
+	story.found = func() -> Dictionary:
+		var out := {}
+		for who: String in compass.found:
+			for id: Variant in compass.found[who]:
+				out[id] = true
+		return out
+	silence = SilenceView.new()
+	silence.name = "SilenceView"
+	story.setup(world_seed, building, structures, npc_sync, 1 if edit_sync.is_host else 0, saved)
+	silence.setup(story, day_night)
+	silence.place_sounds = place_sounds
+	silence.wind = get_node("WindSound") as WindSound
+	silence.weather = weather
+	silence.music = music
+	silence.wildlife = wildlife
+	silence.far_land = far_land
+	silence.camera = func() -> Camera3D: return get_viewport().get_camera_3d()
+	silence.lights = block_lights.chooser if block_lights != null else null
+	add_child(silence)
 
 
 ## S7-10: the Lantern Walk; `saved`: from LanternSync.to_save(), or null.

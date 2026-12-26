@@ -92,6 +92,8 @@ var signs: Callable
 var waystones: Callable
 ## Returns TapeSync.to_save() (S7-6), saved as "tapes".
 var tapes: Callable
+## Returns StorySync.to_save() (S10-1), saved as "story".
+var story: Callable
 ## Returns VillageSync.to_save() (S6-9), saved as "villages".
 var villages: Callable
 ## Returns TradeSync.to_save() (S8-1), saved as "trades".
@@ -325,6 +327,8 @@ func _envelope() -> Dictionary:
 		extras["waystones"] = waystones.call()
 	if tapes.is_valid():
 		extras["tapes"] = tapes.call()
+	if story.is_valid():
+		extras["story"] = story.call()
 	if villages.is_valid():
 		extras["villages"] = villages.call()
 	if trades.is_valid():

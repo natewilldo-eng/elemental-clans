@@ -253,9 +253,19 @@ static func seconds(id: String) -> float:
 	return float(notes[-1][0]) + 7.5
 
 
+## S10-1: the tune of the silent valley, as it is when only one small lamp burns: a few single notes. [when, key, long, loud].
+static var VALLEY: Array[Array] = [[0.6, 69, 2.6, 0.42], [2.4, 74, 2.6, 0.5], [4.2, 76, 1.4, 0.46], [5.2, 78, 3.4, 0.54],
+	[8.6, 76, 1.4, 0.44], [9.6, 74, 1.6, 0.46], [10.8, 71, 3.6, 0.46], [14.4, 69, 1.8, 0.4], [15.8, 74, 1.8, 0.48], [17.2, 78, 1.8, 0.52],
+	[18.6, 81, 4.2, 0.56], [22.6, 78, 1.6, 0.44], [23.8, 76, 2.0, 0.44], [25.6, 74, 5.0, 0.48], [25.7, 62, 5.0, 0.3]]
+
+
 ## Piece `id` as sound: soft hammers, a warm room, a slow drift of the pitch and a breath of tape hiss.
 static func make(id: String) -> AudioStreamWAV:
-	var notes := compose(id)
+	return play(compose(id), int((CAROLS if CAROLS.has(id) else PIECES)[id].seed))
+
+
+## `notes` ([when, key, long, loud], seconds) as sound; `p_seed`: for the hiss.
+static func play(notes: Array, p_seed: int) -> AudioStreamWAV:
 	var n := int((float(notes[-1][0]) + 7.5) * RATE)
 	var dry := PackedFloat32Array()
 	dry.resize(n)
@@ -271,7 +281,7 @@ static func make(id: String) -> AudioStreamWAV:
 		var loud := float(note[3])
 		for i in mini(mini(tone.size(), held + fade), n - from):
 			dry[from + i] += tone[i] * loud * (1.0 if i < held else 1.0 - float(i - held) / fade)
-	return _finish(dry, int((CAROLS if CAROLS.has(id) else PIECES)[id].seed))
+	return _finish(dry, p_seed)
 
 
 ## One struck key: a few partials, the high ones gone first, and the soft thump of a felted hammer.

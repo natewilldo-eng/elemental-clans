@@ -1,0 +1,18 @@
+{
+  "format_version": 1,
+  "id": "story/lamp",
+  "name": "landmark.silent_valley",
+  "comment": "S10-1: a small lamp beside a lane in the silent valley, under a little roof on four posts. Added to a world as edits (StorySync).",
+  "overlay": true,
+  "size": [5, 6, 5],
+  "palette": {"B": "stone_bricks", "C": "carved_stone", "L": "log", "t": "stone_slab"},
+  "markers": [{"type": "lamp", "id": "lamp", "small": true, "story": true, "pos": [2, 2, 2]}],
+  "layers": [
+    [".BBB.", "BBBBB", "BBBBB", "BBBBB", ".BBB."],
+    [".....", ".L.L.", "..C..", ".L.L.", "....."],
+    [".....", ".L.L.", ".....", ".L.L.", "....."],
+    [".....", ".L.L.", ".....", ".L.L.", "....."],
+    ["ttttt", "tBBBt", "tBBBt", "tBBBt", "ttttt"],
+    [".....", ".....", "..C..", ".....", "....."]
+  ]
+}

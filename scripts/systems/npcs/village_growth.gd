@@ -127,6 +127,26 @@ static func plan(world_seed: int, p: Dictionary, n: int, site: int, made_at: Cal
 		return []
 	var s: Structure = b.structure
 	var o: Vector3i = b.at
+	var out := clearing(s, o, made_at)
+	# The way: three wide, from the ring to the doorstep.
+	var pave: int = Villages.STYLES[Villages.style_of(p.biome)].pave
+	var side := side_of(site)
+	var across := along(site)
+	var worn: int = Villages.STYLES[Villages.style_of(p.biome)].worn
+	for d in range(Villages.RING, FRONT):
+		for w in [-1, 0, 1]:
+			var flat := side * d + across * (ASIDE + int(w))
+			var cell := Vector3i(int(p.center.x) + flat.x, int(p.floor), int(p.center.y) + flat.y)
+			if TerrainGenerator.roll(world_seed ^ 0x9a7e, cell.x, cell.z) < (0.98 if w == 0 else 0.72):
+				if made_at.call(cell + Vector3i.UP) == TerrainGenerator.FLOWER:
+					out.append([cell + Vector3i.UP, TerrainGenerator.AIR])
+				out.append([cell, worn if TerrainGenerator.roll(world_seed ^ 0x9a7f, cell.x, cell.z) < 0.15 else pave])
+	out.append_array(raising(s, o, made_at))
+	return out
+
+
+## What has to go so that `s` can stand at `o`, from the top down: [[cell, AIR], ...] (and what is left of the trees that stood there).
+static func clearing(s: Structure, o: Vector3i, made_at: Callable) -> Array:
 	var clear := {}
 	var trunks := {}
 	for x in range(-1, s.size.x + 1):
@@ -151,19 +171,12 @@ static func plan(world_seed: int, p: Dictionary, n: int, site: int, made_at: Cal
 		if not s.blocks.has(cell - o):
 			out.append([cell, TerrainGenerator.AIR])
 	out.sort_custom(func(a: Array, c: Array) -> bool: return a[0].y > c[0].y)
-	# The way: three wide, from the ring to the doorstep.
-	var pave: int = Villages.STYLES[Villages.style_of(p.biome)].pave
-	var side := side_of(site)
-	var across := along(site)
-	var worn: int = Villages.STYLES[Villages.style_of(p.biome)].worn
-	for d in range(Villages.RING, FRONT):
-		for w in [-1, 0, 1]:
-			var flat := side * d + across * (ASIDE + int(w))
-			var cell := Vector3i(int(p.center.x) + flat.x, int(p.floor), int(p.center.y) + flat.y)
-			if TerrainGenerator.roll(world_seed ^ 0x9a7e, cell.x, cell.z) < (0.98 if w == 0 else 0.72):
-				if made_at.call(cell + Vector3i.UP) == TerrainGenerator.FLOWER:
-					out.append([cell + Vector3i.UP, TerrainGenerator.AIR])
-				out.append([cell, worn if TerrainGenerator.roll(world_seed ^ 0x9a7f, cell.x, cell.z) < 0.15 else pave])
+	return out
+
+
+## The blocks of `s` at `o`, from the ground up, with ground under it where the land falls away: [[cell, block], ...].
+static func raising(s: Structure, o: Vector3i, made_at: Callable) -> Array:
+	var out: Array = []
 	# The ground under it, where the land falls away.
 	for x in s.size.x:
 		for z in s.size.z:
