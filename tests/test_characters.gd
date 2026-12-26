@@ -160,6 +160,40 @@ func test_every_choice_makes_a_whole_person() -> void:
 	f.free()
 
 
+## S8-17: knees and elbows bend, and the eyes look about without ever leaving the face.
+func test_a_person_bends_and_looks_about() -> void:
+	var f := PersonFigure.new()
+	host.add_child(f)
+	f.build(PlayerLook.colors(PlayerLook.for_id(ALICE)))
+	assert_eq([f._knees.size(), f._elbows.size()], [2, 2])
+	f.walking = true
+	var bent := 0.0
+	for i in 60:
+		f._process(0.05)
+		assert_true(f._knees[0].rotation.x <= 0.0 and f._elbows[0].rotation.x >= 0.0, "never the wrong way")
+		bent = minf(bent, f._knees[0].rotation.x)
+		assert_true(absf(f._irises.position.x) < 0.02 and absf(f._irises.position.y) < 0.02)
+	assert_true(bent < -0.4)
+	f.walking = false
+	f.sitting = true
+	f._process(0.05)
+	var shin := f._knees[0].global_transform.basis.y
+	assert_true(shin.y > 0.95, "sitting, the lower legs hang down")
+	f.free()
+
+
+## Hats come down over a round head; ears on a band go over the top of it.
+func test_what_is_worn_fits_a_round_head() -> void:
+	var hat := Accessories.boxes_of("straw_hat")
+	var fits := PersonFigure._fitted(hat, "head")
+	for i in hat.size():
+		assert_true(fits[i].at.y < hat[i].at.y - 0.03 and fits[i].size.x > hat[i].size.x)
+	assert_true(PersonFigure._fitted(Accessories.boxes_of("round_glasses"), "face")[0].at.y < Accessories.boxes_of("round_glasses")[0].at.y)
+	assert_eq(PersonFigure._fitted(Accessories.boxes_of("red_scarf"), "neck"), Accessories.boxes_of("red_scarf"))
+	for id: String in ["cat_ears", "antlers"]:
+		assert_true(Accessories.boxes_of(id).any(func(b: Dictionary) -> bool: return PersonFigure._is_band(b)), id)
+
+
 func test_the_people_of_the_world_look_like_their_names() -> void:
 	var d := VillagePeople.data()
 	for n: String in (d.women as Array) + (d.men as Array):

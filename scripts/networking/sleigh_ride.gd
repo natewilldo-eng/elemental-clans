@@ -9,8 +9,9 @@ extends Node
 ##
 ## Climbing in is E at the sleigh (SleighSync.handle_use calls board).
 
-## Where they sit, in the sleigh: two on the bench, two up on the sack behind.
-const SEATS := [Vector3(-0.27, 1.02, 0.06), Vector3(0.27, 1.02, 0.06), Vector3(-0.27, 1.42, 0.78), Vector3(0.27, 1.42, 0.78)]
+## Where they sit, in the sleigh: two on the bench, two up on the sack behind. (As with the jeep: where their feet would be
+## if they stood. PlayerBody puts someone sitting 0.35 lower.)
+const SEATS := [Vector3(-0.27, 0.36, 0.1), Vector3(0.27, 0.36, 0.1), Vector3(-0.27, 0.68, 0.78), Vector3(0.27, 0.68, 0.78)]
 ## Seconds from the first one climbing in until it leaves.
 const WAIT := 12.0
 

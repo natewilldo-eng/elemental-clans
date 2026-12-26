@@ -80,11 +80,12 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/networking/travel_sync.gd, scripts/ui/travel_panel.gd | S5-35: T: going to another player or bringing them here: host decides, guests ask first (Y/N) |
 | scripts/networking/charm_sync.gd | S5-33: what the memory stones' keepsakes do while carried: quick saplings, a glow that keeps the mist off, easier trust |
 | scripts/systems/structures/repair_check.gd | S5-32: when a ruined building counts as repaired, in any style (the library, the watchtower's lookout): floor, walls, roof, lights |
+| scripts/world/soft_shape.gd | S8-17: smooth, rounded shapes (tapered, curved) that people are built from, as one mesh; simpler far off |
 | scripts/systems/player/player_look.gd, scripts/ui/character_panel.gd | How a player looks (boy, girl or man, hair style, beard, outfit, and colours for skin, hair, eyes, top, trousers, boots; S5-40): saved per player, checked by the host, chosen in the main menu |
 | BuildingController.{cut_around,host_work}, BlockLibrary.turned | S6-21: what a sickle, a shovel and a builder's hammer do besides breaking faster |
 | scripts/world/held_tool.gd, scripts/player/hand_view.gd | S6-18: tools as shapes, held by the figures others see and by the player's own arm in front of the camera; swings in time with digging (BlockInteractor.swing, struck) |
 | scripts/player/view_camera.gd | S8-15: F5: seeing yourself from behind or in front. Head/Camera3D stays the eyes, and everything that aims uses it; the viewport's current camera is only for what is drawn |
-| scripts/world/{person_figure,player_body}.gd | The person that NPCs and players share, built of PetShape's bevelled boxes (S5-40: boys and girls, hair styles, outfits, blinking); a player's body as others see it, with its name |
+| scripts/world/{person_figure,player_body}.gd | The person that NPCs and players share, built of SoftShape's rounded shapes (S5-40, S8-17: boys and girls, hair styles, outfits, blinking, glancing about, knees and elbows); a player's body as others see it, with its name |
 | scripts/systems/music/{music_maker,music_player}.gd, tools/make_music.gd, data/music | S5-22: Haven's own piano pieces: written in code, rendered once by the tool, played at random with long quiet between |
 | scripts/ui/verses_panel.gd | S5-23: V: the verses you have remembered, and how many of all |
 | scripts/networking/lan_games.gd | S5-25: finding games on the home network (the menu asks, hosts answer): UDP, name and count only |

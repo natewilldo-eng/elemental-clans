@@ -128,8 +128,17 @@ func test_what_is_worn_is_seen_on_the_player() -> void:
 	mm.take_people({987654: ["Ann", [1, 2, 3, 4, 5]]})
 	var plain := figure.find_children("*", "MeshInstance3D", true, false).size()
 	mm.take_people({987654: ["Ann", [1, 2, 3, 4, 5], ["straw_hat", "backpack", "nonsense", 4]]})
-	var boxes: int = (Accessories.all().straw_hat.boxes as Array).size() + (Accessories.all().backpack.boxes as Array).size()
-	assert_eq(figure.find_children("*", "MeshInstance3D", true, false).size(), plain + boxes)
+	# (S8-17: one mesh for all that is on the head, one for the body.)
+	assert_eq(figure.find_children("*", "MeshInstance3D", true, false).size(), plain + 2)
+	var seen := PackedColorArray()
+	for m: MeshInstance3D in figure.find_children("*", "MeshInstance3D", true, false):
+		if m.mesh is ArrayMesh:
+			seen.append_array(m.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR])
+	for b: Dictionary in Accessories.boxes_of("straw_hat") + Accessories.boxes_of("backpack"):
+		var there := false
+		for c in seen:
+			there = there or absf(c.r - b.color.r) + absf(c.g - b.color.g) + absf(c.b - b.color.b) < 0.02
+		assert_true(there, "every part of it: %s" % b.color)
 	mm.take_people({987654: ["Ann", [1, 2, 3, 4, 5], "odd"]})
 	assert_eq(figure.find_children("*", "MeshInstance3D", true, false).size(), plain, "taken off again")
 	p.free()
