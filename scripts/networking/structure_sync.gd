@@ -503,11 +503,13 @@ func _check_repair(key: String, live: bool) -> void:
 		return ground[at]
 	var is_light := func(id: int) -> bool: return light_data != null and light_data.gives_light(id)
 	var gaps := {}
+	var counts := {}
 	if r.marker.get("what") == "square":
-		r.missing = RepairCheck.square_missing(r.origin, r.marker, block_at, _placed_around(r.origin, r.size), is_light, gaps)
+		r.missing = RepairCheck.square_missing(r.origin, r.marker, block_at, _placed_around(r.origin, r.size), is_light, gaps, counts)
 	else:
-		r.missing = RepairCheck.missing(r.origin, r.size, r.marker, block_at, is_light, gaps)
+		r.missing = RepairCheck.missing(r.origin, r.size, r.marker, block_at, is_light, gaps, counts)
 	r["gaps"] = gaps
+	r["counts"] = counts
 	if key == _shown_gaps:
 		_mark_gaps()
 	r.changes += 1
@@ -639,6 +641,11 @@ func note_text(spot: Dictionary) -> String:
 		if not (repairs[key].get("gaps", {}) as Dictionary).is_empty():
 			text += "\n\n" + Strings.t("repair.gaps")
 	return text
+
+
+## How many blocks of ruin `key` are still open (S11-1).
+func rebuild_left(key: String) -> int:
+	return (rebuilds[key].cells as Array).filter(func(c: Vector3i) -> bool: return not BuildingController.is_solid(building.block_at(c))).size()
 
 
 ## Where ruin `key` is (the middle of its cells), for effects and the /rebuild command.

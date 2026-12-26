@@ -36,6 +36,8 @@ signal furniture_used(cell: Vector3i)
 signal festive_used(cell: Vector3i)
 ## Emitted when the tool in the player's hand has just worn out (S6-2).
 signal tool_worn_out(item: String)
+## The player here digs at a block, and `item`, which it gives, does not fit in their pack (S11-1).
+signal pack_full(item: String)
 
 ## S6-18: a blow landed on the block being dug (not the last one: that breaks it); and something was done with one move of
 ## the hand (placed, picked).
@@ -297,6 +299,9 @@ func dig_step(delta: float) -> void:
 		dig_cell = target
 		dig_held = 0.0
 		_blows = 0
+		var lost := controller.no_room_for(_voxel_tool.get_voxel(target), inventory)
+		if lost != "":
+			pack_full.emit(lost)
 	var need := digging.slot_seconds(_voxel_tool.get_voxel(target), inventory, selected)
 	dig_held += delta
 	if dig_held >= need and _since_break >= MIN_BREAK_GAP:
@@ -363,15 +368,31 @@ func holding_pack() -> bool:
 ## Places the selected block in front of the targeted face, unless it would trap the player. Items
 ## that are not blocks (a stick) are not placed.
 func place_selected() -> void:
-	if not has_target or overlaps_body(place_cell):
+	if not has_target:
 		return
 	var block_id := controller.registry.block_id(selected_item())
-	if block_id < 0:
+	var other := other_half(controller.block_at(target), block_id, target, place_cell)
+	if overlaps_body(target if other >= 0 else place_cell) or block_id < 0:
+		return
+	if other >= 0:
+		controller.request_edit(target, other, camera.global_position)
+		tapped.emit()
 		return
 	if BlockLibrary.TOP_SLABS.has(block_id) and aims_high(controller.block_at(target), target, place_cell, camera.global_position, -camera.global_basis.z):
 		block_id = BlockLibrary.TOP_SLABS[block_id]
 	controller.request_edit(place_cell, block_id, camera.global_position)
 	tapped.emit()
+
+
+## S11-2: holding slab `id` and pointing at the flat side of a slab of that kind (block `there` at `at`, looked at from cell `from`):
+## the slab that fills the rest of its cell. -1 for anything else.
+static func other_half(there: int, id: int, at: Vector3i, from: Vector3i) -> int:
+	if BlockLibrary.TOP_SLABS.has(id):
+		if there == id and from == at + Vector3i.UP:
+			return BlockLibrary.TOP_SLABS[id]
+		if there == int(BlockLibrary.TOP_SLABS[id]) and from == at + Vector3i.DOWN:
+			return id
+	return -1
 
 
 ## S9-7: whether a slab put in cell `place`, against block `id` at `at`, goes in the upper half: under a block it does, on top

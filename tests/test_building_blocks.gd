@@ -329,6 +329,26 @@ func test_top_slabs_cost_and_give_back_the_same_slab() -> void:
 	assert_eq(SnowCover.kind_of(BlockLibrary.TOP_PLANK_SLAB), SnowCover.ROOF, "snow lies on its top, not halfway down")
 
 
+func test_two_slabs_of_a_kind_make_a_full_block() -> void:
+	var reg := ItemRegistry.load_file()
+	var at := Vector3i(5, 10, 5)
+	for slab: int in BlockLibrary.SLABS:
+		var top: int = BlockLibrary.TOP_SLABS[slab]
+		var full: int = BlockLibrary.SLABS[slab]
+		assert_eq([BlockInteractor.other_half(slab, slab, at, at + Vector3i.UP), BlockInteractor.other_half(top, slab, at, at + Vector3i.DOWN)], [top, slab])
+		assert_eq([BlockInteractor.other_half(slab, slab, at, at + Vector3i.LEFT), BlockInteractor.other_half(full, slab, at, at + Vector3i.UP)], [-1, -1], "beside it: a slab of its own")
+		for order: Array in [[slab, top], [top, slab]]:
+			var c := _controller({reg.item_for_block(slab): 2})
+			var cell := _above(4, 4)
+			assert_true(c.host_edit(1, cell, order[0], _eye(cell, Vector3i(1, 0, 0)), c.inventory).ok)
+			assert_true(c.host_edit(1, cell, order[1], _eye(cell, Vector3i(1, 0, 0)), c.inventory).ok)
+			assert_eq([c.block_at(cell), c.inventory.count(reg.item_for_block(slab))], [full, 0], "both are spent")
+			assert_true(c.host_edit(1, cell, TerrainGenerator.AIR, null, c.inventory).ok)
+			assert_eq([c.inventory.count(reg.item_for_block(slab)), c.inventory.count(reg.drop_of(reg.item_for_block(full)))], [0, 1], "one block, no more than they were made from")
+			c.free()
+	assert_eq(BlockLibrary.joined(BlockLibrary.PLANK_SLAB, BlockLibrary.TOP_SLABS[BlockLibrary.STONE_SLAB]), -1, "not two kinds")
+
+
 func test_pets_walk_under_a_top_slab() -> void:
 	var top := BlockLibrary.TOP_PLANK_SLAB
 	assert_eq(PetBody.small_top(top, Vector3(0.5, 0.0, 0.5), 0.4), 0.0, "a cat fits under it")

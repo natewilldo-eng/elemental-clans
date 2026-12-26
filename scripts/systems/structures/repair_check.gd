@@ -19,7 +19,8 @@ const ROOF_REACH := 16
 ## (false: it may stand under the open sky, and lights on its walls count too) and lights (how many it takes: 1). `block_at`:
 ## Callable(Vector3i) -> int; `is_light`: Callable(int) -> bool. `gaps` (S9-1) is filled with where: {part: [Vector3i]}, only
 ## for parts that are missing (doorways and windows are among them: nobody can tell which holes are meant to be).
-static func missing(origin: Vector3i, size: Vector3i, marker: Dictionary, block_at: Callable, is_light: Callable, gaps: Dictionary = {}) -> Array[String]:
+## `counts` (S11-1) is filled with how many blocks each part still wants, lights, and lights_needed.
+static func missing(origin: Vector3i, size: Vector3i, marker: Dictionary, block_at: Callable, is_light: Callable, gaps: Dictionary = {}, counts: Dictionary = {}) -> Array[String]:
 	gaps.merge({"floor": [], "walls": [], "roof": []}, true)
 	var wall_top := JsonUtil.int_or(marker.get("wall_top"), 3)
 	var floor_open := 0
@@ -63,6 +64,8 @@ static func missing(origin: Vector3i, size: Vector3i, marker: Dictionary, block_
 		out.append("roof")
 	if lights < JsonUtil.int_or(marker.get("lights"), 1):
 		out.append("light")
+	counts.merge({"floor": maxi(0, floor_open - JsonUtil.int_or(marker.get("open_floor"), 0)), "walls": maxi(0, wall_open - JsonUtil.int_or(marker.get("open_walls"), 0)),
+		"roof": maxi(0, roof_open - JsonUtil.int_or(marker.get("open_roof"), 0)), "lights": lights, "lights_needed": JsonUtil.int_or(marker.get("lights"), 1)}, true)
 	_only(gaps, out)
 	return out
 
@@ -78,7 +81,8 @@ static func _only(gaps: Dictionary, parts: Array[String]) -> void:
 ## the catacombs: never counted), columns [[x, z], ...] with column_height (blocks above the paving), and lights (how
 ## many it takes, anywhere on the square up to `reach` blocks up). `placed`: {Vector3i: block id}, what players
 ## changed around there: a square has no light of its own, so only those are looked at. `open`: as `gaps` above.
-static func square_missing(origin: Vector3i, marker: Dictionary, block_at: Callable, placed: Dictionary, is_light: Callable, open: Dictionary = {}) -> Array[String]:
+static func square_missing(origin: Vector3i, marker: Dictionary, block_at: Callable, placed: Dictionary, is_light: Callable, open: Dictionary = {},
+		counts: Dictionary = {}) -> Array[String]:
 	open.merge({"paving": [], "columns": []}, true)
 	var side := JsonUtil.int_or(marker.get("size"), 21)
 	var middle := (side - 1) / 2.0
@@ -115,6 +119,8 @@ static func square_missing(origin: Vector3i, marker: Dictionary, block_at: Calla
 		out.append("columns")
 	if lights < JsonUtil.int_or(marker.get("lights"), 4):
 		out.append("light")
+	counts.merge({"paving": maxi(0, gaps - JsonUtil.int_or(marker.get("open_floor"), 0)), "columns": (open.columns as Array).size(),
+		"lights": lights, "lights_needed": JsonUtil.int_or(marker.get("lights"), 4)}, true)
 	_only(open, out)
 	return out
 

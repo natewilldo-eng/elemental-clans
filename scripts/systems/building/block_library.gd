@@ -325,6 +325,14 @@ static func turned(id: int) -> int:
 	return start + DIRS.find(Vector3i(-d.z, 0, d.x))
 
 
+## S11-2: the full block that slab `id` makes with the slab `there` in the other half of the same cell (it takes the same kind),
+## or -1. It breaks back into that block, which is what two slabs are made from.
+static func joined(there: int, id: int) -> int:
+	if there == id or not (SLABS.has(id) or is_top_slab(id)) or not (SLABS.has(there) or is_top_slab(there)):
+		return -1
+	return int(SLABS[item_block(id)]) if item_block(id) == item_block(there) else -1
+
+
 ## The block whose item breaking `id` gives back: every way a stair, ladder, fence, gate or door
 ## faces, open or shut, is the same item. -1: nothing (a door's upper half; the lower half gives it).
 static func item_block(id: int) -> int:

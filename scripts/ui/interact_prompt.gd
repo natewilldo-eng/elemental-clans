@@ -179,7 +179,7 @@ func _process(delta: float) -> void:
 	if _target.is_empty():
 		_target = _sync.spot_in_view(eye, forward, _blocked)
 		if _target.get("type") == "chest" and _sync.is_sealed(_target.key):
-			_target = _target.merged({"sealed": true})
+			_target = _target.merged({"sealed": true, "dark": _sync.lamps_dark(str(_target.key).get_base_dir() + "/")})
 		elif _target.get("type") == "lamp":
 			_target = _target.merged({"held": _held_light() >= 0})
 	if _target.is_empty() and sleep != null and _voxel_tool != null:
@@ -372,6 +372,8 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 			return Strings.t("ui.interact.small_lamp_light" if spot.get("held", false) else "ui.interact.small_lamp_dark")
 		return Strings.t("ui.interact.lamp_light" if spot.get("held", false) else "ui.interact.lamp_dark")
 	if spot.get("sealed", false):
+		if str(spot.marker.get("lock")).ends_with("/lamps"):
+			return Strings.t("ui.interact.chest_lamps", {"left": spot.get("dark", 0)})
 		return Strings.t("ui.interact.chest_wardens" if str(spot.marker.get("lock")).ends_with("/repair") else "ui.interact.chest_sealed")
 	if spot.type == "npc":
 		return Strings.t("ui.interact.talk", {"name": str(spot.get("name", ""))})
@@ -549,6 +551,9 @@ func _on_chest_finished(key: String, error: String, items: Dictionary, first: St
 		var lock := str(_sync.spots.get(key, {}).get("marker", {}).get("lock", ""))
 		if error == "sealed" and lock.ends_with("/repair"):  # (not the sun's: the wardens' chest waits for the square)
 			show_message(Strings.t("chest.error.wardens"))
+			return
+		if error == "sealed" and lock.ends_with("/lamps"):
+			show_message(Strings.t("ui.interact.chest_lamps", {"left": _sync.lamps_dark(key.get_base_dir() + "/")}))
 			return
 		show_message(Strings.t(CHEST_ERROR_KEYS.get(error, "chest.error.unknown")))
 

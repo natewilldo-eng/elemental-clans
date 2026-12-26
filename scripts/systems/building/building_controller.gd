@@ -187,6 +187,9 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 	if kept != "":
 		return {"ok": false, "error": kept}
 	var old_id := block_at(pos)
+	var whole := BlockLibrary.joined(old_id, block_id)  # S11-2: the second slab in a cell
+	if whole >= 0:
+		block_id = whole
 	if BlockLibrary.is_water(old_id) and block_id == TerrainGenerator.AIR:
 		return {"ok": false, "error": "not_breakable"}  # S4-4: water cannot be dug out (yet)
 	if block_id == TerrainGenerator.AIR and digging != null and player_id != WORLD_ID and old_id != TerrainGenerator.AIR:
@@ -210,7 +213,8 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 			inv.wear(held, TerrainGenerator.roll(int(result.delta.seq), pos.z, pos.x * 7919 + pos.y))
 	if place_item != "":
 		inv.remove(place_item, 1)
-	_give_drops(inv, old_id, pos, int(result.delta.seq))
+	if whole < 0:
+		_give_drops(inv, old_id, pos, int(result.delta.seq))
 	apply_delta(result.delta)
 	if block_id == BlockLibrary.BED:
 		var h := edit_log.request_edit(player_id, head, BlockLibrary.BED_HEAD, null)
@@ -601,6 +605,16 @@ func world_edit(pos: Vector3i, block_id: int) -> Dictionary:
 
 func _must_stay(pos: Vector3i) -> String:
 	return str(keep_block.call(pos)) if keep_block.is_valid() else ""
+
+
+## S11-1: what digging up block `id` gives that `inv` has no room for (then it is lost), or "".
+func no_room_for(id: int, inv: Inventory) -> String:
+	var block := BlockLibrary.item_block(id) if id != TerrainGenerator.AIR else -1
+	var item := registry.item_for_block(block) if block >= 0 else ""
+	if item == "" or inv == null:
+		return ""
+	item = registry.drop_of(item)
+	return "" if inv.can_add(item, 1) else item
 
 
 ## The block's item, and its bonus_drop if the roll (repeatable: from the edit's seq and position)

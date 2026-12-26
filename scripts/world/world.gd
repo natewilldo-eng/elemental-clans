@@ -1228,7 +1228,7 @@ func _setup_local_player() -> void:
 	growth_panel.setup(villages, registry, my_inventory)
 	add_child(growth_panel)
 	prompt.board_chosen.connect(growth_panel.open_for)
-	villages.news_told.connect(func(text: String) -> void: prompt.show_message(text))
+	villages.news_told.connect(func(text: String) -> void: (get_node("BannerCard") as BannerCard).announce(text))
 	prompt.pack = my_inventory
 	villages.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(VillageSync.REFUSED[why])))
 	var sign_panel := SignPanel.new()
@@ -1268,6 +1268,10 @@ func _setup_local_player() -> void:
 	signs.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(SignSync.ERRORS[why])))
 	prompt.nothing_in_view.connect(func() -> void: screen.set_open(true))  # E opens the inventory (S3-12)
 	add_child(prompt)
+	var banner := BannerCard.new()  # S11-1: big moments, one after another
+	banner.name = "BannerCard"
+	banner.covered = func() -> bool: return Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or p.held_still
+	add_child(banner)
 	var pets_panel := PetsPanel.new()
 	pets_panel.name = "PetsPanel"
 	pets_panel.setup(pet_sync)
@@ -1283,9 +1287,9 @@ func _setup_local_player() -> void:
 	booklet_panel.setup(booklet, registry, craft_sync.crafter)
 	add_child(booklet_panel)
 	booklet.badges_won.connect(func(ids: Array[String]) -> void:
-		prompt.show_message(Strings.t("booklet.new_badge", {"badge": ", ".join(ids.map(BookletPanel.badge_name))})))
+		banner.announce(Strings.t("booklet.new_badge", {"badge": ", ".join(ids.map(BookletPanel.badge_name))})))
 	booklet.level_reached.connect(func(level: int) -> void:
-		prompt.show_message(Strings.t("booklet.new_level", {"level": level, "title": Booklet.title(level)})))
+		banner.announce(Strings.t("booklet.new_level", {"level": level, "title": Booklet.title(level)})))
 	booklet.changed.connect(screen.refresh)
 	booklet.request()
 	var emote_card := EmoteCard.new()
@@ -1327,12 +1331,16 @@ func _setup_local_player() -> void:
 	steps.name = "FirstStepsCard"
 	steps.setup(booklet, my_inventory, p)
 	add_child(steps)
+	var goal_card := GoalCard.new()  # S11-1
+	goal_card.name = "GoalCard"
+	goal_card.goals = func() -> Dictionary: return PlaceGoals.at(p.global_position, structures, puzzles)
+	add_child(goal_card)
 	settings.changed.connect(func(key: String) -> void:
 		if key == GameSettings.SHOW_FIRST_STEPS:
 			steps.set_shown(GameSettings.get_bool(key)))
 	memory.paint_won.connect(func(ids: Array[String]) -> void:
 		if not (get_node("MemoryPanel") as MemoryPanel).is_open():  # (it says so itself)
-			prompt.show_message(MemoryPanel.paint_text(ids)))
+			banner.announce(MemoryPanel.paint_text(ids)))
 	memory.request_progress()  # (a guest's own list, from the host)
 	if memory.is_host:
 		memory.give_paints(BuildingController.LOCAL_PLAYER_ID)
@@ -1375,6 +1383,8 @@ func _setup_local_player() -> void:
 			prompt.show_message(Strings.t("tool.worn_out", {"tool": registry.display_name(interactor.selected_item())})))
 	interactor.tool_worn_out.connect(func(item: String) -> void:
 		prompt.show_message(Strings.t("tool.worn_out", {"tool": registry.display_name(item)})))
+	interactor.pack_full.connect(func(item: String) -> void:
+		prompt.show_message(Strings.t("dig.pack_full", {"item": registry.display_name(item)})))
 	elements.pushed.connect(func(player: String) -> void: prompt.show_message(Strings.t("ui.tool.pushed", {"player": player})))
 	# The Updraft Charm (S3-10): the host starts and ends each flight; a timer shows what is left.
 	var flight_label := _make_flight_label()
@@ -1461,7 +1471,7 @@ func _setup_local_player() -> void:
 	structures.rebuilt.connect(func(key: String) -> void:  # S4-11: a ruin finished, seen by everyone
 		var done := str(structures.rebuilds[key].marker.get("done", ""))
 		if Strings.has(done):
-			prompt.show_message(Strings.t(done)))
+			banner.announce(Strings.t(done)))
 	prompt.note_opened.connect(trails.read)
 	prompt.note_opened.connect(story.opened)
 	story.told.connect(func(text: String) -> void: prompt.show_message(text))
@@ -1485,24 +1495,26 @@ func _setup_local_player() -> void:
 		elif why == "needs_farmland":
 			prompt.show_message(Strings.t("farm.needs_field"))
 		elif why == "out_of_season":
-			prompt.show_message(Strings.t("christmas.out_of_season")))
-	puzzles.solved.connect(func(_key: String) -> void: prompt.show_message(Strings.t("puzzle.solved")))
+			prompt.show_message(Strings.t("christmas.out_of_season"))
+		elif Strings.has("refused.%s" % why):  # S11-1
+			prompt.show_message(Strings.t("refused.%s" % why)))
+	puzzles.solved.connect(func(_key: String) -> void: banner.announce(Strings.t("puzzle.solved")))
 	puzzles.refused.connect(func(why: String) -> void:
 		if why == "solved":
 			prompt.show_message(Strings.t("puzzle.already")))
 	structures.repaired.connect(func(key: String) -> void:
 		var done := str(structures.repairs[key].marker.get("done", ""))
 		if Strings.has(done):
-			prompt.show_message(Strings.t(done)))
-	homecoming.came_back.connect(func(text: String) -> void: prompt.show_message(text))
+			banner.announce(Strings.t(done)))
+	homecoming.came_back.connect(func(text: String) -> void: banner.announce(text))
 	structures.lamp_changed.connect(func(key: String, lit: bool, live: bool) -> void:
 		if structures.lamps[key].marker.get("story", false):
 			return  # (S10-1: StorySync says so)
 		if lit and live and structures.lamps[key].has("small"):
 			var dark := structures.lamps_dark(key.get_base_dir() + "/")
-			prompt.show_message(Strings.t("catacombs.lamp", {"left": dark}) if dark > 0 else Strings.t("catacombs.all_lit"))
+			banner.announce(Strings.t("catacombs.lamp", {"left": dark}) if dark > 0 else Strings.t("catacombs.all_lit"))
 		elif lit and live:
-			prompt.show_message(Strings.t("lighthouse.lit")))
+			banner.announce(Strings.t("lighthouse.lit")))
 	# Break time (S3-15): optional, set by a parent in the main menu. Off: this does nothing.
 	# S5-18: the host's settings hold for everyone in its world.
 	var break_screen := BreakScreen.new()
@@ -1515,12 +1527,12 @@ func _setup_local_player() -> void:
 	break_screen.showing_changed.connect(func(on: bool) -> void: p.held_still = on)
 	break_screen.reward_arrived.connect(func(item: String, count: int) -> void:
 		if item.begins_with(Accessories.PRIZE_PREFIX):
-			prompt.show_message(Strings.t("ui.break.reward_wear", {"item": Accessories.name_of(item.trim_prefix(Accessories.PRIZE_PREFIX))}))
+			banner.announce(Strings.t("ui.break.reward_wear", {"item": Accessories.name_of(item.trim_prefix(Accessories.PRIZE_PREFIX))}))
 			return
 		if item.begins_with(JeepPaints.PRIZE_PREFIX):
-			prompt.show_message(Strings.t("ui.break.reward_paint", {"item": JeepPaints.name_of(item.trim_prefix(JeepPaints.PRIZE_PREFIX))}))
+			banner.announce(Strings.t("ui.break.reward_paint", {"item": JeepPaints.name_of(item.trim_prefix(JeepPaints.PRIZE_PREFIX))}))
 			return
-		prompt.show_message(Strings.t("ui.break.reward", {"count": count, "item": building.registry.display_name(item)})))
+		banner.announce(Strings.t("ui.break.reward", {"count": count, "item": building.registry.display_name(item)})))
 	break_screen.reward_problem.connect(prompt.show_message)
 	add_child(break_screen)
 	p.held_still = break_screen.is_showing()
