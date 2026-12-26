@@ -510,6 +510,7 @@ func interact(spot: Dictionary) -> void:
 		_note_text.text = _sync.note_text(spot)
 		_note_text.custom_minimum_size.x = BOOK_WIDTH if spot.type == "book" else NOTE_WIDTH
 		_note.visible = true
+		_sync.show_gaps(str(spot.key))
 		note_opened.emit(str(spot.key))
 	elif not _sync.opened.has(spot.key):
 		_sync.request_open(spot.key)
@@ -532,6 +533,10 @@ func _on_chest_finished(key: String, error: String, items: Dictionary, first: St
 		show_message(Strings.t("ui.chest.found" if first == "" else "ui.chest.found_after", {"items": ", ".join(parts), "name": first}))
 		_found_key = key
 	else:
+		var lock := str(_sync.spots.get(key, {}).get("marker", {}).get("lock", ""))
+		if error == "sealed" and lock.ends_with("/repair"):  # (not the sun's: the wardens' chest waits for the square)
+			show_message(Strings.t("chest.error.wardens"))
+			return
 		show_message(Strings.t(CHEST_ERROR_KEYS.get(error, "chest.error.unknown")))
 
 

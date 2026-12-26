@@ -99,6 +99,14 @@ var in_background := false
 var _jobs: Dictionary = {}  # key of a repair -> {task, stop, ground}: being worked out
 var _to_check: Dictionary = {}  # keys of repairs somebody has built at since they were last looked at
 var _since_repairs := 0.0
+## S9-1: the marks on what is missing: which building's, and how long they stay.
+const GAP_SECONDS := 60.0
+const GAP_COLOR := Color(1.0, 0.36, 0.02, 0.8)
+## With no more left than this, a post of light stands over each, to be seen from afar.
+const FEW_GAPS := 12
+var _shown_gaps := ""
+var _gaps_left := 0.0
+var _gap_marks: MultiMeshInstance3D
 var _lamp_lights: Dictionary = {}  # key -> LighthouseLight
 var _lids: Dictionary = {}  # key -> Node3D (the chest's lid)
 var _chests: Dictionary = {}  # key -> Node3D: hidden chests
@@ -450,6 +458,8 @@ func _process(delta: float) -> void:
 			repairs[key].ground = _jobs[key].ground
 			_jobs.erase(key)
 			_check_repair(key, false)
+	if _shown_gaps != "":
+		_fade_gaps(delta)
 	_since_repairs += delta
 	if _since_repairs >= REPAIR_SECONDS:
 		_since_repairs = 0.0
@@ -492,10 +502,14 @@ func _check_repair(key: String, live: bool) -> void:
 			ground[at] = building.block_at(at)
 		return ground[at]
 	var is_light := func(id: int) -> bool: return light_data != null and light_data.gives_light(id)
+	var gaps := {}
 	if r.marker.get("what") == "square":
-		r.missing = RepairCheck.square_missing(r.origin, r.marker, block_at, _placed_around(r.origin, r.size), is_light)
+		r.missing = RepairCheck.square_missing(r.origin, r.marker, block_at, _placed_around(r.origin, r.size), is_light, gaps)
 	else:
-		r.missing = RepairCheck.missing(r.origin, r.size, r.marker, block_at, is_light)
+		r.missing = RepairCheck.missing(r.origin, r.size, r.marker, block_at, is_light, gaps)
+	r["gaps"] = gaps
+	if key == _shown_gaps:
+		_mark_gaps()
 	r.changes += 1
 	var was: bool = r.done
 	r.done = (r.missing as Array).is_empty()
@@ -528,6 +542,82 @@ func set_books(place: String, books: Array[Dictionary]) -> void:
 		spots[b.id] = {"key": b.id, "type": "book", "place": place, "marker": {"title": b.title, "text": b.text}, "center": b.center}
 
 
+## S9-1: marks the places that still want a block at the building note `note_key` belongs to, for GAP_SECONDS (only for this
+## player). Returns how many there are.
+func show_gaps(note_key: String) -> int:
+	_hide_gaps()
+	if not spots.has(note_key) or spots[note_key].marker.get("mends") == false or spots[note_key].type != "note":
+		return 0
+	for key: String in repairs:
+		if note_key.get_base_dir() == key.get_base_dir() and not repairs[key].done:
+			_shown_gaps = key
+			_gaps_left = GAP_SECONDS
+			return _mark_gaps()
+	return 0
+
+
+## The cells marked now.
+func gap_cells() -> Array[Vector3i]:
+	var out: Array[Vector3i] = []
+	for part: String in repairs.get(_shown_gaps, {}).get("gaps", {}):
+		out.append_array(repairs[_shown_gaps].gaps[part])
+	return out
+
+
+func _mark_gaps() -> int:
+	var cells := gap_cells()
+	if _gap_marks == null:
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.no_depth_test = true  # (seen through snow, roofs and walls: that is what it is for)
+		mat.disable_fog = true
+		mat.albedo_color = GAP_COLOR
+		var box := BoxMesh.new()
+		box.size = Vector3.ONE * 0.86
+		box.material = mat
+		_gap_marks = MultiMeshInstance3D.new()
+		_gap_marks.multimesh = MultiMesh.new()
+		_gap_marks.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		_gap_marks.multimesh.mesh = box
+		var post := BoxMesh.new()
+		post.size = Vector3(0.1, 6.0, 0.1)
+		post.material = mat
+		var posts := MultiMeshInstance3D.new()
+		posts.name = "Posts"
+		posts.multimesh = MultiMesh.new()
+		posts.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		posts.multimesh.mesh = post
+		posts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_gap_marks.add_child(posts)
+		_gap_marks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_gap_marks)
+	_gap_marks.multimesh.instance_count = cells.size()
+	for i in cells.size():
+		_gap_marks.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(cells[i]) + Vector3.ONE * 0.5))
+	var over := (_gap_marks.get_node("Posts") as MultiMeshInstance3D).multimesh
+	over.instance_count = cells.size() if cells.size() <= FEW_GAPS else 0
+	for i in over.instance_count:
+		over.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(cells[i]) + Vector3(0.5, 3.9, 0.5)))
+	return cells.size()
+
+
+func _hide_gaps() -> void:
+	_shown_gaps = ""
+	if _gap_marks != null:
+		_gap_marks.queue_free()
+		_gap_marks = null
+
+
+func _fade_gaps(delta: float) -> void:
+	_gaps_left -= delta
+	if _gaps_left <= 0.0 or repairs.get(_shown_gaps, {}).get("done", true):
+		_hide_gaps()
+	elif _gap_marks != null:
+		var beat := 0.75 + 0.25 * sin(_gaps_left * 4.0)
+		((_gap_marks.multimesh.mesh as BoxMesh).material as StandardMaterial3D).albedo_color.a = GAP_COLOR.a * beat * minf(1.0, _gaps_left / 3.0)
+
+
 ## The text of note `spot`. In a building that needs repairing, what is still missing is pencilled underneath.
 func note_text(spot: Dictionary) -> String:
 	if spot.marker.has("body"):
@@ -546,6 +636,8 @@ func note_text(spot: Dictionary) -> String:
 				part_key = str(words[part])
 			parts.append(Strings.t(part_key))
 		text += "\n\n" + Strings.t("repair.missing", {"parts": ", ".join(parts)})
+		if not (repairs[key].get("gaps", {}) as Dictionary).is_empty():
+			text += "\n\n" + Strings.t("repair.gaps")
 	return text
 
 

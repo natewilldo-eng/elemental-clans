@@ -2,8 +2,8 @@ class_name PetShape
 extends RefCounted
 ## S5-7: the parts a creature is drawn with, built in code from its PetSpecies (data/pets): a body, a
 ## head, a pair of eyes, two ears, four legs with knees and a tail in segments. Every part is one mesh of
-## bevelled boxes with its colours in the vertices, so a creature is few draws, and creatures of the same
-## kind and coat share their meshes. PetAnimator moves the parts; PetBody owns them.
+## soft, rounded shapes (S9-2: SoftShape) with its colours in the vertices, so a creature is few draws, and creatures of the same
+## kind and coat share their meshes. `box` and `mesh` here make bevelled boxes, for things. PetAnimator moves the parts; PetBody owns them.
 
 ## Body proportions for each PetSpecies.build (blocks, before species.size): body box and its centre,
 ## head box and where it sits standing, leg length and width, the hips' x and z (front, back),
@@ -84,207 +84,274 @@ static func look(species: PetSpecies, coat: int) -> Look:
 	return l
 
 
+## S9-2: a creature is made of SoftShape's rounded shapes, as people are. One of them, `size` over all.
+static func _soft(size: Vector3, at: Vector3, color: Color, turn := Vector3.ZERO, kind := SoftShape.BALL, top := 1.0, bottom := 1.0, bend := 0.0) -> Dictionary:
+	return SoftShape.shape(size, at, color, turn, kind, top, bottom, bend)
+
+
+## The same lying along z: `front` and `back` are how wide its ends are, and `bend` lifts both.
+static func _long(size: Vector3, at: Vector3, color: Color, turn := Vector3.ZERO, kind := SoftShape.PILL, front := 1.0, back := 1.0, bend := 0.0) -> Dictionary:
+	var s := SoftShape.shape(Vector3(size.x, size.z, size.y), at, color, Vector3.ZERO, kind, front, back, bend)
+	s.basis = Basis.from_euler(turn) * Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
+	return s
+
+
+## Made more finely than its size asks for: what is looked at most.
+static func _fine(s: Dictionary, detail := 3) -> Dictionary:
+	s["detail"] = detail
+	return s
+
+
+## The skull: rounder and a little larger than the head's box (BUILDS).
+const SKULL := Vector2(0.88, 0.92)
+
+
+static func _skull(b: Dictionary) -> Vector3:
+	return (b.head as Vector3) * Vector3(1.14, 1.16, 1.12)
+
+
+## How high the top of the skull is, `x` from its middle.
+static func _crown(b: Dictionary, x: float) -> float:
+	var h := _skull(b)
+	return h.y / 2.0 * pow(maxf(1.0 - pow(absf(x) / h.x * 2.0, 2.0 / SKULL.x), 0.0), SKULL.x / 2.0)
+
+
 static func _make(species: PetSpecies, fur: Color, chest: Color, eyes: Color) -> Look:
 	var l := Look.new()
 	var b := build_of(species)
-	l.body = mesh(_body(species, b, fur, chest))
-	l.head = mesh(_head(species, b, fur, chest))
-	var head: Vector3 = b.head
-	var ex := head.x * 0.25
-	l.eyes = mesh([
-		box(Vector3(0.042, 0.046, 0.02), Vector3(-ex, 0, 0), eyes), box(Vector3(0.042, 0.046, 0.02), Vector3(ex, 0, 0), eyes),
-		# A glint, high on the same side of both: it is what makes them look alive.
-		box(Vector3(0.013, 0.013, 0.006), Vector3(-ex + 0.009, 0.01, -0.011), Color.WHITE),
-		box(Vector3(0.013, 0.013, 0.006), Vector3(ex + 0.009, 0.01, -0.011), Color.WHITE)])
+	l.body = SoftShape.mesh(_body(species, b, fur, chest))
+	l.head = SoftShape.mesh(_head(species, b, fur, chest))
+	l.eyes = SoftShape.mesh(_eyes(b, fur, eyes))
 	for side: float in [-1.0, 1.0]:
-		var ear := _ear(species, side, head, fur, chest)
-		l.ears.append(mesh(ear.boxes))
+		var ear := _ear(species, side, b, fur, chest)
+		l.ears.append(SoftShape.mesh(ear.shapes))
 		l.ear_at.append(ear.at)
 	var leg: float = b.leg
 	var w: float = b.leg_w
 	var half := leg / 2.0
 	for back: bool in [false, true]:
-		var tw := w * (1.45 if back else 1.12)
-		l.thighs.append(mesh([box(Vector3(tw * 0.85, half + 0.05, tw), Vector3(0, -half / 2.0 + 0.02, 0), fur)]))
-		l.shins.append(mesh(_shin(species.feet, half, w, back, fur, chest)))
+		var tw := w * (1.7 if back else 1.25)
+		l.thighs.append(SoftShape.mesh([_soft(Vector3(tw * 0.9, half + 0.1, tw * 1.12), Vector3(0, -half / 2.0 + 0.025, 0), fur, Vector3.ZERO, SoftShape.PILL, 1.0, 0.7)]))
+		l.shins.append(SoftShape.mesh(_shin(species.feet, half, w, back, fur, chest)))
 	l.tail = _tail(species.tail, fur, chest)
 	if species.wings != "":
 		for hind: bool in ([false, true] if species.wings == "moth" else [false]):
 			for side: float in [-1.0, 1.0]:
-				l.wings.append(mesh(_wing(species.wings, side, hind, fur, chest, species.horn_color)))
+				l.wings.append(SoftShape.mesh(_wing(species.wings, side, hind, fur, chest, species.horn_color)))
 	return l
+
+
+## Large, bright and a little turned out: a dark rim, the coloured part, the pupil, and two glints. About where
+## PetAnimator hangs them.
+static func _eyes(b: Dictionary, fur: Color, color: Color) -> Array:
+	var h: Vector3 = b.head
+	var wide := maxf(h.x * 0.25, 0.045)
+	var x := h.x * 0.27
+	var z := h.z / 2.0 - 0.003 - SoftShape.front(_skull(b), SKULL, x, h.y * 0.15)
+	var iris := color.lerp(Color(0.62, 0.4, 0.2), 0.45) if color.get_luminance() < 0.2 else color.lightened(0.1)
+	var out := []
+	for side: float in [-1.0, 1.0]:
+		var turn := Vector3(0.05, side * -0.42, 0)
+		var toward := Basis.from_euler(turn) * Vector3(0, 0, -1)
+		var at := Vector3(side * x, 0, z)
+		for part: Array in [[1.14, 0.0, fur.darkened(0.6)], [1.0, 0.055, iris], [0.7, 0.105, Color(0.04, 0.035, 0.05)]]:
+			var s := _soft(Vector3(wide * part[0], wide * 1.16 * part[0], wide * 0.32), at + toward * wide * float(part[1]), part[2], turn)
+			s["detail"] = SoftShape.FINEST
+			out.append(s)
+		# The glints, high on the same side of both and small below: they are what makes them look alive.
+		var over := at + toward * wide * 0.23
+		out.append(_soft(Vector3(wide * 0.3, wide * 0.34, wide * 0.1), over + Vector3(wide * 0.13, wide * 0.24, 0), Color.WHITE, turn))
+		out.append(_soft(Vector3(wide * 0.15, wide * 0.15, wide * 0.1), over + Vector3(-wide * 0.13, -wide * 0.2, 0), Color(1, 1, 1).darkened(0.12), turn))
+	return out
 
 
 ## One wing, stretched out sideways from where it joins the body.
 static func _wing(kind: String, side: float, hind: bool, fur: Color, chest: Color, mark: Color) -> Array:
 	if kind == "moth":
 		if hind:
-			return [box(Vector3(0.2, 0.014, 0.2), Vector3(side * 0.1, 0, 0.09), fur.lightened(0.12), Vector3(0, side * 0.5, 0)),
-				box(Vector3(0.07, 0.018, 0.07), Vector3(side * 0.14, 0.002, 0.13), mark, Vector3(0, 0.785, 0))]
-		return [box(Vector3(0.3, 0.016, 0.2), Vector3(side * 0.15, 0, -0.02), fur, Vector3(0, side * 0.3, 0)),
-			box(Vector3(0.16, 0.017, 0.16), Vector3(side * 0.28, 0, -0.07), chest, Vector3(0, side * 0.5, 0)),
-			box(Vector3(0.085, 0.022, 0.085), Vector3(side * 0.2, 0.002, -0.04), mark, Vector3(0, 0.785, 0))]
-	return [box(Vector3(0.24, 0.035, 0.19), Vector3(side * 0.12, 0, 0.01), fur),
-		box(Vector3(0.2, 0.026, 0.15), Vector3(side * 0.31, 0, 0.02), fur.darkened(0.08), Vector3(0, side * -0.18, 0)),
-		box(Vector3(0.13, 0.02, 0.09), Vector3(side * 0.44, 0, 0.045), mark, Vector3(0, side * -0.35, 0)),
-		box(Vector3(0.3, 0.018, 0.06), Vector3(side * 0.2, -0.006, 0.12), chest, Vector3(0, side * -0.1, 0))]
+			return [_soft(Vector3(0.24, 0.016, 0.24), Vector3(side * 0.11, 0, 0.1), fur.lightened(0.12)),
+				_soft(Vector3(0.1, 0.022, 0.1), Vector3(side * 0.14, 0.002, 0.13), mark), _soft(Vector3(0.045, 0.028, 0.045), Vector3(side * 0.14, 0.002, 0.13), fur.darkened(0.35))]
+		return [_soft(Vector3(0.38, 0.018, 0.23), Vector3(side * 0.18, 0, -0.03), fur, Vector3(0, side * 0.3, 0), SoftShape.CUSHION),
+			_soft(Vector3(0.2, 0.02, 0.19), Vector3(side * 0.29, 0, -0.07), chest, Vector3(0, side * 0.4, 0)),
+			_soft(Vector3(0.11, 0.026, 0.11), Vector3(side * 0.2, 0.002, -0.04), mark), _soft(Vector3(0.05, 0.032, 0.05), Vector3(side * 0.2, 0.002, -0.04), fur.darkened(0.35))]
+	return [_soft(Vector3(0.3, 0.045, 0.2), Vector3(side * 0.13, 0, 0.01), fur),
+		_soft(Vector3(0.26, 0.032, 0.16), Vector3(side * 0.31, 0, 0.02), fur.darkened(0.08), Vector3(0, side * -0.18, 0)),
+		_soft(Vector3(0.18, 0.024, 0.1), Vector3(side * 0.43, 0, 0.045), mark, Vector3(0, side * -0.35, 0)),
+		_soft(Vector3(0.36, 0.022, 0.08), Vector3(side * 0.2, -0.008, 0.11), chest, Vector3(0, side * -0.1, 0))]
 
 
 static func _body(species: PetSpecies, b: Dictionary, fur: Color, chest: Color) -> Array:
 	var s: Vector3 = b.body
 	var out := [
-		box(Vector3(s.x * 0.96, s.y * 0.94, s.z), Vector3.ZERO, fur),
-		box(Vector3(s.x * 1.08, s.y * 1.08, s.z * 0.46), Vector3(0, 0.0, s.z * 0.24), fur),          # haunches
-		box(Vector3(s.x * 1.02, s.y * 1.04, s.z * 0.4), Vector3(0, 0.008, -s.z * 0.27), fur),        # shoulders
-		box(Vector3(s.x * 0.66, 0.05, s.z * 0.8), Vector3(0, -s.y * 0.47, 0), chest),                # belly
-		box(Vector3(s.x * 0.7, s.y * 0.72, 0.07), Vector3(0, -s.y * 0.06, -s.z * 0.48), chest),      # chest
+		_fine(_long(Vector3(s.x * 1.04, s.y * 1.12, s.z * 1.1), Vector3.ZERO, fur, Vector3.ZERO, SoftShape.PILL, 0.96, 1.0)),
+		_fine(_soft(Vector3(s.x * 1.12, s.y * 1.18, s.z * 0.66), Vector3(0, 0.0, s.z * 0.24), fur)),           # haunches
+		_fine(_soft(Vector3(s.x * 1.07, s.y * 1.17, s.z * 0.62), Vector3(0, 0.004, -s.z * 0.22), fur)),       # shoulders
+		_long(Vector3(s.x * 0.74, s.y * 0.5, s.z * 0.84), Vector3(0, -s.y * 0.38, 0), chest),                 # belly
+		_soft(Vector3(s.x * 0.76, s.y * 0.98, s.z * 0.34), Vector3(0, -s.y * 0.05, -s.z * 0.39), chest),      # chest
 		# The neck, up to the head.
-		box(Vector3(s.x * 0.56, s.y * 0.8, s.z * 0.3), Vector3(0, s.y * 0.38, -s.z * 0.42), fur, Vector3(-0.35, 0, 0))]
+		_soft(Vector3(s.x * 0.66, s.y * 0.86, s.z * 0.36), Vector3(0, s.y * 0.32, -s.z * 0.42), fur, Vector3(-0.35, 0, 0), SoftShape.PILL)]
 	if species.mane:
 		# A fluffy ruff over the shoulders and up the neck, in tufts.
-		out.append(box(Vector3(s.x * 1.2, s.y * 1.1, s.z * 0.3), Vector3(0, 0.03, -s.z * 0.3), chest))
-		out.append(box(Vector3(s.x * 0.92, s.y * 0.9, s.z * 0.22), Vector3(0, s.y * 0.42, -s.z * 0.38), chest, Vector3(-0.35, 0, 0)))
-		for i in 3:
-			out.append(box(Vector3(s.x * 0.34, 0.08, 0.1), Vector3(0, s.y * 0.6 - i * 0.012, -s.z * 0.22 + i * 0.11), chest, Vector3(0.35, 0, 0)))
+		out.append(_fine(_soft(Vector3(s.x * 1.2, s.y * 1.24, s.z * 0.36), Vector3(0, 0.03, -s.z * 0.3), chest)))
+		out.append(_soft(Vector3(s.x * 0.9, s.y * 1.05, s.z * 0.3), Vector3(0, s.y * 0.42, -s.z * 0.38), chest, Vector3(-0.35, 0, 0)))
+		for i in 7:
+			var a := (i - 3) * 0.62
+			out.append(_soft(Vector3(s.x * 0.36, s.y * 0.6, s.z * 0.17), Vector3(sin(a) * s.x * 0.5, 0.03 + cos(a) * s.y * 0.5, -s.z * 0.2), chest.darkened(0.03 * (i % 2)), Vector3(0.5, 0, -a)))
 	if species.has_crystals:
 		for c: Array in [[Vector3(0, 0.58, -0.2), 0.13, 0.25], [Vector3(-0.22, 0.52, 0.02), 0.1, 0.1], [Vector3(0.2, 0.55, 0.12), 0.15, -0.15], [Vector3(-0.08, 0.56, 0.3), 0.11, -0.35]]:
-			out.append(box(Vector3(0.05, c[1], 0.05), (c[0] as Vector3) * s + Vector3(0, float(c[1]) * 0.3, 0), species.crystals, Vector3(c[2], 0.6, -(c[0] as Vector3).x * 1.6)))
+			out.append(_soft(Vector3(0.05, c[1], 0.05), (c[0] as Vector3) * s + Vector3(0, float(c[1]) * 0.3, 0), species.crystals, Vector3(c[2], 0.6, -(c[0] as Vector3).x * 1.6), SoftShape.BLOCK, 0.35, 1.0))
 	if species.build == "round":
 		# Moss on its back, in soft lumps.
-		for at: Vector3 in [Vector3(0, 0.5, -0.12), Vector3(-0.2, 0.47, 0.12), Vector3(0.21, 0.48, 0.08), Vector3(0.02, 0.5, 0.3)]:
-			out.append(box(Vector3(s.x * 0.44, 0.08, s.z * 0.34), at * s + Vector3(0, 0.02, 0), chest))
+		for at: Vector3 in [Vector3(0, 0.5, -0.12), Vector3(-0.24, 0.43, 0.1), Vector3(0.25, 0.43, 0.06), Vector3(0.02, 0.52, 0.22), Vector3(-0.16, 0.46, -0.2), Vector3(0.18, 0.42, 0.34)]:
+			out.append(_soft(Vector3(s.x * 0.46, 0.11, s.z * 0.36), at * s + Vector3(0, 0.02, 0), chest.darkened(0.04 if at.x < 0.0 else 0.0), Vector3(0, 0, -at.x * 1.6)))
 	return out
 
 
 static func _head(species: PetSpecies, b: Dictionary, fur: Color, chest: Color) -> Array:
-	var h: Vector3 = b.head
+	var h := _skull(b)
 	var m: Vector3 = b.muzzle
-	var out := [
-		box(h, Vector3.ZERO, fur),
-		box(Vector3(h.x * 1.1, h.y * 0.52, h.z * 0.62), Vector3(0, -h.y * 0.17, 0.0), fur)]  # cheeks
-	var y := -h.y * 0.22
+	var out := [_fine(_soft(h, Vector3.ZERO, fur, Vector3.ZERO, SKULL))]
+	for side: float in [-1.0, 1.0]:  # cheeks
+		out.append(_soft(Vector3(h.x * 0.5, h.y * 0.5, h.z * 0.62), Vector3(side * h.x * 0.27, -h.y * 0.17, -h.z * 0.1), fur))
+	var y := -h.y * 0.2
 	var front := -h.z / 2.0
 	match species.snout:
 		"long":
-			# A dog's: a long muzzle with a dark lip line and a jaw under it.
-			out.append(box(Vector3(m.x, m.y * 0.75, m.z + 0.03), Vector3(0, y + 0.012, front - m.z / 2.0 + 0.012), chest))
-			out.append(box(Vector3(m.x * 0.8, m.y * 0.4, m.z), Vector3(0, y - m.y * 0.36, front - m.z / 2.0 + 0.025), chest))
-			out.append(box(Vector3(0.05, 0.04, 0.035), Vector3(0, y + m.y * 0.38, front - m.z), species.nose))
+			# A dog's: a long muzzle with a jaw under it and a smile.
+			out.append(_fine(_long(Vector3(m.x * 1.08, m.y * 0.9, m.z + 0.09), Vector3(0, y + 0.012, front - m.z / 2.0 + 0.045), chest, Vector3.ZERO, SoftShape.PILL, 0.82, 1.0)))
+			out.append(_long(Vector3(m.x * 0.82, m.y * 0.6, m.z + 0.03), Vector3(0, y - m.y * 0.38, front - m.z / 2.0 + 0.045), chest.darkened(0.06)))
+			out.append(_fine(_soft(Vector3(0.056, 0.042, 0.042), Vector3(0, y + m.y * 0.36, front - m.z + 0.004), species.nose), 2))
+			out.append(_smile(0.06, Vector3(0, y - m.y * 0.1, front - m.z + 0.006), fur))
 		"narrow":
 			# A goat's: long and narrowing, with a little beard.
-			out.append(box(Vector3(m.x * 0.95, m.y * 0.95, m.z * 0.75), Vector3(0, y + 0.01, front - m.z * 0.3), fur))
-			out.append(box(Vector3(m.x * 0.74, m.y * 0.74, m.z * 0.6), Vector3(0, y, front - m.z * 0.68), chest))
-			out.append(box(Vector3(0.045, 0.022, 0.02), Vector3(0, y + m.y * 0.22, front - m.z * 0.98), species.nose))
-			out.append(box(Vector3(0.04, 0.09, 0.035), Vector3(0, y - m.y * 0.72, front - m.z * 0.45), chest, Vector3(0.2, 0, 0)))
+			out.append(_fine(_long(Vector3(m.x * 1.05, m.y * 1.15, m.z + 0.09), Vector3(0, y + 0.004, front - m.z * 0.32), fur, Vector3.ZERO, SoftShape.PILL, 0.72, 1.0)))
+			out.append(_soft(Vector3(m.x * 0.86, m.y * 0.86, m.z * 0.62), Vector3(0, y - 0.004, front - m.z * 0.62), chest))
+			out.append(_fine(_soft(Vector3(0.042, 0.022, 0.024), Vector3(0, y + m.y * 0.22, front - m.z * 0.9), species.nose), 2))
+			out.append(_soft(Vector3(0.045, 0.1, 0.04), Vector3(0, y - m.y * 0.68, front - m.z * 0.4), chest, Vector3(0.2, 0, 0), SoftShape.BALL, 1.0, 0.4))
+			out.append(_smile(0.045, Vector3(0, y - m.y * 0.16, front - m.z * 0.9), fur))
 		"soft":
 			# A hopper's: two round cheeks at the front and a tiny nose.
 			for side: float in [-1.0, 1.0]:
-				out.append(box(Vector3(m.x * 0.62, m.y * 1.2, 0.05), Vector3(side * m.x * 0.27, y, front - 0.012), chest))
-			out.append(box(Vector3(0.028, 0.02, 0.02), Vector3(0, y + m.y * 0.55, front - 0.035), species.nose))
+				out.append(_fine(_soft(Vector3(m.x * 0.7, m.y * 1.3, 0.06), Vector3(side * m.x * 0.27, y, front + 0.006), chest), 2))
+			out.append(_fine(_soft(Vector3(0.03, 0.022, 0.022), Vector3(0, y + m.y * 0.55, front - 0.02), species.nose), 2))
 		"button":
 			# A moss puff's: hardly any, a round button of a nose in a pale face.
-			out.append(box(Vector3(h.x * 0.62, h.y * 0.4, 0.03), Vector3(0, y + 0.012, front - 0.005), chest))
-			out.append(box(Vector3(0.05, 0.036, 0.03), Vector3(0, y + 0.03, front - 0.022), species.nose))
+			out.append(_soft(Vector3(h.x * 0.62, h.y * 0.46, 0.09), Vector3(0, y + 0.012, front + 0.03), chest))
+			out.append(_fine(_soft(Vector3(0.054, 0.042, 0.04), Vector3(0, y + 0.034, front - 0.012), species.nose), 2))
+			out.append(_smile(0.05, Vector3(0, y - 0.006, front - 0.013), fur))
 		"whiskers":
 			# A shore creature's: a broad pale muzzle with long whiskers.
-			out.append(box(Vector3(m.x * 1.1, m.y, m.z + 0.02), Vector3(0, y, front - m.z / 2.0 + 0.02), chest))
-			out.append(box(Vector3(0.055, 0.032, 0.025), Vector3(0, y + m.y * 0.42, front - m.z + 0.004), species.nose))
 			for side: float in [-1.0, 1.0]:
+				out.append(_fine(_soft(Vector3(m.x * 0.68, m.y * 1.1, m.z + 0.05), Vector3(side * m.x * 0.25, y, front - m.z / 2.0 + 0.035), chest), 2))
 				for i in 2:
-					out.append(box(Vector3(0.12, 0.007, 0.007), Vector3(side * (m.x * 0.5 + 0.05), y - 0.008 + i * 0.026, front - m.z * 0.55), Color.WHITE, Vector3(0, side * 0.3, side * (i * 0.32 - 0.12))))
+					out.append(_soft(Vector3(0.13, 0.006, 0.006), Vector3(side * (m.x * 0.5 + 0.05), y - 0.008 + i * 0.026, front - m.z * 0.45), Color.WHITE, Vector3(0, side * 0.3, side * (i * 0.32 - 0.12))))
+			out.append(_fine(_soft(Vector3(0.056, 0.036, 0.03), Vector3(0, y + m.y * 0.42, front - m.z + 0.016), species.nose), 2))
 		"beak":
 			# A sea bird's: straight, hooked at the tip.
-			out.append(box(Vector3(m.x, m.y * 0.8, m.z), Vector3(0, y + 0.02, front - m.z / 2.0 + 0.015), species.nose))
-			out.append(box(Vector3(m.x * 0.7, m.y * 0.9, 0.03), Vector3(0, y + 0.008, front - m.z + 0.012), species.nose.darkened(0.15)))
-			out.append(box(Vector3(h.x * 0.9, h.y * 0.4, 0.03), Vector3(0, y - 0.01, front + 0.01), chest))
+			out.append(_long(Vector3(m.x * 1.1, m.y * 0.9, m.z + 0.05), Vector3(0, y + 0.02, front - m.z / 2.0 + 0.035), species.nose, Vector3.ZERO, SoftShape.PILL, 0.55, 1.0))
+			out.append(_soft(Vector3(m.x * 0.6, m.y * 0.85, 0.032), Vector3(0, y + 0.008, front - m.z + 0.016), species.nose.darkened(0.15)))
+			out.append(_soft(Vector3(h.x * 0.8, h.y * 0.46, 0.08), Vector3(0, y - 0.01, front + 0.04), chest))
 		"fuzzy":
 			# A moth's: a soft ruff and no more.
-			out.append(box(Vector3(h.x * 0.9, h.y * 0.42, 0.05), Vector3(0, -h.y * 0.34, front + 0.012), chest))
+			for i in 5:
+				var a := (i - 2) * 0.5
+				out.append(_soft(Vector3(h.x * 0.34, h.y * 0.42, 0.07), Vector3(sin(a) * h.x * 0.42, -h.y * 0.3 - cos(a) * h.y * 0.06, front * 0.75 + absf(a) * 0.02), chest))
+			out.append(_smile(0.03, Vector3(0, -h.y * 0.12, front - 0.001), fur))
 		_:
-			# A cat's: short and pale, a small nose over it.
-			out.append(box(Vector3(m.x, m.y, m.z + 0.03), Vector3(0, y, front - m.z / 2.0 + 0.02), chest))
-			out.append(box(Vector3(m.x * 0.6, 0.03, 0.04), Vector3(0, y - m.y * 0.55, front - 0.004), chest))
-			out.append(box(Vector3(0.032, 0.024, 0.02), Vector3(0, y + m.y * 0.44, front - m.z + 0.003), species.nose))
+			# A cat's: two soft pads, a small nose over them, and a mouth.
+			for side: float in [-1.0, 1.0]:
+				out.append(_fine(_soft(Vector3(m.x * 0.62, m.y * 0.95, m.z + 0.045), Vector3(side * m.x * 0.24, y, front - m.z / 2.0 + 0.034), chest), 2))
+				for i in 2:
+					out.append(_soft(Vector3(0.1, 0.005, 0.005), Vector3(side * (m.x * 0.5 + 0.045), y + 0.002 + i * 0.018, front - m.z * 0.25), chest.lightened(0.3), Vector3(0, side * 0.3, side * (i * 0.3 - 0.12))))
+			out.append(_soft(Vector3(m.x * 0.6, 0.04, 0.05), Vector3(0, y - m.y * 0.5, front + 0.004), chest))
+			out.append(_fine(_soft(Vector3(0.034, 0.026, 0.026), Vector3(0, y + m.y * 0.4, front - m.z + 0.012), species.nose), 2))
 	if species.ears == "antlers":
 		# S7-0: a reindeer's: up and out, with three points each.
 		for side: float in [-1.0, 1.0]:
-			var at := Vector3(side * h.x * 0.27, h.y / 2.0, 0.03)
+			var at := Vector3(side * h.x * 0.24, h.y * 0.42, 0.03)
 			var c := species.horn_color
-			out.append(box(Vector3(0.026, 0.14, 0.026), at + Vector3(side * 0.025, 0.06, 0.01), c, Vector3(0.25, 0, side * -0.4)))
-			out.append(box(Vector3(0.024, 0.15, 0.024), at + Vector3(side * 0.07, 0.18, 0.03), c, Vector3(0.1, 0, side * -0.25)))
-			out.append(box(Vector3(0.02, 0.09, 0.02), at + Vector3(side * 0.035, 0.1, -0.03), c, Vector3(-0.9, 0, 0)))
-			out.append(box(Vector3(0.02, 0.09, 0.02), at + Vector3(side * 0.115, 0.17, 0.02), c, Vector3(0, 0, side * -0.95)))
-			out.append(box(Vector3(0.02, 0.08, 0.02), at + Vector3(side * 0.05, 0.25, 0.03), c, Vector3(0, 0, side * 0.5)))
+			for p: Array in [[Vector3(0.034, 0.19, 0.034), Vector3(0.025, 0.06, 0.01), Vector3(0.25, 0, -0.4)], [Vector3(0.03, 0.2, 0.03), Vector3(0.07, 0.18, 0.03), Vector3(0.1, 0, -0.25)],
+					[Vector3(0.024, 0.12, 0.024), Vector3(0.035, 0.1, -0.03), Vector3(-0.9, 0, 0)], [Vector3(0.024, 0.12, 0.024), Vector3(0.115, 0.17, 0.02), Vector3(0, 0, -0.95)],
+					[Vector3(0.024, 0.11, 0.024), Vector3(0.05, 0.25, 0.03), Vector3(0, 0, 0.5)]]:
+				var off: Vector3 = p[1]
+				var turn: Vector3 = p[2]
+				out.append(_soft(p[0], at + Vector3(side * off.x, off.y, off.z), c, Vector3(turn.x, 0, side * turn.z), SoftShape.PILL, 0.8, 1.0))
 	if species.ears == "horns":
 		# Short horns curving back.
 		for side: float in [-1.0, 1.0]:
-			var at := Vector3(side * h.x * 0.29, h.y / 2.0, 0.01)
-			out.append(box(Vector3(0.042, 0.09, 0.042), at + Vector3(0, 0.03, 0.01), species.horn_color, Vector3(0.45, 0, 0)))
-			out.append(box(Vector3(0.036, 0.08, 0.036), at + Vector3(0, 0.085, 0.045), species.horn_color, Vector3(0.95, 0, 0)))
-			out.append(box(Vector3(0.026, 0.06, 0.026), at + Vector3(0, 0.112, 0.095), species.horn_color, Vector3(1.45, 0, 0)))
+			var at := Vector3(side * h.x * 0.25, h.y * 0.44, 0.01)
+			out.append(_soft(Vector3(0.05, 0.11, 0.05), at + Vector3(0, 0.03, 0.01), species.horn_color, Vector3(0.45, 0, 0), SoftShape.PILL))
+			out.append(_soft(Vector3(0.043, 0.1, 0.043), at + Vector3(0, 0.082, 0.043), species.horn_color, Vector3(0.95, 0, 0), SoftShape.PILL))
+			out.append(_soft(Vector3(0.034, 0.09, 0.034), at + Vector3(0, 0.108, 0.095), species.horn_color.lightened(0.1), Vector3(1.45, 0, 0), SoftShape.PILL, 0.5, 1.0))
 	return out
 
 
-## One ear: {boxes (about where it joins the head), at (that place, from the head's middle)}.
-static func _ear(species: PetSpecies, side: float, head: Vector3, fur: Color, chest: Color) -> Dictionary:
-	var top := head.y / 2.0
+static func _smile(width: float, at: Vector3, fur: Color) -> Dictionary:
+	return SoftShape.curve(width, 0.008, 0.012, 0.014, at, fur.darkened(0.6))
+
+
+## One ear: {shapes (about where it joins the head), at (that place, from the head's middle)}.
+static func _ear(species: PetSpecies, side: float, b: Dictionary, fur: Color, chest: Color) -> Dictionary:
+	var head: Vector3 = b.head
 	var x := side * head.x * 0.25
 	var inner := chest.lerp(species.nose, 0.45)
 	match species.ears:
 		"floppy":
 			# Folded over at the top and hanging down beside the head.
-			return {"at": Vector3(x * 1.9, top - 0.02, 0.01), "boxes": [
-				box(Vector3(0.05, 0.035, 0.075), Vector3(side * 0.008, 0, 0), fur),
-				box(Vector3(0.034, 0.13, 0.08), Vector3(side * 0.026, -0.065, -0.005), fur.darkened(0.12), Vector3(0, 0, side * 0.16))]}
+			x *= 1.7
+			return {"at": Vector3(x, _crown(b, x) - 0.005, 0.01), "shapes": [
+				_soft(Vector3(0.07, 0.05, 0.085), Vector3(side * 0.006, 0, 0), fur.darkened(0.06)),
+				_soft(Vector3(0.042, 0.17, 0.1), Vector3(side * 0.03, -0.068, -0.005), fur.darkened(0.12), Vector3(0, 0, side * 0.16), SoftShape.BALL, 0.8, 1.1)]}
 		"round":
-			return {"at": Vector3(x * 1.5, top - 0.01, 0.0), "boxes": [
-				box(Vector3(0.075, 0.07, 0.035), Vector3(0, 0.025, 0), fur), box(Vector3(0.042, 0.038, 0.012), Vector3(0, 0.025, -0.016), inner)]}
+			x *= 1.5
+			return {"at": Vector3(x, _crown(b, x) - 0.012, 0.0), "shapes": [
+				_soft(Vector3(0.09, 0.088, 0.045), Vector3(side * 0.008, 0.03, 0), fur), _soft(Vector3(0.055, 0.052, 0.02), Vector3(side * 0.008, 0.03, -0.018), inner)]}
 		"long":
 			# Tall, upright and leaning out a little.
-			return {"at": Vector3(x * 1.1, top - 0.02, 0.02), "boxes": [
-				box(Vector3(0.05, 0.13, 0.03), Vector3(0, 0.06, 0), fur, Vector3(0, 0, side * -0.08)),
-				box(Vector3(0.042, 0.11, 0.026), Vector3(side * 0.012, 0.155, 0.004), fur, Vector3(0, 0, side * -0.14)),
-				box(Vector3(0.024, 0.16, 0.01), Vector3(side * 0.006, 0.1, -0.014), inner, Vector3(0, 0, side * -0.1))]}
+			return {"at": Vector3(x, _crown(b, x) - 0.02, 0.02), "shapes": [
+				_soft(Vector3(0.068, 0.26, 0.042), Vector3(side * 0.01, 0.115, 0), fur, Vector3(0, 0, side * -0.1), SoftShape.BALL, 0.95, 0.8, 0.3),
+				_soft(Vector3(0.036, 0.19, 0.02), Vector3(side * 0.01, 0.115, -0.014), inner, Vector3(0, 0, side * -0.1), SoftShape.BALL, 1.0, 0.8, 0.5)]}
 		"crest":
-			# Two short feathers swept back from the crown.
-			return {"at": Vector3(side * 0.022, top - 0.01, 0.02), "boxes": [
-				box(Vector3(0.026, 0.028, 0.12), Vector3(0, 0.016, 0.05), species.horn_color, Vector3(0.5, 0, 0))]}
+			# Short feathers swept back from the crown.
+			return {"at": Vector3(side * 0.02, _crown(b, 0.02) - 0.012, 0.02), "shapes": [
+				_long(Vector3(0.032, 0.034, 0.15), Vector3(0, 0.018, 0.05), species.horn_color, Vector3(0.5, 0, 0), SoftShape.BALL, 1.0, 0.5)]}
 		"feelers":
 			# A moth's: thin, with a feathery comb.
-			return {"at": Vector3(x * 0.9, top - 0.005, -0.03), "boxes": [
-				box(Vector3(0.012, 0.15, 0.012), Vector3(side * 0.025, 0.07, -0.02), chest, Vector3(-0.35, 0, side * -0.4)),
-				box(Vector3(0.055, 0.075, 0.01), Vector3(side * 0.04, 0.105, -0.035), chest, Vector3(-0.35, 0, side * -0.4))]}
+			return {"at": Vector3(x * 0.9, _crown(b, x) - 0.008, -0.03), "shapes": [
+				_soft(Vector3(0.012, 0.17, 0.012), Vector3(side * 0.025, 0.07, -0.02), chest, Vector3(-0.35, 0, side * -0.4)),
+				_soft(Vector3(0.06, 0.11, 0.014), Vector3(side * 0.04, 0.105, -0.035), chest, Vector3(-0.35, 0, side * -0.4))]}
 		"horns", "antlers":
 			# (They are part of the head.) A small ear poking out sideways under each.
-			return {"at": Vector3(side * head.x * 0.46, top - 0.05, 0.02), "boxes": [
-				box(Vector3(0.09, 0.034, 0.045), Vector3(side * 0.04, -0.008, 0), fur, Vector3(0, 0, side * -0.3)),
-				box(Vector3(0.055, 0.012, 0.028), Vector3(side * 0.045, -0.012, -0.014), inner, Vector3(0, 0, side * -0.3))]}
-	# Pointed: narrowing in two steps, pink inside.
-	return {"at": Vector3(x * 1.35, top - 0.012, 0.0), "boxes": [
-		box(Vector3(0.078, 0.05, 0.038), Vector3(0, 0.02, 0), fur), box(Vector3(0.048, 0.05, 0.032), Vector3(0, 0.052, 0.002), fur),
-		box(Vector3(0.036, 0.045, 0.01), Vector3(0, 0.026, -0.017), inner)]}
+			return {"at": Vector3(side * head.x * 0.47, head.y * 0.24, 0.02), "shapes": [
+				_soft(Vector3(0.12, 0.05, 0.055), Vector3(side * 0.045, -0.008, 0), fur, Vector3(0, 0, side * -0.3)),
+				_soft(Vector3(0.08, 0.024, 0.034), Vector3(side * 0.05, -0.012, -0.018), inner, Vector3(0, 0, side * -0.3))]}
+	# Pointed, with a soft tip, pink inside.
+	x *= 1.4
+	return {"at": Vector3(x, _crown(b, x) - 0.022, 0.0), "shapes": [
+		_soft(Vector3(0.1, 0.13, 0.046), Vector3(side * 0.004, 0.045, 0), fur, Vector3(0, 0, side * -0.12), SoftShape.PILL, 0.22, 1.0),
+		_soft(Vector3(0.062, 0.088, 0.02), Vector3(side * 0.004, 0.036, -0.018), inner, Vector3(-0.1, 0, side * -0.12), SoftShape.PILL, 0.22, 1.0)]}
 
 
 ## The lower half of a leg (from the knee down, `half` long) with its foot.
 static func _shin(feet: String, half: float, w: float, back: bool, fur: Color, chest: Color) -> Array:
-	var out := [box(Vector3(w * 0.86, half + 0.02, w * 0.9), Vector3(0, -half / 2.0 + 0.01, 0), fur)]
+	var out := [_soft(Vector3(w * 0.95, half + 0.05, w), Vector3(0, -half / 2.0 + 0.02, 0), fur, Vector3.ZERO, SoftShape.PILL, 1.0, 0.86)]
 	match feet:
 		"hooves":
-			out.append(box(Vector3(w * 1.02, 0.045, w * 1.1), Vector3(0, -half + 0.022, -0.004), chest.darkened(0.7)))
+			out.append(_soft(Vector3(w * 1.08, 0.055, w * 1.2), Vector3(0, -half + 0.0275, -0.004), chest.darkened(0.7), Vector3.ZERO, SoftShape.DISC, 0.85, 1.0))
 		"webbed":
-			out.append(box(Vector3(w * 1.75, 0.026, w * 1.9), Vector3(0, -half + 0.013, -w * 0.4), chest.darkened(0.35) if w > 0.05 else Color("#e39a4a")))
+			out.append(_soft(Vector3(w * 1.9, 0.03, w * 2.1), Vector3(0, -half + 0.015, -w * 0.4), chest.darkened(0.35) if w > 0.05 else Color("#e39a4a")))
 		"claws":
 			# Broad front paws to dig with, three pale claws on each.
-			var broad := w * (1.2 if back else 1.6)
-			out.append(box(Vector3(broad, 0.045, w * 1.4), Vector3(0, -half + 0.022, -w * 0.2), fur.lightened(0.15)))
+			var broad := w * (1.3 if back else 1.7)
+			out.append(_soft(Vector3(broad, 0.055, w * 1.6), Vector3(0, -half + 0.0275, -w * 0.2), fur.lightened(0.15)))
 			for k in ([] if back else [-1, 0, 1]):
-				out.append(box(Vector3(w * 0.3, 0.03, w * 0.7), Vector3(k * w * 0.5, -half + 0.017, -w * 1.1), chest.lightened(0.3)))
+				out.append(_long(Vector3(w * 0.32, 0.032, w * 0.85), Vector3(k * w * 0.5, -half + 0.018, -w * 1.05), chest.lightened(0.3), Vector3.ZERO, SoftShape.PILL, 0.4, 1.0))
 		"big":
 			# Long hind feet to bound with, small front paws.
-			var l := w * (2.1 if back else 1.25)
-			out.append(box(Vector3(w * 1.05, 0.038, l), Vector3(0, -half + 0.019, w * 0.5 - l / 2.0), chest))
+			var l := w * (2.3 if back else 1.4)
+			out.append(_fine(_long(Vector3(w * 1.2, 0.05, l), Vector3(0, -half + 0.025, w * 0.5 - l / 2.0), chest), 2))
 		_:
-			out.append(box(Vector3(w * 1.14, 0.042, w * 1.4), Vector3(0, -half + 0.021, -w * 0.18), chest))
+			out.append(_fine(_soft(Vector3(w * 1.32, 0.056, w * 1.65), Vector3(0, -half + 0.028, -w * 0.2), chest), 2))
 	return out
 
 
@@ -293,23 +360,25 @@ static func _tail(kind: String, fur: Color, chest: Color) -> Array[ArrayMesh]:
 	var out: Array[ArrayMesh] = []
 	match kind:
 		"short":
-			out.append(mesh([box(Vector3(0.065, 0.06, 0.16), Vector3(0, 0, 0.05), fur), box(Vector3(0.045, 0.03, 0.1), Vector3(0, -0.02, 0.06), chest)]))
+			out.append(SoftShape.mesh([_long(Vector3(0.08, 0.075, 0.19), Vector3(0, 0, 0.05), fur, Vector3.ZERO, SoftShape.PILL, 1.0, 0.6), _long(Vector3(0.055, 0.04, 0.12), Vector3(0, -0.022, 0.06), chest)]))
 		"bushy":
 			for i in 3:
-				var w: float = [0.085, 0.125, 0.09][i]
-				out.append(mesh([box(Vector3(w, w, 0.18), Vector3(0, 0, 0.055), chest if i == 2 else fur)]))
+				var w: float = [0.1, 0.145, 0.115][i]
+				out.append(SoftShape.mesh([_long(Vector3(w, w, 0.21), Vector3(0, 0, 0.055), chest if i == 2 else fur, Vector3.ZERO, SoftShape.BALL if i == 2 else SoftShape.PILL, 1.0, 0.5 if i == 2 else 1.0)]))
 		"rudder":
 			for i in 2:
-				out.append(mesh([box(Vector3(0.13 - i * 0.035, 0.05 - i * 0.012, 0.2), Vector3(0, 0, 0.07), fur if i == 0 else fur.darkened(0.12))]))
+				out.append(SoftShape.mesh([_long(Vector3(0.15 - i * 0.035, 0.065 - i * 0.014, 0.23), Vector3(0, 0, 0.07), fur if i == 0 else fur.darkened(0.12), Vector3.ZERO, SoftShape.PILL, 1.0, 0.75)]))
 		"fan":
-			out.append(mesh([box(Vector3(0.1, 0.03, 0.17), Vector3(0, 0, 0.06), chest), box(Vector3(0.05, 0.028, 0.15), Vector3(-0.05, 0, 0.065), chest, Vector3(0, -0.3, 0)),
-				box(Vector3(0.05, 0.028, 0.15), Vector3(0.05, 0, 0.065), chest, Vector3(0, 0.3, 0))]))
+			var feathers := []
+			for k: float in [-1.0, 0.0, 1.0]:
+				feathers.append(_soft(Vector3(0.065, 0.03, 0.19), Vector3(k * 0.045, 0.0, 0.065), chest.darkened(0.05 * absf(k)), Vector3(0, k * 0.3, 0)))
+			out.append(SoftShape.mesh(feathers))
 		"puff":
-			out.append(mesh([box(Vector3(0.11, 0.11, 0.1), Vector3(0, 0, 0.03), chest)]))
+			out.append(SoftShape.mesh([_soft(Vector3.ONE * 0.13, Vector3(0, 0, 0.03), chest)]))
 		_:
 			for i in 3:
-				var w := 0.055 - i * 0.004
-				out.append(mesh([box(Vector3(w, w, 0.15), Vector3(0, 0, 0.06), fur)]))
+				var w := 0.062 - i * 0.004
+				out.append(SoftShape.mesh([_long(Vector3(w, w, 0.18), Vector3(0, 0, 0.06), fur)]))
 	return out
 
 

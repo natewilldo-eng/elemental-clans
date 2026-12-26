@@ -39,7 +39,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/pets/pet_state_machine.gd | Host-side pet logic: states, recovery, serialization |
 | scripts/systems/pets/pet_species.gd | Pet species from data/pets/*.json (look, size, speeds, biome, taming) |
 | scripts/world/pet_body.gd | A pet in the world: host physics, client smoothing |
-| scripts/world/{pet_shape,pet_animator}.gd | S5-7: a creature's parts built from its species (shared meshes), and how they move: legs, tail, ears, wings, gaze, blinking, breathing. Only looks, worked out on each peer |
+| scripts/world/{pet_shape,pet_animator}.gd | S5-7, S9-2: a creature's parts built from its species of SoftShape's rounded shapes (shared meshes; PetShape.box and mesh make bevelled boxes for things), and how they move: legs, tail, ears, wings, gaze, blinking, breathing. Only looks, worked out on each peer |
 | scripts/systems/pets/wild_spawner.gd | Where wild creatures live, from the seed, by biome (and height above the sea, S5-8) (pure functions) |
 | scripts/systems/pets/pet_trust.gd | Taming progress per creature and player (patience, return, fetch); saved |
 | scripts/systems/pets/pet_names.gd | Pet name rules and the family-friendly word filter (data/name_filter.json) |
@@ -79,7 +79,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/networking/homecoming.gd, data/npcs/returning/people.json | S5-32: people come back to places that players mend (the lighthouse, the old bridge, the library, the watchtower): host decides and saves (`folk`), the rest is from the seed, the clock and the blocks |
 | scripts/networking/travel_sync.gd, scripts/ui/travel_panel.gd | S5-35: T: going to another player or bringing them here: host decides, guests ask first (Y/N) |
 | scripts/networking/charm_sync.gd | S5-33: what the memory stones' keepsakes do while carried: quick saplings, a glow that keeps the mist off, easier trust |
-| scripts/systems/structures/repair_check.gd | S5-32: when a ruined building counts as repaired, in any style (the library, the watchtower's lookout): floor, walls, roof, lights |
+| scripts/systems/structures/repair_check.gd | S5-32: when a ruined building counts as repaired, in any style (the library, the watchtower's lookout): floor, walls, roof, lights; and where it is still open (StructureSync.show_gaps, S9-1) |
 | scripts/world/soft_shape.gd | S8-17: smooth, rounded shapes (tapered, curved) that people are built from, as one mesh; simpler far off |
 | scripts/systems/player/player_look.gd, scripts/ui/character_panel.gd | How a player looks (boy, girl or man, hair style, beard, outfit, and colours for skin, hair, eyes, top, trousers, boots; S5-40): saved per player, checked by the host, chosen in the main menu |
 | BuildingController.{cut_around,host_work}, BlockLibrary.turned | S6-21: what a sickle, a shovel and a builder's hammer do besides breaking faster |

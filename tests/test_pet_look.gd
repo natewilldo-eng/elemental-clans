@@ -36,6 +36,19 @@ func test_every_species_has_its_own_face_and_feet_and_builds() -> void:
 	assert_true(str(bad.problems).contains("snout") and str(bad.problems).contains("feet"))
 
 
+func test_eyes_lie_on_the_head_and_ears_join_it() -> void:
+	for id: String in SPECIES:
+		var a := _look(id)
+		var b := PetShape.build_of(a.species)
+		var skull := PetShape._skull(b)
+		var box := a.eyes.mesh.get_aabb()
+		var front := a.eyes.position.z + box.position.z
+		assert_true(front < -SoftShape.front(skull, PetShape.SKULL, b.head.x * 0.27, b.head.y * 0.15) and front > -skull.z / 2.0 - 0.03, "%s: eyes neither sunk in nor sticking out (%.3f)" % [id, front])
+		for ear in a.ears:
+			assert_true(absf(ear.position.y) <= skull.y / 2.0 and absf(ear.position.x) <= skull.x / 2.0, "%s: ears on the head" % id)
+		a.free()
+
+
 func test_boxes_are_bevelled_and_face_outward() -> void:
 	var m := PetShape.mesh([PetShape.box(Vector3(1, 2, 3), Vector3(5, 0, 0), Color.RED)])
 	assert_true(m.get_aabb().is_equal_approx(AABB(Vector3(4.5, -1, -1.5), Vector3(1, 2, 3))))

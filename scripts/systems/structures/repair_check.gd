@@ -17,8 +17,10 @@ const ROOF_REACH := 16
 ## What the building at `origin` (its floor's corner) of `size` still needs. `marker`: wall_top (the highest wall
 ## row that counts), wall_from (the lowest: 1), open_floor, open_walls, open_roof (cells that may stay open), roof
 ## (false: it may stand under the open sky, and lights on its walls count too) and lights (how many it takes: 1). `block_at`:
-## Callable(Vector3i) -> int; `is_light`: Callable(int) -> bool.
-static func missing(origin: Vector3i, size: Vector3i, marker: Dictionary, block_at: Callable, is_light: Callable) -> Array[String]:
+## Callable(Vector3i) -> int; `is_light`: Callable(int) -> bool. `gaps` (S9-1) is filled with where: {part: [Vector3i]}, only
+## for parts that are missing (doorways and windows are among them: nobody can tell which holes are meant to be).
+static func missing(origin: Vector3i, size: Vector3i, marker: Dictionary, block_at: Callable, is_light: Callable, gaps: Dictionary = {}) -> Array[String]:
+	gaps.merge({"floor": [], "walls": [], "roof": []}, true)
 	var wall_top := JsonUtil.int_or(marker.get("wall_top"), 3)
 	var floor_open := 0
 	var wall_open := 0
@@ -32,6 +34,7 @@ static func missing(origin: Vector3i, size: Vector3i, marker: Dictionary, block_
 				for y in range(JsonUtil.int_or(marker.get("wall_from"), 1), wall_top + 1):
 					if BlockLibrary.walk_through(int(block_at.call(at + Vector3i(0, y, 0)))):
 						wall_open += 1
+						gaps.walls.append(at + Vector3i(0, y, 0))
 				if not roofed:  # (a lookout: its lamps may as well stand on the wall)
 					for y in range(1, ROOF_REACH + 1):
 						if bool(is_light.call(int(block_at.call(at + Vector3i(0, y, 0))))):
@@ -39,6 +42,7 @@ static func missing(origin: Vector3i, size: Vector3i, marker: Dictionary, block_
 				continue
 			if BlockLibrary.walk_through(int(block_at.call(at))):
 				floor_open += 1
+				gaps.floor.append(at)
 			var covered := false
 			for y in range(1, ROOF_REACH + 1):
 				var id := int(block_at.call(at + Vector3i(0, y, 0)))
@@ -49,6 +53,7 @@ static func missing(origin: Vector3i, size: Vector3i, marker: Dictionary, block_
 					break
 			if roofed and not covered:
 				roof_open += 1
+				gaps.roof.append(at + Vector3i(0, wall_top + 1, 0))
 	var out: Array[String] = []
 	if floor_open > JsonUtil.int_or(marker.get("open_floor"), 0):
 		out.append("floor")
@@ -58,15 +63,23 @@ static func missing(origin: Vector3i, size: Vector3i, marker: Dictionary, block_
 		out.append("roof")
 	if lights < JsonUtil.int_or(marker.get("lights"), 1):
 		out.append("light")
+	_only(gaps, out)
 	return out
+
+
+static func _only(gaps: Dictionary, parts: Array[String]) -> void:
+	for part: String in gaps.keys():
+		if not part in parts:
+			gaps.erase(part)
 
 
 ## What the old city square whose corner is at `origin` still needs (S5-39). `marker`: size (its cells along a side),
 ## radius (of the paving), open_floor (paving cells that may stay open), stairs [x, z, width, depth] (the way down to
 ## the catacombs: never counted), columns [[x, z], ...] with column_height (blocks above the paving), and lights (how
 ## many it takes, anywhere on the square up to `reach` blocks up). `placed`: {Vector3i: block id}, what players
-## changed around there: a square has no light of its own, so only those are looked at.
-static func square_missing(origin: Vector3i, marker: Dictionary, block_at: Callable, placed: Dictionary, is_light: Callable) -> Array[String]:
+## changed around there: a square has no light of its own, so only those are looked at. `open`: as `gaps` above.
+static func square_missing(origin: Vector3i, marker: Dictionary, block_at: Callable, placed: Dictionary, is_light: Callable, open: Dictionary = {}) -> Array[String]:
+	open.merge({"paving": [], "columns": []}, true)
 	var side := JsonUtil.int_or(marker.get("size"), 21)
 	var middle := (side - 1) / 2.0
 	var stairs: Array = marker.get("stairs", [0, 0, 0, 0])
@@ -82,6 +95,7 @@ static func square_missing(origin: Vector3i, marker: Dictionary, block_at: Calla
 				var id := int(block_at.call(at))
 				if BlockLibrary.walk_through(id) or id in BlockLibrary.SOIL:
 					gaps += 1
+					open.paving.append(at)
 	for at: Vector3i in placed:
 		var from := at - origin
 		if from.y >= 1 and from.y <= JsonUtil.int_or(marker.get("reach"), 8) \
@@ -90,7 +104,10 @@ static func square_missing(origin: Vector3i, marker: Dictionary, block_at: Calla
 	var short := false
 	for c: Array in marker.get("columns", []):
 		for y in range(1, JsonUtil.int_or(marker.get("column_height"), 4) + 1):
-			short = short or BlockLibrary.walk_through(int(block_at.call(origin + Vector3i(int(c[0]), y, int(c[1])))))
+			var at := origin + Vector3i(int(c[0]), y, int(c[1]))
+			if BlockLibrary.walk_through(int(block_at.call(at))):
+				short = true
+				open.columns.append(at)
 	var out: Array[String] = []
 	if gaps > JsonUtil.int_or(marker.get("open_floor"), 0):
 		out.append("paving")
@@ -98,6 +115,7 @@ static func square_missing(origin: Vector3i, marker: Dictionary, block_at: Calla
 		out.append("columns")
 	if lights < JsonUtil.int_or(marker.get("lights"), 4):
 		out.append("light")
+	_only(open, out)
 	return out
 
 

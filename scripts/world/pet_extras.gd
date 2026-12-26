@@ -101,8 +101,8 @@ func hearts() -> void:
 func throw_ball(from: Vector3, to: Vector3) -> void:
 	drop_ball()
 	_ball = MeshInstance3D.new()
-	_ball.mesh = PetShape.mesh([PetShape.box(Vector3.ONE * BALL, Vector3.ZERO, Color(0.88, 0.34, 0.26)),
-		PetShape.box(Vector3(BALL * 1.04, BALL * 0.24, BALL * 1.04), Vector3.ZERO, Color(0.97, 0.9, 0.7))])
+	_ball.mesh = SoftShape.mesh([SoftShape.shape(Vector3.ONE * BALL, Vector3.ZERO, Color(0.88, 0.34, 0.26)),
+		SoftShape.shape(Vector3(BALL * 1.06, BALL * 0.24, BALL * 1.06), Vector3.ZERO, Color(0.97, 0.9, 0.7), Vector3.ZERO, SoftShape.DISC)])
 	_ball.material_override = PetAnimator._material()
 	_ball.top_level = true
 	add_child(_ball)

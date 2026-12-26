@@ -439,9 +439,26 @@ func test_a_mended_square_opens_the_chest_and_brings_the_wardens() -> void:
 	assert_false(s.note_text(s.spots[place + "/light_note"]).contains("Pencilled"), "the note about the light has its own puzzle")
 	var changed: Array = []
 	s.repair_changed.connect(func(k: String) -> void: changed.append([k, s.repairs[k].done]))
+	# S9-1: reading the note marks just the empty places, and they go out one by one as they are filled.
+	var marked := s.show_gaps(place + "/note")
+	assert_true(marked > 0 and marked == s.gap_cells().size())
+	for at in s.gap_cells():
+		var id := c.block_at(at)
+		assert_true(BlockLibrary.walk_through(id) or id in BlockLibrary.SOIL)
+	assert_eq(s.show_gaps(place + "/light_note"), 0, "the other note has nothing to mend")
+	s.show_gaps(place + "/note")
+	var first := s.gap_cells()[0]
+	if c.block_at(first) != 0:
+		c.world_edit(first, 0)
+	c.world_edit(first, BlockLibrary.PLANKS)
+	s.check_repairs()
+	assert_false(s.gap_cells().has(first))
+	assert_eq(s.gap_cells().size(), marked - 1)
 	_mend_square(c, r)
 	s.check_repairs()
 	assert_eq(r.missing, [] as Array[String])
+	s._process(0.1)
+	assert_eq([s.gap_cells().size(), s._gap_marks], [0, null], "nothing left to mark")
 	assert_eq(changed, [[key, true]])
 	assert_false(s.is_sealed(chest), "the wardens' chest opens")
 	a.h.tick()

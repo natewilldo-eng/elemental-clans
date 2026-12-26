@@ -185,11 +185,11 @@ func wear(neck: String, on_head: String) -> void:
 			continue
 		var s: Vector3 = _b.body
 		var h: Vector3 = _b.head
-		var unit := Vector3(s.x * 0.56, s.x * 0.56, s.z * 0.3) if i == 0 else Vector3(h.x, h.x, maxf(h.z, h.x * 0.85))
+		var unit := Vector3(s.x * 0.64, s.x * 0.56, s.z * 0.36) if i == 0 else Vector3(h.x, h.x, maxf(h.z, h.x * 0.85))
 		var boxes: Array = []
 		for b: Array in PetCare.data().wear[ids[i]].boxes:
-			boxes.append(PetShape.box(Vector3(b[0], b[1], b[2]) * unit, Vector3(b[3], b[4], b[5]) * unit, Color(b[6], b[7], b[8])))
-		var part := _part(PetShape.mesh(boxes), body if i == 0 else head, Vector3(0, s.y * 0.52, -s.z * 0.45) if i == 0 else Vector3(0, h.y / 2.0, 0.0))
+			boxes.append(SoftShape.shape(Vector3(b[0], b[1], b[2]) * unit, Vector3(b[3], b[4], b[5]) * unit, Color(b[6], b[7], b[8]), Vector3.ZERO, SoftShape.DISC if b[0] == b[2] else SoftShape.BALL))
+		var part := _part(SoftShape.mesh(boxes), body if i == 0 else head, Vector3(0, s.y * 0.46, -s.z * 0.45) if i == 0 else Vector3(0, h.y / 2.0, 0.0))
 		if i == 0:
 			part.rotation.x = -0.35  # (as the neck leans)
 		if _glowing:
@@ -205,8 +205,8 @@ func set_muddy(on: bool) -> void:
 		var boxes: Array = []
 		for at: Vector3 in [Vector3(0.52, -0.1, 0.25), Vector3(0.52, 0.2, -0.2), Vector3(-0.52, 0.05, 0.05), Vector3(-0.52, -0.25, -0.3), Vector3(0.15, 0.52, 0.2), Vector3(-0.2, 0.5, -0.1), Vector3(-0.1, 0.05, 0.52)]:
 			var flat := Vector3(0.05, s.y * 0.3, s.z * 0.2) if absf(at.x) > 0.5 else (Vector3(s.x * 0.3, 0.05, s.z * 0.16) if at.y > 0.4 else Vector3(s.x * 0.35, s.y * 0.3, 0.05))
-			boxes.append(PetShape.box(flat, at * s, mud.lightened(0.1 if at.z > 0.0 else 0.0)))
-		_mud = _part(PetShape.mesh(boxes), body, Vector3.ZERO)
+			boxes.append(SoftShape.shape(flat, at * s, mud.lightened(0.1 if at.z > 0.0 else 0.0)))
+		_mud = _part(SoftShape.mesh(boxes), body, Vector3.ZERO)
 		if _glowing:
 			_mud.material_override = glow
 	if _mud != null:
