@@ -63,7 +63,8 @@ func _build() -> void:
 	var title := Label.new()
 	title.text = Strings.t("ui.title")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 36)
+	title.add_theme_font_size_override("font_size", 40)
+	title.add_theme_font_override("font", HavenLook.heading())
 	title.add_theme_color_override("font_color", HavenLook.GOLD)
 	box.add_child(title)
 

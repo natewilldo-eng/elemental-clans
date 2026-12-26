@@ -8,6 +8,8 @@
   "markers": [
     {"type": "inscription", "id": "dawn_words", "pos": [1, 1, 4], "wall": [-1, 0, 0], "title": "inscription.dawn.title", "text": "inscription.dawn.shrine", "hidden": true},
     {"type": "chest", "id": "dawn", "pos": [4, 1, 1], "hidden": true, "loot": {"skystone": 4, "glowcap": 3}},
+    {"type": "song", "id": "song", "pos": [4, 1, 4], "stones": [[1, 1, 7], [0, 1, 4], [1, 1, 1], [7, 1, 1], [8, 1, 4]]},
+    {"type": "chest", "id": "song_chest", "pos": [6, 1, 2], "lock": "song", "loot": {"skystone": 2, "glass": 4, "honey": 1}},
     {"type": "note", "id": "note", "pos": [5, 1, 4], "title": "note.shrine.title", "text": "note.shrine.text"}
   ],
   "layers": [

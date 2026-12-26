@@ -27,7 +27,10 @@ func test_every_step_can_be_done_and_has_words() -> void:
 		for item: String in step.get("any", []):
 			assert_true(crafter.recipe_ids().any(func(r: String) -> bool: return crafter.recipes[r].outputs.has(item)), "can be made: " + item)
 	pack.add("birch_log", 1)
+	pack.add("berries", 1)
 	var r := Booklet.empty()
+	Booklet.add(r, "made", "planks")
+	Booklet.add(r, "made", "torch")
 	Booklet.add(r, "made", "workbench")
 	Booklet.add(r, "made", "stone_axe")
 	Booklet.add(r, "made", "bed")

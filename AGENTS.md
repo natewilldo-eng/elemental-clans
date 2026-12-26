@@ -43,7 +43,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/pets/wild_spawner.gd | Where wild creatures live, from the seed, by biome (and height above the sea, S5-8) (pure functions) |
 | scripts/systems/pets/pet_trust.gd | Taming progress per creature and player (patience, return, fetch); saved |
 | scripts/systems/pets/pet_names.gd | Pet name rules and the family-friendly word filter (data/name_filter.json) |
-| scripts/systems/pets/pet_care.gd, scripts/networking/pet_care_sync.gd, scripts/world/pet_extras.gd, data/pet_care.json | S6-5: caring for pets: food, company and coat, the bond, what they wear (pure rules, saved with the pet as `care`); the host doing it, bowls, finds; the bubble, hearts and ball seen around a pet |
+| scripts/systems/pets/pet_care.gd, scripts/networking/pet_care_sync.gd, scripts/world/pet_extras.gd, data/pet_care.json | S6-5: caring for pets: food, company and coat, the bond, what they wear (pure rules, saved with the pet as `care`); the host doing it, bowls, finds, and what some creatures can do (S11-5: growl, scent, flame); the bubble, hearts and ball seen around a pet |
 | scripts/ui/pets_panel.gd | P: your pets; follow, stay, go home, rename, give |
 | scripts/systems/npcs/dialogue_service.gd | The only entry point for NPC lines (retry + fallback + limits) |
 | scripts/systems/npcs/npc_dialogue_provider.gd | Provider interface |
@@ -74,6 +74,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/building/cloudbells.gd | S8-13 (host): Cloudbells, the flowers of the sky islands and of nowhere else: one to an island, again some days after it is picked; world edits, not terrain (saved as `cloudbells`). Their charm: CharmSync.CLOUD, HealthSync.soft |
 | scripts/world/lighthouse_light.gd | S5-11: a relit lighthouse's sweeping beams (lit by a light block on its stand: StructureSync.lamps) |
 | scripts/systems/puzzles/light_beam.gd, scripts/networking/puzzle_sync.gd | S5-11: the mirror puzzles in the old city squares: how light goes, turning mirrors (host), saved as `puzzles`; which one a square has comes from its name (S7-11: data/light_puzzles.json, with prisms) |
+| scripts/systems/puzzles/stone_song.gd | S11-6: the singing stones of the shrines ("song" markers): their tunes, from the place's name, and their sound; PuzzleSync does the rest (saved in `puzzles`) |
 | scripts/systems/building/villages.gd, data/structures/village | S5-12 (terrain v8): villages: levelled ground, pieces turned to face a square, everyone's daily route |
 | scripts/systems/npcs/village_people.gd, data/npcs/village/people.json | S5-12: who lives in a village, from templates and the seed (names, trades, looks, lines, places they know); never sent |
 | scripts/networking/homecoming.gd, data/npcs/returning/people.json | S5-32: people come back to places that players mend (the lighthouse, the old bridge, the library, the watchtower): host decides and saves (`folk`), the rest is from the seed, the clock and the blocks |

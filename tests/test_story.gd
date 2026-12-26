@@ -3,13 +3,14 @@ extends "res://tests/base_test.gd"
 
 const SEED := 12345
 
-static var _city := ""
+## Worked out once for the whole run, and kept on `host` (no static var: see test_updates.gd).
+const CITY := &"test_story_city"
 
 
 func _choice() -> String:
-	if _city == "":
-		_city = SilentValley.choose(SEED, [], {})
-	return _city
+	if not host.has_meta(CITY):
+		host.set_meta(CITY, SilentValley.choose(SEED, [], {}))
+	return str(host.get_meta(CITY))
 
 
 func _controller() -> BuildingController:

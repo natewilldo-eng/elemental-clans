@@ -196,7 +196,7 @@ Each step ends in something to play. **If a step isn't fun, we fix it or stop th
    a thrill?* If it doesn't, the rest won't work either.
 2. **The heart, roughly.** The Hush and the four lamps in a plain room, for one player and for four. It comes early because it is the riskiest part.
 3. **The lane and the three creatures.** (The lane is built: S11-4, with five lamps beyond the first two rather than ten, before step 2, so that there is
-   more to do in the valley. What the creatures can do is still to come.)
+   more to do in the valley. What the wild dog and the duskwing can do is built, S11-5; the vinetail's latch comes with the city.)
 4. **The city, the truth and carrying the flame.**
 5. **Morning, and joining it all together.**
 6. **Polish:** music, the look of the Hush, Orsa's face and manner, the first five minutes again.

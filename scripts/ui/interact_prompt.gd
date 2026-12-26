@@ -241,7 +241,7 @@ func show_given(peer: int, item: String, n: int, gave: bool) -> void:
 ## What the prompt says for pet `p` when E would feed, brush, dress or play with it (S6-5).
 func care_text(p: PetSync.Pet, held: String) -> String:
 	var line := Strings.t({"feed": "ui.interact.pet_feed", "brush": "ui.interact.pet_brush", "ball": "ui.interact.pet_ball",
-		"dress": "ui.interact.pet_dress"}[care.action_for(p, held)], {"name": p.pet_name, "item": _sync.building.registry.display_name(held)})
+		"dress": "ui.interact.pet_dress", "flame": "ui.interact.pet_flame"}[care.action_for(p, held)], {"name": p.pet_name, "item": _sync.building.registry.display_name(held)})
 	return line
 
 
@@ -363,6 +363,8 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 		return Strings.t("ui.interact.bowl_full" if spot.get("full", false) else ("ui.interact.bowl_fill" if spot.get("held", false) else "ui.interact.bowl_empty"))
 	if spot.type == "berries":
 		return Strings.t("ui.interact.crop" if spot.get("crop", false) else "ui.interact.berries")
+	if spot.type == "song":
+		return Strings.t("ui.interact.song_post" if spot.index < 0 else "ui.interact.song_stone")
 	if spot.type == "mirror":
 		return Strings.t("ui.interact.mirror_done" if spot.get("solved", false) else "ui.interact.mirror")
 	if spot.type == "lamp":
@@ -374,7 +376,7 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 	if spot.get("sealed", false):
 		if str(spot.marker.get("lock")).ends_with("/lamps"):
 			return Strings.t("ui.interact.chest_lamps", {"left": spot.get("dark", 0)})
-		return Strings.t("ui.interact.chest_wardens" if str(spot.marker.get("lock")).ends_with("/repair") else "ui.interact.chest_sealed")
+		return Strings.t("ui.interact.chest_song" if str(spot.marker.get("lock")).ends_with("/song") else "ui.interact.chest_wardens" if str(spot.marker.get("lock")).ends_with("/repair") else "ui.interact.chest_sealed")
 	if spot.type == "npc":
 		return Strings.t("ui.interact.talk", {"name": str(spot.get("name", ""))})
 	if spot.type == "memory_stone":
@@ -429,7 +431,7 @@ func _held_light() -> int:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and not _note.visible \
-			and _target.get("type", "") in ["mirror", "lamp"] and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			and _target.get("type", "") in ["mirror", "song", "lamp"] and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		interact(_target)
 		get_viewport().set_input_as_handled()
 		return
@@ -489,6 +491,8 @@ func interact(spot: Dictionary) -> void:
 		_npc.request_talk(spot.key, _camera.global_position)
 	elif spot.type == "memory_stone":
 		_memory.open_stone(spot.key)
+	elif spot.type == "song":
+		puzzles.request_ring(spot.key, spot.index)
 	elif spot.type == "mirror":
 		puzzles.request_turn(spot.key, spot.index)
 	elif spot.type == "lamp":
@@ -551,6 +555,9 @@ func _on_chest_finished(key: String, error: String, items: Dictionary, first: St
 		var lock := str(_sync.spots.get(key, {}).get("marker", {}).get("lock", ""))
 		if error == "sealed" and lock.ends_with("/repair"):  # (not the sun's: the wardens' chest waits for the square)
 			show_message(Strings.t("chest.error.wardens"))
+			return
+		if error == "sealed" and lock.ends_with("/song"):
+			show_message(Strings.t("ui.interact.chest_song"))
 			return
 		if error == "sealed" and lock.ends_with("/lamps"):
 			show_message(Strings.t("ui.interact.chest_lamps", {"left": _sync.lamps_dark(key.get_base_dir() + "/")}))

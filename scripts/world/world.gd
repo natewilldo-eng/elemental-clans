@@ -387,6 +387,7 @@ func _start(p_seed: int) -> void:
 	structures.light_data = BlockLightData.load_file(registry)
 	structures.hour = func() -> float: return day_night.clock.hour if day_night != null else 12.0
 	structures.unlocked = puzzles.is_solved
+	structures.singing = puzzles.add_song
 	structures.setup(world_seed, building, 1 if edit_sync.is_host else 0)
 	storage.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("storage") if not save.is_empty() else null)
 	chairs.setup(building, 1 if edit_sync.is_host else 0)
@@ -473,6 +474,8 @@ func _start(p_seed: int) -> void:
 	pet_sync.setup(building, meadow, terrain, 1 if edit_sync.is_host else 0, saved_pets)
 	pet_care.raining = func() -> bool: return day_night != null and Weather.amount(world_seed, Weather.RAIN, day_night.clock.day, day_night.clock.hour) > 0.3
 	pet_care.hidden_things = structures.chests_left
+	pet_care.dark_lamps = structures.dark_lamps
+	pet_care.dark_things = func() -> Array: return shadows.wisps.values().filter(func(w: ShadowSync.Wisp) -> bool: return w.fading < 0.0).map(func(w: ShadowSync.Wisp) -> Vector3: return w.pos)
 	pet_care.setup(pet_sync, building, 1 if edit_sync.is_host else 0)
 	# S5-14, S5-24: the jeeps, waiting in the old cities.
 	jeeps = JeepFleet.new()
@@ -1503,10 +1506,13 @@ func _setup_local_player() -> void:
 			prompt.show_message(Strings.t("christmas.out_of_season"))
 		elif Strings.has("refused.%s" % why):  # S11-1
 			prompt.show_message(Strings.t("refused.%s" % why)))
-	puzzles.solved.connect(func(_key: String) -> void: banner.announce(Strings.t("puzzle.solved"), false))
+	puzzles.solved.connect(func(key: String) -> void: banner.announce(Strings.t("song.solved" if puzzles.songs.has(key) else "puzzle.solved"), false))
 	puzzles.refused.connect(func(why: String) -> void:
 		if why == "solved":
 			prompt.show_message(Strings.t("puzzle.already")))
+	puzzles.heard.connect(func(_key: String, stone: int, right: int) -> void:
+		if stone >= 0 and right < 0:
+			prompt.show_message(Strings.t("song.again")))
 	structures.repaired.connect(func(key: String) -> void:
 		var done := str(structures.repairs[key].marker.get("done", ""))
 		if Strings.has(done):

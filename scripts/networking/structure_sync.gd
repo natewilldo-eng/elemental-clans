@@ -90,6 +90,8 @@ var lamps: Dictionary = {}
 var light_data: BlockLightData
 ## Callable() -> float: the hour of day, for the lamps' beams.
 var hour: Callable
+## S11-6. Callable(placement, marker): a "song" marker: the singing stones of PuzzleSync.
+var singing: Callable
 ## Callable(lock: String) -> bool: whether the puzzle a chest is sealed by is solved.
 var unlocked: Callable
 
@@ -195,6 +197,10 @@ func _add_marker(p: StructurePlacer.Placement, m: Dictionary) -> void:
 			lamps[lamp]["small"] = true  # (an old lamp stand in the catacombs: no beams)
 		spots[lamp] = {"key": lamp, "type": "lamp", "marker": m, "cell": at, "center": Vector3(at) + Vector3(0.5, 0.3, 0.5)}
 		_check_lamp(lamp, false)
+		return
+	if m.type == "song":
+		if singing.is_valid():
+			singing.call(p, m)
 		return
 	if not m.type in ["chest", "note", "inscription"]:
 		return
@@ -328,6 +334,11 @@ func is_sealed(key: String) -> bool:
 ## How many of the lamps whose keys begin with `prefix` ("<place>/<structure>/") do not burn.
 func lamps_dark(prefix: String) -> int:
 	return lamps.keys().filter(func(k: String) -> bool: return k.begins_with(prefix) and not lamps[k].lit).size()
+
+
+## S11-5: the cells of all the lamps that do not burn.
+func dark_lamps() -> Array:
+	return lamps.values().filter(func(l: Dictionary) -> bool: return not l.lit).map(func(l: Dictionary) -> Vector3i: return l.cell)
 
 
 ## Looks again at lamp `key`: a light block in its cell lights it.

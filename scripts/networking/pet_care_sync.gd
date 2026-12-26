@@ -27,9 +27,19 @@ const NOTICE_REACH := 26.0
 const NOTICE_EVERY := 90.0
 const CHEER_REACH := 6.0
 const STROKE_GAP := 0.6
+## S11-5: what some creatures can do, whoever's they are and however new the friendship. A wild dog growls when a gloomwisp
+## is this near it, and follows a scent to chests this far off; a duskwing takes a flame to a dark lamp this far off.
+const GROWL_REACH := 24.0
+const GROWL_AGAIN := 45.0
+const SCENT_REACH := 44.0
+const SCENT_RUN := 9.0
+const FLAME_REACH := 28.0
+const FLAME_AT := 4.0
+const FLAME_FOR := 11.0
+const FLAME := "torch"
 const EVENTS: Array[String] = ["fed", "fed_favourite", "not_hungry", "brushed", "tidy", "stroked", "ball", "played", "dressed", "undressed", "no_room",
-	"not_yours", "found", "noticed", "closer", "ate", "busy"]
-const HAPPY: Array[String] = ["fed", "fed_favourite", "brushed", "stroked", "played", "dressed", "found", "closer", "ate"]
+	"not_yours", "found", "noticed", "closer", "ate", "busy", "growl", "scent", "flame", "flame_set", "flame_none", "flame_lost"]
+const HAPPY: Array[String] = ["fed", "fed_favourite", "brushed", "stroked", "played", "dressed", "found", "closer", "ate", "scent", "flame_set"]
 
 var pets: PetSync
 var building: BuildingController
@@ -40,6 +50,9 @@ var transport: Callable
 var raining: Callable
 ## HOST. Callable(peer) -> Array of {key, at: Vector3}: what that player has not found yet.
 var hidden_things: Callable
+## S11-5. HOST. Callable() -> Array of Vector3: the gloomwisps about; and Callable() -> Array of Vector3i: the lamps that are dark.
+var dark_things: Callable
+var dark_lamps: Callable
 ## Pet ID -> PetCare.shown(), on every peer.
 var shown: Dictionary = {}
 ## HOST. Every bowl with food in it: Vector3i -> true.
@@ -49,6 +62,9 @@ var _left := CHECK_SECONDS
 var _find_left: Dictionary = {}    # HOST: pet ID -> seconds
 var _notice_left: Dictionary = {}  # HOST: pet ID -> seconds
 var _noticed: Dictionary = {}      # HOST: pet ID + key -> true
+var _growl_left: Dictionary = {}   # HOST: pet ID -> seconds
+var _scents: Dictionary = {}       # HOST: pet ID -> true: its errand is a scent, not a bowl
+var _flames: Dictionary = {}       # HOST: pet ID -> {lamp: Vector3i, peer, left}
 var _errand_left: Dictionary = {}  # HOST: pet ID -> seconds until it may try a bowl again
 var _stroked_at: Dictionary = {}   # HOST: peer -> msec
 var _rng := RandomNumberGenerator.new()
@@ -110,9 +126,12 @@ func step(delta: float) -> void:
 		elif rain and not riding and open_sky(p.body.global_position):
 			wet = float(PetCare.data().get("rain", 1.0))
 		p.care.tick(delta, apart, wet, _cheered(p))
+		_flame_step(p, delta)
 		if riding:
 			continue
-		_bowl_step(p, delta)
+		_growl_step(p, peer, delta)
+		if not _flames.has(p.id):
+			_bowl_step(p, delta)
 		if p.care.is_content() and not apart and p.brain.machine.state == PetStateMachine.State.FOLLOWING:
 			_kindness_back(p, peer, delta)
 	_tell_changes()
@@ -133,11 +152,46 @@ func _cheered(p: PetSync.Pet) -> bool:
 			and q.body.visible and q.body.global_position.distance_to(p.body.global_position) <= CHEER_REACH)
 
 
+## S11-5: a wild dog growls when something dark is near it, wherever it is and whatever it was told, and says where.
+func _growl_step(p: PetSync.Pet, peer: int, delta: float) -> void:
+	_growl_left[p.id] = maxf(float(_growl_left.get(p.id, 0.0)) - delta, 0.0)
+	if p.species.id != "wild_dog" or _growl_left[p.id] > 0.0 or not dark_things.is_valid():
+		return
+	for at: Vector3 in dark_things.call():
+		if at.distance_to(p.body.global_position) <= GROWL_REACH:
+			_growl_left[p.id] = GROWL_AGAIN
+			_event_to(peer, p, "growl", "", CompassMath.direction_key(at - p.body.global_position))
+			return
+
+
+## S11-5: a duskwing on its way to a dark lamp with a flame. Its wings carry it up there: it need only come near.
+func _flame_step(p: PetSync.Pet, delta: float) -> void:
+	if not _flames.has(p.id):
+		return
+	var f: Dictionary = _flames[p.id]
+	f.left -= delta
+	var away := Vector3(f.lamp) + Vector3(0.5, 0, 0.5) - p.body.global_position
+	var there := Vector2(away.x, away.z).length() <= FLAME_AT
+	if not there and f.left > 0.0 and p.brain.machine.state == PetStateMachine.State.FOLLOWING:
+		return
+	_flames.erase(p.id)
+	p.brain.errand = null
+	if there and building.block_at(f.lamp) == TerrainGenerator.AIR and building.world_edit(f.lamp, building.registry.block_id(FLAME)).ok:
+		_event_all(p, "flame_set")
+		return
+	var inv: Inventory = building.inventories.get(f.peer)
+	if inv != null:
+		inv.add(FLAME, 1)
+	_event_to(f.peer, p, "flame_lost")
+
+
 ## A hungry pet goes to a bowl of food near by and empties it.
 func _bowl_step(p: PetSync.Pet, delta: float) -> void:
 	_errand_left[p.id] = maxf(float(_errand_left.get(p.id, 0.0)) - delta, 0.0)
 	if p.brain.errand is Vector3:
 		var cell := Vector3i((p.brain.errand as Vector3).floor())
+		if _scents.has(p.id):
+			return
 		if not bowls.has(cell):
 			p.brain.errand = null
 		elif p.body.global_position.distance_to(p.brain.errand) <= EAT_WITHIN:
@@ -147,6 +201,7 @@ func _bowl_step(p: PetSync.Pet, delta: float) -> void:
 				_event_all(p, "ate")
 				_say_closer(p, closer)
 		return
+	_scents.erase(p.id)
 	if p.care.needs.food > BOWL_AT or _errand_left[p.id] > 0.0 or p.brain.is_fetching() or p.brain.machine.state != PetStateMachine.State.FOLLOWING:
 		return
 	var best_d := BOWL_REACH
@@ -176,17 +231,21 @@ func _kindness_back(p: PetSync.Pet, peer: int, delta: float) -> void:
 				if inv.can_add(item, 1):
 					inv.add(item, 1)
 					_event_to(peer, p, "found", "", item)
-	if level >= PetCare.CLOSE_FRIEND and hidden_things.is_valid():
+	var nose := p.species.id == "wild_dog"
+	if (nose or level >= PetCare.CLOSE_FRIEND) and hidden_things.is_valid():
 		_notice_left[p.id] = float(_notice_left.get(p.id, 5.0)) - delta
 		if _notice_left[p.id] > 0.0:
 			return
 		_notice_left[p.id] = 5.0
 		for h: Dictionary in hidden_things.call(peer):
 			var away: Vector3 = (h.at as Vector3) - p.body.global_position
-			if away.length() <= NOTICE_REACH and not _noticed.has(p.id + h.key):
+			if away.length() <= (SCENT_REACH if nose else NOTICE_REACH) and not _noticed.has(p.id + h.key):
 				_noticed[p.id + h.key] = true
 				_notice_left[p.id] = NOTICE_EVERY
-				_event_to(peer, p, "noticed", "", CompassMath.direction_key(away))
+				if nose and not p.brain.sitting and not p.brain.is_fetching() and p.brain.errand == null:
+					p.brain.start_errand(p.body.global_position + away.limit_length(SCENT_RUN))
+					_scents[p.id] = true
+				_event_to(peer, p, "scent" if _scents.has(p.id) else "noticed", "", CompassMath.direction_key(away))
 				return
 
 
@@ -203,6 +262,8 @@ func action_for(p: PetSync.Pet, held: String) -> String:
 		return "ball"
 	if PetCare.wear_slot(held) != "":
 		return "dress"
+	if held == FLAME and p.species.id == "duskwing":
+		return "flame"
 	if held in p.species.treats:
 		return ""
 	return "feed" if PetCare.food_value(p.species, held) > 0.0 else ""
@@ -237,6 +298,8 @@ func handle_care(sender: int, id: Variant, what: Variant, item: Variant = "") ->
 		return "no_item"
 	var who := pets._player_name(sender)
 	match what:
+		"flame":
+			return _take_flame(p, sender, inv)
 		"feed":
 			if p.care.needs.food >= PetCare.PLENTY:
 				return _event_to(sender, p, "not_hungry")
@@ -315,6 +378,27 @@ func _undress(p: PetSync.Pet, sender: int, slot: String, inv: Inventory) -> Stri
 
 
 ## HOST. PetSync asks before a pet is released: what it wears goes back to `sender`. False if there is no room for it.
+## S11-5: `p` takes a torch from `sender` to the nearest dark lamp.
+func _take_flame(p: PetSync.Pet, sender: int, inv: Inventory) -> String:
+	if _flames.has(p.id) or p.brain.is_fetching() or p.brain.machine.state != PetStateMachine.State.FOLLOWING:
+		return _event_to(sender, p, "busy")
+	var best: Variant = null
+	var best_d := FLAME_REACH
+	for lamp: Vector3i in dark_lamps.call() if dark_lamps.is_valid() else []:
+		var d := Vector3(lamp).distance_to(p.body.global_position)
+		if d < best_d and building.block_at(lamp) == TerrainGenerator.AIR \
+				and not _flames.values().any(func(f: Dictionary) -> bool: return f.lamp == lamp):
+			best = lamp
+			best_d = d
+	if best == null:
+		return _event_to(sender, p, "flame_none")
+	inv.remove(FLAME, 1)
+	_scents.erase(p.id)
+	p.brain.start_errand(Vector3(best as Vector3i) + Vector3(0.5, 0, 0.5))
+	_flames[p.id] = {"lamp": best, "peer": sender, "left": FLAME_FOR}
+	return _event_to(sender, p, "flame")
+
+
 func undress_all(p: PetSync.Pet, sender: int) -> bool:
 	for slot in PetCare.SLOTS:
 		if p.care != null and p.care.worn[slot] != "" and _undress(p, sender, slot, building.inventories.get(sender)) != "undressed":
@@ -428,7 +512,7 @@ static func event_text(kind: String, pet_name: String, player: String, item: Str
 	if not kind in EVENTS:
 		return ""
 	var what := item
-	if kind in ["noticed", "closer"]:
+	if kind in ["noticed", "closer", "growl", "scent"]:
 		what = Strings.t(item) if Strings.has(item) else ""
 	elif registry != null and registry.has_item(item):
 		what = registry.display_name(item)

@@ -9,6 +9,7 @@ const MARGIN := 3
 const BELOW := 3
 const LAMP_NEAR := 26.0
 const MIRROR_NEAR := 11.0
+const SONG_NEAR := 9.0
 const BRIDGE_NEAR := 12.0
 
 
@@ -35,6 +36,12 @@ static func at(at_point: Vector3, structures: StructureSync, puzzles: PuzzleSync
 			var stones: Array = puzzles.puzzles[key].stones
 			lines.append({"text": Strings.t("goal.light_one" if stones.size() == 1 else "goal.light_many",
 				{"lit": (puzzles.light_of(key).lit as Array).size(), "all": stones.size()}), "done": false})
+	if puzzles != null and title == "":
+		for key: String in puzzles.songs:
+			if not puzzles.is_solved(key) and (Vector3(puzzles.songs[key].post) + Vector3(0.5, 0, 0.5)).distance_to(at_point) <= SONG_NEAR:
+				title = "goal.title.song"
+				lines.append({"text": Strings.t("goal.song", {"right": int(puzzles.sung.get(key, 0)), "all": StoneSong.LENGTH}), "done": false})
+				break
 	if title == "":
 		var lamps := _lamps_near(at_point, structures)
 		if lamps.x > 0 and lamps.x < lamps.y:  # (not before the first burns: finding out is part of it)

@@ -186,6 +186,12 @@ func refresh() -> void:
 		_rows.add_child(_make_row(p))
 		if care != null and care.shown.has(p.id):
 			_rows.add_child(_make_care(p, care.shown[p.id]))
+		var able := "pet.can.%s" % p.species.id
+		if Strings.has(able):  # S11-5: what it can do
+			var what := Label.new()
+			what.text = Strings.t(able)
+			what.modulate = Color(1, 1, 1, 0.75)
+			_rows.add_child(what)
 
 
 ## The words for a pet's state on its row.

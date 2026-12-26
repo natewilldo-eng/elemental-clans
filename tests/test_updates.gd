@@ -3,15 +3,17 @@ extends "res://tests/base_test.gd"
 
 const PORT := 47391
 
-static var _key: CryptoKey
+## Made once for the whole run, and kept on `host`: a static var here made Godot 4.4 crash when it closed.
+const KEY := &"test_updates_key"
 
 
 func _keys() -> Array:
-	if _key == null:
-		_key = Crypto.new().generate_rsa(2048)
+	if not host.has_meta(KEY):
+		host.set_meta(KEY, Crypto.new().generate_rsa(2048))
+	var key: CryptoKey = host.get_meta(KEY)
 	var open := CryptoKey.new()
-	open.load_from_string(_key.save_to_string(true), true)
-	return [_key, open]
+	open.load_from_string(key.save_to_string(true), true)
+	return [key, open]
 
 
 func _folder(id: String) -> String:

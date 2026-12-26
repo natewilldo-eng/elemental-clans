@@ -51,7 +51,8 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.add_child(column)
-	_title = _label(column, 14, Color(0.6, 0.38, 0.08))
+	_title = _label(column, 16, Color(0.6, 0.38, 0.08))
+	_title.add_theme_font_override("font", HavenLook.heading())
 	_text = _label(column, 17, Color(0.25, 0.18, 0.11))
 	_text.custom_minimum_size = Vector2(290, 0)
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

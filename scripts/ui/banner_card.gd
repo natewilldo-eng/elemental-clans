@@ -37,7 +37,8 @@ func _ready() -> void:
 	_text.custom_minimum_size.x = WIDTH
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_text.add_theme_font_size_override("font_size", 20)
+	_text.add_theme_font_size_override("font_size", 21)
+	_text.add_theme_font_override("font", HavenLook.heading())
 	_text.add_theme_color_override("font_color", HavenLook.INK)
 	_panel.add_child(_text)
 	_sound = AudioStreamPlayer.new()

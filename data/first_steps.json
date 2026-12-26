@@ -5,10 +5,13 @@
     {"id": "walk", "words": "first.walk", "walked": 10},
     {"id": "wood", "words": "first.wood", "holds": "log"},
     {"id": "menu", "words": "first.menu", "opened": "InventoryScreen"},
+    {"id": "planks", "words": "first.planks", "fact": "made", "any": ["planks"]},
     {"id": "workbench", "words": "first.workbench", "fact": "made", "any": ["workbench"]},
     {"id": "place", "words": "first.place", "fact": "placed", "at": 1},
     {"id": "tool", "words": "first.tool", "fact": "made", "any": ["wood_pickaxe", "stone_pickaxe", "wood_axe", "stone_axe", "wood_shovel", "stone_shovel", "iron_pickaxe", "iron_axe", "iron_shovel", "skystone_pickaxe", "skystone_axe", "skystone_shovel"]},
+    {"id": "food", "words": "first.food", "holds": "berries"},
     {"id": "bed", "words": "first.bed", "fact": "made", "any": ["bed"]},
+    {"id": "light", "words": "first.light", "fact": "made", "any": ["torch"]},
     {"id": "friend", "words": "first.friend", "fact": "friends", "at": 1},
     {"id": "booklet", "words": "first.booklet", "opened": "BookletPanel"}
   ]

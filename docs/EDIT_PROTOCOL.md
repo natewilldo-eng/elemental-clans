@@ -138,7 +138,9 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | H -> C | `trail_state` | {id: notes read} | Every trail begun, on joining. |
 | H -> C | `trail_read` | id, notes read, player name | Somebody has read a note: the next post (or the chest) is there. |
 | C -> H | `req_puzzles`, `req_turn` | (none); key, mirror | PuzzleSync (S5-11, protocol 39): tell me about the light puzzles; turn a mirror one step (the host checks reach). |
-| H -> C | `puzzle_state` | {key: {steps, solved}} | What changed, or every touched puzzle on joining. |
+| H -> C | `puzzle_state` | {key: {steps, solved}} | What changed, or every touched puzzle on joining. (S11-6: also the singing stones once they are woken.) |
+| C -> H | `req_ring` | key, stone | Ring a pillar of the singing stones, or have the post hum (-1). The host checks they stand by it. |
+| H -> C | `rang` | key, stone, right | It rang; how many notes of the tune are right (-1: a wrong one). |
 | C -> H | `req_story` | (none) | StorySync (S10-1, protocol 73): this guest's world is ready. The host answers with `story_state` if the story has begun (S11-4: with `sites`, the lamps beyond the lane, and `homes`, whose people have come home). |
 | C -> H | `req_story_read` | (none) | S10-1: I have opened the letter. The host checks that they stand by it. |
 | H -> C | `story_state` | {city, letter, read, lit}, what | S10-1: how far The Last Small Light has got; `what` has just happened ("" for a guest who joins). Each peer works out the valley from the seed and the city. |

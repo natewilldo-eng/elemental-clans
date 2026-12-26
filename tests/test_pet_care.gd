@@ -63,6 +63,71 @@ func _kinds(w: Dictionary, peer: int) -> Array:
 	return w.sent.filter(func(m: Array) -> bool: return m[0] == peer and m[1] == &"care_event").map(func(m: Array) -> String: return m[2][1])
 
 
+# --- What some of them can do (S11-5) ---
+
+func _friend(w: Dictionary, species: String) -> PetSync.Pet:
+	var p: PetSync.Pet = w.s._add_wild({"key": "w900_0_0", "pos": w.bodies[A].global_position + Vector3(1.0, 0, 0), "species": species, "coat_roll": 1})
+	w.s._tame(p, A)
+	w.care._tell_changes()
+	return p
+
+
+func test_a_dog_growls_and_follows_a_scent() -> void:
+	var w := _world()
+	var p := _friend(w, "wild_dog")
+	var at := p.body.global_position
+	var dark: Array = [at + Vector3(0, 0, -60)]
+	w.care.dark_things = func() -> Array: return dark
+	w.care.step(1.0)
+	assert_false(_kinds(w, A).has("growl"), "too far off")
+	dark[0] = at + Vector3(0, 0, -15)
+	w.care.step(1.0)
+	w.care.step(1.0)
+	assert_eq(_kinds(w, A).count("growl"), 1, "once, not over and over")
+	assert_eq(_kinds(w, B).count("growl"), 0)
+	w.care.hidden_things = func(_peer: int) -> Array: return [{"key": "x", "at": at + Vector3(30, 0, 0)}]
+	for i in 8:
+		w.care.step(1.0)
+	assert_eq(_kinds(w, A).count("scent"), 1)
+	assert_true(p.brain.errand is Vector3 and (p.brain.errand as Vector3).x > at.x + 5.0, "off it goes")
+	p.brain.errand = null
+	w.care.step(1.0)
+	assert_true(w.care._scents.is_empty(), "and that is that")
+	_free(w)
+
+
+func test_a_duskwing_carries_a_flame() -> void:
+	var w := _world()
+	var p := _friend(w, "duskwing")
+	var inv: Inventory = w.c.inventories[A]
+	inv.add("torch", 3)
+	assert_eq(w.care.action_for(p, "torch"), "flame")
+	assert_eq(w.care.handle_care(A, p.id, "flame", "torch"), "flame_none")
+	var lamp := Vector3i(p.body.global_position.floor()) + Vector3i(10, 9, 0)
+	var dark: Array = [lamp]
+	w.care.dark_lamps = func() -> Array: return dark
+	assert_eq(w.care.handle_care(A, p.id, "flame", "torch"), "flame")
+	assert_eq([inv.count("torch"), w.care.handle_care(A, p.id, "flame", "torch")], [2, "busy"])
+	w.care.step(1.0)
+	assert_eq(w.c.block_at(lamp), TerrainGenerator.AIR, "not yet")
+	p.body.global_position += Vector3(9, 0, 0)
+	w.care.step(1.0)
+	assert_eq(w.c.block_at(lamp), w.c.registry.block_id("torch"), "however high it is")
+	assert_true(_kinds(w, A).has("flame_set") and p.brain.errand == null)
+	# One it cannot get to: the torch comes back.
+	lamp += Vector3i(16, 0, 0)
+	dark[0] = lamp
+	assert_eq(w.care.handle_care(A, p.id, "flame", "torch"), "too_far")
+	(w.bodies[A] as Node3D).global_position = p.body.global_position
+	assert_eq(w.care.handle_care(A, p.id, "flame", "torch"), "flame")
+	w.care.step(PetCareSync.FLAME_FOR + 1.0)
+	assert_eq([inv.count("torch"), w.c.block_at(lamp)], [2, TerrainGenerator.AIR])
+	assert_true(_kinds(w, A).has("flame_lost"))
+	for kind: String in ["growl", "scent", "flame", "flame_set", "flame_none", "flame_lost"]:
+		assert_true(kind in PetCareSync.EVENTS and Strings.has("pet.care." + kind), kind)
+	_free(w)
+
+
 # --- The rules ---
 
 func test_every_need_falls_slowly_and_never_to_nothing() -> void:

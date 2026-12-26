@@ -32,7 +32,8 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.add_child(column)
-	_title = _label(16, HavenLook.TITLE)
+	_title = _label(18, HavenLook.TITLE)
+	_title.add_theme_font_override("font", HavenLook.heading())
 	column.add_child(_title)
 	_lines = VBoxContainer.new()
 	_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -18,6 +18,10 @@ const DARK := Color(0.17, 0.12, 0.08)
 const CREAM := Color(0.98, 0.93, 0.8)
 const GOLD := Color(0.98, 0.78, 0.33)
 
+## Words at least this big are a title.
+const HEADING_FROM := 20
+
+static var _heading: Font
 static var _paper: Theme
 static var _night: Theme
 static var _slots: Dictionary = {}
@@ -41,6 +45,29 @@ static func dress(panel: Control, margin: int) -> void:
 	s.shadow_size = 8
 	panel.theme = paper()
 	panel.add_theme_stylebox_override("panel", s)
+	if not panel.has_meta(&"headed"):  # (some are dressed again)
+		panel.set_meta(&"headed", true)
+		panel.visibility_changed.connect(_head.bind(panel))
+		panel.ready.connect(_head.bind(panel))
+
+
+## S11-7: the face of titles and announcements: a book face that the computer has (Windows and Mac each bring one of these);
+## without any, the plain one.
+static func heading() -> Font:
+	if _heading == null:
+		var f := SystemFont.new()
+		f.font_names = PackedStringArray(["Palatino Linotype", "Palatino", "Book Antiqua", "Georgia"])
+		f.font_weight = 700
+		f.fallbacks = [ThemeDB.fallback_font]
+		_heading = f
+	return _heading
+
+
+## Gives the big words in `panel` that face.
+static func _head(panel: Control) -> void:
+	for l: Label in panel.find_children("*", "Label", true, false):
+		if l.get_theme_font_size("font_size") >= HEADING_FROM and not l.has_theme_font_override("font"):
+			l.add_theme_font_override("font", heading())
 
 
 static func paper() -> Theme:
