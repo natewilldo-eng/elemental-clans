@@ -28,7 +28,10 @@ const SHOW_FIRST_STEPS := "show_first_steps"
 const LANTERN_TOLD := "lantern_told"
 ## S8-15: the view this player last chose with F5 (ViewCamera.EYES or BEHIND).
 const CAMERA_VIEW := "camera_view"
-const DEFAULTS := {CAMERA_VIEW: 0.0, LANTERN_TOLD: 0.0, FIRST_STEPS: -1.0, SHOW_FIRST_STEPS: true, MUSIC_VOLUME: 0.5, SHOW_MEMORY_STONES: true, COMFORT_VIEW: false, FIELD_OF_VIEW: 80.0, GRAPHICS_QUALITY: "low",
+## S12-1: whether the breeze leads this player (BreezeView), and whether they have been told how to call it.
+const GUIDING_BREEZE := "guiding_breeze"
+const BREEZE_TOLD := "breeze_told"
+const DEFAULTS := {GUIDING_BREEZE: true, BREEZE_TOLD: false, CAMERA_VIEW: 0.0, LANTERN_TOLD: 0.0, FIRST_STEPS: -1.0, SHOW_FIRST_STEPS: true, MUSIC_VOLUME: 0.5, SHOW_MEMORY_STONES: true, COMFORT_VIEW: false, FIELD_OF_VIEW: 80.0, GRAPHICS_QUALITY: "low",
 	PEACEFUL_NEW_WORLDS: false}
 const SECTION := "settings"
 

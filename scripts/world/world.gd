@@ -77,6 +77,7 @@ var tapes: TapeSync
 ## S10-1: The Last Small Light: the letter, the silent valley and its lamps; and how the silence looks and sounds.
 var story: StorySync
 var silence: SilenceView
+var breeze: BreezeView
 var characters: CharacterSync
 var snow: SnowCover
 ## S5-33: what the memory stones' keepsakes do.
@@ -1000,6 +1001,8 @@ func _setting_changed(key: String) -> void:
 			apply_graphics(GraphicsQuality.current())
 		GameSettings.SHOW_MEMORY_STONES:
 			memory.set_stones_visible(GameSettings.get_bool(key))
+		GameSettings.GUIDING_BREEZE:
+			breeze.on = GameSettings.get_bool(key)
 		GameSettings.COMFORT_VIEW, GameSettings.FIELD_OF_VIEW:
 			if local_player != null:
 				local_player.apply_view_settings()
@@ -1483,6 +1486,9 @@ func _setup_local_player() -> void:
 	story.told.connect(func(text: String) -> void: banner.announce(text, false))
 	story.whispered.connect(func(text: String) -> void: prompt.show_message(text))
 	story.me = func() -> Vector3: return p.global_position
+	breeze.me = story.me
+	breeze.idle = func() -> bool: return not (p.digging or p.eating or p.sleeping or p.dazed)
+	breeze.under = func() -> bool: return day_night.underground > 0.5
 	trails.moved_on.connect(func(_id: String, player: String) -> void:
 		if not prompt.is_reading():  # (whoever read it has it before them)
 			prompt.show_message(Strings.t("trail.someone_read", {"player": player})))
@@ -1709,6 +1715,11 @@ func _setup_story(saved: Variant) -> void:
 	silence.camera = func() -> Camera3D: return get_viewport().get_camera_3d()
 	silence.lights = block_lights.chooser if block_lights != null else null
 	add_child(silence)
+	breeze = BreezeView.new()  # S12-1
+	breeze.name = "BreezeView"
+	breeze.setup(story, building.block_at)
+	breeze.light = func() -> float: return DayClock.daylight(day_night.brightness)
+	add_child(breeze)
 
 
 ## S7-10: the Lantern Walk; `saved`: from LanternSync.to_save(), or null.
