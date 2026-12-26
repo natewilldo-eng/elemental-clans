@@ -72,6 +72,10 @@ func is_showing() -> bool:
 	return _card.visible
 
 
+## S13-1: out of the way for now (the story's last scene).
+var put_away := false
+
+
 func _process(delta: float) -> void:
 	if step >= FirstSteps.DONE:
 		_pause -= delta
@@ -82,7 +86,7 @@ func _process(delta: float) -> void:
 		if _last.is_finite() and at.distance_to(_last) < 3.0:  # (not being put somewhere)
 			_walked += Vector2(at.x - _last.x, at.z - _last.z).length()
 		_last = at
-	visible = true
+	visible = not put_away
 	if _card.size.y > _card.get_combined_minimum_size().y:  # (the words know their height only once they are laid out)
 		_card.reset_size()
 	for p in get_tree().get_nodes_in_group(&"ui_panel"):

@@ -71,6 +71,9 @@ var fishing: FishingSync
 var hand_view: HandView
 ## S7-10: carrying the villages' light from one to the next, at Christmas.
 var lantern: LanternSync
+## S13-1: the story's last scene, to try out.
+var heart: HeartSync
+var heart_view: HeartView
 ## The commands of the debug console.
 var debug: WorldDebug
 var tapes: TapeSync
@@ -266,6 +269,9 @@ func _ready() -> void:
 	sleigh_ride = SleighRide.new()
 	sleigh_ride.name = "SleighRide"  # same path on every peer: its RPCs depend on it
 	add_child(sleigh_ride)
+	heart = HeartSync.new()
+	heart.name = "HeartSync"  # same path on every peer: its RPCs depend on it
+	add_child(heart)
 	lantern = LanternSync.new()
 	lantern.name = "LanternSync"  # same path on every peer: its RPCs depend on it
 	lantern.allow = storage.allow
@@ -462,7 +468,7 @@ func _start(p_seed: int) -> void:
 	places = PlaceSync.new()
 	places.name = "PlaceSync"  # same path on every peer: its RPCs depend on it
 	places.setup(1 if edit_sync.is_host else 0)
-	places.player_for = edit_sync.player_for
+	places.player_for = func(peer: int) -> Node3D: return null if heart.is_inside(peer) else edit_sync.player_for.call(peer)  # (S13-1: nobody comes back into the hall)
 	places.block_at = building.block_at
 	places.min_y = building.edit_log.min_y
 	places.max_y = building.edit_log.max_y
@@ -496,7 +502,7 @@ func _start(p_seed: int) -> void:
 	pet_sync.rides = func(id: String) -> Variant:
 		var seat: Variant = jeeps.pet_seat(id)
 		return seat if seat != null else boats.pet_seat(id)
-	pet_sync.is_riding = func(peer: int) -> bool: return jeeps.is_riding(peer) or jeeps.is_afloat(peer)
+	pet_sync.is_riding = func(peer: int) -> bool: return jeeps.is_riding(peer) or jeeps.is_afloat(peer) or heart.is_inside(peer)
 	add_child(jeeps)
 	# S7-18: the players' rowboats.
 	boats = BoatSync.new()
@@ -581,6 +587,8 @@ func _start(p_seed: int) -> void:
 		return TerrainGenerator.highland_weight(world_seed, floori(hp.x), floori(hp.z))
 	day_night.in_halls = func() -> bool:  # S5-36, S8-2: the catacombs and the caves are dark at every hour
 		var cam := get_viewport().get_camera_3d()
+		if heart.here():
+			return true
 		return cam != null and not (Catacombs.at(world_seed, cam.global_position).is_empty() and Caves.at(world_seed, cam.global_position).is_empty())
 	day_night.grove_weight = func() -> float:
 		if local_player == null:
@@ -1156,6 +1164,7 @@ func _setup_local_player() -> void:
 	if shadow_view != null:
 		shadow_view.eyes = func() -> Camera3D: return null if p.sees_own_face() else p.get_node("Head/Camera3D")
 	var hotbar := Hotbar.new()
+	hotbar.name = "Hotbar"
 	hotbar.setup(interactor, my_inventory, registry)
 	add_child(hotbar)
 	var screen := InventoryScreen.new()
@@ -1228,6 +1237,8 @@ func _setup_local_player() -> void:
 	prompt.sleigh = sleigh
 	sleigh.told.connect(func(text: String) -> void: prompt.show_message(text))
 	prompt.lantern = lantern
+	prompt.heart = heart
+	heart.told.connect(func(text: String) -> void: prompt.show_message(text))
 	lantern.told.connect(func(text: String) -> void: prompt.show_message(text))
 	prompt.care = pet_care
 	prompt.chairs = chairs
@@ -1739,8 +1750,70 @@ func _setup_story(saved: Variant) -> void:
 	breeze = BreezeView.new()  # S12-1
 	breeze.name = "BreezeView"
 	breeze.setup(story, building.block_at)
+	_setup_heart()
 	breeze.light = func() -> float: return DayClock.daylight(day_night.brightness)
 	add_child(breeze)
+
+
+## S13-1: in the story's last scene there is nothing on the screen but the scene, and nothing in the player's hands but their light.
+func _clear_view(cleared: bool) -> void:
+	for path: String in ["Hotbar", "CompassBar", "GoalCard", "HeartsBar/Under", "MealBar", "HungerBar", "BreathBar"]:
+		var layer := get_node_or_null(path) as CanvasLayer
+		if layer != null:
+			layer.visible = not cleared
+	var steps := get_node_or_null("FirstStepsCard") as FirstStepsCard
+	if steps != null:
+		steps.put_away = cleared
+	if hand_view != null:
+		hand_view.put_away = cleared
+	var screen := get_node_or_null("InventoryScreen") as InventoryScreen
+	if screen != null:
+		screen._open_hint.modulate.a = 0.0 if cleared else 1.0
+
+
+## S13-1: the story's last scene.
+func _setup_heart() -> void:
+	heart.is_host = edit_sync.is_host
+	heart.local_peer = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
+	heart.world_seed = world_seed
+	heart.bodies = _player_bodies
+	heart.block_at = building.block_at
+	heart.hardness = func() -> float: return Difficulty.hush(health.level)
+	heart.friend_of = func(peer: int) -> Array:
+		var body: Node3D = edit_sync.player_for.call(peer)
+		for p: PetSync.Pet in pet_sync.pets.values():
+			if not p.wild and p.owner_id != "" and not pet_sync.owner_away(p) and pet_sync.leader_peer_of(p) == peer and p.state == "following" \
+					and body != null and p.body.global_position.distance_to(body.global_position) < 30.0:
+				return [p.species.id, p.coat, p.pet_name]
+		return []
+	heart.mended = func() -> Array:
+		var out: Array = []
+		for id in story.lit:
+			out.append(Strings.t("heart.answer.%s" % id.get_file()))
+		var there := homecoming.places()
+		for key: String in there:
+			var kind := str(there[key].kind)
+			if there[key].mended and Favors.data().news.has(kind) and not out.has(Favors.data().news[kind].place):
+				out.append(Favors.data().news[kind].place)
+		return out
+	heart_view = HeartView.new()
+	heart_view.name = "HeartView"
+	heart_view.setup(heart)
+	heart_view.species = PetSpecies.load_all()
+	heart_view.bodies = _player_bodies
+	heart_view.soft_dark = func() -> bool: return GameSettings.get_bool(GameSettings.SOFT_DARK)
+	heart_view.music = music
+	heart_view.place_sounds = place_sounds
+	heart_view.wind = get_node("WindSound") as WindSound
+	heart_view.weather = weather
+	heart_view.wildlife = wildlife
+	add_child(heart_view)
+	heart.opened.connect(_clear_view)
+	heart.go.connect(func(at: Vector3, yaw: float) -> void:
+		var me := local_player as PlayerController
+		if me != null:
+			me.respawn(at)
+			me.rotation.y = yaw)
 
 
 ## S7-10: the Lantern Walk; `saved`: from LanternSync.to_save(), or null.

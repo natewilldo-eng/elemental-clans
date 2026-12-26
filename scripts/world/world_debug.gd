@@ -19,6 +19,7 @@ func register(console: DebugConsole) -> void:
 	console.add_command("lantern", cmd_lantern)
 	console.add_command("tower", cmd_tower)
 	console.add_command("story", cmd_story)
+	console.add_command("heart", cmd_heart)
 	console.add_command("grove", cmd_grove)
 	console.add_command("landmarks", cmd_landmarks)
 	console.add_command("found", cmd_found)
@@ -136,6 +137,12 @@ func cmd_story(args: PackedStringArray) -> String:
 		w.story.begin()
 	var gate: Variant = SilentValley.lamp_of(w.story.valley.doorstep) if not w.story.valley.is_empty() else "-"
 	return Strings.t("debug.story", {"city": w.story.city, "letter": w.story.letter, "read": w.story.read, "lit": w.story.lit.size(), "gate": gate})
+
+
+## S13-1: /heart: to the story's last scene, to try it (the host opens it, whoever else likes comes after); again: back.
+func cmd_heart(_args: PackedStringArray) -> String:
+	w.heart.ask(not w.heart.here())
+	return ""
 
 
 ## S7-0: /sleigh says where it is. Host: /sleigh new makes another one come down here.

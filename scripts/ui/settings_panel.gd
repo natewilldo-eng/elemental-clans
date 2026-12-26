@@ -57,6 +57,7 @@ func _ready() -> void:
 		func(v: float) -> void: _change(GameSettings.FIELD_OF_VIEW, v))
 	_tick(box, "ComfortView", "ui.menu.comfort_view", GameSettings.COMFORT_VIEW).tooltip_text = Strings.t("ui.menu.comfort_view_tip")
 	_tick(box, "FirstSteps", "ui.menu.first_steps", GameSettings.SHOW_FIRST_STEPS).tooltip_text = Strings.t("ui.menu.first_steps_tip")
+	_tick(box, "SoftDark", "ui.menu.soft_dark", GameSettings.SOFT_DARK).tooltip_text = Strings.t("ui.menu.soft_dark_tip")
 	_tick(box, "GuidingBreeze", "ui.menu.breeze", GameSettings.GUIDING_BREEZE).tooltip_text = Strings.t("ui.menu.breeze_tip")
 	_tick(box, "MemoryStones", "ui.menu.show_memory_stones", GameSettings.SHOW_MEMORY_STONES)
 	if difficulty != "":

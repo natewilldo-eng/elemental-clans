@@ -33,7 +33,9 @@ const GUIDING_BREEZE := "guiding_breeze"
 const BREEZE_TOLD := "breeze_told"
 ## S12-2: whether they have been told how to swim fast.
 const SWIM_TOLD := "swim_told"
-const DEFAULTS := {SWIM_TOLD: false, GUIDING_BREEZE: true, BREEZE_TOLD: false, CAMERA_VIEW: 0.0, LANTERN_TOLD: 0.0, FIRST_STEPS: -1.0, SHOW_FIRST_STEPS: true, MUSIC_VOLUME: 0.5, SHOW_MEMORY_STONES: true, COMFORT_VIEW: false, FIELD_OF_VIEW: 80.0, GRAPHICS_QUALITY: "low",
+## S13-1: the great dark of the story is never quite black.
+const SOFT_DARK := "soft_dark"
+const DEFAULTS := {SWIM_TOLD: false, SOFT_DARK: false, GUIDING_BREEZE: true, BREEZE_TOLD: false, CAMERA_VIEW: 0.0, LANTERN_TOLD: 0.0, FIRST_STEPS: -1.0, SHOW_FIRST_STEPS: true, MUSIC_VOLUME: 0.5, SHOW_MEMORY_STONES: true, COMFORT_VIEW: false, FIELD_OF_VIEW: 80.0, GRAPHICS_QUALITY: "low",
 	PEACEFUL_NEW_WORLDS: false}
 const SECTION := "settings"
 

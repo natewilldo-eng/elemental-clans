@@ -194,7 +194,9 @@ Each step ends in something to play. **If a step isn't fun, we fix it or stop th
 
 1. **The doorstep.** (Built: S10-1.) Section 1 only: the silence, one lamp, the mist rolling back, the first notes. *Question: does lighting one lamp give people
    a thrill?* If it doesn't, the rest won't work either.
-2. **The heart, roughly.** The Hush and the four lamps in a plain room, for one player and for four. It comes early because it is the riskiest part.
+2. **The heart, roughly.** (Built to try out: S13-1. Whoever hosts presses / and types `heart`; the others type it too to come along. It hangs in the air
+   over the host as a hall without blocks, so it changes nothing in the world. How it is played: Hush; numbers to turn: its constants. The real hall
+   under the city comes with step 4.) The Hush and the four lamps in a plain room, for one player and for four. It comes early because it is the riskiest part.
 3. **The lane and the three creatures.** (The lane is built: S11-4, with five lamps beyond the first two rather than ten, before step 2, so that there is
    more to do in the valley. What the wild dog and the duskwing can do is built, S11-5; the vinetail's latch comes with the city.)
 4. **The city, the truth and carrying the flame.**

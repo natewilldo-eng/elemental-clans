@@ -78,6 +78,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S12-4 | Rumors: village people tell of caves, mazes and lighthouses nobody has shown you, up to three at a time, marked on your compass until you find them | Built |
 | S12-5 | "How do I...?": a page in the booklet with the questions players ask most | Built |
 | S12-6 | The breeze outside the valley: by itself, near a rumored place or (seldom) where a trail goes on | Built |
+| S13-1 | The Last Small Light, the heart, roughly (asked for 2026-12-26): the Hush, the four lamps, the great dark, everything ever mended answering by name, the great lamp and the quiet room, in a plain hall to try out (`/heart`) | Built, to be tried |
 | S8-7 | Riding in the Christmas sleigh: after dark up to four climb in, and the reindeer fly them a wide round over the land and back; on the last evening of the season it circles twice and says goodbye | Built |
 | S8-8 | A creature of the caves | The glimmole: a stout digger with big claws and glowing crystals on its back, up to three in each cave's great hall. Tamed like the others (it likes skystone and glowcaps), counts in the booklet, finds things for you. |
 | S8-9 | Fishing | A fishing rod (workbench). Right click on a pond, a river or the sea casts; when the float dips under, right click again. Trout in fresh water, bream in the sea, now and then a moonfish after dark, and odds and ends. Faster in the rain. Fish are smoked or baked at a hearth, and pets like them raw. The host decides what bites (FishingSync). |

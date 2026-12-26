@@ -94,6 +94,10 @@ func swing_once() -> void:
 		_single = 0.35  # (from nearly raised: it answers at once)
 
 
+## S13-1: nothing in the hand for now, whatever the hotbar says.
+var put_away := false
+
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		swing_once()
@@ -102,7 +106,7 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if player == null or interactor == null:
 		return
-	var at_work := not (player.sleeping or (player.riding and interactor.selected_item() != Fishing.ROD) or player.gliding or player.diving or player.dazed or player.held_still)
+	var at_work := not (put_away or player.sleeping or (player.riding and interactor.selected_item() != Fishing.ROD) or player.gliding or player.diving or player.dazed or player.held_still)
 	visible = at_work and player.sees_from_eyes()  # (S8-15: from outside it is the figure that holds it)
 	var env := get_world_3d().environment
 	_light.light_energy = own_light(env.ambient_light_energy) if env != null else 0.0
@@ -114,6 +118,9 @@ func _process(delta: float) -> void:
 		_plain(tool)
 		_up = 0.0
 		player.held = word if tool.item != "" else ""
+	if put_away:
+		player.held = ""
+		_word = "-"  # (shown again afterwards)
 	_up = move_toward(_up, 1.0, delta * 5.0)
 	if _single >= 0.0:
 		_single += delta / ONE_SWING
