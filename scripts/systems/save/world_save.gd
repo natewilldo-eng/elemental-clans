@@ -16,7 +16,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 40
+const FORMAT_VERSION := 41
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -261,7 +261,12 @@ static func migrate(env: Dictionary) -> Dictionary:
 	if v < 40:
 		# v39 -> v40: the lamps beyond the lane (S11-4), inside "story". Older worlds: StorySync finds none and adds them.
 		data["format_version"] = 40
-	# if v < 41: ...future migration steps go here, in order...
+	if v < 41:
+		# v40 -> v41: what players have heard of far places (S12-4). In older worlds nobody has been told of any.
+		if not data.get("rumors") is Dictionary:
+			data["rumors"] = {}
+		data["format_version"] = 41
+	# if v < 42: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 

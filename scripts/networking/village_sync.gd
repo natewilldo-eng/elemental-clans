@@ -69,6 +69,11 @@ var in_the_way: Callable
 ## Optional (tests): Callable(peer, method, args) instead of RPCs.
 var transport: Callable
 var rng := RandomNumberGenerator.new()
+## HOST, optional (S12-4): who has heard of what; unset, nobody tells of far places.
+var compass: CompassSync
+## HOST. id of a village -> what its people tell of (Rumors.around), once worked out; and the tasks at it.
+var rumors: Dictionary = {}
+var _digging: Dictionary = {}
 
 ## The villages awake here: id -> {place (Regions), people, origin (its middle, on the ground)}.
 var awake: Dictionary = {}
@@ -110,6 +115,7 @@ func wake(p: Dictionary, people: Array[Dictionary]) -> void:
 	awake[p.id] = {"home": (p.structures[0] as StructurePlacer.Placement).id, "place": p, "people": people, "origin": Vector3i(p.center.x, p.floor, p.center.y)}
 	if is_host:
 		_look(p.id)
+		_listen_round(p.id)
 	_settle(p.id)
 	_mark()
 
@@ -124,6 +130,7 @@ func _process(delta: float) -> void:
 	if _since < CHECK_SECONDS or building == null or not is_host:
 		return
 	_since = 0.0
+	_collect_rumors()
 	tick()
 
 
@@ -155,6 +162,38 @@ func _look(id: String) -> void:
 		t.built += 1
 	if t.built > 0:
 		_write_sign(id)
+
+
+## HOST. S12-4: finds out, on a worker thread, what the people of village `id` can tell of.
+func _listen_round(id: String) -> void:
+	if compass == null or rumors.has(id) or _digging.has(id):
+		return
+	var center := Vector2(awake[id].place.center)
+	var s := _world_seed
+	var out: Array = []
+	_digging[id] = [WorkerThreadPool.add_task(func() -> void: out.append_array(Rumors.around(s, center)), false, "rumors"), out]
+
+
+func _collect_rumors(wait: bool = false) -> void:
+	for id: String in _digging.keys():
+		if wait or WorkerThreadPool.is_task_completed(_digging[id][0]):
+			WorkerThreadPool.wait_for_task_completion(_digging[id][0])
+			rumors[id] = _digging[id][1]
+			_digging.erase(id)
+
+
+func _exit_tree() -> void:
+	_collect_rumors(true)
+
+
+## HOST. Something the people of village `id` have heard that `peer` has not, or ""; from then on it is on their compass.
+func rumor_for(peer: int, id: String) -> String:
+	if compass == null or compass.open_rumors(peer) >= CompassSync.MOST_RUMORS:
+		return ""
+	for r: Dictionary in rumors.get(id, []):
+		if compass.add_rumor(peer, r.id):
+			return Rumors.line(r, Vector2(awake[id].place.center), rng.randf())
+	return ""
 
 
 ## HOST. How much has been done for village `id` and around it.
@@ -289,6 +328,10 @@ func line_for(peer: int, key: String, situation: String) -> String:
 	var of_season: String = season_line.call(rng) if season_line.is_valid() else ""
 	if of_season != "":
 		return of_season
+	if compass != null and rng.randf() < 0.5:
+		var rumor := rumor_for(peer, id)
+		if rumor != "":
+			return rumor
 	var told := heard(id)
 	if not told.is_empty() and rng.randf() < 0.4:
 		return _one_of(d.news[told[rng.randi_range(0, mini(told.size(), 4) - 1)].kind].lines)

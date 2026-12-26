@@ -78,6 +78,7 @@ var tapes: TapeSync
 var story: StorySync
 var silence: SilenceView
 var breeze: BreezeView
+var breath: BreathWatch
 var characters: CharacterSync
 var snow: SnowCover
 ## S5-33: what the memory stones' keepsakes do.
@@ -429,6 +430,7 @@ func _start(p_seed: int) -> void:
 	compass.player_for = edit_sync.player_for
 	if not save.is_empty():
 		compass.load_saved(save.envelope.get("discoveries"))
+		compass.load_rumors(save.envelope.get("rumors"))
 	add_child(compass)
 	# S4-15: hearts. A new world is as hard as this player chose in the menu (S6-22); a saved one keeps its own.
 	health = HealthSync.new()
@@ -654,6 +656,8 @@ func _start(p_seed: int) -> void:
 		return building.inventories.get(BuildingController.LOCAL_PLAYER_ID) if booklet._id_of(BuildingController.LOCAL_PLAYER_ID) == id else edit_sync.guest_inventories.get(id)
 	christmas.villages = villages
 	villages.season_line = christmas.line_for
+	if edit_sync.is_host:
+		villages.compass = compass
 	christmas.changed.connect(_on_christmas)
 	christmas.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("christmas") if not save.is_empty() else null)
 	tapes.christmas = func() -> bool: return christmas.on
@@ -727,6 +731,7 @@ func _start(p_seed: int) -> void:
 		saver.pet_trust = func() -> Dictionary: return pet_sync.trust.to_dict()
 		saver.memory = memory.to_save
 		saver.discoveries = compass.to_save
+		saver.rumors = func() -> Dictionary: return compass.rumors.duplicate(true)
 		saver.health = health.to_save
 		saver.hunger = hunger.to_save
 		saver.places = places.to_save
@@ -939,6 +944,11 @@ func _setup_mist() -> void:
 	music.christmas = christmas.on
 	add_child(music)
 	tapes.music = music
+	breath = BreathWatch.new()  # S12-2
+	breath.name = "BreathWatch"
+	breath.setup(health, building.block_at, 1 if edit_sync.is_host else 0)
+	breath.bodies = _player_bodies
+	add_child(breath)
 	if edit_sync.is_host:
 		mist_watch = MistWatch.new()
 		mist_watch.name = "MistWatch"
@@ -1113,8 +1123,10 @@ func _on_player_ready(p: Node) -> void:
 		local_player = p
 		if started:
 			_setup_local_player()
-	elif multiplayer.is_server() and p is CharacterBody3D:
-		_load_land_around(p)
+	elif p is CharacterBody3D:
+		p.block_at = func(cell: Vector3i) -> int: return building.block_at(cell) if started else TerrainGenerator.AIR  # (S12-3: splashes)
+		if multiplayer.is_server():
+			_load_land_around(p)
 
 
 ## Spawn point, void limit and building tools for the player this peer controls.
@@ -1188,6 +1200,10 @@ func _setup_local_player() -> void:
 		hunger_bar.name = "HungerBar"
 		hunger_bar.setup(hunger)
 		add_child(hunger_bar)
+		var breath_bar := BreathBar.new()
+		breath_bar.name = "BreathBar"
+		breath_bar.setup(breath)
+		add_child(breath_bar)
 		hunger.changed.connect(_slow_the_hungry)
 		health.hearts_changed.connect(func(_points: int, _cause: String) -> void: _slow_the_hungry())  # (or the world became Peaceful)
 		food.changed.connect(func() -> void:
@@ -1370,6 +1386,9 @@ func _setup_local_player() -> void:
 	interactor.may_eat = food.may_eat
 	interactor.not_hungry.connect(func() -> void: prompt.show_message(Strings.t(FoodSync.ERRORS.full)))
 	interactor.food_used.connect(food.request_eat)
+	compass.rumored.connect(func(id: String) -> void:
+		prompt.show_message(Strings.t("rumor.marked", {"name": Landmarks.name_of(world_seed, Landmarks.find(world_seed, compass.landmarks, id))})))
+	breath.told.connect(func(what: String) -> void: prompt.show_message(Strings.t("breath.%s" % what)))
 	hunger.told.connect(func(what: String) -> void: prompt.show_message(Strings.t("hunger.%s" % what)))
 	health.hearts_changed.connect(func(_points: int, cause: String) -> void:
 		if cause == "hunger":
@@ -1488,6 +1507,8 @@ func _setup_local_player() -> void:
 	story.me = func() -> Vector3: return p.global_position
 	breeze.me = story.me
 	breeze.idle = func() -> bool: return not (p.digging or p.eating or p.sleeping or p.dazed)
+	breeze.elsewhere = func(at: Vector3) -> Dictionary:
+		return BreezeView.pick(at, compass.my_rumors, trails.next_places(), func(x: int, z: int) -> int: return TerrainGenerator.height_at(world_seed, x, z))
 	breeze.under = func() -> bool: return day_night.underground > 0.5
 	trails.moved_on.connect(func(_id: String, player: String) -> void:
 		if not prompt.is_reading():  # (whoever read it has it before them)

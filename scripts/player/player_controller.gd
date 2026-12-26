@@ -66,9 +66,18 @@ const STEP_DOWN_SPEED := 6.0
 const CLIMB_SPEED := 3.0
 const LADDER_SLIDE_SPEED := 1.5
 ## S4-6: water. Wading (feet in water) slows you; deeper (chest in water) you swim: Space rises, else
-## a gentle sink. Pushing against a bank while holding Space climbs out. No drowning, no breath.
+## a gentle sink. Pushing against a bank while holding Space climbs out. S12-2: sprinting swims fast, where
+## you look: down dives, up comes back, level stays level. How long you can stay under is Breath's.
 const WADE_SPEED_SCALE := 0.6
 const SWIM_SPEED := 3.0
+const SWIM_FAST := 6.0
+## S12-3: walking or jumping off something at least this high over water (blocks) turns into a dive, head first. A diver goes deeper than
+## somebody who only falls in: the water slows them less.
+const DIVE_DROP := 3.0
+const DIVE_FARTHEST := 64
+const DIVE_DRAG := 8.0
+## At the surface looking up or a little down stays at the surface; further down than this (radians) dives.
+const DIVE_PITCH := 0.35
 const SWIM_RISE_SPEED := 2.5
 const SWIM_SINK_SPEED := 0.8
 ## How quickly the vertical speed eases to swimming speed (m/s per second): falling in is soft.
@@ -130,6 +139,9 @@ var gliding := false:
 			_kite.visible = v
 ## A gust's push along the ground (m/s); it fades at ElementSync.PUSH_DECAY.
 var push_velocity := Vector3.ZERO
+## S12-3: on the way down into water, head first. Synced to every peer, which shows it (PlayerBody).
+var diving := false
+var _plunge := false  # (just dived in, and still going down)
 ## True while this player has an updraft (set by the host, via set_updraft()).
 var updraft_on := false
 ## Seconds of updraft left, counting down here for the timer (the host decides when it ends).
@@ -478,6 +490,7 @@ func respawn(at: Variant = null) -> void:
 	velocity = Vector3.ZERO
 	push_velocity = Vector3.ZERO
 	gliding = false
+	diving = false
 	waiting_for_ground = true
 	_fall_speed = 0.0  # a respawn is not a landing
 	_was_on_floor = true
@@ -509,7 +522,7 @@ func stop_emote() -> void:
 ## It is over after a while, and at once when they walk off, work, eat, fall asleep or are knocked about.
 func _go_on_with_emote(delta: float) -> void:
 	_emote_left -= delta
-	var busy := digging or eating or sleeping or gliding or dazed or held_still or climbing or water == 2
+	var busy := digging or eating or sleeping or gliding or diving or dazed or held_still or climbing or water == 2
 	if _emote_left <= 0.0 or busy or (not riding and Vector2(velocity.x, velocity.z).length() > 0.5):
 		stop_emote()
 
@@ -586,18 +599,22 @@ func _physics_process(delta: float) -> void:
 	elif gliding:
 		velocity.y = maxf(velocity.y, -GLIDE_FALL_SPEED)
 		speed = GLIDE_SPEED
+	_go_on_diving(dir != Vector3.ZERO and not flying)
 	if water == 2 and not flying:
 		var rise := not typing and Input.is_action_pressed("jump")
-		velocity.y = move_toward(velocity.y, SWIM_RISE_SPEED if rise else -SWIM_SINK_SPEED, WATER_DRAG * delta)
-		speed = SWIM_SPEED
+		var swim := swim_velocity(sprinting, head.rotation.x, true)
+		velocity.y = move_toward(velocity.y, maxf(SWIM_RISE_SPEED, swim.y) if rise else swim.y, (DIVE_DRAG if _plunge else WATER_DRAG) * delta)
+		speed = swim.x
 		gliding = false
+		_plunge = _plunge and not rise and velocity.y < minf(swim.y, -SWIM_SINK_SPEED) - 0.1
 		if rise and is_on_wall() and dir != Vector3.ZERO:
 			velocity.y = WATER_EXIT_SPEED  # up onto the bank
 	elif water == 1 and not flying:
-		speed *= WADE_SPEED_SCALE
+		var swim := swim_velocity(sprinting, head.rotation.x, false)
+		speed = swim.x if sprinting and not is_on_floor() else speed * WADE_SPEED_SCALE
 		if not is_on_floor():  # at the surface: Space treads water (head above it), else a gentle sink
 			var tread := not typing and Input.is_action_pressed("jump")
-			velocity.y = move_toward(velocity.y, 0.0 if tread else -SWIM_SINK_SPEED, WATER_DRAG * delta)
+			velocity.y = move_toward(velocity.y, 0.0 if tread else swim.y, WATER_DRAG * delta)
 			if tread and is_on_wall() and dir != Vector3.ZERO:
 				velocity.y = WATER_EXIT_SPEED  # up onto the bank
 	if water > 0:
@@ -708,6 +725,40 @@ func _make_kite() -> Node3D:
 	spar.position = Vector3(0, -0.3, 0)
 	kite.add_child(spar)
 	return kite
+
+
+## S12-3: a dive begins on the way down from high enough over water, going somewhere; it ends in the water, or on anything else.
+func _go_on_diving(moving: bool) -> void:
+	if diving:
+		if water > 0:
+			_plunge = true
+		diving = water == 0 and not (is_on_floor() or gliding or climbing or floating_down or updraft_on or dazed)
+	elif moving and water == 0 and velocity.y < -1.0 and not (is_on_floor() or gliding or climbing) and block_at.is_valid():
+		diving = drop_to_water(global_position, block_at) >= DIVE_DROP
+	if water == 0 and is_on_floor():
+		_plunge = false
+
+
+## How far below `at` there is water with nothing in between, or -1.
+static func drop_to_water(at: Vector3, p_block_at: Callable) -> float:
+	var cell := Vector3i(at.floor())
+	for i in DIVE_FARTHEST:
+		var id := int(p_block_at.call(cell))
+		if BlockLibrary.is_water(id):
+			return at.y - (cell.y + 1)
+		if not BlockLibrary.walk_through(id):
+			return -1.0
+		cell.y -= 1
+	return -1.0
+
+
+## S12-2: how fast a swimmer goes across (x) and up (y), looking `pitch` up (radians); `deep`: the chest is under too.
+static func swim_velocity(fast: bool, pitch: float, deep: bool) -> Vector2:
+	if not fast:
+		return Vector2(SWIM_SPEED, -SWIM_SINK_SPEED)
+	if not deep and pitch > -DIVE_PITCH:
+		return Vector2(SWIM_FAST, 0.0)
+	return Vector2(maxf(cos(pitch), 0.25), sin(pitch)) * SWIM_FAST
 
 
 ## S4-6: how deep the player is in water: 0 not at all, 1 wading (feet), 2 swimming (chest).

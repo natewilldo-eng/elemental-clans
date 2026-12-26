@@ -12,6 +12,13 @@ const SPREAD := 13.0
 const CIRCLE := 4.5
 const FADE := 1.6
 const MOST := 38
+## S12-6: outside the valley it comes this many times as seldom to those who take no notice; how near a place they have heard of has to be, and
+## a trail's next post, and how long it waits for each.
+const LEFT_ALONE := 32.0
+const RUMOR_NEAR := 200.0
+const RUMOR_WAIT := 60.0
+const TRAIL_NEAR := 260.0
+const TRAIL_WAIT := 240.0
 const THREADS := 3
 const THREAD_LONG := 9.0
 const THREAD_PARTS := 14
@@ -28,6 +35,8 @@ var idle: Callable
 var under: Callable
 ## Callable() -> float: how light it is (0..1). Optional.
 var light: Callable
+## Callable(at: Vector3) -> Dictionary: outside the valley, {at: Vector3, wait: float (seconds)} of what it could lead to, or {}. Optional.
+var elsewhere: Callable
 ## The player's own setting.
 var on := true
 
@@ -48,6 +57,8 @@ var _threads := ImmediateMesh.new()
 var _thread_mat: StandardMaterial3D
 var _gust := AudioStreamPlayer3D.new()
 var _teach := false
+var _other: Dictionary = {}
+var _look_again := 0
 
 static var _sound: AudioStreamWAV
 
@@ -109,12 +120,45 @@ static func _leaf() -> ArrayMesh:
 
 ## Where the breeze would lead the player here now, or null.
 func goal() -> Variant:
-	if not on or story == null or story.valley.is_empty() or not me.is_valid() or (under.is_valid() and under.call()):
+	if not on or story == null or not me.is_valid() or (under.is_valid() and under.call()):
 		return null
 	var at: Vector3 = me.call()
-	if SilentValley.inside(Vector2(at.x, at.z), story.valley.center) < 0.2:
+	var there: Variant = story.goal() if not story.valley.is_empty() and SilentValley.inside(Vector2(at.x, at.z), story.valley.center) >= 0.2 else null
+	breeze.calls = there != null
+	breeze.wait = Breeze.STRAY_AFTER
+	breeze.longest = Breeze.STRAY_MOST
+	if there != null or not elsewhere.is_valid():
+		return there
+	if Time.get_ticks_msec() >= _look_again:  # (once a second)
+		_look_again = Time.get_ticks_msec() + 1000
+		_other = elsewhere.call(at)
+	if _other.is_empty():
 		return null
-	return story.goal()
+	breeze.wait = _other.wait
+	breeze.longest = _other.wait * LEFT_ALONE
+	return _other.at
+
+
+## S12-6: what it could lead a player at `at` to: the nearest of the places they have heard of (`rumors`: id -> Vector2), if near, else the
+## nearest of `posts` (Vector3: where the trails go on). `ground`: Callable(x, z) -> how high it is there.
+static func pick(at: Vector3, rumors: Dictionary, posts: Array, ground: Callable) -> Dictionary:
+	var here := Vector2(at.x, at.z)
+	var best := {}
+	var near := RUMOR_NEAR
+	for id: String in rumors:
+		var to: Vector2 = rumors[id]
+		if here.distance_to(to) < near:
+			near = here.distance_to(to)
+			best = {"at": to, "wait": RUMOR_WAIT}
+	if not best.is_empty():
+		best.at = Vector3(best.at.x, float(ground.call(floori(best.at.x), floori(best.at.y))) + 1.5, best.at.y)
+		return best
+	near = TRAIL_NEAR
+	for post: Vector3 in posts:
+		if here.distance_to(Vector2(post.x, post.z)) < near:
+			near = here.distance_to(Vector2(post.x, post.z))
+			best = {"at": post, "wait": TRAIL_WAIT}
+	return best
 
 
 func _process(delta: float) -> void:
@@ -123,7 +167,7 @@ func _process(delta: float) -> void:
 		var why := breeze.tick(delta, me.call(), to, idle.call() if idle.is_valid() else true)
 		if why != "":
 			blow(me.call(), to)
-			_teach = why == Breeze.STRAY and not GameSettings.get_bool(GameSettings.BREEZE_TOLD)
+			_teach = why == Breeze.STRAY and breeze.calls and not GameSettings.get_bool(GameSettings.BREEZE_TOLD)
 	if blowing:
 		_go(delta)
 
@@ -138,6 +182,8 @@ func blow(from: Vector3, to: Vector3) -> void:
 	_ended = 0.0
 	blowing = true
 	var s := Breeze.strength(story.lit.size(), StorySync.LAMPS.size() + story.standing_sites().size())
+	if not breeze.calls:
+		s = Vector2(26.0, 1.0)  # (nothing is grey out there)
 	_count = int(s.x)
 	_color = s.y
 	_find_way()

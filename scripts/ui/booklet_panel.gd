@@ -5,7 +5,10 @@ extends CanvasLayer
 ## not found yet are not even hinted at (nor how many there are): they stay a surprise, also when new ones are added to
 ## the game. The host keeps it (BookletSync).
 
-const PAGES: Array[String] = ["places", "creatures", "mended", "made", "badges"]
+## S12-5: answers to what players ask most (data/howto.json).
+const HOWTO := "howto"
+const HOWTO_PATH := "res://data/howto.json"
+const PAGES: Array[String] = ["places", "creatures", "mended", "made", "badges", HOWTO]
 ## A page more, once somebody has begun a trail (S6-4).
 const TRAILS := "trails"
 const INK := Color(0.25, 0.18, 0.11)
@@ -17,6 +20,9 @@ const CARD := Vector2(300, 58)
 var page := "places"
 ## The scavenger trails. Unset: no page for them.
 var trails: TrailSync
+
+var _asked := -1  # the question that is open
+static var _howto: Array = []
 
 var _sync: BookletSync
 var _registry: ItemRegistry
@@ -75,7 +81,7 @@ func _ready() -> void:
 		var b := Button.new()
 		b.text = _named("booklet.page.", p)
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(98, 34)
+		b.custom_minimum_size = Vector2(84, 34)
 		b.pressed.connect(show_page.bind(p))
 		tabs.add_child(b)
 		_tabs[p] = b
@@ -142,8 +148,12 @@ func refresh() -> void:
 	for c in _grid.get_children():
 		_grid.remove_child(c)
 		c.queue_free()
-	_grid.columns = 8 if page == "made" else 1 if page == TRAILS else 2
+	_grid.columns = 8 if page == "made" else 1 if page in [TRAILS, HOWTO] else 2
 	match page:
+		HOWTO:
+			_intro.text = Strings.t("booklet.howto")
+			for i in howto().size():
+				_grid.add_child(_question(i))
 		TRAILS:
 			_intro.text = Strings.t("booklet.trails", {"count": Booklet.amount(mine, "trails")})
 			for t in trails.begun():
@@ -186,6 +196,43 @@ func _entries(fact: String, name_of: Callable, others: bool = false) -> void:
 			continue
 		var title: String = name_of.call(kind) if have else Strings.t("booklet.unknown")
 		_grid.add_child(_card(title.left(1).to_upper() + title.substr(1), Strings.t("booklet.is_mended") if have and fact == "mends" else _named("booklet.hint.", kind), have))
+
+
+## The questions and answers: [{q, a, items}].
+static func howto() -> Array:
+	if _howto.is_empty():
+		var d: Variant = JsonUtil.read_file(HOWTO_PATH)
+		if d is Dictionary and d.get("entries") is Array:
+			_howto = d.entries
+	return _howto
+
+
+## A question to click, with its answer under it once it has been.
+func _question(i: int) -> Control:
+	var open := i == _asked
+	var column := VBoxContainer.new()
+	column.custom_minimum_size.x = CARD.x * 2 + 8
+	column.add_theme_constant_override("separation", 0)
+	var b := Button.new()
+	b.name = "Question%d" % i
+	b.text = str(howto()[i].q)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 16)
+	for state: String in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(state, _flat(Color(0.98, 0.94, 0.83) if open or state != "normal" else Color(0.88, 0.81, 0.65), 5, 7))
+	for c: String in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(c, GOLD.darkened(0.25) if open else INK)
+	b.pressed.connect(func() -> void:
+		_asked = -1 if _asked == i else i
+		refresh())
+	column.add_child(b)
+	if open:
+		var answer := PanelContainer.new()
+		answer.add_theme_stylebox_override("panel", _flat(Color(0.98, 0.94, 0.83), 5, 10))
+		answer.add_child(VersesPanel._label(str(howto()[i].a), 16, INK))
+		column.add_child(answer)
+	return column
 
 
 ## Every item that can be crafted at any time of the year, once each, in the order of the recipes.

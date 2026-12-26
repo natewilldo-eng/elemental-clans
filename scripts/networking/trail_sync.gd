@@ -197,6 +197,21 @@ func begun() -> Array[Dictionary]:
 	return out
 
 
+## S12-6: where the trails somebody has begun go on: the next post of each, or its chest if this player has not had that.
+func next_places() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for id: String in states:
+		var trail: Dictionary = known.get(id, {})
+		if trail.is_empty():
+			continue
+		var n := int(states[id])
+		if n < (trail.stops as Array).size():
+			out.append(Vector3(trail.stops[n].at) + Vector3(0.5, 0.5, 0.5))
+		elif not structures.opened.has(chest_key(id)):
+			out.append(Vector3(trail.chest) + Vector3(0.5, 2.5, 0.5))
+	return out
+
+
 ## Shows the posts of trail `id` up to the first unread note, and the chest once all of them are read.
 func _show(id: String) -> void:
 	var trail: Dictionary = known.get(id, {})

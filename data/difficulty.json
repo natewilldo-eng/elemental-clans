@@ -1,10 +1,10 @@
 {
   "format_version": 1,
-  "comment": "S6-22: how hard the dangers of a world are. fall: times the half hearts a hard fall costs; mist_seconds: time in the dark mist per half heart; refill: times how fast hearts come back; wisps: numbers of data/shadows.json that differ. Normal is what every world was before.",
+  "comment": "S6-22: how hard the dangers of a world are. fall: times the half hearts a hard fall costs; mist_seconds: time in the dark mist per half heart; air_seconds: the same under water, once the breath has run out; refill: times how fast hearts come back; wisps: numbers of data/shadows.json that differ. Normal is what every world was before.",
   "levels": {
     "peaceful": {},
-    "gentle": {"fall": 0.5, "mist_seconds": 10.0, "refill": 1.75, "wisps": {"per_player": 1, "chance": 0.15, "chance_near_mist": 0.35, "speed": 1.8, "hurt_cooldown": 4.0}},
+    "gentle": {"fall": 0.5, "mist_seconds": 10.0, "air_seconds": 3.5, "refill": 1.75, "wisps": {"per_player": 1, "chance": 0.15, "chance_near_mist": 0.35, "speed": 1.8, "hurt_cooldown": 4.0}},
     "normal": {},
-    "bold": {"fall": 1.5, "mist_seconds": 4.0, "refill": 0.6, "wisps": {"per_player": 3, "chance": 0.5, "chance_near_mist": 0.85, "speed": 2.8, "spawn_every": 14.0}}
+    "bold": {"fall": 1.5, "mist_seconds": 4.0, "air_seconds": 1.3, "refill": 0.6, "wisps": {"per_player": 3, "chance": 0.5, "chance_near_mist": 0.85, "speed": 2.8, "spawn_every": 14.0}}
   }
 }

@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "comment": "S6-9: what village people ask for (Favors, VillageSync). favors: by where somebody works (Villages.work_of): the item and how many (and how people say that), how they ask and how they give thanks ({name}: the helper, {village}, {items}). gifts: what they give back, one picked from the seed. news: what they say of places players have mended, by kind (Booklet.kind_of). Player names only go into these lines, never to the AI.",
+  "comment": "S6-9: what village people ask for (Favors, VillageSync). favors: by where somebody works (Villages.work_of): the item and how many (and how people say that), how they ask and how they give thanks ({name}: the helper, {village}, {items}). gifts: what they give back, one picked from the seed. rumors (S12-4): what they tell of places nobody here has found, by kind ({way}: how far, {direction}). news: what they say of places players have mended, by kind (Booklet.kind_of). Player names only go into these lines, never to the AI.",
   "favors": {
     "garden": [
       {"item": "berries", "count": 6, "words": "six handfuls of berries", "ask": "The birds had my berries before I did. If you come by {items}, I would be glad of them.", "thanks": "Look at those! Half for the pot, half for whoever knocks. Thank you, {name}."},
@@ -65,6 +65,17 @@
     "ruinwood/heart": {"place": "the old city square", "told": "travelers mended a square in one of the old cities of Ruinwood", "lines": [
       "They have mended a square in the old city. Columns standing, lamps lit. I never thought I would hear it.",
       "Folk are sweeping the streets of the old city again. It only wanted somebody to begin."]}
+  },
+  "rumors": {
+    "cave": [
+      "There is a hill with a mouth in it, {way} to the {direction}. My uncle went in once. He came out very quiet, and very happy.",
+      "They say the ground opens {way} to the {direction}, and that there are stars inside. I would take a light, if I were you."],
+    "maze": [
+      "Somebody planted a hedge {way} to the {direction}, and then nobody told it to stop. People go in there to think.",
+      "Do you like to get lost? There is a hedge {way} to the {direction} where you can do it quite safely."],
+    "lighthouse": [
+      "On a clear evening you can see a tower by the sea, {way} to the {direction}. There used to be a light in it.",
+      "My grandfather kept a lighthouse {way} to the {direction}. I wonder whether anybody climbs those stairs now."]
   },
   "stages": [
     {"at": 1, "what": "sign"},

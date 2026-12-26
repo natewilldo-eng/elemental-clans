@@ -109,6 +109,14 @@ func marks(from: Vector3, forward: Vector3) -> Array:
 		var at := CompassMath.offset_of(from, forward, Vector3(c.x, from.y, c.y))
 		if at != INF:
 			out.append({"kind": "landmark", "at": at, "text": title(Landmarks.name_of(sync.world_seed, l)), "color": Color(1.0, 0.9, 0.6), "near": false})
+	for id: String in sync.my_rumors:  # S12-4: only heard of
+		var to: Vector2 = sync.my_rumors[id]
+		var at := CompassMath.offset_of(from, forward, Vector3(to.x, from.y, to.y))
+		if at != INF:
+			var near := absf(at) <= NAME_NEAR
+			var called := Landmarks.name_of(sync.world_seed, Landmarks.find(sync.world_seed, sync.landmarks, id))
+			out.append({"kind": "landmark", "at": at, "color": Color(0.8, 0.76, 0.9), "near": near,
+				"text": Strings.t("compass.rumor_far" if near else "compass.rumor", {"name": called, "distance": roundi(from.distance_to(Vector3(to.x, from.y, to.y)))})})
 	if sync.home is Vector3:
 		var bed: Vector3 = sync.home
 		var at := CompassMath.offset_of(from, forward, bed)

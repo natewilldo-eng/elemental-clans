@@ -177,6 +177,28 @@ func test_the_booklet_opens_on_every_page() -> void:
 	s.free()
 
 
+func test_how_to() -> void:
+	var s := _sync({1: {}})
+	var reg := ItemRegistry.load_file()
+	var p := BookletPanel.new()
+	p.setup(s, reg, Crafter.load_file(reg))
+	host.add_child(p)
+	p.set_open(true)
+	p.show_page(BookletPanel.HOWTO)
+	assert_true(BookletPanel.howto().size() >= 20)
+	for i in BookletPanel.howto().size():
+		var e: Dictionary = BookletPanel.howto()[i]
+		assert_true(str(e.q).ends_with("?") and str(e.a).length() > 20 and str(e.a).length() < 240, e.q)
+		for item: String in e.get("items", []):
+			assert_true(reg.has_item(item), "%s: %s" % [e.q, item])
+		(p.find_child("Question%d" % i, true, false) as Button).pressed.emit()
+		var texts: Array = p.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+		assert_true(texts.has(str(e.a)), "the answer opens")
+	p.set_open(false)
+	p.free()
+	s.free()
+
+
 func test_a_newcomer_starts_at_the_beginning() -> void:
 	var there := {"mended": ["library", "watchtower"], "puzzles": ["a", "b", "c"], "folk": ["smith"], "places": []}
 	var known := {1: there}

@@ -1,7 +1,8 @@
 class_name Breeze
 extends RefCounted
 ## S12-1: the breeze that knows the way: when it blows, and where it goes. In the silent valley it leads to the next dark lamp:
-## by itself for a player who has not come nearer for a while, and at once for one who stands still a moment. Each peer has its
+## by itself for a player who has not come nearer for a while, and at once for one who stands still a moment. S12-6: elsewhere it only comes by
+## itself, near a place the player has heard of (CompassSync.my_rumors) or, much later, near the next post of a trail. Each peer has its
 ## own, for the player there: nothing is sent or saved. Rules and pure functions only; BreezeView draws it.
 
 const STRAY := "stray"
@@ -32,10 +33,15 @@ const LIFT := 16
 const SOFT := 3
 static var SIDES := PackedFloat32Array([0.0, 1.5, -1.5, 3.0, -3.0, 4.5, -4.5])
 
+## How long it waits, how much longer at most when nobody follows, and whether standing still calls it.
+var wait := STRAY_AFTER
+var longest := STRAY_MOST
+var calls := true
+
 var _best := INF
 var _goal: Variant = null
 var _lost := 0.0
-var _patience := STRAY_AFTER
+var _ignored := 0
 var _still := 0.0
 var _last: Variant = null
 var _called_at: Variant = null
@@ -60,17 +66,17 @@ func tick(delta: float, at: Vector3, goal: Variant, idle: bool) -> String:
 	if far <= _best - NEARER or far < THERE:
 		_best = minf(_best, far)
 		_lost = 0.0
-		_patience = STRAY_AFTER
+		_ignored = 0
 	else:
 		_lost += delta
 	if _rest > 0.0:
 		return ""
-	if _still >= STILL and (_called_at == null or at.distance_to(_called_at) >= WALKED):
+	if calls and _still >= STILL and (_called_at == null or at.distance_to(_called_at) >= WALKED):
 		_called_at = at
 		_begin()
 		return CALLED
-	if _lost >= _patience:
-		_patience = minf(_patience * 2.0, STRAY_MOST)
+	if _lost >= minf(wait * pow(2.0, _ignored), longest):
+		_ignored = mini(_ignored + 1, 16)
 		_begin()
 		return STRAY
 	return ""

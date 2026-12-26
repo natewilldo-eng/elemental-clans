@@ -1,0 +1,31 @@
+{
+  "format_version": 1,
+  "comment": "S12-5: the booklet's How to page: what players ask most. q: the question; a: the answer, short and plain, with the keys. items (optional): what has to exist for it to be true (a test checks they do).",
+  "entries": [
+    {"q": "How do I get wood and tools?", "a": "Hold left click on a tree trunk. Press E, make planks and sticks, and then a workbench. Put the workbench down and stand beside it to make tools.", "items": ["planks", "stick", "workbench"]},
+    {"q": "How do I mend a worn tool?", "a": "Stand beside a workbench, press E, and click the worn tool. Mending costs a little of what it is made of."},
+    {"q": "How do I make light?", "a": "Melt logs into charcoal in a kiln, or dig coal. One lump and one stick make four torches.", "items": ["charcoal", "coal", "kiln", "torch"]},
+    {"q": "How do I make glass?", "a": "Dig sand by the water and melt it in a kiln. A kiln takes eight stone, at a workbench.", "items": ["sand", "glass", "kiln"]},
+    {"q": "How do I get seeds?", "a": "Wheat seeds hide in tall grass, carrot seeds in leafy bushes and bean seeds in ferns. Break them, and now and then a seed drops. A sickle cuts a whole patch at once.", "items": ["wheat_seeds", "carrot_seeds", "bean_seeds", "sickle"]},
+    {"q": "How do I grow food?", "a": "Right click grass or dirt with a hoe, then sow your seeds there. Keep the field wet: water within four blocks, a watering can, or rain. Dry plants only wait.", "items": ["hoe", "watering_can"]},
+    {"q": "How do I eat?", "a": "Take the food in your hand and hold right click. The loaves over your hearts show how full you are. A hearth cooks better meals, and some of them do you good for a while.", "items": ["hearth"]},
+    {"q": "How do I make friends with a creature?", "a": "Each kind is won in its own way. Some come for a treat they love. Others want you to sit still with empty hands, to say hello on different days, or to play fetch with a stick.", "items": ["stick"]},
+    {"q": "How do I win over a cat?", "a": "Make catnip from two wildflowers, hold it, and let the cat come to you.", "items": ["catnip", "wildflower"]},
+    {"q": "Where is my pet?", "a": "Press P. There you can ask a pet to follow you, to stay, or to go home, and give it a name."},
+    {"q": "How do I find my way home?", "a": "Sleep in a bed. From then on a little house on the compass shows where it is, and that is where you wake.", "items": ["bed"]},
+    {"q": "How do I mark a place?", "a": "Put down a waystone, press E on it, give it a name, and tie your compass to it.", "items": ["waystone"]},
+    {"q": "How do I find caves and other secrets?", "a": "Talk to people in the villages. They have heard of many places, and what they tell you is marked on your compass. A cave begins in a hump of rock with a dark opening. Bring torches."},
+    {"q": "How do I get to my friends?", "a": "Press T to go to another player, or to bring them to you. They are asked first."},
+    {"q": "How do I give somebody something?", "a": "Hold it, look at them, and press R. Shift and R gives them all of it. Village people trade with R as well."},
+    {"q": "How do I split a stack?", "a": "In your pack, right click takes just one, and again takes one more. Shift and right click takes half."},
+    {"q": "How do I swim fast, and dive?", "a": "Hold Shift and swim where you look: down to dive, up to come back. Walk off a high rock over water and you dive in head first. Watch your bubbles, and come up before they run out."},
+    {"q": "How do I cross water?", "a": "Make a rowboat at a workbench, and right click on the water with it.", "items": ["rowboat"]},
+    {"q": "How do I glide?", "a": "Make a Breeze Fan. Hold it, jump from somewhere high, and keep Space pressed.", "items": ["breeze_fan"]},
+    {"q": "How do I use the old jeep?", "a": "When you find one, press E on it. It tells you which parts it needs, and takes them from your pack."},
+    {"q": "What is the dark mist?", "a": "It gathers at night away from lamps, and slowly wears you down. Torches and lanterns keep it off. Swing at a gloomwisp to drive it away.", "items": ["torch", "lantern"]},
+    {"q": "What does the Dawn Lens do?", "a": "Hold it and right click. Its light shows words and other things that nobody can see without it, and drives gloomwisps away.", "items": ["dawn_lens"]},
+    {"q": "How do I open a chest with a sun on its lid?", "a": "Turn the mirrors in the square with E until the light reaches the stone with the same sun."},
+    {"q": "What are the points for?", "a": "Each new level brings one. Beside a workbench or in an enchanted grove, press E and click a tool to enchant it."},
+    {"q": "Where do the leaves on the wind lead?", "a": "In the silent valley, to the next dark lamp. Stand still for a moment to call them. Elsewhere they come by themselves, when you are near something you have been looking for."}
+  ]
+}

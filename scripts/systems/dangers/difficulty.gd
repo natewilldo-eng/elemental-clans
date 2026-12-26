@@ -38,6 +38,11 @@ static func mist_seconds(level: String) -> float:
 	return float(_of(level).get("mist_seconds", DarkMist.HURT_SECONDS))
 
 
+## S12-2: seconds under water without any breath left for each half heart.
+static func air_seconds(level: String) -> float:
+	return float(_of(level).get("air_seconds", Breath.HURT_SECONDS))
+
+
 ## How many times faster hearts come back.
 static func refill(level: String) -> float:
 	return float(_of(level).get("refill", 1.0))

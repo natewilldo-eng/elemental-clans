@@ -1,0 +1,78 @@
+class_name BreathWatch
+extends Node
+## S12-2: who has their head under water, and for how long (Breath). Every peer counts for the player there, for the bubbles
+## (BreathBar); the HOST counts for everybody and takes the hearts (HealthSync). So nothing is sent but the hearts, as ever.
+
+## On this peer: something to tell the player: "swim" (the first time in deep water), "low", "hurts".
+signal told(what: String)
+
+const CHECK_SECONDS := 0.25
+
+var health: HealthSync
+var block_at: Callable
+## Callable() -> Dictionary {peer: Node3D}: the players' bodies.
+var bodies: Callable
+var is_host := true
+var local_peer := 1
+
+## Peer -> what is left of their breath (0..1); peer -> seconds without any, towards the next half heart.
+var left: Dictionary = {}
+var without: Dictionary = {}
+var _since := 0.0
+var _new_here := false
+
+
+func setup(p_health: HealthSync, p_block_at: Callable, host_mode: int) -> void:
+	health = p_health
+	block_at = p_block_at
+	is_host = host_mode == 1
+	_new_here = not GameSettings.get_bool(GameSettings.SWIM_TOLD)
+	health.hearts_changed.connect(func(_points: int, cause: String) -> void:
+		if cause == "air":
+			told.emit("hurts"))
+
+
+func _ready() -> void:
+	if multiplayer.has_multiplayer_peer():
+		local_peer = multiplayer.get_unique_id()
+
+
+## What the player here has left (0..1).
+func mine() -> float:
+	return left.get(local_peer, 1.0)
+
+
+func _process(delta: float) -> void:
+	_since += delta
+	if _since >= CHECK_SECONDS:
+		check(_since)
+		_since = 0.0
+
+
+## `elapsed` seconds have passed since the last look.
+func check(elapsed: float) -> void:
+	var all: Dictionary = bodies.call() if bodies.is_valid() else {}
+	for peer: int in left.keys():
+		if not all.has(peer):
+			left.erase(peer)
+			without.erase(peer)
+	for peer: int in all:
+		if (not is_host and peer != local_peer) or not is_instance_valid(all[peer]):
+			continue
+		var at := (all[peer] as Node3D).global_position
+		var under := not health.peaceful and not health.daze_left.has(peer) and not health.is_resting(peer) and Breath.is_under(at, block_at)
+		var was: float = left.get(peer, 1.0)
+		left[peer] = Breath.after(was, under, elapsed)
+		if peer == local_peer and _new_here and BlockLibrary.is_water(int(block_at.call(Vector3i((at + Vector3(0, PlayerController.SWIM_HEIGHT, 0)).floor())))):
+			_new_here = false
+			GameSettings.set_value(GameSettings.SWIM_TOLD, true)
+			told.emit("swim")
+		if peer == local_peer and was >= Breath.LOW and left[peer] < Breath.LOW and under:
+			told.emit("low")
+		if not is_host or left[peer] > 0.0 or not under:
+			without[peer] = 0.0
+			continue
+		without[peer] = float(without.get(peer, 0.0)) + elapsed
+		if without[peer] >= Difficulty.air_seconds(health.level):
+			without[peer] = 0.0
+			health.hurt(peer, 1, "air")

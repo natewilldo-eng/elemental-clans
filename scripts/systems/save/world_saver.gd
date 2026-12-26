@@ -64,6 +64,8 @@ var memory: Callable
 var saplings: Callable
 ## Returns CompassSync.to_save() (S4-14), saved as "discoveries".
 var discoveries: Callable
+## Returns CompassSync.rumors (S12-4), saved as "rumors".
+var rumors: Callable
 ## Returns HealthSync.to_save() (S4-15), saved as "health".
 var health: Callable
 ## Returns HungerSync.to_save() (S7-20), saved as "hunger".
@@ -303,6 +305,8 @@ func _envelope() -> Dictionary:
 		extras["saplings"] = saplings.call()
 	if discoveries.is_valid():
 		extras["discoveries"] = discoveries.call()
+	if rumors.is_valid():
+		extras["rumors"] = rumors.call()
 	if health.is_valid():
 		extras["health"] = health.call()
 	if hunger.is_valid():

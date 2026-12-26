@@ -51,6 +51,22 @@ func test_it_comes_to_those_who_stray() -> void:
 	assert_eq(near, [])
 
 
+func test_elsewhere_it_is_seldom_and_never_called() -> void:
+	var b := Breeze.new()
+	b.calls = false
+	b.wait = 60.0
+	b.longest = 60.0 * BreezeView.LEFT_ALONE
+	assert_eq(_run(b, 50.0, Vector3(0, 10, 0), Vector3.ZERO), [], "standing still at home calls nothing")
+	var got := _run(b, 3600.0, Vector3(0, 10, 0), Vector3.ZERO)
+	assert_true(got.size() in [5, 6], "six times in an hour at most for somebody who builds there: %d" % got.size())
+	var ground := func(_x: int, _z: int) -> int: return 30
+	var rumors := {"a": Vector2(150, 0), "b": Vector2(-90, 0), "c": Vector2(500, 0)}
+	var post := Vector3(20, 31, 0)
+	assert_eq(BreezeView.pick(Vector3.ZERO, rumors, [post], ground), {"at": Vector3(-90, 31.5, 0), "wait": BreezeView.RUMOR_WAIT}, "the nearest rumor")
+	assert_eq(BreezeView.pick(Vector3(0, 30, 900), rumors, [Vector3(0, 30, 800)], ground).wait, BreezeView.TRAIL_WAIT, "a trail waits longer: the riddle comes first")
+	assert_eq(BreezeView.pick(Vector3(0, 30, 2000), rumors, [post], ground), {})
+
+
 func test_the_way_over_the_land() -> void:
 	var goal := Vector3(35.5, 10.5, 0.5)
 	var way := PackedVector3Array([Vector3(0.5, 10, 0.5)])

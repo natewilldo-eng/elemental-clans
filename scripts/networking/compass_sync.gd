@@ -10,6 +10,7 @@ extends Node
 ##   C -> H   req_compass()            once this peer's world is ready: "send me my finds and the roster"
 ##   H -> C   compass_known(ids)       everything this player has found before (in this world)
 ##   H -> C   compass_found(id)        this player has just found landmark `id`
+##   H -> C   compass_rumors(ids, new)  S12-4: the places this player has only heard of (all of them); `new`: the one just told, or ""
 ##   H -> C   compass_home(at)         the bed this player last slept in (Vector3), or null without one
 ##   H -> all compass_roster(roster)   who is in the game: {peer: [name, colour (html)]}, sent again
 ##                                     when someone joins or leaves
@@ -18,6 +19,8 @@ extends Node
 
 ## On this peer: the local player has just found landmark `id` (the bar says so).
 signal discovered(id: String)
+## On this peer: somebody has just told the player here of landmark `id` (S12-4).
+signal rumored(id: String)
 ## On this peer: the finds were loaded (joining, or a loaded world).
 signal known_changed
 ## On this peer: someone joined or left.
@@ -27,6 +30,8 @@ signal roster_changed
 const CHECK_SECONDS := 0.5
 ## Most players whose finds are kept (a family world never gets near this).
 const MAX_PLAYERS_SAVED := 256
+## A player has at most this many rumors to follow at a time.
+const MOST_RUMORS := 3
 
 var landmarks: Array = []
 var world_seed := 0
@@ -39,6 +44,9 @@ var roster: Dictionary = {}
 var home: Variant = null
 ## HOST. Every player's finds: player ID -> [landmark ids] (saved).
 var found: Dictionary = {}
+## HOST. What each player has heard of and not found: player ID -> [landmark ids] (saved as "rumors"). And this peer's own, id -> where to go.
+var rumors: Dictionary = {}
+var my_rumors: Dictionary = {}
 ## HOST. Peers that asked (they get roster updates).
 var listeners: Dictionary = {}
 
@@ -127,7 +135,50 @@ func check_player(peer: int, pos: Vector3) -> Array[String]:
 			receive_found(id)
 		else:
 			_send(peer, &"compass_found", [id])
+		if (rumors.get(pid, []) as Array).has(id):
+			(rumors[pid] as Array).erase(id)
+			_tell_rumors(peer, "")
 	return new
+
+
+## HOST. S12-4: `peer` has been told of landmark `id`. False if they know of it already.
+func add_rumor(peer: int, id: String) -> bool:
+	var pid := _id_of(peer)
+	if pid == "" or (found.get(pid, []) as Array).has(id) or (rumors.get(pid, []) as Array).has(id) or open_rumors(peer) >= MOST_RUMORS \
+			or (not rumors.has(pid) and rumors.size() >= MAX_PLAYERS_SAVED):
+		return false
+	if not rumors.has(pid):
+		rumors[pid] = []
+	(rumors[pid] as Array).append(id)
+	_tell_rumors(peer, id)
+	return true
+
+
+## HOST. How many places `peer` has heard of and not found.
+func open_rumors(peer: int) -> int:
+	return (rumors.get(_id_of(peer), []) as Array).size()
+
+
+func _tell_rumors(peer: int, new: String) -> void:
+	var ids: Array = (rumors.get(_id_of(peer), []) as Array).duplicate()
+	if peer == local_peer:
+		receive_rumors(ids, new)
+	else:
+		_send(peer, &"compass_rumors", [ids, new])
+
+
+## HOST. Takes saved rumors (rumors, as saved), skipping anything malformed.
+func load_rumors(d: Variant) -> void:
+	rumors = {}
+	if d is Dictionary:
+		for pid: Variant in d:
+			if pid is String and GameSettings.is_valid_id(pid) and d[pid] is Array and rumors.size() < MAX_PLAYERS_SAVED:
+				var ids: Array = []
+				for id: Variant in d[pid]:
+					if id is String and not ids.has(id) and not (found.get(pid, []) as Array).has(id) and ids.size() < MOST_RUMORS and Rumors.entrance(world_seed, id).is_finite():
+						ids.append(id)
+				rumors[pid] = ids
+	receive_rumors(rumors.get(_id_of(local_peer), []), "")
 
 
 ## HOST. Tells every player whose home has changed (a new bed slept in, or theirs broken).
@@ -149,6 +200,8 @@ func check_homes() -> void:
 func handle_request(sender: int) -> void:
 	listeners[sender] = true
 	_send(sender, &"compass_known", [(found.get(_id_of(sender), []) as Array).duplicate()])
+	if open_rumors(sender) > 0:
+		_tell_rumors(sender, "")
 	_homes.erase(sender)  # (their home is sent at the next check)
 	broadcast_roster()
 
@@ -212,6 +265,19 @@ func receive_found(id: Variant) -> void:
 	discovered.emit(id)
 
 
+## What this player has heard of, from the host.
+func receive_rumors(ids: Variant, new: Variant) -> void:
+	my_rumors = {}
+	if ids is Array:
+		for id: Variant in ids:
+			if id is String and my_rumors.size() < MOST_RUMORS:
+				var at := Rumors.entrance(world_seed, id)
+				if at.is_finite():
+					my_rumors[id] = at
+	if new is String and my_rumors.has(new):
+		rumored.emit(new)
+
+
 ## Where this player's home is, from the host (null: none).
 func receive_home(at: Variant) -> void:
 	home = at if at is Vector3 and (at as Vector3).is_finite() else null
@@ -257,6 +323,12 @@ func compass_known(ids: Variant) -> void:
 func compass_found(id: Variant) -> void:
 	if not is_host:
 		receive_found(id)
+
+
+@rpc("authority", "call_remote", "reliable")
+func compass_rumors(ids: Variant, new: Variant) -> void:
+	if not is_host:
+		receive_rumors(ids, new)
 
 
 @rpc("authority", "call_remote", "reliable")
