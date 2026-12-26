@@ -172,6 +172,9 @@ cannot light them all!"* Behind his door is his den, where every light he ever t
 - **Lamps want looking in on** (built: S13-3). Where nobody has been near a lamp of the valley for some days (7; Gentle 10, Bold 4, Peaceful never) he
   comes by night and puts it out: one a night, never Orsa's, and nothing else is touched. Whoever has come home stays. The compass leads to it, and a
   torch lights it again. Once he is beaten this ends.
+- **He can be caught at it** (built: S13-4). Every few nights (3; Gentle 4, Bold 2, Peaceful never) he walks the valley himself, if somebody is there. A message
+  says so at dusk. His pole is heard from far off, the compass shows the lamp he is after, and whoever stands by it with a light can drive him off. He drops
+  a lantern and some iron, and the first time his hat. If nobody is there, that night costs nothing.
 - **Silence is shown as well as heard**, with colour, ripples and small words, for anyone who plays without sound.
 - **A little scary, never horrible.** No blood, no sudden jumps, and nobody dies. A "softer dark" switch keeps a glow in the blackout.
 - **Subtle.** Light, stewardship and forgiveness are in what happens, not in what is said. One memory stone stands in the valley, and it is optional.

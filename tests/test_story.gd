@@ -414,3 +414,107 @@ func test_orsas_words() -> void:
 		assert_true(Strings.t("story.told.%s" % what) != "story.told.%s" % what)
 	for i in StorySync.POST_NOTES:
 		assert_true(Strings.t("story.post.%d" % i) != "story.post.%d" % i)
+
+
+## S13-4: the nights when the Snuffer walks the valley for everybody to see (RaidSync; the rules: test_raid.gd).
+func test_the_snuffer_walks_by_night() -> void:
+	var time := [100.5]
+	var bodies := {1: _body(Vector3(5000, 40, 0)), 7: _body(Vector3(5010, 40, 0))}
+	var c := _controller()
+	var a := _peer(c, 1, time, bodies, {"city": _choice(), "read": true, "letter": [3, 30, 3]})
+	var t: StorySync = a.t
+	c.world_edit(SilentValley.lamp_of(t.valley.doorstep), BlockLibrary.LANTERN)
+	var lane := SilentValley.lamp_of(t.valley.lane)
+	var r := RaidSync.new()
+	c.inventories[7] = Inventory.new(c.registry)
+	r.story = t
+	r.building = c
+	r.bodies = t.bodies
+	var days := [0.0]
+	r.raid_days = func() -> float: return days[0]
+	r.id_for = func(peer: int) -> String: return "p%d" % peer
+	r.accessories = AccessoryStore.new()
+	var sent: Array = []
+	r.transport = func(peer: int, m: StringName, args: Array) -> void: sent.append([peer, m, args])
+	var told: Array = []
+	r.told.connect(func(what: String) -> void: told.append(what))
+	var gifts: Array = []
+	r.prize.connect(func(first: bool, full: bool) -> void: gifts.append([first, full]))
+	host.add_child(r)
+	r.set_physics_process(false)
+	time[0] = 120.95
+	(bodies[1] as Node3D).global_position = Vector3(lane) + Vector3(30, 1, 0)
+	r.tick()
+	assert_true(r.raid == null and told.is_empty(), "never where nobody says how often")
+	days[0] = 3.0
+	r.tick()
+	assert_true(r.raid == null, "Orsa's lamp is not for him")
+	c.world_edit(lane, BlockLibrary.LANTERN)
+	assert_true(t.lit.has(SilentValley.LANE))
+	(bodies[1] as Node3D).global_position = Vector3(5000, 40, 0)
+	time[0] = 121.8
+	r.tick()
+	r.tick()
+	assert_eq(told, ["dusk"], "told once, at dusk")
+	time[0] = 121.95
+	r.tick()
+	assert_true(r.raid == null, "nobody is there to see him: it costs nothing")
+	(bodies[1] as Node3D).global_position = Vector3(lane) + Vector3(26, 1, 0)
+	(bodies[7] as Node3D).global_position = Vector3(lane) + Vector3(27, 1, 0)
+	r.tick()
+	assert_true(r.raid != null and told == ["dusk", "out"])
+	if r.raid == null:
+		return
+	assert_eq([r.raid.id, r.goal(Vector3(lane)) != null, r.goals_at(Vector3(lane)).lines.size()], [SilentValley.LANE, true, 3])
+	# On the real land of the seed he gets there; the guest sees him; and they throw him back until he runs.
+	(bodies[1] as Node3D).global_position = Vector3(lane) + Vector3(1.5, 0, 0)
+	(bodies[7] as Node3D).global_position = Vector3(lane) + Vector3(0, 0, 1.5)
+	c.inventories[1].add("stone", 100000)
+	var ms := Time.get_ticks_usec()
+	var steps := 0
+	while r.raid != null and steps < 3000:
+		steps += 1
+		r.handle_flare(1 if steps % 2 == 0 else 7)
+		r.step(0.1)
+	print("[raid] on the land: %d steps, %.2f ms each" % [steps, (Time.get_ticks_usec() - ms) / 1000.0 / steps])
+	assert_eq(told[-1], "driven", str(told))
+	assert_eq(c.block_at(lane), BlockLibrary.LANTERN, "the lamp still burns")
+	assert_eq(r.accessories.owned("p1"), [RaidSync.KEEPSAKE] as Array[String])
+	assert_eq(gifts, [[true, true]], "a full pack")
+	assert_eq(c.inventories[1].count("iron_ingot"), 0)
+	c.inventories[1].remove("stone", c.inventories[1].count("stone"))
+	r.tick()
+	assert_true(sent.any(func(m: Array) -> bool: return m[1] == &"raid_state" and m[0] == 7))
+	assert_true(sent.any(func(m: Array) -> bool: return m[1] == &"raid_prize" and m[0] == 7))
+	assert_true(c.inventories[1].count("iron_ingot") >= 2)
+	# The guest's own side.
+	var g := RaidSync.new()
+	g.is_host = false
+	host.add_child(g)
+	g.set_physics_process(false)
+	var states := sent.filter(func(m: Array) -> bool: return m[1] == &"raid_state")
+	g.receive_state(states[0][2][0])
+	assert_true(g.raid != null and g.goal(Vector3(lane)) != null)
+	g.receive_state("no")
+	assert_true(g.raid != null)
+	g.receive_state(states[-1][2][0])
+	assert_true(g.raid == null, "gone")
+	g.free()
+	# Not the next night, but in three days; and if they only look on, the lamp goes out.
+	time[0] = 122.95
+	r.tick()
+	assert_true(r.raid == null)
+	time[0] = 124.95
+	(bodies[1] as Node3D).global_position = Vector3(lane) + Vector3(30, 1, 0)
+	(bodies[7] as Node3D).global_position = Vector3(lane) + Vector3(31, 1, 0)
+	r.tick()
+	assert_true(r.raid != null)
+	steps = 0
+	while r.raid != null and steps < 1500:
+		steps += 1
+		r.step(0.1)
+	assert_eq([told[-1], c.block_at(lane), t.snuffed.size()], ["out", TerrainGenerator.AIR, 1])
+	assert_eq(a.told[-1], Strings.t("story.told.taken", {"lamp": Strings.t("heart.answer.lane")}))
+	assert_near(float(t.to_save().last_raid), 124.95, 0.01)
+	r.free()
+	_free(a)

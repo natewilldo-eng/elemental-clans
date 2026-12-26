@@ -28,7 +28,7 @@ const ROOM := Vector3i(14, 14, 24)
 const ENTRANCE := Vector3(0, 0, 8.6)
 const WAY_OUT := Vector3(0, 1.2, 12.2)
 ## How hard his pole and a shade knock (blocks a second), and the half hearts the pole costs: never the last ones.
-const KNOCK := {"pole": 8.5, "shade": 3.5}
+const KNOCK := {"pole": 9.5, "wave": 7.0, "shade": 3.5}
 const POLE_HURTS := 1
 const LEAST_LEFT := 2
 const EYE_LEVEL := 1.4
@@ -103,7 +103,7 @@ func step(delta: float) -> void:
 
 func _knock(hit: Array) -> void:
 	var peer: int = hit[0]
-	var impulse := (hit[1] as Vector3) * float(KNOCK[hit[2]]) + Vector3(0, 2.5 if hit[2] == "pole" else 0.0, 0)
+	var impulse := (hit[1] as Vector3) * float(KNOCK[hit[2]]) + Vector3(0, 0.0 if hit[2] == "shade" else 2.5, 0)
 	if hit[2] == "pole" and hurt.is_valid():
 		hurt.call(peer, POLE_HURTS, LEAST_LEFT)
 	if peer == local_peer:

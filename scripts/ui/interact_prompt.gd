@@ -466,7 +466,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		interact(_target)
 		get_viewport().set_input_as_handled()
 	elif event.physical_keycode == KEY_E and _target.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		nothing_in_view.emit()
+		if heart == null or not heart.here():  # (nobody wants their pack open in the middle of the fight)
+			nothing_in_view.emit()
 		get_viewport().set_input_as_handled()
 
 

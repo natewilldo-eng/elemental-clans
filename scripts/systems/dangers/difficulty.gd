@@ -53,6 +53,11 @@ static func relapse_days(level: String) -> float:
 	return float(_of(level).get("relapse_days", 7.0))
 
 
+## S13-4: how many days there are between two nights on which he walks the valley (0: never).
+static func raid_days(level: String) -> float:
+	return float(_of(level).get("raid_days", 3.0))
+
+
 ## How many times faster hearts come back.
 static func refill(level: String) -> float:
 	return float(_of(level).get("refill", 1.0))

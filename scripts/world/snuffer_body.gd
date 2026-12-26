@@ -171,6 +171,10 @@ static func hold_of(p_act: String, t: float) -> Array:
 			return [Vector3(-1.35 * back, lerpf(0.0, -1.7, back) + 3.2 * through, 0), 1.45]
 		"reel":
 			return [Vector3(0.45, 0, -0.5), 0.7]
+		"charge":  # levelled at whoever it is
+			return [Vector3(-1.25 + sin(t * 40.0) * 0.05, 0, 0), 1.5]
+		"slam":  # the same as "strike", but quicker, and he stays bent over it
+			return hold_of("strike", clampf(t / Snuffer.SLAM_FALLS, 0.0, 1.0) * 0.95)
 		"strike":  # high over his head, and down on the floor
 			var high := smoothstep(0.0, 0.6, t) * (1.0 - smoothstep(0.88, 0.94, t))
 			return [Vector3(-0.06 + 0.3 * high, 0, 0), lerpf(1.0, 2.6, high)]
@@ -179,9 +183,9 @@ static func hold_of(p_act: String, t: float) -> Array:
 
 func _process(delta: float) -> void:
 	figure.walking = walking
-	figure.pace = 1.25 if act == "run" else 0.72
+	figure.pace = 1.25 if act in ["run", "charge"] else 0.95
 	var hold := hold_of(act, act_t)
-	var soon := 1.0 - exp(-delta * (22.0 if act in ["swing", "strike"] else 9.0))
+	var soon := 1.0 - exp(-delta * (22.0 if act in ["swing", "strike", "slam", "charge"] else 9.0))
 	_turn = _turn.lerp(hold[0], soon)
 	_arm = lerpf(_arm, hold[1], soon)
 	var whole := act not in ["broken", "run"]

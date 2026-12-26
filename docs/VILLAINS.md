@@ -1,0 +1,26 @@
+# More villains (planned 2026-12-26)
+
+The family loved the fight with the Snuffer and said yes to three more. Each has their own fight, helpers and prize, and is built and tried
+one at a time. The Bell Thief comes first unless the family would rather meet another one.
+
+Rules for all of them, learned from the Snuffer:
+
+- **A real person who does wrong on purpose**, with a reason that can be said in one sentence. Good against evil, no ghosts who are only sad.
+- **Fast.** Players run at 8 blocks a second. Something to do every two or three seconds, and something to get out of the way of.
+- **Helpers to chase as well**, so that everybody in a family of two to six has a job, and one player alone can still win.
+- **Raising a light or acting is on the mouse, never E**, which opens packs.
+- No blood, nobody dies, never the last heart, nothing in a Peaceful world, nothing players built is touched, and nothing is lost for good.
+- They are heard of first, seen second, fought third. A command starts each one, to try it.
+
+| | Bell Thief | Mist Captain | Hollow King |
+|---|---|---|---|
+| Wants | Every bell, so that no village can call for help | The coast dark, so that ships run aground and are his | The old cities to himself, with everyone who comes near turned away |
+| Where | Villages, over the roofs, at night | The sea before a lighthouse that has been lit again | The halls under an old city |
+| Helpers | Magpies that carry the bells off | Mist hands that climb the tower stair | Stone guards that wake |
+| The fight | A chase: cut him off, he drops a bell each time he is caught | One keeps the beam on his ship, the others keep the stair clear | Turn the mirrors so that the light follows him; guards stand still in light |
+| Afterwards | The bells ring again, and the village gives thanks | His ship lies on the beach, to explore | The gate of his hall stands open |
+| Prize | A small bell to ring | His spyglass | His crown |
+| Built on | VillagePeople's routes, roofs of the village pieces, RaidSync | LighthouseLight's beam, BoatSync, WeatherView's fog | LightBeam, PuzzleSync's mirrors, Catacombs |
+| Hard part | Running over roofs without getting stuck | A ship that moves, and a beam players steer | Mirrors that answer at once for everybody |
+
+What they share is taken out of NightRaid and RaidSync when the second one is built, not before.

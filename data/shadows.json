@@ -22,5 +22,10 @@
   "safe_from_bed": 24,
   "light_margin": 6,
   "fade_seconds": 1.5,
-  "lifetime": 150
+  "lifetime": 150,
+  "_kinds": "S13-5: others that come in a wisp's place: share: how often; count: how many at once; the rest where it differs. A stillshade only moves while nobody looks at it. Flits come several at once, dart about, and are off again when they have touched you.",
+  "kinds": {
+    "stillshade": {"share": 0.25, "count": 1, "speed": 4.6, "push": 9.0, "hurt_cooldown": 5.0},
+    "flit": {"share": 0.25, "count": 3, "speed": 4.4, "push": 3.0, "reach": 1.1, "hurt_cooldown": 5.0}
+  }
 }

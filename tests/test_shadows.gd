@@ -201,7 +201,7 @@ func test_what_every_peer_sees() -> void:
 	assert_true(float(c.shown[id].alpha) > 0.0)
 	assert_eq(c.swing_target(FAR + Vector3(0, 1.6, 0), Vector3(0, 0, -1)), id, "a click ahead is a swing at it")
 	assert_eq(c.swing_target(FAR + Vector3(0, 1.6, 0), Vector3(0, 0, 1)), -1)
-	c.receive_shown([[1, Vector3.INF, 1.0, false], ["x"], [2, Vector3.ZERO, 0.5]])
+	c.receive_shown([[1, Vector3.INF, 1.0, false, 0], ["x"], [2, Vector3.ZERO, 0.5], [3, Vector3.ZERO, 0.5, false, 9]])
 	assert_eq(c.shown, {}, "malformed entries are dropped")
 	var asked: Array = []
 	c.transport = func(peer: int, method: StringName, args: Array) -> void: asked.append([peer, method])
@@ -209,3 +209,60 @@ func test_what_every_peer_sees() -> void:
 	assert_eq(asked, [[1, &"req_drive_off"]])
 	c.free()
 	_free(w)
+
+
+func test_a_stillshade_only_moves_while_nobody_looks() -> void:
+	var sent: Array = []
+	var w := _world(sent)
+	var s: ShadowSync = w.s
+	s.rules.d["spawn_every"] = 1000.0
+	var id := s.spawn(FAR + Vector3(0, 1.3, -14), ShadowRules.STILLSHADE)  # (the player faces -Z)
+	for i in 20:
+		s.tick(0.1)
+	assert_near((s.wisps[id] as ShadowSync.Wisp).pos.z, FAR.z - 14.0, 0.01, "looked at")
+	(w.body as Node3D).rotation.y = PI
+	for i in 20:
+		s.tick(0.1)
+	assert_true((s.wisps[id] as ShadowSync.Wisp).pos.z > FAR.z - 6.0, "behind their back it comes, and fast")
+	assert_true(s.handle_drive_off(7, id, Vector3(0, 0, -1), 1000) or (s.wisps[id] as ShadowSync.Wisp).pos.distance_to(FAR) > 4.0)
+	_free(w)
+
+
+func test_flits_come_together_and_dart_away_again() -> void:
+	var sent: Array = []
+	var w := _world(sent)
+	var s: ShadowSync = w.s
+	s.rules.d["chance"] = 1.0
+	s.rules.d["chance_near_mist"] = 1.0
+	s.rules.d["spawn_every"] = 1.0
+	s.rules.kinds[ShadowRules.STILLSHADE]["share"] = 0.0
+	s.rules.kinds[ShadowRules.FLIT]["share"] = 1.0
+	for i in 12:
+		s.tick(0.1)
+	assert_eq(s.wisps.size(), 3)
+	assert_true(s.wisps.values().all(func(o: ShadowSync.Wisp) -> bool: return o.kind == ShadowRules.FLIT))
+	s.rules.d["spawn_every"] = 1000.0
+	var least := 99.0
+	var after := 0.0
+	for i in 150:
+		s.tick(0.1)
+		var near: float = s.wisps.values().map(func(o: ShadowSync.Wisp) -> float: return o.pos.distance_to(FAR)).min()
+		if near < least:
+			least = near
+			after = 0.0
+		after = maxf(after, near)
+	assert_true(least < 2.5, "%s" % least)
+	assert_true(after > least + 1.5, "and away again: %s" % after)
+	assert_true(sent.any(func(m: Array) -> bool: return m[1] == &"shadow_nudge"))
+	_free(w)
+
+
+func test_which_kind_comes() -> void:
+	var r := ShadowRules.load_file()
+	assert_eq([r.pick(0.0, 0, false), r.pick(0.0, 1, true), r.pick(0.3, 0, false), r.pick(0.3, 1, false), r.pick(0.9, 0, false)],
+		[ShadowRules.STILLSHADE, "", ShadowRules.FLIT, "", ""])
+	assert_near(r.num_of("", "speed"), 2.2)
+	r.over = {"speed": 1.1}
+	assert_near(r.num_of(ShadowRules.FLIT, "speed"), 2.2, 0.001, "gentler with the world")
+	for kind: String in ShadowRules.KINDS:
+		assert_true(kind == "" or Strings.has("shadow.%s" % kind) and r.kinds.has(kind))

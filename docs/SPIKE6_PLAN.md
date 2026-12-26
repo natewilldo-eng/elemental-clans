@@ -78,6 +78,10 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S12-4 | Rumors: village people tell of caves, mazes and lighthouses nobody has shown you, up to three at a time, marked on your compass until you find them | Built |
 | S12-5 | "How do I...?": a page in the booklet with the questions players ask most | Built |
 | S12-6 | The breeze outside the valley: by itself, near a rumored place or (seldom) where a trail goes on | Built |
+| S13-4 | The Snuffer walks the silent valley by night and can be caught at a lamp (asked for 2026-12-26); the fight in the hall faster and fiercer: he charges, and strikes the floor; raising a light is on right click | Built, to be tried |
+| S13-5 | More creatures of the night (asked for 2026-12-26): stillshades and flits | Built, to be tried |
+| S15 | A restored town comes alive: people move into the houses, a shopkeeper, a gardener, the town's own name (asked for 2026-12-26; docs/TOWNS.md) | Planned |
+| S14 | Three more villains: the Bell Thief, the Mist Captain, the Hollow King (docs/VILLAINS.md) | Planned |
 | S13-2 | The Snuffer in place of the Hush (asked for 2026-12-26: good against evil, and a real man): the last scene as a fight, his figure, pole, shades and words, his den and the torn page | Built, to be tried |
 | S13-3 | Lamps of the silent valley that nobody visits go dark again (asked for 2026-12-26) | Built |
 | S13-1 | The Last Small Light, the heart, roughly (asked for 2026-12-26): the Hush, the four lamps, the great dark, everything ever mended answering by name, the great lamp and the quiet room, in a plain hall to try out (`/heart`) | Built, to be tried |

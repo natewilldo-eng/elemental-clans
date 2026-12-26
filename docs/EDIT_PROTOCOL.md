@@ -66,7 +66,7 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | H -> C | `fainted_now` | - | Out of hearts: the daze begins (no walking for 3 s). |
 | H -> C | `wake_at` | at | The daze is over: stand at `at` (on the bed this player last slept in, if it is still there) or, when null, at your spawn. Hearts are full again; nothing is lost. |
 | C -> H | `req_drive_off` | id, forward | ShadowSync (S4-15): a left click with gloomwisp `id` in reach ahead (instead of breaking). The host checks the player is within 4.5 blocks and facing it (40 degrees), at most 4 swings a second. The Dawn Lens (`req_use_tool`, light) also drives off every gloomwisp within 9 blocks. |
-| H -> all | `shadows_now` | [[id, position, alpha, fading], ...] | About 10 a second (unreliable): the gloomwisps to draw. Late joiners get the next one. |
+| H -> all | `shadows_now` | [[id, position, alpha, fading, kind], ...] | About 10 a second (unreliable): the gloomwisps to draw. Late joiners get the next one. |
 | C -> H | `req_jeep` | - | JeepSync (S5-14): sent once the peer's world is ready. Answered with `jeep_state` and `jeep_stands`. |
 | C -> H | `req_jeep_use` | - | E at the jeep or in it: put in missing parts from the inventory, get in, or get out. The host checks reach, the inventory and the seats. |
 | C -> H | `req_jeep_drive` | throttle, steer, brake | The driver's keys, 20 a second (unreliable). Ignored from anyone else; let go after half a second of silence. |
@@ -143,6 +143,8 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | H -> C | `rang` | key, stone, right | It rang; how many notes of the tune are right (-1: a wrong one). |
 | C -> H | `req_heart`, `req_heart_use` | come or go back; a lamp (0 to 3), the great lamp (4), the torn page (5), or a light raised against the Snuffer (6) | HeartSync (S13-1, S13-2; protocol 77; `heart_knock`: he or a shade knocks this player back): the story's last scene, in a hall of no blocks. The host answers with `heart_come` (where the hall hangs, where to stand), `heart_told` (who answers in the dark, the creatures there, who is inside), `heart_state` (ten times a second) or `heart_no` |
 | H -> C | `compass_rumors` | landmark ids, the new one or "" | CompassSync (S12-4, protocol 75): every place this player has only heard of. Sent when somebody tells them of one, when one is found, and on joining. Protocol 75 also syncs PlayerController.diving. |
+| C -> H | `req_raid_flare`, `req_raid_swing` | (none); the number of a shade | RaidSync (S13-4, protocol 78): I raise my light against the Snuffer out in the valley, or swing at one of his shades. |
+| H -> C | `raid_told`, `raid_state`, `raid_knock`, `raid_prize` | what; NightRaid.state(); an impulse; first time?, pack full? | S13-4: news of his night (everybody); where he is and what he does, ten a second to those within RaidSync.SEEN; he or a shade knocks this player back; what he dropped is theirs. |
 | C -> H | `req_story` | (none) | StorySync (S10-1, protocol 73): this guest's world is ready. The host answers with `story_state` if the story has begun (S11-4: with `sites`, the lamps beyond the lane, and `homes`, whose people have come home). |
 | C -> H | `req_story_read` | (none) | S10-1: I have opened the letter. The host checks that they stand by it. |
 | H -> C | `story_state` | {city, letter, read, lit}, what | S10-1: how far The Last Small Light has got; `what` has just happened ("" for a guest who joins). Each peer works out the valley from the seed and the city. |

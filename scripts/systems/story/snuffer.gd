@@ -34,21 +34,34 @@ const REACH := 2.25
 const LIGHT_LASTS := 8.0
 const LIGHT_BACK := 8.0
 const FLARE_COSTS := 0.45
-const FLARE_FAR := 5.0
+const FLARE_FAR := 5.5
 const FLAME_BACK := 9.0
 ## Thrown back: this long, this fast; and afterwards he holds a hand before his eyes this long, and no light troubles him.
-const REEL := 1.8
-const REEL_FAST := 2.6
-const BRACED := 5.0
+const REEL := 1.2
+const REEL_FAST := 4.0
+const BRACED := 3.5
 ## He draws back his pole this long before it lands, and it reaches this far.
-const SWING := 1.0
+const SWING := 0.75
 const SWING_FAR := 3.9
 const SWING_COSTS := 0.25
+## From the second time he is thrown back on he comes straight at whoever is nearest: this fast, for this long at most, and swings at this distance.
+const CHARGE_FAST := 7.0
+const CHARGE := 1.7
+const CHARGE_NEAR := 2.4
+## As the four join he strikes the floor: a ring of dark runs out from him. It knocks back whoever does not jump over it, and puts out the
+## lamps near him that nobody guards. How far they have joined then; how long it takes, when the ring sets off (0..1 of it), and how far it goes.
+static var SLAMS_AT: Array[float] = [0.3, 0.6, 0.85]
+const SLAM := 2.1
+const SLAM_FALLS := 0.6
+const WAVE_FAR := 10.0
+const WAVE_LAMPS := 7.5
+const JUMPED := 0.35
+const WAVE_COSTS := 0.25
 ## His shades (they put out the small light somebody carries): once the four have joined so far, and again after so long.
-const SHADES := 4
-const SHADES_AT := 0.35
-const SHADES_AGAIN := 14.0
-const SHADE_FAST := 1.7
+const SHADES := 6
+const SHADES_AT := 0.15
+const SHADES_AGAIN := 9.0
+const SHADE_FAST := 2.6
 const SHADE_TOUCH := 1.0
 const SHADE_COSTS := 0.28
 const NO_SHADE := Vector3(0, -99, 0)
@@ -65,7 +78,7 @@ const ANSWER_LEAST := 1.0
 const ANSWER_MOST := 1.8
 ## Once somebody's hand is on the great lamp the others are waited for at most this long.
 const WAIT_FOR_ALL := 40.0
-const ACTS: Array[String] = ["walk", "raise", "press", "swing", "reel", "broken", "run"]
+const ACTS: Array[String] = ["walk", "raise", "press", "swing", "reel", "charge", "slam", "broken", "run"]
 
 var phase := "four"
 ## Seconds in this phase.
@@ -84,7 +97,7 @@ var hands: Array[int] = []
 ## The page on his table has been read.
 var page := false
 ## Where his shades are (NO_SHADE: none).
-var shades: Array[Vector3] = [NO_SHADE, NO_SHADE, NO_SHADE, NO_SHADE]
+var shades: Array[Vector3] = [NO_SHADE, NO_SHADE, NO_SHADE, NO_SHADE, NO_SHADE, NO_SHADE]
 ## How many answer in the dark.
 var answers := 3
 ## A creature that has come along stays by this lamp (-1: none has). Only while one player is alone.
@@ -92,7 +105,7 @@ var friend_at := -1
 var has_friend := false
 ## 1 as it is meant; less is gentler.
 var hard := 1.0
-## HOST. Whom his pole or a shade has just reached: [peer, which way (flat), "pole" or "shade"]. HeartSync takes them.
+## HOST. Whom his pole or a shade has just reached: [peer, which way (flat), "pole", "wave" or "shade"]. HeartSync takes them.
 var hits: Array = []
 
 var _patience := 0.0
@@ -100,24 +113,27 @@ var _last := -1
 var _braced := 0.0
 var _away := Vector3.ZERO
 var _shades_in := 0.0
+var _prey := 0
+var _reeled := 0
+var _slams := 0
 
 
 ## `n` players: how fast he walks, how long he needs to cap a lamp, how long he bears a light held against him, and how long
 ## the four must burn together.
 static func speed(n: int) -> float:
-	return 1.9 + 0.35 * (clampi(n, 1, 4) - 1)
+	return 3.3 + 0.35 * (clampi(n, 1, 4) - 1)
 
 
 static func raise_seconds(n: int) -> float:
-	return 3.6 - 0.35 * (clampi(n, 1, 4) - 1)
+	return 2.3 - 0.2 * (clampi(n, 1, 4) - 1)
 
 
 static func patience(n: int) -> float:
-	return 3.5 + 1.0 * (clampi(n, 1, 4) - 1)
+	return 2.0 + 0.6 * (clampi(n, 1, 4) - 1)
 
 
 static func join_seconds(n: int) -> float:
-	return 22.0 + 4.0 * (clampi(n, 1, 4) - 1)
+	return 26.0 + 4.0 * (clampi(n, 1, 4) - 1)
 
 
 func answer_gap() -> float:
@@ -210,7 +226,23 @@ func _fight(delta: float, people: Dictionary) -> void:
 			pos = _inside(pos + _away * REEL_FAST * delta)
 			if act_t >= 1.0:
 				_braced = BRACED
-				_do("walk")
+				_reeled += 1
+				_prey = _nearest(people)
+				_do("charge" if _reeled > 1 else "walk")
+		"charge":
+			act_t += delta / CHARGE
+			if not people.has(_prey):
+				_prey = _nearest(people)
+			var there: Vector3 = people[_prey]
+			pos = _inside(_round_the_middle(pos, Vector3(there.x, 0, there.z), CHARGE_FAST * hard * delta))
+			if act_t >= 1.0 or _flat(there - pos) < CHARGE_NEAR:
+				_do("swing")
+		"slam":
+			var was := wave(act_t)
+			act_t += delta * hard / SLAM
+			_wave_runs(was, wave(act_t), people)
+			if act_t >= 1.0:
+				_leave()
 		"swing":
 			act_t += delta * hard / SWING
 			if act_t >= 1.0:
@@ -236,13 +268,17 @@ func _fight(delta: float, people: Dictionary) -> void:
 
 func _walk(delta: float, people: Dictionary) -> void:
 	var n := people.size()
+	if _slams < SLAMS_AT.size() and joined >= SLAMS_AT[_slams] and _flat(pos) < 9.5:
+		_slams += 1
+		_do("slam")
+		return
 	if target >= 0 and flames[target] <= 0.0:
 		_leave()
 	if target < 0:
 		target = _choose(people)
 		_patience = patience(n) / hard
 	var to := beside(target) if target >= 0 else WAITS
-	pos = _round_the_middle(pos, to, speed(n) * hard * (1.0 + 0.3 * joined) * delta)  # (he hurries, as they join)
+	pos = _round_the_middle(pos, to, speed(n) * hard * (1.0 + 0.5 * joined) * delta)  # (he hurries, as they join)
 	if target >= 0 and pos.distance_to(to) < 0.3:
 		_do("raise")
 
@@ -268,8 +304,35 @@ func _at_the_lamp(delta: float, n: int, guards: Array[int]) -> void:
 			_do("swing")
 
 
+## How far the ring has run when "slam" is at `t`: 0..WAVE_FAR.
+static func wave(t: float) -> float:
+	return clampf((t - SLAM_FALLS) / (1.0 - SLAM_FALLS), 0.0, 1.0) * WAVE_FAR
+
+
+## The ring runs from `from` to `to` (how far from him).
+func _wave_runs(from: float, to: float, people: Dictionary) -> void:
+	for peer: int in people:
+		var way := (people[peer] as Vector3) - pos
+		if _flat(way) >= from and _flat(way) < to and way.y < JUMPED:
+			lights[peer] = maxf(float(lights.get(peer, 1.0)) - WAVE_COSTS, 0.0)
+			hits.append([peer, _way(way), "wave"])
+	for i in 4:
+		var far := _flat(LAMPS[i] - pos)
+		if far >= from and far < to and far < WAVE_LAMPS and guarding(i, people).is_empty() and i != _friend_lamp(people.size()):
+			flames[i] = 0.0
+
+
+func _nearest(people: Dictionary) -> int:
+	var near := 0
+	for peer: int in people:
+		if near == 0 or _flat((people[peer] as Vector3) - pos) < _flat((people[near] as Vector3) - pos):
+			near = peer
+	return near
+
+
 func _leave() -> void:
-	_last = target
+	if target >= 0:
+		_last = target
 	target = -1
 	_do("walk")
 
@@ -288,7 +351,7 @@ func _send_shades(delta: float, people: Dictionary) -> void:
 	var none := shades.all(func(s: Vector3) -> bool: return s == NO_SHADE)
 	if none and joined >= SHADES_AT and _shades_in <= 0.0:
 		_shades_in = SHADES_AGAIN / hard
-		for i in mini(people.size() + 1, SHADES):
+		for i in mini(people.size() + 2, SHADES):
 			var a := TAU * (i + 0.5) / SHADES
 			shades[i] = Vector3(sin(a), 0, cos(a)) * 9.6
 	for i in SHADES:
@@ -404,7 +467,7 @@ func _flare(peer: int, at: Vector3) -> bool:
 
 
 func can_throw_back(at: Vector3) -> bool:
-	return phase == "four" and act != "reel" and _braced <= 0.0 and _flat(pos - at) < FLARE_FAR
+	return phase == "four" and act != "reel" and not (act == "slam" and act_t >= SLAM_FALLS) and _braced <= 0.0 and _flat(pos - at) < FLARE_FAR
 
 
 ## He holds a hand before his eyes: no light throws him back now.

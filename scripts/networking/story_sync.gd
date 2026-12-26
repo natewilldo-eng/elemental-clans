@@ -38,6 +38,8 @@ const HOME_UNSEEN := 40.0
 const GOAL_NEAR := 13.0
 const OUT := "out:"
 const AGAIN := "again:"
+## The same as OUT, but he was seen at it (S13-4: RaidSync).
+const TAKEN := "taken:"
 ## S13-3: somebody this near has looked in on a lamp. He comes in these hours, never while anybody could see him.
 const VISIT := 48.0
 const NIGHT_FROM := 21.0
@@ -79,6 +81,8 @@ var snuffed: Dictionary = {}
 ## HOST. When somebody last looked in on each lamp, and when he last put one out (in days).
 var seen: Dictionary = {}
 var last_out := -INF
+## HOST. S13-4: when he was last out for everybody to see (RaidSync).
+var last_raid := -INF
 ## HOST. Callable() -> float: after how many days without a visit he comes (0: never). Optional.
 var relapse_days: Callable
 ## Callable() -> Vector3: where the player here stands. Optional.
@@ -277,8 +281,8 @@ func _look_in() -> void:
 		put_out(longest)
 
 
-## HOST. The Snuffer puts out lamp `id`.
-func put_out(id: String) -> void:
+## HOST. The Snuffer puts out lamp `id` (`seen_at_it`: with somebody there).
+func put_out(id: String, seen_at_it := false) -> void:
 	var cell: Variant = cell_of(id)
 	if not lit.has(id) or cell == null:
 		return
@@ -289,7 +293,7 @@ func put_out(id: String) -> void:
 	seen.erase(id)
 	if burned:
 		building.world_edit(cell, TerrainGenerator.AIR)
-	_tell_all(OUT + id)
+	_tell_all((TAKEN if seen_at_it else OUT) + id)
 	refresh()
 
 
@@ -614,7 +618,7 @@ func state() -> Dictionary:
 
 
 func to_save() -> Dictionary:
-	return state().merged({"due": due, "seen": seen.duplicate(), "last_out": last_out if is_finite(last_out) else -1.0})
+	return state().merged({"due": due, "seen": seen.duplicate(), "last_out": last_out if is_finite(last_out) else -1.0, "last_raid": last_raid if is_finite(last_raid) else -1.0})
 
 
 ## HOST. Takes to_save()'s data, skipping anything malformed.
@@ -626,6 +630,9 @@ func load_saved(d: Variant) -> void:
 		var o: Variant = d.get("last_out")
 		if (o is float or o is int) and float(o) >= 0.0:
 			last_out = float(o)
+		var r: Variant = d.get("last_raid")
+		if (r is float or r is int) and float(r) >= 0.0:
+			last_raid = float(r)
 		if d.get("seen") is Dictionary:
 			for id: Variant in d.seen:
 				if id is String and (LAMPS.has(id) or SilentValley.SITES.has(id)) and (d.seen[id] is float or d.seen[id] is int) and is_finite(float(d.seen[id])):
@@ -674,6 +681,9 @@ func _happened(what: String) -> void:
 	if what.begins_with(OUT):
 		told.emit(Strings.t("story.told.out", {"lamp": Strings.t("heart.answer.%s" % what.get_file())}))
 		return
+	if what.begins_with(TAKEN):
+		told.emit(Strings.t("story.told.taken", {"lamp": Strings.t("heart.answer.%s" % what.get_file())}))
+		return
 	if what.begins_with(AGAIN):
 		told.emit(Strings.t("story.told.again"))
 		return
@@ -698,7 +708,10 @@ func _send(peer: int, method: StringName, args: Array) -> void:
 
 ## CLIENT. How far the story has got.
 func receive_state(d: Variant, what: Variant) -> void:
-	if not d is Dictionary or not what is String or not ((what as String).trim_prefix(OUT).trim_prefix(AGAIN) in ["", "letter", "read"] + LAMPS or SilentValley.SITES.has((what as String).trim_prefix(OUT).trim_prefix(AGAIN).trim_suffix(":home"))):
+	if not d is Dictionary or not what is String:
+		return
+	var id := (what as String).trim_prefix(OUT).trim_prefix(TAKEN).trim_prefix(AGAIN)
+	if not (id in ["", "letter", "read"] + LAMPS or SilentValley.SITES.has(id.trim_suffix(":home"))):
 		return
 	_take(d)
 	refresh()

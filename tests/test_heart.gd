@@ -120,13 +120,51 @@ func test_what_he_does_at_a_lamp() -> void:
 	assert_true(Vector2(h.pos.x, h.pos.z).length() < 9.5)
 
 
+func test_he_charges_once_he_has_been_thrown_back_twice() -> void:
+	var h := Snuffer.new()
+	h.flames.fill(1.0)
+	h._reeled = 1
+	h._do("reel")
+	var people := {1: Vector3(0, 0, 8)}
+	var acts: Array = []
+	for i in 60:
+		h.step(DT, people)
+		if not acts.has(h.act):
+			acts.append(h.act)
+		if h.act == "charge":
+			assert_false(h.can_throw_back(h.pos), "no light stops him then")
+		if not h.hits.is_empty():
+			break
+	assert_eq(acts, ["reel", "charge", "swing", "walk"])
+	assert_eq([h.hits[0][0], h.hits[0][2]], [1, "pole"])
+
+
+func test_the_ring_of_dark_is_jumped_over() -> void:
+	for y: float in [0.0, 0.8]:
+		var h := Snuffer.new()
+		h.flames.fill(1.0)
+		h.joined = Snuffer.SLAMS_AT[0]
+		h.pos = Snuffer.beside(0)
+		h._shades_in = 99.0
+		var people := {1: h.pos + Vector3(-2, y, 1)}
+		h.step(DT, people)
+		assert_eq(h.act, "slam")
+		assert_true(h.can_throw_back(people[1]), "a quick light stops it")
+		while h.act == "slam":
+			h.step(DT, people)
+		assert_eq(h.hits.map(func(a: Array) -> String: return a[2]), ["wave"] if y == 0.0 else [])
+		assert_eq(h.flames[0], 1.0 if not h.guarding(0, people).is_empty() else 0.0, "the lamp beside him")
+		assert_true(h.flames[2] > 0.0, "the one across the hall is too far off")
+
+
 func test_his_shades() -> void:
 	var h := Snuffer.new()
 	h.flames.fill(1.0)
 	h.joined = 0.6
 	var people := {1: Vector3(0, 0, 8)}
 	h.step(DT, people)
-	assert_eq(h.shades.filter(func(s: Vector3) -> bool: return s != Snuffer.NO_SHADE).size(), 2)
+	h._slams = Snuffer.SLAMS_AT.size()
+	assert_eq(h.shades.filter(func(s: Vector3) -> bool: return s != Snuffer.NO_SHADE).size(), 3)
 	for i in 120:
 		h.flames.fill(1.0)
 		h.joined = 0.6
@@ -280,9 +318,9 @@ func test_the_hall_opens_and_everybody_goes_home_again() -> void:
 
 
 func test_every_word_of_it_exists() -> void:
-	for k in ["four", "raise", "press", "swing", "shades", "out", "join", "low", "low_alone", "friend", "hand", "alone", "hands", "hand_alone", "dawn", "rest", "page"]:
+	for k in ["four", "raise", "press", "swing", "charge", "slam", "faint", "shades", "out", "join", "low", "low_alone", "friend", "hand", "alone", "hands", "hand_alone", "dawn", "rest", "page"]:
 		assert_true(Strings.has("heart.say.%s" % k), k)
-	for k in ["four", "out0", "out1", "out2", "out3", "light", "light2", "shades", "gather", "nobody", "doubt", "stop", "hands", "run"]:
+	for k in ["four", "out0", "out1", "out2", "out3", "light", "light2", "charge", "charge2", "shades", "gather", "nobody", "doubt", "stop", "hands", "run"]:
 		assert_true(Strings.has("heart.he.%s" % k), k)
 	for id: String in [SilentValley.DOORSTEP, SilentValley.LANE] + Array(SilentValley.SITES):
 		assert_true(Strings.has("heart.answer.%s" % id.get_file()), id)

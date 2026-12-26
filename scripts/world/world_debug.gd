@@ -24,6 +24,7 @@ func register(console: DebugConsole) -> void:
 	console.add_command("landmarks", cmd_landmarks)
 	console.add_command("found", cmd_found)
 	console.add_command("hearts", cmd_hearts)
+	console.add_command("raid", cmd_raid)
 	console.add_command("hurt", cmd_hurt)
 	console.add_command("hunger", cmd_hunger)
 	console.add_command("mist", cmd_mist)
@@ -143,6 +144,13 @@ func cmd_story(args: PackedStringArray) -> String:
 func cmd_heart(_args: PackedStringArray) -> String:
 	w.heart.ask(not w.heart.here())
 	return ""
+
+
+## S13-4: /raid: the Snuffer sets out for a lamp of the silent valley now, whatever the hour (host).
+func cmd_raid(_args: PackedStringArray) -> String:
+	if not w.edit_sync.is_host:
+		return Strings.t("debug.host_only")
+	return Strings.t("debug.raid" if not w.story.valley.is_empty() and w.raids.begin(true) else "debug.raid_no")
 
 
 ## S7-0: /sleigh says where it is. Host: /sleigh new makes another one come down here.
@@ -408,8 +416,8 @@ func cmd_grove(args: PackedStringArray) -> String:
 		"direction": Strings.t(CompassMath.direction_key(to)), "here": roundi(w.day_night.grove_amount * 100.0)})
 
 
-## `/shadow` (host, debug builds): a gloomwisp comes out of the dark 8 blocks ahead of you.
-func cmd_shadow(_args: PackedStringArray) -> String:
+## `/shadow [stillshade|flit]` (host, debug builds): a gloomwisp (or one of the others) comes out of the dark 8 blocks ahead of you.
+func cmd_shadow(args: PackedStringArray) -> String:
 	if not (OS.is_debug_build() and w.edit_sync.is_host) or w.local_player == null:
 		return Strings.t("debug.shadow.usage")
 	if w.health.peaceful:
@@ -417,7 +425,7 @@ func cmd_shadow(_args: PackedStringArray) -> String:
 	var ahead := -w.local_player.global_transform.basis.z
 	ahead.y = 0
 	var at := w.local_player.global_position + ahead.normalized() * 8.0 + Vector3(0, 1.3, 0)
-	w.shadows.spawn(at)
+	w.shadows.spawn(at, args[0] if args.size() > 0 and ShadowRules.KINDS.has(args[0]) else "")
 	return Strings.t("debug.shadow")
 
 

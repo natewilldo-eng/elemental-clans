@@ -23,10 +23,12 @@
     {"q": "How do I glide?", "a": "Make a Breeze Fan. Hold it, jump from somewhere high, and keep Space pressed.", "items": ["breeze_fan"]},
     {"q": "How do I use the old jeep?", "a": "When you find one, press E on it. It tells you which parts it needs, and takes them from your pack."},
     {"q": "What is the dark mist?", "a": "It gathers at night away from lamps, and slowly wears you down. Torches and lanterns keep it off. Swing at a gloomwisp to drive it away.", "items": ["torch", "lantern"]},
+    {"q": "What else is out there in the dark?", "a": "Flits come a few at a time and dart about. A stillshade is tall, and only moves while nobody looks at it. Swing at them, or stay near a light. None come in a Peaceful world.", "items": ["torch", "lantern"]},
     {"q": "What does the Dawn Lens do?", "a": "Hold it and right click. Its light shows words and other things that nobody can see without it, and drives gloomwisps away.", "items": ["dawn_lens"]},
     {"q": "How do I open a chest with a sun on its lid?", "a": "Turn the mirrors in the square with E until the light reaches the stone with the same sun."},
     {"q": "What are the points for?", "a": "Each new level brings one. Beside a workbench or in an enchanted grove, press E and click a tool to enchant it."},
     {"q": "Why has a lamp in the silent valley gone dark again?", "a": "The Snuffer has been there. He comes by night to lamps that nobody has looked in on for about a week, and puts them out. Light it again with a torch or a lantern. He never comes in a Peaceful world.", "items": ["torch", "lantern"]},
+    {"q": "How do I drive the Snuffer off?", "a": "A message at dusk tells you when he walks the silent valley. Go there with a torch, stand by the lamp he is after, and right click when he is near. Swing at his shades, and keep clear of his pole.", "items": ["torch", "lantern"]},
     {"q": "Where do the leaves on the wind lead?", "a": "In the silent valley, to the next dark lamp. Stand still for a moment to call them. Elsewhere they come by themselves, when you are near something you have been looking for."}
   ]
 }

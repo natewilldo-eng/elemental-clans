@@ -22,6 +22,18 @@ const DEEP_NIGHT := 0.9
 var d: Dictionary = DEFAULTS.duplicate()
 ## S6-22: those the world's difficulty changes (Difficulty.wisps).
 var over: Dictionary = {}
+## S13-5: the other kinds: their own numbers, where they differ from the gloomwisp's: kind -> {key: number}.
+var kinds: Dictionary = {}
+const STILLSHADE := "stillshade"
+const FLIT := "flit"
+## Every kind, in the order they are sent in.
+const KINDS: Array[String] = ["", STILLSHADE, FLIT]
+## A stillshade is seen by whoever looks its way: this far off, and within this angle (cosine) of straight ahead.
+const SEEN_FAR := 34.0
+const SEEN_COS := 0.6
+## A flit darts from side to side this hard, and is off again for this long once it has touched somebody.
+const DARTS := 3.4
+const FLITS_OFF := 2.2
 
 
 static func load_file(path: String = PATH) -> ShadowRules:
@@ -38,11 +50,44 @@ static func from_dict(src: Variant) -> ShadowRules:
 				r.d[k] = v
 			elif not DEFAULTS[k] is String and (v is float or v is int) and is_finite(float(v)) and float(v) >= 0.0:
 				r.d[k] = int(v) if DEFAULTS[k] is int else float(v)
+		var more: Variant = (src as Dictionary).get("kinds")
+		if more is Dictionary:
+			for kind: String in KINDS:
+				if kind != "" and more.get(kind) is Dictionary:
+					var own := {}
+					for k: Variant in more[kind]:
+						var v: Variant = more[kind][k]
+						if (v is float or v is int) and is_finite(float(v)) and float(v) >= 0.0:
+							own[k] = float(v)
+					r.kinds[kind] = own
 	return r
 
 
 func num(key: String) -> float:
 	return float(over.get(key, d[key]))
+
+
+## The same for a kind of its own; the world's difficulty changes it as much as it does the gloomwisp's.
+func num_of(kind: String, key: String) -> float:
+	var own: Dictionary = kinds.get(kind, {})
+	if not own.has(key):
+		return num(key) if d.has(key) else 0.0
+	return float(own[key]) * (num(key) / float(d[key]) if d.has(key) and float(d[key]) > 0.0 else 1.0)
+
+
+## Which kind comes out next (`roll`: 0..1): a stillshade only if there is none near, flits (a few at once) only if nothing is.
+func pick(roll: float, near: int, still_near: bool) -> String:
+	var still := num_of(STILLSHADE, "share")
+	if roll < still:
+		return "" if still_near else STILLSHADE
+	return FLIT if near == 0 and roll < still + num_of(FLIT, "share") else ""
+
+
+## True if somebody whose eyes are at `eye`, looking along `forward`, has `at` before them.
+static func looked_at(eye: Vector3, forward: Vector3, at: Vector3) -> bool:
+	var to := Vector3(at.x - eye.x, 0, at.z - eye.z)
+	var ahead := Vector3(forward.x, 0, forward.z)
+	return to.length() < SEEN_FAR and (to.length() < 0.3 or ahead.length() > 0.01 and to.normalized().dot(ahead.normalized()) > SEEN_COS)
 
 
 ## True if a gloomwisp may appear at `pos` (and is not too close to light) at `hour`. `beds`: the beds

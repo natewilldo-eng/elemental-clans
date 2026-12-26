@@ -74,6 +74,8 @@ var lantern: LanternSync
 ## S13-1: the story's last scene, to try out.
 var heart: HeartSync
 var heart_view: HeartView
+var raids: RaidSync
+var raid_view: RaidView
 ## The commands of the debug console.
 var debug: WorldDebug
 var tapes: TapeSync
@@ -269,6 +271,9 @@ func _ready() -> void:
 	sleigh_ride = SleighRide.new()
 	sleigh_ride.name = "SleighRide"  # same path on every peer: its RPCs depend on it
 	add_child(sleigh_ride)
+	raids = RaidSync.new()
+	raids.name = "RaidSync"  # same path on every peer: its RPCs depend on it
+	add_child(raids)
 	heart = HeartSync.new()
 	heart.name = "HeartSync"  # same path on every peer: its RPCs depend on it
 	add_child(heart)
@@ -388,6 +393,7 @@ func _start(p_seed: int) -> void:
 		sleigh.keepsake_given.connect(accessory_sync.tell)
 		lantern.accessories = mm.accessories
 		lantern.keepsake_given.connect(accessory_sync.tell)
+		raids.keepsake_given.connect(accessory_sync.tell)
 		memory.accessories = mm.accessories
 		memory.paints_given.connect(accessory_sync.tell)
 		accessory_sync.attach(mm.accessories, 1 if edit_sync.is_host else 0)
@@ -1193,8 +1199,10 @@ func _setup_local_player() -> void:
 		compass_bar.boats_at = boats.places_near
 		compass_bar.waystones = waystones
 		compass_bar.lantern_to = func() -> Variant: return lantern.goal if lantern.carrier != 0 and lantern.carrier == lantern.local_peer else null
-		compass_bar.story_to = story.goal
-		compass_bar.story_words = story.goal_words
+		compass_bar.story_to = func() -> Variant:  # (S13-4: first of all to the lamp he is after)
+			var to: Variant = raids.goal(story.me.call()) if story.me.is_valid() else null
+			return to if to != null else story.goal()
+		compass_bar.story_words = func() -> String: return "raid.compass" if story.me.is_valid() and raids.goal(story.me.call()) != null else story.goal_words()
 		add_child(compass_bar)
 	if hearts_bar == null:
 		hearts_bar = HeartsBar.new()
@@ -1368,7 +1376,9 @@ func _setup_local_player() -> void:
 	var goal_card := GoalCard.new()  # S11-1
 	goal_card.name = "GoalCard"
 	goal_card.goals = func() -> Dictionary: 
-		var here := story.goals_at(p.global_position)
+		var here := raids.goals_at(p.global_position)
+		if here.is_empty():
+			here = story.goals_at(p.global_position)
 		return here if not here.is_empty() else PlaceGoals.at(p.global_position, structures, puzzles)
 	add_child(goal_card)
 	settings.changed.connect(func(key: String) -> void:
@@ -1752,6 +1762,7 @@ func _setup_story(saved: Variant) -> void:
 	breeze.name = "BreezeView"
 	breeze.setup(story, building.block_at)
 	_setup_heart()
+	_setup_raids()
 	breeze.light = func() -> float: return DayClock.daylight(day_night.brightness)
 	add_child(breeze)
 
@@ -1822,6 +1833,48 @@ func _setup_heart() -> void:
 		if me != null:
 			me.respawn(at)
 			me.rotation.y = yaw)
+
+
+## S13-4: the Snuffer's walks through the silent valley.
+func _setup_raids() -> void:
+	raids.is_host = edit_sync.is_host
+	raids.local_peer = heart.local_peer
+	raids.story = story
+	raids.building = building
+	raids.bodies = _player_bodies
+	raids.id_for = booklet._id_of
+	raids.accessories = MultiplayerManager.accessories
+	raids.hardness = heart.hardness
+	raids.raid_days = func() -> float: return Difficulty.raid_days(health.level)
+	raids.hurt = heart.hurt
+	raids.has_light = func(peer: int) -> bool: return _carries_light(building.inventories.get(peer))
+	raids.knocked.connect(func(impulse: Vector3) -> void: heart.knocked.emit(impulse))
+	raids.told.connect(func(what: String) -> void: 
+		if what != "out" or story.me.is_valid() and SilentValley.inside(Vector2(story.me.call().x, story.me.call().z), story.valley.get("center", Vector2.INF)) > 0.0:
+			if what != "" and Strings.has("raid.told.%s" % what):
+				story.told.emit(Strings.t("raid.told.%s" % what)))
+	raids.prize.connect(func(first: bool, full: bool) -> void:
+		story.told.emit(Strings.t("raid.prize_first" if first else "raid.prize"))
+		if full:
+			story.told.emit(Strings.t("raid.prize_full")))
+	raid_view = RaidView.new()
+	raid_view.name = "RaidView"
+	raid_view.setup(raids)
+	raid_view.bodies = _player_bodies
+	raid_view.has_light = func() -> bool: return _carries_light(building.inventories.get(raids.local_peer) if raids.is_host else edit_sync.local_inventory)
+	raid_view.busy = heart.here
+	add_child(raid_view)
+
+
+## Whether something in `inv` gives light: a torch, a lantern, a lamp of any kind.
+func _carries_light(inv: Inventory) -> bool:
+	if inv == null:
+		return false
+	for i in inv.slot_count():
+		var id := building.registry.block_id(str(inv.slot(i).get("item", "")))
+		if id >= 0 and structures.light_data != null and structures.light_data.gives_light(id):
+			return true
+	return inv.count(CharmSync.LAMP) > 0 or CharmSync.glows(inv)
 
 
 ## S7-10: the Lantern Walk; `saved`: from LanternSync.to_save(), or null.

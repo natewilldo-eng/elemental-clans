@@ -40,6 +40,8 @@ var _shade_bodies: Array[Node3D] = []
 var _had_shades := false
 var _wreck: Node3D
 var _act := ""
+var _slammed := false
+var _ring: MeshInstance3D
 var _fast := 0.0
 var _step_in := 0.0
 var _reels := 0
@@ -428,6 +430,26 @@ func _make_man() -> void:
 		_hall.add_child(s)
 		_shade_bodies.append(s)
 	_wreck = null
+	_ring = dark_ring()
+	_hall.add_child(_ring)
+
+
+## The ring of dark that runs out over the floor when he strikes it: one block in radius (scale it).
+static func dark_ring() -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = 0.93
+	t.outer_radius = 1.0
+	t.rings = 48
+	t.ring_segments = 8
+	m.mesh = t
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.55, 0.3, 0.95)
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.visible = false
+	return m
 
 
 ## Whom he looks at when he is not at a lamp: the nearest player.
@@ -503,6 +525,13 @@ func _watch_man() -> void:
 				_sound(iron(), h.pos + Vector3(0, 1.0, 0), -2.0, 1.15)
 				taunt(["heart.he.light", "heart.he.light2"][_reels % 2], 2.6)
 				_reels += 1
+			"charge":
+				_sound(iron(), h.pos + Vector3(0, 1.5, 0), 0.0, 1.3)
+				taunt(["heart.he.charge", "heart.he.charge2"][_reels % 2], 2.0)
+				_once("heart.say.charge")
+			"slam":
+				_sound(BreezeView.gust(), h.pos + Vector3(0, 1.5, 0), 3.0, 0.8)
+				_once("heart.say.slam")
 			"raise":
 				_once("heart.say.raise")
 			"broken":
@@ -511,6 +540,14 @@ func _watch_man() -> void:
 			"run":
 				taunt("heart.he.run", 5.0)
 		_act = h.act
+	if h.act == "slam" and h.act_t >= Snuffer.SLAM_FALLS and not _slammed:
+		_sound(iron(), h.pos, 7.0, 0.55)
+	_slammed = h.act == "slam" and h.act_t >= Snuffer.SLAM_FALLS
+	_ring.visible = _slammed
+	if _slammed:
+		var far := maxf(Snuffer.wave(h.act_t), 0.3)
+		_ring.position = h.pos + Vector3(0, 0.16, 0)
+		_ring.scale = Vector3(far, 1.0, far)
 	var some := h.shades.any(func(s: Vector3) -> bool: return s != Snuffer.NO_SHADE)
 	if some and not _had_shades:
 		taunt("heart.he.shades", 4.0)
@@ -807,11 +844,14 @@ func _darken(delta: float) -> void:
 			_friends[i].spirit_glow()
 
 
-## A swing with the light in the hand: it is raised against him, or his shades.
+## Right click (or left): the light in the hand is raised against him, or his shades.
 func _input(event: InputEvent) -> void:
 	if _hall != null and sync.here() and sync.fight != null and sync.fight.phase == "four" and event is InputEventMouseButton and event.pressed \
-			and event.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		sync.request_use(Snuffer.FLARE)
+			and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		if float(sync.fight.lights.get(sync.local_peer, 1.0)) < Snuffer.FLARE_COSTS:
+			say("heart.say.faint", {}, 1.8)
+		else:
+			sync.request_use(Snuffer.FLARE)
 		get_viewport().set_input_as_handled()
 
 
