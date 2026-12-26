@@ -175,7 +175,7 @@ func test_the_story_as_far_as_it_goes() -> void:
 	# The lamp.
 	assert_true(c.world_edit(door, BlockLibrary.LANTERN).ok)
 	assert_eq(t.lit, [SilentValley.DOORSTEP] as Array[String])
-	assert_eq(t.goal(), null, "the ribbon has led where it leads")
+	assert_eq(Vector3i((t.goal() as Vector3).floor()), lane, "and now the lane's lamp")
 	assert_eq(t.line_for(1), orsa.doorstep.first[0])
 	assert_eq(t.healed(), {SilentValley.DOORSTEP: door})
 	c.world_edit(door, TerrainGenerator.AIR)
@@ -186,6 +186,8 @@ func test_the_story_as_far_as_it_goes() -> void:
 	assert_eq(t.stage(), "lane")
 	assert_eq(a.told.size(), 4, "letter, read, and each lamp once")
 
+	for i in SilentValley.SITES.size() + 1:
+		t.tick()  # (the lamps beyond the lane: test_the_lamps_beyond_the_lane)
 	# Saved and loaded: nothing is built twice.
 	var kept: Variant = JSON.parse_string(JSON.stringify(t.to_save()))
 	var edits := c.edit_log.edit_count()
@@ -200,6 +202,101 @@ func test_the_story_as_far_as_it_goes() -> void:
 	for b: Node3D in bodies.values():
 		b.free()
 	c.free()
+
+
+func test_the_lamps_beyond_the_lane() -> void:
+	var c := _controller()
+	var bodies := {1: _body(Vector3(0, 40, 0))}
+	# (a world whose story began before there were any)
+	var a := _peer(c, 1, [90.0], bodies, {"city": _choice(), "letter": [5, 40, 5], "read": true, "lit": [SilentValley.DOORSTEP, SilentValley.LANE], "due": 86.0})
+	var t: StorySync = a.t
+	var there: Dictionary = t.valley.sites
+	assert_true(there.size() >= 3, "room for some: %s" % [there.keys()])
+	var first: String = there.keys()[0]
+	c.world_edit(SilentValley.lamp_of(there[first]) + Vector3i(0, 1, 0), BlockLibrary.PLANKS)
+	for i in there.size() + 1:
+		t.tick()
+	assert_eq(t.sites.size(), there.size())
+	assert_false(t.sites[first], "never where somebody has built")
+	assert_eq(t.standing_sites().size(), there.size() - 1)
+	assert_eq(t.stage(), "lane")
+	var guest := _peer(c, 0, [90.0], bodies)
+	guest.t.receive_state(t.state(), "")
+	assert_eq(guest.t.standing_sites(), t.standing_sites())
+	var said: int = a.told.size()
+	for n in t.standing_sites().size():
+		var id: String = t.standing_sites()[n]
+		var p: StructurePlacer.Placement = there[id]
+		var lamp := SilentValley.lamp_of(p)
+		(bodies[1] as Node3D).global_position = Vector3(lamp)
+		t.me = func() -> Vector3: return Vector3(lamp)
+		assert_eq(Vector3i((t.goal() as Vector3).floor()), lamp, "the compass shows the nearest dark one")
+		assert_true(Strings.has(t.goal_words()) and Strings.has(t.goal_words() + "_far"))
+		var left := SilentValley.task_left(p, c.block_at)
+		assert_eq(left > 0, id != "story/pillar", id)
+		assert_eq(t.goals_at(Vector3(lamp)).lines.size(), 1 if id == "story/pillar" else 2)
+		assert_true(c.world_edit(lamp, BlockLibrary.LANTERN).ok)
+		t.tick()
+		assert_eq(t.lit.has(id), left == 0, "a flame alone is not enough where something wants mending")
+		for m in p.structure.markers_of("task"):
+			for cell: Array in m.get("clear", []):
+				c.world_edit(p.to_world(Vector3i(int(cell[0]), int(cell[1]), int(cell[2]))), TerrainGenerator.AIR)
+			for cell: Array in m.get("fill", []):
+				c.world_edit(p.to_world(Vector3i(int(cell[0]), int(cell[1]), int(cell[2]))), BlockLibrary.PLANKS)
+		t.tick()
+		assert_true(t.lit.has(id), id)
+		t.tick()
+		assert_false(t.homes.has(id), "nobody comes out of thin air")
+		(bodies[1] as Node3D).global_position = Vector3(lamp) + Vector3(90, 0, 0)
+		t.tick()
+		assert_true(t.homes.has(id) and a.n.residents.has(id + ":home"))
+		assert_eq(a.n.say_instead.call(1, id + ":home", "greet"), SilentValley.data().sites[id].first[0])
+	assert_eq(a.told.size() - said, t.standing_sites().size() * 2, "each lamp, and each coming home, once")
+	assert_eq(t.stage(), "all")
+	assert_eq([t.goal(), t.goals_at(Vector3(t.valley.center.x, 40, t.valley.center.y))], [null, {}])
+	guest.t.receive_state(t.state(), str(t.standing_sites()[0]) + ":home")
+	assert_eq(guest.t.homes, t.homes)
+	assert_eq(guest.told.size(), 1)
+	assert_true(guest.n.residents.has(str(t.homes[0]) + ":home"))
+	assert_eq(guest.t.healed().size(), t.lit.size())
+	# Saved and loaded: nothing is built twice, and they are still home.
+	var kept: Variant = JSON.parse_string(JSON.stringify(t.to_save()))
+	var edits := c.edit_log.edit_count()
+	var homes := t.homes.duplicate()
+	_free(a)
+	var again := _peer(c, 1, [91.0], bodies, kept)
+	again.t.tick()
+	assert_eq([c.edit_log.edit_count(), again.t.homes, again.t.stage(), again.told], [edits, homes, "all", []])
+	assert_true(again.n.residents.has(str(homes[0]) + ":home"))
+	_free(again)
+	_free(guest)
+	(bodies[1] as Node3D).free()
+	c.free()
+
+
+func test_what_stands_beyond_the_lane() -> void:
+	for id: String in SilentValley.SITES:
+		var s := StructurePlacer.structure(id)
+		assert_true(s != null and s.overlay, id)
+		assert_eq(s.markers_of("lamp").size(), 1)
+		assert_true(BuildingController.is_solid(s.block_at(s.markers_of("lamp")[0].pos + Vector3i.DOWN)), "a torch can stand there: " + id)
+		assert_eq(s.markers_of("stand").size(), 2)
+		for m in s.markers_of("stand"):
+			assert_true(BlockLibrary.walk_through(s.block_at(m.pos)) and BlockLibrary.walk_through(s.block_at(m.pos + Vector3i.UP)), "room to stand at %s" % id)
+			assert_true(BuildingController.is_solid(s.block_at(m.pos + Vector3i.DOWN)), "and ground: %s" % id)
+		var who: Dictionary = SilentValley.data().sites[id]
+		for line: String in who.first + who.then:
+			assert_true(line.length() <= 180, "short enough to read: %s" % line)
+		var name := id.get_file()
+		for words: String in ["story.told." + name, "goal.title." + ("bridge_small" if name == "bridge" else name)]:
+			assert_true(Strings.has(words), words)
+		if name != "pillar":
+			assert_true(Strings.has("goal.task." + name), name)
+	assert_eq(SilenceView.tune_for(1), "valley_tune")
+	assert_eq(SilenceView.tune_for(7), "valley_tune_4")
+	for t: Array in SilenceView.TUNES:
+		assert_true(ResourceLoader.exists("res://data/music/%s.res" % t[1]), t[1])
+	assert_true(SilentValley.heal(7) > SilentValley.heal(1) and is_equal_approx(SilentValley.heal(1), SilentValley.HEAL))
 
 
 func test_a_broken_save_starts_afresh() -> void:
@@ -225,7 +322,7 @@ func test_the_silence() -> void:
 
 func test_orsas_words() -> void:
 	var orsa: Dictionary = SilentValley.data().orsa
-	for stage: String in ["dark", "doorstep", "lane"]:
+	for stage: String in ["dark", "doorstep", "lane", "some", "all"]:
 		assert_true((orsa[stage].first as Array).size() > 0 and (orsa[stage].then as Array).size() > 0)
 		for line: String in orsa[stage].first + orsa[stage].then:
 			assert_true(line.length() <= 180, "short enough to read: %s" % line)

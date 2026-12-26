@@ -31,6 +31,8 @@ var waystones: WaystoneSync
 var lantern_to: Callable
 ## Optional: Callable() -> Vector3 or null: where the letter with the red ribbon leads (S10-1).
 var story_to: Callable
+## Optional: Callable() -> String: the words for it (data/strings.json; with "_far" when it is near the middle).
+var story_words: Callable
 ## Callable() -> Camera3D (or null).
 var camera: Callable
 var _draw_node: Control
@@ -143,10 +145,11 @@ func marks(from: Vector3, forward: Vector3) -> Array:
 	var called_to: Variant = story_to.call() if story_to.is_valid() else null
 	if called_to is Vector3:
 		var at := CompassMath.offset_of(from, forward, called_to)
+		var words := str(story_words.call()) if story_words.is_valid() else "compass.story"
 		if at != INF:
 			var near := absf(at) <= NAME_NEAR
 			out.append({"kind": "landmark", "at": at, "color": Color(1.0, 0.45, 0.4), "near": near,
-				"text": Strings.t("compass.story_far", {"distance": roundi(Vector2(called_to.x - from.x, called_to.z - from.z).length())}) if near else Strings.t("compass.story")})
+				"text": Strings.t(words + "_far", {"distance": roundi(Vector2(called_to.x - from.x, called_to.z - from.z).length())}) if near else Strings.t(words)})
 	if players != null:
 		for body: Node in players.get_children():
 			var peer := int(str(body.name)) if str(body.name).is_valid_int() else 0

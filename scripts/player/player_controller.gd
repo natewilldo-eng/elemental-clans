@@ -679,7 +679,7 @@ func landing_effect(strength: float) -> void:
 		return
 	var feet := global_position + Vector3(0, 0.1, 0)
 	BlockEffects.burst(self, feet, Color(0.78, 0.72, 0.6), int(8 + 16 * strength), 2.0 + 2.0 * strength, 0.09)
-	BlockEffects.sound(self, feet, BlockSfx.stream("land"), linear_to_db(0.6 + 0.4 * strength))
+	BlockEffects.sound(self, feet, BlockSfx.pick("land"), linear_to_db(0.6 + 0.4 * strength))
 
 
 ## A kite of woven leaves held overhead while gliding (hidden otherwise).

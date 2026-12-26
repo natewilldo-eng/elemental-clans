@@ -1167,6 +1167,7 @@ func _setup_local_player() -> void:
 		compass_bar.waystones = waystones
 		compass_bar.lantern_to = func() -> Variant: return lantern.goal if lantern.carrier != 0 and lantern.carrier == lantern.local_peer else null
 		compass_bar.story_to = story.goal
+		compass_bar.story_words = story.goal_words
 		add_child(compass_bar)
 	if hearts_bar == null:
 		hearts_bar = HeartsBar.new()
@@ -1333,7 +1334,9 @@ func _setup_local_player() -> void:
 	add_child(steps)
 	var goal_card := GoalCard.new()  # S11-1
 	goal_card.name = "GoalCard"
-	goal_card.goals = func() -> Dictionary: return PlaceGoals.at(p.global_position, structures, puzzles)
+	goal_card.goals = func() -> Dictionary: 
+		var here := story.goals_at(p.global_position)
+		return here if not here.is_empty() else PlaceGoals.at(p.global_position, structures, puzzles)
 	add_child(goal_card)
 	settings.changed.connect(func(key: String) -> void:
 		if key == GameSettings.SHOW_FIRST_STEPS:
@@ -1471,10 +1474,12 @@ func _setup_local_player() -> void:
 	structures.rebuilt.connect(func(key: String) -> void:  # S4-11: a ruin finished, seen by everyone
 		var done := str(structures.rebuilds[key].marker.get("done", ""))
 		if Strings.has(done):
-			banner.announce(Strings.t(done)))
+			banner.announce(Strings.t(done), false))
 	prompt.note_opened.connect(trails.read)
 	prompt.note_opened.connect(story.opened)
-	story.told.connect(func(text: String) -> void: prompt.show_message(text))
+	story.told.connect(func(text: String) -> void: banner.announce(text, false))
+	story.whispered.connect(func(text: String) -> void: prompt.show_message(text))
+	story.me = func() -> Vector3: return p.global_position
 	trails.moved_on.connect(func(_id: String, player: String) -> void:
 		if not prompt.is_reading():  # (whoever read it has it before them)
 			prompt.show_message(Strings.t("trail.someone_read", {"player": player})))
@@ -1498,23 +1503,23 @@ func _setup_local_player() -> void:
 			prompt.show_message(Strings.t("christmas.out_of_season"))
 		elif Strings.has("refused.%s" % why):  # S11-1
 			prompt.show_message(Strings.t("refused.%s" % why)))
-	puzzles.solved.connect(func(_key: String) -> void: banner.announce(Strings.t("puzzle.solved")))
+	puzzles.solved.connect(func(_key: String) -> void: banner.announce(Strings.t("puzzle.solved"), false))
 	puzzles.refused.connect(func(why: String) -> void:
 		if why == "solved":
 			prompt.show_message(Strings.t("puzzle.already")))
 	structures.repaired.connect(func(key: String) -> void:
 		var done := str(structures.repairs[key].marker.get("done", ""))
 		if Strings.has(done):
-			banner.announce(Strings.t(done)))
+			banner.announce(Strings.t(done), false))
 	homecoming.came_back.connect(func(text: String) -> void: banner.announce(text))
 	structures.lamp_changed.connect(func(key: String, lit: bool, live: bool) -> void:
 		if structures.lamps[key].marker.get("story", false):
 			return  # (S10-1: StorySync says so)
 		if lit and live and structures.lamps[key].has("small"):
 			var dark := structures.lamps_dark(key.get_base_dir() + "/")
-			banner.announce(Strings.t("catacombs.lamp", {"left": dark}) if dark > 0 else Strings.t("catacombs.all_lit"))
+			banner.announce(Strings.t("catacombs.lamp", {"left": dark}) if dark > 0 else Strings.t("catacombs.all_lit"), false)
 		elif lit and live:
-			banner.announce(Strings.t("lighthouse.lit")))
+			banner.announce(Strings.t("lighthouse.lit"), false))
 	# Break time (S3-15): optional, set by a parent in the main menu. Off: this does nothing.
 	# S5-18: the host's settings hold for everyone in its world.
 	var break_screen := BreakScreen.new()

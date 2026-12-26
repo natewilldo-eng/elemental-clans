@@ -147,7 +147,7 @@ func _draw(line: MeshInstance3D, a: Vector3, b: Vector3, sag: float) -> void:
 static func splash() -> AudioStreamWAV:
 	if _plop != null:
 		return _plop
-	var n := int(BlockSfx.MIX_RATE * 0.55)
+	var n := int(EatingSfx.RATE * 0.55)
 	var data := PackedByteArray()
 	data.resize(n * 2)
 	var rng := RandomNumberGenerator.new()
@@ -159,6 +159,6 @@ static func splash() -> AudioStreamWAV:
 		data.encode_s16(i * 2, int(clampf(low * smoothstep(0.0, 0.12, t) * pow(1.0 - t, 2.0) * 1.6, -1.0, 1.0) * 32767.0))
 	_plop = AudioStreamWAV.new()
 	_plop.format = AudioStreamWAV.FORMAT_16_BITS
-	_plop.mix_rate = BlockSfx.MIX_RATE
+	_plop.mix_rate = EatingSfx.RATE
 	_plop.data = data
 	return _plop

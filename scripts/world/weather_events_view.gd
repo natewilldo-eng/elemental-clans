@@ -216,7 +216,7 @@ static func make_thunder() -> AudioStreamWAV:
 		deep = lerpf(low, deep, 0.9)
 		var rolls := 0.55 + 0.45 * sin(t * 5.3 + 1.7 * sin(t * 2.1))
 		var loud := minf(t / 0.12, 1.0) * exp(-t * 0.85) * rolls * clampf((4.5 - t) / 0.5, 0.0, 1.0)
-		data.encode_s16(i * 2, int(clampf(deep * loud * 9.0, -1.0, 1.0) * 32767.0))
+		data.encode_s16(i * 2, int(clampf(deep * loud * 5.4, -1.0, 1.0) * 32767.0))
 	_thunder = AudioStreamWAV.new()
 	_thunder.format = AudioStreamWAV.FORMAT_16_BITS
 	_thunder.mix_rate = MIX_RATE

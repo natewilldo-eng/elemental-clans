@@ -1,0 +1,27 @@
+{
+  "format_version": 1,
+  "id": "story/pillar",
+  "name": "landmark.silent_valley",
+  "comment": "S11-4: a lamp on a tall pillar whose steps have fallen: somebody has to build a way up. Added to a world as edits (StorySync).",
+  "overlay": true,
+  "size": [5, 11, 5],
+  "palette": {"B": "stone_bricks", "C": "carved_stone", "m": "mossy_city_stone", "p": "packed_dirt", "q": "grass_block", "t": "stone_slab"},
+  "markers": [
+    {"type": "lamp", "id": "lamp", "small": true, "story": true, "pos": [2, 9, 2]},
+    {"type": "stand", "id": "a", "pos": [0, 1, 4]},
+    {"type": "stand", "id": "b", "pos": [4, 1, 4]}
+  ],
+  "layers": [
+    ["qqqqq", "qBBBq", "qBBBq", "qBBBq", "ppppp"],
+    [".....", ".BBB.", ".BBBt", ".BBB.", "....."],
+    [".....", "..B..", ".BBB.", "..B..", "....."],
+    [".....", ".....", "..B..", ".....", "....."],
+    [".....", ".....", "..m..", ".....", "....."],
+    [".....", ".....", "..B..", ".....", "....."],
+    [".....", ".....", "..B..", ".....", "....."],
+    [".....", ".....", "..m..", ".....", "....."],
+    [".....", "..t..", ".tCt.", "..t..", "....."],
+    [".....", ".....", ".....", ".....", "....."],
+    [".....", ".....", ".....", ".....", "....."]
+  ]
+}

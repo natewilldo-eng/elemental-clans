@@ -185,5 +185,4 @@ func _on_struck(cell: Vector3i, id: int) -> void:
 	BlockEffects.burst(world, at, color.lightened(0.25), CHIPS, 2.6, 0.065, 0.05).direction = out
 	if kind == "pick" and interactor.digging.fits(id, interactor.selected_item()):
 		BlockEffects.burst(world, at, Color(1.0, 0.82, 0.4), 7, 4.0, 0.03, 0.03, true).direction = out
-	var like: int = {"pick": TerrainGenerator.STONE, "axe": BlockLibrary.PLANKS}.get(kind, TerrainGenerator.DIRT)
-	BlockEffects.sound(world, at, BlockSfx.stream("place", like), -13.0)
+	BlockEffects.sound(world, at, BlockSfx.pick("place", id), -13.0)

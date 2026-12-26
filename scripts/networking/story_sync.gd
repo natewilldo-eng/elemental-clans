@@ -16,6 +16,8 @@ extends Node3D
 signal changed(what: String)
 ## Something to tell the player here.
 signal told(text: String)
+## The same, small and without a sound.
+signal whispered(text: String)
 
 const CHECK_SECONDS := 1.0
 const LETTER := "story/letter"
@@ -29,6 +31,9 @@ const LETTER_FAR := 22
 ## How far round the letter the ground is level and untouched, so that it is seen.
 const LETTER_ROOM := 2
 const READ_REACH := StructureSync.REACH + StructureSync.HOST_REACH_SLACK
+## S11-4: whoever a lamp beyond the lane belongs to comes home once nobody is this near to see where they come from.
+const HOME_UNSEEN := 40.0
+const GOAL_NEAR := 13.0
 ## Orsa speaks up to whoever is this near when a lamp is lit, this many seconds after.
 const EARSHOT := 60.0
 const TELL_AFTER := 7.0
@@ -57,6 +62,12 @@ var city := ""
 var letter: Variant = null
 var read := false
 var lit: Array[String] = []
+## S11-4: the lamps beyond the lane: id -> true (it stands there), false (there was something in the way); and those whose
+## people have come home.
+var sites: Dictionary = {}
+var homes: Array[String] = []
+## Callable() -> Vector3: where the player here stands. Optional.
+var me: Callable
 ## HOST. When the letter comes (in days), or -1.
 var due := -1.0
 ## SilentValley.plan() of the city, once it is known here.
@@ -87,7 +98,7 @@ func setup(p_seed: int, p_building: BuildingController, p_structures: StructureS
 	if is_host:
 		var before := npcs.say_instead
 		npcs.say_instead = func(peer: int, key: String, situation: String) -> String:
-			return line_for(peer) if key == ORSA else (str(before.call(peer, key, situation)) if before.is_valid() else "")
+			return line_for(peer) if key == ORSA else site_line(peer, key) if SilentValley.SITES.has(key.trim_suffix(":home")) else (str(before.call(peer, key, situation)) if before.is_valid() else "")
 		load_saved(saved)
 	else:
 		_send(1, &"req_story", [])
@@ -127,6 +138,8 @@ static func letter_time(t: float) -> float:
 
 ## HOST. Once a second: brings the letter when its morning has come.
 func tick() -> void:
+	if is_host and not valley.is_empty():
+		_look_after_sites()
 	if not is_host or city != "" or _none or _task >= 0 or not now.is_valid():
 		return
 	if due < 0.0:
@@ -145,7 +158,13 @@ func begin() -> void:
 	var known: Dictionary = (found.call() as Dictionary).duplicate() if found.is_valid() else {}
 	_work("choose", func(s: int, stop: Dictionary, out: Dictionary) -> void:
 		out["city"] = SilentValley.choose(s, cells, known, stop)
-		out["plan"] = SilentValley.plan(s, out.city) if out.city != "" else {})
+		out["plan"] = _with_sites(s, SilentValley.plan(s, out.city), stop) if out.city != "" else {})
+
+
+static func _with_sites(s: int, p: Dictionary, stop: Dictionary) -> Dictionary:
+	if not p.is_empty():
+		p["sites"] = SilentValley.sites(s, p, stop)
+	return p
 
 
 func _work(what: String, job: Callable) -> void:
@@ -178,9 +197,54 @@ func _done() -> void:
 ## HOST. Adds what stands in the valley to the world (once).
 func _build() -> void:
 	for p: StructurePlacer.Placement in [valley.doorstep, valley.lane]:
-		for step: Array in VillageGrowth.clearing(p.structure, p.origin, building.made_at) + VillageGrowth.raising(p.structure, p.origin, building.made_at):
-			if building.block_at(step[0]) != step[1]:
-				building.world_edit(step[0], step[1])
+		_raise(p)
+
+
+func _raise(p: StructurePlacer.Placement) -> void:
+	for step: Array in VillageGrowth.clearing(p.structure, p.origin, building.made_at) + VillageGrowth.raising(p.structure, p.origin, building.made_at):
+		if building.block_at(step[0]) != step[1]:
+			building.world_edit(step[0], step[1])
+
+
+## HOST. S11-4, once a second: adds one of the lamps beyond the lane that is not there yet (also to a world whose story began
+## before there were any), but never where somebody has built; sees which of them are done, and who comes home.
+func _look_after_sites() -> void:
+	for id: String in valley.sites:
+		if sites.has(id):
+			continue
+		var p: StructurePlacer.Placement = valley.sites[id]
+		sites[id] = not _is_changed(p)
+		if sites[id]:
+			_raise(p)
+			structures.add_placement(p)
+		_tell_all("")
+		return
+	for id: String in valley.sites:
+		if sites.get(id) != true:
+			continue
+		if not lit.has(id):
+			if structures.lamps.get(id + "/lamp", {}).get("lit", false) and SilentValley.task_left(valley.sites[id], building.block_at) == 0:
+				_light(id)
+		elif not homes.has(id) and _nobody_near(SilentValley.lamp_of(valley.sites[id])):
+			homes.append(id)
+			_tell_all(id + ":home")
+			refresh()
+
+
+func _is_changed(p: StructurePlacer.Placement) -> bool:
+	var box := AABB(Vector3(p.origin) - Vector3(3, 6, 3), Vector3(p.structure.size) + Vector3(6, 14, 6))
+	for key: Variant in building.edit_log.chunk_keys():
+		if not AABB(Vector3(key as Vector3i) * WorldEditLog.CHUNK_SIZE, Vector3.ONE * WorldEditLog.CHUNK_SIZE).intersects(box):
+			continue
+		for cell: Vector3i in building.edit_log.chunk_edits(key):
+			if box.has_point(cell):
+				return true
+	return false
+
+
+func _nobody_near(at: Vector3i) -> bool:
+	var all: Dictionary = bodies.call() if bodies.is_valid() else {}
+	return not all.values().any(func(b: Variant) -> bool: return is_instance_valid(b) and (b as Node3D).global_position.distance_to(Vector3(at)) < HOME_UNSEEN)
 
 
 ## HOST. A spot under the open sky for the letter, near where the host wakes: on natural ground nobody has changed.
@@ -237,6 +301,10 @@ func _on_lamp(key: String, is_lit: bool, _live: bool) -> void:
 	var id := key.get_base_dir()
 	if not is_host or not is_lit or not LAMPS.has(id) or lit.has(id):
 		return
+	_light(id)
+
+
+func _light(id: String) -> void:
 	lit.append(id)
 	read = true  # (somebody found the way without it)
 	_tell.append([TELL_AFTER, SilentValley.data().orsa[stage()].told])
@@ -250,13 +318,30 @@ func stage() -> String:
 	for id in LAMPS:
 		if lit.has(id) and (id != SilentValley.LANE or lit.has(SilentValley.DOORSTEP)):
 			s = STAGES[id]
+	var more := standing_sites().filter(func(id: String) -> bool: return lit.has(id)).size()
+	if s == "lane" and more > 0:
+		s = "all" if more == standing_sites().size() else "some"
 	return s
+
+
+## The lamps beyond the lane that stand in this world.
+func standing_sites() -> Array:
+	return SilentValley.SITES.filter(func(id: String) -> bool: return sites.get(id) == true)
+
+
+## HOST. S11-4: what whoever has come home (`key`: a site's id and ":home") says to `peer`.
+func site_line(peer: int, key: String) -> String:
+	var id := key.trim_suffix(":home")
+	return _next_line("%d/%s" % [peer, id], SilentValley.data().sites[id])
 
 
 ## HOST. What Orsa says to `peer`: the lines of this stage in order, once, and then any of the others.
 func line_for(peer: int) -> String:
 	var words: Dictionary = SilentValley.data().orsa[stage()]
-	var key := "%d/%s" % [peer, stage()]
+	return _next_line("%d/%s" % [peer, stage()], words)
+
+
+func _next_line(key: String, words: Dictionary) -> String:
 	var n := int(_heard.get(key, 0))
 	_heard[key] = n + 1
 	return str(words.first[n]) if n < (words.first as Array).size() else str(words.then[(n - (words.first as Array).size()) % (words.then as Array).size()])
@@ -285,13 +370,57 @@ func opened(key: String) -> void:
 		_send(1, &"req_story_read", [])
 
 
-## Where the compass leads: the letter until somebody has read it, then Orsa's gate until her lamp burns. Or null.
+## Where the compass leads: the letter until somebody has read it, then Orsa's gate until her lamp burns, then the lane's lamp,
+## and then whichever dark one is nearest to the player here (S11-4). Or null.
 func goal() -> Variant:
 	if not read and structures != null and structures.spots.has(LETTER):
 		return structures.spots[LETTER].center
-	if not read or valley.is_empty() or lit.has(SilentValley.DOORSTEP):
+	if not read or valley.is_empty():
 		return null
-	return Vector3(SilentValley.lamp_of(valley.doorstep)) + Vector3(0.5, 0.5, 0.5)
+	var half := Vector3(0.5, 0.5, 0.5)
+	if not lit.has(SilentValley.DOORSTEP):
+		return Vector3(SilentValley.lamp_of(valley.doorstep)) + half
+	if not lit.has(SilentValley.LANE):
+		return Vector3(SilentValley.lamp_of(valley.lane)) + half
+	var from: Vector3 = me.call() if me.is_valid() else Vector3(SilentValley.lamp_of(valley.doorstep))
+	var best: Variant = null
+	for id: String in standing_sites():
+		var at := Vector3(SilentValley.lamp_of(valley.sites[id])) + half if valley.sites.has(id) else Vector3.INF
+		if not lit.has(id) and at != Vector3.INF and (best == null or from.distance_to(at) < from.distance_to(best)):
+			best = at
+	return best
+
+
+## What the compass calls it.
+func goal_words() -> String:
+	return "story.compass_lamp" if lit.has(SilentValley.DOORSTEP) else "compass.story"
+
+
+## S11-4: what is left to do at `at` in the valley, as PlaceGoals.at has it: a lamp's own task beside it, and how many burn elsewhere
+## (from the first on). {}: not there, or all is done.
+func goals_at(at: Vector3) -> Dictionary:
+	if valley.is_empty() or lit.is_empty() or SilentValley.inside(Vector2(at.x, at.z), valley.center) < 0.5:
+		return {}
+	var lines: Array[Dictionary] = []
+	for id: String in standing_sites():
+		if lit.has(id) or not valley.sites.has(id):
+			continue
+		var p: StructurePlacer.Placement = valley.sites[id]
+		var lamp := SilentValley.lamp_of(p)
+		if Vector2(at.x - lamp.x, at.z - lamp.z).length() > GOAL_NEAR:
+			continue
+		var name := id.get_file()
+		if not p.structure.markers_of("task").is_empty():
+			var left := SilentValley.task_left(p, building.block_at)
+			var what := Strings.t("goal.task.%s" % name)
+			lines.append({"text": Strings.t("goal.task_left", {"what": what, "left": left}) if left > 0 else what, "done": left == 0})
+		lines.append({"text": Strings.t("goal.lamp_high" if name == "pillar" else "goal.lamp"), "done": bool(structures.lamps.get(id + "/lamp", {}).get("lit", false))})
+		return {"title": Strings.t("goal.title.%s" % ("bridge_small" if name == "bridge" else name)), "lines": lines}
+	var all := LAMPS.size() + standing_sites().size()
+	if lit.size() >= all:
+		return {}
+	lines.append({"text": Strings.t("goal.valley", {"lit": lit.size(), "all": all}), "done": false})
+	return {"title": Strings.t("goal.title.valley"), "lines": lines}
 
 
 ## The cells of the lamps that have been lit: id -> Vector3i.
@@ -299,7 +428,9 @@ func healed() -> Dictionary:
 	var out := {}
 	if not valley.is_empty():
 		for id in lit:
-			out[id] = SilentValley.lamp_of(valley.doorstep if id == SilentValley.DOORSTEP else valley.lane)
+			var p: StructurePlacer.Placement = valley.doorstep if id == SilentValley.DOORSTEP else valley.lane if id == SilentValley.LANE else valley.sites.get(id)
+			if p != null:
+				out[id] = SilentValley.lamp_of(p)
 	return out
 
 
@@ -312,9 +443,15 @@ func refresh() -> void:
 		add_child(_post)
 		structures.spots[LETTER] = {"key": LETTER, "type": "note", "center": Vector3.ZERO, "marker": {"title": "story.letter.title", "text": "story.letter.text"}}
 		_settle()
+	if not valley.is_empty():
+		for id: String in standing_sites():
+			if valley.sites.has(id):
+				structures.add_placement(valley.sites[id])  # (once: again does nothing)
+				if homes.has(id) and not npcs.residents.has(id + ":home"):
+					_settle_home(id)
 	if city != "" and valley.is_empty() and _task < 0 and not _none:
 		var id := city
-		_work("plan", func(s: int, _stop_now: Dictionary, out: Dictionary) -> void: out["plan"] = SilentValley.plan(s, id))
+		_work("plan", func(s: int, stop: Dictionary, out: Dictionary) -> void: out["plan"] = _with_sites(s, SilentValley.plan(s, id), stop))
 
 
 func _take_plan(p: Dictionary, build: bool) -> void:
@@ -335,14 +472,33 @@ func _take_plan(p: Dictionary, build: bool) -> void:
 	structures.add_placement(valley.doorstep)
 	structures.add_placement(valley.lane)
 	_settle_orsa()
+	refresh()
+
+
+## S11-4: whoever the lamp of site `id` belongs to, home again: between two spots beside it.
+func _settle_home(id: String) -> void:
+	var who: Dictionary = SilentValley.data().sites[id]
+	var p: StructurePlacer.Placement = valley.sites[id]
+	var spots: Array = []
+	for m in p.structure.markers_of("stand"):
+		var cell := p.to_world(m.pos)
+		spots.append([cell.x, cell.y, cell.z])
+	var route := NpcRoute.from_marker({"route": [{"leave": 8.0, "path": [spots[0], spots[1]]}, {"leave": 13.0, "path": [spots[1], spots[0]]}]}, Vector3(0.5, 0, 0.5))
+	npcs.settle(id + ":home", {"id": id.replace("/", "_"), "display_name": who.name, "role": who.role, "default_emotion": "warm", "look": _colors(who.look),
+		"persona_prompt": "", "knowledge": [], "fallback_lines": {"greet": who.first, "chat": who.then, "farewell": who.then}}, route)
+
+
+static func _colors(words: Dictionary) -> Dictionary:
+	var look := {}
+	for part: String in words:
+		var v: String = words[part]
+		look[part] = Color(v) if v.begins_with("#") else v
+	return look
 
 
 func _settle_orsa() -> void:
 	var o: Dictionary = SilentValley.data().orsa
-	var look := {}
-	for part: String in o.look:
-		var v: String = o.look[part]
-		look[part] = Color(v) if v.begins_with("#") else v
+	var look := _colors(o.look)
 	var p: StructurePlacer.Placement = valley.doorstep
 	var at := {}
 	for m in p.structure.markers_of("stand"):
@@ -372,7 +528,7 @@ func _settle() -> void:
 # --- Saving and sending --------------------------------------------------------------------------
 
 func state() -> Dictionary:
-	return {"city": city, "letter": [letter.x, letter.y, letter.z] if letter is Vector3i else [], "read": read, "lit": lit.duplicate()}
+	return {"city": city, "letter": [letter.x, letter.y, letter.z] if letter is Vector3i else [], "read": read, "lit": lit.duplicate(), "sites": sites.duplicate(), "homes": homes.duplicate()}
 
 
 func to_save() -> Dictionary:
@@ -399,8 +555,16 @@ func _take(d: Dictionary) -> void:
 		letter = Vector3i(int(l[0]), int(l[1]), int(l[2]))
 	if d.get("lit") is Array:
 		for id: Variant in d.lit:
-			if id is String and LAMPS.has(id) and not lit.has(id):
+			if id is String and (LAMPS.has(id) or SilentValley.SITES.has(id)) and not lit.has(id):
 				lit.append(id)
+	if d.get("sites") is Dictionary:
+		for id: Variant in d.sites:
+			if id is String and SilentValley.SITES.has(id) and d.sites[id] is bool:
+				sites[id] = d.sites[id]
+	if d.get("homes") is Array:
+		for id: Variant in d.homes:
+			if id is String and SilentValley.SITES.has(id) and not homes.has(id):
+				homes.append(id)
 
 
 func _tell_all(what: String) -> void:
@@ -411,7 +575,10 @@ func _tell_all(what: String) -> void:
 
 func _happened(what: String) -> void:
 	changed.emit(what)
-	if what != "":
+	if what.ends_with(":home"):
+		var who: Dictionary = SilentValley.data().sites[what.trim_suffix(":home")]
+		told.emit(Strings.t("story.told.home", {"name": who.name, "role": who.role}))
+	elif what != "":
 		told.emit(Strings.t("story.told.%s" % what.get_file()))
 
 
@@ -429,7 +596,7 @@ func _send(peer: int, method: StringName, args: Array) -> void:
 
 ## CLIENT. How far the story has got.
 func receive_state(d: Variant, what: Variant) -> void:
-	if not d is Dictionary or not what is String or not what in ["", "letter", "read"] + LAMPS:
+	if not d is Dictionary or not what is String or not (what in ["", "letter", "read"] + LAMPS or SilentValley.SITES.has((what as String).trim_suffix(":home"))):
 		return
 	_take(d)
 	refresh()

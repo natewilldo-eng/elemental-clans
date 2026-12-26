@@ -1,0 +1,23 @@
+{
+  "format_version": 1,
+  "id": "story/hut",
+  "name": "landmark.silent_valley",
+  "comment": "S11-4: a small house with holes in its roof. task.fill: the cells that want a block (any that holds the rain off). Added to a world as edits (StorySync).",
+  "overlay": true,
+  "size": [7, 6, 8],
+  "palette": {"B": "stone_bricks", "C": "carved_stone", "G": "glass", "L": "log", "P": "planks", "R": "green_rug", "T": "table", "b": "bed", "h": "bed_head", "p": "packed_dirt", "q": "grass_block", "t": "plank_slab"},
+  "markers": [
+    {"type": "lamp", "id": "lamp", "small": true, "story": true, "pos": [5, 2, 6]},
+    {"type": "task", "id": "task", "pos": [3, 4, 3], "fill": [[2, 4, 2], [3, 4, 2], [3, 4, 3], [4, 4, 3], [2, 4, 4], [4, 4, 4]]},
+    {"type": "stand", "id": "a", "pos": [3, 1, 6]},
+    {"type": "stand", "id": "b", "pos": [3, 1, 3]}
+  ],
+  "layers": [
+    ["qqqqqqq", "qBBBBBq", "qBPPPBq", "qBPPPBq", "qBPPPBq", "qBBPBBq", "qqqpqqq", "qqqpqqq"],
+    [".......", ".LBBBL.", ".Bbh.B.", ".B...B.", ".BR.TB.", ".LB.BL.", ".....C.", "......."],
+    [".......", ".LPGPL.", ".P...P.", ".G...G.", ".P...P.", ".LP.PL.", ".......", "......."],
+    [".......", ".LLLLL.", ".L...L.", ".L...L.", ".L...L.", ".LLLLL.", ".......", "......."],
+    ["ttttttt", "tPPPPPt", "tP..PPt", "tPP..Pt", "tP.P.Pt", "tPPPPPt", "ttttttt", "......."],
+    [".......", ".......", ".......", ".......", ".......", ".......", ".......", "......."]
+  ]
+}

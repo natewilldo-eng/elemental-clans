@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "_comment": "S10-1: The Last Small Light (docs/FIRST_REGION.md; SilentValley, StorySync). letter_hour: when the letter is found in the morning; first_day: not before this day of a new world. orsa: how she looks (colours #rrggbb) and what she says, always from here and never from the AI: `first` in order, once to each player, then any of `then`. dark: her lamp is out. doorstep: it burns. lane: the lane's lamp burns as well. told: what she says by herself to whoever stands near when a lamp is lit.",
+  "_comment": "S11-4: sites: the other lamps of the lane, each with its small kindness (the structure's `task`) and who comes home when it is done: `first` in order, once to each player, then any of `then`. S10-1: The Last Small Light (docs/FIRST_REGION.md; SilentValley, StorySync). letter_hour: when the letter is found in the morning; first_day: not before this day of a new world. orsa: how she looks (colours #rrggbb) and what she says, always from here and never from the AI: `first` in order, once to each player, then any of `then`. dark: her lamp is out. doorstep: it burns. lane: the lane's lamp burns as well. some: one of the sites' too. all: every one of them. told: what she says by herself to whoever stands near when a lamp is lit.",
   "letter_hour": 7.5,
   "first_day": 2,
   "orsa": {
@@ -46,6 +46,62 @@
         "Leave your boots by the door if you are stopping. If you are not, mind the step.",
         "I have started another letter. I thought I might tell somebody the news, for a change."
       ]
+    },
+    "some": {
+      "told": "Another one! At this rate I shall have to start wiping the windows.",
+      "first": [
+        "Somebody went by my gate this morning and said good morning. Just like that. As if it were any morning.",
+        "There are more lamps out past the lane. Some of them want a little more than a flame. So do most of us."
+      ],
+      "then": [
+        "You need not do them all, you know. But I notice you have not stopped.",
+        "Every lamp has somebody it belongs to. They will see it. You can see a lamp from a very long way off, when it is yours.",
+        "The tune is filling in. That is the low part now. My uncle had the low part."
+      ]
+    },
+    "all": {
+      "told": "That is all of them. Every one. Give me a moment. It is only the smoke.",
+      "first": [
+        "I counted them from the step last night, and then I counted them again, because I liked it.",
+        "That leaves the city. There is a lamp under it that is bigger than all of these. We will talk about that one. Not tonight."
+      ],
+      "then": [
+        "I have run out of people to write letters to. They keep coming home.",
+        "Sit down. You have earned a sit down.",
+        "Do you hear how many birds there are now? Quite unreasonable. I would not change it."
+      ]
+    }
+  },
+  "sites": {
+    "story/well": {
+      "name": "Hobb Reedy", "role": "well-keeper",
+      "look": {"skin": "#c99a76", "hair": "#6b625a", "tunic": "#4f6b7a", "cloak": "#3d4a4f", "trousers": "#4a4238", "boots": "#2f261e", "eyes": "#5a4a36", "figure": "man", "style": "short"},
+      "first": ["I saw it from the south road. I said, that is our well. My brother said it could not be. So I walked faster.", "Forty years I kept this well clear. Then I went off and left it one winter. Water forgives you, though. Look at it."],
+      "then": ["Have a drink. It is so cold it makes your teeth ring.", "I tried to lift those stones out once, by myself. It is a two-person sort of job, or a one-kind-person sort of job.", "I shall keep the lamp. You go on and see to the others."]
+    },
+    "story/hut": {
+      "name": "Nell Harrow", "role": "weaver",
+      "look": {"skin": "#8d5a3c", "hair": "#2b1d16", "tunic": "#8a4b3a", "cloak": "#5d4a3a", "trousers": "#3f3730", "boots": "#2a211b", "eyes": "#3a2a1c", "figure": "woman", "style": "long", "outfit": "dress"},
+      "first": ["Somebody has mended my roof. I have been standing here looking up at it. I must look very foolish.", "I had a bucket under every one of those holes. I knew them all by name. I shall not miss them."],
+      "then": ["It rained on the bed, you know. That was what did it, in the end. You can bear most things if the bed is dry.", "I am going to weave something with yellow in it. I had quite gone off yellow.", "Come in if it rains. That is what it is for now."]
+    },
+    "story/bridge": {
+      "name": "Joss Fenn", "role": "carpenter",
+      "look": {"skin": "#e0b48e", "hair": "#a9652f", "tunic": "#5f7a4a", "cloak": "#4b5138", "trousers": "#51463a", "boots": "#33291f", "eyes": "#5e7d5a", "figure": "man", "style": "short"},
+      "first": ["Those are not my boards. They are better than my boards. I am not even cross.", "It was three planks. I walked past it for a year, saying I would see to it. Three planks!"],
+      "then": ["The whole valley stopped visiting, over three planks. It is always something about that size.", "Stand in the middle and look at the water. That is the proper use of a bridge.", "I have a hammer again and nothing to be ashamed of. It is a fine morning."]
+    },
+    "story/pillar": {
+      "name": "Ada Marl", "role": "lamplighter",
+      "look": {"skin": "#d9a981", "hair": "#c9c2b6", "tunic": "#7a5f8a", "cloak": "#3f3a52", "trousers": "#403a44", "boots": "#29232a", "eyes": "#6f7f94", "figure": "woman", "style": "bun"},
+      "first": ["You got up there! With no steps! I used to have steps, and I still held on with both hands.", "I was the lamplighter. That one was always last, so that I could stand up there and see all the others burning."],
+      "then": ["From the top you could count every door in the valley. I never missed one. Until I did.", "My knees are not what they were. If you ever feel like climbing it again, tell me what you can see.", "It throws its light a long way, that one. I believe that is what brought me."]
+    },
+    "story/bower": {
+      "name": "Wilf Loe", "role": "gardener",
+      "look": {"skin": "#b98560", "hair": "#8c8a80", "tunic": "#6d7f3f", "cloak": "#55603a", "trousers": "#4e4635", "boots": "#30291c", "eyes": "#4d5b3a", "figure": "man", "style": "short", "beard": "full"},
+      "first": ["I planted that hedge to keep the wind off the lamp. It went on helping after I had gone, and nobody told it to stop.", "My wife liked to sit here in the evenings. I could not look at it, so I did not cut it. That was no kindness to either of them."],
+      "then": ["Sit down for a while. Somebody ought to.", "Cut it back every spring. Not hard. Just enough to let the light out.", "There will be roses again. They sulk for a year, and then they forget what they were sulking about."]
     }
   }
 }

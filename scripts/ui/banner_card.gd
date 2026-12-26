@@ -17,6 +17,7 @@ var covered: Callable
 var _waiting: Array[String] = []
 var _panel: PanelContainer
 var _text: Label
+var _quiet: Dictionary = {}  # text -> true: without the chime
 var _left := 0.0
 var _sound: AudioStreamPlayer
 
@@ -45,10 +46,12 @@ func _ready() -> void:
 
 
 ## Shows `text` once those before it have been seen. The same words are not said twice in a row.
-func announce(text: String) -> void:
+## `chime`: with its sound (not where the place itself has one).
+func announce(text: String, chime := true) -> void:
 	if text == "" or _waiting.size() >= MOST or text in _waiting or (_left > 0.0 and _text.text == text):
 		return
 	_waiting.append(text)
+	_quiet[text] = not chime
 
 
 func _process(delta: float) -> void:
@@ -75,7 +78,9 @@ func step(delta: float, hidden: bool) -> void:
 		_panel.offset_top = TOP
 		_panel.offset_bottom = TOP + size.y
 		_panel.visible = true
-		if is_inside_tree() and DisplayServer.get_name() != "headless":
+		var quiet: bool = _quiet.get(_text.text, false)
+		_quiet.erase(_text.text)
+		if not quiet and is_inside_tree() and DisplayServer.get_name() != "headless":
 			_sound.stream = BlockSfx.chime()
 			_sound.play()
 

@@ -66,7 +66,7 @@ static func make_stream() -> AudioStreamWAV:
 		var bright := 0.94 - 0.05 * gust  # gusts are a little brighter
 		lp = lerpf(rng.randf_range(-1.0, 1.0), lp, bright)
 		lp2 = lerpf(lp, lp2, 0.6)
-		raw[i] = lp2 * gust * 3.0
+		raw[i] = lp2 * gust * 2.4
 	var data := PackedByteArray()
 	data.resize(n * 2)
 	for i in range(n):

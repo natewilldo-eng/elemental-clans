@@ -35,6 +35,15 @@ const POST_STEP := 12.0
 ## A post may stand this far to the side of the straight way.
 static var ASIDE: Array[int] = [0, 3, -3, 6, -6, 9, -9]
 
+## S11-4: the lamps beyond the lane, in the order they are given their places: first choice the way they stand round the valley
+## (degrees from the way home), then how far from the city's middle; and no nearer to each other than this.
+static var SITES: Array[String] = ["story/well", "story/hut", "story/bridge", "story/pillar", "story/bower"]
+static var SITE_TURNS: Array[int] = [75, -75, 125, -125, 180, 50, -50, 100, -100, 150, -150, 62, -62, 88, -88, 112, -112, 138, -138, 165, -165]
+static var SITE_RINGS: Array[int] = [128, 112, 144, 98, 156, 120, 136, 105, 150, 164]
+const SITES_APART := 46.0
+## How much further the colour reaches round every lamp for each other one that burns.
+const HEAL_MORE := 4.0
+
 static var _data: Dictionary = {}
 
 
@@ -104,6 +113,50 @@ static func plan(world_seed: int, id: String) -> Dictionary:
 					if lane != null and absi(lane.origin.y - doorstep.origin.y) <= 6:
 						return {"id": id, "center": c, "doorstep": doorstep, "lane": lane, "posts": posts, "face": face}
 	return {}
+
+
+## S11-4: where the other lamps stand in the valley of `p` (plan()): id -> Placement, as many as find room. Slow, as plan() is.
+static func sites(world_seed: int, p: Dictionary, stop: Dictionary = {}) -> Dictionary:
+	var out := {}
+	if p.is_empty():
+		return out
+	var c: Vector2 = p.center
+	var home := (-c).normalized()
+	var taken: Array[Vector2] = []
+	for near: StructurePlacer.Placement in [p.doorstep, p.lane]:
+		taken.append(Vector2(lamp_of(near).x, lamp_of(near).z))
+	for post: Vector3i in p.posts:
+		taken.append(Vector2(post.x, post.z))
+	for i in SITES.size():
+		var s := StructurePlacer.structure(SITES[i])
+		for k in SITE_RINGS.size() * SITE_TURNS.size():
+			if stop.get("now", false) or out.has(SITES[i]):
+				break
+			var turn := SITE_TURNS[(k % SITE_TURNS.size() + i) % SITE_TURNS.size()]
+			var at := c + home.rotated(deg_to_rad(turn)) * SITE_RINGS[floori(k / float(SITE_TURNS.size()))]
+			if taken.any(func(t: Vector2) -> bool: return t.distance_to(at) < SITES_APART):
+				continue
+			var stands := _stand(world_seed, s, at, SITES[i])
+			if stands != null:
+				out[SITES[i]] = stands
+				taken.append(at)
+	return out
+
+
+## How far the colour reaches round each lamp when `lamps` of them burn.
+static func heal(lamps: int) -> float:
+	return HEAL + HEAL_MORE * maxi(0, lamps - 1)
+
+
+## S11-4: how many blocks the task of site `p` still wants cleared or filled. `block_at`: Callable(Vector3i) -> int.
+static func task_left(p: StructurePlacer.Placement, block_at: Callable) -> int:
+	var left := 0
+	for m in p.structure.markers_of("task"):
+		for c: Array in m.get("clear", []):
+			left += 0 if BlockLibrary.walk_through(int(block_at.call(p.to_world(Vector3i(int(c[0]), int(c[1]), int(c[2])))))) else 1
+		for c: Array in m.get("fill", []):
+			left += 1 if BlockLibrary.walk_through(int(block_at.call(p.to_world(Vector3i(int(c[0]), int(c[1]), int(c[2])))))) else 0
+	return left
 
 
 ## `s` (made with its open side to +z) turned so that it faces `way`.

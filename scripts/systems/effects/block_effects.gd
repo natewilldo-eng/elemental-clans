@@ -48,7 +48,7 @@ func play(pos: Vector3i, old_id: int, new_id: int, quiet: bool = false) -> bool:
 		burst(self, center, color, BREAK_PARTICLES, 3.0, 0.11)
 	else:
 		burst(self, center, color.lightened(0.15), PLACE_PARTICLES, 1.5, 0.07)
-	sound(self, center, BlockSfx.stream("break" if breaking else "place", block))
+	sound(self, center, BlockSfx.pick("break" if breaking else "place", block))
 	return true
 
 

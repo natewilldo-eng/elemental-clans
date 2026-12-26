@@ -157,6 +157,21 @@ func test_sounds_are_made_in_code_and_differ_by_material() -> void:
 	assert_true(stone.data != glass.data)
 	assert_eq(BlockSfx.stream("break", TerrainGenerator.STONE), stone, "generated once, then cached")
 	assert_eq(BlockSfx.stream("break", TerrainGenerator.GRASS).data, BlockSfx.stream("break", TerrainGenerator.DIRT).data, "grass and dirt share the soft-earth sound")
+	# S11-3: what sounds alike, no two the same, and nothing that clips, clicks or shrieks.
+	for pair: Array in [[TerrainGenerator.STONE, "stone"], [BlockLibrary.PLANKS, "wood"], [BlockLibrary.GLASS, "glass"], [TerrainGenerator.SNOW, "snow"],
+			[TerrainGenerator.SAND, "sand"], [TerrainGenerator.LEAVES, "leaf"], [TerrainGenerator.DIRT, "earth"], [BlockLibrary.BED_HEAD, "wood"], [BlockLibrary.TOP_PLANK_SLAB, "wood"]]:
+		assert_eq(BlockSfx.material_of(pair[0]), pair[1])
+	for block: int in [TerrainGenerator.STONE, BlockLibrary.PLANKS, BlockLibrary.GLASS, TerrainGenerator.SNOW, TerrainGenerator.SAND, TerrainGenerator.LEAVES, TerrainGenerator.DIRT]:
+		for kind: String in ["break", "place"]:
+			assert_true(BlockSfx.stream(kind, block, 0).data != BlockSfx.stream(kind, block, 1).data, "not the same again")
+			var before := BlockSfx.pick(kind, block)
+			assert_true(BlockSfx.pick(kind, block) != before, "never twice running")
+			var d := BlockSfx.stream(kind, block, 2).data
+			assert_true(absi(d.decode_s16(0)) < 400 and absi(d.decode_s16(d.size() - 2)) < 400, "no click")
+			var most := 0
+			for i in range(0, d.size(), 2):
+				most = maxi(most, absi(d.decode_s16(i)))
+			assert_true(most > 3000 and most < 20000, "%s of %d: %d" % [kind, block, most])
 
 
 func test_double_tapping_w_sprints_until_it_is_let_go() -> void:

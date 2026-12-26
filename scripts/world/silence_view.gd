@@ -18,7 +18,8 @@ const NEW_GROUNDS := 12
 const GROUNDS_KEPT := 3000
 ## Most healed places the block shader knows of.
 const MOST := 8
-const TUNE := "res://data/music/valley_tune.res"
+## The tune, fuller as more lamps burn (S11-4): from how many on, and which.
+static var TUNES: Array[Array] = [[7, "valley_tune_4"], [5, "valley_tune_3"], [3, "valley_tune_2"], [0, "valley_tune"]]
 const TUNE_LOUD := 0.5
 ## Seconds after a lamp is lit: the bird, and the tune.
 const BIRD_AFTER := 2.4
@@ -61,7 +62,7 @@ func setup(p_story: StorySync, p_day_night: DayNight) -> void:
 	story = p_story
 	day_night = p_day_night
 	for id in story.lit:
-		spread[id] = SilentValley.HEAL
+		spread[id] = SilentValley.heal(story.lit.size())
 	story.changed.connect(_on_changed)
 	add_child(_tune)
 	_mm = MultiMesh.new()
@@ -92,7 +93,7 @@ func setup(p_story: StorySync, p_day_night: DayNight) -> void:
 func _on_changed(what: String) -> void:
 	for id in story.lit:
 		if not spread.has(id):
-			spread[id] = 0.0 if id == what else SilentValley.HEAL
+			spread[id] = 0.0 if id == what else SilentValley.heal(story.lit.size())
 	var lamps := story.healed()
 	if lamps.has(what):
 		_birds.append([BIRD_AFTER, Vector3(lamps[what]) + Vector3(0.5, 4.5, 0.5)])
@@ -120,7 +121,7 @@ func here(at: Vector3) -> Vector2:
 
 func _process(delta: float) -> void:
 	for id: String in spread:
-		spread[id] = move_toward(spread[id], SilentValley.HEAL, SPREAD * delta)
+		spread[id] = move_toward(spread[id], SilentValley.heal(story.lit.size()), SPREAD * delta)
 	var cam: Camera3D = camera.call() if camera.is_valid() else null
 	if cam == null or story == null:
 		return
@@ -141,7 +142,7 @@ func _process(delta: float) -> void:
 	if to.y > 0.6 and not _was_inside:
 		_was_inside = true
 		if not story.lit.has(SilentValley.DOORSTEP):
-			story.told.emit(Strings.t("story.told.silence"))
+			story.whispered.emit(Strings.t("story.told.silence"))
 	elif to.y < 0.1:
 		_was_inside = false
 
@@ -205,7 +206,7 @@ func _sing(delta: float) -> void:
 	elif loud > 0.4 * (music.volume if music != null else 0.0) and (music == null or not music.hushed):
 		_tune_in -= delta
 		if _tune_in <= 0.0:
-			_tune.stream = load(TUNE)
+			_tune.stream = load("res://data/music/%s.res" % tune_for(story.lit.size()))
 			_tune.volume_db = -60.0
 			_tune.play()
 
@@ -248,6 +249,14 @@ func place(center: Vector3) -> int:
 		_since = BANK_SECONDS - 0.05  # the rest in a moment
 	_mm.visible_instance_count = n
 	return n
+
+
+## Which form of the tune plays when `lamps` burn.
+static func tune_for(lamps: int) -> String:
+	for t in TUNES:
+		if lamps >= int(t[0]):
+			return t[1]
+	return str(TUNES.back()[1])
 
 
 ## One small bird: three falling notes and a question.

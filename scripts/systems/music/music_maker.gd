@@ -259,6 +259,24 @@ static var VALLEY: Array[Array] = [[0.6, 69, 2.6, 0.42], [2.4, 74, 2.6, 0.5], [4
 	[18.6, 81, 4.2, 0.56], [22.6, 78, 1.6, 0.44], [23.8, 76, 2.0, 0.44], [25.6, 74, 5.0, 0.48], [25.7, 62, 5.0, 0.3]]
 
 
+## S11-4: what joins it as more lamps burn: the low part, the middle voices, and high answers.
+static var VALLEY_MORE: Array[Array] = [
+	[[0.6, 50, 3.6, 0.3], [4.2, 47, 4.2, 0.28], [4.2, 54, 4.2, 0.24], [8.6, 43, 2.2, 0.3], [10.8, 43, 3.6, 0.28], [10.8, 50, 3.6, 0.24], [14.4, 45, 4.0, 0.3], [14.4, 52, 4.0, 0.22],
+		[18.6, 50, 4.0, 0.3], [18.6, 57, 4.0, 0.24], [22.6, 45, 2.8, 0.3], [25.6, 50, 5.0, 0.32]],
+	[[1.5, 62, 2.0, 0.24], [3.3, 66, 1.6, 0.24], [5.9, 62, 1.6, 0.24], [7.1, 66, 1.4, 0.22], [9.1, 62, 1.4, 0.22], [11.8, 62, 1.6, 0.24], [12.9, 67, 1.4, 0.24], [15.1, 64, 1.4, 0.24],
+		[16.5, 69, 1.2, 0.22], [19.5, 66, 1.6, 0.26], [20.7, 69, 1.6, 0.26], [23.2, 64, 1.4, 0.24], [24.6, 67, 1.0, 0.22], [25.6, 66, 5.0, 0.26]],
+	[[6.6, 90, 1.6, 0.18], [7.3, 93, 1.4, 0.16], [12.2, 86, 1.6, 0.18], [13.2, 91, 1.4, 0.16], [20.0, 90, 1.4, 0.2], [20.6, 93, 1.4, 0.2], [21.2, 98, 2.2, 0.18], [25.6, 86, 4.0, 0.18]]]
+
+
+## The notes of the valley's tune with the first `more` of those, in order.
+static func valley_notes(more: int) -> Array:
+	var out: Array = VALLEY.duplicate()
+	for i in mini(more, VALLEY_MORE.size()):
+		out.append_array(VALLEY_MORE[i])
+	out.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	return out
+
+
 ## Piece `id` as sound: soft hammers, a warm room, a slow drift of the pitch and a breath of tape hiss.
 static func make(id: String) -> AudioStreamWAV:
 	return play(compose(id), int((CAROLS if CAROLS.has(id) else PIECES)[id].seed))

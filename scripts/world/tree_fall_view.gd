@@ -64,7 +64,7 @@ func _land() -> void:
 	var ground := position - Vector3(0, down, 0)
 	for i in mini(trunk, 8):
 		BlockEffects.burst(self, ground + Vector3(way) * (i * float(trunk) / mini(trunk, 8) + 0.5) + Vector3(0, 0.2, 0), Color(0.62, 0.54, 0.42), 5, 1.6, 0.1, 0.6)
-	var thud := BlockEffects.sound(self, ground + Vector3(way) * trunk * 0.5, BlockSfx.stream("land"), 5.0)
+	var thud := BlockEffects.sound(self, ground + Vector3(way) * trunk * 0.5, BlockSfx.pick("land"), 5.0)
 	thud.pitch_scale = clampf(0.95 - trunk * 0.03, 0.55, 0.9)
 	thud.max_distance = 60.0
 	get_tree().create_timer(2.0).timeout.connect(queue_free)

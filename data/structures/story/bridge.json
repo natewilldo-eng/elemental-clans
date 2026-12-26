@@ -1,0 +1,21 @@
+{
+  "format_version": 1,
+  "id": "story/bridge",
+  "name": "landmark.silent_valley",
+  "comment": "S11-4: a footbridge over a small stream, its middle gone. task.fill: the boards that are missing. Added to a world as edits (StorySync).",
+  "overlay": true,
+  "size": [9, 4, 7],
+  "palette": {"B": "stone_bricks", "C": "carved_stone", "P": "planks", "W": "water", "f": "fence", "p": "packed_dirt", "q": "grass_block", "t": "plank_slab"},
+  "markers": [
+    {"type": "lamp", "id": "lamp", "small": true, "story": true, "pos": [8, 2, 1]},
+    {"type": "task", "id": "task", "pos": [4, 1, 3], "fill": [[3, 1, 3], [4, 1, 3], [5, 1, 3]]},
+    {"type": "stand", "id": "a", "pos": [7, 1, 5]},
+    {"type": "stand", "id": "b", "pos": [8, 1, 3]}
+  ],
+  "layers": [
+    ["qqqBBBqqq", "qqqWWWqqq", "qqqWWWqqq", "ppBWWWBpp", "qqqWWWqqp", "qqqWWWqpp", "qqqBBBqqq"],
+    [".........", "........C", ".........", ".tP...Pt.", ".........", ".........", "........."],
+    [".........", ".........", ".........", ".........", ".........", ".........", "........."],
+    [".........", ".........", ".........", ".........", ".........", ".........", "........."]
+  ]
+}
