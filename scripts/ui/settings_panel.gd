@@ -69,7 +69,7 @@ func _ready() -> void:
 	if in_world:
 		var hint := Label.new()
 		hint.name = "ViewHint"
-		hint.text = Strings.t("ui.settings.view_hint")
+		hint.text = Strings.t("ui.settings.view_hint") + "\n" + Strings.t("ui.settings.emote_hint")
 		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(hint)
 	var done := Button.new()

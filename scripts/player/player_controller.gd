@@ -163,6 +163,10 @@ var held := ""
 var digging := false
 ## S7-22: eating what is in the hand (synced, for the others to see).
 var eating := false
+## S9-3: waving, cheering, dancing or pointing (Emotes; "" when not). Synced, for the others to see. _emote_left: seconds.
+var emote := ""
+var _emote_left := 0.0
+var _emotes_done := ""
 ## S4-15: true while dazed after running out of hearts: no walking or jumping.
 var dazed := false
 ## S4-15: walking speed scale in the dark mist (DarkMist.speed_scale); 1 outside it.
@@ -488,7 +492,31 @@ func check_out_of_world() -> bool:
 	return true
 
 
+## Does `kind` (Emotes.KINDS), if this player is up and about. From a seat all but the dance.
+func start_emote(kind: String) -> void:
+	if not kind in Emotes.KINDS or sleeping or gliding or dazed or held_still or (riding and kind == "dance"):
+		return
+	_emotes_done = Emotes.again(_emotes_done, kind)
+	emote = _emotes_done
+	_emote_left = Emotes.SECONDS[kind]
+
+
+func stop_emote() -> void:
+	emote = ""
+	_emote_left = 0.0
+
+
+## It is over after a while, and at once when they walk off, work, eat, fall asleep or are knocked about.
+func _go_on_with_emote(delta: float) -> void:
+	_emote_left -= delta
+	var busy := digging or eating or sleeping or gliding or dazed or held_still or climbing or water == 2
+	if _emote_left <= 0.0 or busy or (not riding and Vector2(velocity.x, velocity.z).length() > 0.5):
+		stop_emote()
+
+
 func _physics_process(delta: float) -> void:
+	if emote != "":
+		_go_on_with_emote(delta)
 	if riding:  # (JeepSync moves them)
 		velocity = Vector3.ZERO
 		_fall_speed = 0.0

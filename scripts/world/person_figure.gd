@@ -52,6 +52,13 @@ var _swing_at := 0.0
 var _chew := 0.0
 var _mouth: MeshInstance3D
 var _sung := randf() * 10.0
+## S9-3: what it is doing to say something (Emotes.KINDS, "" for nothing), and how far up it looks, for pointing. `lift` and `sway`
+## are for whoever moves the figure: how far off the ground the emote takes it, and how it turns the body.
+var emote := ""
+var emote_pitch := 0.0
+var lift := 0.0
+var sway := Vector3.ZERO
+var _emote_at := 0.0
 var _reach := 0.0  # how far the right arm is out in front (radians)
 
 static var _mat: StandardMaterial3D
@@ -176,6 +183,7 @@ func _process(delta: float) -> void:
 		_arms[1].scale.y = lerpf(_arms[1].scale.y, 0.75 if eating else 1.0, soon)
 	if not _arms.is_empty():
 		_arms[0].rotation.z = -SPLAY
+	_pose_emote(delta)
 	if _skirt != null:  # it gives a little with each step, and lies over the knees of someone sitting
 		_skirt.scale = Vector3(1.0, 0.5, 1.7) if sitting else Vector3(1.0, 1.0, 1.0 + absf(sin(_anim)) * _swing * 0.35)
 		_skirt.position.z = -0.14 if sitting else 0.0
@@ -188,6 +196,37 @@ func _process(delta: float) -> void:
 		_to_blink = BLINK_EVERY + randf() * 2.5
 	if _irises != null:
 		_look_about(delta)
+
+
+## Starts `kind` from the beginning.
+func start_emote(kind: String) -> void:
+	emote = kind
+	_emote_at = 0.0
+
+
+func _pose_emote(delta: float) -> void:
+	for e in _elbows:
+		e.rotation.z = 0.0
+	lift = 0.0
+	sway = Vector3.ZERO
+	if emote == "" or _arms.size() < 2:
+		return
+	_emote_at += delta
+	var on := Emotes.weight(emote, _emote_at)
+	if _emote_at >= float(Emotes.SECONDS.get(emote, 0.0)):
+		emote = ""
+		return
+	var p := Emotes.pose(emote, _emote_at, emote_pitch)
+	var arms: Array = [p.left, p.right]
+	for i in 2:
+		_arms[i].rotation = _arms[i].rotation.lerp(arms[i], on)
+		_elbows[i].rotation = _elbows[i].rotation.lerp(p.elbows[i], on)
+		if not sitting:
+			_legs[i].rotation.x = lerpf(_legs[i].rotation.x, p.legs[i], on)
+			_knees[i].rotation.x = lerpf(_knees[i].rotation.x, p.knees[i], on)
+	if not sitting:
+		lift = float(p.up) * on
+		sway = p.sway if emote == "dance" else (p.sway as Vector3) * on
 
 
 ## The eyes glance here and there, and the head sways a very little: never quite still.

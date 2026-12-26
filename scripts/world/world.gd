@@ -1263,6 +1263,10 @@ func _setup_local_player() -> void:
 		prompt.show_message(Strings.t("booklet.new_level", {"level": level, "title": Booklet.title(level)})))
 	booklet.changed.connect(screen.refresh)
 	booklet.request()
+	var emote_card := EmoteCard.new()
+	emote_card.name = "EmoteCard"
+	emote_card.player = func() -> Variant: return local_player
+	add_child(emote_card)
 	var travel_panel := TravelPanel.new()
 	travel_panel.name = "TravelPanel"
 	travel_panel.setup(travel, pet_sync.other_players)

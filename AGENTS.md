@@ -178,5 +178,6 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/networking/character_sync.gd, scripts/ui/character_switch.gd | S6-11: playing on as yourself from another computer: the guest says who they are (F2), the host says yes, and their copy takes that player ID; who has played here is saved as `characters` |
 | Inventory.bag, ItemRegistry.room, Accessories.packs | S6-13: packs to wear: more slots at the end of the inventory while one is on (EditSync.handle_bag), and how they look on a back |
 | scripts/systems/player/first_steps.gd, scripts/ui/{first_steps_card,panel_tabs}.gd, data/first_steps.json | S6-14: a new player's first steps, one at a time (this player's own settings); the tabs that lead from each panel to the others |
+| scripts/systems/player/emotes.gd, scripts/ui/emote_card.gd | S9-3: G: waving, cheering, dancing, pointing: how each looks and how long it lasts (pure functions); the player sends which one (PlayerController.emote, synced), and each peer sees to who answers it (PlayerBody) |
 | scripts/networking/reward_sync.gd | Chore reward: the host gives a prize drawn from data/prizes.json (capped per day) |
 | tests/ | Headless tests; runner is tests/run_tests.gd |

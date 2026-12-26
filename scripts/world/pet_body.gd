@@ -68,6 +68,7 @@ func setup(p_host_mode: bool, terrain: VoxelTerrain, p_species: PetSpecies = nul
 
 
 func _ready() -> void:
+	add_to_group(&"greets")
 	collision_layer = PET_LAYER
 	collision_mask = 1
 	floor_max_angle = deg_to_rad(50)

@@ -29,6 +29,8 @@ var asking := false:
 			_mark.visible = on
 
 var _mark: Label3D
+var _wave_in := -1.0
+var _wave_to := Vector3.ZERO
 
 
 ## Builds the figure for NPC `npc_id`, labelled `display_name` (and `role` under it). `own_look`: its colours, if
@@ -36,13 +38,28 @@ var _mark: Label3D
 func setup(npc_id: String, display_name: String, own_look: Dictionary = {}, role: String = "") -> void:
 	var look: Dictionary = own_look if not own_look.is_empty() else LOOKS.get(npc_id, DEFAULT_LOOK)
 	build(look)
+	add_to_group(&"greets")
 	var tag := name_tag(display_name if role == "" else "%s\n%s" % [display_name, role], 2.15)
 	tag.visibility_range_end = 24.0 if role != "" else 0.0
 	add_child(tag)
 
 
+## S9-3: somebody at `from` waves: they look round and wave back, unless they are walking somewhere or singing.
+func wave_back(from: Vector3) -> void:
+	if walking or singing or emote != "" or _wave_in >= 0.0:
+		return
+	_wave_in = Emotes.WAVE_BACK_AFTER
+	_wave_to = from
+
+
 func _process(delta: float) -> void:
 	super(delta)
-	if facing.length() > 0.01:
+	if _wave_in >= 0.0:
+		_wave_in -= delta
+		if _wave_in < 0.0 and not walking:
+			start_emote("wave")
+	if emote == "wave" and not walking:  # (turned to them only while it lasts)
+		rotation.y = lerp_angle(rotation.y, atan2(global_position.x - _wave_to.x, global_position.z - _wave_to.z), clampf(TURN_SPEED * delta, 0.0, 1.0))
+	elif facing.length() > 0.01:
 		rotation.y = lerp_angle(rotation.y, atan2(-facing.x, -facing.z), clampf(TURN_SPEED * delta, 0.0, 1.0))
 
