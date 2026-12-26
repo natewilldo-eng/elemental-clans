@@ -64,6 +64,8 @@ var send_work: Callable
 ## What a sickle takes all around, and how far (blocks to each side; one up and down).
 const GRASSES := [TerrainGenerator.TALL_GRASS, TerrainGenerator.BEACH_GRASS, TerrainGenerator.FERN, TerrainGenerator.REEDS]
 const SICKLE_REACH := 2
+## HOST. True while the world clears a place to build: trees that go then do not fall (S9-5).
+var clearing := false
 var _last_break: Dictionary = {}  # player_id -> msec of their last accepted break
 var edit_log: WorldEditLog
 var overlay := EditOverlay.new()
@@ -102,6 +104,11 @@ func block_at(pos: Vector3i) -> int:
 const COLUMNS_KEPT := 4096
 var _columns: Dictionary = {}
 var _columns_of := -1  # the terrain version they were made with
+
+
+## What the seed puts at `pos`, whatever has been built or dug there since.
+func made_at(pos: Vector3i) -> int:
+	return int(edit_log.terrain_getter.call(pos))
 
 
 ## What the seed puts at `pos`.

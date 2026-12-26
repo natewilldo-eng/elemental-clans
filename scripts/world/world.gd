@@ -242,6 +242,7 @@ func _ready() -> void:
 	villages.player_for = edit_sync.player_for
 	villages.allow = storage.allow
 	villages.signs = signs
+	villages.in_the_way = _in_the_way
 	add_child(villages)
 	trades = TradeSync.new()
 	trades.name = "TradeSync"  # same path on every peer: its RPCs depend on it
@@ -782,6 +783,7 @@ func _known_of(peer: int, pid: String) -> Dictionary:
 		"verses": memory.remembered.get(pid, []), "chests": structures.keys_of(pid).filter(func(k: String) -> bool: return not k.begins_with(StructureSync.STAR_KEYS)),
 		"trails": structures.keys_of(pid).filter(func(k: String) -> bool: return Trails.is_id(k.get_slice("/", 0))),
 		"dawn": structures.keys_of(pid).filter(func(k: String) -> bool: return k.ends_with("/dawn")).map(func(k: String) -> String: return k.get_base_dir().get_file()),
+		"grown": villages.grown_by(pid),
 		"puzzles": puzzles.states.keys().filter(puzzles.is_solved), "folk": homecoming.here.keys()}
 	for id: Variant in compass.found.get(pid, []):
 		if not written.has(id):
@@ -1208,6 +1210,12 @@ func _setup_local_player() -> void:
 	trade_panel.setup(trades, registry, my_inventory)
 	add_child(trade_panel)
 	prompt.trade_chosen.connect(trade_panel.open_for)
+	var growth_panel := GrowthPanel.new()
+	growth_panel.name = "GrowthPanel"
+	growth_panel.setup(villages, registry, my_inventory)
+	add_child(growth_panel)
+	prompt.board_chosen.connect(growth_panel.open_for)
+	villages.news_told.connect(func(text: String) -> void: prompt.show_message(text))
 	prompt.pack = my_inventory
 	villages.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(VillageSync.REFUSED[why])))
 	var sign_panel := SignPanel.new()
@@ -1455,6 +1463,8 @@ func _setup_local_player() -> void:
 			prompt.show_message(Strings.t("storage.full"))
 		elif why == "present_full":
 			prompt.show_message(Strings.t("christmas.present_full"))
+		elif why == "village_board":
+			prompt.show_message(Strings.t("growth.board_stays"))
 		elif why == "tape_inside":
 			prompt.show_message(Strings.t("tape.inside"))
 		elif why == "needs_farmland":

@@ -129,7 +129,7 @@ func test_a_favor_changes_hands_all_or_nothing() -> void:
 	var line: Array = w.sent.filter(func(m: Array) -> bool: return m[1] == &"npc_line").back()
 	assert_eq([line[0], line[2][0]], [A, key])
 	assert_true(str(line[2][1]).contains("Ellie") and not str(line[2][1]).contains("{"), line[2][1])
-	assert_true(w.sent.has([B, &"villages_now", [{w.id: [1, false]}]]), "everyone knows")
+	assert_true(w.sent.any(func(s: Array) -> bool: return s[0] == B and s[1] == &"villages_now" and s[2][0][w.id].slice(0, 2) == [1, false]), "everyone knows")
 	assert_eq(_asker(w, B), "", "a rest between favors")
 	assert_eq(w.v.handle_give(B, key, 0), "gone", "only once")
 	w.day += 0.5
@@ -209,9 +209,10 @@ func test_the_square_grows_prettier_and_players_blocks_are_left_alone() -> void:
 	var again := _world(saved)
 	assert_eq([again.v.towns[again.id].done, again.v.towns[again.id].built, again.v.towns[again.id].helpers], [10, 4, {"id2": "Ellie", "id3": "Sam"}])
 	again.v.load_saved({"news": [], "towns": {"x": 3, "y": {"done": -5, "since": "soon", "helpers": [1], "built": 99}}})
-	assert_eq(again.v.towns, {"y": {"done": 0, "since": 0.0, "helpers": {}, "built": 4, "sign": ""}})
-	again.v.villages_now({"a": [1, "yes"], 4: [1, true], "b": [2, true]})
-	assert_eq([again.v.asked.has("a"), again.v.asked.b], [false, [2, true]])
+	assert_eq(again.v.towns, {"y": {"done": 0, "since": 0.0, "helpers": {}, "built": 4, "sign": ""}.merged(VillageSync._growth_from({}))})
+	var grown: Dictionary = again.v.growth(again.id)
+	again.v.villages_now({"a": [1, "yes", grown], 4: [1, true, grown], "b": [2, true, grown]})
+	assert_eq([again.v.asked.has("a"), again.v.asked.b], [false, [2, true, grown]])
 	_free(again)
 
 

@@ -46,15 +46,22 @@ static func people(world_seed: int, p: Dictionary) -> Array[Dictionary]:
 	var d := data()
 	if d.is_empty():
 		return out
-	var c: Vector2i = p.center
-	var village := village_name(world_seed, c, p.biome)
 	var known := places_known(world_seed, p)
 	var taken: Array[String] = []  # names and roles already given
-	for i in Villages.people_count(world_seed, c):
+	for i in Villages.people_count(world_seed, p.center):
+		out.append(person(world_seed, p, i, Villages.work_of(p.biome, i), taken, known))
+	return out
+
+
+## Person `i` of village `p`, who works at `work`: named and employed as nobody in `taken` is (which they join).
+static func person(world_seed: int, p: Dictionary, i: int, work: String, taken: Array[String], known: Array) -> Dictionary:
+	var d := data()
+	var c: Vector2i = p.center
+	var village := village_name(world_seed, c, p.biome)
+	if not d.is_empty():
 		var k := (i + 1) * 40
 		var given := _untaken(d.given, taken, world_seed, c, k)
 		var full := "%s %s" % [given, _pick(d.family, world_seed, c, k + 1)]
-		var work := Villages.work_of(p.biome, i)
 		var fitting := (d.roles as Dictionary).keys().filter(func(r: String) -> bool: return d.roles[r].at == work)
 		var role: Dictionary = d.roles[_untaken(fitting, taken, world_seed, c, k + 2)]
 		var words := {"name": full, "role": role.name, "village": village, "trait": _pick(d.traits, world_seed, c, k + 3)}
@@ -67,7 +74,7 @@ static func people(world_seed: int, p: Dictionary) -> Array[Dictionary]:
 			line = line.format(known[j])
 			(lines.chat as Array).append(line[0].to_upper() + line.substr(1))
 			knowledge.append("About %s steps to the %s is %s." % [known[j].distance, known[j].direction, known[j].place])
-		out.append({
+		return {
 			"id": "%s_%d" % [p.id, i],
 			"display_name": full,
 			"role": role.name,
@@ -78,8 +85,8 @@ static func people(world_seed: int, p: Dictionary) -> Array[Dictionary]:
 			"location": "the village of %s" % village,
 			"look": with_figure({"skin": _pick(SKINS, world_seed, c, k + 4), "hair": _pick(HAIRS, world_seed, c, k + 5), "tunic": _pick(CLOTHS, world_seed, c, k + 6),
 				"cloak": _pick(CLOTHS, world_seed, c, k + 7).darkened(0.3), "trousers": _pick(DARKS, world_seed, c, k + 8), "boots": Color(0.24, 0.17, 0.12)}, full.get_slice(" ", 0), world_seed, c, 5000 + i * 10),
-		})
-	return out
+		}
+	return {}
 
 
 ## `look` (the colours of the person called `given`) with what S5-40 added: a woman or a man, as the name says ("women" and

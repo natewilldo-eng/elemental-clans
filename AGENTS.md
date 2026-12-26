@@ -134,6 +134,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/world/jeep_body.gd | S5-14: how the jeep looks and sounds, all made in code |
 | scripts/systems/building/plant_grower.gd | S5-6 (host): grass spreads onto bare dirt, hung vines grow down, picked berry bushes ripen; all as world edits |
 | scripts/systems/building/farming.gd | S9-4: fields and crops: their blocks, stages, what they give, water near (pure functions). BuildingController hoes, waters and picks (host_work, host_pick); PlantGrower wets, dries and grows them |
+| scripts/systems/npcs/village_growth.gd, scripts/ui/growth_panel.gd, data/village_growth.json, data/structures/village_new | S9-5: villages that grow: what each building takes, where it stands, how it is raised and who moves in (pure functions, from the seed and the place chosen); VillageSync is the host doing it (saved in `villages`); the board's window |
 | scripts/systems/building/tree_faller.gd, scripts/world/tree_fall_view.gd | S6-15, S7-19: a cut tree tips over and its logs lie on the ground: which blocks are one tree (from the seed or the sapling) and where each log lands (host, as world edits); the fall as everyone sees it |
 | scripts/systems/building/water_flow.gd | Flowing water (host): water runs into places opened next to it, as world edits of FLOWING_WATER; still water stays still |
 | scripts/systems/inventory/{item_registry,inventory,crafter}.gd | Items, host-authoritative inventory, atomic data-driven crafting |

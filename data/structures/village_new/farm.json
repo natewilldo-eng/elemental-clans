@@ -1,0 +1,24 @@
+{
+  "format_version": 1,
+  "id": "village_new/farm",
+  "name": "landmark.village",
+  "comment": "S9-5: built by the people of a village once players have brought what it takes (VillageGrowth); world edits, not terrain. y = 0 is level with the ground, the open side is +z.",
+  "overlay": true,
+  "size": [11, 5, 9],
+  "palette": {"B": "stone_bricks", "G": "glass", "L": "log", "P": "planks", "T": "lantern", "b": "bed", "h": "bed_head", "s": "plank_slab", "d": "packed_dirt", "f": "fence", "A": "farmland_wet", "w": "water",
+    "1": "wheat_seeds@3", "2": "wheat_seeds@2", "3": "carrot_seeds@3", "4": "carrot_seeds@1", "5": "bean_seeds@3", "6": "bean_seeds@2"},
+  "markers": [
+    {"type": "way_in", "id": "0", "pos": [5, 1, 7]},
+    {"type": "way_in", "id": "1", "pos": [5, 1, 4]},
+    {"type": "way_in", "id": "2", "pos": [2, 1, 4]},
+    {"type": "rest", "id": "0", "pos": [2, 1, 2]},
+    {"type": "work", "id": "work", "pos": [5, 1, 4]}
+  ],
+  "layers": [
+    ["BBBBB......", "BPPPBAAAAAA", "BPPPBAAAAAA", "BBPBBwwwwww", "ddddddAAAAA", "AAAAAdAAAAA", "wwwwwdAAAAA", "AAAAAdwwwww", "PPPPPdPPPPP"],
+    ["LPPPL......", "PbhTP111112", "P...P111121", "LP.PL......", "......33334", "55556.33343", "......33433", "55655......", "fffff.fffff"],
+    ["LPGPL......", "P...P......", "G...G......", "LP.PL......", "...........", "...........", "...........", "...........", "T.........T"],
+    ["LLLLL......", "LsssL......", "LsssL......", "LLLLL......", "...........", "...........", "...........", "...........", "..........."],
+    ["sssss......", "sPPPs......", "sPPPs......", "sssss......", "...........", "...........", "...........", "...........", "..........."]
+  ]
+}

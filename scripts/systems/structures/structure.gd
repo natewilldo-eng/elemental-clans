@@ -107,7 +107,11 @@ static func _palette_block(entry: String, registry: ItemRegistry) -> int:
 		return BlockLibrary.BED_HEAD  # (no item: the other half of a bed)
 	if entry == "water":
 		return TerrainGenerator.WATER  # (no item: a fountain's basin)
+	if entry == "farmland_wet":
+		return Farming.FARMLAND_WET  # (no item: made with a hoe)
 	var block := registry.block_id(parts[0])
+	if Farming.is_crop(block) and parts.size() == 2 and parts[1].is_valid_int():
+		return block + clampi(parts[1].to_int(), 0, Farming.STAGES - 1)  # (how far it has grown)
 	if block < 0 or parts.size() == 1:
 		return block
 	var k := parts[1].to_int() if parts[1].is_valid_int() else -1

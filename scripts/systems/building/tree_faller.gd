@@ -93,7 +93,7 @@ func setup(p_building: BuildingController, aside: bool = false) -> void:
 	if not ask.is_empty():
 		_task = WorkerThreadPool.add_task(_ask_seed.bind(building.edit_log.world_seed, ask, _job), false, "Trees cut before")
 	building.block_changed.connect(func(pos: Vector3i, old_id: int, new_id: int) -> void:
-		if not _mine and is_trunk(old_id) and new_id == TerrainGenerator.AIR:
+		if not _mine and not building.clearing and is_trunk(old_id) and new_id == TerrainGenerator.AIR:
 			to_look[pos] = _way_from_players(pos))
 
 

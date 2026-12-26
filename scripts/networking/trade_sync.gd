@@ -92,7 +92,7 @@ func offers_of(key: String) -> Array[Dictionary]:
 	if who < 0:
 		return []
 	var id := villages.village_of(key)
-	var out := Trades.offers(_world_seed, villages.awake[id].place, who, day, stalls.has(id))
+	var out := Trades.offers(_world_seed, villages.awake[id].place, who, day, stalls.has(id), villages.work_of(id, who))
 	for i in out.size():
 		out[i]["left"] = maxi(Trades.times() - int(done.get("%s/%d/%d" % [id, who, i], 0)), 0)
 	return out

@@ -16,6 +16,8 @@ signal chest_chosen(cell: Vector3i)
 signal waystone_chosen(cell: Vector3i)
 ## The player writes on the sign at `cell` (S6-8).
 signal sign_chosen(cell: Vector3i)
+## The player reads the board of village `id` (S9-5).
+signal board_chosen(id: String)
 ## The player looks at the present at `cell`, or hangs what they hold on the tree there (S6-10).
 signal festive_chosen(cell: Vector3i)
 ## The player here has opened a note, a carving or a book (StructureSync.spots).
@@ -282,6 +284,9 @@ func door_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 	if BlockLibrary.is_chair(id):
 		return {"type": "chair", "key": "chair", "cell": hit.position, "taken": chairs != null and hit.position in chairs.seats.values()}
 	if BlockLibrary.is_sign(id):
+		var village := villages.board_at(hit.position) if villages != null else ""
+		if village != "":
+			return {"type": "board", "key": "board", "cell": hit.position, "village": village}
 		return {"type": "sign", "key": "sign", "cell": hit.position}
 	if id == BlockLibrary.WAYSTONE:
 		return {"type": "waystone", "key": "waystone", "cell": hit.position, "name": waystones.names.get(hit.position, "") if waystones != null else ""}
@@ -350,6 +355,8 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 		return Strings.t("ui.interact.present" if spot.type == "present" else "ui.interact.trim")
 	if spot.type == "waystone":
 		return Strings.t("ui.interact.waystone") if spot.get("name", "") == "" else Strings.t("ui.interact.waystone_named", {"name": spot.name})
+	if spot.type == "board":
+		return Strings.t("ui.interact.board")
 	if spot.type == "sign":
 		return Strings.t("ui.interact.sign")
 	if spot.type == "bowl":
@@ -494,6 +501,8 @@ func interact(spot: Dictionary) -> void:
 		tapes.request_use(spot.cell, held_slot.call())
 	elif spot.type == "waystone":
 		waystone_chosen.emit(spot.cell)
+	elif spot.type == "board":
+		board_chosen.emit(str(spot.village))
 	elif spot.type == "sign":
 		sign_chosen.emit(spot.cell)
 	elif spot.type == "present" or spot.type == "trim":

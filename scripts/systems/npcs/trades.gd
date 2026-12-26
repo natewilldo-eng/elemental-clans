@@ -22,10 +22,10 @@ static func times() -> int:
 
 
 ## What person `who` of the village `p` (a Regions place) offers on day `day`: [{want, want_count, give, give_count}]. `stall`: the
-## village has a market stall, and so one offer more.
-static func offers(world_seed: int, p: Dictionary, who: int, day: int, stall: bool) -> Array[Dictionary]:
+## village has a market stall, and so one offer more. `work`: what they do, for a newcomer (VillageGrowth).
+static func offers(world_seed: int, p: Dictionary, who: int, day: int, stall: bool, work: String = "") -> Array[Dictionary]:
 	var c: Vector2i = p.center
-	var all: Array = data().offers[Villages.work_of(p.biome, who)]
+	var all: Array = data().offers[work if work != "" else Villages.work_of(p.biome, who)]
 	var order: Array = range(all.size())
 	var luck: Array = order.map(func(i: int) -> float: return TerrainGenerator.roll(world_seed ^ (0x7ade01 + i * 193 + who * 7919), c.x + day * 131, c.y - day * 17))
 	order.sort_custom(func(a: int, b: int) -> bool: return luck[a] < luck[b])

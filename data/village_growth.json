@@ -1,0 +1,12 @@
+{
+  "format_version": 1,
+  "comment": "S9-5: how a village grows with the players' help (VillageGrowth, VillageSync): one building after the other. id: names its texts (data/strings.json, growth.<id>). build: its structure in data/structures/village_new, or \"home\" for one of the village's own houses. needs: what the builders want brought, by anybody, a little at a time. work: what the newcomer who moves in does there (data/npcs/village/people.json: at; data/trades.json: offers). rest: days before the next one is asked for.",
+  "rest": 1.0,
+  "steps": [
+    {"id": "home", "build": "home", "work": "loom", "needs": {"planks": 48, "stone": 48, "log": 12, "glass": 8}},
+    {"id": "farm", "build": "farm", "work": "farm", "needs": {"planks": 32, "wheat_seeds": 8, "carrot_seeds": 8, "bean_seeds": 6}},
+    {"id": "bakery", "build": "bakery", "work": "bakery", "needs": {"stone_bricks": 32, "planks": 40, "wheat": 24, "glass": 6}},
+    {"id": "forge", "build": "forge", "work": "forge", "needs": {"stone_bricks": 48, "log": 16, "coal": 12, "iron_ingot": 4}},
+    {"id": "hall", "build": "hall", "work": "hall", "needs": {"stone_bricks": 64, "planks": 48, "glass": 24, "lantern": 6, "farm_bread": 8}}
+  ]
+}
