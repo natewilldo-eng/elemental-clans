@@ -375,7 +375,7 @@ func _unstick() -> void:
 	if _voxel_tool == null:
 		return
 	var cell := Vector3i(global_position.floor())
-	var top := small_top(_voxel_tool.get_voxel(cell), global_position - Vector3(cell))
+	var top := small_top(_voxel_tool.get_voxel(cell), global_position - Vector3(cell), build().height * species.size)
 	if top > 0.0:
 		global_position.y = cell.y + top + 0.01
 		velocity.y = 0.0
@@ -395,11 +395,13 @@ func _unstick() -> void:
 
 ## If `local` (a position inside a cell, 0..1) is down inside one of block `id`'s boxes (a bed, a
 ## lantern, a slab or stair: BlockLibrary.boxes), the height of that box's top in the cell; else 0.
-static func small_top(id: int, local: Vector3) -> float:
+## A box high enough for a creature `tall` to stand under (a slab in the upper half, S9-7) does not count.
+static func small_top(id: int, local: Vector3, tall: float = INF) -> float:
 	var top := 0.0
 	for box in BlockLibrary.boxes(id):
 		if local.y >= box.end.y - 0.02 or local.x < box.position.x or local.x > box.end.x \
-				or local.z < box.position.z or local.z > box.end.z:
+				or local.z < box.position.z or local.z > box.end.z \
+				or box.position.y >= maxf(local.y, top) + tall - 0.02:
 			continue
 		top = maxf(top, box.end.y)
 	return top

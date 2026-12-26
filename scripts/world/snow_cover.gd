@@ -70,7 +70,7 @@ static func kind_of(id: int) -> int:
 		return WATER
 	if id == TerrainGenerator.AIR or BlockLibrary.is_leaves(id) or not BuildingController.is_solid(id):
 		return THROUGH
-	return ROOF if BlockLibrary.boxes(id).is_empty() else LOW_ROOF
+	return ROOF if BlockLibrary.boxes(id).is_empty() or BlockLibrary.is_top_slab(id) else LOW_ROOF
 
 
 static func slot_of(c: Vector2i) -> int:

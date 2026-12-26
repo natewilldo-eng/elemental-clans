@@ -293,6 +293,50 @@ func test_torches_need_ground_and_ladders_need_a_wall() -> void:
 	c.free()
 
 
+func test_a_slab_goes_in_the_half_you_aim_at() -> void:
+	var at := Vector3i(5, 10, 5)
+	var beside := at + Vector3i(-1, 0, 0)
+	var eye := Vector3(2.5, 10.6, 5.5)
+	var aim := func(y: float) -> Vector3: return (Vector3(5.0, y, 5.5) - eye).normalized()
+	assert_true(BlockInteractor.aims_high(BlockLibrary.PLANKS, at, beside, eye, aim.call(10.8)), "the upper half of its side")
+	assert_false(BlockInteractor.aims_high(BlockLibrary.PLANKS, at, beside, eye, aim.call(10.2)), "the lower half")
+	assert_true(BlockInteractor.aims_high(BlockLibrary.PLANKS, at, at + Vector3i.DOWN, eye, aim.call(10.0)), "under a block: against it")
+	assert_false(BlockInteractor.aims_high(BlockLibrary.PLANKS, at, at + Vector3i.UP, eye, aim.call(11.0)), "on a block: against it")
+	# Beside another slab, looking at its flat top or its underside: level with it, so a floor goes on easily.
+	var over := Vector3(2.5, 11.6, 5.5)
+	assert_false(BlockInteractor.aims_high(BlockLibrary.PLANK_SLAB, at, beside, over, (Vector3(5.4, 10.5, 5.5) - over).normalized()))
+	var under := Vector3(2.5, 9.6, 5.5)
+	assert_true(BlockInteractor.aims_high(BlockLibrary.TOP_PLANK_SLAB, at, beside, under, (Vector3(5.4, 10.5, 5.5) - under).normalized()))
+
+
+func test_top_slabs_cost_and_give_back_the_same_slab() -> void:
+	var library := BlockLibrary.build()
+	var reg := ItemRegistry.load_file()
+	for slab: int in BlockLibrary.TOP_SLABS:
+		var top: int = BlockLibrary.TOP_SLABS[slab]
+		assert_eq(BlockLibrary.boxes(top), [AABB(Vector3(0, 0.5, 0), Vector3(1, 0.5, 1))] as Array[AABB])
+		assert_eq([BlockLibrary.item_block(top), BlockLibrary.tiles_for(top), BlockLibrary.COLORS[top]], [slab, BlockLibrary.tiles_for(slab), BlockLibrary.COLORS[slab]])
+		assert_true(BuildingController.is_solid(top) and library.get_model(top) != null)
+		var c := _controller({reg.item_for_block(slab): 1})
+		var cell := _above(4, 4)
+		var r := c.host_edit(1, cell, top, _eye(cell, Vector3i(1, 0, 0)), c.inventory)
+		assert_true(r.ok, str(r))
+		assert_eq([c.block_at(cell), c.inventory.count(reg.item_for_block(slab))], [top, 0], "one slab spent")
+		assert_eq(c.host_edit(1, cell + Vector3i.UP, top, null, c.inventory).error, "no_item", "none left")
+		assert_true(c.host_edit(1, cell, TerrainGenerator.AIR, null, c.inventory).ok)
+		assert_eq(c.inventory.count(reg.item_for_block(slab)), 1, "and it comes back")
+		c.free()
+	assert_eq(SnowCover.kind_of(BlockLibrary.TOP_PLANK_SLAB), SnowCover.ROOF, "snow lies on its top, not halfway down")
+
+
+func test_pets_walk_under_a_top_slab() -> void:
+	var top := BlockLibrary.TOP_PLANK_SLAB
+	assert_eq(PetBody.small_top(top, Vector3(0.5, 0.0, 0.5), 0.4), 0.0, "a cat fits under it")
+	assert_eq(PetBody.small_top(top, Vector3(0.5, 0.0, 0.5), 0.9), 1.0, "a big one does not")
+	assert_eq(PetBody.small_top(top, Vector3(0.5, 0.7, 0.5), 0.4), 1.0, "inside it: up onto it")
+	assert_eq(PetBody.small_top(BlockLibrary.PLANK_STAIRS + 3, Vector3(0.5, 0.1, 0.2), 0.4), 1.0, "stairs as ever")
+
+
 func test_pets_stand_on_slabs_rather_than_being_pushed_out() -> void:
 	assert_eq(PetBody.small_top(BlockLibrary.PLANK_SLAB, Vector3(0.5, 0.2, 0.5)), 0.5, "inside the slab: up onto it")
 	assert_eq(PetBody.small_top(BlockLibrary.PLANK_SLAB, Vector3(0.5, 0.7, 0.5)), 0.0, "above it: nothing to do")

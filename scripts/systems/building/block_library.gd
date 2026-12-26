@@ -98,10 +98,14 @@ const LYING_ELDER := 215        # 215-216
 ## 217 and 218: coal and iron in the rock (TerrainGenerator.COAL_ORE, IRON_ORE; S8-12).
 ## 219: the Cloudbell (TerrainGenerator.CLOUDBELL; S8-13).
 ## 220-233: fields and what grows on them (Farming; S9-4).
-const LAST_ID := 233
+## S9-7: the five slabs again, in the upper half of their cell (TOP_SLABS); each gives the same item.
+const TOP_PLANK_SLAB := 234     # 234-238
+const LAST_ID := 238
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE}
+## S9-7: slab -> the same slab in the upper half of its cell.
+const TOP_SLABS := {PLANK_SLAB: TOP_PLANK_SLAB, STONE_SLAB: 235, SEA_SLAB: 236, CITY_SLAB: 237, MOSSY_CITY_SLAB: 238}
 const STAIRS := {PLANK_STAIRS: PLANKS, STONE_STAIRS: STONE_BRICKS, SEA_STAIRS: TerrainGenerator.SEA_STONE,
 	CITY_STAIRS: TerrainGenerator.CITY_STONE, MOSSY_CITY_STAIRS: TerrainGenerator.MOSSY_CITY_STONE}
 ## The four ways a block can face, in the order of each run of ids above.
@@ -232,6 +236,7 @@ const COLORS := {
 	222: Color(0.45, 0.68, 0.3), 223: Color(0.45, 0.68, 0.3), 224: Color(0.6, 0.7, 0.32), 225: Color(0.88, 0.72, 0.32),
 	226: Color(0.36, 0.62, 0.28), 227: Color(0.36, 0.62, 0.28), 228: Color(0.36, 0.62, 0.28), 229: Color(0.9, 0.5, 0.2),
 	230: Color(0.32, 0.56, 0.27), 231: Color(0.32, 0.56, 0.27), 232: Color(0.32, 0.56, 0.27), 233: Color(0.4, 0.62, 0.3),
+	TOP_PLANK_SLAB: Color(0.72, 0.55, 0.33), 235: Color(0.54, 0.52, 0.48), 236: Color(0.46, 0.475, 0.48), 237: Color(0.63, 0.6, 0.53), 238: Color(0.5, 0.55, 0.39),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -288,6 +293,11 @@ static func can_grow(plant: int, ground: int) -> bool:
 	return ground in SOIL or (plant in [TerrainGenerator.BEACH_GRASS, TerrainGenerator.REEDS] and ground in BEACH)
 
 
+## S9-7: true for a slab in the upper half of its cell.
+static func is_top_slab(id: int) -> bool:
+	return id >= TOP_PLANK_SLAB and id < TOP_PLANK_SLAB + TOP_SLABS.size()
+
+
 ## The first id of the run `id` belongs to (RUNS), or `id` itself if it is in none.
 static func run_start(id: int) -> int:
 	for start: int in RUNS:
@@ -326,6 +336,8 @@ static func item_block(id: int) -> int:
 		return TerrainGenerator.DIRT
 	if Farming.is_crop(id):
 		return Farming.seed_of(id)  # (and what a ripe one bears: BuildingController)
+	if is_top_slab(id):
+		return TOP_SLABS.find_key(id)
 	var start := run_start(id)
 	if start in [DOOR_TOP, DOOR_OPEN_TOP, DOOR_MIRRORED_TOP, DOOR_MIRRORED_OPEN_TOP]:
 		return -1
@@ -492,6 +504,9 @@ static func boxes(id: int) -> Array[AABB]:
 		return out
 	var start := run_start(id)
 	var way := id - start
+	if is_top_slab(id):
+		out.append(AABB(Vector3(0, 0.5, 0), Vector3(1, 0.5, 1)))
+		return out
 	if SLABS.has(start) or STAIRS.has(start):
 		out.append(AABB(Vector3.ZERO, Vector3(1, 0.5, 1)))
 		if STAIRS.has(start):
@@ -1086,6 +1101,8 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.WATER_LILY)
 		TerrainGenerator.SEA_GLASS:
 			return all.call(BlockTextures.Tile.SEA_GLASS)
+	if is_top_slab(id):
+		return tiles_for(item_block(id))
 	if SLABS.has(id):
 		return tiles_for(int(SLABS[id]))
 	if STAIRS.has(run_start(id)):

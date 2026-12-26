@@ -149,7 +149,8 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 		return {"ok": false, "error": "no_inventory"}
 	var place_item := ""
 	if block_id != TerrainGenerator.AIR:
-		place_item = registry.item_for_block(block_id)
+		# S9-7: the player says which half of the cell a slab goes in; it is the same item either way.
+		place_item = registry.item_for_block(BlockLibrary.item_block(block_id) if BlockLibrary.is_top_slab(block_id) else block_id)
 		if place_item == "" or inv.count(place_item) < 1:
 			return {"ok": false, "error": "no_item"}
 	if block_id in BlockLibrary.PLANTS and not BlockLibrary.can_grow(block_id, block_at(pos + Vector3i.DOWN)):
@@ -428,7 +429,7 @@ static func is_solid(id: int) -> bool:
 	if BlockLibrary.walk_through(id):
 		return false
 	var start := BlockLibrary.run_start(id)
-	if BlockLibrary.STAIRS.has(start) or BlockLibrary.SLABS.has(id) or id == BlockLibrary.TABLE:
+	if BlockLibrary.STAIRS.has(start) or BlockLibrary.SLABS.has(id) or BlockLibrary.is_top_slab(id) or id == BlockLibrary.TABLE:
 		return true
 	return BlockLibrary.boxes(id).is_empty()
 

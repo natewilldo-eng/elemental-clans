@@ -57,7 +57,6 @@ func test_stages_and_names() -> void:
 		assert_false(Farming.is_crop(id))
 		assert_eq(Farming.gives(id), "")
 	assert_eq([Farming.how_many(0.0), Farming.how_many(1.0)], [Farming.LEAST, Farming.MOST])
-	assert_eq(BlockLibrary.LAST_ID, Farming.BEANS + 3)
 
 
 func test_a_hoe_makes_a_field_and_only_fields_take_seeds() -> void:

@@ -77,7 +77,8 @@ extends Node
 ## 68: Cloudbells (S8-13: block 219).
 ## 69: waving, cheering, dancing, pointing (S9-3: PlayerController.emote).
 ## 70: fields and crops (S9-4: blocks 220-233, Farming).
-const PROTOCOL_VERSION := 71
+## 72: slabs in the upper half of a cell (S9-7: blocks 234-238).
+const PROTOCOL_VERSION := 72
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.

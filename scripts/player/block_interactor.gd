@@ -368,8 +368,30 @@ func place_selected() -> void:
 	var block_id := controller.registry.block_id(selected_item())
 	if block_id < 0:
 		return
+	if BlockLibrary.TOP_SLABS.has(block_id) and aims_high(controller.block_at(target), target, place_cell, camera.global_position, -camera.global_basis.z):
+		block_id = BlockLibrary.TOP_SLABS[block_id]
 	controller.request_edit(place_cell, block_id, camera.global_position)
 	tapped.emit()
+
+
+## S9-7: whether a slab put in cell `place`, against block `id` at `at`, goes in the upper half: under a block it does, on top
+## of one it does not, and against its side it goes by which half the player looks at (from `eye` along `forward`).
+static func aims_high(id: int, at: Vector3i, place: Vector3i, eye: Vector3, forward: Vector3) -> bool:
+	if place.y != at.y:
+		return place.y < at.y
+	var parts := BlockLibrary.boxes(id)
+	if parts.is_empty():
+		parts.append(AABB(Vector3.ZERO, Vector3.ONE))
+	var best := INF
+	var high := false
+	for part in parts:
+		var met: Variant = AABB(part.position + Vector3(at), part.size).intersects_ray(eye, forward)
+		if met == null or eye.distance_to(met) >= best:
+			continue
+		best = eye.distance_to(met)
+		var y: float = (met as Vector3).y - at.y
+		high = y > 0.5 if absf(y - 0.5) > 0.01 else part.get_center().y > 0.5  # on the edge: beside the slab it belongs to
+	return high
 
 
 ## S5-6: holding water lilies and looking at water, lays one on it (aiming looks past water, so this
