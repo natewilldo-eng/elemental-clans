@@ -6,7 +6,8 @@ game should notice. So far a mended square only brings its street-wardens (Homec
 **Built (S15-1),** fitted to what the family has really made: a shop needs no sign (any proper room with a counter, shelves, a table, a workbench or a chest and no bed will do, and a counter and shelves count most;
 a sign settles which one it is); a garden needs no water; nobody moves into a house where a player sleeps, so a house that stands empty says on its card that a
 bed would bring somebody. The shopkeeper lives at the shop, the gardener waits in the square at night. The gardener waters dry fields in which something grows
-(crops already grow while nobody is near). Not yet: a town's bell for the Bell Thief, the booklet, a list of what the shop offers.
+(crops already grow while nobody is near). At night (S15-2) everybody sleeps: neighbors in their beds, the shopkeeper and then the gardener in any second bed of a neighbor's house, or on their feet
+(at the counter, in the square). Nobody lies in the house of a player. The shop is closed from nine until a little after six. Not yet: a town's bell for the Bell Thief, the booklet, a list of what the shop offers.
 
 **What the game looks for** (host, within an old city whose square is mended; looked over a little at a time, never all at once):
 

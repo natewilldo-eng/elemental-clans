@@ -47,6 +47,14 @@
     "If you like a good walk, go {direction}. {place} is out that way, about {distance} steps from here.",
     "Have you been {direction} of here? I still think about the day I first saw {place}."
   ],
+  "sleepy": [
+    "Mm? Oh. Hello. Is it morning already?",
+    "I was not asleep. I was resting my eyes. All of me, really.",
+    "Hush now. The whole street is sleeping. Come by when the sun is up.",
+    "I dreamed of a loaf as big as a house. Good night, friend.",
+    "You are up late! Mind the mist, and find a warm bed yourself.",
+    "Is anything wrong? No? Then I will see you in the morning."
+  ],
   "roles": {
     "gardener": {"name": "gardener", "at": "garden", "emotion": "warm", "greet": ["Oh, hello! Careful, those are seedlings by your feet."], "chat": ["You cannot hurry a berry. I have tried. It only makes you both cross.", "I leave one row for the birds. They have never thanked me, but they do sing.", "Everything in this garden grew from a handful somebody shared.", "Pull the weeds while they are small. That goes for quarrels, too."], "farewell": ["Off you go, then. Something will have ripened by the time you are back."]},
     "shopkeeper": {"name": "shopkeeper", "at": "shop", "emotion": "cheerful", "greet": ["Welcome, welcome! Have a look round. Looking is free, and so is the stool."], "chat": ["I do not keep money. I keep things, and I know who needs them.", "I dusted every shelf the day I came. Then I sat down and looked at them for an hour.", "New things every morning. Well. Different things every morning.", "Somebody built these walls and never asked who would stand behind them. I think about that."], "farewell": ["Come again! There will be something else tomorrow."]},

@@ -156,6 +156,75 @@ func test_somebody_for_everything_and_nobody_sent_away() -> void:
 	assert_eq(TownFolk.settle(after, seen, 9.0, trades).size(), 4)
 
 
+func test_a_spare_bed_is_for_the_shopkeeper_then_the_gardener() -> void:
+	var l := _look()
+	_ground(l, 24)
+	var o := AT + Vector3i(-10, 0, -10)
+	_house(l, o, BED.merged({Vector3i(1, 0, 4): BlockLibrary.BED, Vector3i(1, 0, 3): BlockLibrary.BED_HEAD}))
+	_house(l, AT + Vector3i(4, 0, -10), {Vector3i(3, 0, 1): BlockLibrary.TABLE})
+	_garden(l, AT + Vector3i(6, 0, 6))
+	var s := l.survey([])
+	assert_eq([s.homes.size(), s.spare.size()], [1, 1])
+	var folk := TownFolk.settle([], s, 5.0, TownFolk.data().neighbours)
+	assert_eq(folk.map(func(p: Dictionary) -> Variant: return p.bed), [s.spare[0].bed, null, s.homes[0].bed])
+	assert_eq(TownFolk.settle(folk, s, 9.0, TownFolk.data().neighbours), folk)
+	var day := TownFolk.route(TownFolk.ways(l, s, folk[0]))
+	assert_true(day.at(23.5, 200.0).home and (day.at(23.5, 200.0).pos as Vector3).distance_to(Vector3(s.spare[0].bed)) < 3.0)
+	assert_true((day.at(10.0, 200.0).pos as Vector3).x > 4.0, "and at work by day")
+	assert_eq(l.lie(o + Vector3i(5, 0, 1)), [SleepSync.bed_top(o + Vector3i(5, 0, 1)) + Vector3(0, 0, 0.5), Vector3(0, 0, -1)])
+	assert_eq(l.lie(AT), [])
+	var theirs := l.survey([s.homes[0].bed])
+	assert_eq([theirs.homes, theirs.spare], [[], []], "nobody sleeps in the house of a player")
+
+
+func test_they_sleep_at_night_and_wake_when_spoken_to() -> void:
+	var w := _world()
+	var s: TownSync = w.s
+	var npcs: NpcSync = w.npcs
+	s.setup(SEED, w.b, npcs, 1)
+	s.tick()
+	s.finish()
+	s.hurry()
+	var shop := "town_h1_1:person0"
+	var home := "town_h1_1:person2"
+	npcs._hour_override = 12.0
+	assert_false(npcs.asleep(home))
+	npcs._hour_override = 23.0
+	npcs._place_all(0.1)
+	assert_true(npcs.asleep(home) and npcs.asleep(shop))
+	var bed: Array = npcs.residents[home].bed
+	var body: NpcBody = npcs.residents[home].body
+	assert_true(npcs.sleeps_at(bed[0]) and not npcs.sleeps_at((bed[0] as Vector3) + Vector3(3, 0, 0)))
+	assert_eq([body.bed, body.asleep, (npcs.residents[shop].body as NpcBody).bed], [bed, true, []])
+	for i in 20:
+		body._process(0.1)
+		npcs._place_all(0.0)
+	assert_true(absf((body.global_transform * Vector3(0, 0.8, 0)).y - (bed[0] as Vector3).y) < 0.4 and absf(body.global_basis.y.y) < 0.01, "flat on the bed")
+	assert_true((body.global_basis.y).dot(-(bed[1] as Vector3)) > 0.9, "the head on the pillow")
+	npcs.face(home, body.position)
+	npcs._place_all(0.0)
+	assert_false(body.asleep)
+	for i in 20:
+		body._process(0.1)
+		npcs._place_all(0.0)
+	assert_true(body.global_basis.y.y > 0.99, "sits up")
+	npcs._hour_override = 9.0
+	npcs._face_left = 0.0
+	for i in 20:
+		npcs._place_all(0.1)
+		body._process(0.1)
+	assert_true(body.bed.is_empty() and body.position.is_equal_approx(npcs.where(home).pos))
+	npcs._hour_override = 23.0
+	var me := Node3D.new()
+	host.add_child(me)
+	me.global_position = npcs.where(home).pos
+	npcs.player_for = func(_p: int) -> Node3D: return me
+	var r: Dictionary = await npcs.handle_talk(1, home)
+	assert_true(r.line in VillagePeople.data().sleepy)
+	me.free()
+	_free(w)
+
+
 func test_their_words_and_what_they_swap() -> void:
 	var names := {}
 	for n in 10:

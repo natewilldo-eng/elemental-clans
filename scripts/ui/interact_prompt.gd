@@ -207,7 +207,7 @@ func _process(delta: float) -> void:
 				_prompt.text += "\n" + (Strings.t("ui.interact.favor_give", {"items": villages.items_text(f)}) if have >= f.count \
 					else Strings.t("ui.interact.favor", {"items": villages.items_text(f), "have": have}))
 			if trades != null and trades.person(_target.key) >= 0 and not _can_give(_target.key):
-				_prompt.text += "\n" + Strings.t("ui.interact.trade")
+				_prompt.text += "\n" + Strings.t("trade.closed" if trades.closed(_target.key) else "ui.interact.trade")
 		if p != null and care != null and not p.wild:
 			_prompt.text += "   " + Strings.t("ui.interact.pet_stroke")
 	if _person != 0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:

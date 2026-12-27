@@ -27,6 +27,8 @@ var swinging := false
 var eating := false
 ## S8-5: true while singing: the mouth opens and closes, and they sway a little.
 var singing := false
+## S15-2: true while asleep: the eyes stay shut.
+var asleep := false
 ## How fast the legs go (1 at a walk).
 var pace := 1.0
 ## What it was last built from.
@@ -191,7 +193,7 @@ func _process(delta: float) -> void:
 		_sing(delta)
 	_to_blink -= delta
 	if _eyes != null:
-		_eyes.scale.y = 0.12 if _to_blink < BLINK else 1.0
+		_eyes.scale.y = 0.12 if _to_blink < BLINK or asleep else 1.0
 	if _to_blink <= 0.0:
 		_to_blink = BLINK_EVERY + randf() * 2.5
 	if _irises != null:

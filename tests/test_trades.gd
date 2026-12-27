@@ -123,6 +123,20 @@ func test_a_swap_is_all_or_nothing_and_runs_out() -> void:
 	_free(again)
 
 
+func test_the_shop_of_a_town_is_shut_at_night() -> void:
+	var w := _world()
+	var t: TradeSync = w.t
+	t.towns = TownSync.new()
+	t.towns.towns["h1_1"] = {"middle": Vector3i.ZERO, "folk": [[0, "shop", [], []], [1, "garden", [], []]]}
+	for h: float in [12.0, 23.0]:
+		t.villages.npcs._hour_override = h
+		assert_eq([t.closed("town_h1_1:person0"), t.closed("town_h1_1:person1"), t.closed(w.key)], [h > 20.0, false, false])
+	assert_eq(t.handle_swap(1, "town_h1_1:person0", 0, t.day), "closed")
+	t.villages.npcs._hour_override = -1.0
+	t.towns.free()
+	_free(w)
+
+
 func test_a_full_pack_keeps_what_it_has() -> void:
 	var w := _world()
 	var inv: Inventory = w.c.inventories[A]

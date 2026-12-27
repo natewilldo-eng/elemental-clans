@@ -25,12 +25,18 @@ static func data() -> Dictionary:
 
 
 ## `folk` as they are once the town looks like `seen` (TownLook.survey): a shopkeeper for a shop, a gardener for a garden, somebody for
-## every home. Nobody is ever sent away: whoever has lost their home gets another that is free, or waits at the square.
+## every home. Nobody is ever sent away: whoever has lost their home gets another that is free, or waits at the square. The shopkeeper and
+## the gardener sleep in what beds the neighbours have to spare.
 static func settle(folk: Array, seen: Dictionary, now: float, trades: Array) -> Array:
 	var out: Array = folk.duplicate(true)
 	var free: Array = (seen.homes as Array).map(func(h: Dictionary) -> Vector3i: return h.bed)
+	var spare: Array = (seen.get("spare", []) as Array).map(func(h: Dictionary) -> Vector3i: return h.bed)
 	for p: Dictionary in out:
-		if p.bed in free:
+		if p.work in ["shop", "garden"]:
+			if not p.bed in spare:
+				p.bed = null
+			spare.erase(p.bed)
+		elif p.bed in free:
 			free.erase(p.bed)
 		else:
 			p.bed = null
@@ -40,6 +46,10 @@ static func settle(folk: Array, seen: Dictionary, now: float, trades: Array) -> 
 	for work: String in ["shop", "garden"]:
 		if not (seen[work] as Dictionary).is_empty() and not out.any(func(p: Dictionary) -> bool: return p.work == work):
 			out.append(_new(out, work, null, now))
+	for work: String in ["shop", "garden"]:
+		for p: Dictionary in out:
+			if p.work == work and p.bed == null and not spare.is_empty():
+				p.bed = spare.pop_front()
 	for bed: Vector3i in free:
 		if out.size() < MOST:
 			var others := out.filter(func(p: Dictionary) -> bool: return not p.work in ["shop", "garden"]).size()
@@ -61,7 +71,7 @@ static func ways(look: TownLook, seen: Dictionary, p: Dictionary) -> Array:
 	if square == null:
 		square = look.near(look.middle, 12)
 	var home: Variant = null
-	for h: Dictionary in seen.homes:
+	for h: Dictionary in (seen.homes as Array) + (seen.get("spare", []) as Array):
 		if h.bed == p.bed:
 			home = h.cell
 	var work: Variant = null
@@ -71,7 +81,9 @@ static func ways(look: TownLook, seen: Dictionary, p: Dictionary) -> Array:
 		var sights: Array = ["bridge", "garden", "shop"].filter(func(w: String) -> bool: return not (seen[w] as Dictionary).is_empty())
 		if not sights.is_empty():
 			work = look.apart(seen[sights[int(p.n) % sights.size()]].cell, 2 + int(p.n) % 3)
-	if p.work == "shop" and work != null:
+	if p.work in ["shop", "garden"] and home != null and work != null and look.way(work, home).is_empty():
+		home = null  # (no way there: work comes first)
+	if p.work == "shop" and work != null and home == null:
 		home = work  # (they live over the shop, or under the counter)
 	var stops: Array = []  # [hour, where]
 	for s: Array in [[7.0 + 0.25 * (int(p.n) % 4), work], [12.0, square], [13.5 + 0.25 * (int(p.n) % 3), work], [17.5, square], [20.0, home if home != null else square]]:

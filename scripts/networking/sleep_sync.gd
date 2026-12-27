@@ -34,6 +34,8 @@ const REST_SECONDS := 10.0
 
 var building: BuildingController
 var day_night: DayNight
+## HOST, optional (S15-2). Callable(where one lies: Vector3) -> bool: somebody of a town is asleep there.
+var occupied: Callable
 var is_host := true
 ## HOST: Callable(peer) -> Node3D, that player's body (or null).
 var player_for: Callable
@@ -128,6 +130,9 @@ func handle_sleep(sender: int, cell: Variant) -> Dictionary:
 		return out
 	if body.global_position.distance_to(lie_point(foot)) > REACH:
 		out.error = "too_far"
+		return out
+	if occupied.is_valid() and occupied.call(lie_point(foot)):
+		out.error = "taken"
 		return out
 	for peer: int in in_bed:
 		if peer != sender and in_bed[peer] == foot:

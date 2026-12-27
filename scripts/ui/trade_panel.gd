@@ -64,7 +64,7 @@ func is_open() -> bool:
 
 ## Opens it for resident `key`, if they have anything to swap.
 func open_for(key: String) -> void:
-	if _trades.offers_of(key).is_empty():
+	if _trades.offers_of(key).is_empty() or _trades.closed(key):
 		return
 	_key = key
 	_told.text = " "

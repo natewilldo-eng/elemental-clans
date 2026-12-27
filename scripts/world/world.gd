@@ -341,6 +341,7 @@ func _ready() -> void:
 	sleep.name = "SleepSync"  # same path on every peer: its RPCs depend on it
 	sleep.player_for = edit_sync.player_for
 	sleep.resting = _is_resting
+	sleep.occupied = npc_sync.sleeps_at
 	add_child(sleep)
 
 	if multiplayer.is_server():

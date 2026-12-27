@@ -209,17 +209,33 @@ func beside(c: Vector3i) -> Variant:
 	return null
 
 
+## How somebody lies in the bed whose foot is at `foot`: [the middle of its top, towards their feet], or [] if it is no whole bed.
+func lie(foot: Vector3i) -> Array:
+	var best: Variant = null
+	for way in _ways():
+		if not is_kind(foot + way, BED) or is_kind(foot + way, FOOT):
+			continue
+		var feet_there := 0
+		for w in _ways():
+			feet_there += 1 if is_kind(foot + way + w, FOOT) else 0
+		if best == null or feet_there == 1:  # (of beds side by side: the half that can only be this one's)
+			best = way
+	if best == null or not is_kind(foot, FOOT):
+		return []
+	return [SleepSync.bed_top(foot) + Vector3(best) * 0.5, -Vector3(best)]
+
+
 # --- All of it --------------------------------------------------------------------------------------
 
 ## Looks at the whole city. `taken`: the beds players sleep in. Gives
-## {homes: [{bed, cell}], unready: [{at, missing}] (beds and goods in what is no room yet), vacant: [cell] (rooms with neither), players: int (homes
+## {homes: [{bed, cell}], spare: [{bed, cell}] (more beds in those homes), unready: [{at, missing}] (beds and goods in what is no room yet), vacant: [cell] (rooms with neither), players: int (homes
 ##  of players), shop: {cell, face: Vector3i (which way the keeper looks: over the counter), sign: bool} or {}, garden: {cell, plants: int} or {}, soil: [every field], bridge: {cell, long: int} or {}}.
 func survey(taken: Array) -> Dictionary:
 	var beds: Array[Vector3i] = []
 	var goods: Array[Vector3i] = []
 	var plants: Array[Vector3i] = []
 	var lights: Array[Vector3i] = []
-	var out := {"homes": [], "unready": [], "vacant": [], "players": 0, "shop": {}, "garden": {}, "soil": [], "bridge": {}}
+	var out := {"homes": [], "spare": [], "unready": [], "vacant": [], "players": 0, "shop": {}, "garden": {}, "soil": [], "bridge": {}}
 	for c: Vector3i in edits:
 		var k := kind[clampi(int(edits[c]), 0, 511)]
 		if k & FOOT:
@@ -248,11 +264,14 @@ func survey(taken: Array) -> Dictionary:
 		elif theirs:
 			out.players += 1 if r.use != "player" else 0
 			if r.use == "home":
-				out.homes = (out.homes as Array).filter(func(h: Dictionary) -> bool: return not r.cells.has(h.cell))
+				for list: String in ["homes", "spare"]:
+					out[list] = (out[list] as Array).filter(func(h: Dictionary) -> bool: return not r.cells.has(h.cell))
 			r.use = "player"
 		elif r.use == "" and out.homes.size() < HOMES:
 			r.use = "home"
 			out.homes.append({"bed": bed, "cell": at})
+		elif r.use == "home":
+			out.spare.append({"bed": bed, "cell": at})
 	# The shop: the room with the most to it that nobody sleeps in. A counter and shelves say more than a workbench. A sign settles it.
 	for g in goods:
 		var at: Variant = beside(g)

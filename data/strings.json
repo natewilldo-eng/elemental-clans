@@ -788,6 +788,7 @@
     "trade.not_enough": "You do not have enough of that.",
     "trade.no_space": "Your pack is too full for that. Make a little room first.",
     "trade.gone": "That is not on offer any more.",
+    "trade.closed": "The shop is closed until morning.",
     "trade.too_far": "They have walked on. Catch up with them first.",
     "village.items": "{count} x {item}",
     "village.friend": "friend",

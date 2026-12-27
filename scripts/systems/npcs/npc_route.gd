@@ -44,13 +44,14 @@ static func from_marker(marker: Dictionary, offset: Vector3 = Vector3.ZERO) -> N
 
 
 ## Where the NPC is at `hour`, walking `blocks_per_hour`: {pos: Vector3, facing: Vector3 (flat,
-## normalized: the way it walks or last walked), walking: bool}.
+## normalized: the way it walks or last walked), walking: bool, home: bool (they have come to where the last walk of the day ends)}.
 func at(hour: float, blocks_per_hour: float) -> Dictionary:
 	var h := DayClock.wrap_hour(hour)
-	var leg: Dictionary = legs.back()  # before the first leave: the last leg, from yesterday
-	for l in legs:
-		if l.leave <= h:
-			leg = l
+	var i_leg := legs.size() - 1  # before the first leave: the last leg, from yesterday
+	for i in legs.size():
+		if legs[i].leave <= h:
+			i_leg = i
+	var leg := legs[i_leg]
 	var walked := fposmod(h - float(leg.leave), 24.0) * blocks_per_hour
 	var path: Array[Vector3] = leg.path
 	var facing := Vector3.BACK
@@ -61,6 +62,6 @@ func at(hour: float, blocks_per_hour: float) -> Dictionary:
 		if flat.length() > 0.01:
 			facing = flat.normalized()
 		if walked < length:
-			return {"pos": path[i - 1] + seg * (walked / length), "facing": facing, "walking": true}
+			return {"pos": path[i - 1] + seg * (walked / length), "facing": facing, "walking": true, "home": false}
 		walked -= length
-	return {"pos": path.back(), "facing": facing, "walking": false}
+	return {"pos": path.back(), "facing": facing, "walking": false, "home": i_leg == legs.size() - 1}

@@ -16,7 +16,7 @@ signal answered(why: String)
 
 const CHECK_SECONDS := 1.0
 const MAX_DONE := 4096
-const REFUSED := {"not_enough": "trade.not_enough", "no_space": "trade.no_space", "gone": "trade.gone", "too_far": "trade.too_far"}
+const REFUSED := {"not_enough": "trade.not_enough", "no_space": "trade.no_space", "gone": "trade.gone", "too_far": "trade.too_far", "closed": "trade.closed"}
 
 var is_host := true
 var building: BuildingController
@@ -109,6 +109,11 @@ func offers_of(key: String) -> Array[Dictionary]:
 	return out
 
 
+## S15-2: the shop of a town is shut while its keeper sleeps.
+func closed(key: String) -> bool:
+	return towns != null and towns.who(key).get("work") == "shop" and NpcSync.is_bedtime(villages.npcs.hour())
+
+
 ## The player here makes offer `i` of resident `key`.
 func request_swap(key: String, i: int) -> void:
 	if is_host:
@@ -125,7 +130,9 @@ func handle_swap(peer: int, key: Variant, i: Variant, on_day: Variant) -> String
 	var body: Variant = player_for.call(peer) if player_for.is_valid() else null
 	var inv: Inventory = building.inventories.get(peer)
 	var why := ""
-	if on_day != day or i < 0 or i >= offers.size() or offers[i].left <= 0 or not villages.npcs.residents.has(key):
+	if closed(key):
+		why = "closed"
+	elif on_day != day or i < 0 or i >= offers.size() or offers[i].left <= 0 or not villages.npcs.residents.has(key):
 		why = "gone"
 	elif not body is Node3D or not is_instance_valid(body) or inv == null \
 			or (body as Node3D).global_position.distance_to(villages.npcs.where(key).pos) > NpcSync.TALK_REACH + NpcSync.HOST_REACH_SLACK:

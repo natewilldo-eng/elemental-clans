@@ -102,10 +102,14 @@ func tick() -> void:
 		if known[key].kind == HEART and known[key].mended:
 			var id := key.get_slice("/", 0)
 			if not _watch.has(id) and _watch.size() < MAX_TOWNS:
-				_watch[id] = {"changed": -INF, "looked": -INF, "soil": [], "middle": Vector3i(known[key].at) + Vector3i.UP}
+				_watch[id] = {"changed": -INF, "looked": -INF, "soil": [], "taken": [], "middle": Vector3i(known[key].at) + Vector3i.UP}
+	var taken: Array = beds.call() if beds.is_valid() else []
 	if _job.is_empty():
 		for id: String in _watch:
 			var w: Dictionary = _watch[id]
+			if w.looked != -INF and w.taken != taken:  # (a player has made one of the beds their own)
+				w.changed = _clock
+			w.taken = taken
 			if w.looked == -INF or w.changed >= w.looked and _clock - w.changed >= CALM and _clock - w.looked >= APART:
 				_begin(id)
 				break
@@ -126,7 +130,7 @@ func tick() -> void:
 func _arrive(id: String, p: Dictionary) -> void:
 	_wait_checks = CHECKS_APART
 	p.here = true
-	towns[id].folk.append([p.n, p.work, p.get("legs", [])])
+	towns[id].folk.append([p.n, p.work, p.get("legs", []), p.get("lie", [])])
 	_tell(id, p.n)
 
 
@@ -183,6 +187,7 @@ static func look_over(look: TownLook, taken: Array, people: Array, at: float, tr
 	var all := TownFolk.settle(people, seen, at, trades)
 	for p: Dictionary in all:
 		p["legs"] = TownFolk.ways(look, seen, p)
+		p["lie"] = look.lie(p.bed) if p.bed != null else []
 	out.append(seen)
 	out.append(all)
 
@@ -199,7 +204,7 @@ func _take(id: String, seen: Dictionary, people: Array) -> void:
 		"homes": (seen.homes as Array).size(), "players": seen.players, "empty": seen.vacant,
 		"unready": (seen.unready as Array).slice(0, 12).map(func(u: Dictionary) -> Array: return [u.at, u.missing[0]])}
 	var state := {"name": name_of(id), "middle": _watch[id].middle, "sees": sees,
-		"folk": people.filter(func(p: Dictionary) -> bool: return p.here).map(func(p: Dictionary) -> Array: return [p.n, p.work, p.legs])}
+		"folk": people.filter(func(p: Dictionary) -> bool: return p.here).map(func(p: Dictionary) -> Array: return [p.n, p.work, p.legs, p.lie])}
 	if towns.get(id) != state:
 		towns[id] = state
 		_tell(id, -1)
@@ -287,7 +292,7 @@ func _show(id: String) -> void:
 	for p: Array in t.folk:
 		var r := TownFolk.route(p[2])
 		if r != null:
-			npcs.settle(_key(id, p[0]), TownFolk.person(_world_seed, id, Vector2i(t.middle.x, t.middle.z), p[0], p[1], t.name if t.name != "" else Strings.t("town.unnamed"), stands), r)
+			npcs.settle(_key(id, p[0]), TownFolk.person(_world_seed, id, Vector2i(t.middle.x, t.middle.z), p[0], p[1], t.name if t.name != "" else Strings.t("town.unnamed"), stands), r, p[3])
 
 
 func _tell(id: String, newest: int) -> void:
@@ -379,6 +384,10 @@ func town_now(id: Variant, state: Variant, newest: Variant) -> void:
 		_greet(id, newest)
 
 
+static func _is_bed(b: Variant) -> bool:
+	return b is Array and (b.is_empty() or b.size() == 2 and b.all(func(v: Variant) -> bool: return v is Vector3 and v.is_finite()))
+
+
 static func _is_state(d: Variant) -> bool:
 	if not d is Dictionary or not d.get("name") is String or not d.get("middle") is Vector3i or not d.get("folk") is Array or not d.get("sees") is Dictionary:
 		return false
@@ -387,7 +396,7 @@ static func _is_state(d: Variant) -> bool:
 			or not s.get("empty") is Array or not s.get("unready") is Array:
 		return false
 	for p: Variant in d.folk:
-		if not p is Array or p.size() != 3 or not p[0] is int or p[0] < 0 or p[0] > 99 or not p[1] is String or not is_work(p[1]) or not p[2] is Array:
+		if not p is Array or p.size() != 4 or not _is_bed(p[3]) or not p[0] is int or p[0] < 0 or p[0] > 99 or not p[1] is String or not is_work(p[1]) or not p[2] is Array:
 			return false
 	return s.empty.all(func(c: Variant) -> bool: return c is Vector3i) and s.unready.all(func(u: Variant) -> bool:
 		return u is Array and u.size() == 2 and u[0] is Vector3i and u[1] in ["roof", "walls", "light"])

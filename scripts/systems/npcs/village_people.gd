@@ -83,6 +83,7 @@ static func person(world_seed: int, p: Dictionary, i: int, work: String, taken: 
 			"persona_prompt": str(own.get("persona", d.persona)).format(words),
 			"knowledge": knowledge,
 			"fallback_lines": lines,
+			"sleepy": d.sleepy,
 			"location": "the village of %s" % village if own.is_empty() else "an old city that travelers have brought back to life",
 			"look": with_figure({"skin": _pick(SKINS, world_seed, c, k + 4), "hair": _pick(HAIRS, world_seed, c, k + 5), "tunic": _pick(CLOTHS, world_seed, c, k + 6),
 				"cloak": _pick(CLOTHS, world_seed, c, k + 7).darkened(0.3), "trousers": _pick(DARKS, world_seed, c, k + 8), "boots": Color(0.24, 0.17, 0.12)}, full.get_slice(" ", 0), world_seed, c, 5000 + i * 10),

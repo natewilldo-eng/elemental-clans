@@ -30,10 +30,16 @@ const HOST_REACH_SLACK := 1.5
 const TALK_COOLDOWN_MSEC := 1000
 ## Talking again within this long carries on the chat; after it, the NPC greets you afresh.
 const GREET_AFTER_MSEC := 60000
+## S15-2: those who sleep (their NPC has "sleepy" lines) do so between these hours, once they are home: in their bed if they have one,
+## or on their feet. Talking wakes them.
+const BEDTIME := 21.0
+const UP_AGAIN := 6.3
+## Nobody lies down in a bed that is further from them than this.
+const BED_NEAR := 3.5
 ## What the NPC is told about where it is (DialogueContext "location").
 const LOCATION_TEXT := "the old watchtower at the edge of the meadow"
 
-## key ("<structure id>:<marker id>") -> {npc: Dictionary, route: NpcRoute, body: NpcBody}
+## key ("<structure id>:<marker id>") -> {npc: Dictionary, route: NpcRoute, body: NpcBody, bed: [where they lie, towards their feet] or []}
 var residents: Dictionary = {}
 var day_night: DayNight
 ## HOST: where lines come from. Null on clients.
@@ -104,7 +110,8 @@ func _move_in(p: StructurePlacer.Placement, m: Dictionary, npc: Dictionary) -> v
 
 
 ## S5-32: `npc` lives at `key` and walks `route` from now on (Homecoming); one already there changes to this.
-func settle(key: String, npc: Dictionary, route: NpcRoute) -> void:
+## `bed`: [where they lie at night, which way their feet are], or [].
+func settle(key: String, npc: Dictionary, route: NpcRoute, bed: Array = []) -> void:
 	if route == null:
 		return
 	if residents.has(key):
@@ -112,6 +119,7 @@ func settle(key: String, npc: Dictionary, route: NpcRoute) -> void:
 		residents[key].route = route
 	else:
 		_add_body(key, npc, route)
+	residents[key].bed = bed
 	_place_all(0.0)
 
 
@@ -127,7 +135,7 @@ func _add_body(key: String, npc: Dictionary, route: NpcRoute) -> void:
 	body.name = str(npc.id).to_pascal_case()
 	body.setup(str(npc.id), str(npc.display_name), npc.get("look", {}), str(npc.role) if npc.has("look") else "")
 	add_child(body)
-	residents[key] = {"npc": npc, "route": route, "body": body}
+	residents[key] = {"npc": npc, "route": route, "body": body, "bed": []}
 
 
 func _process(delta: float) -> void:
@@ -139,6 +147,26 @@ func hour() -> float:
 	if _hour_override >= 0.0:
 		return _hour_override
 	return day_night.clock.hour if day_night != null else 12.0
+
+
+static func is_bedtime(at_hour: float) -> bool:
+	return at_hour >= BEDTIME or at_hour < UP_AGAIN
+
+
+## Whether resident `key` is asleep at this hour.
+func asleep(key: String) -> bool:
+	return residents.has(key) and not _called.has(key) and is_bedtime(hour()) and not (residents[key].npc.get("sleepy", []) as Array).is_empty() and _by_day(key).home
+
+
+## Whether somebody is asleep in the bed whose middle is at `at` (SleepSync.lie_point).
+func sleeps_at(at: Vector3) -> bool:
+	return residents.keys().any(func(key: String) -> bool: return not _bed_of(key).is_empty() and (_bed_of(key)[0] as Vector3).distance_to(at) < 0.6 and asleep(key))
+
+
+## The bed of resident `key`, if it is where they are at night, or [].
+func _bed_of(key: String) -> Array:
+	var bed: Array = residents[key].bed
+	return bed if not bed.is_empty() and (bed[0] as Vector3).distance_to(((residents[key].route as NpcRoute).legs.back().path as Array).back()) < BED_NEAR else []
 
 
 ## Blocks walked per game hour at WALK_SPEED.
@@ -209,7 +237,7 @@ func spot_in_view(from: Vector3, forward: Vector3, blocked: Callable = Callable(
 	var best := {}
 	var best_d := INF
 	for key: String in residents:
-		var center: Vector3 = (residents[key].body as NpcBody).global_position + Vector3(0, 1.2, 0)
+		var center: Vector3 = (residents[key].body as NpcBody).chest()
 		var v := center - from
 		var d := v.dot(forward)
 		if d < 0.0 or d > TALK_REACH or (v - forward * d).length() > 0.6 or d >= best_d:
@@ -271,7 +299,11 @@ func handle_talk(sender: int, key: Variant) -> Dictionary:
 	var talk_key := "%d/%s" % [sender, key]
 	var situation := "chat" if now - int(_last_talk.get(talk_key, -GREET_AFTER_MSEC)) < GREET_AFTER_MSEC else "greet"
 	_last_talk[talk_key] = now
-	var own: String = say_instead.call(sender, key, situation) if say_instead.is_valid() else ""
+	var own := ""
+	if asleep(key) and situation == "greet":  # (asked again, they are awake enough to talk as always)
+		own = (residents[key].npc.sleepy as Array).pick_random()
+	elif say_instead.is_valid():
+		own = say_instead.call(sender, key, situation)
 	var r := {"line": own, "emotion": str(residents[key].npc.get("default_emotion", "warm")), "source": "village", "fallback_reason": ""}
 	if own == "":
 		var ctx := context_for(sender, situation, str(residents[key].npc.get("location", LOCATION_TEXT)))
@@ -345,6 +377,9 @@ func _place_all(delta: float) -> void:
 		body.position = w.pos
 		body.walking = w.walking
 		body.facing = w.facing
+		var sleeps := asleep(key)
+		var woken := key == _face_key and _face_left > 0.0
+		body.rest(sleeps and not woken, _bed_of(key) if sleeps else [])
 		if key == _face_key and _face_left > 0.0 and not w.walking:
 			var to := _face_at - body.position
 			body.facing = Vector3(to.x, 0, to.z)
