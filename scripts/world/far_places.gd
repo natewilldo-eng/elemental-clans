@@ -93,6 +93,7 @@ static func _look_ahead(p_seed: int, at: Array[Vector3]) -> void:
 			for m: Dictionary in u.markers:
 				if m.type == "lamp":
 					TerrainGenerator.column_at(p_seed, (m.pos as Vector3i).x, (m.pos as Vector3i).z)
+		ThroneHalls.near(p_seed, c, REACH + AHEAD)
 		for cave: Dictionary in Coast.caves_near(p_seed, c, REACH + AHEAD):
 			Coast.chest_of(cave)
 

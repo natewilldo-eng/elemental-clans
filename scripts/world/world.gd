@@ -82,6 +82,9 @@ var thief_view: ThiefView
 ## S14-2: the Mist Captain before the lighthouses at night.
 var ship: ShipSync
 var ship_view: ShipView
+## S14-3: the Hollow King under the old cities.
+var king: KingSync
+var king_view: KingView
 ## The commands of the debug console.
 var debug: WorldDebug
 var tapes: TapeSync
@@ -286,6 +289,9 @@ func _ready() -> void:
 	ship = ShipSync.new()
 	ship.name = "ShipSync"  # same path on every peer: its RPCs depend on it
 	add_child(ship)
+	king = KingSync.new()
+	king.name = "KingSync"  # same path on every peer: its RPCs depend on it
+	add_child(king)
 	heart = HeartSync.new()
 	heart.name = "HeartSync"  # same path on every peer: its RPCs depend on it
 	add_child(heart)
@@ -406,6 +412,7 @@ func _start(p_seed: int) -> void:
 		lantern.accessories = mm.accessories
 		lantern.keepsake_given.connect(accessory_sync.tell)
 		raids.keepsake_given.connect(accessory_sync.tell)
+		king.keepsake_given.connect(accessory_sync.tell)
 		memory.accessories = mm.accessories
 		memory.paints_given.connect(accessory_sync.tell)
 		accessory_sync.attach(mm.accessories, 1 if edit_sync.is_host else 0)
@@ -607,7 +614,7 @@ func _start(p_seed: int) -> void:
 		var cam := get_viewport().get_camera_3d()
 		if heart.here():
 			return true
-		return cam != null and not (Catacombs.at(world_seed, cam.global_position).is_empty() and Caves.at(world_seed, cam.global_position).is_empty())
+		return cam != null and not (Catacombs.at(world_seed, cam.global_position).is_empty() and Caves.at(world_seed, cam.global_position).is_empty() and ThroneHalls.at(world_seed, cam.global_position).is_empty())
 	day_night.grove_weight = func() -> float:
 		if local_player == null:
 			return 0.0
@@ -658,6 +665,7 @@ func _start(p_seed: int) -> void:
 	if edit_sync.is_host and not save.is_empty():
 		thief.load_saved(save.envelope.get("thief"))
 		ship.load_saved(save.envelope.get("ship"))
+		king.load_saved(save.envelope.get("king"))
 	villages.setup(world_seed, building, npc_sync, 1 if edit_sync.is_host else 0, save.envelope.get("villages") if not save.is_empty() else null)
 	trades.setup(world_seed, building, villages, 1 if edit_sync.is_host else 0, save.envelope.get("trades") if not save.is_empty() else null)
 	if edit_sync.is_host:
@@ -777,6 +785,7 @@ func _start(p_seed: int) -> void:
 		saver.villages = villages.to_save
 		saver.thief = thief.to_save
 		saver.ship = ship.to_save
+		saver.king = king.to_save
 		saver.trades = trades.to_save
 		saver.cloudbells = cloudbells.to_save
 		saver.christmas = func() -> Dictionary: return christmas.to_save().merged({"sleigh": sleigh.to_save(), "lantern": lantern.to_save()})
@@ -1222,8 +1231,10 @@ func _setup_local_player() -> void:
 				to = thief.goal(story.me.call())
 				if to == null:
 					to = ship.goal(story.me.call())
+				if to == null:
+					to = king.goal(story.me.call())
 			return to if to != null else story.goal()
-		compass_bar.story_words = func() -> String: return "raid.compass" if story.me.is_valid() and raids.goal(story.me.call()) != null else "thief.compass" if story.me.is_valid() and thief.goal(story.me.call()) != null else "ship.compass" if story.me.is_valid() and ship.goal(story.me.call()) != null else story.goal_words()
+		compass_bar.story_words = func() -> String: return "raid.compass" if story.me.is_valid() and raids.goal(story.me.call()) != null else "thief.compass" if story.me.is_valid() and thief.goal(story.me.call()) != null else "ship.compass" if story.me.is_valid() and ship.goal(story.me.call()) != null else "king.compass" if story.me.is_valid() and king.goal(story.me.call()) != null else story.goal_words()
 		add_child(compass_bar)
 	if hearts_bar == null:
 		hearts_bar = HeartsBar.new()
@@ -1403,6 +1414,8 @@ func _setup_local_player() -> void:
 		if here.is_empty():
 			here = ship.goals_at(p.global_position)
 		if here.is_empty():
+			here = king.goals_at(p.global_position)
+		if here.is_empty():
 			here = story.goals_at(p.global_position)
 		return here if not here.is_empty() else PlaceGoals.at(p.global_position, structures, puzzles)
 	add_child(goal_card)
@@ -1445,7 +1458,8 @@ func _setup_local_player() -> void:
 	food.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(FoodSync.ERRORS[why])))
 	thief_view.swing = func() -> void: interactor.tapped.emit()
 	ship_view.swing = func() -> void: interactor.tapped.emit()
-	p.looks_through = func() -> bool: return interactor.selected_item() == ShipSync.GLASS and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not ship_view.is_up()
+	king_view.swing = func() -> void: interactor.tapped.emit()
+	p.looks_through = func() -> bool: return interactor.selected_item() == ShipSync.GLASS and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not ship_view.is_up() and not king_view.in_it()
 	var glass := SpyglassView.new()
 	glass.name = "SpyglassView"
 	glass.player = p
@@ -1799,6 +1813,7 @@ func _setup_story(saved: Variant) -> void:
 	_setup_raids()
 	_setup_thief()
 	_setup_ship()
+	_setup_king()
 	breeze.light = func() -> float: return DayClock.daylight(day_night.brightness)
 	add_child(breeze)
 
@@ -1926,6 +1941,34 @@ func _setup_ship() -> void:
 	ship_view.setup(ship)
 	ship_view.bodies = _player_bodies
 	add_child(ship_view)
+
+
+## S14-3: the Hollow King in his halls under the old cities.
+func _setup_king() -> void:
+	king.is_host = edit_sync.is_host
+	king.local_peer = heart.local_peer
+	king.world_seed = world_seed
+	king.building = building
+	king.structures = structures
+	king.bodies = _player_bodies
+	king.now = villages.now
+	king.hardness = heart.hardness
+	king.king_days = func() -> float: return Difficulty.king_days(health.level)
+	king.hurt = heart.hurt
+	king.id_for = booklet._id_of
+	king.accessories = MultiplayerManager.accessories
+	king.knocked.connect(func(impulse: Vector3) -> void: heart.knocked.emit(impulse))
+	king.go.connect(func(at: Vector3, yaw: float) -> void: heart.go.emit(at, yaw))
+	king.told.connect(func(what: String) -> void: story.told.emit(Strings.t("king.told.%s" % what)))
+	king.prize.connect(func(crown: bool, full: bool) -> void:
+		story.told.emit(Strings.t("king.prize_crown" if crown else "king.prize"))
+		if full:
+			story.told.emit(Strings.t("thief.prize_full")))
+	king_view = KingView.new()
+	king_view.name = "KingView"
+	king_view.setup(king)
+	king_view.bodies = _player_bodies
+	add_child(king_view)
 
 
 ## S14-1: the Bell Thief's nights in the villages, and the bells there.

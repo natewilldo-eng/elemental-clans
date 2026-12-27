@@ -27,6 +27,7 @@ func register(console: DebugConsole) -> void:
 	console.add_command("raid", cmd_raid)
 	console.add_command("thief", cmd_thief)
 	console.add_command("ship", cmd_ship)
+	console.add_command("king", cmd_king)
 	console.add_command("hurt", cmd_hurt)
 	console.add_command("hunger", cmd_hunger)
 	console.add_command("mist", cmd_mist)
@@ -160,6 +161,13 @@ func cmd_ship(_args: PackedStringArray) -> String:
 	if not w.edit_sync.is_host:
 		return Strings.t("debug.host_only")
 	return Strings.t("debug.ship" if w.ship.begin(true) else "debug.ship_no")
+
+
+## S14-3: /king: in the halls under an old city: the Hollow King's gate opens, and he is at home (host).
+func cmd_king(_args: PackedStringArray) -> String:
+	if not w.edit_sync.is_host:
+		return Strings.t("debug.host_only")
+	return Strings.t("debug.king" if w.story.me.is_valid() and w.king.call_him(w.story.me.call()) else "debug.king_no")
 
 
 ## S14-1: /thief: the Bell Thief comes to the village you are in, whatever the hour (host).

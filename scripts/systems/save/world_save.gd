@@ -16,7 +16,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 45
+const FORMAT_VERSION := 46
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -36,6 +36,7 @@ static func build_envelope(log: WorldEditLog, pets: Array = [], treasure: Dictio
 		"closed_catacombs": Catacombs.closed.keys(),  # city squares with no halls under them in this world (S5-36)
 		"closed_mazes": Mazes.closed.keys(),  # hedge mazes that are not there (S7-9)
 		"closed_caves": Caves.closed.keys(),  # nor these caves (S8-2)
+		"closed_thrones": ThroneHalls.closed.keys(),  # nor these halls of the Hollow King (S14-3)
 	}
 
 
@@ -282,7 +283,15 @@ static func migrate(env: Dictionary) -> Dictionary:
 		if not data.get("ship") is Dictionary:
 			data["ship"] = {}
 		data["format_version"] = 45
-	# if v < 46: ...future migration steps go here, in order...
+	if v < 46:
+		# v45 -> v46: when the Hollow King was last driven off (S14-3): never yet. And his halls that are not in this world:
+		# use_terrain_of() works it out for older ground.
+		if not data.get("king") is Dictionary:
+			data["king"] = {}
+		if not data.get("closed_thrones") is Array:
+			data["closed_thrones"] = []
+		data["format_version"] = 46
+	# if v < 47: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 
@@ -355,26 +364,32 @@ static func terrain_version_of(envelope: Dictionary) -> int:
 
 
 ## Gives the world in `save` (a successful load()) the catacombs if its terrain is version 8 (S5-36), the hedge mazes
-## if it is 9 (S7-9), the caves if it is 10 (S8-2), and coal and iron in the rock if it is 11 (S8-12): those versions only add to the one before. Where someone has built or dug in the way, the land stays
-## as it is. Sets TerrainGenerator.version, Catacombs.closed, Mazes.closed and Caves.closed for the world. Returns false if its terrain cannot be built.
+## if it is 9 (S7-9), the caves if it is 10 (S8-2), coal and iron in the rock if it is 11 (S8-12), and the Hollow King's halls if it is 12 (S14-3): those versions only add to the one before. Where someone has built or dug in the way, the land stays
+## as it is. Sets TerrainGenerator.version, Catacombs.closed, Mazes.closed, Caves.closed and ThroneHalls.closed for the world. Returns false if its terrain cannot be built.
 static func use_terrain_of(save: Dictionary) -> bool:
 	var env: Dictionary = save.envelope
 	var made_with := terrain_version_of(env)
-	if made_with in [8, 9, 10, 11]:
+	if made_with in [8, 9, 10, 11, 12]:
 		var log: WorldEditLog = save.log
-		var changed: Array = []
+		var edits := {}
 		for key: Variant in log.chunk_keys():
-			changed.append_array(log.chunk_edits(key).keys())
+			edits.merge(log.chunk_edits(key))
+		var changed := edits.keys()
 		if made_with == 8 and TerrainGenerator.use_version(9):
 			env["closed_catacombs"] = Catacombs.closed_by(log.world_seed, changed)
 		if made_with <= 9 and TerrainGenerator.use_version(10):
 			env["closed_mazes"] = Mazes.closed_by(log.world_seed, changed)
 		if made_with <= 10 and TerrainGenerator.use_version(11):
 			env["closed_caves"] = Caves.closed_by(log.world_seed, changed)
-		env["terrain_version"] = 12  # (S8-12: ore only where there was plain stone: nothing to keep clear of)
+		# (12, S8-12: ore only where there was plain stone: nothing to keep clear of)
+		Catacombs.close(env.get("closed_catacombs"))
+		if TerrainGenerator.use_version(13):
+			env["closed_thrones"] = ThroneHalls.closed_by(log.world_seed, edits)
+		env["terrain_version"] = 13
 	Catacombs.close(env.get("closed_catacombs"))
 	Mazes.close(env.get("closed_mazes"))
 	Caves.close(env.get("closed_caves"))
+	ThroneHalls.close(env.get("closed_thrones"))
 	return TerrainGenerator.use_version(terrain_version_of(env))
 
 

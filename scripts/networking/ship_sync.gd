@@ -55,7 +55,7 @@ var _job := -1
 
 
 func _physics_process(delta: float) -> void:
-	if is_host:
+	if is_host and structures != null:  # (a guest's world is not set up before it has arrived)
 		_tick += delta
 		if _tick >= 1.0:
 			_tick = 0.0

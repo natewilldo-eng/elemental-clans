@@ -41,13 +41,15 @@ extends RefCounted
 ## Version 12 (S8-12): veins of coal and iron deep in the rock (Ores). They only take the place of plain stone, so every world of
 ## version 8 or later is given them when it is opened.
 ##
+## Version 13 (S14-3): the Hollow King's hall under the halls of the old cities (ThroneHalls). It only adds to version 12.
+##
 ## The next version can be built up the same way: raise DRAFT_VERSION alone (only use_draft() turns it on,
 ## and no save or guest can use it), and to release it raise VERSION and add its golden values.
 
 ## The newest terrain version: new worlds are made with it.
-const VERSION := 12
+const VERSION := 13
 ## The version being built, or VERSION when none is. Not a supported version until VERSION reaches it.
-const DRAFT_VERSION := 12
+const DRAFT_VERSION := 13
 ## The oldest version this game can still build. Worlds from before it (v1, v2: Spike 1 and the first
 ## Spike 2 builds) are refused with a clear message.
 const OLDEST_SUPPORTED := 3
@@ -626,6 +628,12 @@ static func column_at(world_seed: int, x: int, z: int) -> Dictionary:
 			var part: Dictionary = (made.get("ruin", {}) as Dictionary).duplicate()
 			part.merge(halls, true)
 			made["ruin"] = part
+			made["deep"] = true
+		var hall := ThroneHalls.column(world_seed, x, z) if version >= 13 else {}
+		if not hall.is_empty():  # v13: the Hollow King's hall, under those
+			var below: Dictionary = (made.get("ruin", {}) as Dictionary).duplicate()
+			below.merge(hall, true)
+			made["ruin"] = below
 			made["deep"] = true
 		if version >= 10:
 			Mazes.shape(world_seed, made, x, z)

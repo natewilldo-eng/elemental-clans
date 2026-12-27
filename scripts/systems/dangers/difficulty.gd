@@ -63,6 +63,11 @@ static func ship_days(level: String) -> float:
 	return float(_of(level).get("ship_days", 3.0))
 
 
+## How many days after he was driven off the Hollow King sits on his throne again (S14-3); 0: he never does.
+static func king_days(level: String) -> float:
+	return float(_of(level).get("king_days", 3.0))
+
+
 ## Every how many nights the Snuffer walks the silent valley (S13-4); 0: never.
 static func raid_days(level: String) -> float:
 	return float(_of(level).get("raid_days", 3.0))

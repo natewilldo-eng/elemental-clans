@@ -34,4 +34,11 @@ round it). Whoever holds right click up there turns the great beam; about 23 sec
 comes out elsewhere. Hands of mist climb the tower and dim the flame; balls of fog swing in from the side. If the flame dies, the lamp goes out, and
 what burned in it is given back. Prize: his spyglass. Still to come: his wreck on the beach, to explore.
 
+**The Hollow King is built (S14-3).** Under every old city with halls (Catacombs) lies one more, right beneath the maze (terrain 13, given to older worlds
+where nobody has built in its way). Its gate opens for good once the five old lamps over it burn, and he rises when somebody walks up his carpet. Four
+mirrors throw the light of the crystal in the vault to where whoever holds one looks. His shield follows the first light on him: a second from another
+side gets past it, and so does any while his mace is stuck in the floor. He strikes mirrors blind; they can be set up again; three seconds with all four
+blind and he has won, and everybody is shown out. Light turns his guards back into stone. Under the armour there is only a small man, who runs. Prize:
+his crown, to wear. He is back on his throne some days later (3; Gentle 4, Bold 2, Peaceful never there).
+
 What they share is taken out of NightRaid and RaidSync when the second one is built, not before.

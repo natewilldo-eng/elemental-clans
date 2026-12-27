@@ -85,7 +85,7 @@ func test_an_older_world_is_given_it_and_keeps_what_was_built() -> void:
 	assert_eq(int(env.terrain_version), 11)
 	var save := {"envelope": WorldSave.migrate(env).envelope, "log": log}
 	assert_true(WorldSave.use_terrain_of(save))
-	assert_eq([T.version, int(save.envelope.terrain_version)], [12, 12])
+	assert_eq([T.version, int(save.envelope.terrain_version)], [T.VERSION, T.VERSION])
 	assert_eq(log.get_block(at), BlockLibrary.PLANKS)
 	assert_true(T.block_at(SEED, at.x, at.y, at.z) in [T.COAL_ORE, T.IRON_ORE])
 	_begin()

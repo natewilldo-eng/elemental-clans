@@ -48,7 +48,7 @@ func setup(p_sync: ThiefSync) -> void:
 		l.grow_horizontal = Control.GROW_DIRECTION_BOTH
 		_layer.add_child(l)
 	_his.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_his.offset_top = 120
+	_his.offset_top = 216  # (under the card with the news)
 	_his.add_theme_color_override("font_color", HIS_COLOUR)
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_hint.offset_top = 105
