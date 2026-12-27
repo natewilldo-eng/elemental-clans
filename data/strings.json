@@ -1567,7 +1567,7 @@
     "town.shop_done": "A shop",
     "town.garden_done": "A garden",
     "town.bridge_done": "A bridge",
-    "town.shop": "A shop: a house with a table, a workbench or a sign, and no bed",
+    "town.shop": "A shop: a house with a counter, a table or a sign, and no bed",
     "town.garden": "A garden: a dozen plants close together",
     "town.bridge": "A bridge over the water",
     "debug.pets_spawned": "{count} new pets appeared around you ({total} in the world)."

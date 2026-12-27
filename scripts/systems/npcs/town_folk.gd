@@ -99,7 +99,18 @@ static func ways(look: TownLook, seen: Dictionary, p: Dictionary) -> Array:
 		at = s[1]
 	if legs.size() < 2 or at != stops[-1][1]:
 		var still: Vector3i = home if home != null else square if square != null else stops[0][1]
-		return [[0.0, [look.feet(still), look.feet(still)] as Array[Vector3]]]
+		legs = [[0.0, [look.feet(still), look.feet(still)] as Array[Vector3]]]
+	if p.work == "shop" and work != null:  # half a step to the counter, so that they look at who comes in
+		var here := look.feet(work)
+		var lean := here + Vector3(seen.shop.get("face", Vector3i.ZERO)) * 0.15
+		for leg: Array in legs:
+			var path: Array[Vector3] = []
+			path.assign(leg[1])
+			if lean != here and path[0] == here:
+				path.push_front(lean)
+			if lean != here and path[-1] == here:
+				path.append(lean)
+			leg[1] = path
 	return legs
 
 

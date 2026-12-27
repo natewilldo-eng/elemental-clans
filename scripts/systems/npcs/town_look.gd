@@ -16,6 +16,11 @@ const ROOF := 12
 ## So much of what is round a room must be wall (doorways, stairs and windows may stay open).
 const WALLED := 0.6
 const HOMES := 8
+## So many blocks standing free in a room, with somebody able to walk on both sides, are a counter or shelves: a shop.
+const COUNTER := 4
+const SETTLED := 1000
+## Climbing over a counter is as long a way as so many steps round it.
+const CLIMB := 12.0
 ## A garden: so many plants this near one another.
 const PLANTS := 12
 const PLANTS_NEAR := 7
@@ -135,20 +140,22 @@ func _step(c: Vector3i, way: Vector3i) -> Variant:
 	return null
 
 
-## The room somebody standing in `from` is in: {cells: {cell: true}, missing: ["roof", "walls", "light"] of these}.
+## The room somebody standing in `from` is in: {cells: {cell: true}, doors: [cell], missing: ["roof", "walls", "light"] of these}.
 func room(from: Vector3i) -> Dictionary:
 	var cells := {from: true}
 	var todo: Array[Vector3i] = [from]
 	var walls := 0
 	var gaps := 0
+	var doors: Array[Vector3i] = []
 	if not _roofed(from):
-		return {"cells": cells, "missing": ["roof"]}
+		return {"cells": cells, "missing": ["roof"], "doors": doors}
 	while not todo.is_empty() and cells.size() < ROOM_MOST:
 		var c: Vector3i = todo.pop_back()
 		for way in _ways():
 			var side := c + way
 			if is_kind(side, DOOR):
 				walls += 1
+				doors.append(side)
 				continue
 			var to: Variant = _step(c, way)
 			if to == null:
@@ -174,7 +181,7 @@ func room(from: Vector3i) -> Dictionary:
 		missing.append("walls")
 	if not _lit(cells):
 		missing.append("light")
-	return {"cells": cells, "missing": missing}
+	return {"cells": cells, "missing": missing, "doors": doors}
 
 
 ## (A new one each time: worker threads must not read a `const` Array.)
@@ -206,7 +213,7 @@ func beside(c: Vector3i) -> Variant:
 
 ## Looks at the whole city. `taken`: the beds players sleep in. Gives
 ## {homes: [{bed, cell}], unready: [{at, missing}] (beds and goods in what is no room yet), vacant: [cell] (rooms with neither), players: int (homes
-##  of players), shop: {cell, sign: bool} or {}, garden: {cell, plants: int} or {}, soil: [every field], bridge: {cell, long: int} or {}}.
+##  of players), shop: {cell, face: Vector3i (which way the keeper looks: over the counter), sign: bool} or {}, garden: {cell, plants: int} or {}, soil: [every field], bridge: {cell, long: int} or {}}.
 func survey(taken: Array) -> Dictionary:
 	var beds: Array[Vector3i] = []
 	var goods: Array[Vector3i] = []
@@ -246,8 +253,7 @@ func survey(taken: Array) -> Dictionary:
 		elif r.use == "" and out.homes.size() < HOMES:
 			r.use = "home"
 			out.homes.append({"bed": bed, "cell": at})
-	# The shop: the room with the most to it that nobody sleeps in. A sign settles it.
-	var best := 0
+	# The shop: the room with the most to it that nobody sleeps in. A counter and shelves say more than a workbench. A sign settles it.
 	for g in goods:
 		var at: Variant = beside(g)
 		if at == null:
@@ -260,17 +266,32 @@ func survey(taken: Array) -> Dictionary:
 		if r.use in ["home", "player"]:
 			continue
 		r.use = "shop"
-		r["worth"] = int(r.get("worth", 0)) + (20 if is_kind(g, SIGN) else 2 if block(g) == BlockLibrary.TABLE else 1)
-		if r.worth > best:
-			best = r.worth
-			out.shop = {"cell": at, "sign": r.worth >= 20}
+		r["worth"] = int(r.get("worth", 0)) + (SETTLED if is_kind(g, SIGN) else 2 if block(g) == BlockLibrary.TABLE else 1)
+		r["keeper"] = at
+		r["face"] = Vector3i.ZERO
+	var lit: Array[Vector3i] = []  # (where one stands under each light that hangs in a room)
 	for l in lights:
 		var at: Variant = beside(l)
 		for down in 5:
 			if at == null:
 				at = beside(l + Vector3i(0, -down, 0))
-		if at == null or not _roofed(at):
+		if at != null and _roofed(at):
+			lit.append(at)
+			_room_of(rooms, at)
+	var best := 0
+	for r in rooms:
+		if not r.missing.is_empty() or r.use in ["home", "player"]:
 			continue
+		var c := _counter(r)
+		if not c.is_empty():
+			r.use = "shop"
+			r["worth"] = int(r.get("worth", 0)) + int(c.long)
+			r["keeper"] = c.cell
+			r["face"] = c.face
+		if int(r.get("worth", 0)) > best:
+			best = r.worth
+			out.shop = {"cell": r.keeper, "face": r.face, "sign": best >= SETTLED}
+	for at in lit:
 		var r := _room_of(rooms, at)
 		if r.missing.is_empty() and r.use == "" and r.cells.size() >= ROOM_EMPTY and not _under_one_roof(rooms, r):
 			r.use = "vacant"
@@ -278,6 +299,41 @@ func survey(taken: Array) -> Dictionary:
 	out.garden = _garden(plants)
 	out.bridge = _bridge()
 	return out
+
+
+## The counter and shelves of a room: {cell: where whoever keeps the shop stands, face: which way the counter is, long: how many blocks}, or {}. No pillar and no wall counts:
+## there must be air over them.
+func _counter(r: Dictionary) -> Dictionary:
+	var found: Array[Vector3i] = []
+	var behind: Array[Vector3i] = []
+	for c: Vector3i in r.cells:
+		for way: Vector3i in [Vector3i(1, 0, 0), Vector3i(0, 0, 1)]:
+			var at := c + way
+			if found.has(at) or not r.cells.has(at + way) or not edits.has(at) or not is_kind(at, WALL) or is_kind(at, BED) or not is_kind(at + Vector3i(0, 2, 0), OPEN):
+				continue
+			found.append(at)
+			if is_kind(at + Vector3i.UP, OPEN):  # (one can look over it)
+				behind.append(c)
+				behind.append(at + way)
+	if found.size() < COUNTER:
+		return {}
+	if behind.is_empty():
+		return {"cell": r.cells.keys()[0], "face": Vector3i.ZERO, "long": found.size()}
+	# Behind the counter: the side that is further from the door.
+	var best := behind[0]
+	var most := -1
+	for c in behind:
+		var far := 1000
+		for d: Vector3i in r.doors:
+			far = mini(far, absi(c.x - d.x) + absi(c.z - d.z))
+		if far > most or far == most and c < best:
+			most = far
+			best = c
+	var face := Vector3i.ZERO
+	for way in _ways():
+		if found.has(best + way) and is_kind(best + way + Vector3i.UP, OPEN):
+			face = way
+	return {"cell": best, "face": face, "long": found.size()}
 
 
 func _room_of(rooms: Array[Dictionary], at: Vector3i) -> Dictionary:
@@ -393,6 +449,8 @@ func way(from: Vector3i, to: Vector3i) -> Array[Vector3]:
 					next.append(c + Vector3i(0, up, 0))
 		for n in next:
 			var so_far: float = cost[c] + 1.0
+			if n.y > c.y and not is_kind(n, LOW | LADDER) and edits.has(n + Vector3i.DOWN) and _roofed(n):
+				so_far += CLIMB
 			if so_far < float(cost.get(n, INF)):
 				cost[n] = so_far
 				came[n] = c

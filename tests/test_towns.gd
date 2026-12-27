@@ -86,6 +86,37 @@ func test_a_shop_a_garden_and_a_bridge() -> void:
 	assert_eq([s.garden.plants, s.bridge.long], [16, 7])
 
 
+func test_a_counter_and_shelves_make_a_shop() -> void:
+	var l := _look()
+	_ground(l, 24)
+	_house(l, AT + Vector3i(-10, 0, -10), {Vector3i(5, 0, 5): BlockLibrary.WORKBENCH, Vector3i(1, 0, 5): BlockLibrary.CHEST, Vector3i(1, 0, 4): BlockLibrary.KILN})
+	assert_true(l.survey([]).shop.cell.x < 0)
+	var o := AT + Vector3i(4, 0, -10)
+	var things := {}
+	for x in range(2, 5):
+		things[Vector3i(x, 0, 2)] = PLANKS
+	_house(l, o, things)
+	assert_eq(l.survey([]).vacant.size(), 1, "three blocks are only three blocks")
+	l.edits[o + Vector3i(2, 0, 4)] = PLANKS
+	l.edits[o + Vector3i(2, 1, 4)] = PLANKS
+	var s := l.survey([])
+	assert_eq([s.vacant, s.shop.sign, s.shop.cell.z], [[], false, o.z + 1], "the keeper is behind the counter, away from the door")
+	assert_eq(s.shop.face, Vector3i(0, 0, 1))
+	var legs := TownFolk.ways(l, s, {"n": 0, "work": "shop", "bed": null})
+	var day := TownFolk.route(legs)
+	assert_eq(day.at(23.0, 200.0).facing, Vector3(0, 0, 1), "over the counter, to who comes in")
+	for leg: Array in legs:
+		for p: Vector3 in leg[1]:
+			assert_eq(p.y, 60.0, "round the counter, not over it")
+	l.edits[AT + Vector3i(-7, 1, -9)] = BlockLibrary.WALL_SIGN
+	assert_true(l.survey([]).shop.sign, "a sign still settles it")
+	l.edits.erase(AT + Vector3i(-7, 1, -9))
+	for y in 4:
+		for x in range(2, 5):
+			l.edits[o + Vector3i(x, y, 2)] = PLANKS
+	assert_true(l.survey([]).shop.cell.x < 0, "a wall is no counter")
+
+
 func test_ways_lead_through_doors_and_never_through_walls() -> void:
 	var l := _look()
 	_ground(l, 20)
