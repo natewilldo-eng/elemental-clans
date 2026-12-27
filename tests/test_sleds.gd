@@ -1,0 +1,262 @@
+extends "res://tests/base_test.gd"
+## S15-4: sleds: how they slide on snow and elsewhere, what stops them, getting on and off, and what is saved.
+
+const SEED := 12345
+const A := 2
+const B := 3
+const FLAT := 100
+
+## What the ground is made of in _hill.
+var _made_of := TerrainGenerator.SNOW
+var _walls := {}
+
+
+## A hill that goes down a block every three blocks towards -z from z 0 to z -60, and level ground before and after.
+func _height(z: int) -> int:
+	return FLAT + clampi(floori(z / 3.0), -20, 0)
+
+
+func _hill(cell: Vector3i) -> int:
+	if _walls.has(cell):
+		return _walls[cell]
+	return _made_of if cell.y <= _height(cell.z) else TerrainGenerator.AIR
+
+
+func _sled(z: float, yaw := 0.0) -> SledMotion:
+	var m := SledMotion.new(_hill)
+	m.place(Vector3(0.5, _height(floori(z)) + 1.0, z), yaw)
+	m.ridden = true
+	return m
+
+
+func _slide(m: SledMotion, seconds: float, throttle: float, steer := 0.0, people: Array = []) -> float:
+	var fastest := 0.0
+	for i in int(seconds * 60.0):
+		m.step(1.0 / 60.0, throttle, steer, [], people)
+		fastest = maxf(fastest, absf(m.speed))
+		assert_true(m.pos.is_finite())
+	return fastest
+
+
+func test_a_push_at_the_top_and_down_it_goes() -> void:
+	_made_of = TerrainGenerator.SNOW
+	_walls = {}
+	var m := _sled(3.0)
+	_slide(m, 3.0, 0.0)
+	assert_true(m.at_rest(), "nobody pushed")
+	_slide(m, 1.5, 1.0)
+	var fastest := _slide(m, 7.0, 0.0)
+	assert_true(fastest > 8.0 and fastest <= SledMotion.MAX_SPEED, "fast: %.1f" % fastest)
+	assert_true(m.pos.z < -50.0, "far: %s" % m.pos)
+	_slide(m, 20.0, 0.0)
+	assert_true(m.at_rest(), "it comes to rest on the level: %s %.2f" % [m.pos, m.speed])
+	assert_near(m.pos.y, FLAT - 19.0, 0.01)
+
+
+func test_it_brakes_and_goes_nowhere_by_itself() -> void:
+	_made_of = TerrainGenerator.SNOW
+	_walls = {}
+	var m := _sled(3.0)
+	_slide(m, 4.0, 1.0)
+	assert_true(m.speed > 4.0)
+	_slide(m, 2.0, -1.0)
+	assert_true(m.speed <= 0.0, "%.2f" % m.speed)
+	var left := _sled(-20.0)
+	left.ridden = false
+	left.speed = 6.0
+	_slide(left, 1.5, 0.0)
+	var at := left.pos
+	_slide(left, 5.0, 0.0)
+	assert_true(left.at_rest() and left.pos == at, "an empty one stays on the slope")
+
+
+func test_it_hardly_slides_without_snow_but_always_gets_somewhere() -> void:
+	_made_of = TerrainGenerator.GRASS
+	_walls = {}
+	var m := _sled(3.0)
+	assert_false(m.on_snow())
+	assert_true(_slide(m, 8.0, 1.0) < 3.0, "no snow")
+	m = _sled(3.0)
+	m.snow_lies = true
+	assert_true(m.on_snow(), "after a snowfall")
+	assert_true(_slide(m, 8.0, 1.0) > 8.0)
+	m = _sled(6.0)
+	m.snow_lies = true
+	for x in range(-3, 4):
+		for z in range(0, 12):
+			_walls[Vector3i(x, FLAT + 6, z)] = BlockLibrary.PLANKS
+	assert_false(m.on_snow(), "none under a roof")
+	_walls = {}
+	var up := _sled(-30.0, PI)
+	_slide(up, 8.0, 1.0)
+	assert_true(up.pos.z > -27.0, "uphill on foot, slowly: %s" % up.pos)
+
+
+func test_walls_and_people_stop_it() -> void:
+	_made_of = TerrainGenerator.SNOW
+	_walls = {}
+	for x in range(-40, 41):
+		for y in 12:
+			_walls[Vector3i(x, _height(-20) + y, -20)] = BlockLibrary.PLANKS
+	var m := _sled(3.0)
+	_slide(m, 1.0, 1.0)
+	var fastest := _slide(m, 7.0, 0.0)
+	assert_true(m.pos.z > -19.7 and m.speed < fastest * 0.4, "%s %.1f of %.1f" % [m.pos, m.speed, fastest])
+	for z in range(-20, -13):
+		for y in 12:
+			for x: int in [-1, 2]:
+				_walls[Vector3i(x, _height(z) + y, z)] = BlockLibrary.PLANKS
+	m = _sled(3.0)
+	_slide(m, 9.0, 1.0)
+	assert_true(m.pos.z > -19.7 and m.pos.z < -16.0, "in a dead end: %s" % m.pos)
+	var stuck := m.pos.z
+	_slide(m, 4.0, -1.0)
+	assert_true(m.pos.z > stuck + 2.0, "and back out again: %s" % m.pos)
+	_walls = {}
+	m = _sled(3.0)
+	_slide(m, 9.0, 1.0, 0.0, [Vector3(0.5, _height(-20) + 1.0, -20.0)])
+	assert_true(m.pos.z + 20.0 >= SledMotion.KEEP_OFF_FEET - 0.05, "%s" % m.pos)
+	assert_eq(m.stopped_by, "someone")
+
+
+func test_it_flies_off_a_ledge_and_water_holds_it() -> void:
+	var ledge := func(cell: Vector3i) -> int:
+		if cell.z >= 0:
+			return TerrainGenerator.SNOW if cell.y <= FLAT else TerrainGenerator.AIR
+		return TerrainGenerator.AIR if cell.y > FLAT - 9 else (TerrainGenerator.WATER if cell.y > FLAT - 14 else TerrainGenerator.STONE)
+	var m := SledMotion.new(ledge)
+	m.place(Vector3(0.5, FLAT + 1.0, 8.0), 0.0)
+	m.ridden = true
+	m.speed = 9.0
+	var flew := false
+	for i in 60 * 6:
+		m.step(1.0 / 60.0, 0.0, 0.0)
+		flew = flew or m.flying
+	assert_true(flew and m.pos.z < 0.0, "%s" % m.pos)
+	assert_near(m.pos.y, FLAT - 8.0, 0.01, "on the water, not under it")
+	assert_true(m.at_rest())
+
+
+func test_wherever_anyone_steers_it_stays_on_the_ground() -> void:
+	seed(5)
+	var land := func(cell: Vector3i) -> int:
+		var h := FLAT + int(4.0 * sin(cell.x * 0.21) + 5.0 * cos(cell.z * 0.17))
+		if posmod(cell.x, 9) == 4 and posmod(cell.z, 7) == 3:
+			h += 4  # trees
+		return TerrainGenerator.SNOW if cell.y <= h else TerrainGenerator.AIR
+	var m := SledMotion.new(land)
+	m.place(Vector3(0.5, FLAT + 6.0, 0.5), 0.0)
+	m.ridden = true
+	for i in 120:
+		_slide(m, 0.4, [1.0, 0.0, 1.0, -1.0][randi() % 4], randf_range(-1.0, 1.0))
+		assert_eq(int(land.call(Vector3i((m.pos + Vector3(0, 0.9, 0)).floor()))), TerrainGenerator.AIR, "%s" % m.pos)
+		var under := 0
+		while under < 12 and int(land.call(Vector3i((m.pos - Vector3(0, under + 0.01, 0)).floor()))) == TerrainGenerator.AIR:
+			under += 1
+		assert_true(under < 9, "%s" % m.pos)
+	assert_true(m.pos.length() > 20.0)
+
+
+# --- The host ---------------------------------------------------------------------------------------
+
+func _world() -> Dictionary:
+	var reg := ItemRegistry.load_file()
+	var c := BuildingController.new()
+	c.setup(SEED, reg, Inventory.new(reg))
+	host.add_child(c)
+	for x in 12:
+		for z in 12:
+			c.world_edit(Vector3i(x, FLAT, z), TerrainGenerator.STONE)
+	var bodies := {}
+	for peer: int in [1, A, B]:
+		var b := Node3D.new()
+		host.add_child(b)
+		b.global_position = Vector3(6, FLAT + 1, 8)
+		bodies[peer] = b
+		c.inventories[peer] = Inventory.new(reg)
+		c.inventories[peer].add("sled", 1)
+	return {"c": c, "bodies": bodies, "sent": [], "snow": false}
+
+
+func _sync(w: Dictionary, host_mode := 1, saved: Variant = null) -> SledSync:
+	var s := SledSync.new()
+	s.bodies = func() -> Dictionary: return w.bodies
+	s.player_for = func(id: int) -> Node3D: return w.bodies.get(id)
+	s.snow_lies = func() -> bool: return w.snow
+	s.transport = func(peer: int, method: StringName, args: Array) -> void: w.sent.append([peer, method, args])
+	s.setup(w.c, host_mode, saved)
+	host.add_child(s)
+	s.is_host = host_mode == 1
+	s.set_process(false)
+	s.set_physics_process(false)
+	return s
+
+
+func _free(w: Dictionary, sleds: Array) -> void:
+	for s: SledSync in sleds:
+		s.free()
+	for b: Node3D in w.bodies.values():
+		b.free()
+	w.c.free()
+
+
+func _told(w: Dictionary, peer: int, method: StringName) -> Array:
+	return w.sent.filter(func(m: Array) -> bool: return m[0] == peer and m[1] == method).map(func(m: Array) -> Array: return m[2])
+
+
+func test_putting_down_getting_on_and_taking_up() -> void:
+	var w := _world()
+	var s := _sync(w)
+	assert_eq(s.handle_launch(A, 0, Vector3i(6, FLAT + 1, 6), 0.0, 0), "")
+	assert_eq([w.c.inventories[A].count("sled"), s.boats.size()], [0, 1])
+	var id: int = s.boats.keys()[0]
+	assert_near(s.boats[id].motion.pos.y, FLAT + 1.0, 0.001)
+	assert_eq(s.handle_use(A, id, 1000), "row")
+	assert_eq(_told(w, A, &"boat_event"), [["row"], ["no_snow"]], "told that it will not slide here")
+	w.snow = true
+	assert_eq([s.handle_use(B, id, 1000), s.handle_use(1, id, 1000)], ["ride", "full"])
+	assert_true(s.boats[id].body == null or s.boats[id].body is SledBody)
+	s.take_keys(B, 1.0, 0.0)
+	assert_eq(s.boats[id].keys, [0.0, 0.0], "only who sits in front")
+	s.take_keys(A, 1.0, 0.0)
+	for i in 20:
+		s.tick(0.05)
+		s.take_keys(A, 1.0, 0.0)
+	assert_true(s.boats[id].motion.pos.z < 5.0 and (s.boats[id].motion as SledMotion).snow_lies, "%s" % s.boats[id].motion.pos)
+	assert_eq(s.handle_take(1, id, 3000), "in_use")
+	s.handle_use(A, id, 3000)
+	s.handle_use(B, id, 3000)
+	assert_eq(s.boats[id].seats, [0, 0])
+	assert_eq(_told(w, A, &"boat_out").size(), 1)
+	w.bodies[A].global_position = s.boats[id].motion.pos
+	assert_eq(s.handle_take(A, id, 4000), "")
+	assert_eq([w.c.inventories[A].count("sled"), w.c.inventories[A].count("rowboat"), s.boats.size()], [1, 0, 0])
+	_free(w, [s])
+
+
+func test_sleds_are_saved_and_late_joiners_hear_of_them() -> void:
+	var w := _world()
+	var s := _sync(w)
+	s.handle_launch(A, 0, Vector3i(6, FLAT + 1, 6), 0.5, 0)
+	var saved: Variant = JSON.parse_string(JSON.stringify(s.to_save()))
+	var again := _sync(w, 1, saved)
+	assert_eq(again.boats.size(), 1)
+	assert_near(again.boats[1].motion.yaw, 0.5, 0.001)
+	assert_true(again.boats[1].motion is SledMotion)
+	w.sent.clear()
+	again.handle_request(B)
+	var guest := _sync(w, 0)
+	guest.receive_boat.callv(_told(w, B, &"boat_now")[0])
+	assert_eq(guest.boats[1].net.pos, again.boats[1].motion.pos)
+	assert_eq(guest.spot_in_view(again.boats[1].motion.pos + Vector3(0, 1.5, 1.5), Vector3(0, -1, -1).normalized()).get("type", ""), "sled")
+	var old := WorldSave.migrate({"format_version": 47})
+	assert_eq((old.envelope as Dictionary).get("sleds"), [])
+	_free(w, [s, again, guest])
+
+
+func test_everything_it_says_has_words_and_it_can_be_made() -> void:
+	for k: String in SledSync.TOLD.values() + ["sled.hint", "compass.sled", "compass.sled_far"]:
+		assert_true(Strings.t(k) != k, k)
+	assert_eq(BoatSync.EVENTS.keys().filter(func(k: String) -> bool: return not SledSync.TOLD.has(k)), [])
+	assert_true(SledBody.hiss().get_length() > 1.0)
+	assert_true(ItemIcons.image_for("sled", ItemRegistry.load_file()) != null)

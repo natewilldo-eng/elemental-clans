@@ -129,6 +129,7 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | C -> H | `req_boat_row` | throttle, steer | The rower's keys, 20 a second (unreliable). Ignored from anyone else; let go after half a second of silence. |
 | H -> C | `boat_now`, `boat_gone` | id, position, yaw, rower, passenger, pet; id | A boat, at each change and to late joiners; it was taken up. |
 | H -> C | `boat_pose`, `boat_stands` | id, position, yaw, speed | 20 a second while it moves (unreliable); once when it rests (sure to arrive). |
+| both | the same `boat` messages, on the node `SledSync` | as above; the steering counts as rowing | SledSync (S15-4, protocol 84): sleds. `boat_event` kinds: SledSync.TOLD. |
 | H -> C | `boat_out`, `boat_event` | position; kind | You are out of it, standing there; a message (BoatSync.EVENTS). |
 | H -> C | `tree_falls` | cut, way, 1 or 2 wide, how far down, blocks [x, y, z, id, ...] from the cut | TreeFaller (S7-19, protocol 62): this tree tips over now. Only for looks: its blocks go, and its logs land, as ordinary `edit_delta`s. |
 | H -> C | `signs_now`, `sign_now`, `sign_refused` | [[cell, text], ...]; cell, text; why | What signs say. |

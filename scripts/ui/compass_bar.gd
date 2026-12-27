@@ -25,6 +25,8 @@ var players: Node
 var jeeps_at: Callable
 ## Optional: Callable(from: Vector3) -> Array of Vector3: the empty boats near there (S7-18).
 var boats_at: Callable
+## And the empty sleds (S15-4).
+var sleds_at: Callable
 ## Optional: the waystones this player's compass is tied to (S7-13).
 var waystones: WaystoneSync
 ## Optional (S15-1): an old city that is a town again is called by its own name.
@@ -139,6 +141,12 @@ func marks(from: Vector3, forward: Vector3) -> Array:
 			var near := absf(at) <= NAME_NEAR
 			out.append({"kind": "landmark", "at": at, "color": Color(0.85, 0.7, 0.5), "near": near,
 				"text": Strings.t("compass.boat_far", {"distance": roundi(Vector2(boat.x - from.x, boat.z - from.z).length())}) if near else Strings.t("compass.boat")})
+	for sled: Vector3 in (sleds_at.call(from) if sleds_at.is_valid() else []):
+		var at := CompassMath.offset_of(from, forward, sled)
+		if at != INF:
+			var near := absf(at) <= NAME_NEAR
+			out.append({"kind": "landmark", "at": at, "color": Color(0.95, 0.45, 0.4), "near": near,
+				"text": Strings.t("compass.sled_far", {"distance": roundi(Vector2(sled.x - from.x, sled.z - from.z).length())}) if near else Strings.t("compass.sled")})
 	for cell: Vector3i in (waystones.mine if waystones != null else [] as Array[Vector3i]):
 		var at := CompassMath.offset_of(from, forward, Vector3(cell) + Vector3(0.5, 0.5, 0.5))
 		if at != INF:

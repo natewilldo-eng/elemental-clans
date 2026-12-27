@@ -40,6 +40,7 @@ uniform float wind = 1.0;
 #endif
 #ifdef RUSTLE
 uniform int leaf_rows[8]; // the leaf tiles' rows in the atlas
+uniform int earth_rows[4]; // S15-5: those of the sides of grass, earth, rock and moss
 #endif
 
 #ifdef RUSTLE
@@ -161,6 +162,13 @@ void fragment() {
 			// A rim over the edge of the topmost block.
 			float edge = 0.8 + 0.1 * fract(sin(dot(floor((inside.xz + inside.zx) * 8.0), vec2(12.9898, 78.233))) * 43758.5453);
 			cover = step(top - 0.02, ceil(inside.y)) * step(edge, fract(inside.y)) * step(snow_sea, inside.y) * near;
+#ifdef RUSTLE
+			// S15-5: further off than SnowDrifts lays its banks, the steps of a hill are mostly white.
+			float far = smoothstep(22.0, 30.0, max(off.x, off.y));
+			if (far > 0.0 && (row == earth_rows[0] || row == earth_rows[1] || row == earth_rows[2] || row == earth_rows[3])) {
+				cover = max(cover, 0.8 * far * step(snow_sea, inside.y));
+			}
+#endif
 #endif
 		}
 		ALBEDO = mix(ALBEDO, vec3(0.66, 0.72, 0.82) * (0.93 + 0.07 * grain) * COLOR.rgb, cover * snow_amount * (1.0 - hushed.y));

@@ -83,6 +83,8 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _pet_thing(item)
 		"rowboat":
 			return _rowboat()
+		"sled":
+			return _sled()
 		"fishing_rod":
 			return _rod()
 		"brook_trout":
@@ -619,6 +621,22 @@ static func _backpack(big: bool) -> Image:
 	_line(img, Vector2(24, top + 9), Vector2(24, top + 15), 1.6, strap)
 	_disc(img, Vector2(24, top + 15), 2.2, Color(0.86, 0.72, 0.36))
 	_line(img, Vector2(19, 37), Vector2(29, 37), 3.4, cloth.lightened(0.12))  # a pocket
+	return img
+
+
+## S15-4: from the side: a red board on curled runners.
+static func _sled() -> Image:
+	var img := _blank()
+	var wood := Color("#8a5a34")
+	_line(img, Vector2(8, 38), Vector2(36, 38), 2.6, wood)
+	_line(img, Vector2(36, 38), Vector2(42, 33), 2.6, wood)
+	_line(img, Vector2(42, 33), Vector2(41, 26), 2.6, wood)
+	for x: float in [14.0, 23.0, 32.0]:
+		_line(img, Vector2(x, 29), Vector2(x, 37), 2.0, wood.lightened(0.15))
+	_line(img, Vector2(7, 27), Vector2(38, 27), 4.0, Color("#c63a30"))
+	_line(img, Vector2(8, 25), Vector2(37, 25), 1.2, Color("#e86a5a"))
+	_line(img, Vector2(39, 27), Vector2(30, 13), 1.2, Color("#e8d9b0"))  # its rope
+	_line(img, Vector2(30, 13), Vector2(22, 20), 1.2, Color("#e8d9b0"))
 	return img
 
 

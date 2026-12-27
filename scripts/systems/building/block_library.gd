@@ -1273,5 +1273,6 @@ static func material(kind: int) -> ShaderMaterial:
 		mat.set_shader_parameter("tint_mask", BlockTextures.tint_mask())
 	if kind == Kind.OPAQUE:
 		mat.set_shader_parameter("leaf_rows", leaf_rows())
+		mat.set_shader_parameter("earth_rows", PackedInt32Array([BlockTextures.Tile.GRASS_SIDE, BlockTextures.Tile.DIRT, BlockTextures.Tile.STONE, BlockTextures.Tile.MOSS_SIDE]))
 	last_materials.append(mat)
 	return mat

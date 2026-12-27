@@ -17,6 +17,8 @@ extends Node3D
 ##   H -> C   boat_out(pos)                     you are out of it, standing there
 ##   H -> C   boat_event(kind)                  a message (EVENTS)
 
+## SledSync (S15-4) is one of these with what is told apart below done its own way.
+
 signal message(text: String)
 
 const ITEM := "rowboat"
@@ -56,6 +58,14 @@ class Boat:
 	var still_sent := true
 
 
+## What differs for a sled.
+var item := ITEM
+var events: Dictionary = EVENTS
+var kind := "boat"
+var seats_at: Array = SEATS
+var pet_at := PET_SEAT
+var keep_off := BoatMotion.KEEP_OFF_BOATS
+
 var is_host := true
 var local_peer := 1
 var building: BuildingController
@@ -79,6 +89,19 @@ var _last_use: Dictionary = {}
 var _since_keys := 0.0
 var _aimed := 0
 var _had_me := false  # this peer's player sat in one when a state last came
+
+
+func _new_motion() -> BoatMotion:
+	return BoatMotion.new(building.block_at)
+
+
+func _new_body() -> BoatBody:
+	return BoatBody.new()
+
+
+## HOST. Before `b` moves a step.
+func _before(_b: Boat) -> void:
+	pass
 
 
 func setup(p_building: BuildingController, host_mode: int, saved: Variant = null) -> void:
@@ -124,7 +147,7 @@ func pet_seat(id: String) -> Variant:
 	if id != "":
 		for b: Boat in boats.values():
 			if b.pet == id:
-				return seat_transform(b, PET_SEAT)
+				return seat_transform(b, pet_at)
 	return null
 
 
@@ -156,6 +179,7 @@ func tick(delta: float) -> void:
 		b.since_look += delta
 		if moving or b.since_look >= REST_CHECK:  # (at rest it only looks now and then whether its water is still there)
 			b.since_look = 0.0
+			_before(b)
 			b.motion.step(delta, b.keys[0], b.keys[1], _others(b) if moving else [], _people(b) if moving else [])
 			moving = moving or not b.motion.at_rest()
 		b.since_pose += delta
@@ -204,13 +228,13 @@ func handle_launch(peer: int, slot: Variant, cell: Variant, yaw: Variant, now_ms
 	var at := Vector3(cell) + Vector3(0.5, 0.0, 0.5)
 	if inv == null or is_riding(peer) or not _near(peer, at, LAUNCH_REACH):
 		return "too_far"
-	if slot < 0 or slot >= inv.slot_count() or inv.slot(slot).get("item", "") != ITEM:
+	if slot < 0 or slot >= inv.slot_count() or inv.slot(slot).get("item", "") != item:
 		return "no_item"
 	if _too_fast(peer, now_msec):
 		return "too_fast"
 	if boats.size() >= MAX_BOATS:
 		return _refuse(peer, "too_many")
-	var motion := BoatMotion.new(building.block_at)
+	var motion := _new_motion()
 	var fits := _place_near(motion, at, float(yaw))
 	if fits.is_empty():
 		return _refuse(peer, "no_water")
@@ -230,7 +254,7 @@ func _place_near(motion: BoatMotion, at: Vector3, yaw: float) -> Dictionary:
 				if level == BoatMotion.NONE:
 					continue
 				var pos := Vector3(to.x, level, to.z)
-				if boats.values().all(func(b: Boat) -> bool: return b.motion.pos.distance_to(pos) >= BoatMotion.KEEP_OFF_BOATS):
+				if boats.values().all(func(b: Boat) -> bool: return b.motion.pos.distance_to(pos) >= keep_off):
 					return {"pos": pos, "yaw": wrapf(yaw + turn, -PI, PI)}
 	return {}
 
@@ -239,7 +263,7 @@ func _add(pos: Vector3, yaw: float) -> Boat:
 	var b := Boat.new()
 	b.id = _next
 	_next += 1
-	b.motion = BoatMotion.new(building.block_at)
+	b.motion = _new_motion()
 	b.motion.place(pos, yaw)
 	boats[b.id] = b
 	_take_pose(b, pos, yaw, 0.0)
@@ -278,9 +302,9 @@ func handle_take(peer: int, id: Variant, now_msec: int = -1) -> String:
 		return "too_fast"
 	if b.seats != [0, 0]:
 		return _refuse(peer, "in_use")
-	if not inv.can_add(ITEM, 1):
+	if not inv.can_add(item, 1):
 		return _refuse(peer, "bag_full")
-	inv.add(ITEM, 1)
+	inv.add(item, 1)
 	receive_gone(b.id)
 	_send_all(&"boat_gone", [b.id])
 	_refuse(peer, "taken")
@@ -334,13 +358,13 @@ func _too_fast(peer: int, now_msec: int) -> bool:
 	return false
 
 
-## HOST. Tells `peer` about `kind` (EVENTS) and returns it.
-func _refuse(peer: int, kind: String) -> String:
+## HOST. Tells `peer` about `what` (EVENTS) and returns it.
+func _refuse(peer: int, what: String) -> String:
 	if peer == local_peer and not transport.is_valid():
-		receive_event(kind)
+		receive_event(what)
 	else:
-		_send(peer, &"boat_event", [kind])
-	return kind
+		_send(peer, &"boat_event", [what])
+	return what
 
 
 func _state(b: Boat) -> Array:
@@ -381,7 +405,7 @@ func _process(delta: float) -> void:
 	var rocks: float = swell.call() if swell.is_valid() else 1.0
 	for b: Boat in boats.values():
 		if b.body == null:
-			b.body = BoatBody.new()
+			b.body = _new_body()
 			b.body.name = "Boat%d" % b.id
 			add_child(b.body)
 		b.body.swell = rocks
@@ -410,10 +434,10 @@ func _seat_riders(b: Boat, turned: float) -> void:
 	for i in 2:
 		var who: Variant = all.get(b.seats[i]) if b.seats[i] != 0 else null
 		if who is Node3D and is_instance_valid(who) and (who != me or me.riding):
-			(who as Node3D).global_position = seat_transform(b, SEATS[i]).origin
+			(who as Node3D).global_position = seat_transform(b, seats_at[i]).origin
 	var p: PetSync.Pet = pets.pet(b.pet) if b.pet != "" and pets != null else null
 	if p != null and p.body != null:
-		p.body.ride(seat_transform(b, PET_SEAT))
+		p.body.ride(seat_transform(b, pet_at))
 
 
 ## A place in it as it is drawn now.
@@ -478,7 +502,7 @@ func spot_in_view(eye: Vector3, forward: Vector3, blocked: Callable = Callable()
 			continue
 		best_d = from.distance_to(hit)
 		_aimed = b.id
-		best = {"type": "boat", "key": "boat", "full": not 0 in b.seats, "empty": b.seats == [0, 0]}
+		best = {"type": kind, "key": kind, "full": not 0 in b.seats, "empty": b.seats == [0, 0]}
 	return best
 
 
@@ -542,9 +566,9 @@ func receive_out(at: Variant) -> void:
 		me.stop_riding(at)
 
 
-func receive_event(kind: Variant) -> void:
-	if kind is String and EVENTS.has(kind):
-		message.emit(Strings.t(EVENTS[kind]))
+func receive_event(what: Variant) -> void:
+	if what is String and events.has(what):
+		message.emit(Strings.t(events[what]))
 
 
 # --- Messages ---------------------------------------------------------------------------------------
@@ -611,8 +635,8 @@ func boat_out(at: Variant) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func boat_event(kind: Variant) -> void:
-	receive_event(kind)
+func boat_event(what: Variant) -> void:
+	receive_event(what)
 
 
 func _send(peer: int, method: StringName, args: Array) -> void:

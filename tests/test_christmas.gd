@@ -359,7 +359,7 @@ func test_snow_finds_the_ground_and_the_roofs() -> void:
 	s.setup([] as Array[ShaderMaterial])
 	land.blocks = {Vector3i(1, 14, 0): BlockLibrary.PLANKS, Vector3i(2, 14, 0): TerrainGenerator.LEAVES, Vector3i(3, 10, 0): FestiveShapes.SNOWMAN,
 		Vector3i(4, 10, 0): BlockLibrary.FENCE, Vector3i(5, 14, 0): BlockLibrary.PLANK_SLAB, Vector3i(6, 9, 0): TerrainGenerator.WATER}
-	assert_eq([0, 1, 2, 3, 4, 5, 6].map(func(x: int) -> float: return s.top_at(Vector2i(x, 0), 12)), [10.0, 15.0, 10.0, 10.0, 10.0, 14.5, 11.0])
+	assert_eq([0, 1, 2, 3, 4, 5, 6].map(func(x: int) -> float: return s.top_at(Vector2i(x, 0), 12)), [10.0, 15.0, 10.0, 10.0, 10.0, 14.5, 11.25])
 	land.loaded = false
 	assert_eq(s.top_at(Vector2i.ZERO, 12), SnowCover.UNKNOWN)
 	land.loaded = true

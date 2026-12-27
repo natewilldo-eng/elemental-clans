@@ -133,6 +133,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/world/light_shafts.gd | S5-10: shafts of light under the trees of a wood at golden hour, from the seed's trees (none at Low) |
 | scripts/world/place_sounds.gd | S5-10: waves by the sea, birdsong by day, wind in Ruinwood's leaves; made in code on a worker thread |
 | scripts/systems/vehicles/boat_motion.gd, scripts/networking/boat_sync.gd, scripts/world/boat_body.gd | S7-18: rowboats: how they go over water (host, on the blocks); launching, seats, a pet in the bow, taking one up (saved as `boats`); how they look, rock and sound |
+| scripts/systems/vehicles/sled_motion.gd, scripts/networking/sled_sync.gd, scripts/world/sled_body.gd | S15-4: sleds, built on the rowboats (BoatSync): how they slide on snow (blocks of it, or after a snowfall: `snow_lies`) and hardly elsewhere (host, on the blocks); saved as `sleds`; how they look, tip, spray and sound |
 | scripts/world/jeep_body.gd | S5-14: how the jeep looks and sounds, all made in code |
 | scripts/systems/building/plant_grower.gd | S5-6 (host): grass spreads onto bare dirt, hung vines grow down, picked berry bushes ripen; all as world edits |
 | scripts/systems/building/farming.gd | S9-4: fields and crops: their blocks, stages, what they give, water near (pure functions). BuildingController hoes, waters and picks (host_work, host_pick); PlantGrower wets, dries and grows them |
@@ -178,7 +179,8 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/networking/waystone_sync.gd, scripts/ui/waystone_panel.gd | S7-13: waystones: the host keeps their names and which ones each player's compass is tied to (saved as `waystones`); the window to name and tie; the compass bar draws them |
 | scripts/networking/sign_sync.gd, scripts/ui/sign_panel.gd | S6-8: signs: the host keeps and checks the words (saved as `signs`); each peer draws those near; the window to write in |
 | scripts/systems/season/{christmas,festive_shapes}.gd, scripts/networking/christmas_sync.gd, scripts/ui/present_panel.gd, data/christmas.json | S6-10: the Christmas season (1 December to 5 January by the host's calendar): how its blocks look; the host putting it up and taking it down, trees, presents (saved as `christmas`), dressed villages; recipes with a `season` |
-| scripts/world/snow_cover.gd | S6-10: snow lying on what is open to the sky, in the block shader; only looks |
+| scripts/world/snow_cover.gd | S6-10: snow lying on what is open to the sky, in the block shader; only looks. S15-3: it comes with a snowfall and melts the next morning (Christmas.lying) |
+| scripts/world/snow_drifts.{gd,gdshader} | S15-5: snow banked up against the next step, so that snowy hills are soft slopes: which blocks have a bank (from what SnowCover knows); the shader gives it its shape. Only looks |
 | scripts/networking/character_sync.gd, scripts/ui/character_switch.gd | S6-11: playing on as yourself from another computer: the guest says who they are (F2), the host says yes, and their copy takes that player ID; who has played here is saved as `characters` |
 | Inventory.bag, ItemRegistry.room, Accessories.packs | S6-13: packs to wear: more slots at the end of the inventory while one is on (EditSync.handle_bag), and how they look on a back |
 | scripts/systems/player/first_steps.gd, scripts/ui/{first_steps_card,panel_tabs}.gd, data/first_steps.json | S6-14: a new player's first steps, one at a time (this player's own settings); the tabs that lead from each panel to the others |

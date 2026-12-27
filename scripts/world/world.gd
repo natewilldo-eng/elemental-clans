@@ -58,6 +58,7 @@ var pet_sync: PetSync
 var pet_care: PetCareSync
 var jeeps: JeepFleet
 var boats: BoatSync
+var sleds: SledSync
 ## NPCs who live at structures, and talking to them.
 var npc_sync: NpcSync
 var homecoming: Homecoming
@@ -532,7 +533,9 @@ func _start(p_seed: int) -> void:
 		return game != null and game.accessories != null and game.accessories.paints(game.id_of(peer)).has(id))
 	pet_sync.rides = func(id: String) -> Variant:
 		var seat: Variant = jeeps.pet_seat(id)
-		return seat if seat != null else boats.pet_seat(id)
+		if seat == null:
+			seat = boats.pet_seat(id)
+		return seat if seat != null else sleds.pet_seat(id)
 	pet_sync.is_riding = func(peer: int) -> bool: return jeeps.is_riding(peer) or jeeps.is_afloat(peer) or heart.is_inside(peer)
 	add_child(jeeps)
 	# S7-18: the players' rowboats.
@@ -544,11 +547,25 @@ func _start(p_seed: int) -> void:
 	boats.local_player = func() -> PlayerController: return local_player as PlayerController if is_instance_valid(local_player) else null
 	boats.busy = func(peer: int) -> bool:
 		var b := players.get_node_or_null(str(peer)) as PlayerController
-		return b == null or b.sleeping or b.on_chair or jeeps.is_riding(peer) or (sleigh_ride != null and sleigh_ride.is_riding(peer))
+		return b == null or b.sleeping or b.on_chair or jeeps.is_riding(peer) or sleds.is_riding(peer) or (sleigh_ride != null and sleigh_ride.is_riding(peer))
 	boats.swell = func() -> float: return 1.0 + 2.0 * day_night.storm_amount if day_night != null else 1.0
 	boats.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("boats") if not save.is_empty() else null)
 	jeeps.boats = boats
 	add_child(boats)
+	# S15-4: sleds.
+	sleds = SledSync.new()
+	sleds.name = "SledSync"  # same path on every peer: its RPCs depend on it
+	sleds.bodies = _player_bodies
+	sleds.player_for = edit_sync.player_for
+	sleds.pets = pet_sync
+	sleds.local_player = boats.local_player
+	sleds.busy = func(peer: int) -> bool:
+		var b := players.get_node_or_null(str(peer)) as PlayerController
+		return b == null or b.sleeping or b.on_chair or jeeps.is_riding(peer) or boats.is_riding(peer) or (sleigh_ride != null and sleigh_ride.is_riding(peer))
+	sleds.snow_lies = func() -> bool: return christmas != null and christmas.on and day_night != null and day_night.snow_lying() > 0.3
+	sleds.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("sleds") if not save.is_empty() else null)
+	jeeps.sleds = sleds
+	add_child(sleds)
 	# S5-35: going to another player, or bringing them here.
 	travel = TravelSync.new()
 	travel.name = "TravelSync"  # same path on every peer: its RPCs depend on it
@@ -788,6 +805,7 @@ func _start(p_seed: int) -> void:
 		saver.jeeps = jeeps.to_save
 		saver.settle = func() -> void: tree_faller.fall(0.0, true)
 		saver.boats = boats.to_save
+		saver.sleds = sleds.to_save
 		saver.puzzles = puzzles.to_save
 		saver.trails = trails.to_save
 		saver.storage = storage.to_save
@@ -889,7 +907,8 @@ func _in_the_way() -> Array:
 		if p.body != null:
 			out.append(p.body.global_position)
 	var wide: Array = jeeps.jeeps.map(func(j: JeepSync) -> Vector3: return j.motion.pos)
-	wide.append_array(boats.boats.values().map(func(b: BoatSync.Boat) -> Vector3: return b.motion.pos))
+	for b: BoatSync.Boat in boats.boats.values() + sleds.boats.values():
+		wide.append(b.motion.pos)
 	for at: Vector3 in wide:
 		for x: float in [-1.2, 0.0, 1.2]:
 			for z: float in [-1.2, 0.0, 1.2]:
@@ -1119,6 +1138,7 @@ func _start_terrain() -> void:
 	snow.tool = terrain.get_voxel_tool()
 	snow.tool.channel = VoxelBuffer.CHANNEL_TYPE
 	snow.setup(BlockLibrary.last_materials)
+	BlockLibrary.last_materials.append(snow.drifts.material)  # (SilenceView tells them all where no snow lies)
 	snow.on = christmas.on
 	snow.lies = func() -> float: return day_night.snow_lying() if day_night != null else 0.0  # (made later than this)
 	building.block_changed.connect(func(cell: Vector3i, _old: int, _new: int) -> void: snow.changed(cell))
@@ -1238,6 +1258,7 @@ func _setup_local_player() -> void:
 		compass_bar.setup(compass, players, func() -> Camera3D: return cam if is_instance_valid(cam) else null)
 		compass_bar.jeeps_at = jeeps.found_places
 		compass_bar.boats_at = boats.places_near
+		compass_bar.sleds_at = sleds.places_near
 		compass_bar.waystones = waystones
 		compass_bar.towns = towns
 		compass_bar.lantern_to = func() -> Variant: return lantern.goal if lantern.carrier != 0 and lantern.carrier == lantern.local_peer else null
@@ -1471,6 +1492,7 @@ func _setup_local_player() -> void:
 		if cause == "hunger":
 			prompt.show_message(Strings.t("hunger.hurts")))
 	interactor.boat_used.connect(boats.request_launch)
+	interactor.sled_used.connect(sleds.request_launch)
 	interactor.rod_used.connect(fishing.use)
 	food.ate.connect(func(item: String) -> void: prompt.show_message(Strings.t("meal.ate", {"dish": registry.display_name(item), "does": Meals.line(item)})))
 	food.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(FoodSync.ERRORS[why])))
@@ -1492,6 +1514,8 @@ func _setup_local_player() -> void:
 			prompt.show_message(Strings.t("ui.tool.hint_glass"))
 		elif interactor.selected_item() == BoatSync.ITEM:
 			prompt.show_message(Strings.t("boat.hint"))
+		elif interactor.selected_item() == SledSync.SLED:
+			prompt.show_message(Strings.t("sled.hint"))
 		elif Meals.can_eat(interactor.selected_item()) and (Meals.is_food(interactor.selected_item()) or not health.peaceful):
 			prompt.show_message(Strings.t("meal.hint_drink" if Meals.is_drink(interactor.selected_item()) else "meal.hint", {"dish": registry.display_name(interactor.selected_item()), "does": Meals.line(interactor.selected_item())}))
 		elif my_inventory.uses_left(interactor.selected) == 0:
@@ -1540,7 +1564,9 @@ func _setup_local_player() -> void:
 	# rest a few seconds (the veil darkens), then it is morning.
 	prompt.jeep = jeeps
 	prompt.boats = boats
+	prompt.sleds = sleds
 	boats.message.connect(prompt.show_message)
+	sleds.message.connect(prompt.show_message)
 	fishing.told.connect(func(text: String) -> void: prompt.show_message(text))
 	jeeps.message.connect(prompt.show_message)
 	if weather_events != null:

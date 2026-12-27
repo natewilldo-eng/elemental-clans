@@ -28,6 +28,8 @@ signal bitten(item: String, how: String)
 signal not_hungry
 ## S7-18: a rowboat in hand, on the water below `cell` (null: no water in reach), facing `yaw`.
 signal boat_used(slot: int, cell: Variant, yaw: float)
+## S15-4: a sled in hand, on the ground at the open `cell` (null: nothing in reach).
+signal sled_used(slot: int, cell: Variant, yaw: float)
 ## S8-9: a right click with a fishing rod, at the water below `top` (null: none in reach).
 signal rod_used(top: Variant)
 ## S6-8: a right click on a chair, a sign, a tape player or a waystone.
@@ -201,6 +203,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and selected_item() == BoatSync.ITEM:
 		boat_used.emit(selected, water_top_in_view(controller.block_at, camera.global_position, -camera.global_basis.z, REACH), camera.global_rotation.y)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
+			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and selected_item() == SledSync.SLED and not at_something():
+		sled_used.emit(selected, place_cell if has_target else null, camera.global_rotation.y)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and place_lily():

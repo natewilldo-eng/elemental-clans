@@ -84,7 +84,8 @@ extends Node
 ## 80: the Mist Captain (S14-2: ShipSync).
 ## 81: the Hollow King (S14-3: KingSync), and his halls (terrain 13; closed ones in `welcome`).
 ## 82: restored towns (S15-1: TownSync), and their people swap.
-const PROTOCOL_VERSION := 83
+## 84: sleds (S15-4: SledSync).
+const PROTOCOL_VERSION := 84
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.

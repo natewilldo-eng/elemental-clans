@@ -20,6 +20,7 @@
     {"q": "How do I split a stack?", "a": "In your pack, right click takes just one, and again takes one more. Shift and right click takes half."},
     {"q": "How do I swim fast, and dive?", "a": "Hold Shift and swim where you look: down to dive, up to come back. Walk off a high rock over water and you dive in head first. Watch your bubbles, and come up before they run out."},
     {"q": "How do I cross water?", "a": "Make a rowboat at a workbench, and right click on the water with it.", "items": ["rowboat"]},
+    {"q": "Where can I go sledding?", "a": "Make a sled at a workbench and right click on snow with it. Press E to sit on it, W to push off, A and D to steer, S to brake. High peaks always have snow. At Christmas a snowfall covers every hill until next morning.", "items": ["sled"]},
     {"q": "How do I glide?", "a": "Make a Breeze Fan. Hold it, jump from somewhere high, and keep Space pressed.", "items": ["breeze_fan"]},
     {"q": "How do I use the old jeep?", "a": "When you find one, press E on it. It tells you which parts it needs, and takes them from your pack."},
     {"q": "What is the dark mist?", "a": "It gathers at night away from lamps, and slowly wears you down. Torches and lanterns keep it off. Swing at a gloomwisp to drive it away.", "items": ["torch", "lantern"]},

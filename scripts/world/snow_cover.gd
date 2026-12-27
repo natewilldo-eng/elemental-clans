@@ -10,6 +10,8 @@ extends Node
 ## Columns across (a power of two: the shader wraps round with it).
 const SIDE := 64
 const UNKNOWN := -1000.0
+## Added to the height of a column where no snow stays (a path, a field, water), which is a block too high as well.
+const BARE := 0.25
 ## Microseconds a frame for columns not looked at yet, and for looking at old ones again (land that has loaded since).
 const BUDGET_USEC := 700
 const AGAIN_USEC := 120
@@ -35,6 +37,8 @@ var on := false
 var lies: Callable
 var amount := 0.0
 
+## S15-5: the snow banked up between blocks.
+var drifts: SnowDrifts
 var _tops := PackedFloat32Array()
 var _texture: ImageTexture
 var _corner := Vector2i(1 << 28, 0)
@@ -60,6 +64,12 @@ func setup(p_materials: Array[ShaderMaterial]) -> void:
 	var mid := Vector2i.ONE * (SIDE / 2)
 	_by_distance.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return mid.distance_squared_to(a) > mid.distance_squared_to(b))
 	_texture = ImageTexture.create_from_image(_image())
+	drifts = SnowDrifts.new()
+	drifts.name = "SnowDrifts"
+	drifts.material.set_shader_parameter("snow_map", _texture)
+	drifts.height = ground
+	drifts.snowy = func(c: Vector2i) -> bool: return not _is_bare(_tops[slot_of(c)])
+	add_child(drifts)
 	for m in materials:
 		m.set_shader_parameter("snow_map", _texture)
 		m.set_shader_parameter("snow_sea", float(TerrainGenerator.SEA_LEVEL) + 0.5)
@@ -89,6 +99,7 @@ func _process(delta: float) -> void:
 		for m in materials:
 			m.set_shader_parameter("snow_amount", amount * COVER)
 	if amount <= 0.0:
+		drifts.visible = false
 		return
 	if not _later.is_empty():
 		for e: Array in _later:
@@ -104,6 +115,23 @@ func _process(delta: float) -> void:
 	var cam: Camera3D = camera.call() if camera.is_valid() else null
 	if cam != null and tool != null:
 		look(cam.global_position)
+		drifts.show_snow(amount, _known(), cam.global_position.y)
+
+
+func _known() -> Rect2i:
+	return Rect2i(_corner, Vector2i(SIDE, SIDE))
+
+
+static func _is_bare(top: float) -> bool:
+	return fposmod(top, 0.5) == BARE
+
+
+## How high the ground is in column `c`, or UNKNOWN.
+func ground(c: Vector2i) -> float:
+	if not _known().has_point(c):
+		return UNKNOWN
+	var top := _tops[slot_of(c)]
+	return top - 1.0 - BARE if _is_bare(top) else top
 
 
 ## Keeps the map round `at`: columns that are new, nearest first, then some of the others again.
@@ -123,6 +151,7 @@ func look(at: Vector3) -> void:
 	while Time.get_ticks_usec() - start < AGAIN_USEC:
 		_again = (_again + 1) % (SIDE * SIDE)
 		_measure(_corner + Vector2i(_again % SIDE, _again / SIDE), y)
+	drifts.work(_known())
 	if _dirty:
 		_dirty = false
 		_texture.update(_image())
@@ -139,6 +168,7 @@ func _move_to(corner: Vector2i) -> void:
 		for c in _by_distance:
 			_waiting.append(corner + c)
 		_tops.fill(UNKNOWN)
+		drifts.clear()
 	else:  # a step: only the edges that came into reach
 		for i in absi(step.x):
 			var x := corner.x + (SIDE - 1 - i if step.x > 0 else i)
@@ -153,6 +183,7 @@ func _move_to(corner: Vector2i) -> void:
 
 func _new_column(c: Vector2i) -> void:
 	_tops[slot_of(c)] = UNKNOWN  # (what was in this slot is far behind now)
+	drifts.forget(slot_of(c))
 	_waiting.push_back(c)
 
 
@@ -172,6 +203,7 @@ func _measure(c: Vector2i, y: int) -> void:
 	if _tops[s] != top:
 		_tops[s] = top
 		_dirty = true
+		drifts.changed(c)
 
 
 func _is_there(c: Vector2i, y: int) -> bool:
@@ -192,7 +224,7 @@ func top_at(c: Vector2i, y: int) -> float:
 				LOW_ROOF:
 					return cell.y + 0.5
 				WATER:
-					return cell.y + 2.0  # (the bottom of a pond stays as it is)
+					return cell.y + 2.0 + BARE  # (the bottom of a pond stays as it is)
 		cell.y -= 1
 	return UNKNOWN
 

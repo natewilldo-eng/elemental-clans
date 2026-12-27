@@ -168,6 +168,7 @@
     "moonfish":        {"name": "Moonfish",         "max_stack": 16},
     "moonfish_pie":    {"name": "Moonfish Pie",     "max_stack": 16},
     "rowboat":         {"name": "Rowboat",          "max_stack": 1},
+    "sled":            {"name": "Sled",             "max_stack": 1},
     "hoe":             {"name": "Hoe",              "max_stack": 1, "dig": {"kind": "hoe", "speed": 1.0}, "uses": 120, "mend": {"stone": 1}},
     "watering_can":    {"name": "Watering Can",     "max_stack": 1, "dig": {"kind": "can", "speed": 1.0}, "uses": 200, "mend": {"planks": 1}},
     "sickle":          {"name": "Sickle",           "max_stack": 1, "dig": {"kind": "sickle", "speed": 1.0}, "uses": 100, "mend": {"stone": 1}},
