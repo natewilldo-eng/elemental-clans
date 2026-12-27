@@ -84,6 +84,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S14-1 | The Bell Thief: a chase over the roofs of a village at night, with magpies that carry bells off; a hand bell that calls your pets | Built, to be tried |
 | S14-2 | The Mist Captain: his ship of fog comes for the lighthouses that burn; one turns the great beam, the others keep his crew off the lamp; his spyglass | Built, to be tried |
 | S14-3 | The Hollow King: a hall under the halls of the old cities, whose gate opens when the old lamps burn; mirrors that throw light, his shield, stone guards; his crown | Built, to be tried |
+| S15-1 | A restored town comes alive (docs/TOWNS.md): homes, a shop, a garden and a bridge are noticed, in any style; a shopkeeper, a gardener and neighbors come; the town goes by its waystone's name | Built, to be tried |
 | S14 | Three more villains: the Bell Thief, the Mist Captain, the Hollow King (docs/VILLAINS.md) | Built |
 | S13-2 | The Snuffer in place of the Hush (asked for 2026-12-26: good against evil, and a real man): the last scene as a fight, his figure, pole, shades and words, his den and the torn page | Built, to be tried |
 | S13-3 | Lamps of the silent valley that nobody visits go dark again (asked for 2026-12-26) | Built |

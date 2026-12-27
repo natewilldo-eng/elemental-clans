@@ -61,6 +61,8 @@ var boats: BoatSync
 ## NPCs who live at structures, and talking to them.
 var npc_sync: NpcSync
 var homecoming: Homecoming
+## S15-1: old cities that come alive again.
+var towns: TownSync
 var villages: VillageSync
 ## S8-1: swapping things with village people.
 var trades: TradeSync
@@ -256,6 +258,9 @@ func _ready() -> void:
 	homecoming = Homecoming.new()
 	homecoming.name = "Homecoming"
 	add_child(homecoming)
+	towns = TownSync.new()
+	towns.name = "TownSync"  # same path on every peer: its RPCs depend on it
+	add_child(towns)
 	villages = VillageSync.new()
 	villages.name = "VillageSync"  # same path on every peer: its RPCs depend on it
 	villages.player_for = edit_sync.player_for
@@ -667,6 +672,7 @@ func _start(p_seed: int) -> void:
 		ship.load_saved(save.envelope.get("ship"))
 		king.load_saved(save.envelope.get("king"))
 	villages.setup(world_seed, building, npc_sync, 1 if edit_sync.is_host else 0, save.envelope.get("villages") if not save.is_empty() else null)
+	trades.towns = towns
 	trades.setup(world_seed, building, villages, 1 if edit_sync.is_host else 0, save.envelope.get("trades") if not save.is_empty() else null)
 	if edit_sync.is_host:
 		cloudbells = Cloudbells.new()
@@ -683,6 +689,12 @@ func _start(p_seed: int) -> void:
 	homecoming.now = func() -> float: return day_night.clock.day + day_night.clock.hour / 24.0
 	homecoming.setup(world_seed, structures, npc_sync, building, 1 if edit_sync.is_host else 0, save.envelope.get("folk") if not save.is_empty() else null)
 
+	towns.now = homecoming.now
+	towns.places = homecoming.places
+	towns.waystones = waystones
+	towns.gives_light = structures.light_data.gives_light
+	towns.beds = func() -> Array: return health.beds.values()
+	towns.setup(world_seed, building, npc_sync, 1 if edit_sync.is_host else 0, save.envelope.get("towns") if not save.is_empty() else null)
 	_setup_story(save.envelope.get("story") if not save.is_empty() else null)
 	booklet.setup(1 if edit_sync.is_host else 0)
 	enchant.setup(building, booklet, world_seed, 1 if edit_sync.is_host else 0)
@@ -786,6 +798,7 @@ func _start(p_seed: int) -> void:
 		saver.thief = thief.to_save
 		saver.ship = ship.to_save
 		saver.king = king.to_save
+		saver.towns = towns.to_save
 		saver.trades = trades.to_save
 		saver.cloudbells = cloudbells.to_save
 		saver.christmas = func() -> Dictionary: return christmas.to_save().merged({"sleigh": sleigh.to_save(), "lantern": lantern.to_save()})
@@ -1224,6 +1237,7 @@ func _setup_local_player() -> void:
 		compass_bar.jeeps_at = jeeps.found_places
 		compass_bar.boats_at = boats.places_near
 		compass_bar.waystones = waystones
+		compass_bar.towns = towns
 		compass_bar.lantern_to = func() -> Variant: return lantern.goal if lantern.carrier != 0 and lantern.carrier == lantern.local_peer else null
 		compass_bar.story_to = func() -> Variant:  # (S13-4: first of all to the lamp he is after)
 			var to: Variant = raids.goal(story.me.call()) if story.me.is_valid() else null
@@ -1417,7 +1431,9 @@ func _setup_local_player() -> void:
 			here = king.goals_at(p.global_position)
 		if here.is_empty():
 			here = story.goals_at(p.global_position)
-		return here if not here.is_empty() else PlaceGoals.at(p.global_position, structures, puzzles)
+		if here.is_empty():
+			here = PlaceGoals.at(p.global_position, structures, puzzles)
+		return here if not here.is_empty() else towns.goals_at(p.global_position)
 	add_child(goal_card)
 	settings.changed.connect(func(key: String) -> void:
 		if key == GameSettings.SHOW_FIRST_STEPS:
@@ -1614,6 +1630,7 @@ func _setup_local_player() -> void:
 		if Strings.has(done):
 			banner.announce(Strings.t(done), false))
 	homecoming.came_back.connect(func(text: String) -> void: banner.announce(text))
+	towns.came.connect(func(text: String) -> void: banner.announce(text))
 	structures.lamp_changed.connect(func(key: String, lit: bool, live: bool) -> void:
 		if structures.lamps[key].marker.get("story", false):
 			return  # (S10-1: StorySync says so)

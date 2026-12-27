@@ -21,6 +21,8 @@ const REFUSED := {"not_enough": "trade.not_enough", "no_space": "trade.no_space"
 var is_host := true
 var building: BuildingController
 var villages: VillageSync
+## Optional (S15-1): people of restored towns swap as well.
+var towns: TownSync
 ## HOST. Callable(peer) -> Node3D: that player's body, or null.
 var player_for: Callable
 ## HOST. Callable(peer) -> bool: may they ask for something again already? Optional.
@@ -76,25 +78,34 @@ static func has_stall(built: int) -> bool:
 	return (Favors.data().stages as Array).slice(0, built).any(func(s: Dictionary) -> bool: return s.what == "stall")
 
 
-## The person `key` is in their village, or -1 for anybody else.
+## Whoever `key` is, if they swap at all: {id (of their village or town), n (which of its people), place, work, stall}, or {}.
+func who(key: String) -> Dictionary:
+	var id := villages.village_of(key)
+	if id == "":
+		var them := towns.who(key) if towns != null else {}
+		return them.merged({"stall": them.work == "shop"}) if not them.is_empty() else {}
+	var n := person(key)
+	return {"id": id, "n": n, "place": villages.awake[id].place, "work": villages.work_of(id, n), "stall": stalls.has(id)} if n >= 0 else {}
+
+
+## The person `key` is in their village or town, or -1 for anybody else.
 func person(key: String) -> int:
 	var id := villages.village_of(key)
 	if id == "":
-		return -1
+		return int(towns.who(key).get("n", -1)) if towns != null else -1
 	var tail := key.trim_prefix(str(villages.awake[id].home) + ":person")
 	return int(tail) if tail.is_valid_int() else -1
 
 
 ## What resident `key` offers now: Trades.offers, each with "left" (how often it can still be made today). Empty for
-## those who are not of a village.
+## those who are not of a village or town.
 func offers_of(key: String) -> Array[Dictionary]:
-	var who := person(key)
-	if who < 0:
+	var them := who(key)
+	if them.is_empty():
 		return []
-	var id := villages.village_of(key)
-	var out := Trades.offers(_world_seed, villages.awake[id].place, who, day, stalls.has(id), villages.work_of(id, who))
+	var out := Trades.offers(_world_seed, them.place, them.n, day, them.stall, them.work)
 	for i in out.size():
-		out[i]["left"] = maxi(Trades.times() - int(done.get("%s/%d/%d" % [id, who, i], 0)), 0)
+		out[i]["left"] = maxi(Trades.times() - int(done.get("%s/%d/%d" % [them.id, them.n, i], 0)), 0)
 	return out
 
 
@@ -129,7 +140,8 @@ func handle_swap(peer: int, key: Variant, i: Variant, on_day: Variant) -> String
 	if why == "":
 		inv.remove(offers[i].want, offers[i].want_count)
 		inv.add(offers[i].give, offers[i].give_count)
-		var at := "%s/%d/%d" % [villages.village_of(key), person(key), i]
+		var them := who(key)
+		var at := "%s/%d/%d" % [them.id, them.n, i]
 		done[at] = int(done.get(at, 0)) + 1
 		_tell_all()
 	if peer == BuildingController.LOCAL_PLAYER_ID:

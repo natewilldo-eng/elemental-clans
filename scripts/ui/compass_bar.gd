@@ -27,6 +27,8 @@ var jeeps_at: Callable
 var boats_at: Callable
 ## Optional: the waystones this player's compass is tied to (S7-13).
 var waystones: WaystoneSync
+## Optional (S15-1): an old city that is a town again is called by its own name.
+var towns: TownSync
 ## Optional: Callable() -> Vector3 or null: where the village light this player carries is to go (S7-10).
 var lantern_to: Callable
 ## Optional: Callable() -> Vector3 or null: where the letter with the red ribbon leads (S10-1).
@@ -108,7 +110,8 @@ func marks(from: Vector3, forward: Vector3) -> Array:
 		var c: Vector2 = l.center
 		var at := CompassMath.offset_of(from, forward, Vector3(c.x, from.y, c.y))
 		if at != INF:
-			out.append({"kind": "landmark", "at": at, "text": title(Landmarks.name_of(sync.world_seed, l)), "color": Color(1.0, 0.9, 0.6), "near": false})
+			var town := towns.title_of(str(l.id)) if towns != null else ""
+			out.append({"kind": "landmark", "at": at, "text": town if town != "" else title(Landmarks.name_of(sync.world_seed, l)), "color": Color(1.0, 0.9, 0.6), "near": false})
 	for id: String in sync.my_rumors:  # S12-4: only heard of
 		var to: Vector2 = sync.my_rumors[id]
 		var at := CompassMath.offset_of(from, forward, Vector3(to.x, from.y, to.y))

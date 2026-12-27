@@ -28,6 +28,7 @@ func register(console: DebugConsole) -> void:
 	console.add_command("thief", cmd_thief)
 	console.add_command("ship", cmd_ship)
 	console.add_command("king", cmd_king)
+	console.add_command("town", cmd_town)
 	console.add_command("hurt", cmd_hurt)
 	console.add_command("hunger", cmd_hunger)
 	console.add_command("mist", cmd_mist)
@@ -161,6 +162,13 @@ func cmd_ship(_args: PackedStringArray) -> String:
 	if not w.edit_sync.is_host:
 		return Strings.t("debug.host_only")
 	return Strings.t("debug.ship" if w.ship.begin(true) else "debug.ship_no")
+
+
+## S15-1: /town: whoever is on their way to a restored town is there now (host).
+func cmd_town(_args: PackedStringArray) -> String:
+	if not w.edit_sync.is_host:
+		return Strings.t("debug.host_only")
+	return Strings.t("debug.town", {"n": w.towns.hurry()})
 
 
 ## S14-3: /king: in the halls under an old city: the Hollow King's gate opens, and he is at home (host).

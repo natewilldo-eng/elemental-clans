@@ -16,7 +16,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 46
+const FORMAT_VERSION := 47
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -291,7 +291,12 @@ static func migrate(env: Dictionary) -> Dictionary:
 		if not data.get("closed_thrones") is Array:
 			data["closed_thrones"] = []
 		data["format_version"] = 46
-	# if v < 47: ...future migration steps go here, in order...
+	if v < 47:
+		# v46 -> v47: who lives in the towns players have brought back to life (S15-1): nobody yet.
+		if not data.get("towns") is Dictionary:
+			data["towns"] = {}
+		data["format_version"] = 47
+	# if v < 48: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 

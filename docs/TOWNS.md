@@ -3,6 +3,11 @@
 Asked for by the family: in one of the old cities they mended the square, restored five buildings, and built a bridge, a garden and a shop. The
 game should notice. So far a mended square only brings its street-wardens (Homecoming), and nothing sees what else has been built there.
 
+**Built (S15-1),** fitted to what the family has really made: a shop needs no sign (any proper room with a table, a workbench or a chest and no bed will do;
+a sign settles which one it is); a garden needs no water; nobody moves into a house where a player sleeps, so a house that stands empty says on its card that a
+bed would bring somebody. The shopkeeper lives at the shop, the gardener waits in the square at night. The gardener waters dry fields in which something grows
+(crops already grow while nobody is near). Not yet: a town's bell for the Bell Thief, the booklet, a list of what the shop offers.
+
 **What the game looks for** (host, within an old city whose square is mended; looked over a little at a time, never all at once):
 
 - **A house:** a room with a floor, walls, a roof, a door and a light (RepairCheck's way of looking, for any shape), with a bed in it.

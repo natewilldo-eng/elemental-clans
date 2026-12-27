@@ -55,6 +55,10 @@
       ["farm_bread", 4, "lantern", 2], ["honey_cake", 3, "sunrise_lantern", 1], ["carrot_soup", 4, "sunrise_lantern", 1], ["bean_stew", 2, "lantern", 2], ["wildflower", 5, "clover_tea", 2],
       ["berry_tart", 4, "sunrise_lantern", 1]
     ],
+    "shop": [
+      ["stone", 14, "glass", 12], ["charcoal", 3, "lantern", 1], ["wheat", 5, "farm_bread", 2], ["coal", 3, "iron_ore", 2], ["glowcap", 4, "skystone", 1], ["clover", 5, "red_rug", 3],
+      ["berries", 8, "honey", 2], ["log", 8, "sunrise_lantern", 1], ["iron_ore", 6, "iron_ingot", 3], ["moss", 5, "birch_sapling", 3], ["carved_stone", 5, "skystone", 1], ["wildflower", 6, "smoked_fish", 1]
+    ],
     "square": [
       ["reeds", 5, "reed_bread", 2], ["berries", 7, "berry_tart", 2], ["glowcap", 2, "lantern", 1], ["skystone", 2, "sunrise_lantern", 1], ["clover", 4, "clover_tea", 2],
       ["charcoal", 4, "berry_tart", 2], ["snow", 4, "berry_tart", 2], ["shell_sand", 4, "lantern", 1], ["wheat", 6, "berry_tart", 2], ["carrots", 4, "lantern", 1]

@@ -1,0 +1,31 @@
+{
+  "format_version": 1,
+  "comment": "S15-1: what the people of a restored old city say (TownFolk), besides their trade's own lines (data/npcs/village/people.json). {village} is what the town is called: its waystone's name. 'seen': lines about what players have built there, said only while it stands; 'told' is what the AI knows of it.",
+  "neighbours": ["yard", "square", "loom", "stones", "square", "forge", "square", "yard"],
+  "persona": "You are {name}, the {role} of a small town in a gentle voxel world. It was an old, empty city until travelers mended its square and its houses, and you moved in. You are kind, plain-spoken and a little humorous, and thankful to whoever built your home. {trait} You believe that looking after things and one another keeps the creeping shadow back, but you never preach. Never promise gifts and never invent errands.",
+  "everyone": {
+    "greet": [
+      "Welcome to {village}! It is good to say that out loud.",
+      "Hello, friend! There are lights in the windows again. I counted them on my way over.",
+      "Good to see you! Come in off the road, there is room.",
+      "Hello there! We were just talking about you. Kindly, I promise."
+    ],
+    "chat": [
+      "When I was small they told us this city was only stones and ivy. Somebody should tell them again.",
+      "I heard there were lamps lit in the old city. I packed one bag and came to see. That was that.",
+      "You can still read the old names over some of the doors. We are thinking of adding ours underneath.",
+      "It was quiet here for such a long time. Now I can hear somebody hammering, and I sleep better for it."
+    ],
+    "farewell": [
+      "Come home soon.",
+      "Go well! We will keep the lamps lit in {village}.",
+      "Safe roads. You know where the door is, you may well have hung it."
+    ]
+  },
+  "seen": {
+    "bridge": {"lines": ["I walk over the bridge even when I have nothing to do on the other side.", "Whoever built that bridge thought about somebody they had never met. I like that."], "told": "Travelers built a new bridge near the town."},
+    "garden": {"lines": ["Have you smelled the garden after rain? Go and stand in it a while.", "The garden was somebody's idea on an ordinary afternoon. Look at it now."], "told": "Travelers planted a garden in the town."},
+    "shop": {"lines": ["There is a shop again! I bought nothing and stayed an hour.", "If you need something, ask at the shop. If you need nothing, ask there anyway."], "told": "The town has a shop again."},
+    "square": {"lines": ["They mended the square first. That was right. You need somewhere to meet before you need anything else."], "told": "Travelers mended the old square."}
+  }
+}

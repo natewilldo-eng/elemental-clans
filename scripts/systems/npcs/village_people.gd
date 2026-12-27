@@ -53,11 +53,12 @@ static func people(world_seed: int, p: Dictionary) -> Array[Dictionary]:
 	return out
 
 
-## Person `i` of village `p`, who works at `work`: named and employed as nobody in `taken` is (which they join).
-static func person(world_seed: int, p: Dictionary, i: int, work: String, taken: Array[String], known: Array) -> Dictionary:
+## Person `i` of village `p`, who works at `work`: named and employed as nobody in `taken` is (which they join). A town (S15-1, TownFolk)
+## has its own name, `called`, and `own` words: "everyone" and "persona" in place of the villages'.
+static func person(world_seed: int, p: Dictionary, i: int, work: String, taken: Array[String], known: Array, called: String = "", own: Dictionary = {}) -> Dictionary:
 	var d := data()
 	var c: Vector2i = p.center
-	var village := village_name(world_seed, c, p.biome)
+	var village := called if not own.is_empty() else village_name(world_seed, c, p.biome)
 	if not d.is_empty():
 		var k := (i + 1) * 40
 		var given := _untaken(d.given, taken, world_seed, c, k)
@@ -67,8 +68,8 @@ static func person(world_seed: int, p: Dictionary, i: int, work: String, taken: 
 		var words := {"name": full, "role": role.name, "village": village, "trait": _pick(d.traits, world_seed, c, k + 3)}
 		var lines := {}
 		for situation: String in ["greet", "chat", "farewell"]:
-			lines[situation] = ((role[situation] as Array) + (d.everyone[situation] as Array)).map(func(l: String) -> String: return l.format(words))
-		var knowledge: Array = ["You live in %s and work as its %s." % [village, role.name], "The lanterns in the square keep the dark mist out of the village."]
+			lines[situation] = ((role[situation] as Array) + (own.get("everyone", d.everyone)[situation] as Array)).map(func(l: String) -> String: return l.format(words))
+		var knowledge: Array = ["You live in %s and work as its %s." % [village if own.is_empty() else "this town", role.name], "The lanterns in the square keep the dark mist out of the village." if own.is_empty() else "The lights in the square keep the dark mist out of the town."]
 		for j in known.size():
 			var line: String = d.nearby[(i + j) % (d.nearby as Array).size()]
 			line = line.format(known[j])
@@ -79,10 +80,10 @@ static func person(world_seed: int, p: Dictionary, i: int, work: String, taken: 
 			"display_name": full,
 			"role": role.name,
 			"default_emotion": role.emotion,
-			"persona_prompt": str(d.persona).format(words),
+			"persona_prompt": str(own.get("persona", d.persona)).format(words),
 			"knowledge": knowledge,
 			"fallback_lines": lines,
-			"location": "the village of %s" % village,
+			"location": "the village of %s" % village if own.is_empty() else "an old city that travelers have brought back to life",
 			"look": with_figure({"skin": _pick(SKINS, world_seed, c, k + 4), "hair": _pick(HAIRS, world_seed, c, k + 5), "tunic": _pick(CLOTHS, world_seed, c, k + 6),
 				"cloak": _pick(CLOTHS, world_seed, c, k + 7).darkened(0.3), "trousers": _pick(DARKS, world_seed, c, k + 8), "boots": Color(0.24, 0.17, 0.12)}, full.get_slice(" ", 0), world_seed, c, 5000 + i * 10),
 		}
