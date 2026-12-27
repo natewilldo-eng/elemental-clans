@@ -25,6 +25,7 @@ func register(console: DebugConsole) -> void:
 	console.add_command("found", cmd_found)
 	console.add_command("hearts", cmd_hearts)
 	console.add_command("raid", cmd_raid)
+	console.add_command("thief", cmd_thief)
 	console.add_command("hurt", cmd_hurt)
 	console.add_command("hunger", cmd_hunger)
 	console.add_command("mist", cmd_mist)
@@ -151,6 +152,13 @@ func cmd_raid(_args: PackedStringArray) -> String:
 	if not w.edit_sync.is_host:
 		return Strings.t("debug.host_only")
 	return Strings.t("debug.raid" if not w.story.valley.is_empty() and w.raids.begin(true) else "debug.raid_no")
+
+
+## S14-1: /thief: the Bell Thief comes to the village you are in, whatever the hour (host).
+func cmd_thief(_args: PackedStringArray) -> String:
+	if not w.edit_sync.is_host:
+		return Strings.t("debug.host_only")
+	return Strings.t("debug.thief" if w.thief.begin(true) else "debug.thief_no")
 
 
 ## S7-0: /sleigh says where it is. Host: /sleigh new makes another one come down here.

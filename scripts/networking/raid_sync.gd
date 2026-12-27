@@ -49,6 +49,9 @@ var transport: Callable
 
 var raid: NightRaid = null
 
+## HOST. Somebody called him out (/raid): the hour does not matter.
+var called := false
+
 var _since := 0.0
 var _tick := 0.0
 var _said_on := -1000.0
@@ -103,7 +106,7 @@ func tick() -> void:
 	var hour := fposmod(t, 1.0) * 24.0
 	var night := hour >= StorySync.NIGHT_FROM or hour < StorySync.NIGHT_TO
 	if raid != null:
-		if raid.over == "" and (not night or lamps().get(raid.id) == null):
+		if raid.over == "" and (not night and not called or lamps().get(raid.id) == null):
 			raid.leave("dawn")
 		return
 	var days := float(raid_days.call()) if raid_days.is_valid() else 0.0
@@ -120,13 +123,13 @@ func tick() -> void:
 		begin()
 
 
-## HOST. He sets out, if somebody is in the valley to see it (or `anywhere`: /raid).
-func begin(anywhere := false) -> bool:
+## HOST. He sets out, if somebody is in the valley to see it. `p_called`: /raid, so he stays whatever the hour.
+func begin(p_called := false) -> bool:
 	var there := {}
 	var all := _people()
 	for peer: int in all:
 		var at: Vector3 = all[peer]
-		if anywhere or SilentValley.inside(Vector2(at.x, at.z), story.valley.center) > 0.2 and at.y > TerrainGenerator.SEA_LEVEL - 4:
+		if SilentValley.inside(Vector2(at.x, at.z), story.valley.center) > 0.2 and at.y > TerrainGenerator.SEA_LEVEL - 4:
 			there[peer] = at
 	if raid != null or there.is_empty():
 		return false
@@ -149,6 +152,7 @@ func begin(anywhere := false) -> bool:
 	if not r.begin(best, burning[best], there):
 		return false
 	raid = r
+	called = p_called
 	story.last_raid = float(story.now.call())
 	_tell_all("out")
 	return true
@@ -156,18 +160,23 @@ func begin(anywhere := false) -> bool:
 
 ## HOST. The ground to stand on at `at`, no more than `reach` blocks up or down from there; or NAN.
 func floor_at(at: Vector3, reach: int) -> float:
+	return ground(building, at, reach)
+
+
+## The same for anybody who walks over the land (S14-1).
+static func ground(blocks: BuildingController, at: Vector3, reach: int) -> float:
 	var c := Vector3i(at.floor())
 	for k in reach * 2 + 1:
 		@warning_ignore("integer_division")
 		var cell := c + Vector3i(0, (k + 1) / 2 * (1 if k % 2 == 1 else -1), 0)
-		var under := building.block_at(cell + Vector3i.DOWN)
-		if BuildingController.is_solid(under) and not BlockLibrary.is_leaves(under) and _is_free(cell) and _is_free(cell + Vector3i.UP):
+		var under := blocks.block_at(cell + Vector3i.DOWN)
+		if BuildingController.is_solid(under) and not BlockLibrary.is_leaves(under) and _is_free(blocks, cell) and _is_free(blocks, cell + Vector3i.UP):
 			return float(cell.y)
 	return NAN
 
 
-func _is_free(cell: Vector3i) -> bool:
-	var id := building.block_at(cell)
+static func _is_free(blocks: BuildingController, cell: Vector3i) -> bool:
+	var id := blocks.block_at(cell)
 	return not BlockLibrary.is_water(id) and (BlockLibrary.walk_through(id) or BlockLibrary.is_leaves(id))
 
 

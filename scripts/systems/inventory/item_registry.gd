@@ -7,7 +7,7 @@ extends RefCounted
 ## with what "mend" says (S6-2).
 
 ## Kinds of elemental tool an item can be ("tool" in data/items.json).
-const TOOL_KINDS := ["air", "light", "updraft"]
+const TOOL_KINDS := ["air", "light", "updraft", "bell"]
 
 var _items: Dictionary = {}
 

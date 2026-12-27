@@ -81,6 +81,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S13-4 | The Snuffer walks the silent valley by night and can be caught at a lamp (asked for 2026-12-26); the fight in the hall faster and fiercer: he charges, and strikes the floor; raising a light is on right click | Built, to be tried |
 | S13-5 | More creatures of the night (asked for 2026-12-26): stillshades and flits | Built, to be tried |
 | S15 | A restored town comes alive: people move into the houses, a shopkeeper, a gardener, the town's own name (asked for 2026-12-26; docs/TOWNS.md) | Planned |
+| S14-1 | The Bell Thief: a chase over the roofs of a village at night, with magpies that carry bells off; a hand bell that calls your pets | Built, to be tried |
 | S14 | Three more villains: the Bell Thief, the Mist Captain, the Hollow King (docs/VILLAINS.md) | Planned |
 | S13-2 | The Snuffer in place of the Hush (asked for 2026-12-26: good against evil, and a real man): the last scene as a fight, his figure, pole, shades and words, his den and the torn page | Built, to be tried |
 | S13-3 | Lamps of the silent valley that nobody visits go dark again (asked for 2026-12-26) | Built |

@@ -53,7 +53,12 @@ static func relapse_days(level: String) -> float:
 	return float(_of(level).get("relapse_days", 7.0))
 
 
-## S13-4: how many days there are between two nights on which he walks the valley (0: never).
+## S14-1: how many days there are between two visits of the Bell Thief to a village (0: never).
+static func thief_days(level: String) -> float:
+	return float(_of(level).get("thief_days", 3.0))
+
+
+## Every how many nights the Snuffer walks the silent valley (S13-4); 0: never.
 static func raid_days(level: String) -> float:
 	return float(_of(level).get("raid_days", 3.0))
 

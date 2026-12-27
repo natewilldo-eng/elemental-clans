@@ -226,3 +226,34 @@ func test_an_opened_chest_does_not_say_empty_while_its_contents_show() -> void:
 	assert_false(InteractPrompt.waits_for_message(chest, "tower_chest", false), "then the prompt")
 	assert_false(InteractPrompt.waits_for_message(chest, "", true), "another message: the prompt shows")
 	assert_false(InteractPrompt.waits_for_message({"type": "chest", "key": "other"}, "tower_chest", true))
+
+
+## S14-1: the hand bell: everybody hears it, and the ringer's own pets that sat get up.
+func test_a_hand_bell_calls_your_pets() -> void:
+	var h := _host()
+	var e: ElementSync = h.e
+	var pet := PetSync.new()
+	host.add_child(pet)
+	pet.setup(h.c, Vector3(4, 30, 4), null, 1)
+	e.pet = pet
+	var heard: Array = []
+	e.rang.connect(func(at: Vector3) -> void: heard.append(at))
+	var p: PetSync.Pet = pet.first
+	p.wild = false
+	h.mm.players[1] = {"name": "Host", "id": "a".repeat(32)}
+	p.owner_id = "a".repeat(32)
+	p.brain.machine.state = PetStateMachine.State.FOLLOWING
+	p.brain.sitting = true
+	h.me.global_position = p.body.global_position + Vector3(90, 0, 0)
+	assert_eq(e.handle_use(1, "hand_bell", Vector3.FORWARD, 0).error, "no_tool")
+	h.c.inventory.add("hand_bell", 1)
+	h.sent.clear()
+	assert_true(e.handle_use(1, "hand_bell", Vector3.FORWARD, 0).ok)
+	assert_true(p.brain.sitting, "too far away to hear it")
+	assert_eq(h.sent, [[2, &"bell_rung", [h.me.global_position + ElementSync.EYE]]])
+	h.me.global_position = p.body.global_position + Vector3(20, 0, 0)
+	assert_true(e.handle_use(1, "hand_bell", Vector3.FORWARD, 5000).ok)
+	assert_eq([p.brain.sitting, heard.size()], [false, 2])
+	assert_true(pet.pets_of(1).has(p), "it is theirs")
+	pet.free()
+	_free(h)

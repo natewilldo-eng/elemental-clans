@@ -19,7 +19,7 @@ const AI_LINES_PER_SESSION := 200
 ## S6-23: the item that shows hidden things, and how near one it grows warm (blocks).
 const DAWN_LENS := "dawn_lens"
 const WARM_REACH := 12.0
-const TOOL_HINTS := {"air": "ui.tool.hint_air", "light": "ui.tool.hint_light", "updraft": "ui.tool.hint_updraft"}
+const TOOL_HINTS := {"air": "ui.tool.hint_air", "light": "ui.tool.hint_light", "updraft": "ui.tool.hint_updraft", "bell": "ui.tool.hint_bell"}
 ## Message for each SleepSync refusal (others: ui.sleep.error.unknown).
 const SLEEP_ERRORS := {"not_night": "ui.sleep.error.not_night", "taken": "ui.sleep.error.taken",
 	"too_far": "ui.sleep.error.too_far"}
@@ -76,6 +76,9 @@ var heart: HeartSync
 var heart_view: HeartView
 var raids: RaidSync
 var raid_view: RaidView
+## S14-1: the Bell Thief in the villages at night.
+var thief: ThiefSync
+var thief_view: ThiefView
 ## The commands of the debug console.
 var debug: WorldDebug
 var tapes: TapeSync
@@ -274,6 +277,9 @@ func _ready() -> void:
 	raids = RaidSync.new()
 	raids.name = "RaidSync"  # same path on every peer: its RPCs depend on it
 	add_child(raids)
+	thief = ThiefSync.new()
+	thief.name = "ThiefSync"  # same path on every peer: its RPCs depend on it
+	add_child(thief)
 	heart = HeartSync.new()
 	heart.name = "HeartSync"  # same path on every peer: its RPCs depend on it
 	add_child(heart)
@@ -643,6 +649,8 @@ func _start(p_seed: int) -> void:
 	villages.places = homecoming.places
 	villages.id_for = booklet._id_of
 	villages.name_for = pet_sync._player_name
+	if edit_sync.is_host and not save.is_empty():
+		thief.load_saved(save.envelope.get("thief"))
 	villages.setup(world_seed, building, npc_sync, 1 if edit_sync.is_host else 0, save.envelope.get("villages") if not save.is_empty() else null)
 	trades.setup(world_seed, building, villages, 1 if edit_sync.is_host else 0, save.envelope.get("trades") if not save.is_empty() else null)
 	if edit_sync.is_host:
@@ -760,6 +768,7 @@ func _start(p_seed: int) -> void:
 		saver.tapes = tapes.to_save
 		saver.story = story.to_save
 		saver.villages = villages.to_save
+		saver.thief = thief.to_save
 		saver.trades = trades.to_save
 		saver.cloudbells = cloudbells.to_save
 		saver.christmas = func() -> Dictionary: return christmas.to_save().merged({"sleigh": sleigh.to_save(), "lantern": lantern.to_save()})
@@ -1201,8 +1210,10 @@ func _setup_local_player() -> void:
 		compass_bar.lantern_to = func() -> Variant: return lantern.goal if lantern.carrier != 0 and lantern.carrier == lantern.local_peer else null
 		compass_bar.story_to = func() -> Variant:  # (S13-4: first of all to the lamp he is after)
 			var to: Variant = raids.goal(story.me.call()) if story.me.is_valid() else null
+			if to == null and story.me.is_valid():
+				to = thief.goal(story.me.call())
 			return to if to != null else story.goal()
-		compass_bar.story_words = func() -> String: return "raid.compass" if story.me.is_valid() and raids.goal(story.me.call()) != null else story.goal_words()
+		compass_bar.story_words = func() -> String: return "raid.compass" if story.me.is_valid() and raids.goal(story.me.call()) != null else "thief.compass" if story.me.is_valid() and thief.goal(story.me.call()) != null else story.goal_words()
 		add_child(compass_bar)
 	if hearts_bar == null:
 		hearts_bar = HeartsBar.new()
@@ -1378,6 +1389,8 @@ func _setup_local_player() -> void:
 	goal_card.goals = func() -> Dictionary: 
 		var here := raids.goals_at(p.global_position)
 		if here.is_empty():
+			here = thief.goals_at(p.global_position)
+		if here.is_empty():
 			here = story.goals_at(p.global_position)
 		return here if not here.is_empty() else PlaceGoals.at(p.global_position, structures, puzzles)
 	add_child(goal_card)
@@ -1418,6 +1431,7 @@ func _setup_local_player() -> void:
 	interactor.rod_used.connect(fishing.use)
 	food.ate.connect(func(item: String) -> void: prompt.show_message(Strings.t("meal.ate", {"dish": registry.display_name(item), "does": Meals.line(item)})))
 	food.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(FoodSync.ERRORS[why])))
+	thief_view.swing = func() -> void: interactor.tapped.emit()
 	interactor.tool_used.connect(func(item: String) -> void: elements.request_use(item, -camera.global_basis.z))
 	p.can_glide = func() -> bool: return registry.tool_kind(interactor.selected_item()) == "air"
 	interactor.selection_changed.connect(func(_i: int) -> void:
@@ -1763,6 +1777,7 @@ func _setup_story(saved: Variant) -> void:
 	breeze.setup(story, building.block_at)
 	_setup_heart()
 	_setup_raids()
+	_setup_thief()
 	breeze.light = func() -> float: return DayClock.daylight(day_night.brightness)
 	add_child(breeze)
 
@@ -1864,6 +1879,35 @@ func _setup_raids() -> void:
 	raid_view.has_light = func() -> bool: return _carries_light(building.inventories.get(raids.local_peer) if raids.is_host else edit_sync.local_inventory)
 	raid_view.busy = heart.here
 	add_child(raid_view)
+
+
+## S14-1: the Bell Thief's nights in the villages, and the bells there.
+func _setup_thief() -> void:
+	thief.is_host = edit_sync.is_host
+	thief.local_peer = heart.local_peer
+	thief.building = building
+	thief.awake = func() -> Dictionary: return villages.awake
+	thief.bodies = _player_bodies
+	thief.now = villages.now
+	thief.hardness = heart.hardness
+	thief.thief_days = func() -> float: return Difficulty.thief_days(health.level)
+	thief.busy = func() -> bool: return raids.raid != null or lantern.carrier != 0 or lantern.song != "" or not heart.inside.is_empty()
+	thief.pushed.connect(func(impulse: Vector3) -> void: heart.knocked.emit(impulse))
+	thief.told.connect(func(what: String) -> void:
+		var near: bool = what == "dusk" or story.me.is_valid() and villages.awake.values().any(func(v: Dictionary) -> bool: return Vector3(v.origin).distance_to(story.me.call()) < ThiefSync.SEEN)
+		if near and what != "" and Strings.has("thief.told.%s" % what):
+			story.told.emit(Strings.t("thief.told.%s" % what)))
+	thief.prize.connect(func(bell: bool, full: bool) -> void:
+		story.told.emit(Strings.t("thief.prize_bell" if bell else "thief.prize"))
+		if full:
+			story.told.emit(Strings.t("thief.prize_full")))
+	thief_view = ThiefView.new()
+	thief_view.name = "ThiefView"
+	thief_view.setup(thief)
+	thief_view.bodies = _player_bodies
+	thief_view.block_at = building.block_at
+	add_child(thief_view)
+	elements.rang.connect(func(at: Vector3) -> void: thief_view.chime(at, 1.6, 0.0))
 
 
 ## Whether something in `inv` gives light: a torch, a lantern, a lamp of any kind.

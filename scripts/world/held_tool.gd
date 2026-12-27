@@ -63,12 +63,12 @@ func show_word(p_word: String) -> void:
 
 ## True for what has a shape of its own: tools that dig, the stick and the fishing rod.
 static func has_shape(p_item: String) -> bool:
-	return p_item == "stick" or p_item == Fishing.ROD or _registry != null and _registry.dig_kind(p_item) != ""
+	return p_item == "stick" or p_item == Fishing.ROD or p_item == ThiefSync.BELL or _registry != null and _registry.dig_kind(p_item) != ""
 
 
 static func _mesh_of(p_item: String) -> ArrayMesh:
 	if not _meshes.has(p_item):
-		_meshes[p_item] = PetShape.mesh(_rod() if p_item == Fishing.ROD else boxes(p_item, _registry.dig_kind(p_item)))
+		_meshes[p_item] = SoftShape.mesh(_bell()) if p_item == ThiefSync.BELL else PetShape.mesh(_rod() if p_item == Fishing.ROD else boxes(p_item, _registry.dig_kind(p_item)))
 	return _meshes[p_item]
 
 
@@ -119,6 +119,16 @@ static func _rod() -> Array:
 		out.append(PetShape.box(Vector3(thick, way.length() + 0.012, thick), (at + to) / 2.0, WOOD.lightened(0.05 + u * 0.12), Vector3(-atan2(-way.z, way.y), 0, 0)))
 		at = to
 	return out
+
+
+## S14-1: a hand bell, mouth down in front of the hand.
+static func _bell() -> Array:
+	var brass := ThiefBody.BRASS
+	return [SoftShape.shape(Vector3(0.05, 0.24, 0.05), Vector3(0, 0.02, 0), WOOD, Vector3.ZERO, SoftShape.PILL),
+		SoftShape.shape(Vector3(0.075, 0.04, 0.075), Vector3(0, 0.15, 0), brass.darkened(0.3), Vector3.ZERO, SoftShape.DISC),
+		SoftShape.shape(Vector3(0.19, 0.19, 0.19), Vector3(0, 0.25, 0), brass, Vector3.ZERO, Vector2(0.6, 1.0), 1.0, 0.6),
+		SoftShape.shape(Vector3(0.25, 0.05, 0.25), Vector3(0, 0.345, 0), brass.lightened(0.12), Vector3.ZERO, SoftShape.DISC, 1.0, 0.8),
+		SoftShape.shape(Vector3.ONE * 0.06, Vector3(0, 0.385, 0), brass.darkened(0.45))]
 
 
 ## S9-4: a watering can of staves and two hoops, its handle in the hand and its long spout pointing forward.

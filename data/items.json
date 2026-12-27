@@ -147,6 +147,7 @@
     "leaf_hat":      {"name": "Leafy Pet Hat", "max_stack": 16},
     "straw_bonnet":  {"name": "Straw Bonnet",  "max_stack": 16},
     "breeze_fan":    {"name": "Breeze Fan",    "max_stack": 1, "tool": "air"},
+    "hand_bell":     {"name": "Hand Bell",     "max_stack": 1, "tool": "bell"},
     "dawn_lens":     {"name": "Dawn Lens",     "max_stack": 1, "tool": "light"},
     "wood_pickaxe":  {"name": "Wooden Pickaxe", "max_stack": 1, "dig": {"kind": "pick", "speed": 2.5}, "uses": 75, "mend": {"planks": 2}},
     "wood_axe":      {"name": "Wooden Axe",     "max_stack": 1, "dig": {"kind": "axe", "speed": 2.5}, "uses": 75, "mend": {"planks": 2}},

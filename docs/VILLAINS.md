@@ -23,4 +23,9 @@ Rules for all of them, learned from the Snuffer:
 | Built on | VillagePeople's routes, roofs of the village pieces, RaidSync | LighthouseLight's beam, BoatSync, WeatherView's fog | LightBeam, PuzzleSync's mirrors, Catacombs |
 | Hard part | Running over roofs without getting stuck | A ship that moves, and a beam players steer | Mirrors that answer at once for everybody |
 
+**The Bell Thief is built (S14-1).** Every few nights (3; Gentle 4, Bold 2, Peaceful never) he comes to a village somebody is in. Four bells hang on
+the homes round the square. He looks at the one he wants, leaps down, unhooks it (1.2 seconds), dashes to the next home and is on its roof. Caught
+five times (one more for each further player) he gives up. A caught thief drops a bell; whoever gets there before the magpies saves it. With all
+four he runs for it, and can still be caught. If he gets away, the village hangs others and he is back the next night.
+
 What they share is taken out of NightRaid and RaidSync when the second one is built, not before.

@@ -45,7 +45,7 @@ func setup(p_sync: RaidSync) -> void:
 	_his.offset_top = 120
 	_his.add_theme_color_override("font_color", HIS_COLOUR)
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_hint.offset_top = 60
+	_hint.offset_top = 105
 	_hint.add_theme_font_size_override("font_size", 18)
 	_shades = ShadowView.new()  # (only for how they look)
 	_shades.setup(null, func() -> Camera3D: return get_viewport().get_camera_3d())

@@ -9,6 +9,8 @@ extends Node3D
 ##                      UPDRAFT_SECONDS: holding the Breeze Fan and Space then lifts you, so you can
 ##                      fly. When it ends you drift gently down. The HOST times it and the charm
 ##                      rests UPDRAFT_REST_SECONDS before it can be used again.
+##   Bell (Hand Bell, the thanks of a village that has kept its bells, S14-1): right click rings it: everybody near hears it, and the
+##                      ringer's own pets within BELL_CALLS that were sitting come along.
 ## Tools are items with "tool" in data/items.json, crafted at the workbench. The HOST checks every
 ## use: the player has the tool, is in the game, and is not using it faster than its cooldown.
 ##
@@ -16,6 +18,7 @@ extends Node3D
 ##   H -> C     air_push(impulse, player)     to the player the gust caught: their own peer moves them
 ##   H -> all   air_gust(origin, forward)     the gust, drawn on every peer
 ##   H -> all   light_shone(origin)           a flash of light; every peer reveals carvings near it
+##   H -> all   bell_rung(origin)             a hand bell; every peer hears it
 ##   H -> all   updraft(peer, seconds)      that player's updraft began (seconds left) or ended (0)
 ##
 ## Pushes and light change no saved state. Gliding is movement, so each player's own peer does it
@@ -30,6 +33,8 @@ signal use_refused(error: String, seconds: float)
 signal updraft_changed(peer: int, seconds: float)
 ## HOST (S4-15): the Dawn Lens shone from `eye` (gloomwisps near it fade).
 signal light_used(eye: Vector3)
+## On every peer: somebody has rung a hand bell at `at`.
+signal rang(at: Vector3)
 
 const PUSH_RANGE := 6.0
 ## How far off the look direction a target may be (cosine of the angle).
@@ -40,7 +45,8 @@ const PUSH_LIFT := 3.5
 ## How fast a push fades (m/s per second); PlayerController and PetBody use it too.
 const PUSH_DECAY := 12.0
 const LIGHT_RANGE := 8.0
-const COOLDOWN_MSEC := {"air": 700, "light": 2000, "updraft": 1000}
+const COOLDOWN_MSEC := {"air": 700, "light": 2000, "updraft": 1000, "bell": 1200}
+const BELL_CALLS := 48.0
 const UPDRAFT_SECONDS := 180.0
 const UPDRAFT_REST_SECONDS := 300.0
 const EYE := Vector3(0, 1.6, 0)
@@ -144,12 +150,26 @@ func handle_use(sender: int, item: Variant, forward: Variant, now_msec: int = -1
 				"wait": ceilf((int(flight.rest_until) - now) / 1000.0)}
 		_flights[sender] = {"ends": now + int(UPDRAFT_SECONDS * 1000.0), "rest_until": 0}
 		_tell_updraft(sender, UPDRAFT_SECONDS)
+	elif kind == "bell":
+		_call_pets(sender, body.global_position)
+		rang.emit(eye)
+		for id in _clients():
+			_send(id, &"bell_rung", [eye])
 	else:
 		light_used.emit(eye)
 		light_shone(eye)
 		for id in _clients():
 			_send(id, &"light_shone", [eye])
 	return out
+
+
+## HOST. The pets of `peer` near `at` that sit or sleep get up and follow.
+func _call_pets(peer: int, at: Vector3) -> void:
+	if pet == null:
+		return
+	for p: PetSync.Pet in pet.pets_of(peer):
+		if p.brain != null and p.brain.sitting and p.body.global_position.distance_to(at) < BELL_CALLS:
+			pet.handle_command(peer, p.id, "follow")
 
 
 ## HOST. Ends updrafts whose time is up (the charm then rests) and forgets players who left. Called
@@ -276,6 +296,13 @@ func air_gust(origin: Vector3, forward: Vector3) -> void:
 	p.global_position = origin + forward * 0.8 - Vector3(0, 0.3, 0)
 	p.emitting = true
 	p.finished.connect(p.queue_free)
+
+
+## H -> all.
+@rpc("authority", "call_remote", "unreliable")
+func bell_rung(origin: Vector3) -> void:
+	if origin.is_finite():
+		rang.emit(origin)
 
 
 ## H -> all (and the host itself): a warm flash at `origin`; carvings near it glow.

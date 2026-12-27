@@ -93,6 +93,8 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _fish(Color(0.42, 0.4, 0.78), Color(0.93, 0.93, 1.0), Color(1.0, 0.96, 0.72))
 		"breeze_fan":
 			return _fan()
+		"hand_bell":
+			return _hand_bell()
 		"dawn_lens":
 			return _lens()
 		"travel_pack", "big_travel_pack":
@@ -657,6 +659,20 @@ static func _fish(back: Color, belly: Color, spots: Color) -> Image:
 	_line(img, Vector2(14, 18), Vector2(14, 30), 0.8, edge)
 	_disc(img, Vector2(9, 21.5), 2.4, Color.WHITE)
 	_disc(img, Vector2(8.6, 21.5), 1.3, Color(0.08, 0.08, 0.1))
+	return img
+
+
+static func _hand_bell() -> Image:
+	var img := _blank()
+	var brass := Color(0.88, 0.69, 0.3)
+	_line(img, Vector2(24, 6), Vector2(24, 17), 3.2, Color(0.46, 0.3, 0.17))  # handle
+	_disc(img, Vector2(24, 21), 6.5, brass)
+	for y in range(20, 37):  # wider and wider to its rim
+		var w := 6.5 + pow((y - 20) / 16.0, 1.6) * 7.0
+		_line(img, Vector2(24 - w, y), Vector2(24 + w, y), 1.0, brass)
+	_line(img, Vector2(10, 37), Vector2(38, 37), 2.0, brass.darkened(0.25))
+	_disc(img, Vector2(24, 41), 3.2, brass.darkened(0.45))
+	_line(img, Vector2(19, 22), Vector2(16, 33), 1.4, brass.lightened(0.55))  # a shine down its side
 	return img
 
 
