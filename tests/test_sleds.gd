@@ -107,11 +107,13 @@ func test_walls_and_people_stop_it() -> void:
 			for x: int in [-1, 2]:
 				_walls[Vector3i(x, _height(z) + y, z)] = BlockLibrary.PLANKS
 	m = _sled(3.0)
-	_slide(m, 9.0, 1.0)
-	assert_true(m.pos.z > -19.7 and m.pos.z < -16.0, "in a dead end: %s" % m.pos)
-	var stuck := m.pos.z
+	for i in 9:
+		_slide(m, 1.0, 1.0)
+		assert_true(m.pos.z > -19.7, "in a dead end: %s" % m.pos)
+	assert_true(m.speed < 4.0, "%.1f" % m.speed)
+	m = _sled(-18.0)
 	_slide(m, 4.0, -1.0)
-	assert_true(m.pos.z > stuck + 2.0, "and back out again: %s" % m.pos)
+	assert_true(m.pos.z > -16.0, "and back out again: %s" % m.pos)
 	_walls = {}
 	m = _sled(3.0)
 	_slide(m, 9.0, 1.0, 0.0, [Vector3(0.5, _height(-20) + 1.0, -20.0)])
@@ -135,6 +137,34 @@ func test_it_flies_off_a_ledge_and_water_holds_it() -> void:
 	assert_true(flew and m.pos.z < 0.0, "%s" % m.pos)
 	assert_near(m.pos.y, FLAT - 8.0, 0.01, "on the water, not under it")
 	assert_true(m.at_rest())
+
+
+## S15-8: two blocks down it takes off instead of catching on the edge; slowly it only goes down; and a long run is fast.
+func test_it_catches_air_off_small_ledges() -> void:
+	for drop: int in [2, 3, 5]:
+		for speed: float in [1.5, 3.0, 6.0, 10.0, 18.0]:
+			var ledge := func(cell: Vector3i) -> int:
+				return TerrainGenerator.SNOW if cell.y <= (FLAT if cell.z >= 0 else FLAT - drop) else TerrainGenerator.AIR
+			var m := SledMotion.new(ledge)
+			m.place(Vector3(0.5, FLAT + 1.0, 1.5), 0.0)
+			m.ridden = true
+			m.speed = speed
+			var high := m.pos.y
+			var air := 0.0
+			for i in 60 * 3:
+				var was := m.pos
+				m.step(1.0 / 60.0, 1.0 if speed < 3.5 else 0.0, 0.0)
+				assert_eq(m.stopped_by, "", "%d down at %.1f: %s" % [drop, speed, m.pos])
+				high = maxf(high, m.pos.y)
+				air += Vector2(m.pos.x - was.x, m.pos.z - was.z).length() if m.flying else 0.0
+			assert_true(m.pos.z < -3.0 and is_equal_approx(m.pos.y, FLAT + 1.0 - drop), "%d down at %.1f: %s" % [drop, speed, m.pos])
+			if speed >= 6.0:
+				assert_true(high > FLAT + 1.02 and air > speed * 0.3, "%d down at %.1f: %.2f up, %.1f far" % [drop, speed, high - FLAT - 1.0, air])
+				assert_true(m.speed > speed * 0.5, "and slides on: %.1f of %.1f" % [m.speed, speed])
+	_made_of = TerrainGenerator.SNOW
+	_walls = {}
+	var down := _sled(3.0)
+	assert_true(_slide(down, 8.0, 0.0 if down.speed > 3.0 else 1.0) > 13.0)
 
 
 func test_wherever_anyone_steers_it_stays_on_the_ground() -> void:

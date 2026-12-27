@@ -178,6 +178,11 @@ var building: BuildingController
 var is_host := true
 ## HOST: Callable() -> Array of every player's position (Vector3).
 var player_positions: Callable
+## HOST, optional (S15-7): Callable() -> Array of Vector3: where the people who live in the world stand. Pets keep out of them.
+var people: Callable
+var _people_left := 0.0
+const PEOPLE_SECONDS := 0.2
+const PEOPLE_NEAR := 3.0
 ## HOST: Callable(peer_id) -> Node3D (that player's body, or null).
 var player_for: Callable
 ## Optional Callable(peer_id, method: StringName, args: Array) used instead of RPCs (tests).
@@ -340,6 +345,10 @@ func _physics_process(delta: float) -> void:
 	if not is_host or not _is_set_up:
 		return
 	var players: Array = player_positions.call() if player_positions.is_valid() else []
+	_people_left -= delta
+	if _people_left <= 0.0:
+		_people_left = PEOPLE_SECONDS
+		_look_for_people()
 	for p: Pet in pets.values():
 		if rides.is_valid() and rides.call(p.id) != null:
 			p.waiting = false  # JeepSync keeps it in its seat
@@ -349,6 +358,7 @@ func _physics_process(delta: float) -> void:
 			p.waiting = true
 			p.back_for = 0.0
 			_water_step(p, null, delta)
+			_company_step(p)
 			p.body.move_step(p.brain.decide(p.body.global_position, [], delta, null), delta)
 			_sync_state(p)
 			continue
@@ -380,9 +390,20 @@ func _physics_process(delta: float) -> void:
 				_send(id, &"pet_poses", [near])
 
 
+## Tells every creature who stands near it.
+func _look_for_people() -> void:
+	var all: Array = people.call() if people.is_valid() else []
+	for p: Pet in pets.values():
+		if p.brain != null and p.body != null:
+			var here := p.body.global_position
+			p.brain.people = all.filter(func(at: Vector3) -> bool: return at.distance_squared_to(here) < PEOPLE_NEAR * PEOPLE_NEAR)
+
+
 ## Tells `p` about the other pets near by, so each keeps its own place and habits (PetBrain.company).
 func _company_step(p: Pet) -> void:
 	p.brain.company = []
+	if not p.brain.stands_at.is_valid():
+		p.brain.stands_at = p.body.stands_at
 	if p.wild:
 		return
 	var leader := leader_peer_of(p)
@@ -401,8 +422,6 @@ func _company_step(p: Pet) -> void:
 			p.brain.company.append({"pos": q.body.global_position, "habit": q.brain.habit if together else ""})
 	p.brain.side = TAU * place / maxf(following, 1.0) + 0.6
 	p.brain.temperament = p.species.temperament
-	if not p.brain.stands_at.is_valid():
-		p.brain.stands_at = p.body.stands_at
 
 
 ## Pets that are not wild.

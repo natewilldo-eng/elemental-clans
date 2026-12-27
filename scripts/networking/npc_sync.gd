@@ -36,6 +36,10 @@ const BEDTIME := 21.0
 const UP_AGAIN := 6.3
 ## Nobody lies down in a bed that is further from them than this.
 const BED_NEAR := 3.5
+## S15-7: two of them never stand in one spot: they step aside (at most ASIDE each) until there is this much room between them.
+const ROOM := 0.8
+const ASIDE := 0.45
+const ASIDE_SECONDS := 0.2
 ## What the NPC is told about where it is (DialogueContext "location").
 const LOCATION_TEXT := "the old watchtower at the edge of the meadow"
 
@@ -55,6 +59,8 @@ var say_instead: Callable
 var news_for: Callable
 ## Optional Callable(peer_id, method: StringName, args: Array) used instead of RPCs (tests).
 var transport: Callable
+## Optional Callable(pos: Vector3) -> bool: whether somebody can stand there. Not set: anywhere.
+var stands_at: Callable
 ## Where the last line the host made came from ("ai" or "scripted") and why it fell back (debug).
 var last_source := ""
 var last_fallback_reason := ""
@@ -64,6 +70,9 @@ var _busy: Dictionary = {}  # peer -> true while their line is being made
 var _last_ask: Dictionary = {}  # peer -> msec of their last accepted question
 var _last_talk: Dictionary = {}  # "peer/key" -> msec, for greet vs chat
 var _called: Dictionary = {}  # key -> {pos, facing, walking, way: Array[Vector3] still to go, face: where to look, there, home: on their way back}
+var _aside: Dictionary = {}  # key -> how far they step aside (Vector3); those that do not are left out
+var _aside_now: Dictionary = {}  # the same, on the way there
+var _aside_left := 0.0
 var _face_left := 0.0
 var _face_key := ""
 var _face_at := Vector3.ZERO
@@ -371,10 +380,16 @@ func npc_line(key: String, line: String, _emotion: String) -> void:
 func _place_all(delta: float) -> void:
 	_face_left -= delta
 	_walk_called(delta)
+	_aside_left -= delta
+	if _aside_left <= 0.0:
+		_aside_left = ASIDE_SECONDS
+		_aside = make_room()
 	for key: String in residents:
 		var body: NpcBody = residents[key].body
 		var w := where(key)
-		body.position = w.pos
+		var aside: Vector3 = (_aside_now.get(key, Vector3.ZERO) as Vector3).lerp(_aside.get(key, Vector3.ZERO), 1.0 - exp(-delta * 5.0))
+		_aside_now[key] = aside
+		body.position = w.pos + aside
 		body.walking = w.walking
 		body.facing = w.facing
 		var sleeps := asleep(key)
@@ -383,6 +398,49 @@ func _place_all(delta: float) -> void:
 		if key == _face_key and _face_left > 0.0 and not w.walking:
 			var to := _face_at - body.position
 			body.facing = Vector3(to.x, 0, to.z)
+
+
+## S15-7: who has to step aside, and how far: {key: Vector3}. From where their day has them alone, so it is the same on every
+## peer. Those who stand move straight apart; those who walk keep to a side of their way.
+func make_room() -> Dictionary:
+	var out := {}
+	var up: Array = []  # [key, where] of all who are on their feet
+	for key: String in residents:
+		if not (asleep(key) and not _bed_of(key).is_empty()):
+			up.append([key, where(key)])
+	for i in up.size():
+		var a: Dictionary = up[i][1]
+		for j in range(i + 1, up.size()):
+			var b: Dictionary = up[j][1]
+			var gap: Vector3 = a.pos - b.pos
+			if absf(gap.x) >= ROOM or absf(gap.z) >= ROOM or absf(gap.y) > 1.2:
+				continue
+			gap.y = 0.0
+			if gap.length() >= ROOM:
+				continue
+			var first: bool = up[i][0] < up[j][0]
+			var way := gap.normalized() if gap.length() > 0.05 else Vector3.RIGHT if first else Vector3.LEFT
+			var far := (ROOM - gap.length()) * 0.5
+			var same: bool = (a.facing as Vector3).dot(b.facing) > 0.0
+			out[up[i][0]] = (out.get(up[i][0], Vector3.ZERO) as Vector3) + _way_aside(a, way, first or not same) * far
+			out[up[j][0]] = (out.get(up[j][0], Vector3.ZERO) as Vector3) + _way_aside(b, -way, not first or not same) * far
+	for key: String in out.keys():
+		var by := (out[key] as Vector3).limit_length(ASIDE)
+		var at: Vector3 = where(key).pos
+		out.erase(key)
+		for to: Vector3 in [by, by.rotated(Vector3.UP, PI * 0.5), by.rotated(Vector3.UP, -PI * 0.5)]:
+			if not stands_at.is_valid() or stands_at.call(at + to * 1.6):  # (with room for the shoulders)
+				out[key] = to
+				break
+	return out
+
+
+## `w`: where() of somebody. Which way they make room: `apart` if they stand, else to the right of their way (or the left).
+static func _way_aside(w: Dictionary, apart: Vector3, right: bool) -> Vector3:
+	if not w.walking or (w.facing as Vector3).length() < 0.01:
+		return apart
+	var side := (w.facing as Vector3).normalized().cross(Vector3.UP)
+	return side if right else -side
 
 
 func _send(peer: int, method: StringName, args: Array) -> void:

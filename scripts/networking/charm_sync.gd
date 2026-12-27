@@ -1,7 +1,8 @@
 class_name CharmSync
 extends Node3D
 ## S5-33: what the memory stones' keepsakes do, just by being carried in the pack:
-##   Sprout Charm  saplings its carrier plants grow in half the time (SaplingGrower.quick)
+##   Sprout Charm  saplings its carrier plants grow in half the time (SaplingGrower.quick).
+##                 S15-6: a right click with one spends it, and things grow at once (Sprouting)
 ##   Lamp Charm    a soft glow round its carrier at night, which keeps the dark mist back from them and from
 ##                 whoever walks beside them (DarkMist.lamps). Gloomwisps do not mind it.
 ##                 A glowing tool (S6-3) does the same.
@@ -11,10 +12,11 @@ extends Node3D
 ## everyone, since each peer works out the mist and the glow for itself:
 ##
 ##   H -> C   lamps_now(peers)   when it changes, and when somebody joins
+##   H -> all sprouted(cell)     a Sprout Charm was spent there: sparkles and a chime (what grew comes as edits)
 ##
 ## The world adds this node (named "CharmSync") from its first frame and calls setup() later.
 
-const SPROUT := "sprout_charm"
+const SPROUT := Sprouting.CHARM
 const LAMP := "lamp_charm"
 const STAR := "star_charm"
 const CLOUD := "cloudbell_charm"
@@ -25,6 +27,7 @@ const GLOW_RANGE := 6.5
 const GLOW_ENERGY := 0.8
 const GLOW_COLOR := Color(1.0, 0.8, 0.52)
 const GLOW_HEIGHT := 1.2
+const SPARKLE := Color(0.72, 0.95, 0.45)
 
 var is_host := true
 var building: BuildingController
@@ -50,6 +53,10 @@ func setup(p_building: BuildingController, p_mist: DarkMist, host_mode: int) -> 
 		var mm := get_node_or_null("/root/MultiplayerManager")
 		if mm != null:
 			mm.peer_joined.connect(func(id: int, _n: String) -> void: _send(id, &"lamps_now", [lamps]))
+		building.sprouted.connect(func(cell: Vector3i) -> void:
+			for id in _clients():
+				_send(id, &"sprouted", [cell])
+			_sparkle(cell))
 		check()
 
 
@@ -129,6 +136,24 @@ func lamps_now(peers: Variant) -> void:
 	for p: Variant in (peers as Array).slice(0, MAX_PEERS):
 		if p is int:
 			lamps.append(p)
+
+
+## H -> C.
+@rpc("authority", "call_remote", "reliable")
+func sprouted(cell: Variant) -> void:
+	if cell is Vector3i:
+		_sparkle(cell)
+
+
+func _sparkle(cell: Vector3i) -> void:
+	var at := Vector3(cell) + Vector3(0.5, 1.0, 0.5)
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if camera == null or camera.global_position.distance_to(at) > BlockEffects.MAX_DISTANCE:
+		return
+	var p := BlockEffects.burst(self, at, SPARKLE, 48, 2.2, 0.06, 1.6, true)
+	p.lifetime = 1.6
+	p.gravity = Vector3(0, 0.4, 0)
+	BlockEffects.sound(self, at, BlockSfx.chime(), -6.0)
 
 
 func _clients() -> Array:

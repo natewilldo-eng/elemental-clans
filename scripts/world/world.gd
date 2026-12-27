@@ -61,6 +61,7 @@ var boats: BoatSync
 var sleds: SledSync
 ## NPCs who live at structures, and talking to them.
 var npc_sync: NpcSync
+var _voxels: VoxelTool
 var homecoming: Homecoming
 ## S15-1: old cities that come alive again.
 var towns: TownSync
@@ -256,6 +257,8 @@ func _ready() -> void:
 	npc_sync.player_for = edit_sync.player_for
 	npc_sync.pet_info = pet_sync.told_of
 	add_child(npc_sync)
+	pet_sync.people = npc_sync.positions  # S15-7: nobody stands in anybody
+	npc_sync.stands_at = _room_to_stand
 	homecoming = Homecoming.new()
 	homecoming.name = "Homecoming"
 	add_child(homecoming)
@@ -590,6 +593,8 @@ func _start(p_seed: int) -> void:
 		if not save.is_empty():
 			grower.load_timers(WorldSaver.saplings_from(save.envelope))  # and keep their progress
 		add_child(grower)
+		grower.occupied = _in_the_way
+		building.grow_sapling = grower.grow  # S15-6: a Sprout Charm does it at once
 		plants = PlantGrower.new()
 		plants.name = "PlantGrower"
 		plants.raining = func() -> bool: return day_night != null and Weather.amount(world_seed, Weather.RAIN, day_night.clock.day, day_night.clock.hour) > 0.3
@@ -895,6 +900,16 @@ func _known_of(peer: int, pid: String) -> Dictionary:
 			out.mended.append("jeep/%d" % i)
 			out.mends.append("jeep")
 	return out
+
+
+## Whether somebody can stand at `at` (feet), level with where they are: free, and something under it.
+func _room_to_stand(at: Vector3) -> bool:
+	if _voxels == null:
+		_voxels = terrain.get_voxel_tool()
+		_voxels.channel = VoxelBuffer.CHANNEL_TYPE
+	var cell := Vector3i((at + Vector3(0, 0.6, 0)).floor())  # (they may stand on a slab)
+	return BlockLibrary.walk_through(_voxels.get_voxel(cell)) and BlockLibrary.walk_through(_voxels.get_voxel(cell + Vector3i.UP)) \
+		and not BlockLibrary.walk_through(_voxels.get_voxel(cell + Vector3i.DOWN))
 
 
 ## HOST. Where no log of a falling tree may land (S7-19): players, pets, villagers and what drives or floats.

@@ -65,6 +65,9 @@ const FAVOURITE := {"calm": "close", "curious": "sniff", "shy": "watch", "playfu
 const SETTLE_LEAVE := 5.5
 const ELBOW_ROOM := 0.9
 const STEP_APART_FOR := 2.0
+const TRY_AGAIN_AFTER := 5.0  # (then it tries once more: somebody may have moved)
+## S15-7: nor does it stand in the people of a village: this much room it leaves them.
+const PEOPLE_ROOM := 0.8
 const SPOT_WALK_FOR := 5.0
 
 ## Emitted when something a player should hear about happens: "injured", "lost", "spirit_return",
@@ -107,6 +110,8 @@ var _water_for := 0.0
 ## it follows someone else)}; which way from its person its own place is (radians); its temperament; and
 ## a Callable(pos: Vector3) -> bool telling whether it can stand there (no wall, water or long drop).
 var company: Array = []
+## S15-7: where people who live here stand near by (Vector3).
+var people: Array = []
 var side := 0.0
 var temperament := "curious"
 var stands_at: Callable
@@ -201,7 +206,7 @@ func decide(pos: Vector3, players: Array, dt: float, leader: Variant = null) -> 
 	if bed_spot is Vector3:
 		return _decide_bed(pos, dt, out)
 	_bed_walk_for = 0.0
-	var apart: Variant = _step_apart(pos, dt) if not wild_home is Vector3 else null
+	var apart: Variant = _step_apart(pos, dt)
 	if sitting:
 		out.pose = "sit"
 		_reset_follow()
@@ -210,9 +215,14 @@ func decide(pos: Vector3, players: Array, dt: float, leader: Variant = null) -> 
 			out.merge({"pose": "walk", "target": apart, "speed": walk_speed * 0.5}, true)
 		return out
 	if wild_home is Vector3:
-		return _decide_wild(pos, players, dt, out, leader)
+		var order := _decide_wild(pos, players, dt, out, leader)
+		if apart is Vector3 and order.target == null and order.teleport == null:
+			order.merge({"pose": "walk", "target": apart, "speed": walk_speed * 0.5}, true)
+		return order
 	var nearest: Variant = _nearest(pos, players)
 	if nearest == null:
+		if apart is Vector3:
+			out.merge({"pose": "walk", "target": apart, "speed": walk_speed * 0.5}, true)
 		return out
 	var target: Vector3 = leader if leader is Vector3 else nearest
 	var person := target
@@ -235,6 +245,8 @@ func decide(pos: Vector3, players: Array, dt: float, leader: Variant = null) -> 
 	habit = ""
 	if d <= FOLLOW_DISTANCE:
 		_reset_follow()
+		if apart is Vector3:
+			out.merge({"pose": "walk", "target": apart, "speed": walk_speed * 0.5}, true)
 		return out
 	if _stuck_from == Vector3.INF or pos.distance_to(_stuck_from) > STUCK_MOVE:
 		_stuck_from = pos
@@ -252,8 +264,8 @@ func decide(pos: Vector3, players: Array, dt: float, leader: Variant = null) -> 
 	out.target = target
 	if not company.is_empty():  # each to its own side, and round one another
 		out.target = target + _side_way() * 1.6
-		if apart is Vector3:
-			out.target = apart
+	if apart is Vector3:
+		out.target = apart
 	out.speed = run_speed if d > RUN_DISTANCE else walk_speed
 	return out
 
@@ -267,16 +279,15 @@ func _side_way() -> Vector3:
 func _step_apart(pos: Vector3, dt: float) -> Variant:
 	var push := Vector3.ZERO
 	for c: Dictionary in company:
-		var gap: Vector3 = pos - (c.pos as Vector3)
-		if absf(gap.y) > 1.2:
-			continue
-		gap.y = 0.0
-		if gap.length() < ELBOW_ROOM:
-			push += gap.normalized() if gap.length() > 0.05 else _side_way()
+		push += _push_from(pos, c.pos, ELBOW_ROOM)
+	for at: Vector3 in people:
+		push += _push_from(pos, at, PEOPLE_ROOM)
 	if push.length() < 0.01:
 		_apart_for = maxf(_apart_for - dt * 0.5, 0.0)
 		return null
-	_apart_for = minf(_apart_for + dt, STEP_APART_FOR + 1.0)
+	_apart_for += dt
+	if _apart_for > STEP_APART_FOR + TRY_AGAIN_AFTER:
+		_apart_for = 0.0
 	if _apart_for > STEP_APART_FOR:
 		return null
 	for turn: float in [0.0, 0.8, -0.8, 1.6, -1.6]:
@@ -284,6 +295,16 @@ func _step_apart(pos: Vector3, dt: float) -> Variant:
 		if _can_stand(to):
 			return to
 	return null
+
+
+func _push_from(pos: Vector3, other: Vector3, room: float) -> Vector3:
+	var gap := pos - other
+	if absf(gap.y) > 1.2:
+		return Vector3.ZERO
+	gap.y = 0.0
+	if gap.length() >= room:
+		return Vector3.ZERO
+	return gap.normalized() if gap.length() > 0.05 else _side_way()
 
 
 func _can_stand(at: Vector3) -> bool:

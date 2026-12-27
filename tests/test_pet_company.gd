@@ -102,3 +102,64 @@ func test_a_pet_on_its_own_is_as_before() -> void:
 	var b := PetBrain.new()
 	var o := b.decide(Vector3(2, 0, 0), [Vector3.ZERO], 0.1, Vector3.ZERO)
 	assert_eq([o.pose, o.target, b.habit], ["idle", null, ""])
+
+
+func test_pets_step_out_of_people() -> void:
+	# S15-7: alone with its person near, told to stay, waiting for an owner who is away, and wild.
+	for how: String in ["with", "stays", "away", "wild"]:
+		var b := PetBrain.new()
+		b.side = 1.0
+		b.sitting = how == "stays"
+		if how == "wild":
+			b.wild_home = Vector3(5, 0, 0)
+		var at := Vector3(5, 0, 0)
+		b.people = [Vector3(5, 0, 0)]
+		var players: Array = [] if how == "away" else [Vector3(6.5, 0, 0)] if how != "wild" else [Vector3(60, 0, 0)]
+		for k in 60:
+			var o := b.decide(at, players, STEP, null)
+			if o.target is Vector3:
+				at = at.move_toward(o.target, float(o.speed) * STEP)
+		assert_true(at.distance_to(Vector3(5, 0, 0)) >= PetBrain.PEOPLE_ROOM - 0.01, "%s: %.2f" % [how, at.distance_to(Vector3(5, 0, 0))])
+		assert_true(at.distance_to(Vector3(5, 0, 0)) < 1.6, "%s: no further than it must" % how)
+		b.people = [at + Vector3(0, 3, 0)]
+		assert_eq(b.decide(at, players, STEP, null).target if how != "with" else null, null, "somebody upstairs is not in the way")
+
+
+func test_people_make_room_for_one_another() -> void:
+	var n := NpcSync.new()
+	host.add_child(n)
+	n.set_process(false)
+	n._hour_override = 12.0
+	var spot := Vector3(10.5, 5, 10.5)
+	for i in 3:
+		n._add_body("p%d" % i, {"id": "p%d" % i, "display_name": "P", "look": {}, "role": ""}, null)
+		n._called["p%d" % i] = {"pos": spot + Vector3(0.1 * i, 0, 0), "facing": Vector3.BACK, "walking": false, "way": [], "face": spot + Vector3.BACK, "home": false}
+	n._called["p2"].pos = spot + Vector3(0, 4, 0)
+	var by := n.make_room()
+	assert_false(by.has("p2"), "upstairs")
+	var a: Vector3 = n._called.p0.pos + by.p0
+	var b: Vector3 = n._called.p1.pos + by.p1
+	assert_near(a.distance_to(b), NpcSync.ROOM, 0.01)
+	assert_eq(n.make_room(), by, "the same every time")
+	# Two on the same way together, and two who meet: each keeps to a side.
+	for turned: float in [1.0, -1.0]:
+		n._called.p1.pos = n._called.p0.pos
+		n._called.p0.merge({"walking": true, "facing": Vector3.BACK}, true)
+		n._called.p1.merge({"walking": true, "facing": Vector3.BACK * turned}, true)
+		by = n.make_room()
+		assert_near((by.p0 as Vector3).distance_to(by.p1), NpcSync.ROOM, 0.01)
+		assert_near((by.p0 as Vector3).z, 0.0, 0.001, "aside, not back")
+	# A wall on one side: they try the other ways, and stay where they are if there is none.
+	n._called.p0.walking = false
+	n._called.p1.walking = false
+	n.stands_at = func(at: Vector3) -> bool: return at.x > spot.x - 0.1
+	for key: String in n.make_room():
+		assert_true((n.make_room()[key] as Vector3).x > -0.1)
+	n.stands_at = func(_at: Vector3) -> bool: return false
+	assert_true(n.make_room().is_empty())
+	# It is what is drawn, a little at a time.
+	n.stands_at = Callable()
+	for i in 60:
+		n._place_all(0.05)
+	assert_near((n.residents.p0.body as Node3D).position.distance_to((n.residents.p1.body as Node3D).position), NpcSync.ROOM, 0.05)
+	n.free()

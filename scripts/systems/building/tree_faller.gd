@@ -39,7 +39,7 @@ const NEAR := 48.0  # (the land is loaded that far at every setting)
 ## No more is looked at in a frame, and no more of a big tree worked out, once this much time has gone.
 const FRAME_USEC := 2000
 ## From the lowest block of a tree that grows from a sapling to its tip, at most.
-const GROWN_REACH := 11
+const GROWN_REACH := 14
 ## How much of a crown must be there to know a grown tree by it.
 const LIKENESS := 0.5
 
@@ -558,6 +558,10 @@ func _grown_tree(pos: Vector3i) -> Dictionary:
 	var leaf := _leaf_over(pos)
 	if leaf == TerrainGenerator.AIR:
 		return {}
+	if leaf == TerrainGenerator.ELDER_LEAVES:
+		var giant := _grown_giant(pos)
+		if not giant.is_empty():
+			return giant
 	var best := {}
 	var most := LIKENESS
 	for sapling: int in BlockLibrary.SAPLING_KINDS:
@@ -575,6 +579,34 @@ func _grown_tree(pos: Vector3i) -> Dictionary:
 				most = like
 				best = one
 	return best
+
+
+## S15-6: the giant grown from four saplings whose trunk went through `pos`, or {}. (Asked first: a small crown fits into a
+## giant's.)
+func _grown_giant(pos: Vector3i) -> Dictionary:
+	for back in SaplingGrower.SQUARE:
+		for down in GROWN_REACH:
+			if building.edit_log.get_block(pos + Vector3i(0, -down, 0)) == WorldEditLog.NO_EDIT:
+				break
+			var tree := SaplingGrower.giant_for(pos - back + Vector3i(0, -down, 0))
+			if pos.y < int(tree.base) + int(tree.height) and _had_giant(tree):
+				var one := _entry(tree, false)
+				if _likeness(one) > LIKENESS:
+					return one
+	return {}
+
+
+## Whether the trunk of `tree` may have stood there (quick: a giant's crown takes a while to work out).
+func _had_giant(tree: Dictionary) -> bool:
+	var over := 0
+	for d in SaplingGrower.SQUARE:
+		var foot := Vector3i(int(tree.x), int(tree.base), int(tree.z)) + d
+		for up in int(tree.height):
+			var id := building.edit_log.get_block(foot + Vector3i(0, up, 0))
+			if id == WorldEditLog.NO_EDIT or BlockLibrary.is_leaves(id):
+				return false
+		over += 1 if BlockLibrary.is_leaves(building.edit_log.get_block(foot + Vector3i(0, int(tree.height), 0))) else 0
+	return over > 0
 
 
 ## The first leaves somebody (or a sapling) put straight over `pos`, with nothing but trunk between, or AIR.

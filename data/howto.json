@@ -31,6 +31,8 @@
     {"q": "How do I beat the Mist Captain?", "a": "He comes to lighthouses that burn. In the lamp room, hold right click to turn the light and keep it on his ship. Left click swats the hands of mist and balls of fog that go for the flame.", "items": []},
     {"q": "How do I catch the Bell Thief?", "a": "He comes to villages on some nights. He looks at the bell he wants next: be there first, and left click when he is close. Then grab the bell he drops before his magpies do. Swing at them, too.", "items": []},
     {"q": "What else is out there in the dark?", "a": "Flits come a few at a time and dart about. A stillshade is tall, and only moves while nobody looks at it. Swing at them, or stay near a light. None come in a Peaceful world.", "items": ["torch", "lantern"]},
+    {"q": "Can I make things grow at once?", "a": "Yes, with a Sprout Charm from a memory stone. Right click a sapling, a crop, a berry bush, a vine or the bare ground. It uses up the charm.", "items": ["sprout_charm"]},
+    {"q": "How do I grow a giant tree?", "a": "Plant four elderwood saplings in a square, two by two, with open sky above. They grow into one giant. The leaves of elderwood trees sometimes drop saplings.", "items": ["elder_sapling"]},
     {"q": "What does the Dawn Lens do?", "a": "Hold it and right click. Its light shows words and other things that nobody can see without it, and drives gloomwisps away.", "items": ["dawn_lens"]},
     {"q": "How do I open a chest with a sun on its lid?", "a": "Turn the mirrors in the square with E until the light reaches the stone with the same sun."},
     {"q": "What are the points for?", "a": "Each new level brings one. Beside a workbench or in an enchanted grove, press E and click a tool to enchant it."},

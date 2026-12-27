@@ -28,6 +28,8 @@ signal player_edited(player_id: int, old_id: int, new_id: int)
 ## HOST. S9-4: a player picked `count` of `item` from a ripe crop; and watered the field at `cell`.
 signal harvested(player_id: int, item: String, count: int)
 signal watered(cell: Vector3i)
+## HOST. S15-6: a Sprout Charm was spent on the block at `cell`.
+signal sprouted(cell: Vector3i)
 
 ## Peer id of the local player. The ENet host is always peer 1.
 const LOCAL_PLAYER_ID := 1
@@ -61,6 +63,8 @@ var clock: Callable = func() -> int: return Time.get_ticks_msec()
 const DIG_SLACK := 0.7
 ## CLIENT. Callable(cell, slot): asks the host for host_work.
 var send_work: Callable
+## HOST. S15-6: Callable(cell) -> bool: makes the sapling there a tree now (SaplingGrower.grow).
+var grow_sapling: Callable
 ## What a sickle takes all around, and how far (blocks to each side; one up and down).
 const GRASSES := [TerrainGenerator.TALL_GRASS, TerrainGenerator.BEACH_GRASS, TerrainGenerator.FERN, TerrainGenerator.REEDS]
 const SICKLE_REACH := 2
@@ -310,6 +314,8 @@ func _take_all(cells: Array[Vector3i], inv: Inventory, held: int, wears: bool) -
 ## S6-21. True if a right click with `item` does something to block `id`: a shovel treads a path (or loosens one again), a
 ## builder's hammer turns what faces a way, a hoe makes a field, a watering can wets it and a sickle picks what is ripe (S9-4).
 func workable(id: int, item: String) -> bool:
+	if item == Sprouting.CHARM:
+		return Sprouting.may(id)
 	match registry.dig_kind(item):
 		"shovel":
 			return id in BlockLibrary.SOIL or id == TerrainGenerator.PATH
@@ -342,6 +348,8 @@ func host_work(player_id: int, cell: Vector3i, eye: Variant, inv: Inventory, hel
 	var id := block_at(cell)
 	if not workable(id, inv.working_item(held)):
 		return {"ok": false, "error": "no_use"}
+	if inv.working_item(held) == Sprouting.CHARM:
+		return _sprout(cell, eye, inv, held)
 	var kind := registry.dig_kind(inv.working_item(held))
 	if kind == "can":
 		return _water(player_id, cell if Farming.is_farmland(id) else cell + Vector3i.DOWN, eye, inv, held)
@@ -365,6 +373,26 @@ func host_work(player_id: int, cell: Vector3i, eye: Variant, inv: Inventory, hel
 	if kind == "shovel" or kind == "hoe":
 		_lose_footing(player_id, cell, now, inv)
 	return result
+
+
+## HOST. S15-6: the charm in slot `held` is spent on `cell`, unless nothing can grow there.
+func _sprout(cell: Vector3i, eye: Variant, inv: Inventory, held: int) -> Dictionary:
+	if eye is Vector3 and (eye as Vector3).distance_to(Vector3(cell) + Vector3.ONE * 0.5) > edit_log.max_reach:
+		return {"ok": false, "error": "out_of_reach"}
+	if BlockLibrary.SAPLING_KINDS.has(block_at(cell)):
+		if not grow_sapling.is_valid() or not grow_sapling.call(cell):
+			return {"ok": false, "error": "no_room"}
+	else:
+		var grown := 0
+		var growth := Sprouting.growth(cell, block_at)
+		for at: Vector3i in growth:
+			if world_edit(at, int(growth[at])).ok:
+				grown += 1
+		if grown == 0:
+			return {"ok": false, "error": "nothing_grows"}
+	inv.take_from(held, 1)
+	sprouted.emit(cell)
+	return {"ok": true, "delta": {"seq": edit_log.seq}}
 
 
 ## HOST. S9-4: water over the field at `cell` and those around it.

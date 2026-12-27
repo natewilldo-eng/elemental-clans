@@ -22,12 +22,19 @@ const RETRY_SECONDS := 20.0
 ## How much of the wait is left for a sapling planted with a Sprout Charm in the pack (S5-33).
 const QUICK := 0.5
 
+## How near the middle of a trunk's place somebody may stand while it grows (blocks).
+const CLEAR := 0.8
+## S15-6: four elderwood saplings in a square grow into a giant like those of the Ancient Grove.
+const SQUARE: Array[Vector3i] = [Vector3i(0, 0, 0), Vector3i(1, 0, 0), Vector3i(0, 0, 1), Vector3i(1, 0, 1)]
+
 ## Emitted when a sapling at `pos` has become a tree.
 signal grew(pos: Vector3i)
 
 var building: BuildingController
 ## Optional Callable(peer: int) -> bool: whether what this player plants grows quickly.
 var quick: Callable
+## Optional Callable() -> Array of Vector3: the feet of everybody a trunk must not grow around.
+var occupied: Callable
 ## Saplings being watched: position -> seconds until they try to grow.
 var waiting: Dictionary = {}
 
@@ -72,12 +79,14 @@ func grow(pos: Vector3i) -> bool:
 	if not BlockLibrary.SAPLING_KINDS.has(sapling):
 		waiting.erase(pos)
 		return false
-	var tree := tree_for(pos, sapling)
+	var corner: Variant = square_at(pos, building.block_at) if sapling == BlockLibrary.ELDER_SAPLING else null
+	var tree := giant_for(corner) if corner != null else tree_for(pos, sapling)
 	var cells := tree_cells(tree)
 	var trunk := trunk_of(tree)
 	# The trunk above the sapling must be clear; leaves just skip cells that are taken.
+	var people: Array = occupied.call() if occupied.is_valid() else []
 	for cell: Vector3i in cells:
-		if cells[cell] == trunk and cell != pos and building.block_at(cell) != TerrainGenerator.AIR:
+		if cells[cell] == trunk and ((cell.y != pos.y and building.block_at(cell) != TerrainGenerator.AIR) or _stands_in(people, cell)):
 			return false
 	waiting.erase(pos)
 	building.world_edit(pos, trunk)  # the sapling becomes the bottom of the trunk
@@ -89,6 +98,28 @@ func grow(pos: Vector3i) -> bool:
 			building.world_edit(cell, int(cells[cell]))  # out-of-bounds cells are simply refused
 	grew.emit(pos)
 	return true
+
+
+static func _stands_in(people: Array, cell: Vector3i) -> bool:
+	for at: Vector3 in people:
+		if absf(at.x - cell.x - 0.5) < CLEAR and absf(at.z - cell.z - 0.5) < CLEAR and at.y > cell.y - 1.8 and at.y < cell.y + 1.0:
+			return true
+	return false
+
+
+## The corner (lowest x and z) of a square of four elderwood saplings that the one at `pos` is in, or null.
+static func square_at(pos: Vector3i, block_at: Callable) -> Variant:
+	for back in SQUARE:
+		var corner := pos - back
+		if SQUARE.all(func(d: Vector3i) -> bool: return block_at.call(corner + d) == BlockLibrary.ELDER_SAPLING):
+			return corner
+	return null
+
+
+## The giant that grows from the square at `corner`: the same every time for the same spot, 9 to 13 blocks of trunk.
+static func giant_for(corner: Vector3i) -> Dictionary:
+	return {"x": corner.x, "z": corner.z, "base": corner.y, "height": 9 + mini(4, int(TerrainGenerator.roll(corner.y, corner.x, corner.z) * 5.0)),
+		"kind": "elder", "radius": 4 + int(TerrainGenerator.roll(corner.x, corner.z, corner.y) * 1.99), "giant": true}
 
 
 ## Grows every sapling being watched now. Returns how many grew.

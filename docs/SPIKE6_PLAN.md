@@ -86,6 +86,9 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S14-3 | The Hollow King: a hall under the halls of the old cities, whose gate opens when the old lamps burn; mirrors that throw light, his shield, stone guards; his crown | Built, to be tried |
 | S15-1 | A restored town comes alive (docs/TOWNS.md): homes, a shop, a garden and a bridge are noticed, in any style; a shopkeeper, a gardener and neighbors come; the town goes by its waystone's name | Built, to be tried |
 | S15-2 | People of towns and villages sleep at night: in their own beds, or on their feet where there is none; talking wakes them; a town's shop is closed until morning | Built, to be tried |
+| S15-6 | A right click with a Sprout Charm spends it, and a sapling, crops, bushes, a vine or bare ground grow at once; four elderwood saplings in a square grow into a giant | Built, to be tried |
+| S15-7 | Pets and the people of villages and towns make room for one another instead of standing in the same block | Built, to be tried |
+| S15-8 | Sleds no longer catch on drops of two blocks: they fly off them, keep the speed they fall with, and go faster on long runs | Built, to be tried |
 | S15-5 | Snow drifts between the blocks of hills and mountains, and leans against walls and trees | Built, to be tried |
 | S15-4 | Sleds: made at a workbench, two seats and a pet in front; they slide on the snowy peaks all year and on every hill after a snowfall at Christmas | Built, to be tried |
 | S15-3 | In the Christmas season it snows now and then (when it would have rained); the snow lies overnight and melts the next morning | Built, to be tried |
