@@ -262,7 +262,10 @@ static func route(world_seed: int, p: Dictionary, n: int, site: int) -> NpcRoute
 static func newcomer(world_seed: int, p: Dictionary, n: int, people: Array[Dictionary]) -> Dictionary:
 	var taken: Array[String] = []
 	for one in people:
-		taken.append(str(one.display_name).get_slice(" ", 0))
-	for before in n:  # (nobody is called as another newcomer is)
+		taken.append_array([str(one.display_name).get_slice(" ", 0), str(one.manner)])
+	for before in n:  # (nobody is called as another newcomer is, nor just like them)
+		VillagePeople._untaken(VillagePeople.manners().keys(), taken, world_seed, p.center, (FIRST + before + 1) * 40 + 9)
 		VillagePeople._untaken(VillagePeople.data().given, taken, world_seed, p.center, (FIRST + before + 1) * 40)
-	return VillagePeople.person(world_seed, p, FIRST + n, str(steps()[n].work), taken, VillagePeople.places_known(world_seed, p))
+	var out := VillagePeople.person(world_seed, p, FIRST + n, str(steps()[n].work), taken, VillagePeople.places_known(world_seed, p))
+	VillagePeople.among(out, VillagePeople.first_names(people))
+	return out

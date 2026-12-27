@@ -16,6 +16,7 @@ const PACK_PREFIX := "pack:"
 
 static var _all: Dictionary = {}
 static var _packs: Dictionary = {}
+static var _gear: Dictionary = {}
 
 
 ## Every accessory: id -> {id, slot, boxes: [{on, size, at, color}]}, in the file's order.
@@ -37,8 +38,22 @@ static func packs() -> Dictionary:
 	return _packs
 
 
-## The boxes of accessory or pack `id`.
+## S16-1: what the people of the world wear for their trade ("gear"): never a player's.
+static func gear() -> Dictionary:
+	if _gear.is_empty():
+		_gear = read(JsonUtil.read_file(PATH), "gear")
+	return _gear
+
+
+## Where accessory or gear `id` is worn ("" for a pack).
+static func slot_of(id: String) -> String:
+	return str(all().get(id, gear().get(id, {})).get("slot", ""))
+
+
+## The boxes of accessory, gear or pack `id`.
 static func boxes_of(id: String) -> Array:
+	if gear().has(id):
+		return gear()[id].boxes
 	return (all().get(id, packs().get(id.trim_prefix(PACK_PREFIX) if id.begins_with(PACK_PREFIX) else "", {})) as Dictionary).get("boxes", [])
 
 

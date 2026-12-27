@@ -118,7 +118,7 @@ func build(p_look: Dictionary, wear: Array[String] = []) -> void:
 	_head.position = Vector3(0, 1.645, 0)
 	add_child(_head)
 	# (Under a hat the hair lies flat.)
-	var covered := wear.any(func(id: String) -> bool: return Accessories.all().get(id, {}).get("slot") == "head")
+	var covered := wear.any(func(id: String) -> bool: return Accessories.slot_of(id) == "head")
 	_head.add_child(_part(_face(look, girl) + _hair(look, covered)))
 	_eyes = _part(_eye_boxes(look, girl))
 	_eyes.position.y = EYES_Y
@@ -129,7 +129,7 @@ func build(p_look: Dictionary, wear: Array[String] = []) -> void:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var boxes: Array = []
 	for id in wear:
-		boxes.append_array(_fitted(Accessories.boxes_of(id), str(Accessories.all().get(id, {}).get("slot"))))
+		boxes.append_array(_fitted(Accessories.boxes_of(id), Accessories.slot_of(id)))
 	for on: String in ["head", "body"]:
 		var there := _worn(boxes.filter(func(b: Dictionary) -> bool: return b.on == on))
 		if not there.is_empty():

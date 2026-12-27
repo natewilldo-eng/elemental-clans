@@ -2,13 +2,13 @@
   "format_version": 1,
   "comment": "S15-1: what the people of a restored old city say (TownFolk), besides their trade's own lines (data/npcs/village/people.json). {village} is what the town is called: its waystone's name. 'seen': lines about what players have built there, said only while it stands; 'told' is what the AI knows of it.",
   "neighbours": ["yard", "square", "loom", "stones", "square", "forge", "square", "yard"],
-  "persona": "You are {name}, the {role} of a small town in a gentle voxel world. It was an old, empty city until travelers mended its square and its houses, and you moved in. You are kind, plain-spoken and a little humorous, and thankful to whoever built your home. {trait} You believe that looking after things and one another keeps the creeping shadow back, but you never preach. Never promise gifts and never invent errands.",
+  "persona": "You are {name}, the {role} of a small town in a gentle voxel world. It was an old, empty city until travelers mended its square and its houses, and you moved in. You are warm underneath, and thankful to whoever built your home. {trait} You believe that looking after things and one another keeps the creeping shadow back, but you never preach. Never promise gifts and never invent errands.",
   "everyone": {
     "greet": [
       "Welcome to {village}! It is good to say that out loud.",
-      "Hello, friend! There are lights in the windows again. I counted them on my way over.",
-      "Good to see you! Come in off the road, there is room.",
-      "Hello there! We were just talking about you. Kindly, I promise."
+      "Hello, friend! There are lights in the windows of {village} again. I counted them on my way over.",
+      "Welcome to {village}! Come in off the road. It is our only road, and you are blocking it.",
+      "Hello there! All of {village} was just talking about you. Mostly kindly."
     ],
     "chat": [
       "When I was small they told us this city was only stones and ivy. Somebody should tell them again.",

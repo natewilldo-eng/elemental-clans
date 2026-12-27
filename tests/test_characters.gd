@@ -201,17 +201,21 @@ func test_the_people_of_the_world_look_like_their_names() -> void:
 		assert_false((d.women as Array).has(n) and (d.men as Array).has(n), n)
 	var c := Vector2i(12, 40)
 	var beards := 0
+	var grown := 0
 	for i in 60:
 		var a := VillagePeople.with_figure({"skin": Color.WHITE}, "Cora", 12345, c, i * 10)
-		assert_eq([a.figure, a.beard, a.skin], ["girl", false, Color.WHITE])
+		assert_true(a.figure in ["girl", "woman"] and a.beard in [false, "none"] and a.skin == Color.WHITE)
+		assert_true(a.tall >= 0.9 and a.tall <= 1.07)
+		grown += int(a.figure == "woman")
 		assert_true(PlayerLook.CHOICES.style.has(a.style) and PlayerLook.CHOICES.outfit.has(a.outfit) and a.eyes is Color)
 		var b := VillagePeople.with_figure({}, "Bram", 12345, c, i * 10)
-		assert_eq(b.figure, "boy")
+		assert_true(b.figure in ["boy", "man"])
 		assert_true(b.outfit != "dress")
-		beards += int(b.beard)
-	assert_true(beards in range(8, 35), str(beards))
+		beards += int(b.beard is String and b.beard != "none" or b.beard is bool and b.beard)
+	assert_true(beards in range(12, 45), str(beards))
+	assert_true(grown in range(30, 55), "%d of 60 are grown up" % grown)
 	for k in 20:
-		assert_eq(VillagePeople.with_figure({}, "Rowan", 1, c, k).figure, "boy", "Rowan is a man")
+		assert_true(VillagePeople.with_figure({}, "Rowan", 1, c, k).figure in ["boy", "man"], "Rowan is a man")
 	assert_eq(VillagePeople.with_figure({}, "Rowan", 1, c, 4), VillagePeople.with_figure({}, "Rowan", 1, c, 4), "the same on every PC")
 
 

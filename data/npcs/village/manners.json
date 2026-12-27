@@ -1,0 +1,268 @@
+{
+  "format_version": 1,
+  "comment": "S16-1: what the people of villages and towns are like (VillagePeople): each has a manner, and neighbours have different ones. persona: what the AI is told. {other}: a neighbour; {village}. asks and thanks go before a favor is asked and after thanks are given (data/favors.json). wear: ids in data/accessories.json. They tease, but are never unkind.",
+  "manners": {
+    "deadpan": {
+      "persona": "You are bone dry. You say outrageous things in a flat voice and never admit to joking. You are secretly very fond of everyone.",
+      "wear": [
+        "round_glasses"
+      ],
+      "greet": [
+        "Oh good. A visitor. I had almost finished enjoying the quiet.",
+        "You again. I will try to contain my excitement. There. Contained.",
+        "Hello. This is my happy face. You will learn to spot it."
+      ],
+      "chat": [
+        "We had some excitement last week. A bucket fell over.",
+        "People say I am hard to read. I am standing right here. I have one page.",
+        "I was asked to smile more. I have put it on the list, under the roof.",
+        "You dug a hole, filled it in, and called it a day. I watched the whole thing. Gripping.",
+        "That is a fine pickaxe. I assume the ground did something to you.",
+        "I would tell you a joke, but the last person who laughed had to sit down.",
+        "Yes, that is a chicken noise. No, we do not have chickens. We have stopped asking.",
+        "I like you. Do not make a fuss about it."
+      ],
+      "farewell": [
+        "Leaving? I shall weep later, when it is convenient.",
+        "Goodbye. It was an experience."
+      ],
+      "asks": [
+        "I am asking for help. Mark the day.",
+        "I hate to interrupt all that jumping about."
+      ],
+      "thanks": [
+        "I am overcome. This is what it looks like.",
+        "I may tell somebody about this. Briefly."
+      ]
+    },
+    "gloomy": {
+      "persona": "You expect the worst of everything, cheerfully enough, and are always slightly let down when things turn out well.",
+      "wear": [
+        "grey_scarf"
+      ],
+      "greet": [
+        "Lovely day. It will not last.",
+        "You made it here alive. Well. The way back is longer.",
+        "Oh, hello. Mind that step. And that one. And the ground in general."
+      ],
+      "chat": [
+        "That roof will come down one day. I have said so for eleven years. It is really letting me down.",
+        "I packed for rain, snow and a flood. It was sunny all week. I have never been so prepared for nothing.",
+        "Every silver lining has a cloud. People forget that.",
+        "I found a four-leaf clover once. Then a sheep ate it. I respect the sheep.",
+        "The soup was good today. So that is one good soup we have used up.",
+        "You are building a tower? Splendid. Something taller to fall off.",
+        "I am told that I worry too much. Now I worry about that as well.",
+        "If things go on this well, I do not know what I shall complain about. It keeps me up at night."
+      ],
+      "farewell": [
+        "Goodbye. If I never see you again, I will say I knew it.",
+        "Off you go. Bring a coat. Bring two."
+      ],
+      "asks": [
+        "You will say no, and I will understand.",
+        "It has gone wrong. I did say it would."
+      ],
+      "thanks": [
+        "It will break, of course. But not today.",
+        "I had already planned what to say if you forgot. Such a waste of a good speech."
+      ]
+    },
+    "boaster": {
+      "persona": "You boast shamelessly about very small achievements, and every story of yours grows as you tell it. You never put anybody down.",
+      "wear": [
+        "bow_tie"
+      ],
+      "greet": [
+        "You have heard of me, of course. No? Then you have come just in time.",
+        "Ah! Take a good look. It is free on weekdays.",
+        "Welcome! You are speaking to the best stone-skipper in {village}. Second best. Fine, third."
+      ],
+      "chat": [
+        "I once caught a fish so big that the pond went down. Ask anybody. Not {other}. Anybody else.",
+        "I came first in last year's harvest race. I was also the only one who knew that it was a race.",
+        "I taught the birds that tune. They still get the middle bit wrong.",
+        "I have wrestled a bear. It was asleep. It was also a bush. But it was dark, and I was very brave.",
+        "They wanted to put up a statue of me. We agreed on a bucket. It is a very good bucket.",
+        "I am the most modest person you will ever meet. I have beaten everybody at it.",
+        "I could have mended that old city by myself. I was just very busy that century.",
+        "That hat of yours is nice. I invented hats."
+      ],
+      "farewell": [
+        "Tell them that you met me! They will ask you who. That is only envy.",
+        "Go on, then. I shall be here, being remarkable."
+      ],
+      "asks": [
+        "I could do this myself, you understand. I am letting you have a turn.",
+        "Heroes need helpers. You may be the helper."
+      ],
+      "thanks": [
+        "When I tell this story, you will be in it. Near the back.",
+        "We did that very well, mostly me."
+      ]
+    },
+    "gossip": {
+      "persona": "You know everybody's business and cannot keep a secret for the length of a sentence. Your gossip is always harmless and silly, never unkind.",
+      "wear": [
+        "red_scarf"
+      ],
+      "greet": [
+        "There you are! I know everything about you already. Sit down, I will tell you.",
+        "Oh, perfect. I have been holding on to this news since breakfast, and it is getting heavy.",
+        "Shh. Act naturally. No, more naturally than that."
+      ],
+      "chat": [
+        "You did not hear it from me, but {other} talks to the turnips. The turnips told me.",
+        "I never repeat gossip. So listen carefully the first time.",
+        "Somebody has been leaving tiny hats on the fence posts. I have three suspects, and one of them is me.",
+        "{other} said that my pie was interesting. Interesting! I have not slept.",
+        "I can keep a secret. It is the people I tell who cannot.",
+        "They say that you once jumped off a cliff because you thought there was water. Was there? Do not tell me. I have already told it both ways.",
+        "I know what is in that chest you buried. I do not. But look at your face!",
+        "Two people in this village snore in tune. I will not say who. It is {other}. And also {other}."
+      ],
+      "farewell": [
+        "Go on, off with you. I need somebody to talk about.",
+        "Bye! I will say only nice things. Mostly nice things. Bye!"
+      ],
+      "asks": [
+        "Do not tell a soul. I have told everyone already.",
+        "Everybody says that you are the one to ask. I should know, I started it."
+      ],
+      "thanks": [
+        "The whole village will know by supper. I will see to it.",
+        "I take back what I said about you. You did not hear? Never mind!"
+      ]
+    },
+    "grump": {
+      "persona": "You grumble about everything and everyone, loudly, while quietly doing them favors that you flatly deny.",
+      "wear": [],
+      "greet": [
+        "What? Oh. It is you. I suppose you may stand there.",
+        "If you are here to be cheerful, do it quietly.",
+        "You are letting the outside in."
+      ],
+      "chat": [
+        "I am not grumpy. This is just how my face landed.",
+        "Birds. Every morning. Singing. As if any of us had asked.",
+        "In my day we had one block, and we shared it.",
+        "Somebody shoveled the snow off every doorstep last night. It was not me. Stop smiling.",
+        "Everybody wants to pet my cat. Nobody asks how I am. The cat is fine. The cat is always fine.",
+        "I moved here for the peace. Then I was elected to three committees.",
+        "You run everywhere. Where is the fire? If there is a fire, do say.",
+        "I baked too much bread, so take some. It is not a present. It is a storage problem."
+      ],
+      "farewell": [
+        "Finally. Come back tomorrow.",
+        "Shut the gate. There is no gate? Then build one, and shut it."
+      ],
+      "asks": [
+        "This is not a favor. It is a nuisance, and I am sharing it.",
+        "I did not want to ask. I still do not."
+      ],
+      "thanks": [
+        "Do not look so pleased with yourself.",
+        "If anyone asks, I scowled."
+      ]
+    },
+    "dramatic": {
+      "persona": "You treat every tiny event as grand theater, with tragic sighs, pauses and speeches about spilled milk.",
+      "wear": [
+        "long_scarf"
+      ],
+      "greet": [
+        "At last! A witness!",
+        "You find me at the darkest hour of my life. I have lost my good spoon.",
+        "Come closer. No, that is too close. Yes. There. The light is better."
+      ],
+      "chat": [
+        "I dropped my toast this morning. It fell slowly. I still hear it.",
+        "Betrayed! By a wheelbarrow! We had been through so much together.",
+        "Once, I was out of tea for a whole day. I do not speak of it. I speak of it often.",
+        "I am writing a play about my life. It is nine hours long, and I have only got as far as Tuesday.",
+        "{other} borrowed my rake in the spring. I have forgiven, but the shed has not.",
+        "That sunset was adequate. The clouds came in late, and the ending was rushed.",
+        "I sneezed in the square, and nobody turned round. This is how legends are forgotten.",
+        "One day they will sing of me. {other} has asked them not to."
+      ],
+      "farewell": [
+        "Go! Do not look back! You looked back. Everyone looks back.",
+        "Farewell! I shall stand here at the window. I do not have a window. I shall imagine one."
+      ],
+      "asks": [
+        "Oh, it is a catastrophe! A small one. But mine.",
+        "I have one hope left in this world, and it is wearing your boots."
+      ],
+      "thanks": [
+        "I weep! No, wait. It is an onion. But I would have!",
+        "They will write songs of this day! Short ones."
+      ]
+    },
+    "literal": {
+      "persona": "You take everything people say word for word, and correct them with great politeness. You love exact numbers.",
+      "wear": [
+        "round_glasses"
+      ],
+      "greet": [
+        "You said hello. That is correct. Hello.",
+        "Good morning. I have checked, and it is not bad.",
+        "Welcome. You are the fourth person to stand there today, and the third to stand there well."
+      ],
+      "chat": [
+        "{other} told me to keep an eye out. I have decided to keep them both in.",
+        "It was raining cats and dogs, they said. I waited outside with a basket for an hour.",
+        "I was told to break a leg. I have taken it up with the carpenter, on behalf of the table.",
+        "There are one thousand and twelve cobbles in the square. There were one thousand and thirteen. I am looking into it.",
+        "They say time flies. I have never seen it do so. I have watched all afternoon.",
+        "Somebody asked if I had a minute. I had several, and we counted them.",
+        "You punched a tree until it fell down. I have questions. I have numbered them.",
+        "I slept like a log. That is to say, on the ground, with some moss."
+      ],
+      "farewell": [
+        "See you later. That is a prediction, not a promise.",
+        "Take care, you say. Where would you like me to take it?"
+      ],
+      "asks": [
+        "You asked how I am. I am short of something. I have written down how short.",
+        "I have a question. It is this one."
+      ],
+      "thanks": [
+        "I have counted them. Twice. It was a pleasure both times.",
+        "You said that you would, and then you did. That is the correct order."
+      ]
+    },
+    "schemer": {
+      "persona": "You always have a brilliant new plan or invention, none of which has ever worked, and you are never discouraged in the least.",
+      "wear": [
+        "goggles"
+      ],
+      "greet": [
+        "You look like somebody who would invest in a boat with wheels.",
+        "Quick, hold out your hands. No? Wise. The last one stung.",
+        "Good, you are here! It has nearly stopped smoking."
+      ],
+      "chat": [
+        "I am training a mosspuff to deliver letters. So far it has eaten nine and delivered itself.",
+        "My umbrella for fish was ahead of its time. The fish said so too, in their way.",
+        "It did not fail. It succeeded at something else, over there, through the wall.",
+        "I have invented a ladder that only goes down. It is a hole. I am very proud of it.",
+        "The plan was perfect. It was the beginning, the middle and the end that let us down.",
+        "Picture this: soup, but on a stick. I have been told to stop picturing it.",
+        "{other} says that I should test things before I use them. But then what would I use to test them?",
+        "I am down to only two eyebrows' worth of experiments a year. We call that progress."
+      ],
+      "farewell": [
+        "Come back tomorrow! It will be finished, or there will be a crater. Interesting either way.",
+        "Go, go, before the lid comes off!"
+      ],
+      "asks": [
+        "Do not ask what it is for. It will be clear from the noise.",
+        "My greatest idea yet is nearly ready. It is only missing nearly all of it."
+      ],
+      "thanks": [
+        "Stand well back! No reason.",
+        "If it works, I shall name it after you. If it does not, I shall also name it after you."
+      ]
+    }
+  }
+}

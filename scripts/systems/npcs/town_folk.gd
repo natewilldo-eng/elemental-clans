@@ -154,9 +154,12 @@ static func person(world_seed: int, id: String, center: Vector2i, n: int, work: 
 	var d := data()
 	var p := {"id": "town_%s" % id, "center": center, "biome": "ruinwood"}
 	var taken: Array[String] = []
-	for before in n:  # (nobody is called as another is)
-		VillagePeople._untaken(VillagePeople.data().given, taken, world_seed, center, (before + 1) * 40)
+	var names: Array[String] = []
+	for before in n:  # (nobody is called as another is, nor just like them)
+		names.append(VillagePeople._untaken(VillagePeople.data().given, taken, world_seed, center, (before + 1) * 40))
+		VillagePeople._untaken(VillagePeople.manners().keys(), taken, world_seed, center, (before + 1) * 40 + 9)
 	var out := VillagePeople.person(world_seed, p, n, work, taken, [], called, d)
+	VillagePeople.among(out, names)
 	for what: String in d.seen:
 		if what in seen:
 			(out.fallback_lines.chat as Array).append_array(d.seen[what].lines)

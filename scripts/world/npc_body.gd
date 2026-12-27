@@ -54,9 +54,17 @@ var _wave_to := Vector3.ZERO
 ## they are not in LOOKS (villagers). Call before adding to the tree.
 func setup(npc_id: String, display_name: String, own_look: Dictionary = {}, role: String = "") -> void:
 	var look: Dictionary = own_look if not own_look.is_empty() else LOOKS.get(npc_id, DEFAULT_LOOK)
-	build(look)
+	var wear: Array[String] = []
+	wear.assign(look.get("wear", []))
+	build(look, wear)
+	scale = Vector3.ONE * float(look.get("tall", 1.0))
+	var tall_hat := 0.0  # (the name goes above it)
+	for id in wear:
+		for b: Dictionary in Accessories.boxes_of(id):
+			if b.on == "head" and b.at.y + b.size.y * 0.5 > 0.45:
+				tall_hat = 0.2
 	add_to_group(&"greets")
-	_tag = name_tag(display_name if role == "" else "%s\n%s" % [display_name, role], 2.15)
+	_tag = name_tag(display_name if role == "" else "%s\n%s" % [display_name, role], 2.15 + tall_hat)
 	_tag.visibility_range_end = 24.0 if role != "" else 0.0
 	add_child(_tag)
 

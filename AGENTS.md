@@ -77,6 +77,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/puzzles/stone_song.gd | S11-6: the singing stones of the shrines ("song" markers): their tunes, from the place's name, and their sound; PuzzleSync does the rest (saved in `puzzles`) |
 | scripts/systems/building/villages.gd, data/structures/village | S5-12 (terrain v8): villages: levelled ground, pieces turned to face a square, everyone's daily route |
 | scripts/systems/npcs/village_people.gd, data/npcs/village/people.json | S5-12: who lives in a village, from templates and the seed (names, trades, looks, lines, places they know); never sent |
+| data/npcs/village/manners.json | S16-1: what the people of villages and towns are like (VillagePeople.manners): deadpan, gloomy, a boaster, a gossip, a grump, ...; neighbours differ, tease each other by name and ask favors in character. What they wear for their trade: `gear` in data/accessories.json |
 | scripts/networking/homecoming.gd, data/npcs/returning/people.json | S5-32: people come back to places that players mend (the lighthouse, the old bridge, the library, the watchtower): host decides and saves (`folk`), the rest is from the seed, the clock and the blocks |
 | scripts/networking/travel_sync.gd, scripts/ui/travel_panel.gd | S5-35: T: going to another player or bringing them here: host decides, guests ask first (Y/N) |
 | scripts/networking/charm_sync.gd | S5-33: what the memory stones' keepsakes do while carried: quick saplings, a glow that keeps the mist off, easier trust |

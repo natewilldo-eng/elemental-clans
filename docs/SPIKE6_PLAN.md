@@ -89,6 +89,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S15-6 | A right click with a Sprout Charm spends it, and a sapling, crops, bushes, a vine or bare ground grow at once; four elderwood saplings in a square grow into a giant | Built, to be tried |
 | S15-7 | Pets and the people of villages and towns make room for one another instead of standing in the same block | Built, to be tried |
 | S15-8 | Sleds no longer catch on drops of two blocks: they fly off them, keep the speed they fall with, and go faster on long runs | Built, to be tried |
+| S16-1 | Villagers are people of their own: eight manners (deadpan, gloomy, boaster, gossip, grump, dramatic, literal, schemer), told apart by how they talk, ask favors and tease each other; grown-ups and children, tall and short, with the hats and aprons of their trades | Built, to be tried |
 | S15-5 | Snow drifts between the blocks of hills and mountains, and leans against walls and trees | Built, to be tried |
 | S15-4 | Sleds: made at a workbench, two seats and a pet in front; they slide on the snowy peaks all year and on every hill after a snowfall at Christmas | Built, to be tried |
 | S15-3 | In the Christmas season it snows now and then (when it would have rained); the snow lies overnight and melts the next morning | Built, to be tried |

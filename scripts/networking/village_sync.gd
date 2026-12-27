@@ -290,7 +290,7 @@ func handle_give(peer: int, key: Variant, n: Variant) -> String:
 	var called := _name(peer)
 	if pid != "" and (t.helpers.has(pid) or t.helpers.size() < MAX_HELPERS):
 		t.helpers[pid] = called
-	npcs.say(peer, key, "%s %s" % [_filled(f.thanks, id, called, f), Strings.t("village.gift", {"count": f.gift.count, "item": building.registry.display_name(f.gift.item)})])
+	npcs.say(peer, key, "%s %s %s" % [_filled(f.thanks, id, called, f), _in_character(key, "thanks"), Strings.t("village.gift", {"count": f.gift.count, "item": building.registry.display_name(f.gift.item)})])
 	helped.emit(peer, "%s/%d" % [id, n], f.gift)
 	_look(id)
 	return ""
@@ -321,7 +321,7 @@ func line_for(peer: int, key: String, situation: String) -> String:
 	var greeting := situation == "greet"
 	var f := favor_at(key)
 	if not f.is_empty() and (greeting or rng.randf() < 0.35):
-		return _filled(f.ask if greeting else _one_of(d.waiting), id, "", f)
+		return "%s %s" % [_in_character(key, "asks"), _filled(f.ask, id, "", f)] if greeting else _filled(_one_of(d.waiting), id, "", f)
 	var pid: String = id_for.call(peer) if id_for.is_valid() else ""
 	if greeting:
 		return _filled(_one_of(d.friend), id, _name(peer)) if _town(id).helpers.has(pid) and rng.randf() < 0.6 else ""
@@ -339,6 +339,11 @@ func line_for(peer: int, key: String, situation: String) -> String:
 		var other: Dictionary = awake[id].people[Favors.favor(_world_seed, awake[id].place, asked[id][0]).who]
 		return _one_of(d.point).format({"who": other.display_name, "role": other.role})
 	return ""
+
+
+## S16-1: something of resident `key`'s own to go with a favor ("asks", "thanks"), as their manner is.
+func _in_character(key: String, what: String) -> String:
+	return _one_of(VillagePeople.manners()[npcs.residents[key].npc.manner][what])
 
 
 func _one_of(list: Array) -> String:

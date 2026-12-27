@@ -104,6 +104,50 @@ func test_the_same_seed_has_the_same_people() -> void:
 	assert_true(names.size() >= 20, "%d different people" % names.size())
 
 
+func test_neighbours_are_not_alike() -> void:
+	var manners := VillagePeople.manners()
+	assert_true(manners.size() >= 8)
+	var said := {}
+	var text := JSON.stringify(manners).to_lower()
+	for w: String in load("res://tests/test_dialogue.gd").FORBIDDEN_IP_WORDS:
+		assert_false(text.contains(w), w)
+	for m: String in manners:
+		assert_true(str(manners[m].persona).length() > 40, m)
+		assert_true((manners[m].greet as Array).size() >= 3 and (manners[m].chat as Array).size() >= 8 and (manners[m].farewell as Array).size() >= 2, m)
+		assert_true((manners[m].asks as Array).size() >= 2 and (manners[m].thanks as Array).size() >= 2, m)
+		for line: String in (manners[m].greet as Array) + (manners[m].chat as Array) + (manners[m].farewell as Array):
+			assert_false(said.has(line), "only one kind of person says: " + line)
+			said[line] = true
+	var worn: Array = []
+	for r: Dictionary in VillagePeople.data().roles.values():
+		worn.append_array(r.wear)
+	for m: Dictionary in manners.values():
+		worn.append_array(m.wear)
+	for id: String in worn:
+		assert_false(Accessories.boxes_of(id).is_empty(), id)
+		assert_true(Accessories.slot_of(id) != "", id)
+		assert_false(Accessories.prizes().has(id) and Accessories.gear().has(id), id)
+	for s: int in SEEDS:
+		for v: Dictionary in _nearest(s).values():
+			var people := VillagePeople.people(s, v)
+			var here := {}
+			for one in people:
+				here[one.manner] = true
+				assert_true(str(one.persona_prompt).contains(manners[one.manner].persona), "the AI knows what they are like")
+				for line: String in one.fallback_lines.chat:
+					assert_false(line.contains(str(one.display_name).get_slice(" ", 0) + " "), "nobody teases themselves: " + line)
+			assert_eq(here.size(), mini(people.size(), manners.size()), "no two alike")
+			for n in VillageGrowth.steps().size():
+				var new := VillageGrowth.newcomer(s, v, n, people)
+				assert_true(manners.has(new.manner) and not JSON.stringify(new.fallback_lines).contains("{other}"))
+				if here.size() < manners.size():
+					assert_false(here.has(new.manner), "newcomers are like nobody there")
+					here[new.manner] = true
+	var alone: Dictionary = {"display_name": "Cora Dale", "fallback_lines": {"chat": ["Hello.", "{other} sings."]}}
+	VillagePeople.among(alone, ["Cora"])
+	assert_eq(alone.fallback_lines.chat, ["Hello."], "with nobody to tease")
+
+
 func test_people_speak_of_places_that_are_there() -> void:
 	var v: Dictionary = _nearest(12345).meadow
 	var known := VillagePeople.places_known(12345, v)
