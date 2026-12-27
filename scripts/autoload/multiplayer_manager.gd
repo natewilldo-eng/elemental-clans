@@ -81,7 +81,8 @@ extends Node
 ## 75: rumors (S12-4: CompassSync.compass_rumors), and diving (S12-3: PlayerController.diving).
 ## 76: the story's last scene, to try out (S13-1: HeartSync).
 ## 79: the Bell Thief (S14-1: ThiefSync), the hand bell (ElementSync.bell_rung).
-const PROTOCOL_VERSION := 79
+## 80: the Mist Captain (S14-2: ShipSync).
+const PROTOCOL_VERSION := 80
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.

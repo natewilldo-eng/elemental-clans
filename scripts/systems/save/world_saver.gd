@@ -98,6 +98,8 @@ var tapes: Callable
 var story: Callable
 ## Returns ThiefSync.to_save() (S14-1), saved as "thief".
 var thief: Callable
+## Returns ShipSync.to_save() (S14-2), saved as "ship".
+var ship: Callable
 ## Returns VillageSync.to_save() (S6-9), saved as "villages".
 var villages: Callable
 ## Returns TradeSync.to_save() (S8-1), saved as "trades".
@@ -335,6 +337,8 @@ func _envelope() -> Dictionary:
 		extras["tapes"] = tapes.call()
 	if thief.is_valid():
 		extras["thief"] = thief.call()
+	if ship.is_valid():
+		extras["ship"] = ship.call()
 	if story.is_valid():
 		extras["story"] = story.call()
 	if villages.is_valid():

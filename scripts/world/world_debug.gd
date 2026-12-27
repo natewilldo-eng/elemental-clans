@@ -26,6 +26,7 @@ func register(console: DebugConsole) -> void:
 	console.add_command("hearts", cmd_hearts)
 	console.add_command("raid", cmd_raid)
 	console.add_command("thief", cmd_thief)
+	console.add_command("ship", cmd_ship)
 	console.add_command("hurt", cmd_hurt)
 	console.add_command("hunger", cmd_hunger)
 	console.add_command("mist", cmd_mist)
@@ -152,6 +153,13 @@ func cmd_raid(_args: PackedStringArray) -> String:
 	if not w.edit_sync.is_host:
 		return Strings.t("debug.host_only")
 	return Strings.t("debug.raid" if not w.story.valley.is_empty() and w.raids.begin(true) else "debug.raid_no")
+
+
+## S14-2: /ship: the Mist Captain comes to the lighthouse you are at, whatever the hour (host).
+func cmd_ship(_args: PackedStringArray) -> String:
+	if not w.edit_sync.is_host:
+		return Strings.t("debug.host_only")
+	return Strings.t("debug.ship" if w.ship.begin(true) else "debug.ship_no")
 
 
 ## S14-1: /thief: the Bell Thief comes to the village you are in, whatever the hour (host).

@@ -63,12 +63,12 @@ func show_word(p_word: String) -> void:
 
 ## True for what has a shape of its own: tools that dig, the stick and the fishing rod.
 static func has_shape(p_item: String) -> bool:
-	return p_item == "stick" or p_item == Fishing.ROD or p_item == ThiefSync.BELL or _registry != null and _registry.dig_kind(p_item) != ""
+	return p_item == "stick" or p_item == Fishing.ROD or p_item == ThiefSync.BELL or p_item == ShipSync.GLASS or _registry != null and _registry.dig_kind(p_item) != ""
 
 
 static func _mesh_of(p_item: String) -> ArrayMesh:
 	if not _meshes.has(p_item):
-		_meshes[p_item] = SoftShape.mesh(_bell()) if p_item == ThiefSync.BELL else PetShape.mesh(_rod() if p_item == Fishing.ROD else boxes(p_item, _registry.dig_kind(p_item)))
+		_meshes[p_item] = SoftShape.mesh(_bell()) if p_item == ThiefSync.BELL else SoftShape.mesh(_glass()) if p_item == ShipSync.GLASS else PetShape.mesh(_rod() if p_item == Fishing.ROD else boxes(p_item, _registry.dig_kind(p_item)))
 	return _meshes[p_item]
 
 
@@ -129,6 +129,15 @@ static func _bell() -> Array:
 		SoftShape.shape(Vector3(0.19, 0.19, 0.19), Vector3(0, 0.25, 0), brass, Vector3.ZERO, Vector2(0.6, 1.0), 1.0, 0.6),
 		SoftShape.shape(Vector3(0.25, 0.05, 0.25), Vector3(0, 0.345, 0), brass.lightened(0.12), Vector3.ZERO, SoftShape.DISC, 1.0, 0.8),
 		SoftShape.shape(Vector3.ONE * 0.06, Vector3(0, 0.385, 0), brass.darkened(0.45))]
+
+
+## S14-2: a brass spyglass in three pulls, held by its leather, pointing up and forward.
+static func _glass() -> Array:
+	var brass := ThiefBody.BRASS
+	return [SoftShape.shape(Vector3(0.11, 0.24, 0.11), Vector3(0, 0.0, 0), Color(0.33, 0.2, 0.13), Vector3.ZERO, SoftShape.BLOCK),
+		SoftShape.shape(Vector3(0.125, 0.035, 0.125), Vector3(0, 0.12, 0), brass, Vector3.ZERO, SoftShape.DISC), SoftShape.shape(Vector3(0.125, 0.035, 0.125), Vector3(0, -0.12, 0), brass, Vector3.ZERO, SoftShape.DISC),
+		SoftShape.shape(Vector3(0.09, 0.16, 0.09), Vector3(0, 0.2, 0), brass.darkened(0.12), Vector3.ZERO, SoftShape.BLOCK), SoftShape.shape(Vector3(0.1, 0.03, 0.1), Vector3(0, 0.28, 0), brass, Vector3.ZERO, SoftShape.DISC),
+		SoftShape.shape(Vector3(0.068, 0.14, 0.068), Vector3(0, 0.35, 0), brass.lightened(0.1), Vector3.ZERO, SoftShape.BLOCK), SoftShape.shape(Vector3(0.08, 0.03, 0.08), Vector3(0, 0.425, 0), brass.darkened(0.3), Vector3.ZERO, SoftShape.DISC)]
 
 
 ## S9-4: a watering can of staves and two hoops, its handle in the hand and its long spout pointing forward.

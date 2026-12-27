@@ -94,6 +94,8 @@ const SPRINT_FOV_EXTRA := 6.0
 ## A second W press within this many milliseconds of the first starts a sprint until W is let go.
 const DOUBLE_TAP_MSEC := 300
 const MOUSE_SENSITIVITY := 0.0025
+## Through a spyglass.
+const GLASS_FOV := 11.0
 ## Gliding: the fastest fall (m/s) and the speed over the ground.
 const GLIDE_FALL_SPEED := 2.5
 const GLIDE_SPEED := 7.0
@@ -213,6 +215,9 @@ var _tint: ColorRect
 var comfort := false
 ## The field of view in degrees. Read from GameSettings.
 var base_fov := CAMERA_FOV
+## S14-2: Callable() -> bool: they look through a spyglass; and how far it is up at the eye (0 to 1).
+var looks_through: Callable
+var looking := 0.0
 var _kite: Node3D
 ## S8-15: the outside views (F5); null for other players.
 var view: ViewCamera
@@ -364,6 +369,16 @@ func apply_view_settings() -> void:
 		_camera.fov = base_fov
 
 
+## Raises the spyglass to the eye or takes it down. True while the view is its business.
+func look_through(delta: float) -> bool:
+	var up: bool = looks_through.is_valid() and looks_through.call() and not sleeping and not dazed
+	if not up and looking <= 0.0:
+		return false
+	looking = move_toward(looking, 1.0 if up else 0.0, delta * 5.0)
+	_camera.fov = lerpf(base_fov, GLASS_FOV, smoothstep(0.0, 1.0, looking))
+	return true
+
+
 ## Ground speed for the given state.
 static func move_speed(sprinting: bool, staggering: bool) -> float:
 	var speed := SPRINT_SPEED if sprinting else WALK_SPEED
@@ -455,8 +470,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("move_forward") and not event.is_echo() and get_viewport().gui_get_focus_owner() == null:
 		forward_pressed(Time.get_ticks_msec())
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not sleeping:
-		rotate_y(-event.relative.x * MOUSE_SENSITIVITY)
-		head.rotation.x = clampf(head.rotation.x - event.relative.y * MOUSE_SENSITIVITY, -PI / 2 + 0.01, PI / 2 - 0.01)
+		var turn := MOUSE_SENSITIVITY * lerpf(1.0, GLASS_FOV / base_fov, looking)
+		rotate_y(-event.relative.x * turn)
+		head.rotation.x = clampf(head.rotation.x - event.relative.y * turn, -PI / 2 + 0.01, PI / 2 - 0.01)
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F5 and view != null:
 		view.show_view(ViewCamera.next(view.mode))
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
@@ -642,7 +658,8 @@ func _physics_process(delta: float) -> void:
 		on_landed(_fall_speed)
 	_was_on_floor = is_on_floor()
 
-	_camera.fov = move_toward(_camera.fov, target_fov(base_fov, sprinting, stagger > 0.0, comfort), delta * 40.0)
+	if not look_through(delta):
+		_camera.fov = move_toward(_camera.fov, target_fov(base_fov, sprinting, stagger > 0.0, comfort), delta * 40.0)
 	_dip = move_toward(_dip, 0.0, delta * 1.5)
 	_step_ease = move_toward(_step_ease, 0.0, delta * STEP_EASE_SPEED)
 	head.position.y = _head_height - _dip - _step_ease

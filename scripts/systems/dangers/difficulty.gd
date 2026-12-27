@@ -58,6 +58,11 @@ static func thief_days(level: String) -> float:
 	return float(_of(level).get("thief_days", 3.0))
 
 
+## The same for the Mist Captain before a lighthouse that burns (S14-2).
+static func ship_days(level: String) -> float:
+	return float(_of(level).get("ship_days", 3.0))
+
+
 ## Every how many nights the Snuffer walks the silent valley (S13-4); 0: never.
 static func raid_days(level: String) -> float:
 	return float(_of(level).get("raid_days", 3.0))

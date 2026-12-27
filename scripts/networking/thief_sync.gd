@@ -51,7 +51,7 @@ var last := -INF
 var _since := 0.0
 var _tick := 0.0
 var _said_on := -1000.0
-var _owed: Dictionary = {}  # HOST. peer -> {item: count}: what did not fit into their pack yet
+var _thanks := Thanks.new()
 var _silent := 0.0
 
 
@@ -147,8 +147,8 @@ func _village_near(reach: float) -> String:
 
 ## HOST. Once a second: is it his night, and is anybody there?
 func tick() -> void:
-	for peer: int in _owed.keys():
-		_hand_over(peer)
+	_thanks.building = building
+	_thanks.tick()
 	if not now.is_valid():
 		return
 	var t := float(now.call())
@@ -234,41 +234,16 @@ func _ended() -> void:
 	_tell_all(chase.over)
 
 
-## What `peer` is owed, as far as there is room. True: that is all of it.
-func _hand_over(peer: int) -> bool:
-	var inv: Inventory = building.inventories.get(peer)
-	if inv == null:
-		_owed.erase(peer)
-		return true
-	var left := {}
-	for item: String in _owed.get(peer, {}):
-		var over := inv.add(item, int(_owed[peer][item]))
-		if over > 0:
-			left[item] = over
-	if left.is_empty():
-		_owed.erase(peer)
-	else:
-		_owed[peer] = left
-	return left.is_empty()
-
-
 ## The village's thanks for `peer`; and a bell of their own, if they carry none.
 func _give(peer: int) -> void:
-	var inv: Inventory = building.inventories.get(peer)
-	if inv == null:
+	_thanks.building = building
+	var g := _thanks.give(peer, THANKS, BELL)
+	if not g.ok:
 		return
-	var owed: Dictionary = _owed.get(peer, {})
-	var bell := inv.count(BELL) == 0 and not owed.has(BELL)
-	if bell:
-		owed[BELL] = 1
-	for item: String in THANKS:
-		owed[item] = int(owed.get(item, 0)) + int(THANKS[item])
-	_owed[peer] = owed
-	var full := not _hand_over(peer)
 	if peer == local_peer:
-		prize.emit(bell, full)
+		prize.emit(g.keepsake, g.full)
 	else:
-		_send(peer, &"thief_prize", [bell, full])
+		_send(peer, &"thief_prize", [g.keepsake, g.full])
 
 
 ## HOST.

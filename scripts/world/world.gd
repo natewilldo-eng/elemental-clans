@@ -79,6 +79,9 @@ var raid_view: RaidView
 ## S14-1: the Bell Thief in the villages at night.
 var thief: ThiefSync
 var thief_view: ThiefView
+## S14-2: the Mist Captain before the lighthouses at night.
+var ship: ShipSync
+var ship_view: ShipView
 ## The commands of the debug console.
 var debug: WorldDebug
 var tapes: TapeSync
@@ -280,6 +283,9 @@ func _ready() -> void:
 	thief = ThiefSync.new()
 	thief.name = "ThiefSync"  # same path on every peer: its RPCs depend on it
 	add_child(thief)
+	ship = ShipSync.new()
+	ship.name = "ShipSync"  # same path on every peer: its RPCs depend on it
+	add_child(ship)
 	heart = HeartSync.new()
 	heart.name = "HeartSync"  # same path on every peer: its RPCs depend on it
 	add_child(heart)
@@ -651,6 +657,7 @@ func _start(p_seed: int) -> void:
 	villages.name_for = pet_sync._player_name
 	if edit_sync.is_host and not save.is_empty():
 		thief.load_saved(save.envelope.get("thief"))
+		ship.load_saved(save.envelope.get("ship"))
 	villages.setup(world_seed, building, npc_sync, 1 if edit_sync.is_host else 0, save.envelope.get("villages") if not save.is_empty() else null)
 	trades.setup(world_seed, building, villages, 1 if edit_sync.is_host else 0, save.envelope.get("trades") if not save.is_empty() else null)
 	if edit_sync.is_host:
@@ -769,6 +776,7 @@ func _start(p_seed: int) -> void:
 		saver.story = story.to_save
 		saver.villages = villages.to_save
 		saver.thief = thief.to_save
+		saver.ship = ship.to_save
 		saver.trades = trades.to_save
 		saver.cloudbells = cloudbells.to_save
 		saver.christmas = func() -> Dictionary: return christmas.to_save().merged({"sleigh": sleigh.to_save(), "lantern": lantern.to_save()})
@@ -1212,8 +1220,10 @@ func _setup_local_player() -> void:
 			var to: Variant = raids.goal(story.me.call()) if story.me.is_valid() else null
 			if to == null and story.me.is_valid():
 				to = thief.goal(story.me.call())
+				if to == null:
+					to = ship.goal(story.me.call())
 			return to if to != null else story.goal()
-		compass_bar.story_words = func() -> String: return "raid.compass" if story.me.is_valid() and raids.goal(story.me.call()) != null else "thief.compass" if story.me.is_valid() and thief.goal(story.me.call()) != null else story.goal_words()
+		compass_bar.story_words = func() -> String: return "raid.compass" if story.me.is_valid() and raids.goal(story.me.call()) != null else "thief.compass" if story.me.is_valid() and thief.goal(story.me.call()) != null else "ship.compass" if story.me.is_valid() and ship.goal(story.me.call()) != null else story.goal_words()
 		add_child(compass_bar)
 	if hearts_bar == null:
 		hearts_bar = HeartsBar.new()
@@ -1391,6 +1401,8 @@ func _setup_local_player() -> void:
 		if here.is_empty():
 			here = thief.goals_at(p.global_position)
 		if here.is_empty():
+			here = ship.goals_at(p.global_position)
+		if here.is_empty():
 			here = story.goals_at(p.global_position)
 		return here if not here.is_empty() else PlaceGoals.at(p.global_position, structures, puzzles)
 	add_child(goal_card)
@@ -1432,12 +1444,20 @@ func _setup_local_player() -> void:
 	food.ate.connect(func(item: String) -> void: prompt.show_message(Strings.t("meal.ate", {"dish": registry.display_name(item), "does": Meals.line(item)})))
 	food.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(FoodSync.ERRORS[why])))
 	thief_view.swing = func() -> void: interactor.tapped.emit()
+	ship_view.swing = func() -> void: interactor.tapped.emit()
+	p.looks_through = func() -> bool: return interactor.selected_item() == ShipSync.GLASS and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not ship_view.is_up()
+	var glass := SpyglassView.new()
+	glass.name = "SpyglassView"
+	glass.player = p
+	add_child(glass)
 	interactor.tool_used.connect(func(item: String) -> void: elements.request_use(item, -camera.global_basis.z))
 	p.can_glide = func() -> bool: return registry.tool_kind(interactor.selected_item()) == "air"
 	interactor.selection_changed.connect(func(_i: int) -> void:
 		var hint: String = TOOL_HINTS.get(registry.tool_kind(interactor.selected_item()), "")
 		if hint != "":
 			prompt.show_message(Strings.t(hint))
+		elif interactor.selected_item() == ShipSync.GLASS:
+			prompt.show_message(Strings.t("ui.tool.hint_glass"))
 		elif interactor.selected_item() == BoatSync.ITEM:
 			prompt.show_message(Strings.t("boat.hint"))
 		elif Meals.can_eat(interactor.selected_item()) and (Meals.is_food(interactor.selected_item()) or not health.peaceful):
@@ -1778,6 +1798,7 @@ func _setup_story(saved: Variant) -> void:
 	_setup_heart()
 	_setup_raids()
 	_setup_thief()
+	_setup_ship()
 	breeze.light = func() -> float: return DayClock.daylight(day_night.brightness)
 	add_child(breeze)
 
@@ -1881,6 +1902,32 @@ func _setup_raids() -> void:
 	add_child(raid_view)
 
 
+## S14-2: the Mist Captain's nights before the lighthouses whose lamps burn.
+func _setup_ship() -> void:
+	ship.is_host = edit_sync.is_host
+	ship.local_peer = heart.local_peer
+	ship.building = building
+	ship.structures = structures
+	ship.bodies = _player_bodies
+	ship.now = villages.now
+	ship.hardness = heart.hardness
+	ship.ship_days = func() -> float: return Difficulty.ship_days(health.level)
+	ship.busy = func() -> bool: return raids.raid != null or thief.chase != null or lantern.carrier != 0 or lantern.song != "" or not heart.inside.is_empty()
+	ship.told.connect(func(what: String) -> void:
+		var near: bool = what == "dusk" or story.me.is_valid() and structures.lamps.values().any(func(l: Dictionary) -> bool: return not l.has("small") and Vector3(l.cell).distance_to(story.me.call()) < ShipSync.SEEN)
+		if near and what != "" and Strings.has("ship.told.%s" % what):
+			story.told.emit(Strings.t("ship.told.%s" % what)))
+	ship.prize.connect(func(glass: bool, full: bool) -> void:
+		story.told.emit(Strings.t("ship.prize_glass" if glass else "ship.prize"))
+		if full:
+			story.told.emit(Strings.t("thief.prize_full")))
+	ship_view = ShipView.new()
+	ship_view.name = "ShipView"
+	ship_view.setup(ship)
+	ship_view.bodies = _player_bodies
+	add_child(ship_view)
+
+
 ## S14-1: the Bell Thief's nights in the villages, and the bells there.
 func _setup_thief() -> void:
 	thief.is_host = edit_sync.is_host
@@ -1891,7 +1938,7 @@ func _setup_thief() -> void:
 	thief.now = villages.now
 	thief.hardness = heart.hardness
 	thief.thief_days = func() -> float: return Difficulty.thief_days(health.level)
-	thief.busy = func() -> bool: return raids.raid != null or lantern.carrier != 0 or lantern.song != "" or not heart.inside.is_empty()
+	thief.busy = func() -> bool: return raids.raid != null or ship.fight != null or lantern.carrier != 0 or lantern.song != "" or not heart.inside.is_empty()
 	thief.pushed.connect(func(impulse: Vector3) -> void: heart.knocked.emit(impulse))
 	thief.told.connect(func(what: String) -> void:
 		var near: bool = what == "dusk" or story.me.is_valid() and villages.awake.values().any(func(v: Dictionary) -> bool: return Vector3(v.origin).distance_to(story.me.call()) < ThiefSync.SEEN)

@@ -365,6 +365,11 @@ func _check_lamp(key: String, live: bool) -> void:
 	lamp_changed.emit(key, lit, live)
 
 
+## S14-2: the light of lighthouse `key`, if it burns.
+func light_of(key: String) -> LighthouseLight:
+	return _lamp_lights.get(key) as LighthouseLight
+
+
 ## HOST. The chests the player with ID `pid` has emptied, sorted.
 func keys_of(pid: String) -> Array:
 	var keys := finders.keys().filter(func(k: String) -> bool: return (finders[k].by as Array).has(pid))

@@ -95,6 +95,8 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _fan()
 		"hand_bell":
 			return _hand_bell()
+		"spyglass":
+			return _spyglass()
 		"dawn_lens":
 			return _lens()
 		"travel_pack", "big_travel_pack":
@@ -659,6 +661,19 @@ static func _fish(back: Color, belly: Color, spots: Color) -> Image:
 	_line(img, Vector2(14, 18), Vector2(14, 30), 0.8, edge)
 	_disc(img, Vector2(9, 21.5), 2.4, Color.WHITE)
 	_disc(img, Vector2(8.6, 21.5), 1.3, Color(0.08, 0.08, 0.1))
+	return img
+
+
+static func _spyglass() -> Image:
+	var img := _blank()
+	var brass := Color(0.88, 0.69, 0.3)
+	_line(img, Vector2(8, 40), Vector2(24, 24), 6.0, Color(0.35, 0.21, 0.14))
+	_line(img, Vector2(24, 24), Vector2(33, 15), 4.6, brass)
+	_line(img, Vector2(33, 15), Vector2(41, 7), 3.2, brass.lightened(0.15))
+	for at: Array in [[Vector2(8, 40), 7.0], [Vector2(24, 24), 6.4], [Vector2(33, 15), 4.8], [Vector2(41, 7), 3.8]]:
+		var side := Vector2(0.707, 0.707) * float(at[1])
+		_line(img, (at[0] as Vector2) - side, (at[0] as Vector2) + side, 1.5, brass.darkened(0.25))
+	_line(img, Vector2(12, 33), Vector2(21, 24), 0.9, Color(0.62, 0.42, 0.3))
 	return img
 
 
