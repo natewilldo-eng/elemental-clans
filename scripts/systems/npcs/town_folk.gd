@@ -38,6 +38,8 @@ static func settle(folk: Array, seen: Dictionary, now: float, trades: Array) -> 
 			spare.erase(p.bed)
 		elif p.bed in free:
 			free.erase(p.bed)
+		elif p.bed in spare:
+			spare.erase(p.bed)
 		else:
 			p.bed = null
 	for p: Dictionary in out:
@@ -50,6 +52,9 @@ static func settle(folk: Array, seen: Dictionary, now: float, trades: Array) -> 
 		for p: Dictionary in out:
 			if p.work == work and p.bed == null and not spare.is_empty():
 				p.bed = spare.pop_front()
+	for p: Dictionary in out:  # (what is left, for a neighbour who has lost theirs)
+		if p.bed == null and not spare.is_empty():
+			p.bed = spare.pop_front()
 	for bed: Vector3i in free:
 		if out.size() < MOST:
 			var others := out.filter(func(p: Dictionary) -> bool: return not p.work in ["shop", "garden"]).size()

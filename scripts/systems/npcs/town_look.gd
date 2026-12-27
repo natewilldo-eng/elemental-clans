@@ -225,6 +225,23 @@ func lie(foot: Vector3i) -> Array:
 	return [SleepSync.bed_top(foot) + Vector3(best) * 0.5, -Vector3(best)]
 
 
+## Everywhere one can stand beside the bed whose foot is at `foot`, on any side of it. (A rug or a step can part a small room in two for
+## _step, so one side is not enough to tell whose room it is.)
+func sides(foot: Vector3i) -> Array[Vector3i]:
+	var out: Array[Vector3i] = []
+	var halves: Array[Vector3i] = [foot]
+	var how := lie(foot)
+	if not how.is_empty():
+		halves.append(foot - Vector3i((how[1] as Vector3).round()))
+	for half in halves:
+		for up: int in [0, -1, 1]:
+			for way in _ways():
+				var to := half + way + Vector3i(0, up, 0)
+				if stands(to) and not is_kind(to, DOOR) and not is_kind(to, BED) and not out.has(to):
+					out.append(to)
+	return out
+
+
 # --- All of it --------------------------------------------------------------------------------------
 
 ## Looks at the whole city. `taken`: the beds players sleep in. Gives
@@ -252,21 +269,30 @@ func survey(taken: Array) -> Dictionary:
 	for list: Array[Vector3i] in [beds, goods, plants, lights] as Array[Array]:
 		list.sort()
 	var rooms: Array[Dictionary] = []  # {cells, missing, use}
+	# First the rooms of players, all round their beds: nobody else moves in there.
 	for bed in beds:
-		var at: Variant = beside(bed)
-		if at == null:
+		if not bed in taken:
 			continue
-		var r := _room_of(rooms, at)
-		var theirs := bed in taken
-		if not r.missing.is_empty():
-			if not theirs:
-				out.unready.append({"at": bed, "missing": r.missing})
-		elif theirs:
-			out.players += 1 if r.use != "player" else 0
-			if r.use == "home":
-				for list: String in ["homes", "spare"]:
-					out[list] = (out[list] as Array).filter(func(h: Dictionary) -> bool: return not r.cells.has(h.cell))
+		var fresh := false
+		for at in sides(bed):
+			var r := _room_of(rooms, at)
+			fresh = fresh or r.use != "player"
 			r.use = "player"
+		out.players += 1 if fresh else 0
+	for bed in beds:
+		if bed in taken:
+			continue
+		var all := sides(bed)
+		if all.is_empty() or all.any(func(c: Vector3i) -> bool: return rooms.any(func(o: Dictionary) -> bool: return o.use == "player" and o.cells.has(c))):
+			continue
+		var at := all[0]
+		for c in all:
+			if _room_of(rooms, c).missing.is_empty():
+				at = c
+				break
+		var r := _room_of(rooms, at)
+		if not r.missing.is_empty():
+			out.unready.append({"at": bed, "missing": r.missing})
 		elif r.use == "" and out.homes.size() < HOMES:
 			r.use = "home"
 			out.homes.append({"bed": bed, "cell": at})

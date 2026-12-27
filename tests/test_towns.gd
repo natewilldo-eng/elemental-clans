@@ -177,6 +177,30 @@ func test_a_spare_bed_is_for_the_shopkeeper_then_the_gardener() -> void:
 	assert_eq([theirs.homes, theirs.spare], [[], []], "nobody sleeps in the house of a player")
 
 
+func test_nobody_shares_the_bedroom_of_a_player() -> void:
+	# As a family built it: two beds side by side, half steps round their feet, which part the room for whoever looks from one side only.
+	var l := _look()
+	_ground(l, 24)
+	var o := AT + Vector3i(-10, 0, -10)
+	var things := {Vector3i(4, 0, 2): BlockLibrary.BED, Vector3i(4, 0, 3): BlockLibrary.BED_HEAD, Vector3i(5, 0, 2): BlockLibrary.BED, Vector3i(5, 0, 3): BlockLibrary.BED_HEAD}
+	_house(l, o, things)
+	for z in range(1, 6):
+		for y in 2:
+			l.edits[o + Vector3i(3, y, z)] = PLANKS if z != 1 else T.AIR
+	for x in [4, 5]:
+		l.edits[o + Vector3i(x, 0, 4)] = T.AIR
+	for foot in [Vector3i(4, 0, 2), Vector3i(5, 0, 2)]:
+		var s := l.survey([o + foot])
+		assert_eq([s.homes, s.spare, s.players, s.unready], [[], [], 1, []], str(foot))
+	var s := l.survey([])
+	assert_eq([s.homes.size() + s.spare.size(), s.players], [2, 0])
+	# Whoever had moved in there gets a bed elsewhere, a spare one if there is no other.
+	var folk := [{"n": 2, "work": "yard", "bed": o, "since": 1.0, "here": true}]
+	var after := TownFolk.settle(folk, {"homes": [], "spare": [{"bed": AT, "cell": AT}], "shop": {}, "garden": {}}, 5.0, TownFolk.data().neighbours)
+	assert_eq([after.size(), after[0].bed], [1, AT])
+	assert_eq(TownFolk.settle(after, {"homes": [], "spare": [{"bed": AT, "cell": AT}], "shop": {"cell": AT}, "garden": {}}, 6.0, TownFolk.data().neighbours)[0].bed, AT, "and keeps it")
+
+
 func test_they_sleep_at_night_and_wake_when_spoken_to() -> void:
 	var w := _world()
 	var s: TownSync = w.s
