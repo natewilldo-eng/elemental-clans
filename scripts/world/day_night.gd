@@ -131,6 +131,13 @@ func weather_amount(kind: String) -> float:
 	return Weather.amount(world_seed, kind, clock.day, clock.hour)
 
 
+## How much snow lies in the Christmas season (0..1); weather the host has set goes first.
+func snow_lying() -> float:
+	if weather_set != "":
+		return weather_amount(Weather.RAIN)
+	return Christmas.lying(world_seed, clock.day, clock.hour)
+
+
 ## HOST. Sets the weather for everyone ("": as it comes).
 func set_weather(kind: String) -> void:
 	weather_set = kind

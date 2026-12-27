@@ -7,6 +7,10 @@ const NAME := "christmas"
 ## Trimmings for a tree -> the bit of the tree's block they add (FestiveShapes.TREE + bits).
 const TRIMMINGS := {"string_lights": 1, "baubles": 2, "tree_star": 4}
 
+## Hours of falling until the ground is white, and between which hours of the next morning it melts.
+const GATHERS := 1.5
+const MELTS := Vector2(8.0, 11.0)
+
 static var _data: Dictionary = {}
 
 
@@ -36,9 +40,14 @@ static func data() -> Dictionary:
 	return _data
 
 
-## How hard flakes fall (0..1) at `hour` of `day` apart from any shower: soft spells with clear skies between.
-static func flakes(world_seed: int, day: int, hour: float) -> float:
-	var spell := floori(hour / 3.0)
-	if TerrainGenerator.roll(world_seed ^ 0x5a0f1a, day, spell) > 0.6:
-		return 0.0
-	return 0.45 * smoothstep(0.0, 0.3, minf(hour - spell * 3.0, (spell + 1) * 3.0 - hour))
+## How much snow lies (0..1) at `hour` of `day`. It snows when it would have rained (Weather); the snow gathers while
+## it falls, lies through the night and melts the next morning, so there is bare ground between one fall and the next.
+static func lying(world_seed: int, day: int, hour: float) -> float:
+	var out := 0.0
+	for w: Dictionary in Weather.of_day(world_seed, day):
+		if w.kind == Weather.RAIN:
+			out = smoothstep(0.0, GATHERS, hour - float(w.from))
+	for w: Dictionary in Weather.of_day(world_seed, day - 1):
+		if w.kind == Weather.RAIN:
+			out = maxf(out, 1.0 - smoothstep(MELTS.x, MELTS.y, hour))
+	return out

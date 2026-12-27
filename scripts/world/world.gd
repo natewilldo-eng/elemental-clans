@@ -1120,6 +1120,7 @@ func _start_terrain() -> void:
 	snow.tool.channel = VoxelBuffer.CHANNEL_TYPE
 	snow.setup(BlockLibrary.last_materials)
 	snow.on = christmas.on
+	snow.lies = func() -> float: return day_night.snow_lying() if day_night != null else 0.0  # (made later than this)
 	building.block_changed.connect(func(cell: Vector3i, _old: int, _new: int) -> void: snow.changed(cell))
 	add_child(snow)
 	mesher.occlusion_enabled = true  # soft dark corners where blocks meet (vertex colour)

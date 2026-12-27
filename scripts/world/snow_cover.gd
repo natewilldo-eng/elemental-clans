@@ -1,7 +1,7 @@
 class_name SnowCover
 extends Node
-## S6-10: snow lying on whatever is open to the sky, in the Christmas season. Only looks: the block shader whitens the
-## tops of blocks, so nothing anybody built changes, and it is gone when the season is.
+## S6-10: snow lying on whatever is open to the sky after it has snowed (Christmas.lying). Only looks: the block shader whitens the
+## tops of blocks, so nothing anybody built changes, and it melts away.
 ##
 ## The shader must know what is under a roof. Near the camera this node keeps a map of how high the first thing under the
 ## sky is in each column (leaves, and small things such as posts, let snow through to the ground below them); further off
@@ -30,7 +30,9 @@ var materials: Array[ShaderMaterial] = []
 var camera: Callable
 ## The terrain's VoxelTool (tests: anything with get_voxel(cell) and is_area_editable(box)).
 var tool: Object
+## In the season; and Callable() -> how much lies now, 0..1 (none given: all of it).
 var on := false
+var lies: Callable
 var amount := 0.0
 
 var _tops := PackedFloat32Array()
@@ -79,7 +81,10 @@ static func slot_of(c: Vector2i) -> int:
 
 func _process(delta: float) -> void:
 	var was := amount
-	amount = move_toward(amount, 1.0 if on else 0.0, delta / SECONDS_TO_LIE)
+	var much: float = 0.0 if not on else (lies.call() if lies.is_valid() else 1.0)
+	amount = move_toward(amount, much, delta / SECONDS_TO_LIE)
+	if was <= 0.0 and amount > 0.0:
+		_corner = Vector2i(1 << 28, 0)  # (every column anew: much may have been built since the last snow)
 	if amount != was:
 		for m in materials:
 			m.set_shader_parameter("snow_amount", amount * COVER)

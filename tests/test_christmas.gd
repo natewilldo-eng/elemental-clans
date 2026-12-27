@@ -61,10 +61,55 @@ func test_the_season_runs_from_december_to_the_fifth_of_january() -> void:
 	assert_false(Christmas.may_unwrap(EARLY))
 	assert_true(Christmas.may_unwrap(EVE) and Christmas.may_unwrap(LAST))
 	assert_false(Christmas.may_unwrap(OVER))
-	for day in 40:
+
+
+func test_snow_comes_now_and_then_and_melts_the_next_morning() -> void:
+	var white := 0
+	var falls := 0
+	for day in range(1, 101):
+		var snows := Weather.of_day(SEED, day).filter(func(w: Dictionary) -> bool: return w.kind == Weather.RAIN)
+		var before := Weather.of_day(SEED, day - 1).any(func(w: Dictionary) -> bool: return w.kind == Weather.RAIN)
+		falls += snows.size()
 		for h in 48:
-			var f := Christmas.flakes(SEED, day, h * 0.5)
+			var f := Christmas.lying(SEED, day, h * 0.5)
 			assert_true(f >= 0.0 and f <= 1.0)
+			white += int(f > 0.5)
+		assert_eq(Christmas.lying(SEED, day, 0.0), 1.0 if before else 0.0, "through the night")
+		if snows.is_empty():
+			assert_eq(Christmas.lying(SEED, day, 12.0), 0.0, "melted")
+		else:
+			assert_eq(Christmas.lying(SEED, day, float(snows[0].until)), 1.0)
+		assert_true(absf(Christmas.lying(SEED, day, 23.999) - Christmas.lying(SEED, day + 1, 0.0)) < 0.01, "no jump at midnight")
+	assert_true(falls > 20 and falls < 55, str(falls))
+	assert_true(white > 100 * 48 / 6 and white < 100 * 48 / 2, "now and then: %d" % white)
+
+
+func test_what_was_built_between_two_snows_has_a_roof_at_once() -> void:
+	var land := FakeLand.new()
+	var s := SnowCover.new()
+	s.tool = land
+	s.setup([] as Array[ShaderMaterial])
+	var cam := Camera3D.new()
+	host.add_child(cam)
+	cam.global_position = Vector3(0.5, 12.0, 0.5)
+	s.camera = func() -> Camera3D: return cam
+	var much := [1.0]
+	s.lies = func() -> float: return much[0]
+	s.on = true
+	for i in 100:
+		s._process(0.1)
+	assert_eq([s.amount, s._tops[SnowCover.slot_of(Vector2i(1, 0))]], [1.0, 10.0])
+	much[0] = 0.0
+	for i in 100:
+		s._process(0.1)
+	assert_eq(s.amount, 0.0, "melted, though it is still the season")
+	land.blocks = {Vector3i(1, 14, 0): BlockLibrary.PLANKS}
+	s.changed(Vector3i(1, 14, 0))
+	much[0] = 1.0
+	s._process(0.1)
+	assert_eq(s._tops[SnowCover.slot_of(Vector2i(1, 0))], 15.0, "nearest first")
+	s.free()
+	cam.free()
 
 
 func test_every_block_has_a_shape_an_item_and_a_way() -> void:

@@ -86,6 +86,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S14-3 | The Hollow King: a hall under the halls of the old cities, whose gate opens when the old lamps burn; mirrors that throw light, his shield, stone guards; his crown | Built, to be tried |
 | S15-1 | A restored town comes alive (docs/TOWNS.md): homes, a shop, a garden and a bridge are noticed, in any style; a shopkeeper, a gardener and neighbors come; the town goes by its waystone's name | Built, to be tried |
 | S15-2 | People of towns and villages sleep at night: in their own beds, or on their feet where there is none; talking wakes them; a town's shop is closed until morning | Built, to be tried |
+| S15-3 | In the Christmas season it snows now and then (when it would have rained); the snow lies overnight and melts the next morning | Built, to be tried |
 | S14 | Three more villains: the Bell Thief, the Mist Captain, the Hollow King (docs/VILLAINS.md) | Built |
 | S13-2 | The Snuffer in place of the Hush (asked for 2026-12-26: good against evil, and a real man): the last scene as a fight, his figure, pole, shades and words, his den and the torn page | Built, to be tried |
 | S13-3 | Lamps of the silent valley that nobody visits go dark again (asked for 2026-12-26) | Built |
@@ -217,7 +218,7 @@ Save version 25, protocol 53. Data: `data/favors.json`.
 
 - **When:** 1 December to 5 January, by the calendar of the host's PC. On 6 January everything festive is taken down, also in a world
   that is opened later. Things still in packs and chests stay there for next year. `/christmas on` (host) makes it Christmas now.
-- **Snow** lies on all that is open to the sky (`SnowCover`, the block shader) and falls in soft spells, with every shower as snow. Only
+- **Snow** lies on all that is open to the sky (`SnowCover`, the block shader) after it has snowed. Every shower is snow, and only those (since S15-3: it lies overnight and melts the next morning). Only
   looks: no block changes. Near the camera it knows roofs; further than about 30 blocks everything above the sea is white.
 - **To make:** Christmas tree (hang lights, baubles and a star on it with E), wreath, garland, string lights, stocking, candle, snowman,
   star. Recipes show only in season (`season` in data/recipes.json) and do not count for the booklet.

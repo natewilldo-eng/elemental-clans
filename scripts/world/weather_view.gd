@@ -41,7 +41,7 @@ var _skip: Array[RID] = []
 var _skip_of := -1
 ## Drops in each column, 1 to MOST_DROPS (GraphicsQuality).
 var drops := 2
-## S6-10: it snows everywhere, and flakes fall between showers too (Christmas.flakes).
+## S6-10: every shower is snow, everywhere.
 var christmas := false:
 	set(on):
 		if on != christmas:
@@ -160,7 +160,7 @@ func _process(delta: float) -> void:
 	rain = move_toward(rain, day_night.weather_amount(Weather.RAIN), delta / FOLLOW)
 	fog = move_toward(fog, day_night.weather_amount(Weather.FOG), delta / FOLLOW)
 	day_night.rain_amount = rain
-	falling = move_toward(falling, maxf(rain, Christmas.flakes(world_seed, day_night.clock.day, day_night.clock.hour) if christmas else 0.0), delta / FOLLOW)
+	falling = move_toward(falling, rain, delta / FOLLOW)
 	_place_fog(at, delta)
 	for i in _nodes.size():
 		_nodes[i].visible = falling > 0.0
