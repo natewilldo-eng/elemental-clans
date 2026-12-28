@@ -27,6 +27,8 @@ Rules for all of them, learned from the Snuffer:
 the homes round the square. He looks at the one he wants, leaps down, unhooks it (1.2 seconds), dashes to the next home and is on its roof. Caught
 five times (one more for each further player) he gives up. A caught thief drops a bell; whoever gets there before the magpies saves it. With all
 four he runs for it, and can still be caught. If he gets away, the village hangs others and he is back the next night.
+Since S18-6 he comes to towns that players have made of an old city, too: four bells hang on the outside walls of its houses, whatever they are built
+like (TownLook.bells), and he runs over their roofs.
 
 **The Mist Captain is built (S14-2).** Every few nights (3; Gentle 4, Bold 2, Peaceful never) he comes to a lighthouse whose lamp burns, if somebody is
 near. His ship sails on the fog itself, level with the lamp room (at sea level nobody at the lamp could see it, and not every lighthouse has open water

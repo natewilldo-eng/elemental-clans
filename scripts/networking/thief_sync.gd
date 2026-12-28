@@ -1,6 +1,6 @@
 class_name ThiefSync
 extends Node
-## S14-1: the Bell Thief's nights (BellChase). Every few nights (Difficulty.thief_days; never in Peaceful) he comes to a village, if somebody is
+## S14-1: the Bell Thief's nights (BellChase). Every few nights (Difficulty.thief_days; never in Peaceful) he comes to a village, or to a town that players have made of an old city (S18-6), if somebody is
 ## there to chase him. Nights when nobody is there cost nothing, and if he gets away with the bells the villagers hang others: he is only
 ## back sooner. HOST decides everything: when he comes, where he runs, who has caught him, and what they are given. Saved: when he was last
 ## out ("thief").
@@ -23,6 +23,8 @@ const NEAR := 75.0
 ## He comes while somebody is this near the middle of a village; and is told of at dusk this far off.
 const COMES := 30.0
 const HEARD_OF := 70.0
+## A town is wider than a village.
+const TOWN_WIDER := 15.0
 const PUSH := 4.5
 const BELL := "hand_bell"
 const THANKS := {"honey_cake": 1, "iron_ingot": 2}
@@ -32,7 +34,7 @@ const SOONER := 1.0
 var is_host := true
 var local_peer := 1
 var building: BuildingController
-## Callable() -> VillageSync.awake; Callable() -> {peer: Node3D}; Callable() -> float: the time in days.
+## Callable() -> VillageSync.awake, and TownSync.with_bells (S18-6: the towns players have made); Callable() -> {peer: Node3D}; Callable() -> float: the time in days.
 var awake: Callable
 var bodies: Callable
 var now: Callable
@@ -70,6 +72,11 @@ func _physics_process(delta: float) -> void:
 
 
 # --- Where things are in a village (every peer) ---------------------------------------------------
+
+## The bells of `place` (one of awake()): a town knows its own.
+static func layout_of(block_at: Callable, place: Dictionary) -> Dictionary:
+	return place.layout if place.has("layout") else layout(block_at, place.origin)
+
 
 ## The four homes of the village round `middle` (VillageSync.awake's origin: the paving there; people stand one above it): {roofs, spots, hooks}: where he stands on each ridge, the
 ## ground before each bell, and [where the bell hangs, which way is out from the wall]. From the blocks as they are now.
@@ -138,7 +145,7 @@ func _village_near(reach: float) -> String:
 	var all: Dictionary = awake.call()
 	for id: String in all:
 		for at: Vector3 in _people().values():
-			var far := at.distance_to(Vector3(all[id].origin))
+			var far := at.distance_to(Vector3(all[id].origin)) - (TOWN_WIDER if all[id].has("layout") else 0.0)
 			if far < least:
 				least = far
 				best = id
@@ -178,13 +185,14 @@ func begin(p_called := false) -> bool:
 	var id := _village_near(COMES)
 	if chase != null or id == "":
 		return false
-	var origin: Vector3i = awake.call()[id].origin
+	var place: Dictionary = awake.call()[id]
+	var origin: Vector3i = place.origin
 	var there := {}
 	var all := _people()
 	for peer: int in all:
 		if (all[peer] as Vector3).distance_to(Vector3(origin)) < NEAR:
 			there[peer] = all[peer]
-	var l := layout(building.block_at, origin)
+	var l := layout_of(building.block_at, place)
 	var c := BellChase.new()
 	c.floor_at = func(at: Vector3, reach: int) -> float: return RaidSync.ground(building, at, reach)
 	c.hard = hardness.call() if hardness.is_valid() else 1.0

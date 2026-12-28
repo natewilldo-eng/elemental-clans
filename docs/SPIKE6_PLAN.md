@@ -89,6 +89,8 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S15-6 | A right click with a Sprout Charm spends it, and a sapling, crops, bushes, a vine or bare ground grow at once; four elderwood saplings in a square grow into a giant | Built, to be tried |
 | S15-7 | Pets and the people of villages and towns make room for one another instead of standing in the same block | Built, to be tried |
 | S15-8 | Sleds no longer catch on drops of two blocks: they fly off them, keep the speed they fall with, and go faster on long runs | Built, to be tried |
+| S18-7 | A town page in the booklet | Built. Who lives in each town and what they are like, what it has, and what still wants doing. |
+| S18-6 | The Bell Thief comes to town | Built. Four bells hang on the houses of a town that players have made of an old city, and he comes for them as he does in villages. |
 | S18-5 | The Mist Captain's wreck | Built. Once he is beaten, his ship lies on the shore near that lighthouse, broken in two, to explore. |
 | S18-4 | Snow all winter | Built. Snow falls instead of rain from December to the end of February, not only at Christmas; whoever hosts can choose snow all year (F2). |
 | S18-3 | Sled runs with times, and sled trains | Built. Start and finish flags; the host keeps the time, each player's best and the three fastest (shown at the start flag). A right click hooks a sled behind the next; it goes exactly where the one before it went. |

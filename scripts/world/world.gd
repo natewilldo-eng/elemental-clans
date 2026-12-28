@@ -1490,6 +1490,7 @@ func _setup_local_player() -> void:
 	var booklet_panel := BookletPanel.new()
 	booklet_panel.name = "BookletPanel"
 	booklet_panel.trails = trails
+	booklet_panel.towns = towns
 	booklet_panel.setup(booklet, registry, craft_sync.crafter)
 	add_child(booklet_panel)
 	booklet.badges_won.connect(func(ids: Array[String]) -> void:
@@ -2166,7 +2167,7 @@ func _setup_thief() -> void:
 	thief.is_host = edit_sync.is_host
 	thief.local_peer = heart.local_peer
 	thief.building = building
-	thief.awake = func() -> Dictionary: return villages.awake
+	thief.awake = func() -> Dictionary: return villages.awake.merged(towns.with_bells())
 	thief.bodies = _player_bodies
 	thief.now = villages.now
 	thief.hardness = heart.hardness
@@ -2174,7 +2175,7 @@ func _setup_thief() -> void:
 	thief.busy = func() -> bool: return raids.raid != null or ship.fight != null or lantern.carrier != 0 or lantern.song != "" or not heart.inside.is_empty()
 	thief.pushed.connect(func(impulse: Vector3) -> void: heart.knocked.emit(impulse))
 	thief.told.connect(func(what: String) -> void:
-		var near: bool = what == "dusk" or story.me.is_valid() and villages.awake.values().any(func(v: Dictionary) -> bool: return Vector3(v.origin).distance_to(story.me.call()) < ThiefSync.SEEN)
+		var near: bool = what == "dusk" or story.me.is_valid() and thief.awake.call().values().any(func(v: Dictionary) -> bool: return Vector3(v.origin).distance_to(story.me.call()) < ThiefSync.SEEN)
 		if near and what != "" and Strings.has("thief.told.%s" % what):
 			story.told.emit(Strings.t("thief.told.%s" % what)))
 	thief.prize.connect(func(bell: bool, full: bool) -> void:

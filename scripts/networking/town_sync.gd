@@ -39,7 +39,7 @@ var gives_light: Callable
 ## Optional (tests): Callable(peer, method, args) instead of RPCs.
 var transport: Callable
 ## Every peer: id -> {name, middle: Vector3i, folk: [[n, work, legs]] (who is here), sees: {bridge, garden, shop: bool, homes: int, players: int,
-## empty: [Vector3i], unready: [[Vector3i, what is missing]]}}.
+## empty: [Vector3i], unready: [[Vector3i, what is missing]], bells: as TownLook.bells() has them}}.
 var towns: Dictionary = {}
 ## HOST. id -> [TownFolk people], also those still on their way.
 var folk: Dictionary = {}
@@ -211,7 +211,7 @@ func _take(id: String, seen: Dictionary, people: Array) -> void:
 	folk[id] = people
 	_watch[id].soil = seen.soil
 	var sees := {"bridge": not (seen.bridge as Dictionary).is_empty(), "garden": not (seen.garden as Dictionary).is_empty(), "shop": not (seen.shop as Dictionary).is_empty(),
-		"homes": (seen.homes as Array).size(), "players": seen.players, "empty": seen.vacant,
+		"homes": (seen.homes as Array).size(), "players": seen.players, "empty": seen.vacant, "bells": seen.bells,
 		"unready": (seen.unready as Array).slice(0, 12).map(func(u: Dictionary) -> Array: return [u.at, u.missing[0]])}
 	var state := {"name": name_of(id), "middle": _watch[id].middle, "sees": sees,
 		"folk": people.filter(func(p: Dictionary) -> bool: return p.here).map(func(p: Dictionary) -> Array: return [p.n, p.work, p.legs, p.lie])}
@@ -275,6 +275,34 @@ func title_of(id: String) -> String:
 	return str(towns[id].name) if towns.has(id) else ""
 
 
+signal changed
+
+## S18-7: the page of town `id` in the booklet: {title, people: [[name, what they are and what they are like]], has: [[what, words, bool: done]]}.
+func page(id: String) -> Dictionary:
+	var t: Dictionary = towns[id]
+	var people: Array = []
+	for p: Array in t.folk:
+		var them := TownFolk.person(_world_seed, id, Vector2i(t.middle.x, t.middle.z), p[0], p[1], "", [])
+		var words := str(them.role).left(1).to_upper() + str(them.role).substr(1)
+		if Strings.has("town.is_%s" % them.get("manner", "")):
+			words += ". " + Strings.t("town.is_%s" % them.manner)
+		if (p[3] as Array).is_empty():
+			words += " " + Strings.t("town.no_bed")
+		people.append([them.display_name, words])
+	var has: Array = [[Strings.t("town.page.homes"), Strings.t("town.page.homes_words", {"n": t.sees.homes, "players": t.sees.players}), t.sees.homes > 0]]
+	for what: String in ["shop", "garden", "bridge"]:
+		has.append([Strings.t("town.%s_done" % what), Strings.t(("town.page.%s_yes" if t.sees[what] else "town.page.%s_no") % what), t.sees[what]])
+	has.append([Strings.t("town.page.bells"), Strings.t("town.page.bells_yes" if not t.sees.bells.is_empty() else "town.page.bells_no"), not t.sees.bells.is_empty()])
+	if not t.sees.empty.is_empty():
+		has.append([Strings.t("town.page.empty"), Strings.t("town.page.empty_words", {"n": t.sees.empty.size()}), false])
+	var wants := {}
+	for u: Array in t.sees.unready:
+		wants[u[1]] = int(wants.get(u[1], 0)) + 1
+	for what: String in wants:
+		has.append([Strings.t("town.page.unready"), Strings.t("town.page.unready_%s" % what, {"n": wants[what]}), false])
+	return {"title": t.name if t.name != "" else Strings.t("goal.title.town"), "people": people, "has": has}
+
+
 ## Whoever `key` (NpcSync) is, if they live in a town: {id, n, work, place (for Trades)}, or {}.
 func who(key: String) -> Dictionary:
 	if not key.begins_with("town_"):
@@ -295,6 +323,7 @@ static func _key(id: String, n: int) -> String:
 
 ## Puts the people of town `id` where they belong.
 func _show(id: String) -> void:
+	changed.emit()
 	if npcs == null:
 		return
 	var t: Dictionary = towns[id]
@@ -405,12 +434,35 @@ static func _is_bed(b: Variant) -> bool:
 	return b is Array and (b.is_empty() or b.size() == 2 and b.all(func(v: Variant) -> bool: return v is Vector3 and v.is_finite()))
 
 
+static func _is_bells(b: Variant) -> bool:
+	return b is Array and (b.is_empty() or b.size() == 1 + BellChase.BELLS and b[0] is Vector3i and b.slice(1).all(func(e: Variant) -> bool:
+		return e is Array and e.size() == 4 and e.all(func(v: Variant) -> bool: return v is Vector3 and v.is_finite())))
+
+
+## S18-6: the towns in which bells hang, as ThiefSync.awake has the villages: id -> {origin, layout}.
+func with_bells() -> Dictionary:
+	var out := {}
+	for id: String in towns:
+		var b: Array = towns[id].sees.bells
+		if b.is_empty():
+			continue
+		var roofs: Array[Vector3] = []
+		var spots: Array[Vector3] = []
+		var hooks: Array = []
+		for e: Array in b.slice(1):
+			roofs.append(e[0])
+			spots.append(e[1])
+			hooks.append([e[2], e[3]])
+		out["town_" + id] = {"origin": b[0], "layout": {"roofs": roofs, "spots": spots, "hooks": hooks}}
+	return out
+
+
 static func _is_state(d: Variant) -> bool:
 	if not d is Dictionary or not d.get("name") is String or not d.get("middle") is Vector3i or not d.get("folk") is Array or not d.get("sees") is Dictionary:
 		return false
 	var s: Dictionary = d.sees
 	if not s.get("bridge") is bool or not s.get("garden") is bool or not s.get("shop") is bool or not s.get("homes") is int or not s.get("players") is int \
-			or not s.get("empty") is Array or not s.get("unready") is Array:
+			or not s.get("empty") is Array or not s.get("unready") is Array or not _is_bells(s.get("bells")):
 		return false
 	for p: Variant in d.folk:
 		if not p is Array or p.size() != 4 or not _is_bed(p[3]) or not p[0] is int or p[0] < 0 or p[0] > 99 or not p[1] is String or not is_work(p[1]) or not p[2] is Array:

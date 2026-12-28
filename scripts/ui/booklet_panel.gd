@@ -11,6 +11,8 @@ const HOWTO_PATH := "res://data/howto.json"
 const PAGES: Array[String] = ["places", "creatures", "mended", "made", "badges", HOWTO]
 ## A page more, once somebody has begun a trail (S6-4).
 const TRAILS := "trails"
+## And one for the towns, once there is one (S18-7).
+const TOWN := "town"
 const INK := Color(0.25, 0.18, 0.11)
 const FAINT := Color(0.25, 0.18, 0.11, 0.5)
 const GOLD := Color(0.72, 0.47, 0.1)
@@ -20,6 +22,8 @@ const CARD := Vector2(300, 58)
 var page := "places"
 ## The scavenger trails. Unset: no page for them.
 var trails: TrailSync
+## The towns players have made of old cities. Unset: no page for them.
+var towns: TownSync
 
 var _asked := -1  # the question that is open
 static var _howto: Array = []
@@ -77,7 +81,7 @@ func _ready() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
 	column.add_child(tabs)
-	for p: String in PAGES + [TRAILS]:
+	for p: String in PAGES + [TRAILS, TOWN]:
 		var b := Button.new()
 		b.text = _named("booklet.page.", p)
 		b.focus_mode = Control.FOCUS_NONE
@@ -100,6 +104,8 @@ func _ready() -> void:
 	_sync.changed.connect(refresh)
 	if trails != null:
 		trails.changed.connect(refresh)
+	if towns != null:
+		towns.changed.connect(refresh)
 
 
 func is_open() -> bool:
@@ -138,6 +144,7 @@ func refresh() -> void:
 	_next.text = Strings.t("booklet.top") if top else Strings.t("booklet.next", {"left": Booklet.xp_for(level + 1) - points, "level": level + 1})
 	_next.text += "   " + Strings.t("booklet.points", {"points": Booklet.points(mine)})
 	(_tabs[TRAILS] as Button).visible = trails != null and not trails.states.is_empty()
+	(_tabs[TOWN] as Button).visible = towns != null and not towns.towns.is_empty()
 	for p: String in _tabs:
 		var b: Button = _tabs[p]
 		var on := p == page
@@ -148,12 +155,16 @@ func refresh() -> void:
 	for c in _grid.get_children():
 		_grid.remove_child(c)
 		c.queue_free()
-	_grid.columns = 8 if page == "made" else 1 if page in [TRAILS, HOWTO] else 2
+	_grid.columns = 8 if page == "made" else 1 if page in [TRAILS, HOWTO, TOWN] else 2
 	match page:
 		HOWTO:
 			_intro.text = Strings.t("booklet.howto")
 			for i in howto().size():
 				_grid.add_child(_question(i))
+		TOWN:
+			_intro.text = Strings.t("booklet.town")
+			for id: String in (towns.towns if towns != null else {}):
+				_town(towns.page(id))
 		TRAILS:
 			_intro.text = Strings.t("booklet.trails", {"count": Booklet.amount(mine, "trails")})
 			for t in trails.begun():
@@ -196,6 +207,20 @@ func _entries(fact: String, name_of: Callable, others: bool = false) -> void:
 			continue
 		var title: String = name_of.call(kind) if have else Strings.t("booklet.unknown")
 		_grid.add_child(_card(title.left(1).to_upper() + title.substr(1), Strings.t("booklet.is_mended") if have and fact == "mends" else _named("booklet.hint.", kind), have))
+
+
+## A town: its name, who lives there, and what it has.
+func _town(t: Dictionary) -> void:
+	_grid.add_child(VersesPanel._label(t.title, 22, GOLD.darkened(0.25)))
+	var cards := GridContainer.new()
+	cards.columns = 2
+	cards.add_theme_constant_override("h_separation", 8)
+	cards.add_theme_constant_override("v_separation", 8)
+	_grid.add_child(cards)
+	for p: Array in t.people:
+		cards.add_child(_card(p[0], p[1], true))
+	for h: Array in t.has:
+		cards.add_child(_card(h[0], h[1], h[2]))
 
 
 ## The questions and answers: [{q, a, items}].

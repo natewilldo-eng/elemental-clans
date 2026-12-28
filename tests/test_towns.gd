@@ -267,6 +267,38 @@ func test_their_words_and_what_they_swap() -> void:
 	assert_eq(once.size(), 10, "no two have the same name")
 
 
+func test_bells_hang_on_the_houses_for_the_bell_thief() -> void:
+	var l := _look()
+	_ground(l, 24)
+	_house(l, AT + Vector3i(-14, 0, -14), BED)
+	assert_eq(l.survey([]).bells.size() in [0, 5], true)
+	_house(l, AT + Vector3i(6, 0, -14), BED)
+	_house(l, AT + Vector3i(6, 0, 6), BED)
+	_house(l, AT + Vector3i(-14, 0, 6), {Vector3i(3, 0, 1): BlockLibrary.TABLE})
+	var bells: Array = l.survey([AT + Vector3i(6, 0, 6) + Vector3i(5, 0, 1)]).bells
+	assert_eq(bells.size(), 5)
+	assert_true(TownSync._is_bells(bytes_to_var(var_to_bytes(bells))))
+	var roofs := {}
+	for b: Array in bells.slice(1):
+		roofs[b[0]] = true
+		assert_eq([b[0].y, b[1].y], [AT.y + 5.0, float(AT.y)], "on the roof, and on the ground")
+		var spot := Vector3i((b[1] as Vector3).floor())
+		assert_true(l.stands(spot) and not l._roofed(spot))
+		assert_true(l.is_kind(Vector3i((b[2] as Vector3 - b[3] * 0.3).floor()), TownLook.WALL), "on a wall")
+		assert_true((b[2] as Vector3).distance_to(b[1]) < 2.6)
+	assert_eq(roofs.size(), 4, "a house each")
+	for bad: Variant in [null, [1], [Vector3i.ZERO, [], [], [], []], [Vector3i.ZERO, [1, 2, 3, 4], 3, 4, 5]]:
+		assert_false(TownSync._is_bells(bad))
+	# And he comes.
+	var s := TownSync.new()
+	s.towns = {"h1_1": {"sees": {"bells": bells}}, "h2_2": {"sees": {"bells": []}}}
+	var all := s.with_bells()
+	assert_eq(all.keys(), ["town_h1_1"])
+	var there: Dictionary = ThiefSync.layout_of(Callable(), all.town_h1_1)
+	assert_eq([there.roofs.size(), there.spots.size(), there.hooks.size()], [4, 4, 4])
+	s.free()
+
+
 func _world() -> Dictionary:
 	T.use_version(T.VERSION)
 	var reg := ItemRegistry.load_file()
@@ -321,6 +353,24 @@ func test_a_town_fills_one_morning_at_a_time() -> void:
 	assert_eq([told.size(), s.towns.h1_1.folk.size(), w.npcs.residents.size()], [3, 3, 3])
 	assert_true(w.npcs.residents.has("town_h1_1:person0"))
 	assert_eq([s.who("town_h1_1:person0").work, s.who("town_h1_1:person9"), s.who("library/repair:0")], ["shop", {}, {}])
+	# The booklet has a page for it.
+	var page := s.page("h1_1")
+	assert_eq([page.people.size(), page.has.size() >= 5, page.has[1][2], page.has[3][2]], [3, true, true, false])
+	for e: Array in page.people + page.has:
+		assert_true(e[0] != "" and e[1] != "" and not "." in str(e[0]) and not "town." in str(e[1]), str(e))
+	var kept := BookletSync.new()
+	var reg := ItemRegistry.load_file()
+	var panel := BookletPanel.new()
+	panel.towns = s
+	panel.setup(kept, reg, Crafter.load_file(reg))
+	host.add_child(panel)
+	panel.set_open(true)
+	panel.show_page(BookletPanel.TOWN)
+	var texts: Array = panel.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	assert_true(texts.has(page.people[0][0]) and texts.has(page.title))
+	panel.set_open(false)
+	panel.free()
+	kept.free()
 	# A guest is told, and sees the same people.
 	var g := TownSync.new()
 	host.add_child(g)

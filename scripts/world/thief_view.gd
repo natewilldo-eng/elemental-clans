@@ -117,7 +117,7 @@ func _look_round() -> void:
 		var town: Dictionary = _towns[id]
 		if _time - float(town.checked) > 12.0 and sync.chase == null:  # (walls come and go)
 			town.checked = _time
-			var hooks: Array = ThiefSync.layout(block_at, origin).hooks
+			var hooks: Array = ThiefSync.layout_of(block_at, all[id]).hooks
 			for i in BellChase.BELLS:
 				var root: Node3D = town.bells[i].root
 				root.position = (hooks[i][0] as Vector3) + (hooks[i][1] as Vector3) * 0.38

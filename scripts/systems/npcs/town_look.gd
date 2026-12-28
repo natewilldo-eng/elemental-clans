@@ -27,6 +27,9 @@ const PLANTS_NEAR := 7
 ## A bridge: so many blocks over water that hang together.
 const BRIDGE := 6
 const BRIDGE_HIGH := 7
+## The bells: at least and at most so far from one another.
+const BELLS_APART := 6.0
+const BELLS_WIDE := 48.0
 ## The most places looked at for one way.
 const STEPS := 14000
 
@@ -246,13 +249,13 @@ func sides(foot: Vector3i) -> Array[Vector3i]:
 
 ## Looks at the whole city. `taken`: the beds players sleep in. Gives
 ## {homes: [{bed, cell}], spare: [{bed, cell}] (more beds in those homes), unready: [{at, missing}] (beds and goods in what is no room yet), vacant: [cell] (rooms with neither), players: int (homes
-##  of players), shop: {cell, face: Vector3i (which way the keeper looks: over the counter), sign: bool} or {}, garden: {cell, plants: int} or {}, soil: [every field], bridge: {cell, long: int} or {}}.
+##  of players), shop: {cell, face: Vector3i (which way the keeper looks: over the counter), sign: bool} or {}, garden: {cell, plants: int} or {}, soil: [every field], bridge: {cell, long: int} or {}, bells: see bells()}.
 func survey(taken: Array) -> Dictionary:
 	var beds: Array[Vector3i] = []
 	var goods: Array[Vector3i] = []
 	var plants: Array[Vector3i] = []
 	var lights: Array[Vector3i] = []
-	var out := {"homes": [], "spare": [], "unready": [], "vacant": [], "players": 0, "shop": {}, "garden": {}, "soil": [], "bridge": {}}
+	var out := {"homes": [], "spare": [], "unready": [], "vacant": [], "players": 0, "shop": {}, "garden": {}, "soil": [], "bridge": {}, "bells": []}
 	for c: Vector3i in edits:
 		var k := kind[clampi(int(edits[c]), 0, 511)]
 		if k & FOOT:
@@ -343,7 +346,102 @@ func survey(taken: Array) -> Dictionary:
 			out.vacant.append(at)
 	out.garden = _garden(plants)
 	out.bridge = _bridge()
+	out.bells = bells(rooms.filter(func(r: Dictionary) -> bool: return r.missing.is_empty() and r.use != ""))
 	return out
+
+
+## S18-6: where four bells hang in this town, so that the Bell Thief has something to come for: [the paving in the midst of them, [on the
+## roof, the ground before the bell, the hook, away from the wall] four times over], the four in the order one passes them going round; or
+## [] if there are not enough walls near one another. They hang outside, beside a door if there is room, whatever the house is built like.
+func bells(rooms: Array) -> Array:
+	var pool: Array = []  # [room, cost, roof, spot (cell), hook, away]
+	for i in rooms.size():
+		var r: Dictionary = rooms[i]
+		var roof: Variant = _top_of(r.cells)
+		if roof == null:
+			continue
+		var own: Array = []
+		for c: Vector3i in r.cells:
+			for way in _ways():
+				var h := _hang(c, way)
+				if h.is_empty():
+					continue
+				var door := 9.0
+				for d: Vector3i in r.doors:
+					door = minf(door, Vector3(d).distance_to(Vector3(h[0])))
+				own.append([i, absf(door - 2.5) + (8.0 if _roofed(h[0]) else 0.0), roof, h[0], h[1], Vector3(way)])
+		own.sort_custom(func(a: Array, b: Array) -> bool: return a[1] < b[1] or a[1] == b[1] and a[3] < b[3])
+		var kept: Array = []
+		for o: Array in own:
+			if kept.size() < 3 and kept.all(func(k: Array) -> bool: return Vector3(k[3]).distance_to(Vector3(o[3])) >= BELLS_APART):
+				kept.append(o)
+		pool.append_array(kept)
+	var best: Array = []
+	var least := INF
+	for first: Array in pool:
+		var four: Array = [first]
+		var cost := Vector3(first[3]).distance_to(Vector3(middle)) * 0.3
+		while four.size() < 4:
+			var next: Array = []
+			var near_by := INF
+			for o: Array in pool:
+				if not four.all(func(k: Array) -> bool: return Vector3(k[3]).distance_to(Vector3(o[3])) >= BELLS_APART and Vector3(k[3]).distance_to(Vector3(o[3])) <= BELLS_WIDE):
+					continue
+				var far := Vector3(first[3]).distance_to(Vector3(o[3])) + float(o[1])
+				if four.any(func(k: Array) -> bool: return k[0] == o[0]):
+					far += 25.0  # (another house rather than another wall of this one)
+				if far < near_by:
+					near_by = far
+					next = o
+			if next.is_empty():
+				break
+			cost += near_by
+			four.append(next)
+		if four.size() == 4 and cost < least:
+			least = cost
+			best = four
+	if best.is_empty():
+		return []
+	var mid := Vector3.ZERO
+	for o: Array in best:
+		mid += Vector3(o[3]) * 0.25
+	best.sort_custom(func(a: Array, b: Array) -> bool: return atan2(a[3].x - mid.x, a[3].z - mid.z) < atan2(b[3].x - mid.x, b[3].z - mid.z))
+	var square: Variant = near(Vector3i(mid.round()))
+	var out: Array = [(square if square != null else best[0][3]) + Vector3i.DOWN]
+	for o: Array in best:
+		out.append([o[2], feet(o[3]), o[4], o[5]])
+	return out
+
+
+## The top of the roof over a room, where somebody could stand, or null.
+func _top_of(cells: Dictionary) -> Variant:
+	var best: Variant = null
+	for c: Vector3i in cells:
+		for up in range(ROOF + 6, 2, -1):
+			var at := c + Vector3i(0, up, 0)
+			if best != null and at.y <= best.y:
+				break
+			if is_kind(at + Vector3i.DOWN, WALL) and is_kind(at + Vector3i.DOWN, FLOOR) and not is_kind(at + Vector3i.DOWN, LEAVES | LIGHT) and stands(at):
+				best = at
+				break
+	return null if best == null else feet(best)
+
+
+## A bell on the outside of the wall that is `way` from the cell `c` of a room: [where one stands before it, its hook], or [].
+func _hang(c: Vector3i, way: Vector3i) -> Array:
+	if not is_kind(c + way + Vector3i.UP, WALL):
+		return []
+	for thick in range(2, 5):
+		var out := c + way * thick
+		if is_kind(out + Vector3i.UP, WALL):
+			continue
+		for down: int in [0, -1, -2, 1]:
+			var spot := out + Vector3i(0, down, 0)
+			var wall := spot - way + Vector3i.UP
+			if stands(spot) and is_kind(spot, OPEN) and is_kind(wall, WALL) and is_kind(wall, FLOOR) and not is_kind(wall, LIGHT | LEAVES) and is_kind(spot + Vector3i(0, 2, 0), OPEN):
+				return [spot, Vector3(wall) + Vector3(0.5, 0.9, 0.5) + Vector3(way) * 0.5]
+		return []
+	return []
 
 
 ## The counter and shelves of a room: {cell: where whoever keeps the shop stands, face: which way the counter is, long: how many blocks}, or {}. No pillar and no wall counts:
