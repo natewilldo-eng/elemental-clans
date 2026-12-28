@@ -32,6 +32,9 @@ signal boat_used(slot: int, cell: Variant, yaw: float)
 signal sled_used(slot: int, cell: Variant, yaw: float)
 ## S8-9: a right click with a fishing rod, at the water below `top` (null: none in reach).
 signal rod_used(top: Variant)
+## S18-2: snow scooped up from `cell` with an empty hand; and a snowball thrown, the one in `slot`.
+signal snow_scooped(cell: Vector3i, slot: int)
+signal snow_thrown(slot: int)
 ## S6-8: a right click on a chair, a sign, a tape player or a waystone.
 signal furniture_used(cell: Vector3i)
 ## S6-10: a right click on a present, or on a Christmas tree with something to hang on it.
@@ -79,6 +82,8 @@ var swing := -1.0
 var eating := -1.0
 ## Callable(item) -> bool: would eating it do any good (FoodSync.may_eat)? Unset: always.
 var may_eat: Callable
+## Callable(cell) -> bool: there is snow to scoop up (SnowSync.can_scoop).
+var may_scoop: Callable
 var _eat_item := ""
 var _eat_slot := -1
 var _bites := 0
@@ -183,6 +188,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and selected_item() == Fishing.ROD and not at_something():
 		rod_used.emit(water_top_in_view(controller.block_at, camera.global_position, -camera.global_basis.z, Fishing.reach()))
 		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
+			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and selected_item() == Snowballs.ITEM and not at_something():
+		snow_thrown.emit(selected)
+		tapped.emit()
+		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and _in_jeep():
 		pass
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
@@ -233,6 +243,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				festive_used.emit(target)
 			elif BlockLibrary.usable(id):  # a door or gate opens and shuts (S4-2), berries are picked (S5-6), like E
 				controller.request_toggle(target, camera.global_position)
+			elif selected_item() == "" and may_scoop.is_valid() and may_scoop.call(target):
+				snow_scooped.emit(target, selected)
+				tapped.emit()
 			else:
 				place_selected()
 			get_viewport().set_input_as_handled()

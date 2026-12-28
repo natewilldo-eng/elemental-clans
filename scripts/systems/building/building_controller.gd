@@ -50,6 +50,8 @@ var inventories: Dictionary = {}
 var send_request: Callable
 ## Client: Callable(cell: Vector3i) that asks the host to open or shut the door or gate at `cell`.
 var send_toggle: Callable
+## HOST. Callable(player_id) -> Array: the accessories that player has won (S18-2: a snowman may wear them too).
+var hats_of: Callable
 ## S4-3, HOST: when set, a player cannot break blocks faster than Digging allows with the best tool
 ## they carry (allowing DIG_SLACK for lag). Null (tests, tools): breaking is not timed.
 var digging: Digging
@@ -192,7 +194,7 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 	if (BlockLibrary.is_ladder(block_id) or BlockLibrary.is_vine(block_id)) and not is_solid(block_at(pos + facing)):
 		return {"ok": false, "error": "needs_wall"}
 	if FestiveShapes.has(block_id):
-		if not festive:
+		if not festive and not FestiveShapes.all_year(block_id):
 			return {"ok": false, "error": "out_of_season"}
 		if FestiveShapes.hangs(block_id):
 			if not is_solid(block_at(pos + facing)):
@@ -533,6 +535,8 @@ func host_toggle(player_id: int, cell: Vector3i, eye: Variant) -> Dictionary:
 	if block_at(cell) == TerrainGenerator.RIPE_BERRY_BUSH or Farming.is_ripe(block_at(cell)):
 		return host_pick(player_id, cell, eye)
 	var flip := BlockLibrary.toggled(block_at(cell))
+	if FestiveShapes.is_snowman(block_at(cell)):  # S18-2: another hat
+		flip = FestiveShapes.next_hat(block_at(cell), hats_of.call(player_id) if hats_of.is_valid() else [])
 	if flip < 0:
 		return {"ok": false, "error": "not_a_door"}
 	if BlockLibrary.run_start(flip) == BlockLibrary.GATE_SWUNG:

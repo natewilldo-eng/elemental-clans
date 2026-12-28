@@ -10,7 +10,7 @@ extends Node
 ##   C -> H   req_present_put(cell, slot)          that stack of one's pack goes in
 ##   C -> H   req_present_label(cell, name, words) who it is for ("": anybody), and a few words
 ##   C -> H   req_present_back(cell)               take everything out again
-##   H -> C   christmas_now(on, tags)              tags: {cell: what the present's label says}
+##   H -> C   christmas_now(on, tags, snows)        tags: {cell: what the present's label says}
 ##   H -> C   present_now(cell, info)              one's own present: {items: [[item, count]], to, words, names}
 ##   H -> C   christmas_told(what, params)         a message (TOLD)
 
@@ -58,6 +58,11 @@ var villages: VillageSync
 ## Optional (tests): Callable(peer, method, args) instead of RPCs.
 var transport: Callable
 
+## S18-4. Every peer: snow falls instead of rain (it is winter, or this world has snow all year), and that has changed.
+var snows := false
+signal snow_changed(snows: bool)
+## HOST. This world has snow all year (the host's choice, F2; saved).
+var snow_always := false
 ## HOST. Cell -> {from, from_name, to, to_name, words, inv: Inventory}: the presents with something in them.
 var presents: Dictionary = {}
 ## HOST. Player ID -> Array of Inventory: what is to go back to them and did not fit yet.
@@ -93,6 +98,22 @@ func setup(p_building: BuildingController, host_mode: int, saved: Variant = null
 		take_down()
 	_retag()
 	changed.emit(on)
+	_look_for_snow()
+
+
+## HOST. Whether it snows now, by the calendar and the host's choice.
+func _look_for_snow() -> void:
+	var now := on or snow_always or Christmas.is_winter(today.call())
+	if now != snows:
+		snows = now
+		_retag()
+		snow_changed.emit(snows)
+
+
+## HOST. Snow all year, or only in winter.
+func set_snow_always(always: bool) -> void:
+	snow_always = always
+	_look_for_snow()
 
 
 func _is_season() -> bool:
@@ -129,6 +150,7 @@ func tick(gradually := false) -> void:
 			take_down()
 		_retag()
 		changed.emit(on)
+	_look_for_snow()
 	if on:
 		for peer: int in building.inventories:
 			var id := _id(peer)
@@ -164,7 +186,7 @@ func take_down() -> void:
 	for key: Vector3i in building.edit_log.chunk_keys():
 		var edits: Dictionary = building.edit_log.chunk_edits(key)
 		for cell: Vector3i in edits:
-			if FestiveShapes.has(int(edits[cell])):
+			if FestiveShapes.has(int(edits[cell])) and not FestiveShapes.all_year(int(edits[cell])):  # (those stand all year)
 				cells.append(cell)
 	for cell in cells:
 		building.world_edit(cell, TerrainGenerator.AIR)
@@ -470,7 +492,7 @@ func _retag() -> void:
 	_since_look = 1.0
 	for other: int in building.inventories:
 		if other != BuildingController.LOCAL_PLAYER_ID:
-			_send(other, &"christmas_now", [on, tags])
+			_send(other, &"christmas_now", [on, tags, snows])
 
 
 func _show_tags() -> void:
@@ -499,7 +521,7 @@ func _show_tags() -> void:
 ## HOST. Saved as "christmas".
 func to_save() -> Dictionary:
 	_dress_on()  # (a village half dressed would stay so)
-	var out := {"presents": [], "owed": {}, "dressed": {}, "people": people.duplicate()}
+	var out := {"presents": [], "owed": {}, "dressed": {}, "people": people.duplicate(), "snow_always": snow_always}
 	for c: Vector3i in presents:
 		var p: Dictionary = presents[c]
 		out.presents.append({"pos": [c.x, c.y, c.z], "from": p.from, "from_name": p.from_name, "to": p.to, "to_name": p.to_name, "words": p.words,
@@ -515,6 +537,7 @@ func to_save() -> Dictionary:
 func load_saved(d: Variant) -> void:
 	if not d is Dictionary:
 		return
+	snow_always = d.get("snow_always") is bool and d.snow_always
 	if d.get("people") is Dictionary:
 		for id: Variant in d.people:
 			if id is String and d.people[id] is String and people.size() < MAX_PEOPLE:
@@ -588,7 +611,7 @@ func _from_guest(method: StringName, args: Array) -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func req_christmas() -> void:
 	if is_host and building != null:
-		_send(multiplayer.get_remote_sender_id(), &"christmas_now", [on, tags])
+		_send(multiplayer.get_remote_sender_id(), &"christmas_now", [on, tags, snows])
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -617,8 +640,8 @@ func req_present_back(cell: Variant) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func christmas_now(p_on: Variant, p_tags: Variant) -> void:
-	if not p_on is bool or not p_tags is Dictionary:
+func christmas_now(p_on: Variant, p_tags: Variant, p_snows: Variant) -> void:
+	if not p_on is bool or not p_tags is Dictionary or not p_snows is bool:
 		return
 	tags = {}
 	for cell: Variant in p_tags:
@@ -627,6 +650,9 @@ func christmas_now(p_on: Variant, p_tags: Variant) -> void:
 	if on != p_on:
 		on = p_on
 		changed.emit(on)
+	if snows != p_snows:
+		snows = p_snows
+		snow_changed.emit(snows)
 
 
 @rpc("authority", "call_remote", "reliable")

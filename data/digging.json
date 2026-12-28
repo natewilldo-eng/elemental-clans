@@ -76,6 +76,8 @@
     "string_lights": [0.1, ""],
     "stocking":      [0.1, ""],
     "christmas_candle": [0.1, ""],
+    "run_start":     [0.3, "axe"],
+    "run_finish":    [0.3, "axe"],
     "snowman":       [0.3, "shovel"],
     "red_present":   [0.2, ""],
     "green_present": [0.2, ""],

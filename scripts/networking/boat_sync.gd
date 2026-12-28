@@ -56,6 +56,10 @@ class Boat:
 	var since_pose := 0.0
 	var since_look := 0.0
 	var still_sent := true
+	## S18-3 (sleds): the one it is hooked behind (its id, or 0); HOST: where it has been lately, the newest last, and how long the rope is now.
+	var behind := 0
+	var trail: Array[Vector3] = []
+	var rope := 0.0
 
 
 ## What differs for a sled.
@@ -178,19 +182,25 @@ func tick(delta: float) -> void:
 		b.keys_age += delta
 		if b.seats[0] == 0 or b.keys_age > INPUT_SECONDS:
 			b.keys = [0.0, 0.0]
-		var moving: bool = not b.motion.at_rest() or b.keys != [0.0, 0.0]
-		b.since_look += delta
-		if moving or b.since_look >= REST_CHECK:  # (at rest it only looks now and then whether its water is still there)
-			b.since_look = 0.0
-			_before(b)
-			b.motion.step(delta, b.keys[0], b.keys[1], _others(b) if moving else [], _people(b) if moving else [])
-			moving = moving or not b.motion.at_rest()
+		var moving := _move(b, delta)
 		b.since_pose += delta
 		if b.since_pose >= 1.0 / HZ and (moving or not b.still_sent):
 			b.since_pose = 0.0
 			b.still_sent = not moving  # one more once it has stopped, and that one must arrive
 			_send_all(&"boat_pose" if moving else &"boat_stands", [b.id, b.motion.pos, b.motion.yaw, b.motion.speed])
 		_take_pose(b, b.motion.pos, b.motion.yaw, b.motion.speed)
+
+
+## HOST. Moves `b` by `delta` seconds; true if it is moving.
+func _move(b: Boat, delta: float) -> bool:
+	var moving: bool = not b.motion.at_rest() or b.keys != [0.0, 0.0]
+	b.since_look += delta
+	if moving or b.since_look >= REST_CHECK:  # (at rest it only looks now and then whether its water is still there)
+		b.since_look = 0.0
+		_before(b)
+		b.motion.step(delta, b.keys[0], b.keys[1], _others(b) if moving else [], _people(b) if moving else [])
+		moving = moving or not b.motion.at_rest()
+	return moving
 
 
 func _others(me: Boat) -> Array:

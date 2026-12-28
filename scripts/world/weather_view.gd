@@ -42,10 +42,10 @@ var _skip_of := -1
 ## Drops in each column, 1 to MOST_DROPS (GraphicsQuality).
 var drops := 2
 ## S6-10: every shower is snow, everywhere.
-var christmas := false:
+var snows := false:
 	set(on):
-		if on != christmas:
-			christmas = on
+		if on != snows:
+			snows = on
 			_columns.fill(Vector2i(1 << 28, 0))  # (every column anew: rain or snow)
 			_done_at = Vector3i(1 << 28, 0, 0)
 var falling := 0.0
@@ -235,7 +235,7 @@ func _put(s: int, c: Vector2i, at: Vector3) -> void:
 		return
 	_floors[s] = lands
 	_tops[s] = from
-	var snow := 1.0 if christmas or lands >= Weather.SNOW_HEIGHT else 0.0
+	var snow := 1.0 if snows or lands >= Weather.SNOW_HEIGHT else 0.0
 	for d in MOST_DROPS:
 		var i := d * SIDE * SIDE + s
 		var r := hash(Vector3i(c.x, c.y, d))
@@ -359,7 +359,7 @@ func place_puffs(at: Vector3, moved: Vector2) -> int:
 
 func _play(at: Vector3, delta: float) -> void:
 	var target := 0.0
-	if rain > 0.0 and at.y < Weather.SNOW_HEIGHT and not christmas:
+	if rain > 0.0 and at.y < Weather.SNOW_HEIGHT and not snows:
 		target = rain * (0.35 if sheltered(at) else 1.0)
 	_loud = move_toward(_loud, target * quiet, delta * 0.7)
 	if _loud <= 0.001:

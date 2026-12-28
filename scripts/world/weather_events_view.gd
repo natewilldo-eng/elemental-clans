@@ -27,7 +27,7 @@ var camera: Callable
 ## No flashes (comfort view).
 var comfort := false
 ## S6-10: it snows instead of raining: no storms and no rainbows.
-var christmas := false
+var snows := false
 var flash := 0.0
 var streak := 0.0  # how far the streak has got (0..1); 0: none
 var star_day := -1
@@ -55,7 +55,7 @@ func _ready() -> void:
 
 ## How much of a storm there is now (0..1).
 func storm() -> float:
-	return 0.0 if christmas else day_night.weather_amount(Weather.STORM)
+	return 0.0 if snows else day_night.weather_amount(Weather.STORM)
 
 
 ## S7-15: how hard the wind blows on what grows: a light breeze, more in rain, most in a storm.
@@ -87,7 +87,7 @@ func _process(delta: float) -> void:
 			_sound.pitch_scale = lerpf(0.7, 1.05, _thunder_near)
 			_sound.volume_db = lerpf(-20.0, -7.0, _thunder_near) - 14.0 * day_night.underground
 			_sound.play()
-	day_night.rainbow = 0.0 if christmas or day_night.weather_set != "" else WeatherEvents.rainbow(world_seed, clock.day, clock.hour)
+	day_night.rainbow = 0.0 if snows or day_night.weather_set != "" else WeatherEvents.rainbow(world_seed, clock.day, clock.hour)
 	_fall(delta, WeatherEvents.stars_fall(world_seed, clock.day, clock.hour))
 	var lying := WeatherEvents.star_now(world_seed, clock.day, clock.hour)
 	if lying != star_day:

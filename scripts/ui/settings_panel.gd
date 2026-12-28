@@ -17,6 +17,9 @@ var guest := false
 ## S6-22: how hard the dangers of the world are, for whoever hosts it ("": not shown), and the choice of another.
 var difficulty := ""
 signal difficulty_chosen(level: String)
+## S18-4: whether snow falls all year in this world (a bool; null: not this player's to say), and the host's choice.
+var snow_always: Variant = null
+signal snow_chosen(always: bool)
 
 
 func _ready() -> void:
@@ -68,6 +71,22 @@ func _ready() -> void:
 		hard.add_child(hard_label)
 		hard.add_child(Difficulty.button(difficulty, func(level: String) -> void: difficulty_chosen.emit(level)))
 		box.add_child(hard)
+	if snow_always is bool:
+		var snow_row := HBoxContainer.new()
+		var snow_label := Label.new()
+		snow_label.custom_minimum_size = Vector2(170, 0)
+		snow_label.text = Strings.t("snow.this_world")
+		snow_row.add_child(snow_label)
+		var pick := OptionButton.new()
+		pick.name = "Snow"
+		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pick.tooltip_text = Strings.t("snow.tip")
+		pick.add_item(Strings.t("snow.in_winter"))
+		pick.add_item(Strings.t("snow.all_year"))
+		pick.selected = 1 if snow_always else 0
+		pick.item_selected.connect(func(i: int) -> void: snow_chosen.emit(i == 1))
+		snow_row.add_child(pick)
+		box.add_child(snow_row)
 	if in_world:
 		var hint := Label.new()
 		hint.name = "ViewHint"

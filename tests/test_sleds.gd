@@ -290,3 +290,110 @@ func test_everything_it_says_has_words_and_it_can_be_made() -> void:
 	assert_eq(BoatSync.EVENTS.keys().filter(func(k: String) -> bool: return not SledSync.TOLD.has(k)), [])
 	assert_true(SledBody.hiss().get_length() > 1.0)
 	assert_true(ItemIcons.image_for("sled", ItemRegistry.load_file()) != null)
+
+
+# --- S18-3 --------------------------------------------------------------------------------------------
+
+func _put(s: SledSync, z: float) -> BoatSync.Boat:
+	return s._add(Vector3(6.5, _height(floori(z)) + 1.0, z), 0.0)
+
+
+func test_a_train_goes_where_the_front_one_goes() -> void:
+	_made_of = TerrainGenerator.SNOW
+	_walls = {}
+	var w := _world()
+	(w.c as BuildingController).edit_log.terrain_getter = _hill
+	for x in 12:
+		for z in 12:
+			w.c.world_edit(Vector3i(x, FLAT, z), TerrainGenerator.SNOW)
+	var s := _sync(w)
+	var a := _put(s, 3.0)
+	var b := _put(s, 5.5)
+	var c := _put(s, 8.0)
+	assert_eq(s.handle_hook(1, b.id, 1000), "hooked")
+	assert_eq(s.handle_hook(1, c.id, 2000), "hooked")
+	assert_eq([b.behind, c.behind], [a.id, b.id], "each behind the one before it")
+	assert_eq(s.train_of(c), [a, b, c] as Array[BoatSync.Boat])
+	assert_eq(s.handle_hook(1, a.id, 3000), "alone", "no ring")
+	assert_eq(_told(w, 0, &"sled_hooked").size(), 2)
+	a.seats[0] = 1
+	for i in 60 * 9:
+		a.keys = [1.0 if i < 100 else 0.0, 0.3 if i % 200 < 60 else -0.2]
+		a.keys_age = 0.0
+		s.tick(1.0 / 60.0)
+		for pair: Array in [[a, b], [b, c]]:
+			var gap: float = (pair[0].motion.pos as Vector3).distance_to(pair[1].motion.pos)
+			assert_true(gap < SledSync.ROPE + 0.7, "the rope holds: %.2f" % gap)
+	assert_true(a.motion.pos.z < -30.0 and c.motion.pos.z < -25.0, "%s %s" % [a.motion.pos, c.motion.pos])
+	var saved: Variant = JSON.parse_string(JSON.stringify(s.to_save()))
+	var again := _sync(w, 1, saved)
+	assert_eq(again.boats.values().map(func(q: BoatSync.Boat) -> int: return q.behind), [0, 1, 2], "a train is a train after loading")
+	w.bodies[1].global_position = b.motion.pos
+	assert_eq(s.handle_hook(1, b.id, 4000), "too_far", "not while sitting on one")
+	a.seats[0] = 0
+	assert_eq(s.handle_hook(1, b.id, 5000), "unhooked")
+	assert_eq(s.train_of(c), [b, c] as Array[BoatSync.Boat])
+	s.receive_gone(b.id)
+	assert_eq(c.behind, 0, "the one before it was taken up")
+	_free(w, [s, again])
+
+
+func test_a_run_is_timed() -> void:
+	var w := _world()
+	var s := _sync(w)
+	var c: BuildingController = w.c
+	var r := SledRuns.new()
+	r.sleds = s
+	r.transport = s.transport
+	r.id_for = func(peer: int) -> String: return "id%d" % peer
+	r.name_for = func(peer: int) -> String: return "P%d" % peer
+	r.setup(c, 1)
+	host.add_child(r)
+	r.set_physics_process(false)
+	var from := Vector3i(2, FLAT + 1, 0)
+	var to := Vector3i(2, FLAT + 1, 60)
+	c.world_edit(from, FestiveShapes.RUN_START)
+	c.world_edit(to, FestiveShapes.RUN_FINISH)
+	var b := s._add(Vector3(3, FLAT + 1, 1), 0.0)
+	b.seats[0] = A
+	var ride := func(speed: float) -> void:
+		b.motion.pos.z = 1.0
+		while b.motion.pos.z < 62.0:
+			r.tick(0.1)
+			b.motion.pos.z += speed * 0.1
+	ride.call(10.0)
+	assert_eq(_told(w, A, &"run_clock"), [[SledRuns.READY], [SledRuns.RUNNING], [SledRuns.OFF]])
+	var done := _told(w, A, &"run_done")
+	assert_eq([done.size(), done[0][3], done[0][4]], [1, "first", true])
+	assert_true(absf(float(done[0][1]) - 5.2) < 0.4, "about five seconds: %s" % done[0][1])
+	ride.call(5.0)
+	assert_eq(_told(w, A, &"run_done")[1][3], "done", "slower")
+	b.seats[0] = B
+	ride.call(12.0)
+	assert_eq(_told(w, A, &"run_done")[2].slice(3), ["record", false], "everybody hears of it")
+	b.seats[0] = A
+	ride.call(11.0)
+	assert_eq(_told(w, A, &"run_done")[3][3], "best")
+	var board: Array = r.boards_for(A)[0]
+	assert_eq([board[2][0][0], board[2][1][0]], ["P3", "P2"], "the fastest first")
+	assert_true(float(board[3]) > 0.0)
+	assert_eq(r.boards_for(1)[0][3], 0.0)
+	r.tick(0.1)
+	b.motion.pos.z = 1.0
+	r.tick(0.1)
+	b.motion.pos.z = 20.0
+	r.tick(0.1)
+	b.seats[0] = 0
+	r.tick(0.1)
+	assert_true(r.clocks.is_empty(), "off the sled, off the clock")
+	var again := SledRuns.new()
+	again.transport = s.transport
+	again.id_for = r.id_for
+	again.setup(c, 1, JSON.parse_string(JSON.stringify(r.to_save())))
+	assert_eq(again.boards_for(A), r.boards_for(A), "saved")
+	again.load_saved({"flags": 3, "runs": [{"from": "x"}, 4]})
+	c.world_edit(to, TerrainGenerator.AIR)
+	assert_true(r.times.is_empty(), "no finish, no times")
+	again.free()
+	r.free()
+	_free(w, [s])

@@ -79,6 +79,8 @@ var jeeps: Callable
 var settle: Callable
 ## Returns BoatSync.to_save() (S7-18), saved as "boats".
 var boats: Callable
+## Returns SledRuns.to_save() (S18-3), saved as "sled_runs".
+var sled_runs: Callable
 ## Returns SledSync.to_save() (S15-4), saved as "sleds".
 var sleds: Callable
 ## Returns PuzzleSync.to_save() (S5-11), saved as "puzzles".
@@ -329,6 +331,8 @@ func _envelope() -> Dictionary:
 		extras["jeeps"] = jeeps.call()
 	if boats.is_valid():
 		extras["boats"] = boats.call()
+	if sled_runs.is_valid():
+		extras["sled_runs"] = sled_runs.call()
 	if sleds.is_valid():
 		extras["sleds"] = sleds.call()
 	if puzzles.is_valid():

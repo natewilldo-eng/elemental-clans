@@ -302,9 +302,9 @@ func test_a_guest_takes_only_sense_from_the_host() -> void:
 	s.is_host = false
 	var seen: Array = []
 	s.changed.connect(func(on: bool) -> void: seen.append(on))
-	s.christmas_now("yes", {})
-	s.christmas_now(true, {AT: "For you", "x": "y", Vector3i.ZERO: 4})
-	s.christmas_now(true, {})
+	s.christmas_now("yes", {}, false)
+	s.christmas_now(true, {AT: "For you", "x": "y", Vector3i.ZERO: 4}, true)
+	s.christmas_now(true, {}, true)
 	assert_eq(seen, [true])
 	s.told.connect(func(t: String) -> void: seen.append(t))
 	s.christmas_told("nonsense", {})
@@ -399,3 +399,25 @@ func test_snow_lies_only_under_the_open_sky() -> void:
 	assert_eq(SnowCover.slot_of(Vector2i(64, 65)), 64)
 	assert_true(BlockLibrary.is_leaves(TerrainGenerator.PINE_NEEDLES))
 	assert_false(BlockLibrary.is_leaves(TerrainGenerator.GRASS))
+
+
+func test_it_snows_all_winter_and_all_year_if_the_host_likes() -> void:
+	for d: Array in [[12, 1, true], [1, 20, true], [2, 28, true], [3, 1, false], [7, 4, false], [11, 30, false]]:
+		assert_eq(Christmas.is_winter({"month": d[0], "day": d[1]}), d[2], str(d))
+	var w := _world({"year": 2026, "month": 12, "day": 24})
+	var s: ChristmasSync = w.s
+	var seen: Array = []
+	s.snow_changed.connect(func(on: bool) -> void: seen.append(on))
+	s.today = func() -> Dictionary: return {"year": 2027, "month": 2, "day": 3}
+	s.tick()
+	assert_eq([s.on, s.snows], [false, true], "no decorations any more, but snow")
+	s.today = func() -> Dictionary: return {"year": 2027, "month": 4, "day": 3}
+	s.tick()
+	assert_false(s.snows)
+	s.set_snow_always(true)
+	assert_true(s.snows)
+	assert_true(s.to_save().snow_always)
+	assert_eq(seen.slice(-2), [false, true])
+	s.set_snow_always(false)
+	assert_false(s.snows)
+	_free(w)

@@ -1,0 +1,23 @@
+{
+  "format_version": 1,
+  "_comment": "S18-2: snowballs. hit: what village people say when one hits them; back: when they throw one back.",
+  "hit": [
+    "Right in the scarf. Well aimed, I suppose.",
+    "I was having such a dry day.",
+    "Oh! It has gone down my neck.",
+    "Very funny. I will remember this at supper.",
+    "Was that for me? How thoughtful.",
+    "My grandmother throws harder than that.",
+    "I shall pretend that was the weather.",
+    "And here I had just brushed my coat.",
+    "You missed! No, wait. There it is."
+  ],
+  "back": [
+    "Now you have done it!",
+    "This village has never lost a snowball fight.",
+    "Hold still, please.",
+    "One good throw deserves another!",
+    "I have been waiting all winter for this.",
+    "Catch!"
+  ]
+}

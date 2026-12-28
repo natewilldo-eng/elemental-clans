@@ -6,6 +6,7 @@ signal changed(key: String)
 signal leave_pressed
 signal switch_pressed
 signal difficulty_chosen(level: String)
+signal snow_chosen(always: bool)
 
 ## Optional: Callable() -> bool: true while it may not open (the break screen is up).
 var blocked: Callable
@@ -13,6 +14,8 @@ var blocked: Callable
 var guest := false
 ## Optional (whoever hosts): Callable() -> String: how hard the dangers of the world are (S6-22).
 var difficulty: Callable
+## Optional (whoever hosts): Callable() -> bool: snow falls all year here (S18-4).
+var snow_always: Callable
 var panel: SettingsPanel
 var _root: ColorRect
 
@@ -50,6 +53,8 @@ func set_open(on: bool) -> void:
 		panel.guest = guest
 		panel.difficulty = difficulty.call() if difficulty.is_valid() else ""
 		panel.difficulty_chosen.connect(difficulty_chosen.emit)
+		panel.snow_always = snow_always.call() if snow_always.is_valid() else null
+		panel.snow_chosen.connect(snow_chosen.emit)
 		panel.switch_pressed.connect(switch_pressed.emit)
 		panel.changed.connect(changed.emit)
 		panel.leave_pressed.connect(leave_pressed.emit)

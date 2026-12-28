@@ -1,7 +1,7 @@
 class_name Christmas
 extends RefCounted
 ## S6-10: the Christmas season, by the calendar of the host's PC: from 1 December until it all goes on 6 January.
-## Pure functions of a date {month, day} (Time.get_date_dict_from_system). Snow and decorations are there only then.
+## Pure functions of a date {month, day} (Time.get_date_dict_from_system). Decorations are there only then; snow stays until the end of February.
 
 const NAME := "christmas"
 ## Trimmings for a tree -> the bit of the tree's block they add (FestiveShapes.TREE + bits).
@@ -17,6 +17,11 @@ static var _data: Dictionary = {}
 ## True from 1 December to 5 January.
 static func is_season(date: Dictionary) -> bool:
 	return int(date.month) == 12 or (int(date.month) == 1 and int(date.day) < 6)
+
+
+## S18-4: true from December to the end of February: snow falls instead of rain everywhere, not only on the peaks.
+static func is_winter(date: Dictionary) -> bool:
+	return int(date.month) in [12, 1, 2]
 
 
 ## True from Christmas Eve on: presents may be unwrapped.

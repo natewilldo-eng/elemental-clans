@@ -178,16 +178,8 @@ func on_snow() -> bool:
 		_snow_cell = cell
 		if _fill(cell) == 0.0:  # (between two steps of the hill)
 			cell.y -= 1
-		var id := int(block_at.call(cell))
-		_snow = id == TerrainGenerator.SNOW or (snow_lies and SnowCover.kind_of(id) != SnowCover.WATER and _open_sky(cell))
+		_snow = Snowballs.snowy(block_at, cell, snow_lies)
 	return _snow
-
-
-func _open_sky(cell: Vector3i) -> bool:
-	for up in range(1, 24):
-		if SnowCover.kind_of(int(block_at.call(cell + Vector3i(0, up, 0)))) in [SnowCover.ROOF, SnowCover.LOW_ROOF]:
-			return false
-	return true
 
 
 func at_rest() -> bool:

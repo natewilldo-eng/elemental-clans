@@ -100,7 +100,9 @@ const LYING_ELDER := 215        # 215-216
 ## 220-233: fields and what grows on them (Farming; S9-4).
 ## S9-7: the five slabs again, in the upper half of their cell (TOP_SLABS); each gives the same item.
 const TOP_PLANK_SLAB := 234     # 234-238
-const LAST_ID := 238
+## 239-246: a snowman in other hats (FestiveShapes.DRESSED; S18-2).
+## 247, 248: the flags of a sled run (FestiveShapes.RUN_START, RUN_FINISH; S18-3).
+const LAST_ID := 248
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE}
@@ -237,6 +239,9 @@ const COLORS := {
 	226: Color(0.36, 0.62, 0.28), 227: Color(0.36, 0.62, 0.28), 228: Color(0.36, 0.62, 0.28), 229: Color(0.9, 0.5, 0.2),
 	230: Color(0.32, 0.56, 0.27), 231: Color(0.32, 0.56, 0.27), 232: Color(0.32, 0.56, 0.27), 233: Color(0.4, 0.62, 0.3),
 	TOP_PLANK_SLAB: Color(0.72, 0.55, 0.33), 235: Color(0.54, 0.52, 0.48), 236: Color(0.46, 0.475, 0.48), 237: Color(0.63, 0.6, 0.53), 238: Color(0.5, 0.55, 0.39),
+	239: Color(0.95, 0.96, 0.99), 240: Color(0.95, 0.96, 0.99), 241: Color(0.95, 0.96, 0.99), 242: Color(0.95, 0.96, 0.99),
+	243: Color(0.95, 0.96, 0.99), 244: Color(0.95, 0.96, 0.99), 245: Color(0.95, 0.96, 0.99), 246: Color(0.95, 0.96, 0.99),
+	247: Color(0.2, 0.85, 0.35), 248: Color(0.95, 0.96, 0.99),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -346,6 +351,8 @@ static func item_block(id: int) -> int:
 		return Farming.seed_of(id)  # (and what a ripe one bears: BuildingController)
 	if is_top_slab(id):
 		return TOP_SLABS.find_key(id)
+	if FestiveShapes.is_snowman(id):
+		return FestiveShapes.SNOWMAN
 	var start := run_start(id)
 	if start in [DOOR_TOP, DOOR_OPEN_TOP, DOOR_MIRRORED_TOP, DOOR_MIRRORED_OPEN_TOP]:
 		return -1
@@ -428,7 +435,7 @@ static func is_sign(id: int) -> bool:
 ## True if a right click or E on block `id` does something to it: a door or gate opens or shuts, ripe
 ## berries are picked (BuildingController.host_toggle).
 static func usable(id: int) -> bool:
-	return toggled(id) >= 0 or id == TerrainGenerator.RIPE_BERRY_BUSH or Farming.is_ripe(id)
+	return toggled(id) >= 0 or id == TerrainGenerator.RIPE_BERRY_BUSH or Farming.is_ripe(id) or FestiveShapes.is_snowman(id)
 
 
 ## True for vines on a wall on any side (S5-4).
@@ -736,7 +743,7 @@ static func is_lying(id: int) -> bool:
 
 ## True for blocks you walk (or swim) straight through: air, plants, torches and water.
 static func walk_through(id: int) -> bool:
-	return id == TerrainGenerator.AIR or id in PLANTS or id == TORCH or is_vine(id) or is_water(id)
+	return id == TerrainGenerator.AIR or id in PLANTS or id == TORCH or FestiveShapes.is_flag(id) or is_vine(id) or is_water(id)
 
 
 ## True for water you can swim in: still water, falling water (a waterfall, S4-8) and water that has

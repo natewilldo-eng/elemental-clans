@@ -100,7 +100,7 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | C -> H | `req_characters`, `req_become` | (none); index | CharacterSync (S6-11, protocol 54): who has played here and is away; "I am that one". |
 | H -> C | `characters_now`, `become`, `character_told` | names; player ID, name, look; key, name | IDs are never listed. `become` is sent only after the person at the host has said yes; the guest then joins again with that ID. |
 | C -> H | `req_christmas`, `req_trim`, `req_present_look`, `req_present_put`, `req_present_label`, `req_present_back` | (none); cell, item; cell; cell, slot; cell, name, words; cell | ChristmasSync (S6-10, protocol 54): is it the season; hang something on a tree; look in, fill, label or empty a present (the host checks reach, whose it is and both packs). |
-| H -> C | `christmas_now`, `present_now`, `christmas_told` | on, {cell: label}; cell, {items, to, words, names}; what, params | At each change and on asking; one's own present; a message. |
+| H -> C | `christmas_now`, `present_now`, `christmas_told` | on, {cell: label}, whether it snows (S18-4); cell, {items, to, words, names}; what, params | At each change and on asking; one's own present; a message. |
 | C -> H | `req_villages`, `req_give` | (none); resident key, favor number | VillageSync (S6-9, protocol 53): which favors are asked; hand over what one asks for (the host checks reach, the number and both packs). |
 | H -> C | `villages_now`, `give_refused` | {village id: [favor number, asked now]}; why | At each change. What the favor is follows from the seed. |
 | C -> H | `req_sleigh`, `req_sleigh_use`, `req_deer` | none / none / index | SleighSync (S7-0, protocol 58): how the Christmas sleigh stands; E at it; E at a reindeer |
@@ -130,6 +130,12 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | C -> H | `req_boat_row` | throttle, steer | The rower's keys, 20 a second (unreliable). Ignored from anyone else; let go after half a second of silence. |
 | H -> C | `boat_now`, `boat_gone` | id, position, yaw, rower, passenger, pet; id | A boat, at each change and to late joiners; it was taken up. |
 | H -> C | `boat_pose`, `boat_stands` | id, position, yaw, speed | 20 a second while it moves (unreliable); once when it rests (sure to arrive). |
+| C→H | `req_hook(id)` | right click on a sled: hook it behind the one next to it, or unhook it | SledSync (S18-3) |
+| H→C | `sled_hooked(id, behind)` | at each change and to late joiners; 0: behind none | SledSync |
+| C→H | `req_runs()` | a guest who is ready asks for the boards | SledRuns (S18-3) |
+| H→C | `runs_now(list)`, `run_clock(state)`, `run_done(name, seconds, best, kind, mine)` | the fastest of each run and one's own best; the rider's clock; to everybody at the finish | SledRuns: the host alone keeps the time |
+| C→H | `req_scoop(cell, slot)`, `req_throw(slot, dir)` | snow taken from a block, into that slot if it is empty; the snowball in that slot thrown | SnowSync (S18-2, protocol 87). The host checks reach, snow and pace |
+| H→C | `ball_thrown(id, by, from, speed)`, `ball_burst(id, at, who, by)`, `snow_told(what)` | `by` 0: somebody of a village; `who`: the player it hit, or 0 | SnowSync: every peer flies the same arc; the host alone says what is hit |
 | both | the same `boat` messages, on the node `SledSync` | as above; the steering counts as rowing | SledSync (S15-4, protocol 84): sleds. `boat_event` kinds: SledSync.TOLD. |
 | H -> C | `boat_out`, `boat_event` | position; kind | You are out of it, standing there; a message (BoatSync.EVENTS). |
 | H -> C | `tree_falls` | cut, way, 1 or 2 wide, how far down, blocks [x, y, z, id, ...] from the cut | TreeFaller (S7-19, protocol 62): this tree tips over now. Only for looks: its blocks go, and its logs land, as ordinary `edit_delta`s. |

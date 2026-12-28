@@ -15,6 +15,10 @@ const PRESENT_GREEN := 200
 const PRESENT_BLUE := 201
 const STAR := 202           # stands on anything solid; on a tree it is a trimming
 const LAST := 202
+## S18-2: the same snowman in other hats: 239-246, in the order of HATS. A snowman stands all year, wherever there is snow to roll one.
+const DRESSED := 239
+## Which hat each wears. "": anybody's; else one that is won (Accessories): only who has it can put it on a snowman.
+static var HATS: Array[String] = ["", "", "", "", "bunny_hat", "antlers", "hollow_crown", "snuffer_hat"]
 
 const GREEN := Color(0.13, 0.36, 0.2)
 const LEAF := Color(0.2, 0.46, 0.25)
@@ -35,7 +39,35 @@ static var _materials: Array[StandardMaterial3D] = []
 
 
 static func has(id: int) -> bool:
-	return id >= TREE and id <= LAST
+	return (id >= TREE and id <= LAST) or all_year(id)
+
+
+## S18-3: the flags of a sled run (SledRuns), which stand all year too.
+const RUN_START := 247
+const RUN_FINISH := 248
+
+
+static func is_flag(id: int) -> bool:
+	return id == RUN_START or id == RUN_FINISH
+
+
+## Built as these are, but not for Christmas only.
+static func all_year(id: int) -> bool:
+	return is_snowman(id) or is_flag(id)
+
+
+static func is_snowman(id: int) -> bool:
+	return id == SNOWMAN or (id >= DRESSED and id < DRESSED + 8)
+
+
+## The snowman `id` in its next hat, for somebody who has won `won`; the last one gives way to the first, the tall black one.
+static func next_hat(id: int, won: Array) -> int:
+	var i := 0 if id == SNOWMAN else id - DRESSED + 1
+	while i < HATS.size():
+		if HATS[i] == "" or HATS[i] in won:
+			return DRESSED + i
+		i += 1
+	return SNOWMAN
 
 
 static func is_tree(id: int) -> bool:
@@ -57,9 +89,11 @@ static func box(id: int) -> AABB:
 		return AABB(Vector3(0.15, 0, 0.15), Vector3(0.7, 1, 0.7))
 	if hangs(id):
 		return BlockLibrary.edge_box(BlockLibrary.DIRS[(id - WREATH) % 4], 0.14)
+	if is_flag(id):
+		return AABB(Vector3(0.4, 0, 0.4), Vector3(0.2, 1, 0.2))
 	if id == CANDLE:
 		return AABB(Vector3(0.34, 0, 0.34), Vector3(0.32, 0.62, 0.32))
-	if id == SNOWMAN:
+	if is_snowman(id):
 		return AABB(Vector3(0.16, 0, 0.16), Vector3(0.68, 1, 0.68))
 	if id == STAR:
 		return AABB(Vector3(0.25, 0, 0.25), Vector3(0.5, 0.7, 0.5))
@@ -70,6 +104,10 @@ static func box(id: int) -> AABB:
 static func parts(id: int) -> Array:
 	if is_tree(id):
 		return _tree(id - TREE)
+	if is_flag(id):
+		return _flag(id == RUN_FINISH)
+	if is_snowman(id) and id != SNOWMAN:
+		return _snowman(id - DRESSED)
 	if hangs(id):
 		var way := (id - WREATH) % 4
 		var flat: Array = [_wreath, _garland, _lights, _stocking][(id - WREATH) / 4].call()
@@ -171,14 +209,66 @@ static func _stocking() -> Array:
 		[AABB(Vector3(0.32, 0.72, 0.0), Vector3(0.32, 0.14, 0.14)), WHITE, false], [AABB(Vector3(0.68, 0.14, 0.0), Vector3(0.1, 0.2, 0.125)), WHITE, false]]
 
 
-static func _snowman() -> Array:
-	return [[_mid(0.5, 0.0, 0.5, 0.68, 0.46, 0.68), WHITE, false], [_mid(0.5, 0.46, 0.5, 0.52, 0.36, 0.52), WHITE, false],
+## A pole with a big flag: green for the start, black and white squares for the finish. It is seen from every side.
+static func _flag(finish: bool) -> Array:
+	var out: Array = [[_mid(0.5, 0.0, 0.5, 0.07, 2.1, 0.07), BARK, false], [_mid(0.5, 2.1, 0.5, 0.12, 0.1, 0.12), GOLD, false], [_mid(0.5, 0.0, 0.5, 0.3, 0.08, 0.3), BARK, false]]
+	for across: bool in [false, true]:
+		for ix in 5:
+			for iy in 4:
+				var c := (COAL if (ix + iy) % 2 == 0 else WHITE) if finish else (MINT if ix != 2 else WHITE)
+				var at := 0.6 + ix * 0.16
+				out.append([_mid(at if not across else 0.5, 1.4 + iy * 0.16, 0.5 if not across else at, 0.16 if not across else 0.03, 0.16, 0.03 if not across else 0.16), c, false])
+	return out
+
+
+## `hat`: -1 the tall black one, else an index into HATS.
+static func _snowman(hat := -1) -> Array:
+	return _hat(hat) + [[_mid(0.5, 0.0, 0.5, 0.68, 0.46, 0.68), WHITE, false], [_mid(0.5, 0.46, 0.5, 0.52, 0.36, 0.52), WHITE, false],
 		[_mid(0.5, 0.82, 0.5, 0.56, 0.09, 0.56), RED, false], [_mid(0.64, 0.6, 0.79, 0.12, 0.24, 0.05), RED, false],
-		[_mid(0.5, 0.88, 0.5, 0.38, 0.34, 0.38), WHITE, false], [_mid(0.5, 1.2, 0.5, 0.48, 0.05, 0.48), COAL, false],
-		[_mid(0.5, 1.25, 0.5, 0.3, 0.2, 0.3), COAL, false], [_mid(0.42, 1.07, 0.7, 0.05, 0.05, 0.03), COAL, false],
+		[_mid(0.5, 0.88, 0.5, 0.38, 0.34, 0.38), WHITE, false], [_mid(0.42, 1.07, 0.7, 0.05, 0.05, 0.03), COAL, false],
 		[_mid(0.58, 1.07, 0.7, 0.05, 0.05, 0.03), COAL, false], [_mid(0.5, 1.0, 0.76, 0.05, 0.05, 0.16), CARROT, false],
 		[_mid(0.5, 0.7, 0.77, 0.05, 0.05, 0.03), COAL, false], [_mid(0.5, 0.56, 0.77, 0.05, 0.05, 0.03), COAL, false],
 		[_mid(0.12, 0.64, 0.5, 0.26, 0.04, 0.04), BARK, false], [_mid(0.88, 0.64, 0.5, 0.26, 0.04, 0.04), BARK, false]]
+
+
+static func _hat(hat: int) -> Array:
+	match hat:
+		0:  # a woollen cap
+			return [[_mid(0.5, 1.17, 0.5, 0.42, 0.09, 0.42), WHITE, false], [_mid(0.5, 1.26, 0.5, 0.37, 0.12, 0.37), RED, false], [_mid(0.5, 1.38, 0.5, 0.26, 0.07, 0.26), RED, false],
+				[_mid(0.5, 1.45, 0.5, 0.13, 0.12, 0.13), WHITE, false]]
+		1:  # a straw hat
+			return [[_mid(0.5, 1.19, 0.5, 0.64, 0.05, 0.64), GOLD, false], [_mid(0.5, 1.24, 0.5, 0.35, 0.05, 0.35), RED, false], [_mid(0.5, 1.29, 0.5, 0.33, 0.1, 0.33), GOLD, false]]
+		2:  # a captain's cap
+			return [[_mid(0.5, 1.18, 0.5, 0.4, 0.08, 0.4), COAL, false], [_mid(0.5, 1.26, 0.5, 0.46, 0.1, 0.46), BLUE, false], [_mid(0.5, 1.18, 0.74, 0.32, 0.04, 0.12), COAL, false],
+				[_mid(0.5, 1.2, 0.72, 0.09, 0.13, 0.05), GOLD, false]]
+		3:  # a crown of flowers
+			var out: Array = [[_mid(0.5, 1.16, 0.5, 0.42, 0.08, 0.42), LEAF, false], [_mid(0.5, 1.2, 0.5, 0.34, 0.05, 0.34), WHITE, false]]
+			var petals: Array[Color] = [PINK, GOLD, SKY]
+			for k in 9:
+				out.append([_on_edge(TAU * k / 9.0, 0.42, 1.17, 0.11), petals[k % 3], false])
+			return out
+		4:  # bunny ears
+			var ears: Array = [[_mid(0.5, 1.19, 0.5, 0.4, 0.06, 0.4), WHITE, false]]
+			for x: float in [0.4, 0.6]:
+				ears.append([_mid(x, 1.25, 0.5, 0.11, 0.36, 0.08), WHITE, false])
+				ears.append([_mid(x, 1.29, 0.545, 0.05, 0.26, 0.02), PINK, false])
+			return ears
+		5:  # antlers
+			var horns: Array = [[_mid(0.5, 1.2, 0.5, 0.4, 0.05, 0.12), RED, false]]
+			for s: float in [-1.0, 1.0]:
+				horns.append([_mid(0.5 + s * 0.14, 1.25, 0.5, 0.05, 0.28, 0.05), BARK, false])
+				horns.append([_mid(0.5 + s * 0.22, 1.35, 0.5, 0.16, 0.05, 0.05), BARK, false])
+				horns.append([_mid(0.5 + s * 0.28, 1.35, 0.5, 0.05, 0.16, 0.05), BARK, false])
+			return horns
+		6:  # a golden crown
+			var crown: Array = [[_mid(0.5, 1.18, 0.5, 0.4, 0.11, 0.4), GOLD, false]]
+			for k in 8:
+				crown.append([_on_edge(TAU * k / 8.0, 0.36, 1.29 if k % 2 == 0 else 1.27, 0.08 if k % 2 == 0 else 0.05), GOLD if k % 2 == 0 else RED, false])
+			return crown
+		7:  # the Snuffer's
+			return [[_mid(0.5, 1.19, 0.5, 0.66, 0.04, 0.66), COAL, false], [_mid(0.5, 1.23, 0.5, 0.36, 0.06, 0.36), CARROT, false], [_mid(0.5, 1.29, 0.5, 0.33, 0.12, 0.33), COAL, false],
+				[_mid(0.5, 1.41, 0.47, 0.22, 0.12, 0.22), COAL, false], [_mid(0.5, 1.53, 0.42, 0.12, 0.09, 0.12), COAL, false]]
+	return [[_mid(0.5, 1.2, 0.5, 0.48, 0.05, 0.48), COAL, false], [_mid(0.5, 1.25, 0.5, 0.3, 0.2, 0.3), COAL, false]]
 
 
 static func _present(paper: Color, ribbon: Color) -> Array:
@@ -207,7 +297,7 @@ static func model(id: int) -> VoxelBlockyModelMesh:
 	m.mesh = mesh(id)
 	for i in m.mesh.get_surface_count():
 		m.set_material_override(i, _material(i == 1))
-		if hangs(id) or i == 1:
+		if hangs(id) or i == 1 or is_flag(id):
 			m.set_mesh_collision_enabled(i, false)  # (nobody trips over a wreath)
 	m.collision_aabbs = [box(id)]
 	m.culls_neighbors = false

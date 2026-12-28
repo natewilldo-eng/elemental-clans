@@ -53,6 +53,8 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _charcoal()
 		"coal":
 			return _coal()
+		"snowball":
+			return _snowball()
 		"iron_ingot":
 			return _ingot()
 		"baubles":
@@ -180,7 +182,7 @@ static func _festive(block: int) -> Image:
 			flat.fill_rect(Rect2i(from, size), p[1])
 		return flat
 	var img := _blank()
-	var k := 0.42 if FestiveShapes.is_tree(block) else (0.62 if block == FestiveShapes.SNOWMAN else 1.0)
+	var k := 0.42 if FestiveShapes.is_tree(block) else (0.62 if block == FestiveShapes.SNOWMAN else 0.55 if FestiveShapes.is_flag(block) else 1.0)
 	var a := Vector2(20, 11) * k
 	var b := Vector2(-20, 11) * k
 	var up := Vector2(0, -22) * k
@@ -474,6 +476,17 @@ static func _coal() -> Image:
 	_poly(img, PackedVector2Array([Vector2(11, 27), Vector2(17, 15), Vector2(24, 25), Vector2(22, 37)]), Color(0.17, 0.18, 0.21))
 	_poly(img, PackedVector2Array([Vector2(18, 14), Vector2(29, 11), Vector2(37, 20), Vector2(25, 24)]), Color(0.36, 0.38, 0.44))
 	_poly(img, PackedVector2Array([Vector2(26, 26), Vector2(38, 22), Vector2(35, 33), Vector2(24, 37)]), Color(0.12, 0.12, 0.15))
+	return img
+
+
+## S18-2.
+static func _snowball() -> Image:
+	var img := _blank()
+	for ring: Array in [[15.0, Vector2(24, 26), Color(0.62, 0.7, 0.82)], [13.6, Vector2(23.4, 25), Color(0.84, 0.89, 0.95)], [10.0, Vector2(21.5, 22.5), Color(0.96, 0.98, 1.0)]]:
+		var points := PackedVector2Array()
+		for k in 20:
+			points.append(ring[1] + Vector2.from_angle(TAU * k / 20.0) * float(ring[0]) * (1.0 + 0.04 * sin(k * 2.3)))
+		_poly(img, points, ring[2])
 	return img
 
 

@@ -72,6 +72,8 @@ var christmas: ChristmasSync
 var sleigh: SleighSync
 var sleigh_ride: SleighRide
 var fishing: FishingSync
+var sled_runs: SledRuns
+var snowballs: SnowSync
 var hand_view: HandView
 ## S7-10: carrying the villages' light from one to the next, at Christmas.
 var lantern: LanternSync
@@ -229,6 +231,11 @@ func _ready() -> void:
 	fishing.name = "FishingSync"  # same path on every peer: its RPCs depend on it
 	fishing.bodies = _player_bodies
 	add_child(fishing)
+	snowballs = SnowSync.new()  # S18-2
+	snowballs.name = "SnowSync"  # same path on every peer: its RPCs depend on it
+	snowballs.bodies = _player_bodies
+	snowballs.snow_lies = _snow_lies
+	add_child(snowballs)
 	giving = GiveSync.new()
 	giving.name = "GiveSync"  # same path on every peer: its RPCs depend on it
 	giving.player_for = edit_sync.player_for
@@ -453,6 +460,16 @@ func _start(p_seed: int) -> void:
 	fishing_view.hand = func() -> HandView: return hand_view if is_instance_valid(hand_view) else null
 	fishing_view.setup(fishing)
 	add_child(fishing_view)
+	snowballs.local_peer = fishing.local_peer
+	snowballs.shadows = shadows
+	snowballs.setup(building, 1 if edit_sync.is_host else 0)
+	var ball_view := SnowballView.new()
+	ball_view.name = "SnowballView"
+	ball_view.name_of = func(peer: int) -> String: return str((MultiplayerManager.players.get(peer, {}) as Dictionary).get("name", Strings.t("give.someone")))
+	ball_view.setup(snowballs)
+	add_child(ball_view)
+	building.hats_of = func(peer: int) -> Array:
+		return MultiplayerManager.accessories.owned(MultiplayerManager.id_of(peer)) if MultiplayerManager.accessories != null else []
 	signs.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("signs") if not save.is_empty() else null)
 	waystones.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("waystones") if not save.is_empty() else null)
 	puzzles.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("puzzles") if not save.is_empty() else null)
@@ -573,10 +590,18 @@ func _start(p_seed: int) -> void:
 	sleds.busy = func(peer: int) -> bool:
 		var b := players.get_node_or_null(str(peer)) as PlayerController
 		return b == null or b.sleeping or b.on_chair or jeeps.is_riding(peer) or boats.is_riding(peer) or (sleigh_ride != null and sleigh_ride.is_riding(peer))
-	sleds.snow_lies = func() -> bool: return christmas != null and christmas.on and day_night != null and day_night.snow_lying() > 0.3
+	sleds.snow_lies = _snow_lies
 	sleds.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("sleds") if not save.is_empty() else null)
 	jeeps.sleds = sleds
 	add_child(sleds)
+	sled_runs = SledRuns.new()  # S18-3
+	sled_runs.name = "SledRuns"  # same path on every peer: its RPCs depend on it
+	sled_runs.sleds = sleds
+	sled_runs.local_peer = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
+	sled_runs.id_for = MultiplayerManager.id_of
+	sled_runs.name_for = func(peer: int) -> String: return str((MultiplayerManager.players.get(peer, {}) as Dictionary).get("name", Strings.t("give.someone")))
+	sled_runs.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("sled_runs") if not save.is_empty() else null)
+	add_child(sled_runs)
 	# S5-35: going to another player, or bringing them here.
 	travel = TravelSync.new()
 	travel.name = "TravelSync"  # same path on every peer: its RPCs depend on it
@@ -693,6 +718,7 @@ func _start(p_seed: int) -> void:
 	add_child(day_night)
 	_setup_mist()
 	sleep.setup(building, day_night, 1 if edit_sync.is_host else 0)
+	snowballs.npcs = npc_sync
 	npc_sync.setup(world_seed, day_night, make_dialogue() if edit_sync.is_host else null, 1 if edit_sync.is_host else 0)
 	villages.now = func() -> float: return day_night.clock.day + day_night.clock.hour / 24.0
 	villages.places = homecoming.places
@@ -740,6 +766,7 @@ func _start(p_seed: int) -> void:
 	if edit_sync.is_host:
 		villages.compass = compass
 	christmas.changed.connect(_on_christmas)
+	christmas.snow_changed.connect(_on_snow)
 	christmas.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("christmas") if not save.is_empty() else null)
 	tapes.christmas = func() -> bool: return christmas.on
 	tapes.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("tapes") if not save.is_empty() else null)
@@ -820,6 +847,7 @@ func _start(p_seed: int) -> void:
 		saver.settle = func() -> void: tree_faller.fall(0.0, true)
 		saver.boats = boats.to_save
 		saver.sleds = sleds.to_save
+		saver.sled_runs = sled_runs.to_save
 		saver.puzzles = puzzles.to_save
 		saver.trails = trails.to_save
 		saver.storage = storage.to_save
@@ -1017,7 +1045,7 @@ func _setup_mist() -> void:
 	weather.block_at = building.block_at
 	weather.ignore = func() -> Array:
 		return _player_bodies().values().filter(func(b: Variant) -> bool: return b is CollisionObject3D).map(func(b: CollisionObject3D) -> RID: return b.get_rid())
-	weather.christmas = christmas.on
+	weather.snows = christmas.snows
 	add_child(weather)
 	weather_events = WeatherEventsView.new()
 	weather_events.name = "WeatherEvents"
@@ -1027,7 +1055,7 @@ func _setup_mist() -> void:
 	weather_events.building = building
 	weather_events.camera = wildlife.camera
 	weather_events.comfort = GameSettings.get_bool(GameSettings.COMFORT_VIEW)
-	weather_events.christmas = christmas.on
+	weather_events.snows = christmas.snows
 	add_child(weather_events)
 	# S5-10: shafts of light in the woods, and what each place sounds like.
 	light_shafts = LightShafts.new()
@@ -1094,6 +1122,31 @@ func _slow_the_hungry() -> void:
 func _is_resting(peer: int) -> bool:
 	var p := players.get_node_or_null(str(peer)) as PlayerController
 	return p != null and p.held_still
+
+
+## Snow lies on whatever is open to the sky.
+func _snow_lies() -> bool:
+	return christmas != null and christmas.snows and day_night != null and day_night.snow_lying() > 0.3
+
+
+## S18-2: whoever leaves tracks: [key, SnowTracks' kind, where its feet are].
+func _leave_tracks() -> Array:
+	var out := []
+	for b: Node in players.get_children():
+		var p := b as PlayerController
+		if p != null and not p.riding and not p.sleeping:
+			out.append([p.name, SnowTracks.BOOT, p.global_position])
+	for key: String in npc_sync.residents:
+		out.append([key, SnowTracks.BOOT, (npc_sync.residents[key].body as Node3D).global_position])
+	for id: String in pet_sync.pets:
+		var pet: PetBody = pet_sync.pets[id].body
+		if pet.is_visible_in_tree():
+			out.append([id, SnowTracks.PAWS, pet.global_position])
+	for id: int in sleds.boats:
+		out.append([[id], SnowTracks.RUNNERS, sleds.boats[id].shown.pos])
+	for j in jeeps.jeeps:
+		out.append([j, SnowTracks.WHEELS, j.shown.pos])
+	return out
 
 
 func _player_bodies() -> Dictionary:
@@ -1168,10 +1221,20 @@ func _start_terrain() -> void:
 	snow.tool.channel = VoxelBuffer.CHANNEL_TYPE
 	snow.setup(BlockLibrary.last_materials)
 	BlockLibrary.last_materials.append(snow.drifts.material)  # (SilenceView tells them all where no snow lies)
-	snow.on = christmas.on
+	snow.on = christmas.snows
 	snow.lies = func() -> float: return day_night.snow_lying() if day_night != null else 0.0  # (made later than this)
 	building.block_changed.connect(func(cell: Vector3i, _old: int, _new: int) -> void: snow.changed(cell))
 	add_child(snow)
+	if DisplayServer.get_name() != "headless":
+		var tracks := SnowTracks.new()  # S18-2
+		tracks.name = "SnowTracks"
+		tracks.camera = snow.camera
+		tracks.movers = _leave_tracks
+		tracks.amount = func() -> float: return snow.amount
+		tracks.snowing = func() -> bool: return snow.on and day_night != null and day_night.weather_amount(Weather.RAIN) > 0.3
+		tracks.block_at = func(cell: Vector3i) -> int: return building.block_at(cell)
+		tracks.material.set_shader_parameter("snow_map", snow.drifts.material.get_shader_parameter("snow_map"))
+		add_child(tracks)
 	mesher.occlusion_enabled = true  # soft dark corners where blocks meet (vertex colour)
 	mesher.occlusion_darkness = 0.7
 	terrain.mesher = mesher
@@ -1455,6 +1518,8 @@ func _setup_local_player() -> void:
 	settings.guest = not edit_sync.is_host
 	if edit_sync.is_host:
 		settings.difficulty = func() -> String: return health.level
+		settings.snow_always = func() -> Variant: return christmas.snow_always
+		settings.snow_chosen.connect(christmas.set_snow_always)
 		settings.difficulty_chosen.connect(func(level: String) -> void:
 			health.set_level(level)
 			prompt.show_message(Strings.t("difficulty.changed", {"level": Difficulty.name_of(level)})))
@@ -1526,6 +1591,10 @@ func _setup_local_player() -> void:
 	interactor.boat_used.connect(boats.request_launch)
 	interactor.sled_used.connect(sleds.request_launch)
 	interactor.rod_used.connect(fishing.use)
+	interactor.may_scoop = snowballs.can_scoop
+	interactor.snow_scooped.connect(snowballs.request_scoop)
+	interactor.snow_thrown.connect(func(slot: int) -> void: snowballs.request_throw(slot, -camera.global_basis.z))
+	snowballs.told.connect(func(text: String) -> void: prompt.show_message(text))
 	food.ate.connect(func(item: String) -> void: prompt.show_message(Strings.t("meal.ate", {"dish": registry.display_name(item), "does": Meals.line(item)})))
 	food.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(FoodSync.ERRORS[why])))
 	thief_view.swing = func() -> void: interactor.tapped.emit()
@@ -1548,6 +1617,10 @@ func _setup_local_player() -> void:
 			prompt.show_message(Strings.t("boat.hint"))
 		elif interactor.selected_item() == SledSync.SLED:
 			prompt.show_message(Strings.t("sled.hint"))
+		elif interactor.selected_item() == "run_start" or interactor.selected_item() == "run_finish":
+			prompt.show_message(Strings.t("run.hint_start" if interactor.selected_item() == "run_start" else "run.hint_finish"))
+		elif interactor.selected_item() == Snowballs.ITEM:
+			prompt.show_message(Strings.t("snow.hint"))
 		elif Meals.can_eat(interactor.selected_item()) and (Meals.is_food(interactor.selected_item()) or not health.peaceful):
 			prompt.show_message(Strings.t("meal.hint_drink" if Meals.is_drink(interactor.selected_item()) else "meal.hint", {"dish": registry.display_name(interactor.selected_item()), "does": Meals.line(interactor.selected_item())}))
 		elif my_inventory.uses_left(interactor.selected) == 0:
@@ -1597,6 +1670,8 @@ func _setup_local_player() -> void:
 	prompt.jeep = jeeps
 	prompt.boats = boats
 	prompt.sleds = sleds
+	prompt.runs = sled_runs
+	sled_runs.told.connect(func(text: String) -> void: prompt.show_message(text))
 	boats.message.connect(prompt.show_message)
 	sleds.message.connect(prompt.show_message)
 	fishing.told.connect(func(text: String) -> void: prompt.show_message(text))
@@ -1850,14 +1925,18 @@ func _setup_characters(save: Dictionary) -> void:
 ## S6-10: the season has begun or ended (or is known now): the snow, and what can be made.
 func _on_christmas(on: bool) -> void:
 	craft_sync.crafter.season = Christmas.NAME if on else ""
+	if music != null:
+		music.christmas = on
+
+
+## S18-4: it snows from now on where it rained, or rains again.
+func _on_snow(on: bool) -> void:
 	if snow != null:
 		snow.on = on
 	if weather != null:
-		weather.christmas = on
+		weather.snows = on
 	if weather_events != null:
-		weather_events.christmas = on
-	if music != null:
-		music.christmas = on
+		weather_events.snows = on
 
 
 ## S10-1: The Last Small Light; `saved`: from StorySync.to_save(), or null.

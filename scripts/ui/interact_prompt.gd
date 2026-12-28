@@ -67,6 +67,8 @@ var puzzles: PuzzleSync
 var jeep: JeepFleet
 ## Optional: the boats (S7-18): get in, get out, take one up.
 var boats: BoatSync
+## S18-3.
+var runs: SledRuns
 ## And the sleds (S15-4).
 var sleds: BoatSync
 ## S7-0.
@@ -315,6 +317,10 @@ func door_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 		return {"type": "tapes", "key": "tapes", "cell": hit.position, "words": tapes.prompt_for(hit.position, _holding())}
 	if FestiveShapes.is_present(id):
 		return {"type": "present", "key": "present", "cell": hit.position}
+	if id == FestiveShapes.RUN_START and runs != null:
+		return {"type": "run", "key": "run", "cell": hit.position, "words": runs.board_text(hit.position)}
+	if FestiveShapes.is_snowman(id):
+		return {"type": "snowman", "key": "snowman", "cell": hit.position}
 	if ChristmasSync.trimmed(id, _holding()) >= 0:
 		return {"type": "trim", "key": "trim", "cell": hit.position}
 	if BlockLibrary.is_chest(id):
@@ -338,10 +344,15 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 	if spot.type == "door":
 		var what := "gate" if spot.get("gate", false) else "door"
 		return Strings.t("ui.interact.%s_%s" % ["close" if spot.get("open", false) else "open", what])
+	if spot.type == "run":
+		return str(spot.words)
+	if spot.type == "snowman":
+		return Strings.t("ui.interact.snowman")
 	if spot.type == "boat_out" or spot.type == "sled_out":
 		return Strings.t("ui.interact.jeep_out")
 	if spot.type == "boat" or spot.type == "sled":
-		return Strings.t("ui.interact.boat_empty" if spot.get("empty", false) else ("ui.interact.jeep_full" if spot.get("full", false) else "ui.interact.jeep_in"))
+		var sit := Strings.t("ui.interact.boat_empty" if spot.get("empty", false) else ("ui.interact.jeep_full" if spot.get("full", false) else "ui.interact.jeep_in"))
+		return sit if str(spot.get("hook", "")) == "" else sit + "\n" + Strings.t("ui.interact.sled_%s" % str(spot.hook))
 	if spot.type == "jeep_out":
 		return Strings.t("ui.interact.jeep_out_driver" if spot.get("driving", false) else "ui.interact.jeep_out")
 	if spot.type == "jeep":
@@ -458,6 +469,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		interact(_target)
 		get_viewport().set_input_as_handled()
 		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and not _note.visible \
+			and str(_target.get("hook", "")) != "" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		(sleds as SledSync).request_hook()  # S18-3
+		get_viewport().set_input_as_handled()
+		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	if _note.visible and (event.physical_keycode == KEY_E or event.keycode == KEY_ESCAPE):
@@ -555,7 +571,7 @@ func interact(spot: Dictionary) -> void:
 		chest_chosen.emit(spot.cell)
 	elif spot.type == "bed":
 		use_bed(spot.cell)
-	elif spot.type == "door" or spot.type == "berries":
+	elif spot.type in ["door", "berries", "snowman"]:
 		building.request_toggle(spot.cell, _camera.global_position)
 	elif spot.type in ["note", "inscription", "book"]:
 		_note_title.text = Strings.t(str(spot.marker.get("title", "")))
