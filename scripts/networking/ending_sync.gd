@@ -77,6 +77,11 @@ var _tick := 0.0
 var _asked := false
 var _stay := 0.0
 var _greeted: Dictionary = {}
+## The passage is worked out on a worker thread (the game), or at once (tests).
+var in_background := false
+var _task := -1
+var _found: Array = []
+var _plans: Array = []
 var _no_room := false
 var _thanks := Thanks.new()
 
@@ -162,20 +167,60 @@ func _days() -> float:
 func _build() -> void:
 	if _no_room or not story.was_lit(SilentValley.DOORSTEP):
 		return
-	for s in IronDoor.SIDES:
-		var p := IronDoor.plan(world_seed, story.city, s)
-		if p.is_empty() or not IronDoor.has_room(p, building.edit_log.get_block, building.made_at):
+	if _plans.is_empty():
+		_work_out()
+	if _task >= 0:
+		return
+	for one: Dictionary in _plans:
+		var p: Dictionary = one.plan
+		var made := func(cell: Vector3i) -> int: return one.made[cell]
+		if p.is_empty() or not IronDoor.has_room(p, building.edit_log.get_block, made):
 			continue
 		if not _nobody_near(p.door, SEES):
 			return
 		for cell: Vector3i in p.cells:
-			if building.made_at(cell) != p.cells[cell]:
+			if one.made[cell] != p.cells[cell]:
 				building.world_edit(cell, p.cells[cell])
-		side = s
+		side = p.side
+		plan = p
+		_plans = []
 		_settle()
 		_tell_all("door")
 		return
 	_no_room = true
+
+
+## HOST. Both ways the passage could go, with what the seed has there: on a worker thread if `in_background` (it takes half a second, S18-1).
+func _work_out() -> void:
+	var out := _found
+	var job := _ask_seed.bind(world_seed, story.city, out)
+	if in_background:
+		if _task < 0:
+			_task = WorkerThreadPool.add_task(job, false, "the iron door")
+			return
+		if not WorkerThreadPool.is_task_completed(_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+	else:
+		job.call()
+	_plans = out
+
+
+## Any thread.
+static func _ask_seed(s: int, city: String, out: Array) -> void:
+	for way in IronDoor.SIDES:
+		var p := IronDoor.plan(s, city, way)
+		var made := {}
+		for cell: Vector3i in p.get("cells", {}):
+			made[cell] = TerrainGenerator.block_at(s, cell.x, cell.y, cell.z)
+		out.append({"plan": p, "made": made})
+
+
+func _exit_tree() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
 
 
 ## HOST. `peer` goes through the door. "" or why not (a key in data/strings.json).

@@ -190,6 +190,11 @@ func _at_rest(order: Dictionary) -> bool:
 		and _push == Vector3.ZERO and is_on_floor() and velocity.length_squared() < 0.0001
 
 
+## True if it stands on the ground and nothing pushes it.
+func is_still() -> bool:
+	return _push == Vector3.ZERO and is_on_floor() and velocity.length_squared() < 0.0001
+
+
 ## S4-6: true if the pet's body (a little above its feet) is in water.
 func in_water() -> bool:
 	return _water_at(0.15)
@@ -229,8 +234,11 @@ func shore_toward(toward: Variant = null) -> Variant:
 	var here := Vector3i(global_position.floor())
 	# All of it is copied at once: asking the land for each block took 20 ms (S6-25).
 	var corner := here + Vector3i(-SHORE_SEARCH, -2, -SHORE_SEARCH)
+	var size := Vector3i(SHORE_SEARCH * 2 + 1, 7, SHORE_SEARCH * 2 + 1)
+	if not _voxel_tool.is_area_editable(AABB(corner, size)):
+		return null  # (copying land that is not loaded has it made first, here and now: up to 180 ms, S18-1)
 	var near := VoxelBuffer.new()
-	near.create(SHORE_SEARCH * 2 + 1, 7, SHORE_SEARCH * 2 + 1)
+	near.create(size.x, size.y, size.z)
 	_voxel_tool.copy(corner, near, 1 << VoxelBuffer.CHANNEL_TYPE)
 	var best: Variant = null
 	var best_d := INF
@@ -260,6 +268,8 @@ func water_near(to: Vector3) -> Variant:
 	if _voxel_tool == null:
 		return null
 	var here := Vector3i(global_position.floor())
+	if not _voxel_tool.is_area_editable(AABB(here - Vector3i(WATER_SEARCH, 8, WATER_SEARCH), Vector3i(WATER_SEARCH * 2 + 1, 10, WATER_SEARCH * 2 + 1))):
+		return null
 	var best: Variant = null
 	var best_d := INF
 	for dz in range(-WATER_SEARCH, WATER_SEARCH + 1):

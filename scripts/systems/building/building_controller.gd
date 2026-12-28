@@ -104,10 +104,22 @@ func block_at(pos: Vector3i) -> int:
 	return int(edit_log.terrain_getter.call(pos))
 
 
+## Whether the land up to `reach` blocks round `pos` is loaded, so that block_at() is quick there. True where there is no terrain (tests).
+func is_land_there(pos: Vector3i, reach: int) -> bool:
+	return _voxel_tool == null or _voxel_tool.is_area_editable(AABB(Vector3(pos) - Vector3.ONE * reach, Vector3.ONE * (reach * 2 + 1)))
+
+
 ## Columns the seed was asked for lately (main thread only): Vector2i(x, z) -> TerrainGenerator.column_at.
 const COLUMNS_KEPT := 4096
 var _columns: Dictionary = {}
 var _columns_of := -1  # the terrain version they were made with
+
+
+## `known`: Vector2i(x, z) -> TerrainGenerator.column_at, asked for on a worker thread.
+func remember_columns(known: Dictionary) -> void:
+	if _columns.size() + known.size() < COLUMNS_KEPT and (_columns.is_empty() or _columns_of == TerrainGenerator.version):
+		_columns_of = TerrainGenerator.version
+		_columns.merge(known)
 
 
 ## What the seed puts at `pos`, whatever has been built or dug there since.
@@ -119,15 +131,20 @@ func made_at(pos: Vector3i) -> int:
 func _made_at(pos: Vector3i, world_seed: int) -> int:
 	if OS.get_thread_caller_id() != OS.get_main_thread_id():
 		return TerrainGenerator.block_at(world_seed, pos.x, pos.y, pos.z)
+	return TerrainGenerator.block_in_column(column(world_seed, pos.x, pos.z), pos.x, pos.y, pos.z)
+
+
+## MAIN THREAD. TerrainGenerator.column_at, remembered.
+func column(world_seed: int, x: int, z: int) -> Dictionary:
 	if _columns_of != TerrainGenerator.version or _columns.size() >= COLUMNS_KEPT:
 		_columns.clear()
 		_columns_of = TerrainGenerator.version
-	var c := Vector2i(pos.x, pos.z)
+	var c := Vector2i(x, z)
 	var col: Variant = _columns.get(c)
 	if col == null:
-		col = TerrainGenerator.column_at(world_seed, pos.x, pos.z)
+		col = TerrainGenerator.column_at(world_seed, x, z)
 		_columns[c] = col
-	return TerrainGenerator.block_in_column(col, pos.x, pos.y, pos.z)
+	return col
 
 
 ## The local player asks to set `pos` to `block_id` (AIR breaks). `player_pos` is the player's eye

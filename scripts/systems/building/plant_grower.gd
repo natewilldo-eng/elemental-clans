@@ -27,6 +27,11 @@ const STEP_SECONDS := 0.25
 ## Most places tried in one step (looking for open sky takes a little time), and looked at in one frame.
 const TRIES_PER_STEP := 2
 const LOOKS_PER_FRAME := 10
+## No more is looked at in a frame once this much time has gone.
+const FRAME_USEC := 400
+## Water reaches a field this far (Farming.water_near).
+const AROUND := 4
+const NEAR := 64.0
 ## Vines grow until this many hang under one another.
 const VINE_LENGTH := 10
 
@@ -44,6 +49,14 @@ var fields: Dictionary = {}
 var raining: Callable
 var waiting: Dictionary = {}
 
+## HOST. Callable() -> Array of positions of the players. Not set (tests): everything is looked at, wherever it is.
+var players: Callable
+var _far: Dictionary = {}  # chunk -> places to look at once somebody is near
+var _since_far := 0.0
+var _soil: Dictionary = {}  # what was growing when the world was saved, until _known is there
+var _known: Dictionary = {}  # the worker thread's until its task is done
+var _stop: Dictionary = {}
+var _task := -1
 var _now := 0.0
 var _round: Array = []  # fields still to look at this time round
 var _round_at := 0.0
@@ -61,18 +74,65 @@ func setup(p_building: BuildingController) -> void:
 		for pos: Vector3i in edits:
 			var id := int(edits[pos])
 			if id == TerrainGenerator.AIR:  # something was taken away: from over dirt, or from under vines
-				to_look[pos + Vector3i.DOWN] = true
-				to_look[pos + Vector3i.UP] = true
+				for at: Vector3i in [pos + Vector3i.DOWN, pos + Vector3i.UP]:
+					if players.is_valid():
+						var c := WorldEditLog.chunk_of(at)
+						if not _far.has(c):
+							_far[c] = []
+						_far[c].append(at)
+					else:
+						to_look[at] = true
 			elif _grows(id):
-				to_look[pos] = true
+				if players.is_valid():
+					_soil[pos] = true
+				else:
+					to_look[pos] = true
 			if Farming.is_farmland(id):
 				fields[pos] = true
+	if not _soil.is_empty():
+		var columns := {}
+		for pos: Vector3i in _soil:
+			for dx in range(-AROUND, AROUND + 1):
+				for dz in range(-AROUND, AROUND + 1):
+					if fields.has(pos) or absi(dx) + absi(dz) <= 1:
+						columns[Vector2i(pos.x + dx, pos.z + dz)] = true
+		_task = WorkerThreadPool.add_task(_ask_seed.bind(building.edit_log.world_seed, columns.keys().slice(0, BuildingController.COLUMNS_KEPT / 2), _known, _stop), false, "gardens")
 	building.edit_applied.connect(_on_edit)
 	building.watered.connect(watered)
 
 
+## WORKER THREAD. What the seed has round everything that was growing when the world was saved (S18-1: the first look at a garden far off
+## held the game up for up to 440 ms).
+static func _ask_seed(world_seed: int, columns: Array, out: Dictionary, stop: Dictionary) -> void:
+	for c: Vector2i in columns:
+		if stop.has("now"):
+			return
+		out[c] = TerrainGenerator.column_at(world_seed, c.x, c.y)
+
+
+func _end_task() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+
+func _exit_tree() -> void:
+	_stop["now"] = true
+	_end_task()
+
+
 func _process(delta: float) -> void:
-	look(LOOKS_PER_FRAME)
+	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
+		_end_task()
+		building.remember_columns(_known)
+		_known = {}
+		to_look.merge(_soil)
+		_soil = {}
+	_since_far += delta
+	if _since_far >= 1.0:
+		_since_far = 0.0
+		come_near()
+	look(LOOKS_PER_FRAME, FRAME_USEC)
 	look_at_fields()
 	_since += delta
 	if _since >= STEP_SECONDS:
@@ -80,14 +140,31 @@ func _process(delta: float) -> void:
 		_since = 0.0
 
 
-## Looks at up to `count` places of `to_look`.
-func look(count: int) -> void:
+## S18-1: the places where something was dug away before wait until somebody comes near: a world that has been played for long
+## has tens of thousands, and the seed takes its time over land that is not loaded.
+func come_near() -> void:
+	if _far.is_empty():
+		return
+	var all: Array = players.call()
+	for c: Vector3i in _far.keys():
+		var middle := (Vector3(c) + Vector3.ONE * 0.5) * WorldEditLog.CHUNK_SIZE
+		if all.any(func(at: Vector3) -> bool: return at.distance_to(middle) < NEAR) and building.is_land_there(Vector3i(middle), WorldEditLog.CHUNK_SIZE / 2 + 2):
+			for at: Vector3i in _far[c]:
+				to_look[at] = true
+			_far.erase(c)
+
+
+## Looks at up to `count` places of `to_look`; stops after `usec` (0: never).
+func look(count: int, usec: int = 0) -> void:
+	var until := Time.get_ticks_usec() + usec
 	var now_at: Array[Vector3i] = []
 	for pos: Vector3i in to_look:
 		if now_at.size() >= count:
 			break
 		now_at.append(pos)
 	for pos in now_at:
+		if usec > 0 and Time.get_ticks_usec() > until:
+			return
 		to_look.erase(pos)
 		if waiting.has(pos):
 			continue

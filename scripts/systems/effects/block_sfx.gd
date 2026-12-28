@@ -163,8 +163,13 @@ static func _ring(s: PackedFloat32Array, hz: float, at: float, fade: float, loud
 
 ## A soft rising three-note chime, for something finished together (S4-11: a ruin rebuilt).
 static func chime() -> AudioStreamWAV:
-	if _cache.has("chime"):
-		return _cache.chime
+	if not _cache.has("chime"):
+		_cache["chime"] = make_chime()
+	return _cache.chime
+
+
+## Any thread: it takes about 100 ms, so whoever needs it soon has it made ahead (BannerCard, S18-1).
+static func make_chime() -> AudioStreamWAV:
 	var notes: Array[float] = [523.25, 659.25, 783.99]  # three notes, a little apart
 	var n := int(1.8 * EatingSfx.RATE)
 	var data := PackedByteArray()
@@ -184,5 +189,4 @@ static func chime() -> AudioStreamWAV:
 	wav.mix_rate = EatingSfx.RATE
 	wav.stereo = false
 	wav.data = data
-	_cache["chime"] = wav
 	return wav

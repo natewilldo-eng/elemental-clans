@@ -170,6 +170,9 @@ func _physics_process(delta: float) -> void:
 
 ## HOST. Drives, sends where it is, notices who finds it.
 func tick(delta: float) -> void:
+	if seats.all(func(peer: int) -> bool: return peer == 0) and motion.at_rest() and not building.is_land_there(Vector3i(motion.pos.floor()), 4):
+		_take_pose(motion.pos, motion.yaw, motion.pitch, motion.roll, motion.speed)
+		return  # nobody is anywhere near: asking the seed what it stands on took up to half a second as a world opened (S18-1)
 	_since_look += delta
 	var look := _since_look >= REST_CHECK
 	if look:

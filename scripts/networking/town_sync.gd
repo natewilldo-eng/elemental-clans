@@ -17,7 +17,7 @@ const CHECK_SECONDS := 1.0
 ## Looked at again so long after the last change, and no more often than that.
 const CALM := 12.0
 const APART := 30.0
-const CHUNKS_AT_ONCE := 24
+const CHUNKS_AT_ONCE := 8
 const CHECKS_APART := 8
 const MAX_TOWNS := 32
 const WATERS := 3.0
@@ -52,6 +52,9 @@ var _clock := 0.0
 ## HOST. id -> {changed: when something last changed there (_clock), looked: when it was last looked at, soil: [cells]}.
 var _watch: Dictionary = {}
 ## HOST. The look being taken: {id, look: TownLook, left: [chunk keys], task: int, out: Array}.
+## People are put into the world one a frame (the game), or at once (tests).
+var in_background := false
+var _to_show: Dictionary = {}  # who -> Callable()
 var _job: Dictionary = {}
 var _kinds: PackedInt32Array
 
@@ -64,6 +67,8 @@ func setup(world_seed: int, p_building: BuildingController, p_npcs: NpcSync, hos
 	if not is_host:
 		return
 	load_saved(saved)
+	if in_background:  # (every block there is, once: better while the world opens)
+		_kinds = TownLook.kinds(gives_light)
 	building.block_changed.connect(_on_block_changed)
 	var mm := get_node_or_null("/root/MultiplayerManager")
 	if mm != null:
@@ -73,6 +78,11 @@ func setup(world_seed: int, p_building: BuildingController, p_npcs: NpcSync, hos
 
 
 func _process(delta: float) -> void:
+	for key: String in _to_show:
+		var next: Callable = _to_show[key]
+		_to_show.erase(key)
+		next.call()
+		break
 	if building == null or not is_host:
 		return
 	_clock += delta
@@ -291,8 +301,15 @@ func _show(id: String) -> void:
 	var stands: Array = ["square"] + ["bridge", "garden", "shop"].filter(func(w: String) -> bool: return t.sees[w])
 	for p: Array in t.folk:
 		var r := TownFolk.route(p[2])
-		if r != null:
-			npcs.settle(_key(id, p[0]), TownFolk.person(_world_seed, id, Vector2i(t.middle.x, t.middle.z), p[0], p[1], t.name if t.name != "" else Strings.t("town.unnamed"), stands), r, p[3])
+		if r != null and in_background:  # one a frame: a person takes some milliseconds to make (S18-1)
+			_to_show[_key(id, p[0])] = _settle.bind(id, p, stands)
+		elif r != null:
+			_settle(id, p, stands)
+
+
+func _settle(id: String, p: Array, stands: Array) -> void:
+	var t: Dictionary = towns[id]
+	npcs.settle(_key(id, p[0]), TownFolk.person(_world_seed, id, Vector2i(t.middle.x, t.middle.z), p[0], p[1], t.name if t.name != "" else Strings.t("town.unnamed"), stands), TownFolk.route(p[2]), p[3])
 
 
 func _tell(id: String, newest: int) -> void:

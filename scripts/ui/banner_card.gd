@@ -18,6 +18,8 @@ var _waiting: Array[String] = []
 var _panel: PanelContainer
 var _text: Label
 var _quiet: Dictionary = {}  # text -> true: without the chime
+var _task := -1
+var _made: Array = []  # its chime, made on a worker thread
 var _left := 0.0
 var _sound: AudioStreamPlayer
 
@@ -41,6 +43,9 @@ func _ready() -> void:
 	_text.add_theme_font_override("font", HavenLook.heading())
 	_text.add_theme_color_override("font_color", HavenLook.INK)
 	_panel.add_child(_text)
+	if DisplayServer.get_name() != "headless":
+		var out := _made
+		_task = WorkerThreadPool.add_task(func() -> void: out.append(BlockSfx.make_chime()), false, "chime")
 	_sound = AudioStreamPlayer.new()
 	_sound.volume_db = -10.0
 	add_child(_sound)
@@ -82,8 +87,19 @@ func step(delta: float, hidden: bool) -> void:
 		var quiet: bool = _quiet.get(_text.text, false)
 		_quiet.erase(_text.text)
 		if not quiet and is_inside_tree() and DisplayServer.get_name() != "headless":
-			_sound.stream = BlockSfx.chime()
+			_end_task()
+			_sound.stream = _made[0] if not _made.is_empty() else BlockSfx.chime()
 			_sound.play()
+
+
+func _end_task() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+
+func _exit_tree() -> void:
+	_end_task()
 
 
 ## What is shown now ("": nothing).

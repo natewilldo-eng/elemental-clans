@@ -262,9 +262,11 @@ func _ready() -> void:
 	pet_sync.people = npc_sync.positions  # S15-7: nobody stands in anybody
 	npc_sync.stands_at = _room_to_stand
 	homecoming = Homecoming.new()
+	homecoming.in_background = true
 	homecoming.name = "Homecoming"
 	add_child(homecoming)
 	towns = TownSync.new()
+	towns.in_background = true
 	towns.name = "TownSync"  # same path on every peer: its RPCs depend on it
 	add_child(towns)
 	villages = VillageSync.new()
@@ -307,6 +309,7 @@ func _ready() -> void:
 	heart.name = "HeartSync"  # same path on every peer: its RPCs depend on it
 	add_child(heart)
 	ending = EndingSync.new()
+	ending.in_background = true
 	ending.name = "EndingSync"  # same path on every peer: its RPCs depend on it
 	add_child(ending)
 	lantern = LanternSync.new()
@@ -603,12 +606,12 @@ func _start(p_seed: int) -> void:
 		plants = PlantGrower.new()
 		plants.name = "PlantGrower"
 		plants.raining = func() -> bool: return day_night != null and Weather.amount(world_seed, Weather.RAIN, day_night.clock.day, day_night.clock.hour) > 0.3
+		plants.players = _where_players_are
 		plants.setup(building)
 		add_child(plants)
 		tree_faller = TreeFaller.new()  # S6-15, S7-19: a cut tree falls over
 		tree_faller.name = "TreeFaller"
-		tree_faller.players = func() -> Array:
-			return _player_bodies().values().filter(func(b: Variant) -> bool: return is_instance_valid(b)).map(func(b: Node3D) -> Vector3: return b.global_position)
+		tree_faller.players = _where_players_are
 		tree_faller.occupied = _in_the_way
 		tree_faller.setup(building, true)
 		add_child(tree_faller)
@@ -917,6 +920,10 @@ func _room_to_stand(at: Vector3) -> bool:
 	var cell := Vector3i((at + Vector3(0, 0.6, 0)).floor())  # (they may stand on a slab)
 	return BlockLibrary.walk_through(_voxels.get_voxel(cell)) and BlockLibrary.walk_through(_voxels.get_voxel(cell + Vector3i.UP)) \
 		and not BlockLibrary.walk_through(_voxels.get_voxel(cell + Vector3i.DOWN))
+
+
+func _where_players_are() -> Array:
+	return _player_bodies().values().filter(func(b: Variant) -> bool: return is_instance_valid(b)).map(func(b: Node3D) -> Vector3: return b.global_position)
 
 
 ## HOST. Where no log of a falling tree may land (S7-19): players, pets, villagers and what drives or floats.

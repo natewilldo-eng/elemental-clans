@@ -172,6 +172,9 @@ func _physics_process(delta: float) -> void:
 ## HOST. Moves the boats and says where they are.
 func tick(delta: float) -> void:
 	for b: Boat in boats.values():
+		if b.motion.at_rest() and b.seats.all(func(peer: int) -> bool: return peer == 0) and not building.is_land_there(Vector3i(b.motion.pos.floor()), 4):
+			_take_pose(b, b.motion.pos, b.motion.yaw, b.motion.speed)
+			continue  # nobody is anywhere near (S18-1)
 		b.keys_age += delta
 		if b.seats[0] == 0 or b.keys_age > INPUT_SECONDS:
 			b.keys = [0.0, 0.0]

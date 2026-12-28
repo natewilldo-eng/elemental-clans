@@ -49,6 +49,11 @@ var _since_check := 0.0
 var _wait_checks := 0
 
 
+## People are put into the world one a frame (the game: one takes some milliseconds to make), or at once (tests).
+var in_background := false
+var _to_show: Array[Callable] = []
+
+
 ## `saved`: to_save()'s data (host).
 func setup(world_seed: int, structures: StructureSync, npcs: NpcSync, building: BuildingController, host_mode: int, saved: Variant = null) -> void:
 	_world_seed = world_seed
@@ -65,6 +70,8 @@ func setup(world_seed: int, structures: StructureSync, npcs: NpcSync, building: 
 
 
 func _process(delta: float) -> void:
+	if not _to_show.is_empty():
+		(_to_show.pop_front() as Callable).call()
 	_since_check += delta
 	if _since_check < CHECK_SECONDS or _structures == null:
 		return
@@ -135,7 +142,11 @@ func refresh() -> void:
 		var t := template(p.kind)
 		var who := people(_world_seed, p.at, t, p.mended)
 		for i in who.size():
-			_npcs.settle("%s:%d" % [key, i], who[i], _way(t.people[i], p))
+			var put := func() -> void: _npcs.settle("%s:%d" % [key, i], who[i], _way(t.people[i], p))
+			if in_background:
+				_to_show.append(put)
+			else:
+				put.call()
 		_show_books(key, p, t.get("books", []), str(t.get("tales", "")))
 
 

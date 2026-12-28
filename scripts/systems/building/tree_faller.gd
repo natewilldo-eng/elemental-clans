@@ -37,7 +37,7 @@ const BLOCKS_PER_STEP := 4
 const LOOKS_PER_FRAME := 6
 const NEAR := 48.0  # (the land is loaded that far at every setting)
 ## No more is looked at in a frame, and no more of a big tree worked out, once this much time has gone.
-const FRAME_USEC := 2000
+const FRAME_USEC := 1000
 ## From the lowest block of a tree that grows from a sapling to its tip, at most.
 const GROWN_REACH := 14
 ## How much of a crown must be there to know a grown tree by it.
@@ -70,9 +70,13 @@ var _sorting: Dictionary = {}
 ## The last few trees looked at (a big one is cut many times): _key() -> as trees_at() gives them.
 var _known: Dictionary = {}
 var _task := -1
+var _aside := false
+var _crowns: Dictionary = {}  # grown tree -> its cells, for the last few asked about
+var _crown_task := -1
+var _crown: Dictionary = {}  # {one: the tree it is about, near: the worker thread's until its task is done}
 var _far: Dictionary = {}  # places to look at once somebody is near (a set)
 var _since_far := 0.0
-var _job: Dictionary = {"stop": false, "answer": []}  # the worker thread's until its task is done
+var _job: Dictionary = {"stop": false, "answer": [], "known": {}}  # the worker thread's until its task is done
 var _mine := false  # true while this node takes a block away
 
 
@@ -80,6 +84,7 @@ var _mine := false  # true while this node takes a block away
 ## places had a wild tree is found out on a worker thread (the seed takes its time over land nobody is near).
 func setup(p_building: BuildingController, aside: bool = false) -> void:
 	building = p_building
+	_aside = aside
 	var ask: Array[Vector3i] = []
 	for key in building.edit_log.chunk_keys():
 		var edits: Dictionary = building.edit_log.chunk_edits(key)
@@ -106,6 +111,7 @@ static func _ask_seed(world_seed: int, ask: Array[Vector3i], job: Dictionary) ->
 		if not is_trunk(TerrainGenerator.block_at(world_seed, pos.x, pos.y, pos.z)):
 			continue
 		(job.answer as Array).append(pos)
+		job.known[Vector2i(pos.x, pos.z)] = TerrainGenerator.column_at(world_seed, pos.x, pos.z)
 		for dx: int in [-6, 0, 6]:
 			for dz: int in [-6, 0, 6]:
 				TerrainGenerator.column_at(world_seed, pos.x + dx, pos.z + dz)
@@ -114,6 +120,7 @@ static func _ask_seed(world_seed: int, ask: Array[Vector3i], job: Dictionary) ->
 func _exit_tree() -> void:
 	_job.stop = true
 	_end_task()
+	_end_crown_task()
 
 
 func _end_task() -> void:
@@ -125,6 +132,7 @@ func _end_task() -> void:
 func _process(delta: float) -> void:
 	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
 		_end_task()
+		building.remember_columns(_job.known)
 		for pos: Vector3i in _job.answer:
 			to_look[pos] = true
 	_since_far += delta
@@ -141,8 +149,11 @@ func _process(delta: float) -> void:
 
 ## Has the places looked at that somebody has come near.
 func come_near() -> void:
+	if _far.is_empty():
+		return
+	var them: Array = players.call() if players.is_valid() else [null]
 	for pos: Vector3i in _far.keys():
-		if _somebody_near(Vector4i(pos.x, pos.y, pos.z, 0)):
+		if them.any(func(at: Variant) -> bool: return at == null or Vector2(at.x - pos.x, at.z - pos.z).length() < NEAR):
 			to_look[pos] = _far[pos]
 			_far.erase(pos)
 
@@ -161,7 +172,7 @@ func look(count: int, usec: int = 0) -> void:
 			return
 		var way: Variant = to_look[pos]
 		to_look.erase(pos)
-		if not _somebody_near(Vector4i(pos.x, pos.y, pos.z, 0)):
+		if not _somebody_near(Vector4i(pos.x, pos.y, pos.z, 0)) or (_aside and not building.is_land_there(pos, 8)):  # (that is slow until the land has come)
 			_far[pos] = way
 			continue
 		if building.block_at(pos) != TerrainGenerator.AIR:
@@ -169,8 +180,13 @@ func look(count: int, usec: int = 0) -> void:
 		for found in trees_at(pos):
 			found.way = way if way is Vector3i else BlockLibrary.DIRS[int(TerrainGenerator.roll(pos.x, pos.y, pos.z) * 4.0) % 4]
 			_wait(found)
+	if _sorting.is_empty():
+		return
+	var them: Array = players.call() if players.is_valid() else [null]
 	for key: Vector4i in _sorting.keys():
-		if not _somebody_near(key):
+		if not them.any(func(at: Variant) -> bool: return at == null or Vector2(at.x - key.x, at.z - key.z).length() < NEAR):
+			continue
+		if not _knows_around(_sorting[key].one):
 			continue
 		if not _sort(key, until):
 			return
@@ -183,6 +199,42 @@ func _wait(one: Dictionary) -> void:
 	one.cut = _cut_level(one.tree)
 	if one.cut >= 0:
 		_sorting[_key(one)] = {"one": one, "left": one.cells.keys(), "out": [] as Array[Vector3i]}
+
+
+## True once the wild trees over every column of this one's crown are known. The seed takes some milliseconds for each, so a worker
+## thread asks it, for one tree at a time (S18-1; `aside`: else they are asked as they are needed).
+func _knows_around(one: Dictionary) -> bool:
+	if not _aside or not one.wild or one.get("asked", false):
+		return true
+	if _crown_task < 0:
+		var columns := {}
+		for cell: Vector3i in one.cells:
+			columns[Vector2i(cell.x, cell.z)] = true
+		_crown = {"one": one, "near": {}}
+		_crown_task = WorkerThreadPool.add_task(_ask_around.bind(building.edit_log.world_seed, columns.keys(), _crown.near), false, "Trees around")
+		return false
+	if not WorkerThreadPool.is_task_completed(_crown_task):
+		return false
+	_end_crown_task()
+	return one.get("asked", false)
+
+
+func _end_crown_task() -> void:
+	if _crown_task < 0:
+		return
+	WorkerThreadPool.wait_for_task_completion(_crown_task)
+	_crown_task = -1
+	var one: Dictionary = _crown.one
+	for column: Vector2i in _crown.near:
+		one.near[column] = _others(one, _crown.near[column])
+	one["asked"] = true
+	_crown = {}
+
+
+## WORKER THREAD.
+static func _ask_around(world_seed: int, columns: Array, out: Dictionary) -> void:
+	for c: Vector2i in columns:
+		out[c] = _trees_of(TerrainGenerator.column_at(world_seed, c.x, c.y))
 
 
 ## Goes on working out what of a tree in `_sorting` nothing holds up any more, until `until` (0: to the end). True when done.
@@ -500,14 +552,18 @@ func _held_by_another(one: Dictionary, cell: Vector3i) -> bool:
 	var column := Vector2i(cell.x, cell.z)
 	var near: Dictionary = one.near
 	if not near.has(column):  # (asking the seed takes a while, and a crown has many blocks over one another)
-		near[column] = _wild_trees(cell.x, cell.z).filter(func(t: Dictionary) -> bool:
-			return int(t.x) != int(one.tree.x) or int(t.z) != int(one.tree.z) or int(t.base) != int(one.tree.base))
+		near[column] = _others(one, _wild_trees(cell.x, cell.z))
 	for t: Dictionary in near[column]:
 		if TerrainGenerator.tree_block(t, cell.x, cell.y, cell.z) != TerrainGenerator.AIR:
 			var cut := _cut_level(t)
 			if cut < 0 or cell.y < cut:
 				return true
 	return false
+
+
+static func _others(one: Dictionary, trees: Array[Dictionary]) -> Array[Dictionary]:
+	return trees.filter(func(t: Dictionary) -> bool:
+		return int(t.x) != int(one.tree.x) or int(t.z) != int(one.tree.z) or int(t.base) != int(one.tree.base))
 
 
 ## Whether somebody made something in `cell` or right beside it. Earth and stone (heaped up to climb), ladders, plants
@@ -530,7 +586,10 @@ static func _is_made(id: int) -> bool:
 
 
 func _wild_trees(x: int, z: int) -> Array[Dictionary]:
-	var col: Dictionary = TerrainGenerator.column_at(building.edit_log.world_seed, x, z)
+	return _trees_of(building.column(building.edit_log.world_seed, x, z))
+
+
+static func _trees_of(col: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if col.has("trees"):
 		out.assign(col.trees)
@@ -543,7 +602,15 @@ func _entry(tree: Dictionary, wild: bool) -> Dictionary:
 	var key := Vector4i(int(tree.x), int(tree.base), int(tree.z), 1)
 	if wild and _known.has(key):
 		return _known[key]
-	var cells := SaplingGrower.tree_cells(tree)
+	var cells: Dictionary
+	if not wild and _crowns.has(tree):  # (each log of a trunk asks about the same trees)
+		cells = _crowns[tree]
+	else:
+		cells = SaplingGrower.tree_cells(tree)
+		if not wild:
+			if _crowns.size() >= 32:
+				_crowns.clear()
+			_crowns[tree] = cells
 	var one := {"tree": tree, "cells": cells, "trunk": int(cells[Vector3i(int(tree.x), int(tree.base), int(tree.z))]), "wild": wild, "left": 0.0, "near": {}}
 	if wild:
 		if _known.size() >= 8:
@@ -571,7 +638,7 @@ func _grown_tree(pos: Vector3i) -> Dictionary:
 			if building.edit_log.get_block(pos + Vector3i(0, -down, 0)) == WorldEditLog.NO_EDIT:
 				break  # a grown trunk is all edits, so it did not start any lower
 			var tree := SaplingGrower.tree_for(pos + Vector3i(0, -down, 0), sapling)
-			if pos.y >= int(tree.base) + int(tree.height):
+			if pos.y >= int(tree.base) + int(tree.height) or not _had_trunk(tree):
 				continue
 			var one := _entry(tree, false)
 			var like := _likeness(one)
@@ -607,6 +674,14 @@ func _had_giant(tree: Dictionary) -> bool:
 				return false
 		over += 1 if BlockLibrary.is_leaves(building.edit_log.get_block(foot + Vector3i(0, int(tree.height), 0))) else 0
 	return over > 0
+
+
+## Whether something was changed at every level of the trunk of `tree` (quick; _likeness() is 0 where not, and a crown takes a while: S18-1).
+func _had_trunk(tree: Dictionary) -> bool:
+	for up in int(tree.height):
+		if building.edit_log.get_block(Vector3i(int(tree.x), int(tree.base) + up, int(tree.z))) == WorldEditLog.NO_EDIT:
+			return false
+	return true
 
 
 ## The first leaves somebody (or a sapling) put straight over `pos`, with nothing but trunk between, or AIR.

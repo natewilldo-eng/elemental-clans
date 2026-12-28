@@ -216,7 +216,7 @@ func test_a_saved_world_is_looked_through_aside() -> void:
 	assert_true(f.to_look.is_empty(), "nothing on the main thread")
 	host.add_child(f)
 	var until := Time.get_ticks_msec() + 20000
-	while f._task >= 0 and Time.get_ticks_msec() < until:
+	while (f._task >= 0 or not f.to_look.is_empty() or not f._sorting.is_empty()) and Time.get_ticks_msec() < until:
 		OS.delay_msec(5)
 		f._process(0.0)
 	_pass(f, 60.0)

@@ -137,6 +137,10 @@ class Pet:
 	var leader_id := BuildingController.LOCAL_PLAYER_ID
 	## HOST. Seconds until it next looks for a shore while in water (S4-6).
 	var shore_left := 0.0
+	## Until it next looks who is about; and the time it has not been seen to (nobody is near).
+	var company_left := 0.0
+	var owed := 0.0
+	var calm := false  # it had nowhere to go when last asked
 	## Wild: not anyone's, lives at brain.wild_home, not saved.
 	var wild := false
 	## The WildSpawner spot it came from ("" for pets that never were wild).
@@ -350,30 +354,43 @@ func _physics_process(delta: float) -> void:
 		_people_left = PEOPLE_SECONDS
 		_look_for_people()
 	for p: Pet in pets.values():
-		if rides.is_valid() and rides.call(p.id) != null:
+		p.company_left -= delta
+		if not p.wild and rides.is_valid() and rides.call(p.id) != null:
 			p.waiting = false  # JeepSync keeps it in its seat
 			continue
+		# S18-1: with nobody anywhere near (its land is not even loaded) it is seen to a few times a second only.
+		p.owed += delta
+		var here := p.body.global_position
+		if p.calm and p.owed < CALM_SECONDS and p.body.is_still():
+			continue  # it stands, sits or lies there: it need not think sixty times a second
+		if p.owed < FAR_SECONDS and not players.is_empty() and players.all(func(at: Vector3) -> bool: return at.distance_squared_to(here) > FAR_AWAY * FAR_AWAY):
+			continue
+		var step := p.owed
+		p.owed = 0.0
 		if owner_away(p) or (not p.wild and is_riding.is_valid() and is_riding.call(leader_peer_of(p))):
 			# Its owner is not in the world, or off in the jeep: it waits where it is (never lost) until they come back.
 			p.waiting = true
 			p.back_for = 0.0
-			_water_step(p, null, delta)
+			_water_step(p, null, step)
 			_company_step(p)
-			p.body.move_step(p.brain.decide(p.body.global_position, [], delta, null), delta)
+			var stay := p.brain.decide(p.body.global_position, [], step, null)
+			p.body.move_step(stay, step)
+			p.calm = stay.target == null and stay.teleport == null and not stay.get("place") is Vector3
 			_sync_state(p)
 			continue
 		var leader_peer := p.fetch_peer if p.fetch_peer != 0 else leader_peer_of(p)
 		var leader_body: Node3D = player_for.call(leader_peer) if player_for.is_valid() else null
 		if p.waiting and leader_body != null:
-			p.back_for += delta
+			p.back_for += step
 			if p.back_for >= WELCOME_AFTER:  # their world has had time to load
 				_welcome_back(p, leader_peer, leader_body)
-		_bed_step(p, leader_body, delta)
-		_water_step(p, leader_body.global_position if leader_body != null else null, delta)
+		_bed_step(p, leader_body, step)
+		_water_step(p, leader_body.global_position if leader_body != null else null, step)
 		_company_step(p)
-		var order := p.brain.decide(p.body.global_position, players, delta,
+		var order := p.brain.decide(p.body.global_position, players, step,
 			leader_body.global_position if leader_body != null else null)
-		p.body.move_step(order, delta)
+		p.body.move_step(order, step)
+		p.calm = order.target == null and order.teleport == null and not order.get("place") is Vector3
 		_sync_state(p)
 	if wild_enabled:
 		_wild_check_left -= delta
@@ -401,6 +418,9 @@ func _look_for_people() -> void:
 
 ## Tells `p` about the other pets near by, so each keeps its own place and habits (PetBrain.company).
 func _company_step(p: Pet) -> void:
+	if p.company_left > 0.0:
+		return
+	p.company_left = COMPANY_SECONDS
 	p.brain.company = []
 	if not p.brain.stands_at.is_valid():
 		p.brain.stands_at = p.body.stands_at
@@ -432,6 +452,13 @@ func pet_count() -> int:
 ## Wild creatures in the world now.
 func wild_count() -> int:
 	return pets.size() - pet_count()
+
+
+## A pet looks about for the others this often; and one further than FAR_AWAY from everybody is seen to this often.
+const COMPANY_SECONDS := 0.2
+const CALM_SECONDS := 0.06
+const FAR_SECONDS := 0.2
+const FAR_AWAY := 130.0
 
 
 ## HOST. Makes the wild creatures whose home is within WILD_NEAR of a player in `players` (positions)
@@ -1186,6 +1213,7 @@ func _bed_step(p: Pet, leader_body: Node3D, delta: float) -> void:
 			bed_claims[own] = p.id
 			p.brain.bed_spot = bed_spot(own)
 			return
+		p.bed_look_left = 1.0  # (every bed there is taken)
 	if not (p.brain.sitting or (leader is Vector3 and p.still_for >= STILL_SECONDS)):
 		return
 	p.bed_look_left = BED_LOOK_SECONDS

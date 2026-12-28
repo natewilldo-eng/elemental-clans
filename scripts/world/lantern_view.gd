@@ -23,6 +23,7 @@ var _carried: Node3D
 var _star: MeshInstance3D
 var _left: Label
 var _spin := 0.0
+var _star_y := NAN
 
 static var _frame_mesh: ArrayMesh
 static var _flame_mesh: ArrayMesh
@@ -168,9 +169,11 @@ func _place_star(cam: Camera3D, dark: float) -> void:
 		return
 	var way := star_at() - cam.global_position
 	_star.global_position = cam.global_position + way.limit_length(STAR_FURTHEST)
-	_star.global_basis = Basis.looking_at(way.normalized(), Vector3.UP if absf(way.normalized().y) < 0.98 else cam.global_basis.y)
+	_star.global_basis = Basis.looking_at(way.normalized(), Vector3.UP if absf(way.normalized().y) < 0.98 else Vector3.FORWARD)
 	(_star.material_override as ShaderMaterial).set_shader_parameter("strength", lerpf(0.35, 1.0, dark))
 
 
 func star_at() -> Vector3:
-	return Vector3(0.5, TerrainGenerator.height_at(sync.building.edit_log.world_seed, 0, 0) + STAR_HEIGHT, 0.5)
+	if is_nan(_star_y):  # (once: the seed takes 10 ms over land that nobody is near, S18-1)
+		_star_y = TerrainGenerator.height_at(sync.building.edit_log.world_seed, 0, 0) + STAR_HEIGHT
+	return Vector3(0.5, _star_y, 0.5)

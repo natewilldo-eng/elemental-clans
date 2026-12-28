@@ -221,3 +221,26 @@ runs, so a cost smaller than that cannot be seen this way.
 
 No difference beyond the noise. 66-83 tiles are made on a worker thread in 1.5-3 s, 6 s after a world opens, at 82-136 fps meanwhile with no
 frame over 33 ms. The first tile froze the picture for about 240 ms while the driver readied its shader; that now happens as the world opens.
+
+## S18-1, the third review: a world that has been played for long (2026-12-27)
+The family laptop, 1280x720, Low, vsync off, a copy of the family's world (13 pets, about 36,000 edits, a restored town, the Lantern Walk done),
+in the Christmas season. In a new world today's build was nearly as fast as build 157 (134 and 147 fps standing); in this one it was not. The laptop
+itself swings a good deal from run to run, so before and after were run in turn, twice each (5 s at home, 8 s in the town).
+
+| Scene | Before | After | 99th percentile | Worst |
+|-------|--------|-------|-----------------|-------|
+| Standing at home | 31, 23 fps | 44, 49 fps | 83, 90 -> 64, 48 ms | 86, 95 -> 65, 61 ms |
+| Arriving in the restored town | 19, 21 fps | 40, 33 fps | 254, 212 -> 61, 83 ms | 268, 214 -> 87, 93 ms |
+
+What grew with the world, and what was done:
+- **The Lantern Walk's star** could not be turned towards a player who stood nearly under it, and wrote an error to the log every frame: 10 ms.
+- **Pets:** looking for a shore over land that is not loaded had that land made on the spot (up to 180 ms). Each pet looked for all the others sixty times a
+  second (five times now); pets at rest think 16 times a second, those far from everybody 5 times.
+- **Cut trees and places dug up long ago** (25,000 of them) were all looked at after opening a world. They wait until somebody is near, and the seed is asked
+  on a worker thread. Which grown tree a log was part of is asked of its trunk first (2 s in all -> 0.35 s).
+- **Jeeps and boats** nobody is near stand still without asking the seed what is under them (once 550 ms while a world opened).
+- **People of a town** and of mended places are made one a frame; the chime of the first big card is made ahead (100 ms).
+- What lies in front of the player is looked at 22 times a second, not every frame.
+
+Left: about 0.3 s once in each world when the Snuffer's door is put in; 60-90 ms when the silent valley is put up as a world opens; 20-60 ms once each when
+some far places come to life. Not measured: guests on other PCs, and the villains' fights.

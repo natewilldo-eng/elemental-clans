@@ -27,6 +27,8 @@ signal trade_chosen(key: String)
 ## E was pressed with nothing to interact with in view (the world opens the inventory).
 signal nothing_in_view
 
+## How often it looks at what is in front of the player.
+const LOOK_SECONDS := 0.045
 const MESSAGE_SECONDS := 5.0
 const MESSAGE_WIDTH := 720.0
 ## The page of a note or book: over the hearts (6), under the break screen (30). Books have longer texts.
@@ -90,6 +92,7 @@ var _note: PanelContainer
 var _note_title: Label
 var _note_text: Label
 var _target: Dictionary = {}
+var _since_look := 1.0
 var _message_left := 0.0
 ## The chest whose contents the message is showing: its prompt ("The chest is empty.") waits until the
 ## message is gone, so the two never show at once.
@@ -156,6 +159,10 @@ func _process(delta: float) -> void:
 	if _note.visible:
 		_prompt.visible = false
 		return
+	_since_look += delta
+	if _since_look < LOOK_SECONDS:
+		return  # (looking at everything there is to look at takes most of a millisecond, S18-1)
+	_since_look = 0.0
 	var eye := _camera.global_position
 	var forward := -_camera.global_basis.z
 	_target = _pet.spot_in_view(eye, forward, _blocked) if _pet != null else {}
