@@ -18,6 +18,8 @@ var slots: Array[SlotView] = []
 var _pack: Inventory
 var _registry: ItemRegistry
 var _root: ColorRect
+var _panel: PanelContainer
+var _title: Label
 
 
 func setup(p_storage: StorageSync, pack: Inventory, registry: ItemRegistry) -> void:
@@ -40,11 +42,15 @@ func _ready() -> void:
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	HavenLook.dress(panel, 14)
 	_root.add_child(panel)
+	_panel = panel
+	panel.resized.connect(_fit)
+	_root.resized.connect(_fit)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
 	panel.add_child(column)
 
 	var chest := _grid(column, "ui.storage.title")
+	_title = column.get_child(0)
 	var pack := _grid(column, "ui.inventory.title")
 	var scroll := ScrollContainer.new()  # (with a pack on there may be more rows than fit)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -52,7 +58,7 @@ func _ready() -> void:
 	column.add_child(scroll)
 	pack.reparent(scroll)
 	var hotbar := _grid(column, "ui.inventory.hotbar")
-	for i in StorageSync.CHEST_FROM + StorageSync.SLOTS:
+	for i in StorageSync.CHEST_FROM + StorageSync.SLOTS * 2:  # (the second half only for a double chest, S19-1)
 		var s := SlotView.new(i, true, SLOT_SIZE)
 		s.clicked.connect(func(index: int) -> void: click(index, Input.is_key_pressed(KEY_SHIFT)))
 		s.right_clicked.connect(right_click)
@@ -64,6 +70,8 @@ func _ready() -> void:
 	var hint := Label.new()
 	hint.text = Strings.t("ui.storage.hint")
 	hint.modulate = Color(1, 1, 1, 0.6)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.custom_minimum_size = Vector2(COLUMNS * (SLOT_SIZE.x + 5), 0)
 	column.add_child(hint)
 
 	_pack.changed.connect(refresh)
@@ -87,6 +95,13 @@ func _grid(into: Control, title: String) -> GridContainer:
 	return g
 
 
+## S19-1: a double chest makes the window taller than a small screen: then all of it is drawn a little smaller.
+func _fit() -> void:
+	_panel.position = (_root.size - _panel.size) / 2.0
+	_panel.pivot_offset = _panel.size / 2.0
+	_panel.scale = Vector2.ONE * minf(1.0, (_root.size.y - 16.0) / maxf(_panel.size.y, 1.0))
+
+
 func is_open() -> bool:
 	return _root.visible
 
@@ -106,6 +121,7 @@ func set_open(open: bool) -> void:
 	if not open:
 		storage.close()
 	refresh()
+	_panel.reset_size.call_deferred()  # (smaller again after a double chest)
 
 
 ## A click on slot `index`: with Shift the stack goes to the other side; else it is picked up, or what is held is put there.
@@ -147,8 +163,9 @@ func refresh() -> void:
 		return
 	if held >= 0 and slot(held).is_empty():
 		held = -1  # (someone else took it)
+	_title.text = Strings.t("ui.storage.title_double" if storage.contents.slot_count() > StorageSync.SLOTS else "ui.storage.title")
 	for i in slots.size():
-		slots[i].visible = i < _pack.slot_count() or i >= StorageSync.CHEST_FROM
+		slots[i].visible = i < _pack.slot_count() or (i >= StorageSync.CHEST_FROM and i < StorageSync.CHEST_FROM + storage.contents.slot_count())
 		slots[i].show_slot(slot(i), _registry, str(i + 1) if i < Inventory.HOTBAR_SIZE else "")
 		slots[i].set_mark("held" if i == held else "")
 		if i == held and held_amount > 0:

@@ -184,6 +184,10 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 		block_id = BlockLibrary.placed(block_id, facing)
 	if BlockLibrary.run_start(block_id) == BlockLibrary.SIGN and is_solid(block_at(pos + facing)):
 		block_id += BlockLibrary.WALL_SIGN - BlockLibrary.SIGN  # S6-8: it hangs on the wall behind it
+	var mate := {}  # S19-1: the chest beside this one, that makes a double chest with it
+	if BlockLibrary.run_start(block_id) == BlockLibrary.CHEST:
+		mate = chest_beside(pos, BlockLibrary.way_of(block_id))
+		block_id = int(mate.get("id", block_id))
 	var pair: Variant = null  # S4-2: the door beside this one, if it must swap its hinge to make a pair
 	if BlockLibrary.run_start(block_id) == BlockLibrary.DOOR:
 		var hinge := door_hinge_choice(pos, block_id)
@@ -239,6 +243,8 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 	if whole < 0:
 		_give_drops(inv, old_id, pos, int(result.delta.seq))
 	apply_delta(result.delta)
+	if not mate.is_empty():
+		change_chest(mate.cell, mate.other)
 	if block_id == BlockLibrary.BED:
 		var h := edit_log.request_edit(player_id, head, BlockLibrary.BED_HEAD, null)
 		if not h.ok:  # put things back as they were
@@ -339,7 +345,7 @@ func workable(id: int, item: String) -> bool:
 		"shovel":
 			return id in BlockLibrary.SOIL or id == TerrainGenerator.PATH
 		"hammer":
-			return BlockLibrary.turned(id) >= 0
+			return BlockLibrary.turned(id) >= 0 or BlockLibrary.is_chest(id)
 		"hoe":
 			return id in BlockLibrary.SOIL
 		"can":
@@ -375,6 +381,10 @@ func host_work(player_id: int, cell: Vector3i, eye: Variant, inv: Inventory, hel
 	if kind == "sickle":
 		return _reap(player_id, cell, eye, inv, held)
 	var now := BlockLibrary.turned(id) if kind == "hammer" else -1
+	var mate := {}
+	if kind == "hammer" and BlockLibrary.is_chest(id):  # S19-1: two that face the same way join; one of a double chest is turned away from it
+		mate = chest_beside(cell, BlockLibrary.way_of(id), true) if BlockLibrary.run_start(id) == BlockLibrary.CHEST else {}
+		now = int(mate.get("id", BlockLibrary.turned(BlockLibrary.CHEST + BlockLibrary.way_of(id))))
 	if now < 0:
 		now = Farming.FARMLAND if kind == "hoe" else TerrainGenerator.DIRT if id == TerrainGenerator.PATH else TerrainGenerator.PATH
 		if not BlockLibrary.walk_through(block_at(cell + Vector3i.UP)) or BlockLibrary.is_water(block_at(cell + Vector3i.UP)):
@@ -384,6 +394,8 @@ func host_work(player_id: int, cell: Vector3i, eye: Variant, inv: Inventory, hel
 	if not result.ok:
 		return result
 	apply_delta(result.delta)
+	if not mate.is_empty():
+		change_chest(mate.cell, mate.other)
 	if partner != null:  # both halves of a door
 		var other := edit_log.request_edit(player_id, partner, BlockLibrary.turned(block_at(partner)), null)
 		if other.ok:
@@ -493,6 +505,35 @@ func partner_of(cell: Vector3i) -> Variant:
 		var other := cell + (Vector3i.DOWN if BlockLibrary.is_door_top(id) else Vector3i.UP)
 		return other if BlockLibrary.is_door(block_at(other)) else null
 	return bed_partner(cell)
+
+
+## S19-1: the single chest beside `pos` that a chest there, facing `way`, makes a double one with: {cell, id: what the chest at `pos` is
+## then, other: what that one is}, or {}. One facing the same way comes first; `only`: no other will do (else the new one turns to it).
+func chest_beside(pos: Vector3i, way: int, only: bool = false) -> Dictionary:
+	var out := {}
+	for d in BlockLibrary.DIRS:
+		var id := block_at(pos + d)
+		if BlockLibrary.run_start(id) != BlockLibrary.CHEST:
+			continue
+		var w := BlockLibrary.way_of(id)
+		var right := BlockLibrary.chest_right(w)
+		if (d != right and d != -right) or (w != way and (only or not out.is_empty())):
+			continue
+		var here_left := d == right
+		out = {"cell": pos + d, "id": (BlockLibrary.CHEST_LEFT if here_left else BlockLibrary.CHEST_RIGHT) + w,
+			"other": (BlockLibrary.CHEST_RIGHT if here_left else BlockLibrary.CHEST_LEFT) + w}
+		if w == way:
+			break
+	return out
+
+
+## HOST. S19-1: the chest at `cell` becomes `id`, another shape of chest, with all that is in it (so `keep_block` is not asked).
+func change_chest(cell: Vector3i, id: int) -> void:
+	if not BlockLibrary.is_chest(block_at(cell)) or not BlockLibrary.is_chest(id):
+		return
+	var result := edit_log.request_edit(WORLD_ID, cell, id, null)
+	if result.ok:
+		apply_delta(result.delta)
 
 
 ## Which way a new door (`block_id`, closed lower half facing its way) at `pos` hinges: {id: the

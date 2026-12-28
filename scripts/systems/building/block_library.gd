@@ -102,7 +102,10 @@ const LYING_ELDER := 215        # 215-216
 const TOP_PLANK_SLAB := 234     # 234-238
 ## 239-246: a snowman in other hats (FestiveShapes.DRESSED; S18-2).
 ## 247, 248: the flags of a sled run (FestiveShapes.RUN_START, RUN_FINISH; S18-3).
-const LAST_ID := 248
+## S19-1: the halves of a double chest, by the way a chest faces: the left one as you stand before it, and the right one.
+const CHEST_LEFT := 249         # 249-252
+const CHEST_RIGHT := 253        # 253-256
+const LAST_ID := 256
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE}
@@ -117,7 +120,7 @@ static var DIRS: Array[Vector3i] = [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vecto
 const RUNS := {PLANK_STAIRS: 4, STONE_STAIRS: 4, LADDER: 4, FENCE: 2, GATE: 2, GATE_OPEN: 2, DOOR: 4,
 	DOOR_TOP: 4, DOOR_OPEN: 4, DOOR_OPEN_TOP: 4, DOOR_MIRRORED: 4, DOOR_MIRRORED_TOP: 4,
 	DOOR_MIRRORED_OPEN: 4, DOOR_MIRRORED_OPEN_TOP: 4, TerrainGenerator.DRIFTWOOD: 2, TerrainGenerator.VINES: 4, TerrainGenerator.FALLEN_LOG: 2,
-	TerrainGenerator.FLOWERING_VINES: 4, SEA_STAIRS: 4, CITY_STAIRS: 4, MOSSY_CITY_STAIRS: 4, CHEST: 4,
+	TerrainGenerator.FLOWERING_VINES: 4, SEA_STAIRS: 4, CITY_STAIRS: 4, MOSSY_CITY_STAIRS: 4, CHEST: 4, CHEST_LEFT: 4, CHEST_RIGHT: 4,
 	CHAIR: 4, ARMCHAIR: 4, BOOKSHELF: 4, SIGN: 4, WALL_SIGN: 4, TAPE_PLAYER: 4, GATE_SWUNG: 8, LYING_LOG: 2, LYING_BIRCH: 2, LYING_PINE: 2, LYING_ELDER: 2,
 	FestiveShapes.TREE: 8, FestiveShapes.WREATH: 4, FestiveShapes.GARLAND: 4, FestiveShapes.STRING_LIGHTS: 4, FestiveShapes.STOCKING: 4}
 ## How thick a door is.
@@ -242,6 +245,8 @@ const COLORS := {
 	239: Color(0.95, 0.96, 0.99), 240: Color(0.95, 0.96, 0.99), 241: Color(0.95, 0.96, 0.99), 242: Color(0.95, 0.96, 0.99),
 	243: Color(0.95, 0.96, 0.99), 244: Color(0.95, 0.96, 0.99), 245: Color(0.95, 0.96, 0.99), 246: Color(0.95, 0.96, 0.99),
 	247: Color(0.2, 0.85, 0.35), 248: Color(0.95, 0.96, 0.99),
+	249: Color(0.62, 0.45, 0.27), 250: Color(0.62, 0.45, 0.27), 251: Color(0.62, 0.45, 0.27), 252: Color(0.62, 0.45, 0.27),
+	253: Color(0.62, 0.45, 0.27), 254: Color(0.62, 0.45, 0.27), 255: Color(0.62, 0.45, 0.27), 256: Color(0.62, 0.45, 0.27),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -362,6 +367,8 @@ static func item_block(id: int) -> int:
 		return GATE
 	if start == WALL_SIGN:
 		return SIGN
+	if is_chest(start):
+		return CHEST
 	if is_lying(start):
 		return LYING.find_key(start)
 	return start
@@ -412,9 +419,25 @@ static func is_ladder(id: int) -> bool:
 	return run_start(id) == LADDER
 
 
-## True for a chest facing any way.
+## True for a chest facing any way, or half of a double one.
 static func is_chest(id: int) -> bool:
-	return run_start(id) == CHEST
+	return run_start(id) in [CHEST, CHEST_LEFT, CHEST_RIGHT]
+
+
+## S19-1: from a chest facing way `way` to the cell on its right, as you stand before it.
+static func chest_right(way: int) -> Vector3i:
+	var d: Vector3i = DIRS[way]
+	return Vector3i(-d.z, 0, d.x)
+
+
+## S19-1: from half `id` of a double chest to its other half; ZERO for anything else.
+static func chest_mate(id: int) -> Vector3i:
+	match run_start(id):
+		CHEST_LEFT:
+			return chest_right(way_of(id))
+		CHEST_RIGHT:
+			return -chest_right(way_of(id))
+	return Vector3i.ZERO
 
 
 ## True for a tape player facing any way (S7-6, TapeSync).
@@ -539,6 +562,10 @@ static func boxes(id: int) -> Array[AABB]:
 		CHEST:  # the box, and its lid a little wider
 			out.append(AABB(Vector3(0.0625, 0, 0.0625), Vector3(0.875, 0.5625, 0.875)))
 			out.append(AABB(Vector3(0.03125, 0.5625, 0.03125), Vector3(0.9375, 0.28125, 0.9375)))
+		CHEST_LEFT, CHEST_RIGHT:  # the same, going on to where the other half begins
+			var on := Vector3(chest_mate(id))
+			for part: AABB in boxes(CHEST):
+				out.append(part.expand(part.get_center() + on * 0.5))
 		TAPE_PLAYER:  # a long low case with a handle over it
 			var case: Array[AABB] = [AABB(Vector3(0.0625, 0, 0.3125), Vector3(0.875, 0.5, 0.375)), AABB(Vector3(0.1875, 0.5, 0.46), Vector3(0.0625, 0.125, 0.08)),
 				AABB(Vector3(0.75, 0.5, 0.46), Vector3(0.0625, 0.125, 0.08)), AABB(Vector3(0.1875, 0.625, 0.46), Vector3(0.625, 0.0625, 0.08))]
@@ -1159,6 +1186,17 @@ static func tiles_for(id: int) -> Array[int]:
 		return all.call(BlockTextures.Tile.WATERFALL)
 	# S4-2 building blocks (every way they face looks the same, so go by the run's first id).
 	match run_start(id):
+		CHEST_LEFT, CHEST_RIGHT:
+			var left := run_start(id) == CHEST_LEFT
+			var h: Array[int] = all.call(BlockTextures.Tile.CHEST_SIDE)
+			var on := chest_mate(id)
+			h[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.CHEST_TOP_X_ON if on.x > 0 else BlockTextures.Tile.CHEST_TOP_X_BACK if on.x < 0 \
+				else BlockTextures.Tile.CHEST_TOP_Z_ON if on.z > 0 else BlockTextures.Tile.CHEST_TOP_Z_BACK
+			h[VoxelBlockyModel.SIDE_NEGATIVE_Y] = BlockTextures.Tile.PLANKS
+			var sides: Array[int] = [VoxelBlockyModel.SIDE_NEGATIVE_X, VoxelBlockyModel.SIDE_POSITIVE_X, VoxelBlockyModel.SIDE_NEGATIVE_Z, VoxelBlockyModel.SIDE_POSITIVE_Z]
+			h[sides[way_of(id)]] = BlockTextures.Tile.CHEST_FRONT_LEFT if left else BlockTextures.Tile.CHEST_FRONT_RIGHT
+			h[sides[way_of(id) ^ 1]] = BlockTextures.Tile.CHEST_BACK_LEFT if left else BlockTextures.Tile.CHEST_BACK_RIGHT
+			return h
 		CHEST:
 			var c: Array[int] = all.call(BlockTextures.Tile.CHEST_SIDE)
 			c[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.CHEST_TOP

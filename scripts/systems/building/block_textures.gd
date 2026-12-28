@@ -62,8 +62,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# The flower of the sky islands (S8-13)
 	CLOUDBELL,
 	# Fields and crops, a tile for each stage in the order of their blocks (S9-4)
-	FARMLAND, FARMLAND_WET, WHEAT_0, WHEAT_1, WHEAT_2, WHEAT_3, CARROTS_0, CARROTS_1, CARROTS_2, CARROTS_3, BEANS_0, BEANS_1, BEANS_2, BEANS_3 }
-const TILE_COUNT := 113
+	FARMLAND, FARMLAND_WET, WHEAT_0, WHEAT_1, WHEAT_2, WHEAT_3, CARROTS_0, CARROTS_1, CARROTS_2, CARROTS_3, BEANS_0, BEANS_1, BEANS_2, BEANS_3,
+	# The halves of a double chest (S19-1): no frame where they meet. LEFT and RIGHT as you stand before it; a top by where it goes on
+	CHEST_FRONT_LEFT, CHEST_FRONT_RIGHT, CHEST_BACK_LEFT, CHEST_BACK_RIGHT, CHEST_TOP_X_ON, CHEST_TOP_X_BACK, CHEST_TOP_Z_ON, CHEST_TOP_Z_BACK }
+const TILE_COUNT := 121
 ## Bark on its side -> the bark it is.
 const LYING_OF := {Tile.LOG_LYING: Tile.LOG_SIDE, Tile.BIRCH_LYING: Tile.BIRCH_SIDE, Tile.PINE_LYING: Tile.PINE_SIDE, Tile.ELDER_LYING: Tile.ELDER_SIDE}
 
@@ -179,6 +181,22 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_bowl(img, rng, kind)
 		Tile.CHEST_FRONT, Tile.CHEST_SIDE, Tile.CHEST_TOP:
 			_chest(img, rng, kind)
+		Tile.CHEST_FRONT_LEFT:
+			_chest(img, rng, Tile.CHEST_FRONT, Vector2i(1, 0))
+		Tile.CHEST_FRONT_RIGHT:
+			_chest(img, rng, Tile.CHEST_FRONT, Vector2i(-1, 0))
+		Tile.CHEST_BACK_LEFT:  # (seen from behind)
+			_chest(img, rng, Tile.CHEST_SIDE, Vector2i(-1, 0))
+		Tile.CHEST_BACK_RIGHT:
+			_chest(img, rng, Tile.CHEST_SIDE, Vector2i(1, 0))
+		Tile.CHEST_TOP_X_ON:
+			_chest(img, rng, Tile.CHEST_TOP, Vector2i(1, 0))
+		Tile.CHEST_TOP_X_BACK:
+			_chest(img, rng, Tile.CHEST_TOP, Vector2i(-1, 0))
+		Tile.CHEST_TOP_Z_ON:
+			_chest(img, rng, Tile.CHEST_TOP, Vector2i(0, 1))
+		Tile.CHEST_TOP_Z_BACK:
+			_chest(img, rng, Tile.CHEST_TOP, Vector2i(0, -1))
 		Tile.WATERFALL:
 			_waterfall(img, rng)
 		Tile.DOOR_BOTTOM_MIRRORED:  # the handle on the other side, for doors hinged the other way
@@ -520,16 +538,17 @@ static func _waystone(img: Image, rng: RandomNumberGenerator) -> void:
 
 ## S5-27: a chest: warm boards in a dark frame, a line where the lid closes, and a brass clasp on its front. (Its box
 ## fills the rows below y 14, its lid those from 5 to 14.)
-static func _chest(img: Image, rng: RandomNumberGenerator, kind: int) -> void:
+## `on`: the side of the picture where the other half of a double chest goes on (S19-1).
+static func _chest(img: Image, rng: RandomNumberGenerator, kind: int, on: Vector2i = Vector2i.ZERO) -> void:
 	var wood := Color(0.67, 0.47, 0.27)
 	var frame := Color(0.42, 0.28, 0.16)
 	var brass := Color(0.86, 0.68, 0.32)
 	for y in range(TILE):
 		for x in range(TILE):
-			var c := wood.darkened(0.16 if (y if kind == Tile.CHEST_TOP else x) % 8 == 0 else 0.0)
-			var edge := x < 4 or x >= TILE - 4 or y >= TILE - 3
+			var c := wood.darkened(0.16 if (y if kind == Tile.CHEST_TOP and on.y == 0 else x) % 8 == 0 else 0.0)
+			var edge := (x < 4 and on.x >= 0) or (x >= TILE - 4 and on.x <= 0) or (y >= TILE - 3 and on.y <= 0)
 			if kind == Tile.CHEST_TOP:
-				edge = edge or y < 4
+				edge = edge or (y < 4 and on.y >= 0)
 			else:
 				edge = edge or y < 7 or y == 14 or y == 15
 				if y == 13:
@@ -537,8 +556,9 @@ static func _chest(img: Image, rng: RandomNumberGenerator, kind: int) -> void:
 					edge = false
 			if edge:
 				c = frame
-			if kind == Tile.CHEST_FRONT and x >= 13 and x < 19 and y >= 10 and y < 19:
-				c = brass.darkened(0.35) if x == 13 or x == 18 or y == 18 or (y >= 14 and y < 17 and (x == 15 or x == 16)) else brass
+			var bx := x - on.x * TILE / 2  # (a double chest has its clasp where the halves meet)
+			if kind == Tile.CHEST_FRONT and bx >= 13 and bx < 19 and y >= 10 and y < 19:
+				c = brass.darkened(0.35) if bx == 13 or bx == 18 or y == 18 or (y >= 14 and y < 17 and (bx == 15 or bx == 16)) else brass
 			img.set_pixel(x, y, c.lightened(rng.randf_range(0.0, 0.05)))
 
 

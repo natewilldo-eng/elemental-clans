@@ -1745,6 +1745,8 @@ func _setup_local_player() -> void:
 	building.edit_rejected.connect(func(why: String) -> void:
 		if why == "chest_full":
 			prompt.show_message(Strings.t("storage.full"))
+		elif why in ["chest_top_full", "chest_bottom_full"]:  # S19-1: half of a double chest
+			prompt.show_message(Strings.t("storage.full_top" if why == "chest_top_full" else "storage.full_bottom"))
 		elif why == "present_full":
 			prompt.show_message(Strings.t("christmas.present_full"))
 		elif why == "village_board":

@@ -168,3 +168,118 @@ func test_the_screen() -> void:
 	assert_false(screen.is_open(), "news that comes late does not open it again")
 	screen.free()
 	_free(w)
+
+
+## Two chests side by side as a player places them, facing -z (looked at along +z): the second one goes to the left of the first.
+func _double(w: Dictionary) -> Vector3i:
+	var pack: Inventory = w.b.inventories[7]
+	w.b.change_chest(CELL, BlockLibrary.CHEST + 2)  # (with what is in it)
+	pack.add("chest", 3)
+	var left := CELL + Vector3i(1, 0, 0)
+	assert_true(w.b.host_edit(7, left, BlockLibrary.CHEST, Vector3(left) + Vector3(2.5, 1.6, 1.0), pack).ok)
+	return left
+
+
+func test_two_side_by_side_are_one_with_twice_the_room() -> void:
+	var w := _world()
+	var s: StorageSync = w.s
+	var pack: Inventory = w.b.inventories[7]
+	s.handle_open(7, CELL)
+	pack.add("berries", 5)
+	s.handle_send(7, 0)
+	w.sent.clear()
+	var left := _double(w)
+	assert_eq([w.b.block_at(left), w.b.block_at(CELL)], [BlockLibrary.CHEST_LEFT + 2, BlockLibrary.CHEST_RIGHT + 2], "it turns to the one that stands")
+	assert_eq((w.sent[-1][2][1].slots as Array).size(), 54, "whoever looks sees it grow")
+	assert_eq([s.halves(left), s.halves(CELL)], [[left, CELL] as Array[Vector3i], [left, CELL] as Array[Vector3i]])
+	assert_eq(w.sent[-1][2][1].slots[StorageSync.SLOTS], {"item": "berries", "count": 5}, "what was in it is still in its half")
+	# Both halves, from either.
+	pack.remove("chest", 2)
+	pack.add("dirt", 7)
+	pack.add("berries", 2)
+	s.handle_open(1, left)
+	assert_true(s.handle_send(7, _slot_of(pack, "berries")))
+	assert_eq((s.chests[CELL] as Inventory).count("berries"), 7, "to more of the same")
+	assert_true(s.handle_move(7, _slot_of(pack, "dirt"), StorageSync.CHEST_FROM + 53))
+	assert_true(s.handle_move(1, StorageSync.CHEST_FROM + 53, StorageSync.CHEST_FROM), "across the middle")
+	assert_eq((s.chests[left] as Inventory).slot(0), {"item": "dirt", "count": 7})
+	assert_false(s.handle_move(1, StorageSync.CHEST_FROM, StorageSync.CHEST_FROM + 54), "there is no more than that")
+	# A third one stands alone, a half with things in it stays, and an empty half comes away.
+	pack.add("chest", 1)
+	var third := left + Vector3i(1, 0, 0)
+	assert_true(w.b.host_edit(7, third, BlockLibrary.CHEST, Vector3(third) + Vector3(0.5, 1.6, -2.0), pack).ok)
+	assert_eq(w.b.block_at(third), BlockLibrary.CHEST + 2)
+	assert_eq([w.b.host_edit(7, left, 0, null, pack).error, w.b.host_edit(7, CELL, 0, null, pack).error], ["chest_top_full", "chest_bottom_full"])
+	s.handle_send(1, StorageSync.CHEST_FROM)
+	w.sent.clear()
+	assert_true(w.b.host_edit(7, left, 0, null, pack).ok)
+	assert_eq([w.b.block_at(CELL), (s.chests[CELL] as Inventory).count("berries")], [BlockLibrary.CHEST + 2, 7], "the other is a chest of its own again")
+	assert_true(w.sent.has([1, &"storage_shut", ["gone"]]))
+	assert_eq((w.sent.filter(func(m: Array) -> bool: return m[0] == 7)[-1][2][1].slots as Array).size(), StorageSync.SLOTS)
+	_free(w)
+
+
+func _slot_of(inv: Inventory, item: String) -> int:
+	for i in inv.slot_count():
+		if inv.slot(i).get("item") == item:
+			return i
+	return -1
+
+
+func test_a_hammer_joins_and_parts_them() -> void:
+	var w := _world()
+	var s: StorageSync = w.s
+	var pack: Inventory = w.b.inventories[7]
+	pack.add("builders_hammer", 1)
+	for way in 4:
+		var right := CELL + BlockLibrary.chest_right(way)
+		w.b.world_edit(CELL, BlockLibrary.CHEST + way)
+		w.b.world_edit(right, BlockLibrary.CHEST + way)
+		s.handle_open(7, right)
+		pack.add("dirt", 4)
+		s.handle_send(7, _slot_of(pack, "dirt"))
+		assert_true(w.b.host_work(7, CELL, null, pack, 0).ok, "with things in one")
+		assert_eq(s.halves(CELL), [CELL, right] as Array[Vector3i], "way %d" % way)
+		assert_eq(BlockLibrary.item_block(w.b.block_at(right)), BlockLibrary.CHEST)
+		assert_true(w.b.host_work(7, right, null, pack, 0).ok)
+		assert_eq([w.b.block_at(CELL), w.b.block_at(right)], [BlockLibrary.CHEST + way, BlockLibrary.turned(BlockLibrary.CHEST + way)])
+		assert_eq((s.chests[right] as Inventory).count("dirt"), 4)
+		s.handle_send(7, StorageSync.CHEST_FROM)
+		pack.remove("dirt", 4)
+		w.b.world_edit(right, 0)
+	# Saved by half, and one again after loading.
+	var left := CELL + Vector3i(1, 0, 0)
+	w.b.world_edit(CELL, BlockLibrary.CHEST_RIGHT + 2)
+	w.b.world_edit(left, BlockLibrary.CHEST_LEFT + 2)
+	s.handle_open(7, CELL)
+	pack.add("dirt", 4)
+	s.handle_move(7, _slot_of(pack, "dirt"), StorageSync.CHEST_FROM + 30)
+	var saved := s.to_save()
+	s.chests.clear()
+	s.load_saved(JSON.parse_string(JSON.stringify(saved)))
+	assert_eq(s._all_in(left).slots[30], {"item": "dirt", "count": 4})
+	_free(w)
+
+
+func test_the_screen_of_a_double_chest() -> void:
+	var w := _world([1])
+	var s: StorageSync = w.s
+	s.transport = Callable()
+	w.b.world_edit(CELL, BlockLibrary.CHEST_RIGHT + 2)
+	w.b.world_edit(CELL + Vector3i(1, 0, 0), BlockLibrary.CHEST_LEFT + 2)
+	var pack: Inventory = w.b.inventories[1]
+	pack.add("planks", 12)
+	var screen := StorageScreen.new()
+	screen.setup(s, pack, w.b.registry)
+	host.add_child(screen)
+	s.request_open(CELL)
+	assert_true(screen.is_open() and screen.slots[-1].visible)
+	screen.click(0)
+	screen.click(StorageSync.CHEST_FROM + 53)
+	assert_eq(screen.slot(StorageSync.CHEST_FROM + 53), {"item": "planks", "count": 12})
+	screen.set_open(false)
+	w.b.world_edit(CELL + Vector3i(1, 0, 0), 0)
+	s.request_open(CELL)
+	assert_false(screen.slots[-1].visible, "half of it is gone")
+	screen.free()
+	_free(w)

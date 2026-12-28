@@ -12,6 +12,8 @@ extends Node
 ##   H -> C   storage_shut(why)                  it cannot be looked in (any more): ERRORS
 ##
 ## Slots are numbered through: 0..53 the player's pack (from 36 on only with a pack on their back, S6-13), then the chest's own from CHEST_FROM.
+## S19-1: two chests side by side are one double chest (BlockLibrary.CHEST_LEFT, CHEST_RIGHT). Each half keeps its own things here, by its cell;
+## whoever looks in either sees both, the left one's slots first.
 ## A chest with something in it cannot be broken (BuildingController.keep_block), so nothing in one is ever lost.
 
 ## On this peer: the chest it looks in has `contents` now.
@@ -63,7 +65,40 @@ func setup(p_building: BuildingController, host_mode: int, saved: Variant = null
 
 ## HOST. "chest_full" while the chest at `cell` holds anything, else "".
 func why_kept(cell: Vector3i) -> String:
-	return "chest_full" if chests.has(cell) and not (chests[cell] as Inventory).is_empty() else ""
+	if not chests.has(cell) or (chests[cell] as Inventory).is_empty():
+		return ""
+	var both := halves(cell)
+	return "chest_full" if both.size() < 2 else "chest_top_full" if both[0] == cell else "chest_bottom_full"
+
+
+## HOST. S19-1: the cells of the chest at `cell`: itself, or both halves of a double one, the left one first.
+func halves(cell: Vector3i) -> Array[Vector3i]:
+	var to := BlockLibrary.chest_mate(building.block_at(cell))
+	if to == Vector3i.ZERO or BlockLibrary.chest_mate(building.block_at(cell + to)) != -to:
+		return [cell]
+	var out: Array[Vector3i] = [cell, cell + to]
+	if BlockLibrary.run_start(building.block_at(cell)) == BlockLibrary.CHEST_RIGHT:
+		out.reverse()
+	return out
+
+
+## HOST. What is in the chest at `cell`, both halves in one, as Inventory.to_dict().
+func _all_in(cell: Vector3i) -> Dictionary:
+	var out := {}
+	for half in halves(cell):
+		var d := _inside(half).to_dict()
+		if out.is_empty():
+			out = d
+		else:
+			(out.slots as Array).append_array(d.slots)
+	return out
+
+
+## HOST. What the chest or half at `cell` holds.
+func _inside(cell: Vector3i) -> Inventory:
+	if not chests.has(cell):
+		_keep(cell, Inventory.new(building.registry, SLOTS))
+	return chests[cell]
 
 
 # --- This peer --------------------------------------------------------------------------------------
@@ -106,7 +141,8 @@ func receive_now(cell: Variant, d: Variant) -> void:
 	if not cell is Vector3i or not d is Dictionary or _asked != cell:
 		return
 	open_cell = cell
-	contents.replace_with(Inventory.from_dict(d, building.registry, SLOTS))
+	var double: bool = d.get("slots") is Array and (d.slots as Array).size() > SLOTS
+	contents.replace_with(Inventory.from_dict(d, building.registry, SLOTS * 2 if double else SLOTS))
 	contents_changed.emit()
 
 
@@ -123,18 +159,14 @@ func handle_open(peer: int, cell: Variant) -> String:
 	if not cell is Vector3i:
 		return "malformed"
 	var why := _why_not(peer, cell)
-	if why == "" and not chests.has(cell):
-		if chests.size() >= MAX_CHESTS:
-			why = "too_many"
-		else:
-			var inv := Inventory.new(building.registry, SLOTS)
-			_keep(cell, inv)
+	if why == "" and chests.size() >= MAX_CHESTS and halves(cell).any(func(c: Vector3i) -> bool: return not chests.has(c)):
+		why = "too_many"
 	if why != "":
 		looking.erase(peer)
 		_tell(peer, &"storage_shut", [why])
 		return why
 	looking[peer] = cell
-	_tell(peer, &"storage_now", [cell, (chests[cell] as Inventory).to_dict()])
+	_tell(peer, &"storage_now", [cell, _all_in(cell)])
 	return ""
 
 
@@ -152,8 +184,17 @@ func handle_send(peer: int, from: Variant) -> bool:
 	if not from is int or not _may_reach_in(peer):
 		return false
 	var a := _side(peer, from)
-	var chest: Inventory = chests[looking[peer]]
-	return (a[0] as Inventory).send_to(a[1], building.inventories[peer] if a[0] == chest else chest)
+	var source: Inventory = a[0]
+	if from >= CHEST_FROM:
+		return source.send_to(a[1], building.inventories[peer])
+	var item := str(source.slot(a[1]).get("item", ""))
+	var into := halves(looking[peer]).map(_inside)
+	if into.size() > 1 and (into[0] as Inventory).count(item) == 0 and (into[1] as Inventory).count(item) > 0:
+		into.reverse()  # (to more of the same)
+	var any := false
+	for half: Inventory in into:
+		any = source.send_to(a[1], half) or any
+	return any
 
 
 func handle_close(peer: int) -> void:
@@ -162,7 +203,11 @@ func handle_close(peer: int) -> void:
 
 ## [the inventory slot number `i` belongs to, its index there]; the inventory checks the index.
 func _side(peer: int, i: int) -> Array:
-	return [building.inventories[peer], i] if i < CHEST_FROM else [chests[looking[peer]], i - CHEST_FROM]
+	if i < CHEST_FROM:
+		return [building.inventories[peer], i]
+	var both := halves(looking[peer])
+	var half := clampi((i - CHEST_FROM) / SLOTS, 0, both.size() - 1)
+	return [_inside(both[half]), i - CHEST_FROM - half * SLOTS]
 
 
 ## True if `peer` looks in a chest that is still there and near, and does not ask too fast. If it is not, it is shut.
@@ -204,13 +249,20 @@ func _keep(cell: Vector3i, inv: Inventory) -> void:
 
 
 func _tell_lookers(cell: Vector3i) -> void:
-	for peer: int in looking:
-		if looking[peer] == cell:
-			_tell(peer, &"storage_now", [cell, (chests[cell] as Inventory).to_dict()])
+	var both := halves(cell)
+	for peer: int in looking.keys():
+		if looking.get(peer) in both:
+			_tell(peer, &"storage_now", [looking[peer], _all_in(cell)])
 
 
-## The chest at `cell` was broken (it was empty) or built.
-func _on_block_changed(cell: Vector3i, _old: int, new: int) -> void:
+## The chest at `cell` was broken (it was empty), built, or joined to another or taken from it.
+func _on_block_changed(cell: Vector3i, old: int, new: int) -> void:
+	var to := BlockLibrary.chest_mate(old)
+	if to != Vector3i.ZERO and BlockLibrary.chest_mate(building.block_at(cell + to)) == -to:  # the half that is left is a chest of its own
+		building.change_chest(cell + to, BlockLibrary.CHEST + BlockLibrary.way_of(old))
+	if BlockLibrary.is_chest(new) and BlockLibrary.is_chest(old):
+		_tell_lookers(cell)
+		return
 	if BlockLibrary.is_chest(new) or not chests.has(cell):
 		return
 	chests.erase(cell)
