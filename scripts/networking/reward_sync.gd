@@ -7,7 +7,9 @@ extends Node
 ## (S5-38: another is a paint for the jeep: JeepPaints, kept there too.)
 ## (Under the host's own parent controls ParentSync calls give_prize itself.)
 ##
-##   C -> H   req_reward()          host adds a prize to that player's pack
+## (S18-8: or it is one that a parent has chosen for that task: one of choices().)
+##
+##   C -> H   req_reward(wish)      host adds a prize to that player's pack (wish: the chosen one, or "")
 ##   H -> C   reward_result(error, item, count)  error "" when it arrived, else no_space | too_many | no_player
 ##
 ## The PIN check happens on the player's computer, which the host cannot see, so the host caps
@@ -78,6 +80,52 @@ static func read_prizes(raw: Variant, registry: ItemRegistry) -> Array:
 	return out if not out.is_empty() else [{"item": ITEM, "count": 1, "weight": 1.0}]
 
 
+## S18-8: what a parent can choose from: things to wear, paints for the jeep, and the items among the prizes: [[prize, name], ...]
+## in three lists. A prize is "wear:<id>", "paint:<id>" or an item's id.
+static func choices(registry: ItemRegistry) -> Array[Array]:
+	var wear: Array = Accessories.prizes().map(func(a: String) -> Array: return [Accessories.PRIZE_PREFIX + a, Accessories.name_of(a)])
+	var paint: Array = JeepPaints.all().keys().map(func(p: String) -> Array: return [JeepPaints.PRIZE_PREFIX + p, JeepPaints.name_of(p)])
+	var items: Array = []
+	for p: Dictionary in read_prizes(JsonUtil.read_file(PRIZES_PATH), registry):
+		if not p.item in [ACCESSORY, PAINT]:
+			items.append([p.item, registry.display_name(p.item) if p.count == 1 else "%d x %s" % [p.count, registry.display_name(p.item)]])
+	return [wear, paint, items]
+
+
+## The name of `prize` (one of choices()), or "" if it is none.
+static func prize_name(prize: String, registry: ItemRegistry) -> String:
+	for list: Array in choices(registry):
+		for c: Array in list:
+			if c[0] == prize:
+				return c[1]
+	return ""
+
+
+## HOST. Gives `peer` the prize that was chosen. "" if they have it now, "no_space", or "none": there is no such prize, or they have it
+## already (something to wear, a paint): then they get a surprise.
+func _give_chosen(peer: int, id: String, wish: String) -> String:
+	if wish.begins_with(Accessories.PRIZE_PREFIX):
+		var a := wish.trim_prefix(Accessories.PRIZE_PREFIX)
+		if accessories == null or not a in Accessories.prizes() or not accessories.give(id, a):
+			return "none"
+	elif wish.begins_with(JeepPaints.PRIZE_PREFIX):
+		if accessories == null or not accessories.give_paint(id, wish.trim_prefix(JeepPaints.PRIZE_PREFIX)):
+			return "none"
+	else:
+		for p: Dictionary in prizes:
+			if p.item == wish and not wish in [ACCESSORY, PAINT]:
+				var inv: Inventory = building.inventories[peer]
+				if inv.duplicate_inventory().add(p.item, p.count) > 0:
+					return "no_space"
+				inv.add(p.item, p.count)
+				last_prize = {"item": p.item, "count": p.count}
+				return ""
+		return "none"
+	last_prize = {"item": wish, "count": 1}
+	accessory_won.emit(peer)
+	return ""
+
+
 ## One of the prizes, by weight (`items_only`: never an accessory or a paint).
 func draw(items_only: bool = false) -> Dictionary:
 	var from := prizes.filter(func(p: Dictionary) -> bool: return not items_only or not p.item in [ACCESSORY, PAINT])
@@ -95,15 +143,15 @@ func draw(items_only: bool = false) -> Dictionary:
 
 
 ## The local player asks for the reward they earned. The answer arrives as reward_finished.
-func request_reward() -> void:
+func request_reward(wish: String = "") -> void:
 	if is_host:
-		reward_finished.emit(handle_reward(BuildingController.LOCAL_PLAYER_ID))
+		reward_finished.emit(handle_reward(BuildingController.LOCAL_PLAYER_ID, wish))
 	else:
-		_send(1, &"req_reward", [])
+		_send(1, &"req_reward", [wish])
 
 
 ## HOST. Gives player `sender` a prize (last_prize), at most MAX_PER_DAY a day. Returns "" or an error code.
-func handle_reward(sender: int) -> String:
+func handle_reward(sender: int, wish: String = "") -> String:
 	if building == null:
 		return "no_player"
 	if sender != BuildingController.LOCAL_PLAYER_ID and not _is_joined(sender):
@@ -118,7 +166,7 @@ func handle_reward(sender: int) -> String:
 		g = [date, 0]
 	if int(g[1]) >= MAX_PER_DAY:
 		return "too_many"
-	var error := give_prize(sender)
+	var error := give_prize(sender, wish)
 	if error != "":
 		return error
 	g[1] = int(g[1]) + 1
@@ -126,13 +174,17 @@ func handle_reward(sender: int) -> String:
 	return ""
 
 
-## HOST. Puts a prize drawn at random in `peer`'s pack. If it does not fit, the same one is offered next
+## HOST. Puts a prize drawn at random (or the one chosen, `wish`) in `peer`'s pack. If it does not fit, the same one is offered next
 ## time. Returns "" (see last_prize) or an error.
-func give_prize(peer: int) -> String:
+func give_prize(peer: int, wish: String = "") -> String:
 	var inv: Inventory = building.inventories.get(peer) if building != null else null
 	if inv == null:
 		return "no_player"
 	var id := _player_id(peer)
+	if wish != "":
+		var chosen := _give_chosen(peer, id, wish)
+		if chosen != "none":
+			return chosen
 	var prize: Dictionary = _drawn.get(id, {})
 	if prize.is_empty():
 		prize = draw()
@@ -167,11 +219,11 @@ func give_prize(peer: int) -> String:
 
 ## C -> H.
 @rpc("any_peer", "call_remote", "reliable")
-func req_reward() -> void:
+func req_reward(wish: Variant = "") -> void:
 	if not is_host:
 		return
 	var sender := multiplayer.get_remote_sender_id()
-	var error := handle_reward(sender)
+	var error := handle_reward(sender, BreakTime.clean_prize(wish))
 	if error != "not_joined":
 		_send(sender, &"reward_result", [error, last_prize.get("item", ""), last_prize.get("count", 0)] if error == "" else [error, "", 0])
 

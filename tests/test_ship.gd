@@ -288,6 +288,12 @@ func test_his_wreck_comes_ashore() -> void:
 	assert_eq([again.wreck.origin, again.wreck.structure.size], [p.origin, p.structure.size])
 	var guest := ShipSync.new()
 	guest.is_host = false
+	guest.structures = structures
+	var asked: Array = []
+	guest.transport = func(peer: int, m: StringName, _args: Array) -> void: asked.append([peer, m])
+	guest._physics_process(0.0)
+	guest._physics_process(0.0)
+	assert_eq(asked, [[1, &"req_wreck"]], "asks once")
 	guest.callv(&"wreck_now", s._wreck_args(false))
 	assert_eq(guest.wreck.structure.size, p.structure.size)
 	guest.wreck_now("x", 3, null)

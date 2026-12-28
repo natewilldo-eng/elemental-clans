@@ -154,7 +154,7 @@ func _process(delta: float) -> void:
 		if _reward_left <= 0.0:
 			_reward_left = REWARD_RETRY
 			_asking = true
-			rewards.request_reward()
+			rewards.request_reward(timer.next_prize())
 
 
 func _notification(what: int) -> void:
@@ -212,8 +212,11 @@ func _show_phase() -> void:
 			var t := _task_shown()
 			_title.text = Strings.t("ui.break.task_title") if int(t.total) < 2 else Strings.t("ui.break.task_title_of", {"n": t.number, "total": t.total})
 			_body.text = Strings.t("ui.break.task_body_code" if t.codes else "ui.break.task_body", {"task": t.task})
+			var prize := RewardSync.prize_name(t.prize, ItemRegistry.load_file()) if t.prize != "" else ""
 			if int(t.minutes) > 0:
-				_body.text += "\n" + Strings.t("ui.break.task_earns", {"time": ParentPanel.minutes_text(t.minutes)})
+				_body.text += "\n" + Strings.t("ui.break.task_earns" if prize == "" else "ui.break.task_earns_prize", {"time": ParentPanel.minutes_text(t.minutes), "prize": prize})
+			elif prize != "":
+				_body.text += "\n" + Strings.t("ui.break.task_prize", {"prize": prize})
 			_clock.visible = false
 			_button.text = Strings.t("ui.break.approve")
 	code_edit.visible = phase == "task" and bool(_task_shown().codes)
@@ -230,15 +233,15 @@ func _show_phase() -> void:
 		showing_changed.emit(on)
 
 
-## The task that is up: {task, number, total, minutes, codes: whether it has unlock codes}.
+## The task that is up: {task, number, total, minutes, codes: whether it has unlock codes, prize: the one chosen for it, or ""}.
 func _task_shown() -> Dictionary:
-	var out := {"task": "", "number": 1, "total": 1, "minutes": 0, "codes": false}
+	var out := {"task": "", "number": 1, "total": 1, "minutes": 0, "codes": false, "prize": ""}
 	if governed():
 		out.merge({"task": str(remote.state.get("task", "")), "number": JsonUtil.int_or(remote.state.get("number"), 1), "total": JsonUtil.int_or(remote.state.get("total"), 1),
-			"minutes": JsonUtil.int_or(remote.state.get("minutes"), 0), "codes": remote.state.get("codes") is bool and remote.state.codes}, true)
+			"minutes": JsonUtil.int_or(remote.state.get("minutes"), 0), "codes": remote.state.get("codes") is bool and remote.state.codes, "prize": BreakTime.clean_prize(remote.state.get("prize"))}, true)
 	elif timer != null and timer.task_next < timer.mine.size():
 		var t: Dictionary = timer.mine[timer.task_next]
-		out.merge({"task": t.text, "number": timer.task_next + 1, "total": timer.mine.size(), "minutes": t.minutes, "codes": not (t.codes as Array).is_empty()}, true)
+		out.merge({"task": t.text, "number": timer.task_next + 1, "total": timer.mine.size(), "minutes": t.minutes, "codes": not (t.codes as Array).is_empty(), "prize": str(t.get("prize", ""))}, true)
 	return out
 
 

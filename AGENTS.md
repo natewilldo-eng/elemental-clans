@@ -204,5 +204,5 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/health/breath.gd, scripts/networking/breath_watch.gd, scripts/ui/breath_bar.gd | S12-2: a breath under water: how long it lasts and what it costs when it is gone (pure functions); the host counts everybody's and wears hearts down, each peer its own for the bubbles over the loaves; never sent. Swimming fast (Shift) and the headfirst dive (S12-3: `diving`, synced) are in PlayerController; how they and the splash look is PlayerBody |
 | scripts/systems/npcs/rumors.gd | S12-4: the caves, mazes and lighthouses village people have heard of, from the seed (pure functions; slow, on a worker thread). VillageSync has them told; CompassSync keeps who heard what (saved as `rumors`) and marks it until it is found |
 | data/howto.json | S12-5: the questions and answers on the booklet's How to page (BookletPanel.HOWTO). Keep them true when a rule or key changes |
-| scripts/networking/reward_sync.gd | Chore reward: the host gives a prize drawn from data/prizes.json (capped per day) |
+| scripts/networking/reward_sync.gd | Chore reward: the host gives a prize drawn from data/prizes.json (capped per day), or the one a parent has chosen for that task (S18-8: RewardSync.choices, BreakTime.next_prize) |
 | tests/ | Headless tests; runner is tests/run_tests.gd |

@@ -42,6 +42,7 @@
     {"q": "How do I grow a giant tree?", "a": "Plant four elderwood saplings in a square, two by two, with open sky above. They grow into one giant. The leaves of elderwood trees sometimes drop saplings.", "items": ["elder_sapling"]},
     {"q": "What does the Dawn Lens do?", "a": "Hold it and right click. Its light shows words and other things that nobody can see without it, and drives gloomwisps away.", "items": ["dawn_lens"]},
     {"q": "How do I open a chest with a sun on its lid?", "a": "Turn the mirrors in the square with E until the light reaches the stone with the same sun."},
+    {"q": "How do I win things to wear?", "a": "By finishing real tasks a parent has set. Each gives a prize: a surprise, or one the parent has chosen (parent settings, F4 while hosting). Press O to put it on."},
     {"q": "What are the points for?", "a": "Each new level brings one. Beside a workbench or in an enchanted grove, press E and click a tool to enchant it."},
     {"q": "Why has a lamp in the silent valley gone dark again?", "a": "The Snuffer has been there. He comes by night to lamps that nobody has looked in on for about a week, and puts them out. Light it again with a torch or a lantern. He never comes in a Peaceful world.", "items": ["torch", "lantern"]},
     {"q": "How do I beat the Snuffer for good?", "a": "Light five lamps in the silent valley. Then go down the stair in its city's square, and look for his iron door at the south end of the halls. E lets you through. Some days later he is back, if you want him.", "items": ["torch", "lantern"]},

@@ -91,7 +91,7 @@ func test_it_is_all_saved_and_the_old_single_task_is_kept() -> void:
 	cfg.erase_section_key(BreakTime.SECTION, "tasks")
 	cfg.set_value(BreakTime.SECTION, "task", "Feed the fish")
 	cfg.save(PATH)
-	assert_eq(BreakTime.load_saved().tasks, [{"for": [], "text": "Feed the fish", "minutes": 0, "codes": []}])
+	assert_eq(BreakTime.load_saved().tasks, [{"for": [], "text": "Feed the fish", "minutes": 0, "codes": [], "prize": ""}])
 	_cleanup()
 
 
@@ -302,6 +302,7 @@ func test_the_panel_keeps_the_list_and_shows_who_is_playing() -> void:
 	panel._show_settings()
 	assert_eq(panel._players.get_child_count(), 2, "this PC and the guest")
 	var c := panel.add_task_row({})
+	(c.prize as OptionButton).selected = 2  # (S18-8: the first thing to wear; 1 is a heading)
 	(c.text as LineEdit).text = "Homework"
 	(c.typed as LineEdit).text = "A1B2, C3D4"
 	(c.typed as LineEdit).text_submitted.emit("")

@@ -45,6 +45,7 @@ var fight: MistShip = null
 ## S18-5. Every peer: his wreck, or null. HOST: where it could go, being worked out; lighthouses that have no room for it.
 var wreck: StructurePlacer.Placement = null
 var _wreck_raised := false
+var _asked := false
 var _places: Array = []
 var _places_job := -1
 var _places_for := ""
@@ -64,12 +65,10 @@ var _sides: Dictionary = {}
 var _job := -1
 
 
-func _ready() -> void:
-	if not is_host:
-		_send(1, &"req_wreck", [])
-
-
 func _physics_process(delta: float) -> void:
+	if not is_host and not _asked and structures != null and structures.building != null:
+		_asked = true  # (not in _ready: whose world this is, is only known later)
+		_send(1, &"req_wreck", [])
 	if wreck != null and not _wreck_raised and structures != null and structures.building != null:
 		_wreck_raised = true
 		structures.add_placement(wreck)

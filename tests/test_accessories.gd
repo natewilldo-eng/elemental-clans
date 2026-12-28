@@ -178,3 +178,59 @@ func _write(path: String, text: String) -> void:
 func _remove() -> void:
 	for end: String in ["", ".bak", ".tmp"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(FILE + end))
+
+
+func test_a_parent_chooses_the_prize() -> void:
+	var reg := ItemRegistry.load_file()
+	var all := RewardSync.choices(reg)
+	assert_eq([all[0].size(), all[1].size()], [Accessories.prizes().size(), JeepPaints.all().size()])
+	assert_true(all[2].size() > 5)
+	for list: Array in all:
+		for c: Array in list:
+			assert_eq(RewardSync.prize_name(c[0], reg), c[1])
+			assert_true(c[1] != "" and BreakTime.clean_prize(c[0]) == c[0], str(c))
+	assert_eq(RewardSync.prize_name("dragon", reg), "")
+	var b := BuildingController.new()
+	b.setup(1, reg, Inventory.new(reg))
+	host.add_child(b)
+	b.inventories[7] = Inventory.new(reg)
+	var r := RewardSync.new()
+	host.add_child(r)
+	r.attach(b, 1)
+	r.player_id_for = func(peer: int) -> String: return "guest-%d" % peer
+	r.accessories = AccessoryStore.new()
+	r.accessories.path = "user://test_choice.cfg"
+	var hat: String = Accessories.prizes()[0]
+	assert_eq([r.give_prize(7, "wear:" + hat), r.last_prize.item], ["", "wear:" + hat])
+	assert_true(r.accessories.owned("guest-7").has(hat))
+	assert_eq(r.give_prize(7, "wear:" + hat), "", "they have it: a surprise")
+	assert_true(r.last_prize.item != "wear:" + hat)
+	var paint: String = JeepPaints.all().keys()[0]
+	r.accessories._players["guest-7"].paints = [] as Array[String]
+	assert_eq([r.give_prize(7, "paint:" + paint), r.accessories.paints("guest-7")], ["", [paint] as Array[String]])
+	var before: int = b.inventories[7].count("skystone")
+	assert_eq([r.give_prize(7, "skystone"), b.inventories[7].count("skystone") - before], ["", 8])
+	var not_won: Dictionary = Accessories.all()
+	for a: String in not_won:
+		if not a in Accessories.prizes():
+			assert_eq(r._give_chosen(7, "guest-7", "wear:" + a), "none", "%s is not to be had like this" % a)
+	assert_eq(r._give_chosen(7, "guest-7", "iron_pickaxe"), "none")
+	# Each task has its own, and a surprise in between stays one.
+	var t := BreakTime.new()
+	t.tasks = BreakTime.clean_tasks([{"text": "Dishes", "prize": "wear:" + hat}, {"text": "Walk"}, {"text": "Read", "prize": "skystone"}, {"text": "Odd", "prize": 5}])
+	assert_eq(t.tasks.map(func(k: Dictionary) -> String: return k.prize), ["wear:" + hat, "", "skystone", ""])
+	for i in 3:
+		t.task_waiting = true
+		t.finish_task()
+	var u := BreakTime.new()
+	u.take_progress(bytes_to_var(var_to_bytes(t.progress())))
+	var got: Array = []
+	while u.rewards_waiting > 0:
+		got.append(u.next_prize())
+		u.reward_given()
+	assert_eq(got, ["wear:" + hat, "", "skystone"])
+	u.take_progress({"rewards_waiting": 2})
+	assert_eq(u.next_prize(), "", "from before prizes could be chosen")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_choice.cfg"))
+	r.free()
+	b.free()

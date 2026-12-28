@@ -117,7 +117,7 @@ func state_of(peer: int, now: int = -1) -> Dictionary:
 	var tasks := c.mine
 	if ph == "task" and c.task_next < tasks.size():
 		out.merge({"task": c.task, "number": c.task_next + 1, "total": tasks.size(), "codes": not (tasks[c.task_next].codes as Array).is_empty(),
-			"minutes": int(tasks[c.task_next].minutes)})
+			"minutes": int(tasks[c.task_next].minutes), "prize": str(tasks[c.task_next].get("prize", ""))})
 	return out
 
 
@@ -186,7 +186,7 @@ func _hand_out(peer: int, c: BreakTime, delta: float) -> void:
 	if float(_prize_wait[peer]) > 0.0:
 		return
 	_prize_wait[peer] = REWARD_RETRY
-	var error := rewards.give_prize(peer)
+	var error := rewards.give_prize(peer, c.next_prize())
 	if error == "":
 		c.reward_given()
 		_prize_wait[peer] = 1.0

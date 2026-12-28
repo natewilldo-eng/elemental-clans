@@ -89,6 +89,7 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S15-6 | A right click with a Sprout Charm spends it, and a sapling, crops, bushes, a vine or bare ground grow at once; four elderwood saplings in a square grow into a giant | Built, to be tried |
 | S15-7 | Pets and the people of villages and towns make room for one another instead of standing in the same block | Built, to be tried |
 | S15-8 | Sleds no longer catch on drops of two blocks: they fly off them, keep the speed they fall with, and go faster on long runs | Built, to be tried |
+| S18-8 | Choosing a task's prize | Built. A parent can choose what each task gives (something to wear, a paint, an item), or leave it a surprise; the player sees what they are working for. |
 | S18-7 | A town page in the booklet | Built. Who lives in each town and what they are like, what it has, and what still wants doing. |
 | S18-6 | The Bell Thief comes to town | Built. Four bells hang on the houses of a town that players have made of an old city, and he comes for them as he does in villages. |
 | S18-5 | The Mist Captain's wreck | Built. Once he is beaten, his ship lies on the shore near that lighthouse, broken in two, to explore. |

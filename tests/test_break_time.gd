@@ -156,8 +156,8 @@ func test_the_host_gives_the_reward_with_a_daily_cap() -> void:
 	client.attach(c, 0)
 	client.transport = r.transport
 	client.reward_finished.connect(func(e: String) -> void: got.append(e))
-	client.request_reward()
-	assert_eq(sent, [[1, &"req_reward", []]])
+	client.request_reward("lantern")
+	assert_eq(sent, [[1, &"req_reward", ["lantern"]]])
 	client.reward_result("")
 	assert_eq(got, [""])
 	mm.players.erase(2)

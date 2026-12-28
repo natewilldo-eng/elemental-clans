@@ -36,7 +36,7 @@ const MAX_CODE_LENGTH := 24
 ## The settings a guest's clock takes from the host's (for_guest), and what is each player's own.
 const RULES := ["enabled", "limit_minutes", "break_minutes", "tasks"]
 const PROGRESS := {"played": 0.0, "allowed": 0, "task_next": 0, "break_until": 0, "task_waiting": false, "rewards_waiting": 0,
-	"tasks_approved": 0}
+	"tasks_approved": 0, "chosen": []}
 ## After this many wrong PINs in a row, no PIN is accepted for LOCKOUT_SECONDS.
 const MAX_WRONG := 5
 const LOCKOUT_SECONDS := 60
@@ -48,7 +48,7 @@ static var path := "user://parent.cfg"
 var enabled := false
 var limit_minutes := 60
 var break_minutes := 15
-## The real-world tasks, in order: [{text, minutes: one of TASK_CHOICES, codes: [hashes of unlock codes],
+## The real-world tasks, in order: [{text, minutes: one of TASK_CHOICES, codes: [hashes of unlock codes], prize: "" (a surprise) or the prize a parent has chosen for it (RewardSync.choices, S18-8),
 ## for: [player IDs], empty for everyone}].
 var tasks: Array = []
 ## Whose clock this is (a player ID): only the tasks that are for them come up (S6-12).
@@ -75,6 +75,8 @@ var break_until := 0
 var task_waiting := false
 ## Approved tasks whose cosmetic has not reached the player's pack yet.
 var rewards_waiting := 0
+## S18-8: the prize of each of those, the first one first ("": a surprise; also for any more than are listed here).
+var chosen: Array = []
 ## How many tasks have been approved, ever.
 var tasks_approved := 0
 
@@ -151,6 +153,7 @@ func progress() -> Dictionary:
 	var out := {}
 	for key: String in PROGRESS:
 		out[key] = get(key)
+	out.chosen = chosen.duplicate()
 	return out
 
 
@@ -159,13 +162,16 @@ func take_progress(d: Variant) -> void:
 	for key: String in PROGRESS:
 		var v: Variant = d.get(key) if d is Dictionary else null
 		var usual: Variant = PROGRESS[key]
-		if usual is bool:
+		if usual is Array:
+			set(key, (v as Array).filter(func(p: Variant) -> bool: return p is String).map(clean_prize).slice(0, 99) if v is Array else [])
+		elif usual is bool:
 			set(key, v is bool and v)
 		elif usual is float:
 			set(key, maxf(float(v), -36000.0) if v is float or v is int else 0.0)
 		else:
 			set(key, maxi(int(v), 0) if v is float or v is int else 0)
 	rewards_waiting = mini(rewards_waiting, 99)
+	chosen = chosen.slice(0, rewards_waiting)
 
 
 func _start_over() -> void:
@@ -276,6 +282,9 @@ func finish_task() -> void:
 	played = 0.0
 	var own := mine
 	allowed = int(own[task_next].minutes) if task_next < own.size() else 0
+	while chosen.size() < rewards_waiting:
+		chosen.append("")
+	chosen.append(str(own[task_next].get("prize", "")) if task_next < own.size() else "")
 	task_next = (task_next + 1) % maxi(own.size(), 1)
 	rewards_waiting += 1
 	tasks_approved += 1
@@ -341,7 +350,7 @@ static func clean_tasks(raw: Variant) -> Array:
 			for id: Variant in t.get("for"):
 				if id is String and id != "" and id.length() <= 64 and not who.has(id) and who.size() < MAX_PEOPLE:
 					who.append(id)
-		out.append({"for": who, "text": text, "minutes": _snap(JsonUtil.int_or(t.get("minutes"), 0), TASK_CHOICES), "codes": codes})
+		out.append({"for": who, "text": text, "minutes": _snap(JsonUtil.int_or(t.get("minutes"), 0), TASK_CHOICES), "codes": codes, "prize": clean_prize(t.get("prize"))})
 	return out
 
 
@@ -438,6 +447,17 @@ func approve_task(pin: String, now: int = -1) -> bool:
 ## A reward reached the player's pack.
 func reward_given() -> void:
 	rewards_waiting = maxi(rewards_waiting - 1, 0)
+	chosen.pop_front()
+
+
+## The prize chosen for the reward that waits, or "" for a surprise.
+func next_prize() -> String:
+	return "" if chosen.is_empty() else str(chosen[0])
+
+
+## A prize as a task keeps it: a short plain word.
+static func clean_prize(v: Variant) -> String:
+	return v if v is String and (v as String).length() <= 48 else ""
 
 
 # --- Saving -------------------------------------------------------------------------------------

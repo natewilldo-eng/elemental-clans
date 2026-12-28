@@ -16,6 +16,7 @@ var _pin := ""  # the PIN that opened the settings, until the panel closes
 var _box: VBoxContainer
 var _note: Label
 var _tasks: VBoxContainer
+var _choices: Array[Array] = []
 var _players: PlayerTimes
 var _settings: Dictionary = {}  # the controls that hold on, limit and break
 
@@ -141,7 +142,8 @@ func keep(_changed: Variant = null) -> void:
 	var list: Array = []
 	for row in _tasks.get_children():
 		var c: Dictionary = row.get_meta(&"task")
-		list.append({"text": (c.text as LineEdit).text, "minutes": BreakTime.TASK_CHOICES[(c.minutes as OptionButton).selected], "codes": c.codes, "for": c.for})
+		list.append({"text": (c.text as LineEdit).text, "minutes": BreakTime.TASK_CHOICES[(c.minutes as OptionButton).selected], "codes": c.codes, "for": c.for,
+			"prize": (c.prize as OptionButton).get_item_metadata((c.prize as OptionButton).selected)})
 	var error: String = timer.configure(_pin, (_settings.on as CheckBox).button_pressed, BreakTime.LIMIT_CHOICES[(_settings.limit as OptionButton).selected],
 		BreakTime.BREAK_CHOICES[(_settings.break as OptionButton).selected], list)
 	if error != "":
@@ -154,7 +156,7 @@ func keep(_changed: Variant = null) -> void:
 
 
 ## A row for one task: its text, the play it earns, its codes. Returns its controls:
-## {text: LineEdit, minutes: OptionButton, codes: Array of hashes, typed: LineEdit, for: Array of player IDs, who: MenuButton}.
+## {text: LineEdit, minutes: OptionButton, codes: Array of hashes, typed: LineEdit, for: Array of player IDs, who: MenuButton, prize: OptionButton}.
 func add_task_row(t: Dictionary) -> Dictionary:
 	var row := VBoxContainer.new()
 	var top := HBoxContainer.new()
@@ -193,7 +195,10 @@ func add_task_row(t: Dictionary) -> Dictionary:
 	below.add_child(who)
 	below.move_child(who, 0)
 	row.add_child(below)
-	var c := {"text": text, "minutes": minutes, "codes": (t.get("codes", []) as Array).duplicate(), "typed": typed, "for": (t.get("for", []) as Array).duplicate(), "who": who}
+	var prize := _prize_button(str(t.get("prize", "")))
+	below.add_child(prize)
+	below.move_child(prize, 1)
+	var c := {"prize": prize, "text": text, "minutes": minutes, "codes": (t.get("codes", []) as Array).duplicate(), "typed": typed, "for": (t.get("for", []) as Array).duplicate(), "who": who}
 	row.set_meta(&"task", c)
 	_tasks.add_child(row)
 	_choose_people(c)
@@ -218,11 +223,36 @@ func add_task_row(t: Dictionary) -> Dictionary:
 		show_codes.call())
 	text.text_changed.connect(keep)
 	minutes.item_selected.connect(keep)
+	prize.item_selected.connect(keep)
 	remove.pressed.connect(func() -> void:
 		_tasks.remove_child(row)
 		row.queue_free()
 		keep())
 	return c
+
+
+## S18-8: the prize a task gives: a surprise, or one chosen from everything there is.
+func _prize_button(now: String) -> OptionButton:
+	if _choices.is_empty():
+		_choices = RewardSync.choices(ItemRegistry.load_file())
+	var b := OptionButton.new()
+	b.name = "Prize"
+	b.clip_text = true
+	b.fit_to_longest_item = false
+	b.custom_minimum_size = Vector2(150, 0)
+	b.tooltip_text = Strings.t("ui.parent.prize_tip")
+	b.add_item(Strings.t("ui.parent.prize_surprise"))
+	b.set_item_metadata(0, "")
+	for i in _choices.size():
+		b.add_separator(Strings.t(["ui.parent.prize_wear", "ui.parent.prize_paint", "ui.parent.prize_items"][i]))
+		for c: Array in _choices[i]:
+			b.add_item(c[1])
+			b.set_item_metadata(b.item_count - 1, c[0])
+			if c[0] == now:
+				b.selected = b.item_count - 1
+	b.get_popup().max_size.y = 420
+	b.get_popup().add_theme_color_override("font_separator_color", HavenLook.INK)
+	return b
 
 
 ## Who a task can be for: [[player ID, name], ...], this PC's own player first; also those in `chosen` nobody knows a name of.
