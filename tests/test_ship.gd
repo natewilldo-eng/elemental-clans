@@ -230,3 +230,66 @@ func test_his_nights() -> void:
 	structures.free()
 	for peer: int in bodies:
 		(bodies[peer] as Node3D).free()
+
+
+func test_his_wreck_comes_ashore() -> void:
+	TerrainGenerator.version = TerrainGenerator.VERSION
+	var light := StructurePlacer.first_lighthouse(12345)
+	var began := Time.get_ticks_msec()
+	var places := Shipwreck.where(12345, light + Vector3i(0, 20, 0))
+	print("[wreck] %d places in %d ms: %s, lighthouse %s" % [places.size(), Time.get_ticks_msec() - began, places, light])
+	assert_false(places.is_empty())
+	var reg := ItemRegistry.load_file()
+	var building := BuildingController.new()
+	host.add_child(building)
+	building.setup(12345, reg, Inventory.new(reg))
+	var structures := StructureSync.new()
+	host.add_child(structures)
+	structures.building = building
+	structures.lamps = {"lh/lamp": {"cell": light + Vector3i(0, 20, 0), "lit": true, "kind": "lighthouse"}}
+	var s := ShipSync.new()
+	s.structures = structures
+	s.building = building
+	var body := Node3D.new()
+	host.add_child(body)
+	body.global_position = Vector3(light) + Vector3(0, 20, 0)
+	s.bodies = func() -> Dictionary: return {1: body, 7: body}
+	var sent: Array = []
+	s.transport = func(peer: int, m: StringName, args: Array) -> void: sent.append([peer, m, args])
+	host.add_child(s)
+	s.set_physics_process(false)
+	building.inventories[1] = Inventory.new(reg)
+	s._look_after_wreck()
+	assert_eq(s._places_job, -1, "not before he is beaten")
+	building.inventories[1].add(ShipSync.GLASS, 1)
+	building.world_edit(places[0][0] + Vector3i(3, 5, 3), TerrainGenerator.STONE)
+	s._look_after_wreck()
+	while not WorkerThreadPool.is_task_completed(s._places_job):
+		OS.delay_msec(5)
+	s._look_after_wreck()
+	assert_true(s.wreck != null)
+	assert_true(s.wreck.origin != places[0][0], "not where somebody has built")
+	assert_eq(sent, [[7, &"wreck_now", s._wreck_args(true)]])
+	var p := s.wreck
+	for cell: Vector3i in p.structure.blocks:
+		assert_eq(building.block_at(p.origin + cell), int(p.structure.blocks[cell]))
+	for cell: Vector3i in p.structure.carve:
+		assert_eq(building.block_at(p.origin + cell), TerrainGenerator.AIR)
+	for m in p.structure.markers_of("chest") + p.structure.markers_of("note"):
+		assert_eq(building.block_at(p.to_world(m.pos)), TerrainGenerator.AIR, m.id)
+		assert_false(BlockLibrary.walk_through(building.block_at(p.to_world(m.pos) + Vector3i.DOWN)), m.id)
+	s._physics_process(0.0)
+	assert_true(structures.spots.has("story/wreck/cabin") and structures.spots.has("story/wreck/log"))
+	assert_true(s.wreck_goal(p.center()) != null)
+	structures.opened["story/wreck/cabin"] = true
+	assert_true(s.wreck_goal(p.center()) == null, "found")
+	var again := ShipSync.new()
+	again.load_saved(JSON.parse_string(JSON.stringify(s.to_save())))
+	assert_eq([again.wreck.origin, again.wreck.structure.size], [p.origin, p.structure.size])
+	var guest := ShipSync.new()
+	guest.is_host = false
+	guest.callv(&"wreck_now", s._wreck_args(false))
+	assert_eq(guest.wreck.structure.size, p.structure.size)
+	guest.wreck_now("x", 3, null)
+	for n: Node in [again, guest, s, structures, building, body]:
+		n.free()

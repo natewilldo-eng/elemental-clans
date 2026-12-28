@@ -3,11 +3,13 @@ extends Node
 ## S14-2: the Mist Captain's nights (MistShip). Every few nights (Difficulty.ship_days; never in Peaceful) his ship of fog comes to a
 ## lighthouse whose lamp burns, if somebody is near it. Nights when nobody is there cost nothing. If he puts the lamp out, the block that
 ## burned in it is given back to somebody there: they can light it again whenever they like. HOST decides everything. Saved: when he was
-## last out ("ship").
+## last out, and where his wreck lies ("ship").
 ##
 ##   H -> C   ship_told(what)          "dusk": he may come tonight; "out": he is here; and how it ended (MistShip.OVERS)
 ##   H -> C   ship_state(state)        MistShip.state(), ten times a second to everybody near
 ##   H -> C   ship_prize(glass, full)  you helped: the thanks are yours (glass: his spyglass too; full: some of it waits for room)
+##   H -> C   wreck_now(origin, turned, fresh)   S18-5: his wreck lies there (Shipwreck; fresh: since just now)
+##   C -> H   req_wreck()              a guest who is ready asks whether there is one
 ##   C -> H   req_ship_steer(dir)      I hold the great lamp, and turn it that way (while the button is down)
 ##   C -> H   req_ship_swat(i)         I swing at a hand of mist or a ball of fog (MistShip.aimed_at)
 
@@ -24,6 +26,7 @@ const NEAR := 110.0
 const GLASS := "spyglass"
 const THANKS := {"sea_glass": 6, "skystone": 2}
 const SOONER := 1.0
+const WRECK_SEEN := 160.0
 
 var is_host := true
 var local_peer := 1
@@ -39,6 +42,13 @@ var busy: Callable
 var transport: Callable
 
 var fight: MistShip = null
+## S18-5. Every peer: his wreck, or null. HOST: where it could go, being worked out; lighthouses that have no room for it.
+var wreck: StructurePlacer.Placement = null
+var _wreck_raised := false
+var _places: Array = []
+var _places_job := -1
+var _places_for := ""
+var _no_shore: Dictionary = {}
 ## HOST. Somebody called him (/ship): the hour does not matter.
 var called := false
 ## HOST. When he was last out, in days.
@@ -54,7 +64,15 @@ var _sides: Dictionary = {}
 var _job := -1
 
 
+func _ready() -> void:
+	if not is_host:
+		_send(1, &"req_wreck", [])
+
+
 func _physics_process(delta: float) -> void:
+	if wreck != null and not _wreck_raised and structures != null and structures.building != null:
+		_wreck_raised = true
+		structures.add_placement(wreck)
 	if is_host and structures != null:  # (a guest's world is not set up before it has arrived)
 		_tick += delta
 		if _tick >= 1.0:
@@ -137,11 +155,98 @@ func _wait() -> void:
 
 func _exit_tree() -> void:
 	_wait()
+	if _places_job >= 0:
+		WorkerThreadPool.wait_for_task_completion(_places_job)
+		_places_job = -1
+
+
+## HOST. S18-5: he has been beaten (or somebody has his spyglass from before there were wrecks): what is left of his ship comes ashore
+## near the lighthouse `key`, once in a world, where nobody has built and nobody stands.
+func _look_after_wreck() -> void:
+	if wreck != null:
+		return
+	if _places_job >= 0:
+		if WorkerThreadPool.is_task_completed(_places_job):
+			WorkerThreadPool.wait_for_task_completion(_places_job)
+			_places_job = -1
+			for place: Array in _places:
+				var p := Shipwreck.placement(place[0], place[1])
+				if not _touched(p):
+					_strand(p)
+					return
+			_no_shore[_places_for] = true
+		return
+	if fight != null or not _beaten():
+		return
+	var key := _lamp_near(HEARD_OF)
+	if key == "" or _no_shore.has(key):
+		return
+	var lamp: Vector3i = structures.lamps[key].cell
+	var world_seed := building.edit_log.world_seed
+	var into: Array = []
+	_places = into
+	_places_for = key
+	_places_job = WorkerThreadPool.add_task(func() -> void: into.append_array(Shipwreck.where(world_seed, lamp)), false, "the wreck's shore")
+
+
+func _beaten() -> bool:
+	return building.inventories.values().any(func(inv: Inventory) -> bool: return inv != null and inv.count(GLASS) > 0)
+
+
+## True if somebody has built where `p` would lie, or stands there now.
+func _touched(p: StructurePlacer.Placement) -> bool:
+	var box := AABB(Vector3(p.origin) - Vector3(2, 6, 2), Vector3(p.structure.size) + Vector3(4, 14, 4))
+	if _people().values().any(func(at: Vector3) -> bool: return box.has_point(at)):
+		return true
+	for key: Variant in building.edit_log.chunk_keys():
+		if AABB(Vector3(key as Vector3i) * WorldEditLog.CHUNK_SIZE, Vector3.ONE * WorldEditLog.CHUNK_SIZE).intersects(box):
+			for cell: Vector3i in building.edit_log.chunk_edits(key):
+				if box.has_point(cell):
+					return true
+	return false
+
+
+func _strand(p: StructurePlacer.Placement) -> void:
+	for step: Array in Shipwreck.steps(p, building.made_at):
+		if building.block_at(step[0]) != step[1]:
+			building.world_edit(step[0], step[1])
+	wreck = p
+	for peer: int in _people():
+		if peer != local_peer:
+			_send(peer, &"wreck_now", _wreck_args(true))
+	told.emit("wreck")
+
+
+func _wreck_args(fresh: bool) -> Array:
+	return [wreck.origin, wreck.structure.size.x > wreck.structure.size.z, fresh]
+
+
+## Where his wreck is, for a player at `at` who has not been in its cabin, or null.
+func wreck_goal(at: Vector3) -> Variant:
+	if wreck == null or not _wreck_raised or structures.opened.has(Shipwreck.ID + "/cabin") or at.distance_to(wreck.center()) > WRECK_SEEN:
+		return null
+	return wreck.center() + Vector3(0, 4, 0)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func req_wreck() -> void:
+	if is_host and wreck != null:
+		_send(multiplayer.get_remote_sender_id(), &"wreck_now", _wreck_args(false))
+
+
+@rpc("authority", "call_remote", "reliable")
+func wreck_now(origin: Variant, turned: Variant, fresh: Variant) -> void:
+	if origin is Vector3i and turned is bool and fresh is bool and wreck == null:
+		wreck = Shipwreck.placement(origin, turned)
+		if fresh:
+			told.emit("wreck")
+
 
 ## HOST. Once a second: is it his night, and is anybody there?
 func tick() -> void:
 	_thanks.building = building
 	_thanks.tick()
+	_look_after_wreck()
 	if _job < 0 or WorkerThreadPool.is_task_completed(_job):
 		_wait()
 		var by := _lamp_near(HEARD_OF)
@@ -257,12 +362,18 @@ func handle_swat(peer: int, i: int) -> bool:
 
 
 func to_save() -> Dictionary:
-	return {"last": last} if is_finite(last) else {}
+	var out := {"last": last} if is_finite(last) else {}
+	if wreck != null:
+		out["wreck"] = [wreck.origin.x, wreck.origin.y, wreck.origin.z, wreck.structure.size.x > wreck.structure.size.z]
+	return out
 
 
 func load_saved(d: Variant) -> void:
 	if d is Dictionary and (d.get("last") is float or d.get("last") is int) and is_finite(float(d.last)):
 		last = float(d.last)
+	if d is Dictionary and d.get("wreck") is Array and (d.wreck as Array).size() == 4 and d.wreck[3] is bool \
+			and (d.wreck as Array).slice(0, 3).all(func(n: Variant) -> bool: return (n is float or n is int) and is_finite(float(n))):
+		wreck = Shipwreck.placement(Vector3i(int(d.wreck[0]), int(d.wreck[1]), int(d.wreck[2])), d.wreck[3])
 
 
 # --- Every peer -----------------------------------------------------------------------------------

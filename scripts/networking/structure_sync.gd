@@ -48,6 +48,8 @@ signal lamp_changed(key: String, lit: bool, live: bool)
 const REACH := 4.0
 ## S6-24: the keys of fallen stars begin so (WeatherEventsView).
 const STAR_KEYS := "fallen_star/"
+## S18-5: chests of what the story adds to a world.
+const STORY_KEYS := "story/"
 const HOST_REACH_SLACK := 1.5
 ## Most players remembered for one chest.
 const MAX_FINDERS := 256
@@ -389,7 +391,7 @@ func load_saved(d: Variant) -> void:
 		for key: Variant in d:
 			var who: Variant = d[key]
 			# (A far place's chest may not be built yet: it is remembered, and shown open once it is.)
-			if not key is String or not (spots.has(key) or Regions.is_place_key(key)) or not who is Dictionary \
+			if not key is String or not (spots.has(key) or Regions.is_place_key(key) or (key as String).begins_with(STORY_KEYS)) or not who is Dictionary \
 					or not (who as Dictionary).get("by") is Array:
 				continue
 			var by: Array = []
@@ -412,7 +414,7 @@ func opened_keys() -> Array:
 func load_opened(keys: Array) -> void:
 	for k: Variant in keys:
 		# (A far place's chest may not be built yet: it is remembered, and shown open once it is.)
-		if k is String and (spots.has(k) or Regions.is_place_key(k) or (k as String).begins_with(STAR_KEYS)):
+		if k is String and (spots.has(k) or Regions.is_place_key(k) or (k as String).begins_with(STAR_KEYS) or (k as String).begins_with(STORY_KEYS)):
 			_mark_opened(k)
 
 

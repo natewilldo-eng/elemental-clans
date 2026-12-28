@@ -32,7 +32,9 @@ four he runs for it, and can still be caught. If he gets away, the village hangs
 near. His ship sails on the fog itself, level with the lamp room (at sea level nobody at the lamp could see it, and not every lighthouse has open water
 round it). Whoever holds right click up there turns the great beam; about 23 seconds of light burn the ship away, and twice it slips into the fog and
 comes out elsewhere. Hands of mist climb the tower and dim the flame; balls of fog swing in from the side. If the flame dies, the lamp goes out, and
-what burned in it is given back. Prize: his spyglass. Still to come: his wreck on the beach, to explore.
+what burned in it is given back. Prize: his spyglass. Once he is beaten, his wreck
+comes ashore below that lighthouse (S18-5), once in a world: a hold, his cabin with his log, two chests, a letter from his crew, a mast to climb, and
+words only the Dawn Lens shows. Worlds where he was beaten before get theirs when somebody who has his spyglass comes to a lighthouse that burns.
 
 **The Hollow King is built (S14-3).** Under every old city with halls (Catacombs) lies one more, right beneath the maze (terrain 13, given to older worlds
 where nobody has built in its way). Its gate opens for good once the five old lamps over it burn, and he rises when somebody walks up his carpet. Four

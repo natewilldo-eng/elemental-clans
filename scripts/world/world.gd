@@ -1362,8 +1362,10 @@ func _setup_local_player() -> void:
 					to = ship.goal(story.me.call())
 				if to == null:
 					to = king.goal(story.me.call())
+				if to == null:
+					to = ship.wreck_goal(story.me.call())
 			return to if to != null else story.goal()
-		compass_bar.story_words = func() -> String: return "raid.compass" if story.me.is_valid() and raids.goal(story.me.call()) != null else "thief.compass" if story.me.is_valid() and thief.goal(story.me.call()) != null else "ship.compass" if story.me.is_valid() and ship.goal(story.me.call()) != null else "king.compass" if story.me.is_valid() and king.goal(story.me.call()) != null else story.goal_words()
+		compass_bar.story_words = func() -> String: return "raid.compass" if story.me.is_valid() and raids.goal(story.me.call()) != null else "thief.compass" if story.me.is_valid() and thief.goal(story.me.call()) != null else "ship.compass" if story.me.is_valid() and ship.goal(story.me.call()) != null else "king.compass" if story.me.is_valid() and king.goal(story.me.call()) != null else "wreck.compass" if story.me.is_valid() and ship.wreck_goal(story.me.call()) != null else story.goal_words()
 		add_child(compass_bar)
 	if hearts_bar == null:
 		hearts_bar = HeartsBar.new()

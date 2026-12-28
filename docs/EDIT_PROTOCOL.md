@@ -130,6 +130,8 @@ All messages below are RPCs on the **reliable, ordered** channel.
 | C -> H | `req_boat_row` | throttle, steer | The rower's keys, 20 a second (unreliable). Ignored from anyone else; let go after half a second of silence. |
 | H -> C | `boat_now`, `boat_gone` | id, position, yaw, rower, passenger, pet; id | A boat, at each change and to late joiners; it was taken up. |
 | H -> C | `boat_pose`, `boat_stands` | id, position, yaw, speed | 20 a second while it moves (unreliable); once when it rests (sure to arrive). |
+| C→H | `req_wreck()` | a guest who is ready asks | ShipSync (S18-5) |
+| H→C | `wreck_now(origin, turned, fresh)` | when the Mist Captain's wreck comes ashore, and on asking; its blocks are world edits | ShipSync |
 | C→H | `req_hook(id)` | right click on a sled: hook it behind the one next to it, or unhook it | SledSync (S18-3) |
 | H→C | `sled_hooked(id, behind)` | at each change and to late joiners; 0: behind none | SledSync |
 | C→H | `req_runs()` | a guest who is ready asks for the boards | SledRuns (S18-3) |
