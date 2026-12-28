@@ -73,6 +73,7 @@ var sleigh: SleighSync
 var lantern: LanternSync
 ## S13-1.
 var heart: HeartSync
+var ending: EndingSync
 ## S7-6.
 var tapes: TapeSync
 ## Optional: the waystones' names (S7-13).
@@ -175,6 +176,8 @@ func _process(delta: float) -> void:
 			_target = sleds.spot_in_view(eye, forward, _blocked)
 	if heart != null and heart.here():
 		_target = heart.spot_in_view(eye, forward)
+	if _target.is_empty() and ending != null:
+		_target = ending.spot_in_view(eye, forward)
 	if _target.is_empty() and sleigh != null:
 		_target = sleigh.spot_in_view(eye, forward, _blocked)
 	if _target.is_empty() and lantern != null:
@@ -350,7 +353,7 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 		return Strings.t("ui.interact.sleigh_out")
 	if spot.type == "sleigh_fly":
 		return ""
-	if spot.type == "heart":
+	if spot.type in ["heart", "iron_door"]:
 		return Strings.t(spot.text)
 	if spot.type == "lantern_hand":
 		return Strings.t("ui.interact.lantern_hand", {"name": str(spot.get("name", ""))})
@@ -504,6 +507,8 @@ func interact(spot: Dictionary) -> void:
 		lantern.request_use(str(spot.id))
 	elif spot.type == "heart":
 		heart.request_use(spot.what)
+	elif spot.type == "iron_door":
+		ending.request()
 	elif spot.type == "lantern_hand":
 		lantern.request_hand()
 	elif spot.type == "deer":

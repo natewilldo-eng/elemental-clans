@@ -214,6 +214,15 @@ func has_come(key: String) -> bool:
 	return _called.has(key) and not _called[key].home and (_called[key].way as Array).is_empty()
 
 
+## S17-1: whether resident `key` has been called away; and they are back in their day at once (nobody is there to see it).
+func is_called(key: String) -> bool:
+	return _called.has(key)
+
+
+func dismiss(key: String) -> void:
+	_called.erase(key)
+
+
 func _walk_called(delta: float) -> void:
 	for key: String in _called.keys():
 		var c: Dictionary = _called[key]

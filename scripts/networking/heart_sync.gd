@@ -9,6 +9,7 @@ extends Node
 ##   H -> C   heart_come(at, place)     the hall hangs at `at`: come to `place` in it
 ##   H -> C   heart_told(names, friends, inside)   who answers in the dark, the creatures that came along ([species, coat, name, peer]), who is there
 ##   H -> C   heart_knock(impulse)     his pole or a shade has reached you
+##   H -> C   heart_back(at)            S17-1: whoever leaves now comes out at `at`
 ##   H -> C   heart_state(state)        Snuffer.state(), ten times a second to everybody inside
 
 ## The player here goes to `at` (HeartView has built the hall there already), looking along `yaw`.
@@ -19,6 +20,8 @@ signal opened(is_open: bool)
 signal knocked(impulse: Vector3)
 ## Something to tell the player here.
 signal told(text: String)
+## HOST. S17-1: he has been beaten and has run, and everybody in `peers` was there. Only for those who came through his door, not for /heart.
+signal beaten(peers: Array)
 
 const EVERY := 0.1
 ## How high over the ground it hangs: near enough that the land below stays loaded.
@@ -57,6 +60,8 @@ var inside: Array[int] = []
 var names: Array = []
 var friends: Array = []
 
+## HOST. They came through the iron door (EndingSync).
+var _by_door := false
 var _back := Vector3.ZERO
 var _back_yaw := 0.0
 var _since := 0.0
@@ -89,7 +94,10 @@ func step(delta: float) -> void:
 	var people := {}
 	for peer in inside:
 		people[peer] = (all[peer] as Node3D).global_position - (hall as Vector3)
+	var was := fight.phase
 	fight.step(delta, people)
+	if fight.phase == "rest" and was != "rest" and _by_door:
+		beaten.emit(inside.duplicate())
 	for hit: Array in fight.hits:
 		_knock(hit)
 	fight.hits.clear()
@@ -113,7 +121,8 @@ func _knock(hit: Array) -> void:
 
 
 ## HOST. `peer` comes in, the hall opening over them if there is none, or goes back. "" or why not (a key in data/strings.json).
-func handle(peer: int, come: bool) -> String:
+## `by_door`: through the iron door, which lets guests in first, too.
+func handle(peer: int, come: bool, by_door := false) -> String:
 	var body: Variant = (bodies.call() as Dictionary).get(peer)
 	if not come:
 		inside.erase(peer)
@@ -127,12 +136,13 @@ func handle(peer: int, come: bool) -> String:
 	if inside.has(peer):
 		return ""
 	if hall == null:
-		if peer != local_peer:
+		if peer != local_peer and not by_door:
 			return "heart.closed"
 		var at: Variant = _spot((body as Node3D).global_position)
 		if at == null:
 			return "heart.no_room"
 		hall = at
+		_by_door = by_door
 		fight = Snuffer.new()
 		fight.hard = hardness.call() if hardness.is_valid() else 1.0
 		names = answers_of(mended.call() if mended.is_valid() else [])
@@ -175,6 +185,18 @@ func _spot(from: Vector3) -> Variant:
 		if free:
 			return Vector3(at) + Vector3(0.5, 0, 0.5)
 	return null
+
+
+## HOST. S17-1: from now on whoever is in the hall comes out at `at` (null: where they came from).
+func come_back_at(at: Variant) -> void:
+	if not at is Vector3:
+		return
+	for i in inside.size():
+		var spot := (at as Vector3) + Vector3((i % PLACES) * 0.8 - 1.2, 0, -0.5 * floori(i / float(PLACES)))
+		if inside[i] == local_peer:
+			receive_back(spot)
+		else:
+			_send(inside[i], &"heart_back", [spot])
 
 
 func _tell_inside() -> void:
@@ -236,6 +258,12 @@ func receive_come(at: Variant, place: Variant) -> void:
 	go.emit((at as Vector3) + (place as Vector3), 0.0)
 
 
+func receive_back(at: Variant) -> void:
+	if here() and at is Vector3 and (at as Vector3).is_finite():
+		_back = at
+		_back_yaw = PI
+
+
 func receive_told(p_names: Variant, p_friends: Variant, p_inside: Variant) -> void:
 	if p_names is Array and p_friends is Array and p_inside is PackedInt32Array:
 		names = (p_names as Array).filter(func(n: Variant) -> bool: return n is String)
@@ -254,7 +282,7 @@ func spot_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 		return {}
 	var at: Vector3 = hall
 	if _looks_at(eye, forward, at + WAY_OUT, 1.2):
-		return {"type": "heart", "key": "heart_out", "what": -1, "text": "heart.use.out"}
+		return {"type": "heart", "key": "heart_out", "what": -1, "text": "heart.use.up" if fight.phase == "rest" else "heart.use.out"}
 	if fight.phase == "four":
 		for i in 4:
 			if fight.flames[i] < 0.35 and _looks_at(eye, forward, at + Snuffer.LAMPS[i] + Vector3(0, EYE_LEVEL, 0), 0.7):
@@ -307,6 +335,11 @@ func heart_no(why: Variant) -> void:
 @rpc("authority", "call_remote", "reliable")
 func heart_come(at: Variant, place: Variant) -> void:
 	receive_come(at, place)
+
+
+@rpc("authority", "call_remote", "reliable")
+func heart_back(at: Variant) -> void:
+	receive_back(at)
 
 
 @rpc("authority", "call_remote", "reliable")

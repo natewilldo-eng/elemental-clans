@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "_comment": "S11-4: sites: the other lamps of the lane, each with its small kindness (the structure's `task`) and who comes home when it is done: `first` in order, once to each player, then any of `then`. S10-1: The Last Small Light (docs/FIRST_REGION.md; SilentValley, StorySync). letter_hour: when the letter is found in the morning; first_day: not before this day of a new world. orsa: how she looks (colours #rrggbb) and what she says, always from here and never from the AI: `first` in order, once to each player, then any of `then`. dark: her lamp is out. doorstep: it burns. lane: the lane's lamp burns as well. some: one of the sites' too. all: every one of them. out: what she says, before anything else, while a lamp has been put out again; site_out: the same for whoever that lamp belongs to. told: what she says by herself to whoever stands near when a lamp is lit.",
+  "_comment": "S11-4: sites: the other lamps of the lane, each with its small kindness (the structure's `task`) and who comes home when it is done: `first` in order, once to each player, then any of `then`. S10-1: The Last Small Light (docs/FIRST_REGION.md; SilentValley, StorySync). letter_hour: when the letter is found in the morning; first_day: not before this day of a new world. orsa: how she looks (colours #rrggbb) and what she says, always from here and never from the AI: `first` in order, once to each player, then any of `then`. dark: her lamp is out. doorstep: it burns. lane: the lane's lamp burns as well. some: one of the sites' too. all: every one of them. ready: enough lamps burn for the iron door to open (S17-1: before the words of the stage). won: the Snuffer has been beaten; site_won: the same for the others. out: what she says, before anything else, while a lamp has been put out again; site_out: the same for whoever that lamp belongs to. told: what she says by herself to whoever stands near when a lamp is lit.",
   "letter_hour": 7.5,
   "first_day": 2,
   "orsa": {
@@ -65,14 +65,46 @@
       "told": "That is all of them. Every one. Give me a moment. It is only the smoke.",
       "first": [
         "I counted them from the step last night, and then I counted them again, because I liked it.",
-        "That leaves the city, and him. There is a lamp under it bigger than all of these, and he keeps it cold. We will talk about that one. Not tonight."
+        "That leaves the one under the city. It is bigger than all of these put together, and he keeps it cold."
       ],
       "then": [
         "I have run out of people to write letters to. They keep coming home.",
         "Sit down. You have earned a sit down.",
         "Do you hear how many birds there are now? Quite unreasonable. I would not change it."
       ]
+    },
+    "ready": {
+      "told": "That is enough of them. I can feel it from here, like a door left on the latch. Come and talk to me, when you have a moment.",
+      "first": [
+        "Under the city there are halls, and at the south end of the halls there is an iron door. He hung it himself. It has a lantern on it for every lamp of ours, so that he could watch them go out.",
+        "Well, now he can watch them come on. That door will not hold against so many. Behind it is the great lamp, and him.",
+        "It was our turn, you know, the night it went dark. The Wicks. Everybody said we forgot. I have been sorry for it all my life, and I was not even born.",
+        "Take the light with you from my step. It has only ever needed carrying. And go together, if there is more than one of you."
+      ],
+      "then": ["The stair goes down from the square. The iron door is at the south end."]
+    },
+    "won": {
+      "told": "Look at it. Look at it! I had forgotten it had hills.",
+      "first": [
+        "You have a page there. Let me see. \"Midwinter night. Our turn. Lit it, and it burns well. Wick.\" Oh.",
+        "We did not forget. We lit it, and we went home, and it burned well. He did it. All those years he let us think it was us.",
+        "I must tell my mother. She is up on the hill. I shall take her the page, and I shall take my time.",
+        "I have put your names in the lamp book. It is on the stand there. Good, plain names. They look well under ours."
+      ],
+      "then": [
+        "Tomorrow's line is empty. It is always empty, that is the point of it. It is somebody's turn.",
+        "He will be back behind his door in a few days, I dare say. Let him. We know the way down now.",
+        "I came all the way to the square on my own two feet. Hobb says he helped. He held my basket.",
+        "Eleven letters. It turns out I only needed the one."
+      ]
     }
+  },
+  "site_won": {
+    "story/well": {"first": ["I saw the light come up over the hills all at once, like somebody pulling off a blanket. I dropped my bucket. Down my own well!"], "then": ["I have fished the bucket out. Come and have a drink, any time. It is on the valley.", "I held Orsa's basket all the way here. She says that is not helping. I say it was a heavy basket."]},
+    "story/hut": {"first": ["Do you know, my curtains are blue? I had been telling people they were grey."], "then": ["I have started on that yellow. There is no stopping me now.", "Listen to those birds. Somebody ought to tell them that others are trying to talk."]},
+    "story/bridge": {"first": ["You went down there with him in it? On purpose? I once took a week to get up to three planks."], "then": ["I am going to put a rail on the bridge. There will be people on it!", "If you ever want an iron door taken off its hinges, I would do it for nothing. With pleasure."]},
+    "story/pillar": {"first": ["I went up at dawn and counted. Every lamp in the valley, and one more, coming up out of the ground. I had only ever heard about that one."], "then": ["It is my turn at the great lamp tonight. I have asked for it. I have been practising being on time.", "He used to put them out after me. I would light them, and he would walk along behind. Well, now somebody walks behind him."]},
+    "story/bower": {"first": ["The roses have come out. In the night, all of them. They might have said something."], "then": ["I shall bring some up to the square, for the stand. A book like that wants a rose by it.", "My wife would have liked you. She liked anybody who tracked mud in and meant well."]}
   },
   "out": {
     "first": [

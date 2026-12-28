@@ -85,6 +85,10 @@ var last_out := -INF
 var last_raid := -INF
 ## HOST. Callable() -> float: after how many days without a visit he comes (0: never). Optional.
 var relapse_days: Callable
+## S17-1: the Snuffer has been beaten (EndingSync): the valley is healed, and no lamp goes out unseen any more. And Callable() -> Vector3 or
+## null: where the compass leads once enough lamps burn.
+var over := false
+var beyond: Callable
 ## Callable() -> Vector3: where the player here stands. Optional.
 var me: Callable
 ## HOST. When the letter comes (in days), or -1.
@@ -277,7 +281,7 @@ func _look_in() -> void:
 			_tell_all("")
 	var days := float(relapse_days.call()) if relapse_days.is_valid() else 0.0
 	var hour := fposmod(t, 1.0) * 24.0
-	if days > 0.0 and longest != "" and t - float(seen[longest]) >= days and (hour >= NIGHT_FROM or hour < NIGHT_TO) and t - last_out >= 0.5:
+	if days > 0.0 and not over and longest != "" and t - float(seen[longest]) >= days and (hour >= NIGHT_FROM or hour < NIGHT_TO) and t - last_out >= 0.5:
 		put_out(longest)
 
 
@@ -389,13 +393,15 @@ func _light(id: String) -> void:
 	if snuffed.has(id):
 		_tell_all(AGAIN + id)
 	else:
-		_tell.append([TELL_AFTER, SilentValley.data().orsa[stage()].told])
+		_tell.append([TELL_AFTER, SilentValley.data().orsa["ready" if beyond.is_valid() and lit.size() == needed() and enough() else stage()].told])
 		_tell_all(id)
 	refresh()
 
 
 ## Which of Orsa's stages it is.
 func stage() -> String:
+	if over:
+		return "won"
 	var s := "dark"
 	for id in LAMPS:
 		if was_lit(id) and (id != SilentValley.LANE or was_lit(SilentValley.DOORSTEP)):
@@ -406,6 +412,15 @@ func stage() -> String:
 	return s
 
 
+## S17-1: how many lamps must burn for the way to the Snuffer to open, and whether they do.
+func needed() -> int:
+	return mini(EndingSync.NEEDED, LAMPS.size() + standing_sites().size())
+
+
+func enough() -> bool:
+	return not standing_sites().is_empty() and lit.size() >= needed()
+
+
 ## The lamps beyond the lane that stand in this world.
 func standing_sites() -> Array:
 	return SilentValley.SITES.filter(func(id: String) -> bool: return sites.get(id) == true)
@@ -414,6 +429,8 @@ func standing_sites() -> Array:
 ## HOST. S11-4: what whoever has come home (`key`: a site's id and ":home") says to `peer`.
 func site_line(peer: int, key: String) -> String:
 	var id := key.trim_suffix(":home")
+	if over:
+		return _next_line("%d/won/%s" % [peer, id], SilentValley.data().site_won[id])
 	if snuffed.has(id) and not lit.has(id):
 		return _next_line("%d/out/%s" % [peer, id], SilentValley.data().site_out)
 	return _next_line("%d/%s" % [peer, id], SilentValley.data().sites[id])
@@ -421,7 +438,11 @@ func site_line(peer: int, key: String) -> String:
 
 ## HOST. What Orsa says to `peer`: the lines of this stage in order, once, and then any of the others.
 func line_for(peer: int) -> String:
-	if snuffed.keys().any(func(id: String) -> bool: return not lit.has(id)):
+	if not over and enough() and beyond.is_valid():  # (S17-1: first of all, the way down)
+		var ready: Dictionary = SilentValley.data().orsa.ready
+		if int(_heard.get("%d/ready" % peer, 0)) < (ready.first as Array).size():
+			return _next_line("%d/ready" % peer, ready)
+	if not over and snuffed.keys().any(func(id: String) -> bool: return not lit.has(id)):
 		return _next_line("%d/out" % peer, SilentValley.data().out)
 	var words: Dictionary = SilentValley.data().orsa[stage()]
 	return _next_line("%d/%s" % [peer, stage()], words)
@@ -466,6 +487,11 @@ func goal() -> Variant:
 	var half := Vector3(0.5, 0.5, 0.5)
 	if not lit.has(SilentValley.DOORSTEP):
 		return Vector3(SilentValley.lamp_of(valley.doorstep)) + half
+	if over:
+		return null
+	var there: Variant = beyond.call() if beyond.is_valid() else null
+	if there != null:
+		return there
 	if not lit.has(SilentValley.LANE):
 		return Vector3(SilentValley.lamp_of(valley.lane)) + half
 	var from: Vector3 = me.call() if me.is_valid() else Vector3(SilentValley.lamp_of(valley.doorstep))
@@ -479,6 +505,8 @@ func goal() -> Variant:
 
 ## What the compass calls it.
 func goal_words() -> String:
+	if lit.has(SilentValley.DOORSTEP) and beyond.is_valid() and beyond.call() != null:
+		return "ending.compass"
 	return "story.compass_lamp" if lit.has(SilentValley.DOORSTEP) else "compass.story"
 
 
@@ -503,9 +531,11 @@ func goals_at(at: Vector3) -> Dictionary:
 		lines.append({"text": Strings.t("goal.lamp_again" if snuffed.has(id) else "goal.lamp_high" if name == "pillar" else "goal.lamp"), "done": bool(structures.lamps.get(id + "/lamp", {}).get("lit", false))})
 		return {"title": Strings.t("goal.title.%s" % ("bridge_small" if name == "bridge" else name)), "lines": lines}
 	var all := LAMPS.size() + standing_sites().size()
-	if lit.size() >= all:
+	if over or lit.size() >= all and not (beyond.is_valid() and beyond.call() != null):
 		return {}
-	lines.append({"text": Strings.t("goal.valley", {"lit": lit.size(), "all": all}), "done": false})
+	if beyond.is_valid() and beyond.call() != null:
+		lines.append({"text": Strings.t("ending.goal.down"), "done": false})
+	lines.append({"text": Strings.t("goal.valley", {"lit": lit.size(), "all": all}), "done": lit.size() >= all})
 	return {"title": Strings.t("goal.title.valley"), "lines": lines}
 
 

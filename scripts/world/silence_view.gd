@@ -4,6 +4,9 @@ extends Node3D
 ## day too, no birds, wind, rain or music; and round each lamp that burns again the colour, one bird and a quiet tune. Only
 ## looks and sounds: what the dark mist costs at night is DarkMist's (which keeps out of what is healed).
 
+## S17-1: how fast it runs out from the city's middle once the Snuffer has been beaten; and how far off the whole tune is heard then.
+const SWEEP := 26.0
+const HEARD := 260.0
 ## How fast the colour spreads from a lamp just lit (blocks a second), and how fast the view follows (per second).
 const SPREAD := 4.5
 const FOLLOW := 0.7
@@ -39,6 +42,9 @@ var wildlife: WildlifeView
 ## Optional: the land in the distance, which is grey there too.
 var far_land: FarLand
 var camera: Callable
+## S17-1. Optional; and Callable() -> bool: the player here is in the Snuffer's hall and will see it when they come up.
+var ending: EndingSync
+var away: Callable
 
 ## How far the colour has come back round each lit lamp: id -> blocks.
 var spread: Dictionary = {}
@@ -46,6 +52,11 @@ var spread: Dictionary = {}
 var grey := 0.0
 var inside := 0.0
 
+## How far from the city's middle the whole valley is healed (blocks).
+var sweep := 0.0
+
+var _was_won := false
+var _finale := 0.0
 var _mm: MultiMesh
 var _since := BANK_SECONDS
 var _tune := AudioStreamPlayer.new()
@@ -109,7 +120,21 @@ func circles() -> Array:
 		var cell: Variant = story.cell_of(id)
 		if cell != null:
 			out.append(Vector3(cell.x + 0.5, cell.z + 0.5, float(spread[id])))
+	if sweep > 0.0 and not story.valley.is_empty():
+		out.push_front(Vector3(story.valley.center.x, story.valley.center.y, sweep))
 	return out
+
+
+## S17-1: the whole valley wakes: at once if it did so long ago, or before the eyes of whoever is here.
+func _wake(delta: float) -> void:
+	var won: bool = story.over
+	if won and not _was_won and (ending == null or not ending.gathered):
+		sweep = SilentValley.RADIUS * 2.0
+	elif won and sweep < SilentValley.RADIUS * 2.0 and not (away.is_valid() and away.call()):
+		if sweep <= 0.0:
+			_finale = 1.0
+		sweep += SWEEP * delta
+	_was_won = won
 
 
 ## How grey it is at `at`, and how far inside the valley that is.
@@ -117,7 +142,7 @@ func here(at: Vector3) -> Vector2:
 	if story.valley.is_empty() or day_night.underground > 0.5:
 		return Vector2.ZERO
 	var p := Vector2(at.x, at.z)
-	return Vector2(SilentValley.grey_at(p, story.valley.center, circles()), SilentValley.inside(p, story.valley.center))
+	return Vector2(SilentValley.grey_at(p, story.valley.center, circles()), 0.0 if p.distance_to(story.valley.center) < sweep else SilentValley.inside(p, story.valley.center))
 
 
 func _process(delta: float) -> void:
@@ -128,6 +153,7 @@ func _process(delta: float) -> void:
 			spread.erase(id)
 			if lights != null and story.cell_of(id) != null:
 				lights.beacons.erase(story.cell_of(id) + Vector3i.UP)
+	_wake(delta)
 	var cam: Camera3D = camera.call() if camera.is_valid() else null
 	if cam == null or story == null:
 		return
@@ -160,14 +186,15 @@ func _color_blocks() -> void:
 	var round_lamps := PackedVector3Array()
 	for v: Vector3 in circles().slice(0, MOST):
 		round_lamps.append(v)
-	var now := [BlockLibrary.last_materials.size(), round_lamps]
+	var is_silent := 0.0 if sweep >= SilentValley.RADIUS * 2.0 else 1.0
+	var now := [BlockLibrary.last_materials.size(), round_lamps, is_silent]
 	if now == _sent:
 		return
 	_sent = now
 	if far_land != null:
-		far_land._mat.set_shader_parameter("silent", Vector4(c.x, c.y, SilentValley.RADIUS, 1.0))
+		far_land._mat.set_shader_parameter("silent", Vector4(c.x, c.y, SilentValley.RADIUS, is_silent if sweep < SilentValley.RADIUS else 0.0))
 	for m in BlockLibrary.last_materials:
-		m.set_shader_parameter("silent", Vector4(c.x, c.y, SilentValley.RADIUS, 1.0))
+		m.set_shader_parameter("silent", Vector4(c.x, c.y, SilentValley.RADIUS, is_silent))
 		m.set_shader_parameter("healed_count", round_lamps.size())
 		if not round_lamps.is_empty():
 			var all := round_lamps.duplicate()
@@ -192,7 +219,7 @@ func _quieten() -> void:
 	if weather != null:
 		weather.quiet = 1.0 - inside
 	if music != null:
-		music.silenced = inside > 0.3
+		music.silenced = inside > 0.3 or _finale > 0.0
 	if wildlife != null:
 		wildlife.visible = inside < 0.5
 
@@ -203,6 +230,9 @@ func _sing(delta: float) -> void:
 		if b[0] <= 0.0:
 			_birds.erase(b)
 			BlockEffects.sound(self, b[1], bird(), 2.0)
+	if _finale > 0.0:
+		_sing_out()
+		return
 	var loud := inside * (1.0 - grey) * (music.volume if music != null else 0.0) if not story.lit.is_empty() else 0.0
 	if _tune.playing:
 		_tune.volume_db = linear_to_db(maxf(loud * TUNE_LOUD, 0.0001))
@@ -215,6 +245,23 @@ func _sing(delta: float) -> void:
 			_tune.stream = load("res://data/music/%s.res" % tune_for(story.lit.size()))
 			_tune.volume_db = -60.0
 			_tune.play()
+
+
+## S17-1: the whole tune, once through, for everybody anywhere near the valley.
+func _sing_out() -> void:
+	var c: Vector2 = story.valley.center
+	var cam: Camera3D = camera.call()
+	var near := Vector2(cam.global_position.x, cam.global_position.z).distance_to(c) < HEARD
+	if _finale >= 1.0 and near:
+		_finale = 0.5
+		_tune.stream = load("res://data/music/%s.res" % TUNES[0][1])
+		_tune.play()
+		for i in 5:
+			_birds.append([3.0 + i * 1.7, cam.global_position + Vector3(6.0 * cos(i * 2.4), 6.0, 6.0 * sin(i * 2.4))])
+	elif not _tune.playing or not near:
+		_tune.stop()
+		_finale = 0.0
+	_tune.volume_db = linear_to_db(maxf(music.volume if music != null else 0.0, 0.0001))
 
 
 ## Puts pale mist round `center`, thickest where the colour ends. Returns how many banks show.

@@ -198,6 +198,14 @@ cannot light them all!"* Behind his door is his den, where every light he ever t
 The land's shape would not change: the lamps, the cottage and the great lamp's hall are added as blocks, as if somebody had built them. The valley
 reaches about 200 blocks from the city, small enough to know by heart, and the hours come from what you do there.
 
+**The end is built (S17-1), a little simpler than sections 4 to 8 tell it.** A passage leads out of a southern corner room of the halls under the city to
+the Snuffer's iron door (IronDoor; world edits, once, never through what somebody has built). Over it hangs a lantern for every lamp of the valley, and it
+opens for good once five of the seven burn. Behind it is the fight as it was tried out with /heart. Won through the door, it counts: it is morning (if
+nobody was left up in the world), everybody comes up into the square, colour runs out over the whole valley, Orsa and all who have come home stand round
+the lamp book, and the players' names are in it. Orsa tells the truth about the page. Prize: his belt of lanterns. Some days later (3; Gentle 4, Bold 2,
+Peaceful 3) he is behind his door again for whoever wants him; the valley stays healed, and no lamp goes out unseen. Not built: mending the square and
+the bell to open the stair, carrying the flame, the choice of what to say to Orsa.
+
 ## In what order to build it
 
 Each step ends in something to play. **If a step isn't fun, we fix it or stop there** before building more.

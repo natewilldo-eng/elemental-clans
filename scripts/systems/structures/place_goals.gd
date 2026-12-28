@@ -20,7 +20,7 @@ static func at(at_point: Vector3, structures: StructureSync, puzzles: PuzzleSync
 	for key: String in structures.repairs:
 		var r: Dictionary = structures.repairs[key]
 		if not r.done and (r.get("counts", {}) as Dictionary).size() > 0 and _inside(at_point, r.origin, r.size):
-			title = "goal.title.%s" % str(r.kind)
+			title = "goal.title.%s" % str(r.kind).get_file()
 			lines.append_array(repair_lines(r))
 			break
 	for key: String in structures.rebuilds:

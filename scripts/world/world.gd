@@ -77,6 +77,8 @@ var hand_view: HandView
 var lantern: LanternSync
 ## S13-1: the story's last scene, to try out.
 var heart: HeartSync
+## S17-1: the story's end: the way to that scene through the iron door, and the morning after.
+var ending: EndingSync
 var heart_view: HeartView
 var raids: RaidSync
 var raid_view: RaidView
@@ -304,6 +306,9 @@ func _ready() -> void:
 	heart = HeartSync.new()
 	heart.name = "HeartSync"  # same path on every peer: its RPCs depend on it
 	add_child(heart)
+	ending = EndingSync.new()
+	ending.name = "EndingSync"  # same path on every peer: its RPCs depend on it
+	add_child(ending)
 	lantern = LanternSync.new()
 	lantern.name = "LanternSync"  # same path on every peer: its RPCs depend on it
 	lantern.allow = storage.allow
@@ -719,6 +724,7 @@ func _start(p_seed: int) -> void:
 	towns.beds = func() -> Array: return health.beds.values()
 	towns.setup(world_seed, building, npc_sync, 1 if edit_sync.is_host else 0, save.envelope.get("towns") if not save.is_empty() else null)
 	_setup_story(save.envelope.get("story") if not save.is_empty() else null)
+	_setup_ending(save.envelope.get("ending") if not save.is_empty() else null)
 	booklet.setup(1 if edit_sync.is_host else 0)
 	enchant.setup(building, booklet, world_seed, 1 if edit_sync.is_host else 0)
 	_setup_characters(save)
@@ -822,6 +828,7 @@ func _start(p_seed: int) -> void:
 		saver.thief = thief.to_save
 		saver.ship = ship.to_save
 		saver.king = king.to_save
+		saver.ending = ending.to_save
 		saver.towns = towns.to_save
 		saver.trades = trades.to_save
 		saver.cloudbells = cloudbells.to_save
@@ -1330,6 +1337,7 @@ func _setup_local_player() -> void:
 	sleigh.told.connect(func(text: String) -> void: prompt.show_message(text))
 	prompt.lantern = lantern
 	prompt.heart = heart
+	prompt.ending = ending
 	heart.told.connect(func(text: String) -> void: prompt.show_message(text))
 	lantern.told.connect(func(text: String) -> void: prompt.show_message(text))
 	prompt.care = pet_care
@@ -1467,6 +1475,8 @@ func _setup_local_player() -> void:
 			here = ship.goals_at(p.global_position)
 		if here.is_empty():
 			here = king.goals_at(p.global_position)
+		if here.is_empty():
+			here = ending.goals_at(p.global_position)
 		if here.is_empty():
 			here = story.goals_at(p.global_position)
 		if here.is_empty():
@@ -1631,6 +1641,7 @@ func _setup_local_player() -> void:
 	prompt.note_opened.connect(trails.read)
 	prompt.note_opened.connect(story.opened)
 	story.told.connect(func(text: String) -> void: banner.announce(text, false))
+	ending.told.connect(func(text: String) -> void: banner.announce(text, false))
 	story.whispered.connect(func(text: String) -> void: prompt.show_message(text))
 	story.me = func() -> Vector3: return p.global_position
 	breeze.me = story.me
@@ -1944,6 +1955,37 @@ func _setup_heart() -> void:
 		if me != null:
 			me.respawn(at)
 			me.rotation.y = yaw)
+
+
+## S17-1: the iron door, and the morning after. `saved`: from EndingSync.to_save(), or null.
+func _setup_ending(saved: Variant) -> void:
+	ending.is_host = edit_sync.is_host
+	ending.local_peer = heart.local_peer
+	ending.world_seed = world_seed
+	ending.story = story
+	ending.heart = heart
+	ending.building = building
+	ending.structures = structures
+	ending.npcs = npc_sync
+	ending.bodies = _player_bodies
+	ending.now = homecoming.now
+	ending.back_days = func() -> float: return Difficulty.king_days(health.level)
+	ending.name_for = pet_sync._player_name
+	ending.id_for = booklet._id_of
+	ending.accessories = MultiplayerManager.accessories
+	ending.keepsake_given.connect(accessory_sync.tell)
+	ending.to_morning = func() -> void: day_night.set_hour(day_night.clock.wake_hour)
+	ending.prize.connect(func(first: bool, full: bool) -> void:
+		story.told.emit(Strings.t("ending.prize_belt" if first else "ending.prize" if ending.names.size() > 0 and ending.gathered else "ending.prize_again"))
+		if full:
+			story.told.emit(Strings.t("thief.prize_full")))
+	ending.setup(saved)
+	silence.ending = ending
+	silence.away = heart.here
+	var dawn := DawnView.new()
+	dawn.name = "DawnView"
+	dawn.setup(ending)
+	add_child(dawn)
 
 
 ## S13-4: the Snuffer's walks through the silent valley.
