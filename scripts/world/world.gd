@@ -99,6 +99,8 @@ var ship: ShipSync
 var ship_view: ShipView
 ## S14-3: the Hollow King under the old cities.
 var king: KingSync
+var lightspire: LightspireSync
+var lightspire_view: LightspireView
 var king_view: KingView
 ## The commands of the debug console.
 var debug: WorldDebug
@@ -324,6 +326,9 @@ func _ready() -> void:
 	ship = ShipSync.new()
 	ship.name = "ShipSync"  # same path on every peer: its RPCs depend on it
 	add_child(ship)
+	lightspire = LightspireSync.new()
+	lightspire.name = "LightspireSync"  # same path on every peer: its RPCs depend on it
+	add_child(lightspire)
 	king = KingSync.new()
 	king.name = "KingSync"  # same path on every peer: its RPCs depend on it
 	add_child(king)
@@ -911,6 +916,7 @@ func _start(p_seed: int) -> void:
 		saver.thief = thief.to_save
 		saver.ship = ship.to_save
 		saver.king = king.to_save
+		saver.lightspire = lightspire.to_save
 		saver.ending = ending.to_save
 		saver.towns = towns.to_save
 		saver.trades = trades.to_save
@@ -1506,12 +1512,15 @@ func _setup_local_player() -> void:
 	add_child(waystone_panel)
 	prompt.waystones = waystones
 	prompt.waystone_chosen.connect(waystone_panel.open_at)
+	prompt.heartstone_chosen.connect(lightspire.request_kindle)
 	waystones.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(WaystoneSync.ERRORS[why])))
 	interactor.furniture_used.connect(func(cell: Vector3i) -> void:
 		if BlockLibrary.is_sign(building.block_at(cell)):
 			sign_panel.write_on(cell)
 		elif building.block_at(cell) == BlockLibrary.WAYSTONE:
 			waystone_panel.open_at(cell)
+		elif lightspire.spire_at(cell) >= 0:
+			lightspire.request_kindle(cell)
 		elif BlockLibrary.is_tape_player(building.block_at(cell)):
 			tapes.request_use(cell, interactor.selected)
 		else:
@@ -1614,6 +1623,8 @@ func _setup_local_player() -> void:
 			here = ship.goals_at(p.global_position)
 		if here.is_empty():
 			here = king.goals_at(p.global_position)
+		if here.is_empty():
+			here = lightspire.goals_at(p.global_position)
 		if here.is_empty():
 			here = baron.goals_at(p.global_position)
 		if here.is_empty():
@@ -2050,6 +2061,7 @@ func _setup_story(saved: Variant) -> void:
 	_setup_thief()
 	_setup_ship()
 	_setup_king()
+	_setup_lightspire()
 	breeze.light = func() -> float: return DayClock.daylight(day_night.brightness)
 	add_child(breeze)
 
@@ -2267,6 +2279,29 @@ func _setup_ship() -> void:
 
 
 ## S14-3: the Hollow King in his halls under the old cities.
+func _setup_lightspire() -> void:
+	lightspire.player_for = edit_sync.player_for
+	lightspire.allow = storage.allow
+	lightspire.local_peer = heart.local_peer
+	if generator != null:
+		lightspire.forget = generator.forget
+	lightspire.setup(building, world_seed, 1 if edit_sync.is_host else 0)
+	health.camp_for = lightspire.camp_for
+	lightspire.told.connect(func(what: String) -> void: story.told.emit(Strings.t("ui.lightspire.%s" % what)))
+	lightspire.woke.connect(func(_i: int) -> void: story.told.emit(Strings.t("ui.lightspire.woke")))
+	if block_lights != null:
+		lightspire.repainted.connect(func(cell: Vector3i, id: int) -> void: block_lights._on_block_changed(cell, 0, id))
+	lightspire_view = LightspireView.new()
+	lightspire_view.name = "LightspireView"
+	lightspire_view.hour = func() -> float: return day_night.clock.hour
+	add_child(lightspire_view)
+	lightspire_view.setup(lightspire)
+	lightspire_view.noticed.connect(func() -> void:
+		if not compass.mine.has("lightspire"):
+			story.told.emit(Strings.t("ui.lightspire.seen")))
+	day_night.spire_weights = func() -> Vector2: return lightspire_view.amounts
+
+
 func _setup_king() -> void:
 	king.is_host = edit_sync.is_host
 	king.local_peer = heart.local_peer

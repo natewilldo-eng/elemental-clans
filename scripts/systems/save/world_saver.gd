@@ -114,6 +114,8 @@ var ship: Callable
 var towns: Callable
 ## Returns KingSync.to_save() (S14-3), saved as "king".
 var king: Callable
+## Returns LightspireSync.to_save() (S22-1), saved as "lightspire".
+var lightspire: Callable
 ## Returns EndingSync.to_save() (S17-1), saved as "ending".
 var ending: Callable
 ## Returns VillageSync.to_save() (S6-9), saved as "villages".
@@ -365,6 +367,8 @@ func _envelope() -> Dictionary:
 		extras["ship"] = ship.call()
 	if towns.is_valid():
 		extras["towns"] = towns.call()
+	if lightspire.is_valid():
+		extras["lightspire"] = lightspire.call()
 	if king.is_valid():
 		extras["king"] = king.call()
 	if ending.is_valid():

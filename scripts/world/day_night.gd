@@ -36,6 +36,9 @@ var place_weights: Callable
 var coast_amount := 0.0
 var ruinwood_amount := 0.0
 var _place_target := Vector2.ZERO
+## S22-1: Callable() -> Vector2: how much the player stands in Lightspire's light (x) and in its dark (y), 0..1 (LightspireView.amounts).
+var spire_weights: Callable
+var spire_amounts := Vector2.ZERO
 ## S5-10: how hard it rains and how thick the fog bank round the camera is (0..1), set by WeatherView.
 var rain_amount := 0.0
 var fog_amount := 0.0
@@ -166,6 +169,10 @@ func _follow_grove(delta: float) -> void:
 	grove_amount = move_toward(grove_amount, _grove_target, delta / fade)
 	highland_amount = move_toward(highland_amount, _highland_target, delta / float(clock.highlands.get("fade_seconds", 4.0)))
 	coast_amount = move_toward(coast_amount, _place_target.x, delta / float(clock.coast.get("fade_seconds", 4.0)))
+	if spire_weights.is_valid():
+		var to: Vector2 = spire_weights.call()
+		spire_amounts = Vector2(move_toward(spire_amounts.x, to.x, delta / float(clock.bright.get("fade_seconds", 4.0))),
+			move_toward(spire_amounts.y, to.y, delta / float(clock.gloom.get("fade_seconds", 4.0))))
 	ruinwood_amount = move_toward(ruinwood_amount, _place_target.y, delta / float(clock.ruinwood.get("fade_seconds", 4.0)))
 
 
@@ -309,6 +316,7 @@ static func with_highlands(look: Dictionary, hl: Dictionary, amount: float) -> D
 func apply() -> void:
 	PetBody.night = PetBody.night_from_hour(clock.hour)  # night-glowing creatures shine with it
 	var look := look_at(clock, clock.hour, grove_amount, highland_amount, coast_amount, ruinwood_amount)
+	look = with_place(with_place(look, clock.bright, spire_amounts.x), clock.gloom, spire_amounts.y)
 	look = Weather.with_rain(look, rain_amount)
 	look = WeatherEvents.with_storm(look, storm_amount)
 	look = Weather.with_fog(look, fog_amount)

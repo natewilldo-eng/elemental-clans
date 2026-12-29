@@ -64,8 +64,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# Fields and crops, a tile for each stage in the order of their blocks (S9-4)
 	FARMLAND, FARMLAND_WET, WHEAT_0, WHEAT_1, WHEAT_2, WHEAT_3, CARROTS_0, CARROTS_1, CARROTS_2, CARROTS_3, BEANS_0, BEANS_1, BEANS_2, BEANS_3,
 	# The halves of a double chest (S19-1): no frame where they meet. LEFT and RIGHT as you stand before it; a top by where it goes on
-	CHEST_FRONT_LEFT, CHEST_FRONT_RIGHT, CHEST_BACK_LEFT, CHEST_BACK_RIGHT, CHEST_TOP_X_ON, CHEST_TOP_X_BACK, CHEST_TOP_Z_ON, CHEST_TOP_Z_BACK }
-const TILE_COUNT := 121
+	CHEST_FRONT_LEFT, CHEST_FRONT_RIGHT, CHEST_BACK_LEFT, CHEST_BACK_RIGHT, CHEST_TOP_X_ON, CHEST_TOP_X_BACK, CHEST_TOP_Z_ON, CHEST_TOP_Z_BACK,
+	# Lightspire (S22-1): from SPIRESTONE on in the order of the blocks
+	GLIMMER_TOP, GLIMMER_SIDE, SPIRESTONE, LIGHT_CRYSTAL, DARK_CRYSTAL, LIGHT_SHARDS, DARK_SHARDS, LIGHT_VEIN, DULL_VEIN, HEARTSTONE, HEARTSTONE_LIT, CRYSTAL_LAMP, SPIRE_BRICKS }
+const TILE_COUNT := 134
 ## Bark on its side -> the bark it is.
 const LYING_OF := {Tile.LOG_LYING: Tile.LOG_SIDE, Tile.BIRCH_LYING: Tile.BIRCH_SIDE, Tile.PINE_LYING: Tile.PINE_SIDE, Tile.ELDER_LYING: Tile.ELDER_SIDE}
 
@@ -241,6 +243,10 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_glowcap(img, rng)
 		Tile.CLOUDBELL:
 			_cloudbell(img, rng)
+		Tile.LIGHT_SHARDS:
+			_shards(img, rng, Color(0.96, 0.82, 0.5), Color(1.0, 0.97, 0.82))
+		Tile.DARK_SHARDS:
+			_shards(img, rng, Color(0.25, 0.17, 0.37), Color(0.5, 0.38, 0.7))
 		Tile.FARMLAND, Tile.FARMLAND_WET:
 			_farmland(img, rng, kind == Tile.FARMLAND_WET)
 		Tile.BIRCH_SAPLING:
@@ -915,6 +921,21 @@ static func _glowcap(img: Image, rng: RandomNumberGenerator) -> void:
 					var p := Vector2i(cx + dx, top + dy)
 					if p.x >= 0 and p.x < TILE and p.y >= 0:
 						img.set_pixelv(p, Color(0.9, 1.0, 0.95) if rng.randf() < 0.15 else cap.darkened(rng.randf_range(0.0, 0.1)))
+
+
+## S22-1: a cluster of crystal points growing out of the ground, each with a lit side and a shaded one.
+static func _shards(img: Image, rng: RandomNumberGenerator, base: Color, glint: Color) -> void:
+	img.fill(Color(0, 0, 0, 0))
+	for s: Array in [[9, 11, -0.28, 2.2], [23, 10, 0.3, 2.0], [16, 19, 0.04, 3.0], [12, 7, -0.1, 1.7], [21, 6, 0.12, 1.6]]:
+		var high: float = s[1] + rng.randf_range(-1.5, 2.5)
+		var lean: float = s[2]
+		var wide: float = s[3]
+		for i in int(high):
+			var mid: float = s[0] + lean * i
+			var half := wide * minf(1.0, (high - i) / (high * 0.4))
+			for x in range(ceili(mid - half), floori(mid + half) + 1):
+				if x >= 0 and x < TILE:
+					img.set_pixel(x, TILE - 1 - i, glint if absf(x - mid) < 0.55 else base.lightened(0.14) if x < mid else base.darkened(0.16))
 
 
 ## S8-13: a tall arched stem with pale blue bells hanging from it, lit from inside (GLOW), over a few silvery leaves.

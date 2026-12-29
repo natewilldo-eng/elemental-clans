@@ -28,6 +28,7 @@ func register(console: DebugConsole) -> void:
 	console.add_command("thief", cmd_thief)
 	console.add_command("ship", cmd_ship)
 	console.add_command("king", cmd_king)
+	console.add_command("lightspire", cmd_lightspire)
 	console.add_command("town", cmd_town)
 	console.add_command("hurt", cmd_hurt)
 	console.add_command("hunger", cmd_hunger)
@@ -210,6 +211,20 @@ func cmd_town(_args: PackedStringArray) -> String:
 	if not w.edit_sync.is_host:
 		return Strings.t("debug.host_only")
 	return Strings.t("debug.town", {"n": w.towns.hurry()})
+
+
+## S22-1: /lightspire: to the first spire's camp; /lightspire wake: the spire of the district you are in wakes (host).
+func cmd_lightspire(args: PackedStringArray) -> String:
+	if not w.edit_sync.is_host or w.local_player == null:
+		return Strings.t("debug.host_only")
+	if not LightspireSync.exists():
+		return Strings.t("debug.lightspire_no")
+	if args.size() > 0 and args[0] == "wake":
+		var at := w.local_player.global_position
+		w.lightspire.begin(Lightspire.district(w.world_seed, floori(at.x), floori(at.z)))
+	else:
+		(w.local_player as PlayerController).respawn(Lightspire.camp_spot(w.world_seed, 0))
+	return Strings.t("debug.lightspire")
 
 
 ## S14-3: /king: in the halls under an old city: the Hollow King's gate opens, and he is at home (host).

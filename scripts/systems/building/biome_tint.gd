@@ -16,7 +16,7 @@ var _patches := FastNoiseLite.new()
 
 ## Not const: a const list read by several threads at once can give the wrong entry (Godot 4.4), and the
 ## terrain is made on many threads.
-static var BIOMES: Array[String] = ["meadow", "grove", "highlands", "coast", "ruinwood", "dry", "lush"]
+static var BIOMES: Array[String] = ["meadow", "grove", "highlands", "coast", "ruinwood", "lightspire", "dry", "lush"]
 
 
 func _init(p_seed: int) -> void:
@@ -48,6 +48,7 @@ func at(x: int, z: int) -> Color:
 	if TerrainGenerator.version >= 6:
 		c = c.lerp(_colors["ruinwood"], TerrainGenerator.ruinwood_weight(world_seed, x, z))
 		c = c.lerp(_colors["coast"], TerrainGenerator.coast_weight(world_seed, x, z))
+	c = c.lerp(_colors["lightspire"], Lightspire.weight(world_seed, x, z))
 	var p := _patches.get_noise_2d(x, z)
 	var patch: Color = _colors["dry"] if p > 0.0 else _colors["lush"]
 	return c * Color.WHITE.lerp(patch, smoothstep(0.05, 0.5, absf(p)))

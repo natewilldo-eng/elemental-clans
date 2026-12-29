@@ -19,6 +19,9 @@ const COAST_DEFAULTS := {"fog_color": "#cde8f4", "sky": "#2f8fe0", "light_tint":
 	"fade_seconds": 4.0}
 const RUINWOOD_DEFAULTS := {"fog_color": "#b4bd7c", "sky": "#7fae9c", "light_tint": "#f6e6a0", "fog_density": 0.011, "mix": 0.5,
 	"fade_seconds": 4.0}
+## S22-1: Lightspire where its spires burn, and where they are dark.
+const BRIGHT_DEFAULTS := {"fog_color": "#ffe6bd", "sky": "#6d9ae4", "light_tint": "#fff2d8", "fog_density": 0.003, "mix": 0.4, "fade_seconds": 4.0}
+const GLOOM_DEFAULTS := {"fog_color": "#6d5a96", "sky": "#40356e", "light_tint": "#a596d2", "fog_density": 0.009, "mix": 0.8, "fade_seconds": 4.0}
 const MIST_DEFAULTS := {"fog_color": "#e2e6ea", "fog_density": 0.02, "from": 4.8, "peak": 6.4, "gone": 9.0}
 const DEFAULTS := {
 	"day_length_seconds": 1200.0,
@@ -58,6 +61,9 @@ var grove: Dictionary = {}
 var highlands: Dictionary = {}
 ## S5-10: the looks of the coast and of Ruinwood: as highlands, and sky: Color (high up).
 var coast: Dictionary = {}
+## S22-1: as coast: Lightspire's bright and dark districts.
+var bright: Dictionary = {}
+var gloom: Dictionary = {}
 var ruinwood: Dictionary = {}
 ## S4-13: morning mist in the open meadow: {fog_color: Color, fog_density, from, peak, gone: float}.
 ## It thickens from `from` to `peak` and is gone by `gone` (hours).
@@ -87,6 +93,10 @@ static func from_settings(settings: Variant) -> DayClock:
 	c.coast.mix = clampf(c.coast.mix, 0.0, 1.0)
 	c.ruinwood = _parse_block(s.get("ruinwood"), RUINWOOD_DEFAULTS, ["fog_color", "sky", "light_tint"], ["fog_density", "mix", "fade_seconds"])
 	c.ruinwood.mix = clampf(c.ruinwood.mix, 0.0, 1.0)
+	c.bright = _parse_block(s.get("lightspire_bright"), BRIGHT_DEFAULTS, ["fog_color", "sky", "light_tint"], ["fog_density", "mix", "fade_seconds"])
+	c.bright.mix = clampf(c.bright.mix, 0.0, 1.0)
+	c.gloom = _parse_block(s.get("lightspire_dark"), GLOOM_DEFAULTS, ["fog_color", "sky", "light_tint"], ["fog_density", "mix", "fade_seconds"])
+	c.gloom.mix = clampf(c.gloom.mix, 0.0, 1.0)
 	c.morning_mist = _parse_block(s.get("morning_mist"), MIST_DEFAULTS, ["fog_color"], ["fog_density", "from", "peak", "gone"])
 	if not (c.morning_mist.from < c.morning_mist.peak and c.morning_mist.peak < c.morning_mist.gone):
 		c.morning_mist = _parse_block({}, MIST_DEFAULTS, ["fog_color"], ["fog_density", "from", "peak", "gone"])

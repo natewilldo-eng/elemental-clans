@@ -105,7 +105,8 @@ const TOP_PLANK_SLAB := 234     # 234-238
 ## S19-1: the halves of a double chest, by the way a chest faces: the left one as you stand before it, and the right one.
 const CHEST_LEFT := 249         # 249-252
 const CHEST_RIGHT := 253        # 253-256
-const LAST_ID := 256
+## 257-268: Lightspire's (TerrainGenerator.GLIMMER_TURF and on; S22-1).
+const LAST_ID := 268
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE}
@@ -247,6 +248,12 @@ const COLORS := {
 	247: Color(0.2, 0.85, 0.35), 248: Color(0.95, 0.96, 0.99),
 	249: Color(0.62, 0.45, 0.27), 250: Color(0.62, 0.45, 0.27), 251: Color(0.62, 0.45, 0.27), 252: Color(0.62, 0.45, 0.27),
 	253: Color(0.62, 0.45, 0.27), 254: Color(0.62, 0.45, 0.27), 255: Color(0.62, 0.45, 0.27), 256: Color(0.62, 0.45, 0.27),
+	TerrainGenerator.GLIMMER_TURF: Color(0.44, 0.62, 0.56), TerrainGenerator.SPIRESTONE: Color(0.55, 0.53, 0.62),
+	TerrainGenerator.LIGHT_CRYSTAL: Color(1.0, 0.88, 0.6), TerrainGenerator.DARK_CRYSTAL: Color(0.28, 0.2, 0.4),
+	TerrainGenerator.LIGHT_SHARDS: Color(1.0, 0.9, 0.64), TerrainGenerator.DARK_SHARDS: Color(0.3, 0.22, 0.42),
+	TerrainGenerator.LIGHT_VEIN: Color(0.8, 0.72, 0.6), TerrainGenerator.DULL_VEIN: Color(0.42, 0.38, 0.52),
+	TerrainGenerator.HEARTSTONE: Color(0.36, 0.3, 0.48), TerrainGenerator.HEARTSTONE_LIT: Color(1.0, 0.88, 0.6),
+	TerrainGenerator.CRYSTAL_LAMP: Color(1.0, 0.88, 0.6), TerrainGenerator.SPIRE_BRICKS: Color(0.62, 0.6, 0.69),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -254,12 +261,14 @@ const TRANSPARENT := [GLASS]
 const PLANTS := [TerrainGenerator.FLOWER, SAPLING, TerrainGenerator.FERN, TerrainGenerator.GLOWCAP,
 	BIRCH_SAPLING, PINE_SAPLING, ELDER_SAPLING, TerrainGenerator.BEACH_GRASS, TerrainGenerator.TALL_GRASS, TerrainGenerator.REEDS,
 	TerrainGenerator.BUSH, TerrainGenerator.BERRY_BUSH, TerrainGenerator.RIPE_BERRY_BUSH, TerrainGenerator.WATER_LILY, TerrainGenerator.CLOUDBELL,
-	222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233]
+	222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, TerrainGenerator.LIGHT_SHARDS, TerrainGenerator.DARK_SHARDS]
 ## Plants that glow softly (drawn with the GLOW material: bright pixels give off light).
-const GLOWING := [TerrainGenerator.GLOWCAP, TerrainGenerator.CLOUDBELL]
+const GLOWING := [TerrainGenerator.GLOWCAP, TerrainGenerator.CLOUDBELL, TerrainGenerator.LIGHT_SHARDS]
+## Full cubes that do (S22-1; the hearth's fire shows at night, and melts the snow on it).
+const GLOWING_CUBES := [HEARTH, TerrainGenerator.LIGHT_CRYSTAL, TerrainGenerator.LIGHT_VEIN, TerrainGenerator.HEARTSTONE_LIT]
 ## Lanterns glow by their texture too (S4-12): their bright panes give off light, so a lantern too far
 ## away for one of BlockLights' real lights still shows at night.
-const GLOWING_SMALL := [LANTERN, SUNRISE_LANTERN]
+const GLOWING_SMALL := [LANTERN, SUNRISE_LANTERN, TerrainGenerator.CRYSTAL_LAMP]
 ## Blocks smaller than their cell: id -> the box they fill (also their collision box).
 const SMALL := {
 	LANTERN: AABB(Vector3(0.28, 0.0, 0.28), Vector3(0.44, 0.62, 0.44)),
@@ -274,9 +283,12 @@ const SMALL := {
 	RUG_GREEN: AABB(Vector3.ZERO, Vector3(1.0, 0.04, 1.0)),
 	PET_BED: AABB(Vector3.ZERO, Vector3(1.0, 0.3, 1.0)),
 	TerrainGenerator.SEA_GLASS: AABB(Vector3(0.3, 0.0, 0.34), Vector3(0.4, 0.22, 0.32)),
+	TerrainGenerator.CRYSTAL_LAMP: AABB(Vector3(0.3, 0.0, 0.3), Vector3(0.4, 0.8, 0.4)),
 }
 ## Blocks a plant can be placed on.
-const SOIL := [TerrainGenerator.GRASS, TerrainGenerator.DIRT, TerrainGenerator.MOSS]
+const SOIL := [TerrainGenerator.GRASS, TerrainGenerator.DIRT, TerrainGenerator.MOSS, TerrainGenerator.GLIMMER_TURF]
+## Crystal shards stand on these too (S22-1).
+const CRYSTAL_GROUND := [TerrainGenerator.SPIRESTONE, TerrainGenerator.LIGHT_VEIN, TerrainGenerator.DULL_VEIN]
 ## Beach grass and reeds grow on these too (S5-3, S5-5).
 const BEACH := [SAND, TerrainGenerator.SHELL_SAND]
 const SHADER_PATH := "res://scripts/systems/building/block.gdshader"
@@ -300,7 +312,8 @@ static func can_grow(plant: int, ground: int) -> bool:
 		return is_water(ground)
 	if Farming.is_crop(plant):
 		return Farming.is_farmland(ground)
-	return ground in SOIL or (plant in [TerrainGenerator.BEACH_GRASS, TerrainGenerator.REEDS] and ground in BEACH)
+	return ground in SOIL or (plant in [TerrainGenerator.BEACH_GRASS, TerrainGenerator.REEDS] and ground in BEACH) \
+		or (plant in [TerrainGenerator.LIGHT_SHARDS, TerrainGenerator.DARK_SHARDS] and ground in CRYSTAL_GROUND)
 
 
 ## S9-7: true for a slab in the upper half of its cell.
@@ -350,6 +363,10 @@ static func item_block(id: int) -> int:
 		return TerrainGenerator.BERRY_BUSH  # (its berries come too: BuildingController)
 	if id == PET_BOWL_FULL:
 		return PET_BOWL
+	if id in [TerrainGenerator.LIGHT_VEIN, TerrainGenerator.DULL_VEIN]:
+		return TerrainGenerator.SPIRESTONE
+	if id in [TerrainGenerator.DARK_CRYSTAL, TerrainGenerator.DARK_SHARDS, TerrainGenerator.HEARTSTONE, TerrainGenerator.HEARTSTONE_LIT]:
+		return -1
 	if Farming.is_farmland(id):
 		return TerrainGenerator.DIRT
 	if Farming.is_crop(id):
@@ -731,7 +748,7 @@ static func build() -> VoxelBlockyLibrary:
 				cube.transparency_index = 1
 				cube.set_material_override(0, see_through)
 			else:
-				cube.set_material_override(0, glow if id == HEARTH else opaque)  # (its fire shows at night, and melts the snow on it)
+				cube.set_material_override(0, glow if id in GLOWING_CUBES else opaque)
 			model = cube
 		var index := library.add_model(model)
 		assert(index == id, "BlockLibrary model order must match block ids")
@@ -1023,6 +1040,15 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.COAL_ORE)
 		TerrainGenerator.IRON_ORE:
 			return all.call(BlockTextures.Tile.IRON_ORE)
+		TerrainGenerator.GLIMMER_TURF:
+			var g: Array[int] = all.call(BlockTextures.Tile.GLIMMER_SIDE)
+			g[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.GLIMMER_TOP
+			g[VoxelBlockyModel.SIDE_NEGATIVE_Y] = BlockTextures.Tile.SPIRESTONE
+			return g
+		TerrainGenerator.SPIRESTONE, TerrainGenerator.LIGHT_CRYSTAL, TerrainGenerator.DARK_CRYSTAL, TerrainGenerator.LIGHT_SHARDS, TerrainGenerator.DARK_SHARDS, \
+		TerrainGenerator.LIGHT_VEIN, TerrainGenerator.DULL_VEIN, TerrainGenerator.HEARTSTONE, TerrainGenerator.HEARTSTONE_LIT, TerrainGenerator.CRYSTAL_LAMP, \
+		TerrainGenerator.SPIRE_BRICKS:  # (in the order of their tiles)
+			return all.call(BlockTextures.Tile.SPIRESTONE + id - TerrainGenerator.SPIRESTONE)
 		TerrainGenerator.PATH:
 			var p: Array[int] = all.call(BlockTextures.Tile.DIRT)
 			p[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.PATH_TOP

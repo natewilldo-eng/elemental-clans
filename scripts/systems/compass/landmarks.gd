@@ -45,6 +45,8 @@ static func all(world_seed: int) -> Array:
 		var gc: Vector2i = g.center
 		out.append({"id": "glade/" + str(g.key), "name_key": "landmark.glade", "center": Vector2(gc.x + 0.5, gc.y + 0.5),
 			"radius": 8.0 + REACH})
+	if TerrainGenerator.version >= 14:
+		out.append({"id": "lightspire", "name_key": "biome.lightspire", "center": Lightspire.center(world_seed), "radius": Lightspire.RADIUS + 20.0})
 	_mutex.lock()
 	_cache[key] = out
 	_mutex.unlock()

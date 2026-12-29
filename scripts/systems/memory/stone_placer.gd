@@ -69,7 +69,7 @@ static func stones(world_seed: int, verse_count: int, job: Dictionary = {}) -> A
 			var y := TerrainGenerator.height_at(world_seed, x, z) + 1
 			if TerrainGenerator.block_at(world_seed, x, y, z) != TerrainGenerator.AIR \
 					or TerrainGenerator.block_at(world_seed, x, y + 1, z) != TerrainGenerator.AIR \
-					or not TerrainGenerator.block_at(world_seed, x, y - 1, z) in _soil:
+					or not TerrainGenerator.block_at(world_seed, x, y - 1, z) in _soil or Lightspire.on(world_seed, x, z):
 				continue  # a tree, a flower or a rock is in the way
 			out.append({"key": "s%d_%d" % [rx, rz], "cell": Vector3i(x, y, z),
 				"verse_index": (out.size() + shift) % verse_count})

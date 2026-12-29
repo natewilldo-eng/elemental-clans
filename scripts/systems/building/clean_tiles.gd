@@ -16,6 +16,8 @@ const PLANK := Color(0.74, 0.57, 0.35)
 const MOSS := Color(0.28, 0.47, 0.21)
 const CITY := Color(0.65, 0.62, 0.55)
 const SEA_STONE := Color(0.46, 0.475, 0.48)
+const GLIMMER := Color(0.44, 0.62, 0.56)
+const SPIRESTONE := Color(0.55, 0.53, 0.62)
 const SNOW := Color(0.93, 0.95, 0.98)
 
 
@@ -83,6 +85,39 @@ static func paint(img: Image, kind: int, variant: int) -> bool:
 			_ore(img, shared, own, Color(0.13, 0.13, 0.15), Color(0.3, 0.31, 0.35))
 		BlockTextures.Tile.IRON_ORE:
 			_ore(img, shared, own, Color(0.72, 0.45, 0.3), Color(0.9, 0.68, 0.52))
+		BlockTextures.Tile.GLIMMER_TOP:
+			_tones(img, shared, own, GLIMMER, 3, 0.04)
+			_blades(img, own, 7, GLIMMER)
+			_specks(img, own, 3, Color(0.78, 0.92, 0.86))
+		BlockTextures.Tile.GLIMMER_SIDE:
+			_stone(img, shared, own, SPIRESTONE)
+			_fringe(img, shared, own, GLIMMER, 4, 6)
+		BlockTextures.Tile.SPIRESTONE:
+			_stone(img, shared, own, SPIRESTONE)
+		BlockTextures.Tile.LIGHT_CRYSTAL:
+			_crystal(img, shared, own, Color(0.79, 0.66, 0.42), Color(1.0, 0.95, 0.76))
+		BlockTextures.Tile.DARK_CRYSTAL:
+			_crystal(img, shared, own, Color(0.24, 0.17, 0.35), Color(0.47, 0.35, 0.66))
+		BlockTextures.Tile.LIGHT_VEIN:
+			_vein(img, shared, own, Color(1.0, 0.93, 0.68), Color(0.82, 0.68, 0.45))
+		BlockTextures.Tile.DULL_VEIN:
+			_vein(img, shared, own, Color(0.3, 0.22, 0.43), Color(0.4, 0.34, 0.5))
+		BlockTextures.Tile.HEARTSTONE:
+			_heartstone(img, own, Color(0.27, 0.19, 0.4), Color(0.45, 0.34, 0.62))
+		BlockTextures.Tile.HEARTSTONE_LIT:
+			_heartstone(img, own, Color(0.98, 0.84, 0.52), Color(1.0, 0.97, 0.84))
+		BlockTextures.Tile.CRYSTAL_LAMP:
+			_crystal(img, shared, own, Color(0.96, 0.82, 0.54), Color(1.0, 0.97, 0.84))
+			for y in T:
+				for x in T:
+					if y < 6 or y > T - 6 or x < 11 or x > 20:
+						img.set_pixel(x, y, SPIRESTONE.darkened(0.25 if y in [5, T - 5] else 0.1))
+		BlockTextures.Tile.SPIRE_BRICKS:
+			_bricks(img, own)
+			for y in T:
+				for x in T:
+					var v := img.get_pixel(x, y).get_luminance()
+					img.set_pixel(x, y, Color(v * 1.07, v * 1.03, v * 1.22))
 		BlockTextures.Tile.PATH_TOP:
 			_tones(img, shared, own, Color(0.61, 0.48, 0.33), 3, 0.025)
 			_specks(img, own, 5, Color(0.68, 0.62, 0.52))
@@ -279,6 +314,57 @@ static func _skystone(img: Image, shared: RandomNumberGenerator, own: RandomNumb
 				img.set_pixel(x, y, Color(0.78, 0.92, 1.0))
 			elif v < 0.045:
 				img.set_pixel(x, y, Color(0.47, 0.73, 0.95))
+
+
+## S22-1: crystal: flat facets, each with its own tone, and bright edges where they meet.
+static func _crystal(img: Image, shared: RandomNumberGenerator, own: RandomNumberGenerator, base: Color, edge: Color) -> void:
+	var mid := Vector2(own.randf_range(11.0, 20.0), own.randf_range(11.0, 20.0))  # where the facets meet
+	var rim: Array[Vector2] = [Vector2(0, 0), Vector2(shared.randf_range(11.0, 20.0), 0), Vector2(T, 0), Vector2(T, shared.randf_range(11.0, 20.0)), Vector2(T, T)]
+	rim.append_array([Vector2(rim[1].x, T), Vector2(0, T), Vector2(0, rim[3].y)] as Array[Vector2])
+	rim.remove_at(6)  # (six facets are enough)
+	rim.remove_at(2)
+	var tone: Array[float] = []
+	for i in rim.size():
+		tone.append([0.1, 0.03, -0.07, -0.1, -0.03, 0.06][i] + own.randf_range(-0.035, 0.035))  # (the light comes from the upper left)
+	for y in T:
+		for x in T:
+			var p := Vector2(x + 0.5, y + 0.5) - mid
+			for i in rim.size():
+				var a := rim[i] - mid
+				var b := rim[(i + 1) % rim.size()] - mid
+				if a.cross(p) >= 0.0 and p.cross(b) >= 0.0:
+					var near := minf(a.cross(p) / a.length(), p.cross(b) / b.length())
+					var c := _shade(base, tone[i])
+					img.set_pixel(x, y, c.lerp(edge, 0.75) if near < 0.5 else c.lerp(edge, 0.18) if near < 1.6 else c)
+					break
+
+
+## S22-1: spirestone with a seam of crystal running through it.
+static func _vein(img: Image, shared: RandomNumberGenerator, own: RandomNumberGenerator, bright: Color, rim: Color) -> void:
+	_stone(img, shared, own, SPIRESTONE)
+	var g := _grid(shared, own, 4)
+	for y in T:
+		for x in T:
+			var v := absf(_at(g, 4, x, y) - 0.5)
+			if v < 0.045:
+				img.set_pixel(x, y, bright)
+			elif v < 0.085:
+				img.set_pixel(x, y, rim)
+
+
+## S22-1: a framed stone with a star cut into it, that burns or does not.
+static func _heartstone(img: Image, own: RandomNumberGenerator, star: Color, core: Color) -> void:
+	for y in T:
+		for x in T:
+			var p := Vector2(absf(x - 15.5), absf(y - 15.5))
+			var c := SPIRESTONE.darkened(0.12 + own.randf_range(-0.02, 0.02))
+			if maxf(p.x, p.y) > 13.0:
+				c = SPIRESTONE.lightened(0.12 if maxf(p.x, p.y) < 15.0 else 0.0)
+			elif sqrt(p.x) + sqrt(p.y) < 3.45 or p.x + p.y < 6.5:  # (four points)
+				c = core if p.length() < 3.6 else star
+			elif sqrt(p.x) + sqrt(p.y) < 3.85:
+				c = SPIRESTONE.darkened(0.4)
+			img.set_pixel(x, y, c)
 
 
 ## S8-12: stone with lumps of ore in it, each with a lit facet and a dark edge. They keep off the tile's edges.

@@ -16,7 +16,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 53
+const FORMAT_VERSION := 54
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -326,7 +326,12 @@ static func migrate(env: Dictionary) -> Dictionary:
 		if not data.get("planes") is Array:
 			data["planes"] = []
 		data["format_version"] = 53
-	# if v < 54: ...future migration steps go here, in order...
+	if v < 54:
+		# v53 -> v54: which spires of Lightspire burn (S22-1): the first. Whether there is an island: use_terrain_of() works it out.
+		if not data.get("lightspire") is Dictionary:
+			data["lightspire"] = {}
+		data["format_version"] = 54
+	# if v < 55: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 
@@ -399,12 +404,12 @@ static func terrain_version_of(envelope: Dictionary) -> int:
 
 
 ## Gives the world in `save` (a successful load()) the catacombs if its terrain is version 8 (S5-36), the hedge mazes
-## if it is 9 (S7-9), the caves if it is 10 (S8-2), coal and iron in the rock if it is 11 (S8-12), and the Hollow King's halls if it is 12 (S14-3): those versions only add to the one before. Where someone has built or dug in the way, the land stays
+## if it is 9 (S7-9), the caves if it is 10 (S8-2), coal and iron in the rock if it is 11 (S8-12), and the Hollow King's halls if it is 12 (S14-3), and Lightspire if it is 13 (S22-1; not where someone changed something on the spot): those versions only add to the one before. Where someone has built or dug in the way, the land stays
 ## as it is. Sets TerrainGenerator.version, Catacombs.closed, Mazes.closed, Caves.closed and ThroneHalls.closed for the world. Returns false if its terrain cannot be built.
 static func use_terrain_of(save: Dictionary) -> bool:
 	var env: Dictionary = save.envelope
 	var made_with := terrain_version_of(env)
-	if made_with in [8, 9, 10, 11, 12]:
+	if made_with in [8, 9, 10, 11, 12, 13]:
 		var log: WorldEditLog = save.log
 		var edits := {}
 		for key: Variant in log.chunk_keys():
@@ -418,14 +423,38 @@ static func use_terrain_of(save: Dictionary) -> bool:
 			env["closed_caves"] = Caves.closed_by(log.world_seed, changed)
 		# (12, S8-12: ore only where there was plain stone: nothing to keep clear of)
 		Catacombs.close(env.get("closed_catacombs"))
-		if TerrainGenerator.use_version(13):
+		if made_with <= 12 and TerrainGenerator.use_version(13):
 			env["closed_thrones"] = ThroneHalls.closed_by(log.world_seed, edits)
 		env["terrain_version"] = 13
+		if Lightspire.may_rise(log.world_seed, changed) and TerrainGenerator.use_version(14):
+			env["terrain_version"] = 14
+			_clear_the_island(env, log.world_seed)
+	Lightspire.light((env.lightspire as Dictionary).get("lit") if env.get("lightspire") is Dictionary else null)
 	Catacombs.close(env.get("closed_catacombs"))
 	Mazes.close(env.get("closed_mazes"))
 	Caves.close(env.get("closed_caves"))
 	ThroneHalls.close(env.get("closed_thrones"))
 	return TerrainGenerator.use_version(terrain_version_of(env))
+
+
+## S22-1: boats, pets and players who were out at sea where Lightspire comes up are beside it now.
+static func _clear_the_island(env: Dictionary, world_seed: int) -> void:
+	for field: String in ["boats", "sleds", "jeeps", "planes", "pets"]:
+		if env.get(field) is Array:
+			for e: Variant in env[field]:
+				if e is Dictionary and _is_spot(e.get("pos"), 3):
+					var at := Lightspire.clear_of(world_seed, Vector3(e.pos[0], e.pos[1], e.pos[2]))
+					e["pos"] = [at.x, at.y, at.z]
+	if env.get("places") is Dictionary:
+		for pid: Variant in env.places:
+			var c: Variant = env.places[pid]
+			if _is_spot(c, 4):
+				var at := Lightspire.clear_of(world_seed, Vector3(c[0], c[1], c[2]))
+				env.places[pid] = [at.x, at.y, at.z, c[3]]
+
+
+static func _is_spot(p: Variant, n: int) -> bool:
+	return p is Array and (p as Array).size() == n and (p as Array).all(func(v: Variant) -> bool: return (v is float or v is int) and is_finite(float(v)))
 
 
 ## Rebuilds pets from a loaded envelope and lets them "live" through the time the game was closed.

@@ -77,6 +77,13 @@ func take_found() -> Array:
 	return out
 
 
+## S22-1: the land made from now on is worked out anew (a spire of Lightspire has woken).
+func forget() -> void:
+	_columns_mutex.lock()
+	_columns.clear()
+	_columns_mutex.unlock()
+
+
 func _apply_overlay(out_buffer: VoxelBuffer, origin: Vector3i, size: Vector3i) -> void:
 	var first := WorldEditLog.chunk_of(origin)
 	var last := WorldEditLog.chunk_of(origin + size - Vector3i.ONE)

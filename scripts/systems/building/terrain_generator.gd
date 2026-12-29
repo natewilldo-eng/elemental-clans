@@ -43,13 +43,15 @@ extends RefCounted
 ##
 ## Version 13 (S14-3): the Hollow King's hall under the halls of the old cities (ThroneHalls). It only adds to version 12.
 ##
+## Version 14 (S22-1): Lightspire, an island in the middle of the first sea (Lightspire). Nothing but open sea is changed.
+##
 ## The next version can be built up the same way: raise DRAFT_VERSION alone (only use_draft() turns it on,
 ## and no save or guest can use it), and to release it raise VERSION and add its golden values.
 
 ## The newest terrain version: new worlds are made with it.
-const VERSION := 13
+const VERSION := 14
 ## The version being built, or VERSION when none is. Not a supported version until VERSION reaches it.
-const DRAFT_VERSION := 13
+const DRAFT_VERSION := 14
 ## The oldest version this game can still build. Worlds from before it (v1, v2: Spike 1 and the first
 ## Spike 2 builds) are refused with a clear message.
 const OLDEST_SUPPORTED := 3
@@ -120,6 +122,20 @@ const COAL_ORE := 217
 const IRON_ORE := 218
 ## The flower of the sky islands (S8-13). Never made here: Cloudbells grows them.
 const CLOUDBELL := 219
+## Lightspire (S22-1): its turf, stone and bricks, crystal and shards that burn or are dark, the veins in its ground, the heartstone at the
+## foot of a spire, and a lamp to make.
+const GLIMMER_TURF := 257
+const SPIRESTONE := 258
+const LIGHT_CRYSTAL := 259
+const DARK_CRYSTAL := 260
+const LIGHT_SHARDS := 261
+const DARK_SHARDS := 262
+const LIGHT_VEIN := 263
+const DULL_VEIN := 264
+const HEARTSTONE := 265
+const HEARTSTONE_LIT := 266
+const CRYSTAL_LAMP := 267
+const SPIRE_BRICKS := 268
 ## Version 5: open low ground fills with still water up to this height (S4-5 on).
 const SEA_LEVEL := 22
 
@@ -352,6 +368,8 @@ static func _ground_before_falls(world_seed: int, x: int, z: int, caves: bool = 
 
 
 static func _work_out_ground(world_seed: int, x: int, z: int, caves: bool) -> int:
+	if version >= 14 and Lightspire.on(world_seed, x, z):
+		return Lightspire.ground(world_seed, x, z)
 	var n := _noises_for(world_seed)
 	var hills: float = n.hills.get_noise_2d(float(x), float(z)) * HILL_AMPLITUDE
 	var bumps: float = n.bumps.get_noise_2d(float(x), float(z)) * BUMP_AMPLITUDE
@@ -421,7 +439,7 @@ static func highland_weight(world_seed: int, x: int, z: int) -> float:
 
 
 static func _highland_weight(world_seed: int, x: int, z: int) -> float:
-	if version < 5:
+	if version < 5 or Lightspire.on(world_seed, x, z):
 		return 0.0
 	var p := Vector2(x, z)
 	var edge := smoothstep(HIGHLANDS_CLEAR, HIGHLANDS_CLEAR + HIGHLANDS_FADE, p.length())
@@ -499,7 +517,8 @@ static func _out_to_sea(world_seed: int, x: int, z: int) -> float:
 		v *= 700.0  # far from any shore
 	var wobble: float = n.bumps.get_noise_2d(p.x * 0.3, p.y * 0.3) * 30.0  # the first shore is no perfect circle
 	var first := FIRST_SEA_RADIUS + wobble - p.distance_to(first_sea_center(world_seed))
-	return maxf(v, first)
+	var out := maxf(v, first)
+	return minf(out, Lightspire.shore(world_seed, x, z)) if version >= 14 else out
 
 
 ## Above 0 at sea, before the first sea is added: the sea noise, held down near spawn.
@@ -532,6 +551,8 @@ static func ruinwood_weight(world_seed: int, x: int, z: int) -> float:
 
 
 static func _ruinwood_weight(world_seed: int, x: int, z: int) -> float:
+	if Lightspire.on(world_seed, x, z):
+		return 0.0
 	var n := _noises_for(world_seed)
 	var p := Vector2(x, z)
 	var high: float = n.highlands.get_noise_2d(p.x, p.y)
@@ -552,8 +573,10 @@ static func first_ruinwood_center(world_seed: int) -> Vector2:
 
 
 ## The biome of column x, z: "highlands", "grove" or "meadow", and from version 6 "coast" (the sea
-## too) or "ruinwood".
+## too) or "ruinwood"; from version 14 "lightspire".
 static func biome_at(world_seed: int, x: int, z: int) -> String:
+	if Lightspire.on(world_seed, x, z):
+		return "lightspire"
 	if version >= 6:
 		if coast_weight(world_seed, x, z) > 0.5:
 			return "coast"
@@ -794,7 +817,7 @@ static func tree_block(tree: Dictionary, x: int, y: int, z: int) -> int:
 ## How much column x, z belongs to the Ancient Grove: 0 (meadow) to 1 (deep grove). Always 0 before
 ## version 4. The grove is where this is above 0.5; around 0.5 the two blend into each other.
 static func grove_weight(world_seed: int, x: int, z: int) -> float:
-	if version < 4:
+	if version < 4 or Lightspire.on(world_seed, x, z):
 		return 0.0
 	var n := _noises_for(world_seed)
 	var p := Vector2(x, z)
@@ -822,6 +845,8 @@ static func first_grove_center(world_seed: int) -> Vector2:
 
 static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 	var h := height_at(world_seed, x, z)
+	if Lightspire.on(world_seed, x, z):
+		return Lightspire.column(world_seed, x, z, h)
 	var site := StructurePlacer.at_column(world_seed, x, z)
 	if site != null and not site.structure.embedded and not site.structure.overlay:
 		return {"h": h, "top": site.origin.y + site.structure.size.y - 1, "tree": {}, "flower": false, "site": site}
@@ -988,7 +1013,7 @@ static func _plant_v4(world_seed: int, x: int, z: int, w: float, ground: int) ->
 ## {x, z, base, height, kind, radius}, or {}.
 static func _tree_in_cell_v4(world_seed: int, cx: int, cz: int) -> Dictionary:
 	var center := Vector2((cx + 0.5) * TREE_CELL, (cz + 0.5) * TREE_CELL)
-	if center.length() < CLEARING_RADIUS + TREE_CELL / 2.0:
+	if center.length() < CLEARING_RADIUS + TREE_CELL / 2.0 or Lightspire.on(world_seed, int(center.x), int(center.y)):
 		return {}
 	var w := grove_weight(world_seed, int(center.x), int(center.y))
 	var r := _hash(world_seed, cx, cz)

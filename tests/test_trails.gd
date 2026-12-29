@@ -60,13 +60,26 @@ func test_the_data_is_sound() -> void:
 		assert_true(reg.uses(tool.item) > 0, tool.item)
 		assert_eq(Enchantments.clean(tool.ench).size(), tool.ench.size())
 	for l: Dictionary in Landmarks.all(12345):
-		assert_true(Strings.has("trail.to." + l.name_key), l.name_key)
+		assert_true(l.id == "lightspire" or Strings.has("trail.to." + l.name_key), l.name_key)
 	for id: String in ["trail0", "t0_0", "t-3_12"]:
 		assert_true(Trails.is_id(id) and Regions.is_place_key(id + "/trail/chest"), id)
 	for id: String in ["", "t", "t1", "tx_y", "trail1", "q1_1", "t1_2_3", "t" + "1".repeat(40) + "_1"]:
 		assert_false(Trails.is_id(id), id)
 	assert_eq(Trails.by_id(12345, "t01_0"), {}, "one name for each")
 	assert_eq(Trails.by_id(12345, "t999999999_0"), {})
+
+
+func test_lightspire_moved_no_trail() -> void:
+	var before := TerrainGenerator.version
+	for world_seed: int in [12345, 777, 4242]:
+		var found := []
+		for v: int in [13, 14]:
+			TerrainGenerator.use_version(v)
+			var trail := Trails.by_id(world_seed, Trails.HOME)
+			found.append(trail)
+			assert_false((trail.get("stops", []) as Array).any(func(s: Dictionary) -> bool: return s.place == "lightspire"), "v%d" % v)
+		assert_eq(found[0], found[1], "seed %d" % world_seed)
+	TerrainGenerator.use_version(before)
 
 
 ## A host with two players' bodies beside the first post of the home trail.

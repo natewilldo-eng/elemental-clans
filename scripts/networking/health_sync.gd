@@ -55,6 +55,8 @@ var transport: Callable
 var players_info: Callable
 ## HOST. Callable(cell: Vector3i) -> bool: is there still a bed there?
 var bed_check: Callable
+## HOST. S22-1: Callable(peer) -> Variant: where they wake instead of at home (LightspireSync.camp_for), or null. Optional.
+var camp_for: Callable
 ## HOST. Callable(peer) -> bool: is that player on a break (they cannot move, so nothing hurts them)?
 var resting: Callable
 ## HOST. Callable(peer) -> bool: true while a player is warm from what they ate (S7-5): hearts come back faster.
@@ -194,7 +196,8 @@ func tick(delta: float) -> void:
 			hearts[peer] = Hearts.MAX
 			since_hurt[peer] = 999.0
 			carry[peer] = 0.0
-			_tell(peer, &"wake_at", [wake_point(peer)])
+			var camp: Variant = camp_for.call(peer) if camp_for.is_valid() else null
+			_tell(peer, &"wake_at", [camp if camp != null else wake_point(peer)])
 			_tell(peer, &"health_now", [Hearts.MAX, "wake", peaceful])
 	for peer: int in hearts:
 		if daze_left.has(peer):

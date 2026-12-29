@@ -89,11 +89,12 @@ extends Node
 ## 87: snowballs (S18-2: SnowSync), and snowmen in other hats (blocks 239-246).
 ## 88: double chests (S19-1: StorageSync; blocks 249-256).
 ## 89: sorting chests (S20-1) and the map (S20-2: MapSync).
-const PROTOCOL_VERSION := 89
+## 90: Lightspire (S22-1: LightspireSync; terrain version 14; blocks 257-268; `welcome` says which spires burn).
+const PROTOCOL_VERSION := 90
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.
-const TERRAIN_VERSION := 13
+const TERRAIN_VERSION := 14
 const DEFAULT_PORT := 7777
 const DEFAULT_WORLD_SEED := 12345
 const MAX_CLIENTS := 8
@@ -216,6 +217,7 @@ func host(port: int = DEFAULT_PORT, p_name: String = "", p_seed: int = DEFAULT_W
 		Mazes.close([])
 		Caves.close([])
 		ThroneHalls.close([])
+		Lightspire.light([])
 		TerrainGenerator.use_version(TerrainGenerator.VERSION)
 	elif not WorldSave.use_terrain_of(save):
 		return ERR_INVALID_DATA  # WorldSave.load() already refuses such saves
@@ -358,7 +360,7 @@ func hello(protocol_version: Variant, who: Variant) -> void:
 		return
 	var n := clean_name(str(info.get("name")) if info.get("name") is String else "")
 	players[id] = {"name": n, "id": p_id, "look": PlayerLook.clean(info.get("look"), p_id)}
-	welcome.rpc_id(id, PROTOCOL_VERSION, world_seed, terrain_version, Catacombs.closed.keys() + Mazes.closed.keys() + Caves.closed.keys() + ThroneHalls.closed.keys())
+	welcome.rpc_id(id, PROTOCOL_VERSION, world_seed, terrain_version, Catacombs.closed.keys() + Mazes.closed.keys() + Caves.closed.keys() + ThroneHalls.closed.keys() + Lightspire.words())
 	print("MultiplayerManager: %s joined as peer %d" % [n, id])
 	peer_joined.emit(id, n)
 	tell_people()
@@ -432,6 +434,7 @@ func welcome(host_protocol: int, p_seed: int, p_terrain: int, p_closed: Array = 
 	Mazes.close(p_closed)
 	Caves.close(p_closed)
 	ThroneHalls.close(p_closed)
+	Lightspire.light(p_closed)
 	TerrainGenerator.use_version(p_terrain)
 	world_seed = p_seed
 	welcomed = true

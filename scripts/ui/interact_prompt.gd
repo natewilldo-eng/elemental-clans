@@ -12,6 +12,8 @@ extends CanvasLayer
 signal bed_chosen(cell: Vector3i)
 ## The player opens the chest (BlockLibrary.CHEST) at `cell`.
 signal chest_chosen(cell: Vector3i)
+## The player gives light to the heartstone at `cell` (S22-1).
+signal heartstone_chosen(cell: Vector3i)
 ## The player opens the waystone at `cell` (S7-13).
 signal waystone_chosen(cell: Vector3i)
 ## The player writes on the sign at `cell` (S6-8).
@@ -318,6 +320,8 @@ func door_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 		if village != "":
 			return {"type": "board", "key": "board", "cell": hit.position, "village": village}
 		return {"type": "sign", "key": "sign", "cell": hit.position}
+	if id == TerrainGenerator.HEARTSTONE:
+		return {"type": "heartstone", "key": "heartstone", "cell": hit.position}
 	if id == BlockLibrary.WAYSTONE:
 		return {"type": "waystone", "key": "waystone", "cell": hit.position, "name": waystones.names.get(hit.position, "") if waystones != null else ""}
 	if BlockLibrary.is_tape_player(id) and tapes != null:
@@ -569,6 +573,8 @@ func interact(spot: Dictionary) -> void:
 		chairs.request_rise()
 	elif spot.type == "tapes":
 		tapes.request_use(spot.cell, held_slot.call())
+	elif spot.type == "heartstone":
+		heartstone_chosen.emit(spot.cell)
 	elif spot.type == "waystone":
 		waystone_chosen.emit(spot.cell)
 	elif spot.type == "board":

@@ -16,7 +16,8 @@ const CHECK_SECONDS := 0.25
 const FIRST_WAIT := 6.0
 const SHADER := preload("res://scripts/world/far_land.gdshader")
 
-const GROUND := {"grass": Color(0.33, 0.52, 0.2), "stone": Color(0.5, 0.51, 0.52), "snow": Color(0.9, 0.93, 0.97), "sand": Color(0.86, 0.79, 0.58), "sea": Color(0.16, 0.4, 0.62)}
+const GROUND := {"grass": Color(0.33, 0.52, 0.2), "stone": Color(0.5, 0.51, 0.52), "snow": Color(0.9, 0.93, 0.97), "sand": Color(0.86, 0.79, 0.58), "sea": Color(0.16, 0.4, 0.62), "glimmer": Color(0.42, 0.58, 0.54),
+	"light": Color(1.0, 0.9, 0.64), "dark": Color(0.3, 0.22, 0.43)}
 const CROWNS := {"oak": Color(0.27, 0.45, 0.17), "birch": Color(0.42, 0.56, 0.2), "pine": Color(0.15, 0.33, 0.24), "elder": Color(0.2, 0.42, 0.27)}
 
 var world_seed := 0
@@ -169,6 +170,8 @@ static func build(p_seed: int, t: Vector2i, tint: BiomeTint) -> Array:
 				c = GROUND.stone
 			elif h < sea + 3 and TerrainGenerator.coast_weight(p_seed, x, z) > 0.5:
 				c = GROUND.sand
+			elif Lightspire.on(p_seed, x, z):
+				c = GROUND.glimmer
 			c.a = 0.0 if h < sea else 1.0  # (no snow on the sea)
 			verts.append(Vector3(i * CELL, maxf(h, sea) + 0.9, j * CELL))
 			normals.append(slope.normalized())
@@ -184,6 +187,7 @@ static func build(p_seed: int, t: Vector2i, tint: BiomeTint) -> Array:
 			if tree.is_empty():
 				continue
 			_crown(tree, t, tint, verts, normals, colors, index)
+	_spires(p_seed, t, verts, normals, colors, index)
 	var out := []
 	out.resize(Mesh.ARRAY_MAX)
 	out[Mesh.ARRAY_VERTEX] = verts
@@ -191,6 +195,24 @@ static func build(p_seed: int, t: Vector2i, tint: BiomeTint) -> Array:
 	out[Mesh.ARRAY_COLOR] = colors
 	out[Mesh.ARRAY_INDEX] = index
 	return out
+
+
+## S22-1: the spires of Lightspire that stand in tile `t`: three boxes, each smaller than the one under it.
+static func _spires(p_seed: int, t: Vector2i, verts: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray, index: PackedInt32Array) -> void:
+	if TerrainGenerator.version < 14 or _distance(t, Lightspire.center(p_seed)) > Lightspire.RADIUS:
+		return
+	for s: Dictionary in Lightspire.sites(p_seed):
+		var own := Rect2i(t * TILE, Vector2i.ONE * TILE)
+		if not own.has_point(s.at):
+			continue
+		var c: Color = GROUND.light if Lightspire.lit.has(s.i) else GROUND.dark
+		c.a = 0.0  # (no snow on them)
+		var tall := Lightspire.TALL_GREAT if s.i == Lightspire.GREAT else Lightspire.TALL
+		var half := 6.0 if s.i == Lightspire.GREAT else 3.0
+		var at := Vector3(s.at.x - t.x * TILE + 0.5, s.level, s.at.y - t.y * TILE + 0.5)
+		for k in 3:
+			_box(at + Vector3(-half, tall * [0.0, 0.66, 0.85][k], -half), at + Vector3(half, tall * [0.66, 0.85, 1.0][k], half), c, verts, normals, colors, index)
+			half *= 0.6
 
 
 ## A tree as two boxes of leaves, the smaller on top.

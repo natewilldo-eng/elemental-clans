@@ -1,0 +1,50 @@
+# Lightspire: the sixth land
+
+The first game plan (GAME_DESIGN, "Biomes") kept one land for later: places with a stronger light and crystals. The family chose to
+build it (2026-12-29), and asked for it to be harder than the rest: creatures to fight off, real battles, weapons of light, and bows.
+
+## What it is
+
+An island in the middle of the first sea, which every world has and where nobody builds. Six spires of crystal stand on it: five round
+the rim and the great one in the middle. Something in the great spire drinks their light. The spire where you land still shines; round
+the other four, and in the middle, it is dark.
+
+- **The bright parts are safe.** Light shards grow there: they are what everything else is made from.
+- **The dark parts are where the fights are.** Relighting a spire (light shards laid in the heartstone at its foot, and holding out
+  while it wakes) brings its whole district back for good, and a camp with beds, a hearth and a chest. Whoever runs out of hearts on
+  the island wakes at the nearest camp.
+- **The rest of Haven stays as gentle as it was.** The sea lies between.
+
+## What does not change
+
+- Nobody loses their things or their pets. Pets stay out of the fights: they cannot be hurt.
+- The enemies are crystal and shadow, never animals or people. They shatter; nothing bleeds.
+- Difficulty decides how tough they are. In Peaceful they sleep: the land can be walked and all of it relit without a fight.
+- The world is whole without ever going there.
+
+## In four steps
+
+| Step | What | State |
+|------|------|-------|
+| 1 (S22-1) | The land (terrain version 14), its crystals and blocks, the heartstones, relighting, the camps | built |
+| 2 (S22-2) | Weapons of light: blade, shield, **a bow with arrows of light**; armour; shardlings and lancers, which come while a spire wakes | to do; then the family tries it, before anything else is built |
+| 3 (S22-3) | Wardens, the thing in the great spire (a long fight, harder with more players), a creature to befriend | to do |
+| 4 (S22-4) | The earth tool, doors and lifts that light moves, murals that hint at a third chapter | to do |
+
+### Weapons (step 2)
+
+Everybody can carry all of them, but two hands are two hands: that is how players come to take different parts.
+
+- **Light blade:** quick swings; held, a strong one. **Shield:** held up with a right click; put up just as a blow lands it throws it back.
+- **Bow of light:** hold the right button to draw, let go to loose. The longer it is drawn the farther and harder the arrow goes. Arrows are
+  made of light shards, a handful from one, and light up where they land for a while: a way to see in the dark, and to strike a lancer's back.
+- A quick step aside. Every enemy shows what it is about to do.
+
+## How the land is made
+
+`Lightspire` (pure functions of the seed), terrain version 14, which only adds to version 13: nothing but open sea is changed. An older
+world is given it when it is opened, unless somebody has changed something where the island comes up. Such a world stays version 13.
+
+**Relit districts are not world edits** (they would be tens of thousands). `Lightspire.lit` says which spires burn, and the land is worked
+out from the seed and that. The host keeps it (`lightspire` in the save), a guest is told in `welcome`, before any land is made, and when
+a spire wakes every peer repaints what it has loaded. What players built or dug there is an edit as anywhere, and wins.

@@ -15,7 +15,7 @@ const REFRESH_SECONDS := 0.25
 ## Frame lengths in seconds, newest last, covering about SAMPLE_SECONDS.
 var frame_times: Array[float] = []
 const BIOME_KEYS := {"meadow": "biome.meadow", "grove": "biome.grove", "highlands": "biome.highlands",
-	"coast": "biome.coast", "ruinwood": "biome.ruinwood"}
+	"coast": "biome.coast", "ruinwood": "biome.ruinwood", "lightspire": "biome.lightspire"}
 ## Callable() -> Dictionary {pos: Vector3, forward: Vector3, seed: int}, or {} with no player yet.
 var where: Callable
 var _label: Label

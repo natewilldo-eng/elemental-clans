@@ -366,6 +366,8 @@ static func _cave_at(world_seed: int, p: Vector2, salt: int) -> Dictionary:
 		p -= out_way * clampf(s, -12.0, 12.0)
 	if out_way == Vector2.ZERO or absf(TerrainGenerator.out_to_sea(world_seed, roundi(p.x), roundi(p.y))) > 1.5:
 		return {}
+	if TerrainGenerator.version >= 14 and Lightspire.shore(world_seed, roundi(p.x), roundi(p.y)) < 40.0:
+		return {}  # (none in the shores of Lightspire)
 	var cave := {"mouth": p, "dir": -out_way, "length": 13.0 + TerrainGenerator.roll(world_seed ^ 0xcafe01, salt, 1) * 7.0,
 		"bend": (TerrainGenerator.roll(world_seed ^ 0xcafe02, salt, 2) - 0.5) * 9.0, "side": 1 if TerrainGenerator.roll(world_seed ^ 0xcafe03, salt, 3) < 0.5 else -1}
 	# Rock enough above and around all of it, and open sea in front.

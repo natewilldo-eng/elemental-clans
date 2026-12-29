@@ -781,6 +781,21 @@ func apply_delta(delta: Dictionary) -> void:
 		block_changed.emit(pos, old_id, int(delta.id))
 
 
+## S22-1. Every peer: what the seed puts at `pos` is `id` now: draws it there, if that land is loaded and nobody has changed it. Returns
+## true if something else was drawn there.
+func repaint(pos: Vector3i, id: int) -> bool:
+	if _voxel_tool == null or edit_log.get_block(pos) != WorldEditLog.NO_EDIT or not _voxel_tool.is_area_editable(AABB(Vector3(pos), Vector3.ONE)) \
+			or _voxel_tool.get_voxel(pos) == id:
+		return false
+	_voxel_tool.set_voxel(pos, id)
+	return true
+
+
+## S22-1. What the seed was asked for before is not so any more.
+func forget_columns() -> void:
+	_columns.clear()
+
+
 ## CLIENT. Replaces the whole edit log with one downloaded from the host (join or full resync), keeping
 ## this controller's rules, and redraws every edit in chunks that are already loaded.
 func load_log(log: WorldEditLog) -> void:

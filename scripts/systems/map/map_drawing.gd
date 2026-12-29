@@ -16,7 +16,7 @@ const CONTOUR := 12.0
 const PAPER := Color(0.93, 0.87, 0.73)
 const INK := Color(0.33, 0.23, 0.14)
 const GROUND := {"grass": Color(0.42, 0.56, 0.24), "stone": Color(0.55, 0.53, 0.5), "snow": Color(0.95, 0.96, 0.98), "sand": Color(0.88, 0.79, 0.55),
-	"shallow": Color(0.5, 0.7, 0.75), "deep": Color(0.27, 0.48, 0.6)}
+	"shallow": Color(0.5, 0.7, 0.75), "deep": Color(0.27, 0.48, 0.6), "glimmer": Color(0.5, 0.62, 0.6)}
 
 
 # (Not a const Array: this runs on a worker thread, see AGENTS.md.)
@@ -92,6 +92,8 @@ static func land(world_seed: int, t: Vector2i, tint: BiomeTint) -> Image:
 					c = GROUND.stone
 				elif here < sea + 3 and TerrainGenerator.coast_weight(world_seed, x, z) > 0.5:
 					c = GROUND.sand
+				elif Lightspire.on(world_seed, x, z):
+					c = GROUND.glimmer
 				else:
 					c *= tint.at(x, z)
 				var light := clampf((h[k + 1] - h[k - 1] + h[k + wide] - h[k - wide]) / (4.0 * STEP), -1.0, 1.0)  # (the sun stands in the north-west)

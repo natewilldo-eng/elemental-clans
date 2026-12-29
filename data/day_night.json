@@ -17,6 +17,9 @@
   "_coast_comment": "S5-10: by the sea the air is bright and salt-blue; in Ruinwood green-gold and hazy. sky: the colour high up. mix: how strongly the sky and light take the tint (by day).",
   "coast": {"fog_color": "#cde8f4", "sky": "#2f8fe0", "fog_density": 0.0013, "light_tint": "#fffdf4", "mix": 0.45, "fade_seconds": 4.0},
   "ruinwood": {"fog_color": "#b4bd7c", "sky": "#7fae9c", "fog_density": 0.011, "light_tint": "#f6e6a0", "mix": 0.5, "fade_seconds": 4.0},
+  "_lightspire_comment": "S22-1: Lightspire: golden where its spires burn, violet dusk where they are dark.",
+  "lightspire_bright": {"fog_color": "#ffe6bd", "sky": "#6d9ae4", "fog_density": 0.003, "light_tint": "#fff2d8", "mix": 0.4, "fade_seconds": 4.0},
+  "lightspire_dark": {"fog_color": "#6d5a96", "sky": "#40356e", "fog_density": 0.009, "light_tint": "#a596d2", "mix": 0.8, "fade_seconds": 4.0},
   "_mist_comment": "S4-13: on open ground (not the grove, not the Highlands) mornings are misty: the mist thickens from `from` to `peak` and is gone by `gone` (hours).",
   "morning_mist": {"fog_color": "#e2e6ea", "fog_density": 0.02, "from": 4.8, "peak": 6.4, "gone": 9.0},
   "keys": [

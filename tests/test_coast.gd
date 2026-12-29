@@ -62,6 +62,7 @@ func test_the_sea_is_deep_open_water() -> void:
 	_in_draft(func() -> void:
 		for s: int in SEEDS:
 			var c := T.first_sea_center(s)
+			T.use_version(13)  # (Lightspire stands there since: test_lightspire.gd)
 			for k in 8:
 				var p := Vector2i(c + Vector2.from_angle(TAU * k / 8.0) * 100.0)
 				var col := T.column_at(s, p.x, p.y)
@@ -69,7 +70,13 @@ func test_the_sea_is_deep_open_water() -> void:
 				assert_eq(T.block_in_column(col, p.x, SEA, p.y), T.WATER)
 				assert_eq(T.block_in_column(col, p.x, int(col.h) + 1, p.y), T.WATER)
 				assert_eq(T.block_in_column(col, p.x, SEA + 1, p.y), T.AIR)
-				assert_true(T.block_in_column(col, p.x, col.h, p.y) in [T.SAND, T.SHELL_SAND, T.SEA_STONE]))
+				assert_true(T.block_in_column(col, p.x, col.h, p.y) in [T.SAND, T.SHELL_SAND, T.SEA_STONE])
+			T.use_version(T.VERSION)
+			var deep := 0
+			for k in 24:  # a boat gets all round the island
+				var p := Vector2i(c + Vector2.from_angle(TAU * k / 24.0) * 215.0)
+				deep += 1 if T.height_at(s, p.x, p.y) < SEA - 2 else 0
+			assert_true(deep >= 20, "seed %d: open water round Lightspire (%d of 24)" % [s, deep]))
 
 
 func test_every_world_has_a_sea_cave_to_walk_into() -> void:

@@ -141,7 +141,8 @@ static func _at(world_seed: int, p: Vector2, salt: int) -> Dictionary:
 			break
 		p -= out_way * clampf(s, -12.0, 12.0)
 	if out_way == Vector2.ZERO or absf(TerrainGenerator.out_to_sea(world_seed, roundi(p.x), roundi(p.y))) > 1.5 \
-			or Coast.character(world_seed, p.x, p.y) < Coast.CLIFFS:
+			or Coast.character(world_seed, p.x, p.y) < Coast.CLIFFS \
+			or TerrainGenerator.version >= 14 and Lightspire.shore(world_seed, roundi(p.x), roundi(p.y)) < 40.0:
 		return {}
 	var length := 11.0 + TerrainGenerator.roll(world_seed ^ 0x6107701, salt, 1) * 3.0
 	var hall := p - out_way * (length + HALL - 2.0)

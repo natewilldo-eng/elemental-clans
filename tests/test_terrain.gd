@@ -135,6 +135,21 @@ const GOLDEN := {
 			"grotto": "4ac3aa841de20e4ac8a792a681307be002ef1e63ff556d5e0087aa7675af21b8", "village": "ae56dd41aced49d055e3fe2fb2d43df8c336cf25fc26902beb167ff9977c7597",
 			"maze": "93eb2142508f39987013fecd38052bb20ba1385af630e9263ed66c45f5f087bb", "cave": "d498209549ca93844718ebab0cf3f940a99ca03e96764bd83ba258b0a9ee84b4"},
 	},
+	14: {  # (version 13 with Lightspire in the middle of the first sea: test_lightspire.gd)
+		"heights": {12345: [28, 24, 17, 31, 28], 777: [28, 26, 20, 27, 16]},
+		"blocks": {12345: "2b86223f885c224c4b204b047ae8a7b6506cea504bbb296cd9e5b355ec4b4018",
+			777: "6bbcd0f84e5df3254a18b5a76999622ed454980594d68097f0dd4ef01c0e14b1"},
+		"grove_blocks": {12345: "a68da226ae258404544946da46338ba5f41ab05468efd56d20b85fee7140d610",
+			777: "4494330432ce5f054a01f8445063701b34fe7cfe97cb3a5a6b647240b40b41e8"},
+		"places": {"ruinwood": "d392dfd388c5b295c5c9970e1a0697dc5cc03c4a209f37098398aa67f69b74fb",
+			"highlands": "9662c487d4ad8d0b85b062ff44f8163d4a03118e3bdfd4105407a34fff2ea0e9",
+			"shore": "8e1af641ba604a31c3d0b8ba00b1dfc478caaab5863b3b6e1716fee0338f1e60",
+			"island": "860cbd000a66f71d3c6cece7ab4cb7352811827615c1957a7d3355125478b66c",
+			"lighthouse": "19f6367d5743eb52398d5634baa612ee719984e36df64de924fae1d2f5c383be",
+			"grotto": "4ac3aa841de20e4ac8a792a681307be002ef1e63ff556d5e0087aa7675af21b8", "village": "ae56dd41aced49d055e3fe2fb2d43df8c336cf25fc26902beb167ff9977c7597",
+			"maze": "93eb2142508f39987013fecd38052bb20ba1385af630e9263ed66c45f5f087bb", "cave": "d498209549ca93844718ebab0cf3f940a99ca03e96764bd83ba258b0a9ee84b4",
+			"lightspire": "05838bfb6f40d94096ca3110f3234c76ed49348dae20bf9f0c7710c321962baf"},
+	},
 }
 
 
@@ -181,6 +196,10 @@ func _place(id: String) -> Vector2i:
 			TerrainGenerator.use_version(11)
 			var c: Vector3i = Caves.near(12345, Vector2.ZERO, 1500.0)[0].mouth
 			return Vector2i(c.x, c.z)
+		"lightspire":
+			TerrainGenerator.use_version(14)  # (a maze or a cave before it leaves an older one)
+			Lightspire.light([])
+			return Vector2i(Lightspire.center(12345).round())
 		"village":
 			return Villages.near(12345, Vector2.ZERO, 900.0)[0].center
 	var island := SkyIslands.first(12345)
