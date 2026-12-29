@@ -1335,7 +1335,8 @@ func _start_terrain() -> void:
 	scout.name = "LandScout"
 	scout.setup(func() -> Node3D: return local_player, generator, world_seed)
 	add_child(scout)
-	far_land.is_drawn = terrain.is_area_meshed
+	if far_land != null:
+		far_land.is_drawn = terrain.is_area_meshed
 	apply_graphics(GraphicsQuality.current())
 	# Same world limits the host's WorldEditLog enforces for edits.
 	var limits := building.edit_log
