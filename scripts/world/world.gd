@@ -1825,6 +1825,8 @@ func _setup_local_player() -> void:
 			prompt.show_message(Strings.t("growth.board_stays"))
 		elif why == "tape_inside":
 			prompt.show_message(Strings.t("tape.inside"))
+		elif why == "no_pour":
+			prompt.show_message(Strings.t("bucket.no_pour"))
 		elif why == "needs_farmland":
 			prompt.show_message(Strings.t("farm.needs_field"))
 		elif why == "out_of_season":

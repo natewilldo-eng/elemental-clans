@@ -108,6 +108,12 @@ func _on_block_changed(pos: Vector3i, old_id: int, new_id: int) -> void:
 		return  # (a felled tree comes down with one thud: TreeFallView)
 	if _by_world and (Farming.is_farmland(new_id) or Farming.is_crop(new_id)):
 		return  # (fields grow without a sound)
+	if not _by_world and (Bucket.takes(new_id) or Bucket.takes(old_id) and new_id == TerrainGenerator.AIR):  # (S21-1: a bucket)
+		var from: Variant = _listener_position()
+		if from == null or Vector3(pos).distance_to(from) < MAX_DISTANCE:
+			burst(self, Vector3(pos) + Vector3(0.5, 0.8, 0.5), Color(0.55, 0.75, 0.95), 18, 1.6, 0.06, 0.4)
+			sound(self, Vector3(pos) + Vector3(0.5, 0.8, 0.5), FishingView.splash(), -8.0)
+		return
 	if new_id == Farming.FARMLAND_WET and Vector3(pos).distance_to(_listener_position() if _listener_position() != null else Vector3(pos)) < MAX_DISTANCE:
 		burst(self, Vector3(pos) + Vector3(0.5, 1.5, 0.5), Color(0.55, 0.75, 0.95), 18, 0.6, 0.05, 0.6)
 		sound(self, Vector3(pos) + Vector3(0.5, 1.0, 0.5), FishingView.splash(), -10.0)

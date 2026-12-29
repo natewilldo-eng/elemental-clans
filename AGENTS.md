@@ -146,6 +146,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/building/sprouting.gd | S15-6: what a right click with a Sprout Charm makes grow (pure functions); BuildingController (host_work) does it and spends the charm |
 | scripts/systems/npcs/village_growth.gd, scripts/ui/growth_panel.gd, data/village_growth.json, data/structures/village_new | S9-5: villages that grow: what each building takes, where it stands, how it is raised and who moves in (pure functions, from the seed and the place chosen); VillageSync is the host doing it (saved in `villages`); the board's window |
 | scripts/systems/building/tree_faller.gd, scripts/world/tree_fall_view.gd | S6-15, S7-19: a cut tree tips over and its logs lie on the ground: which blocks are one tree (from the seed or the sapling) and where each log lands (host, as world edits); the fall as everyone sees it |
+| scripts/systems/building/bucket.gd | S21-1: buckets: which water they take, where poured water comes to rest (pure functions); BuildingController (host_work) does it. One bucket is one block of FLOWING_WATER that stays put |
 | scripts/systems/building/water_flow.gd | Flowing water (host): water runs into places opened next to it, as world edits of FLOWING_WATER; still water stays still |
 | scripts/systems/inventory/{item_registry,inventory,crafter}.gd | Items, host-authoritative inventory, atomic data-driven crafting |
 | scripts/util/json_util.gd | Shared JSON helpers (lenient ints, silent parse) |

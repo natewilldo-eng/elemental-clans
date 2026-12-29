@@ -12,6 +12,9 @@ const PLACE := Vector3(0.5, -0.4, -0.76)
 const ELBOW := Vector3(0.72, -1.25, 0.1)
 ## How the tool leans at rest, and how far a swing turns it from there each way (radians).
 const LEAN := Vector3(-0.32, 0.42, -0.1)
+## A bucket hangs level under the hand, which is held higher for that (S21-1).
+const BUCKET_LEAN := Vector3(0.12, 0.3, 0.0)
+const BUCKET_UP := Vector3(-0.03, 0.2, -0.16)
 const RAISE := 0.62
 const STRIKE := 0.72
 ## S7-22: where the hand is while eating: just under the mouth.
@@ -144,10 +147,13 @@ func pose(turn: float, up: float, bob: Vector3, eat: float = 0.0) -> void:
 	var raised := maxf(turn, 0.0)
 	var landed := maxf(-turn, 0.0)
 	var hand := PLACE + Vector3(0, (up - 1.0) * 0.5, 0) + bob + Vector3(0.02, 0.02, -0.14) * raised + Vector3(-0.3, 0.06, -0.14) * landed
+	var hangs := Bucket.is_bucket(tool.item)
+	if hangs:
+		hand += BUCKET_UP
 	if eat > 0.0:  # up to the mouth, and a nod towards it with each bite
 		hand = hand.lerp(AT_MOUTH + Vector3(0, _nod * (0.02 if player != null and player.comfort else 0.06), 0), eat)
 	position = hand * SCALE
-	var lean := LEAN if HeldTool.has_shape(tool.item) else Vector3(0.0, 0.25, 0.0)
+	var lean := BUCKET_LEAN if hangs else LEAN if HeldTool.has_shape(tool.item) else Vector3(0.0, 0.25, 0.0)
 	rotation = Vector3(lean.x + raised * RAISE - landed * STRIKE, lean.y, lean.z + landed * 0.18) + Vector3(0.2 + _nod * (0.35 if Meals.is_drink(tool.item) else 0.1), -0.1, 0.12) * eat
 	var up_arm := (hand - ELBOW).normalized()
 	var side := up_arm.cross(Vector3.BACK).normalized()

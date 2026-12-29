@@ -371,6 +371,8 @@ func host_work(player_id: int, cell: Vector3i, eye: Variant, inv: Inventory, hel
 	if inv == null:
 		return {"ok": false, "error": "no_inventory"}
 	var id := block_at(cell)
+	if Bucket.is_bucket(inv.working_item(held)):
+		return _bucket(player_id, cell, eye, inv, held)
 	if not workable(id, inv.working_item(held)):
 		return {"ok": false, "error": "no_use"}
 	if inv.working_item(held) == Sprouting.CHARM:
@@ -424,6 +426,37 @@ func _sprout(cell: Vector3i, eye: Variant, inv: Inventory, held: int) -> Diction
 	inv.take_from(held, 1)
 	sprouted.emit(cell)
 	return {"ok": true, "delta": {"seq": edit_log.seq}}
+
+
+## HOST. S21-1: the empty bucket in slot `held` is filled at the water at `cell`, or the full one poured out there (Bucket).
+func _bucket(player_id: int, cell: Vector3i, eye: Variant, inv: Inventory, held: int) -> Dictionary:
+	if eye is Vector3 and (eye as Vector3).distance_to(Vector3(cell) + Vector3.ONE * 0.5) > edit_log.max_reach:
+		return {"ok": false, "error": "out_of_reach"}
+	var id := block_at(cell)
+	var result := {"ok": true, "delta": {"seq": edit_log.seq}}
+	if inv.working_item(held) == Bucket.EMPTY:
+		if not BlockLibrary.is_water(id):
+			return {"ok": false, "error": "no_use"}
+		if Bucket.takes(id):
+			result = edit_log.request_edit(player_id, cell, TerrainGenerator.AIR, null)
+			if not result.ok:
+				return result
+			apply_delta(result.delta)
+		inv.exchange(held, Bucket.FULL)
+		return result
+	if Farming.is_farmland(id) or Farming.is_crop(id):
+		result = _water(player_id, cell if Farming.is_farmland(id) else cell + Vector3i.DOWN, eye, inv, held)
+	else:
+		var at: Variant = Bucket.rest(cell, block_at)
+		if at == null:
+			return {"ok": false, "error": "no_pour"}
+		if not BlockLibrary.is_water(block_at(at)):
+			result = edit_log.request_edit(player_id, at, BlockLibrary.FLOWING_WATER, null)
+			if result.ok:
+				apply_delta(result.delta)
+	if result.ok:
+		inv.exchange(held, Bucket.EMPTY)
+	return result
 
 
 ## HOST. S9-4: water over the field at `cell` and those around it.

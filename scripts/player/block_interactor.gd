@@ -196,6 +196,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and _in_jeep():
 		pass
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
+			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Bucket.is_bucket(selected_item()) and use_bucket():
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and has_target and controller.workable(_voxel_tool.get_voxel(target), selected_item()):
 		controller.request_work(target, selected, camera.global_position)  # S6-21
 		tapped.emit()
@@ -432,6 +435,26 @@ static func aims_high(id: int, at: Vector3i, place: Vector3i, eye: Vector3, forw
 		var y: float = (met as Vector3).y - at.y
 		high = y > 0.5 if absf(y - 0.5) > 0.01 else part.get_center().y > 0.5  # on the edge: beside the slab it belongs to
 	return high
+
+
+## S21-1: fills the bucket in hand at the water in view, or pours it out. False if there is nothing to do that with here.
+func use_bucket() -> bool:
+	var at: Variant = null
+	if selected_item() == Bucket.EMPTY:
+		at = Bucket.water_in_view(controller.block_at, camera.global_position, -camera.global_basis.z, REACH)
+	elif has_target and not at_something():
+		var id := controller.block_at(target)
+		at = target if Farming.is_farmland(id) or Farming.is_crop(id) else place_cell
+		if BlockLibrary.is_water(controller.block_at(place_cell)):  # (water in front of it: into the open place before that)
+			at = Bucket.water_in_view(controller.block_at, camera.global_position, -camera.global_basis.z, REACH, true)
+	if at == null:
+		return false
+	var there := controller.block_at(at)
+	controller.request_work(at, selected, camera.global_position)
+	if is_inside_tree() and BlockLibrary.is_water(there) and not Bucket.takes(there):  # (nothing changes there, so BlockEffects is silent)
+		BlockEffects.sound(self, Vector3(at) + Vector3.ONE * 0.5, FishingView.splash(), -10.0)
+	tapped.emit()
+	return true
 
 
 ## S5-6: holding water lilies and looking at water, lays one on it (aiming looks past water, so this

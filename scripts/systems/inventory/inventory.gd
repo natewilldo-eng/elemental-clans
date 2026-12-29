@@ -196,6 +196,15 @@ func add(item: String, amount: int) -> int:
 	return left
 
 
+## S21-1: the one thing in slot `i` becomes one `item` (a bucket is filled). False (and nothing changes) if there is not exactly one.
+func exchange(i: int, item: String) -> bool:
+	if slot(i).is_empty() or int(slot(i).count) != 1 or not registry.has_item(item):
+		return false
+	_slots[i] = {"item": item, "count": 1}
+	changed.emit()
+	return true
+
+
 ## Removes `amount` of what is in slot `i`, or nothing (S7-5: what is in the hand is eaten, not another like it).
 func take_from(i: int, amount: int) -> bool:
 	var s := slot(i)

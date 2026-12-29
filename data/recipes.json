@@ -76,6 +76,7 @@
     {"id": "skystone_shovel",  "category": "tools", "station": "workbench", "inputs": {"skystone": 1, "stick": 2}, "outputs": {"skystone_shovel": 1}},
     {"id": "hoe",              "category": "tools", "station": "workbench", "inputs": {"stone": 1, "stick": 2},    "outputs": {"hoe": 1}},
     {"id": "watering_can",     "category": "tools", "station": "workbench", "inputs": {"planks": 4, "stick": 1},   "outputs": {"watering_can": 1}},
+    {"id": "bucket",           "category": "tools", "station": "workbench", "inputs": {"planks": 3, "iron_ingot": 1}, "outputs": {"bucket": 1}},
     {"id": "sickle",           "category": "tools", "station": "workbench", "inputs": {"stone": 2, "stick": 1},    "outputs": {"sickle": 1}},
     {"id": "builders_hammer",  "category": "tools", "station": "workbench", "inputs": {"stone": 2, "planks": 1, "stick": 2}, "outputs": {"builders_hammer": 1}},
     {"id": "catnip",           "category": "pets", "station": "hand",      "inputs": {"wildflower": 2},           "outputs": {"catnip": 1}},

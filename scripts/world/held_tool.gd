@@ -63,7 +63,7 @@ func show_word(p_word: String) -> void:
 
 ## True for what has a shape of its own: tools that dig, the stick and the fishing rod.
 static func has_shape(p_item: String) -> bool:
-	return p_item == "stick" or p_item == Fishing.ROD or p_item == ThiefSync.BELL or p_item == ShipSync.GLASS or _registry != null and _registry.dig_kind(p_item) != ""
+	return p_item == "stick" or Bucket.is_bucket(p_item) or p_item == Fishing.ROD or p_item == ThiefSync.BELL or p_item == ShipSync.GLASS or _registry != null and _registry.dig_kind(p_item) != ""
 
 
 static func _mesh_of(p_item: String) -> ArrayMesh:
@@ -152,8 +152,29 @@ static func _can() -> Array:
 	return out
 
 
+## S21-1: a bucket of staves and two iron hoops, hanging from the hand by its handle; `full`: water in it.
+static func _bucket(full: bool) -> Array:
+	var iron := ROCK.darkened(0.15)
+	var out := [PetShape.box(Vector3(0.09, 0.045, 0.045), Vector3(0, 0, -0.02), WOOD.darkened(0.2)),
+		PetShape.box(Vector3(0.22, 0.02, 0.02), Vector3(-0.09, -0.065, -0.02), iron, Vector3(0, 0, 0.75)), PetShape.box(Vector3(0.22, 0.02, 0.02), Vector3(0.09, -0.065, -0.02), iron, Vector3(0, 0, -0.75)),
+		PetShape.box(Vector3(0.24, 0.02, 0.24), Vector3(0, -0.38, -0.02), PALE.darkened(0.2)),
+		PetShape.box(Vector3(0.32, 0.03, 0.03), Vector3(0, -0.2, -0.175), iron), PetShape.box(Vector3(0.32, 0.03, 0.03), Vector3(0, -0.2, 0.135), iron),
+		PetShape.box(Vector3(0.03, 0.03, 0.32), Vector3(-0.155, -0.2, -0.02), iron), PetShape.box(Vector3(0.03, 0.03, 0.32), Vector3(0.155, -0.2, -0.02), iron)]
+	for i in 3:
+		var at := (i - 1) * 0.098
+		var shade := PALE if i % 2 == 0 else PALE.darkened(0.07)
+		for side: float in [-1.0, 1.0]:
+			out.append(PetShape.box(Vector3(0.1, 0.25, 0.03), Vector3(at, -0.255, -0.02 + side * 0.137), shade))
+			out.append(PetShape.box(Vector3(0.03, 0.25, 0.1), Vector3(side * 0.137, -0.255, -0.02 + at), shade))
+	if full:
+		out.append(PetShape.box(Vector3(0.25, 0.02, 0.25), Vector3(0, -0.165, -0.02), Color(0.36, 0.62, 0.86)))
+	return out
+
+
 ## The boxes `p_item` is made of. `kind`: one of Digging.KINDS, or "" for a stick.
 static func boxes(p_item: String, kind: String) -> Array:
+	if Bucket.is_bucket(p_item):
+		return _bucket(p_item == Bucket.FULL)
 	var head := head_color(p_item)
 	var cord := GOLD if head == SKY else CORD
 	var dark := head.darkened(0.22)

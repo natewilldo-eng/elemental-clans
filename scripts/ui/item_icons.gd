@@ -65,6 +65,8 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _catnip()
 		"watering_can":
 			return _can()
+		"bucket", "water_bucket":
+			return _bucket(item == Bucket.FULL)
 		"wheat_seeds":
 			return _seeds(Color(0.86, 0.7, 0.36))
 		"carrot_seeds":
@@ -457,6 +459,27 @@ static func _can() -> Image:
 		_line(img, Vector2(x, 20), Vector2(x, 40), 0.5, wood.darkened(0.25))
 	_line(img, Vector2(16.5, 25), Vector2(41.5, 25), 1.3, iron)
 	_line(img, Vector2(18, 36), Vector2(40, 36), 1.3, iron)
+	return img
+
+
+static func _bucket(full: bool) -> Image:
+	var img := _blank()
+	var wood := Color(0.78, 0.6, 0.38)
+	var iron := Color(0.42, 0.43, 0.47)
+	for wide: Array in [[1.9, iron.darkened(0.5)], [1.0, iron.lightened(0.2)]]:
+		for i in 9:
+			var a := PI + i * PI / 9.0
+			var b := a + PI / 9.0
+			_line(img, Vector2(24, 18) + Vector2(cos(a) * 14.0, sin(a) * 13.0), Vector2(24, 18) + Vector2(cos(b) * 14.0, sin(b) * 13.0), wide[0], wide[1])
+	_poly(img, PackedVector2Array([Vector2(8, 16), Vector2(40, 16), Vector2(35.5, 43), Vector2(12.5, 43)]), wood.darkened(0.5))
+	_poly(img, PackedVector2Array([Vector2(9.6, 17.4), Vector2(38.4, 17.4), Vector2(34.3, 41.6), Vector2(13.7, 41.6)]), wood)
+	_poly(img, PackedVector2Array([Vector2(10.6, 18.2), Vector2(37.4, 18.2), Vector2(36.6, 22.4), Vector2(11.4, 22.4)]), Color(0.36, 0.64, 0.9) if full else wood.darkened(0.6))
+	if full:
+		_line(img, Vector2(14, 19.6), Vector2(23, 19.6), 0.8, Color(0.8, 0.92, 1.0))
+	for x: float in [18.5, 24.0, 29.5]:
+		_line(img, Vector2(x, 23), Vector2(24 + (x - 24) * 0.85, 41), 0.5, wood.darkened(0.25))
+	_line(img, Vector2(11.6, 27), Vector2(36.4, 27), 1.3, iron)
+	_line(img, Vector2(13.4, 37), Vector2(34.6, 37), 1.3, iron)
 	return img
 
 
