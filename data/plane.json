@@ -1,0 +1,23 @@
+{
+  "format_version": 1,
+  "_comment": "S20-4: the planes of Larkfield (docs/AIRFIELD.md). parts: what mending one takes (item ids). Speeds are blocks per second (a jeep does 14 on a road), accelerations blocks per second squared, turn and air_turn radians per second. speed, road_speed, reverse_speed, turn and brake: on the ground. lift: from this speed on it can leave it. fly, cruise and slow: in the air with W, with nothing, and with S. climb and sink: up and down with Space and Shift; glide: down by itself without a pilot. top: it goes no higher (blocks above the sea).",
+  "parts": {"planks": 10, "stick": 8, "glass": 1, "iron_ingot": 3, "charcoal": 4},
+  "speed": 14.0,
+  "road_speed": 16.0,
+  "reverse_speed": 3.0,
+  "accelerate": 7.0,
+  "coast": 4.0,
+  "brake": 16.0,
+  "turn": 1.6,
+  "wade": 1.0,
+  "lift": 8.0,
+  "fly": 22.0,
+  "cruise": 15.0,
+  "slow": 9.0,
+  "air_accelerate": 7.0,
+  "air_turn": 0.95,
+  "climb": 8.0,
+  "sink": 9.0,
+  "glide": 4.0,
+  "top": 160.0
+}

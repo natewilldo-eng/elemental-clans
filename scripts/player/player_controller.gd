@@ -332,6 +332,14 @@ func drive_keys() -> Array:
 	return [-signf(v.y) if absf(v.y) > 0.1 else 0.0, signf(v.x) if absf(v.x) > 0.1 else 0.0, Input.is_action_pressed("jump")]
 
 
+## What the pilot presses (S20-4): [throttle (-1..1), steer (-1..1, 1 right), climb (-1..1: Shift, Space)]. Nothing as for drive_keys().
+func fly_keys() -> Array:
+	var keys := drive_keys()
+	if held_still or dazed or get_viewport().gui_get_focus_owner() != null or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return [0.0, 0.0, 0.0]
+	return [keys[0], keys[1], (1.0 if keys[2] else 0.0) - (1.0 if Input.is_action_pressed("sprint") else 0.0)]
+
+
 ## The host started (`seconds` > 0) or ended (0) this player's updraft. Ending it in the air lets
 ## them drift down gently.
 func set_updraft(seconds: float) -> void:

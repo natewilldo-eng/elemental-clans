@@ -68,6 +68,11 @@ static func king_days(level: String) -> float:
 	return float(_of(level).get("king_days", 3.0))
 
 
+## How many days after he was beaten the Sky Baron is back over Larkfield (S20-5); 0: he never fights.
+static func baron_days(level: String) -> float:
+	return float(_of(level).get("baron_days", 3.0))
+
+
 ## Every how many nights the Snuffer walks the silent valley (S13-4); 0: never.
 static func raid_days(level: String) -> float:
 	return float(_of(level).get("raid_days", 3.0))

@@ -164,7 +164,8 @@ func marks() -> Array:
 		out.append({"kind": "rumor", "at": c.my_rumors[id], "text": Strings.t("compass.rumor", {"name": Landmarks.name_of(c.world_seed, l)}), "color": Color(0.42, 0.28, 0.6), "always": true})
 	var here: Variant = me.call() if me.is_valid() else null
 	var from: Vector3 = (here as Node3D).global_position if here is Node3D else Vector3.ZERO
-	for things: Array in [["jeep", bar.jeeps_at.call() if bar.jeeps_at.is_valid() else [], Color(0.2, 0.4, 0.6)], ["boat", bar.boats_at.call(from) if bar.boats_at.is_valid() else [], Color(0.5, 0.33, 0.16)],
+	for things: Array in [["jeep", bar.jeeps_at.call() if bar.jeeps_at.is_valid() else [], Color(0.2, 0.4, 0.6)],
+			["plane", bar.planes_at.call() if bar.planes_at.is_valid() else [], Color(0.72, 0.32, 0.1)], ["boat", bar.boats_at.call(from) if bar.boats_at.is_valid() else [], Color(0.5, 0.33, 0.16)],
 			["sled", bar.sleds_at.call(from) if bar.sleds_at.is_valid() else [], Color(0.7, 0.2, 0.16)]]:
 		for at: Vector3 in things[1]:
 			out.append({"kind": things[0], "at": Vector2(at.x, at.z), "text": Strings.t("compass.%s" % things[0]), "color": things[2], "always": false})
@@ -177,6 +178,9 @@ func marks() -> Array:
 	if story is Vector3:
 		out.append({"kind": "story", "at": Vector2(story.x, story.z), "text": Strings.t(str(bar.story_words.call()) if bar.story_words.is_valid() else "compass.story"),
 			"color": Color(0.75, 0.13, 0.1), "always": true})
+	var field: Variant = bar.field_to.call() if bar.field_to.is_valid() else null  # S20-3
+	if field is Vector3:
+		out.append({"kind": "story", "at": Vector2(field.x, field.z), "text": Strings.t(str(bar.field_words.call())), "color": Color(0.72, 0.42, 0.05), "always": true})
 	if c.home is Vector3:
 		out.append({"kind": "home", "at": Vector2(c.home.x, c.home.z), "text": Strings.t("compass.home"), "color": Color(0.13, 0.45, 0.2), "always": true})
 	if sync.flag is Vector2:
@@ -318,6 +322,9 @@ func _draw_mark(m: Dictionary, at: Vector2) -> void:
 			_view.draw_circle(at, 6, c)
 		"jeep":
 			shapes = [[Vector2(-9, -1), Vector2(-5, -6), Vector2(4, -6), Vector2(6, -1), Vector2(9, 0), Vector2(9, 4), Vector2(-9, 4)]]
+		"plane":
+			shapes = [[Vector2(-1.5, -9), Vector2(1.5, -9), Vector2(1.5, 8), Vector2(-1.5, 8)], [Vector2(-11, -4), Vector2(11, -4), Vector2(11, 0), Vector2(-11, 0)],
+				[Vector2(-4, 5), Vector2(4, 5), Vector2(4, 8), Vector2(-4, 8)]]
 		"boat", "sled":
 			shapes = [[Vector2(-9, -2), Vector2(9, -2), Vector2(6, 4), Vector2(-6, 4)]]
 		_:

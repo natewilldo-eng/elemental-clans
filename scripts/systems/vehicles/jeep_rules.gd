@@ -24,11 +24,13 @@ static func load_file(registry: ItemRegistry = null) -> JeepRules:
 
 ## Anything missing or unusable keeps its default. Parts not in `registry` (if given) are left out: they
 ## could never be found.
-static func from_dict(raw: Variant, registry: ItemRegistry = null) -> JeepRules:
+## `defaults`: the numbers there are (S20-4: the planes have others).
+static func from_dict(raw: Variant, registry: ItemRegistry = null, defaults: Dictionary = DEFAULTS) -> JeepRules:
 	var r := JeepRules.new()
+	r.numbers = defaults.duplicate()
 	if not raw is Dictionary:
 		return r
-	for k: String in DEFAULTS:
+	for k: String in defaults:
 		var v: Variant = raw.get(k)
 		if (v is float or v is int) and float(v) > 0.0 and float(v) <= 40.0:
 			r.numbers[k] = float(v)

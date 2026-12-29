@@ -10,6 +10,8 @@ uniform float haze_density = 0.001;
 uniform float snow = 0.0;
 // S10-1: the silent valley (SilenceView): x, z, how far it reaches, 1 if there is one.
 uniform vec4 silent = vec4(0.0);
+// S20-3: the golden grass of the airfield, as in the block shader.
+uniform vec4 golden = vec4(0.0);
 
 varying vec2 off;
 varying vec3 up;
@@ -30,6 +32,10 @@ void fragment() {
 	}
 	vec3 c = pow(COLOR.rgb, vec3(2.2));
 	c = mix(c, vec3(0.66, 0.72, 0.82), snow * smoothstep(0.3, 0.8, up.y) * COLOR.a);
+	if (golden.w > 0.0) {
+		float ripe = golden.w * (1.0 - smoothstep(golden.z - 60.0, golden.z, distance(place, golden.xy))) * step(c.r, c.g);
+		c = mix(c, dot(c, vec3(0.3, 0.59, 0.11)) * vec3(2.35, 1.5, 0.42), ripe * 0.85);
+	}
 	if (silent.w > 0.5) {
 		float hushed = 1.0 - smoothstep(silent.z - 14.0, silent.z, distance(place, silent.xy));
 		c = mix(c, mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), haze_color * 0.62, 0.55), hushed * 0.9);

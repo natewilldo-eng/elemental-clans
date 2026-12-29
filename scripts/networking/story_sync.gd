@@ -331,19 +331,22 @@ func _nobody_near(at: Vector3i, far := HOME_UNSEEN) -> bool:
 
 
 ## HOST. A spot under the open sky for the letter, near where the host wakes: on natural ground nobody has changed.
-func letter_spot() -> Vector3i:
+## At least `near` blocks from it, and not on top of the first letter (S20-3: the paper plane comes later).
+func letter_spot(near := LETTER_NEAR) -> Vector3i:
 	var from: Variant = home.call() if home.is_valid() else null
 	var c := Vector3i((from as Vector3).floor()) if from is Vector3 else Vector3i(0, 0, 0)
-	for r in range(LETTER_NEAR, LETTER_FAR + 1):
+	for r in range(near, LETTER_FAR + 1):
 		for k in r * 6:
 			var a := TAU * k / (r * 6.0)
 			var x := c.x + roundi(cos(a) * r)
 			var z := c.z + roundi(sin(a) * r)
 			var g := TerrainGenerator.height_at(world_seed, x, z)
+			if letter is Vector3i and absi(x - letter.x) < 4 and absi(z - letter.z) < 4:
+				continue
 			if g > TerrainGenerator.SEA_LEVEL and not TerrainGenerator.is_wet(world_seed, x, z) and _has_room(Vector3i(x, g, z)):
 				return Vector3i(x, g + 1, z)
-	var y := TerrainGenerator.height_at(world_seed, c.x + LETTER_NEAR, c.z)
-	return Vector3i(c.x + LETTER_NEAR, y + 1, c.z)
+	var y := TerrainGenerator.height_at(world_seed, c.x + near, c.z)
+	return Vector3i(c.x + near, y + 1, c.z)
 
 
 func _has_room(ground: Vector3i) -> bool:

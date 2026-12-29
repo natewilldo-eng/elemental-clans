@@ -1,0 +1,25 @@
+{
+  "format_version": 1,
+  "id": "airfield/hut",
+  "name": "landmark.airfield",
+  "comment": "S20-3: The signal hut, without a window: four drums stand along its back wall. Its front is +z. y = 0 is level with the ground. Added to a world as edits, once (Airfield).",
+  "overlay": true,
+  "size": [9, 6, 7],
+  "palette": {"B": "stone_bricks", "P": "planks", "T": "table", "o": "lantern"},
+  "markers": [
+    {"type": "drum", "id": "0", "pos": [1, 1, 1]},
+    {"type": "drum", "id": "1", "pos": [3, 1, 1]},
+    {"type": "drum", "id": "2", "pos": [5, 1, 1]},
+    {"type": "drum", "id": "3", "pos": [7, 1, 1]},
+    {"type": "stand", "id": "desk", "pos": [6, 1, 4]},
+    {"type": "stand", "id": "door", "pos": [4, 1, 5]}
+  ],
+  "layers": [
+    ["PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP"],
+    ["BBBBBBBBB", "B.......B", "B.......B", "B.......B", "BT......B", "B.......B", "BBBB.BBBB"],
+    ["BBBBBBBBB", "B.......B", "B.......B", "B.......B", "Bo......B", "B.......B", "BBBB.BBBB"],
+    ["BBBBBBBBB", "B.......B", "B.......B", "B.......B", "B.......B", "B.......B", "BBBBBBBBB"],
+    ["PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP", "PPPPPPPPP"],
+    [".........", ".........", ".PPPPPPP.", ".PPPPPPP.", ".PPPPPPP.", ".........", "........."]
+  ]
+}

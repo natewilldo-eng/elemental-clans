@@ -104,11 +104,11 @@ func setup(p_building: BuildingController, world_seed: int, host_mode: int, save
 		index: int = 0, taken: Array[Vector3] = []) -> void:
 	is_host = host_mode == 1
 	building = p_building
-	rules = JeepRules.load_file(building.registry)
+	rules = _load_rules()
 	if not is_host:
 		return
 	min_y = building.edit_log.min_y
-	motion = JeepMotion.new(rules, building.block_at)
+	motion = _make_motion()
 	building.edit_applied.connect(func(_d: Dictionary) -> void: motion.forget())
 	if not load_saved(saved):
 		var at := JeepRules.home(world_seed, motion, index, taken)
@@ -122,11 +122,49 @@ func setup(p_building: BuildingController, world_seed: int, host_mode: int, save
 	_take_pose(motion.pos, motion.yaw, 0.0, 0.0, 0.0)
 
 
+# What a plane does its own way (S20-4: PlaneSync).
+
+func _load_rules() -> JeepRules:
+	return JeepRules.load_file(building.registry)
+
+
+func _make_motion() -> JeepMotion:
+	return JeepMotion.new(rules, building.block_at)
+
+
+func _make_body() -> JeepBody:
+	return JeepBody.new()
+
+
+## What the driver presses, as take_keys() has it.
+func _keys_of(me: PlayerController) -> Array:
+	return me.drive_keys()
+
+
+## Where the feet of whoever has seat `i` are.
+func _seat(i: int) -> Vector3:
+	return SEATS[i]
+
+
+## The box round it that the eye finds, and what kind of thing it is (InteractPrompt).
+func _bounds() -> AABB:
+	return AABB(Vector3(-0.95, 0.0, -1.55), Vector3(1.9, 1.75, 3.1))
+
+
+func _kind() -> String:
+	return "jeep"
+
+
+## The words for event `kind` (data/strings.json), or "".
+func _event_key(kind: String) -> String:
+	return EVENTS.get(kind, "")
+
+
 func _ready() -> void:
 	process_priority = 20  # after the players and pets have moved: riders are put in their seats last
 	if multiplayer.has_multiplayer_peer():
 		local_peer = multiplayer.get_unique_id()
-	_body = JeepBody.new()
+	_body = _make_body()
 	_body.name = "JeepBody"
 	add_child(_body)
 	_body.show_mended(rules, parts, paint)
@@ -156,7 +194,7 @@ func driving() -> bool:
 func _physics_process(delta: float) -> void:
 	var me: PlayerController = local_player.call() if local_player.is_valid() else null
 	if driving() and me != null:
-		var keys := me.drive_keys()
+		var keys := _keys_of(me)
 		if is_host:
 			take_keys(local_peer, keys[0], keys[1], keys[2])
 		else:
@@ -557,7 +595,7 @@ func _seat_riders(turned: float) -> void:
 	for i in 2:
 		var b: Variant = all.get(seats[i]) if seats[i] != 0 else null
 		if b is Node3D and is_instance_valid(b) and (b != me or me.riding):
-			(b as Node3D).global_position = seat_transform(SEATS[i]).origin
+			(b as Node3D).global_position = seat_transform(_seat(i)).origin
 	for i in pet_ids.size():
 		var p: PetSync.Pet = pets.pet(pet_ids[i]) if pet_ids[i] != "" and pets != null else null
 		if p != null and p.body != null:
@@ -593,7 +631,7 @@ func spot_in_view(eye: Vector3, forward: Vector3, blocked: Callable = Callable()
 		return {}
 	var basis := JeepBody.lean(shown.yaw, 0.0, 0.0)
 	var inside := Transform3D(basis, shown.pos).affine_inverse()
-	var box := AABB(Vector3(-0.95, 0.0, -1.55), Vector3(1.9, 1.75, 3.1))
+	var box := _bounds()
 	var hit: Variant = box.intersects_ray(inside * eye, inside.basis * forward)
 	if box.has_point(inside * eye):
 		hit = inside * eye
@@ -602,7 +640,7 @@ func spot_in_view(eye: Vector3, forward: Vector3, blocked: Callable = Callable()
 	var at: Vector3 = Transform3D(basis, shown.pos) * (hit as Vector3)
 	if blocked.is_valid() and at.distance_to(eye) > 0.3 and blocked.call(eye, at):
 		return {}
-	return {"type": "jeep", "key": "jeep", "mended": is_mended(), "missing_text": list_items(rules.missing(parts)), "full": not 0 in seats}
+	return {"type": _kind(), "key": "jeep", "mended": is_mended(), "missing_text": list_items(rules.missing(parts)), "full": not 0 in seats}
 
 
 ## "4 Logs, 2 Glass" for item -> count.
@@ -666,10 +704,10 @@ func receive_out(at: Variant) -> void:
 
 
 func receive_event(kind: Variant, params: Variant) -> void:
-	if not kind is String or not EVENTS.has(kind):
+	if not kind is String or _event_key(kind) == "":
 		return
 	var d: Dictionary = params if params is Dictionary else {}
-	message.emit(Strings.t(EVENTS[kind], {"put": list_items(d.get("put")), "missing": list_items(d.get("missing"))}))
+	message.emit(Strings.t(_event_key(kind), {"put": list_items(d.get("put")), "missing": list_items(d.get("missing"))}))
 
 
 # --- Messages ---------------------------------------------------------------------------------------

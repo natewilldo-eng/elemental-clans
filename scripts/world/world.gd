@@ -57,6 +57,13 @@ var structures: StructureSync
 var pet_sync: PetSync
 var pet_care: PetCareSync
 var jeeps: JeepFleet
+## S20-3: the old airfield; what of it is seen and done here; S20-4: its planes.
+var airfield: AirfieldSync
+var airfield_view: AirfieldView
+## S20-5: the Sky Baron.
+var baron: BaronSync
+var baron_view: BaronView
+var planes: PlaneFleet
 var boats: BoatSync
 var sleds: SledSync
 ## NPCs who live at structures, and talking to them.
@@ -341,6 +348,14 @@ func _ready() -> void:
 	story.in_background = true
 	story.bodies = _player_bodies
 	add_child(story)
+	airfield = AirfieldSync.new()
+	airfield.name = "AirfieldSync"  # same path on every peer: its RPCs depend on it
+	airfield.in_background = true
+	airfield.bodies = _player_bodies
+	add_child(airfield)
+	baron = BaronSync.new()
+	baron.name = "BaronSync"  # same path on every peer: its RPCs depend on it
+	add_child(baron)
 	characters = CharacterSync.new()
 	characters.name = "CharacterSync"  # same path on every peer: its RPCs depend on it
 	add_child(characters)
@@ -446,6 +461,7 @@ func _start(p_seed: int) -> void:
 		lantern.keepsake_given.connect(accessory_sync.tell)
 		raids.keepsake_given.connect(accessory_sync.tell)
 		king.keepsake_given.connect(accessory_sync.tell)
+		baron.keepsake_given.connect(accessory_sync.tell)
 		memory.accessories = mm.accessories
 		memory.paints_given.connect(accessory_sync.tell)
 		accessory_sync.attach(mm.accessories, 1 if edit_sync.is_host else 0)
@@ -570,22 +586,31 @@ func _start(p_seed: int) -> void:
 	jeeps = JeepFleet.new()
 	jeeps.name = "JeepFleet"  # same path on every peer: their RPCs depend on it
 	jeeps.setup(building, world_seed, 1 if edit_sync.is_host else 0, save.envelope.get("jeeps") if not save.is_empty() else null)
-	jeeps.give(&"bodies", _player_bodies)
-	jeeps.give(&"player_for", edit_sync.player_for)
-	jeeps.give(&"pets", pet_sync)
-	jeeps.give(&"local_player", func() -> PlayerController: return local_player as PlayerController if is_instance_valid(local_player) else null)
-	jeeps.give(&"bystanders", npc_sync.positions)
-	jeeps.give(&"hour", func() -> float: return day_night.clock.hour if day_night != null else 12.0)
-	jeeps.give(&"has_paint", func(peer: int, id: String) -> bool:
-		var game := get_node_or_null("/root/MultiplayerManager")
-		return game != null and game.accessories != null and game.accessories.paints(game.id_of(peer)).has(id))
+	planes = PlaneFleet.new()
+	planes.name = "PlaneFleet"  # same path on every peer: their RPCs depend on it
+	planes.setup(building, world_seed, 1 if edit_sync.is_host else 0, save.envelope.get("planes") if not save.is_empty() else null)
+	jeeps.others = planes
+	planes.others = jeeps
+	for fleet: JeepFleet in [jeeps, planes]:
+		fleet.give(&"bodies", _player_bodies)
+		fleet.give(&"player_for", edit_sync.player_for)
+		fleet.give(&"pets", pet_sync)
+		fleet.give(&"local_player", func() -> PlayerController: return local_player as PlayerController if is_instance_valid(local_player) else null)
+		fleet.give(&"bystanders", npc_sync.positions)
+		fleet.give(&"hour", func() -> float: return day_night.clock.hour if day_night != null else 12.0)
+		fleet.give(&"has_paint", func(peer: int, id: String) -> bool:
+			var game := get_node_or_null("/root/MultiplayerManager")
+			return game != null and game.accessories != null and game.accessories.paints(game.id_of(peer)).has(id))
 	pet_sync.rides = func(id: String) -> Variant:
 		var seat: Variant = jeeps.pet_seat(id)
+		if seat == null:
+			seat = planes.pet_seat(id)
 		if seat == null:
 			seat = boats.pet_seat(id)
 		return seat if seat != null else sleds.pet_seat(id)
 	pet_sync.is_riding = func(peer: int) -> bool: return jeeps.is_riding(peer) or jeeps.is_afloat(peer) or heart.is_inside(peer)
 	add_child(jeeps)
+	add_child(planes)
 	# S7-18: the players' rowboats.
 	boats = BoatSync.new()
 	boats.name = "BoatSync"  # same path on every peer: its RPCs depend on it
@@ -595,10 +620,11 @@ func _start(p_seed: int) -> void:
 	boats.local_player = func() -> PlayerController: return local_player as PlayerController if is_instance_valid(local_player) else null
 	boats.busy = func(peer: int) -> bool:
 		var b := players.get_node_or_null(str(peer)) as PlayerController
-		return b == null or b.sleeping or b.on_chair or jeeps.is_riding(peer) or sleds.is_riding(peer) or (sleigh_ride != null and sleigh_ride.is_riding(peer))
+		return b == null or b.sleeping or b.on_chair or jeeps.is_riding(peer) or planes.is_riding(peer) or sleds.is_riding(peer) or (sleigh_ride != null and sleigh_ride.is_riding(peer))
 	boats.swell = func() -> float: return 1.0 + 2.0 * day_night.storm_amount if day_night != null else 1.0
 	boats.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("boats") if not save.is_empty() else null)
 	jeeps.boats = boats
+	planes.boats = boats
 	add_child(boats)
 	# S15-4: sleds.
 	sleds = SledSync.new()
@@ -609,10 +635,11 @@ func _start(p_seed: int) -> void:
 	sleds.local_player = boats.local_player
 	sleds.busy = func(peer: int) -> bool:
 		var b := players.get_node_or_null(str(peer)) as PlayerController
-		return b == null or b.sleeping or b.on_chair or jeeps.is_riding(peer) or boats.is_riding(peer) or (sleigh_ride != null and sleigh_ride.is_riding(peer))
+		return b == null or b.sleeping or b.on_chair or jeeps.is_riding(peer) or planes.is_riding(peer) or boats.is_riding(peer) or (sleigh_ride != null and sleigh_ride.is_riding(peer))
 	sleds.snow_lies = _snow_lies
 	sleds.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("sleds") if not save.is_empty() else null)
 	jeeps.sleds = sleds
+	planes.sleds = sleds
 	add_child(sleds)
 	sled_runs = SledRuns.new()  # S18-3
 	sled_runs.name = "SledRuns"  # same path on every peer: its RPCs depend on it
@@ -774,6 +801,7 @@ func _start(p_seed: int) -> void:
 	towns.setup(world_seed, building, npc_sync, 1 if edit_sync.is_host else 0, save.envelope.get("towns") if not save.is_empty() else null)
 	_setup_story(save.envelope.get("story") if not save.is_empty() else null)
 	_setup_ending(save.envelope.get("ending") if not save.is_empty() else null)
+	_setup_airfield(save.envelope.get("airfield") if not save.is_empty() else null)
 	booklet.setup(1 if edit_sync.is_host else 0)
 	enchant.setup(building, booklet, world_seed, 1 if edit_sync.is_host else 0)
 	_setup_characters(save)
@@ -808,6 +836,7 @@ func _start(p_seed: int) -> void:
 		return b == null or b.sleeping or b.on_chair or jeeps.is_riding(peer) or jeeps.is_afloat(peer)
 	sleigh_ride.setup(sleigh, 1 if edit_sync.is_host else 0)
 	jeeps.sleigh = sleigh_ride
+	planes.sleigh = sleigh_ride
 	var sleigh_saved: Variant = save.envelope.get("christmas") if not save.is_empty() else null
 	sleigh.setup(building, 1 if edit_sync.is_host else 0, sleigh_saved.get("sleigh") if sleigh_saved is Dictionary else null)
 	var sleigh_view := SleighView.new()
@@ -864,6 +893,7 @@ func _start(p_seed: int) -> void:
 		saver.hunger = hunger.to_save
 		saver.places = places.to_save
 		saver.jeeps = jeeps.to_save
+		saver.planes = planes.to_save
 		saver.settle = func() -> void: tree_faller.fall(0.0, true)
 		saver.boats = boats.to_save
 		saver.sleds = sleds.to_save
@@ -876,6 +906,7 @@ func _start(p_seed: int) -> void:
 		saver.waystones = waystones.to_save
 		saver.tapes = tapes.to_save
 		saver.story = story.to_save
+		saver.airfield = airfield.to_save
 		saver.villages = villages.to_save
 		saver.thief = thief.to_save
 		saver.ship = ship.to_save
@@ -984,7 +1015,7 @@ func _in_the_way() -> Array:
 	for p: PetSync.Pet in pet_sync.pets.values():
 		if p.body != null:
 			out.append(p.body.global_position)
-	var wide: Array = jeeps.jeeps.map(func(j: JeepSync) -> Vector3: return j.motion.pos)
+	var wide: Array = (jeeps.jeeps + planes.jeeps).map(func(j: JeepSync) -> Vector3: return j.motion.pos)
 	for b: BoatSync.Boat in boats.boats.values() + sleds.boats.values():
 		wide.append(b.motion.pos)
 	for at: Vector3 in wide:
@@ -1370,6 +1401,7 @@ func _setup_local_player() -> void:
 		var cam: Camera3D = p.get_node("Head/Camera3D")
 		compass_bar.setup(compass, players, func() -> Camera3D: return cam if is_instance_valid(cam) else null)
 		compass_bar.jeeps_at = jeeps.found_places
+		compass_bar.planes_at = planes.found_places
 		compass_bar.boats_at = boats.places_near
 		compass_bar.sleds_at = sleds.places_near
 		compass_bar.waystones = waystones
@@ -1385,9 +1417,13 @@ func _setup_local_player() -> void:
 				if to == null:
 					to = king.goal(story.me.call())
 				if to == null:
+					to = baron.goal(story.me.call())
+				if to == null:
 					to = ship.wreck_goal(story.me.call())
 			return to if to != null else story.goal()
-		compass_bar.story_words = func() -> String: return "raid.compass" if story.me.is_valid() and raids.goal(story.me.call()) != null else "thief.compass" if story.me.is_valid() and thief.goal(story.me.call()) != null else "ship.compass" if story.me.is_valid() and ship.goal(story.me.call()) != null else "king.compass" if story.me.is_valid() and king.goal(story.me.call()) != null else "wreck.compass" if story.me.is_valid() and ship.wreck_goal(story.me.call()) != null else story.goal_words()
+		compass_bar.field_to = airfield.goal
+		compass_bar.field_words = airfield.goal_words
+		compass_bar.story_words = func() -> String: return "raid.compass" if story.me.is_valid() and raids.goal(story.me.call()) != null else "thief.compass" if story.me.is_valid() and thief.goal(story.me.call()) != null else "ship.compass" if story.me.is_valid() and ship.goal(story.me.call()) != null else "king.compass" if story.me.is_valid() and king.goal(story.me.call()) != null else "baron.compass" if story.me.is_valid() and baron.goal(story.me.call()) != null else "wreck.compass" if story.me.is_valid() and ship.wreck_goal(story.me.call()) != null else story.goal_words()
 		add_child(compass_bar)
 	if hearts_bar == null:
 		hearts_bar = HeartsBar.new()
@@ -1537,7 +1573,9 @@ func _setup_local_player() -> void:
 	var wardrobe := WardrobePanel.new()
 	wardrobe.name = "WardrobePanel"
 	wardrobe.setup(accessory_sync)
-	wardrobe.jeep_beside = func() -> JeepSync: return jeeps.paintable(p.global_position)
+	wardrobe.jeep_beside = func() -> JeepSync:
+		var car := jeeps.paintable(p.global_position)
+		return car if car != null else planes.paintable(p.global_position)
 	add_child(wardrobe)
 	# S5-25: F2: this player's settings, which take effect at once, and the way back to the main menu.
 	var settings := SettingsWindow.new()
@@ -1577,9 +1615,13 @@ func _setup_local_player() -> void:
 		if here.is_empty():
 			here = king.goals_at(p.global_position)
 		if here.is_empty():
+			here = baron.goals_at(p.global_position)
+		if here.is_empty():
 			here = ending.goals_at(p.global_position)
 		if here.is_empty():
 			here = story.goals_at(p.global_position)
+		if here.is_empty():
+			here = airfield.goals_at(p.global_position)
 		if here.is_empty():
 			here = PlaceGoals.at(p.global_position, structures, puzzles)
 		return here if not here.is_empty() else towns.goals_at(p.global_position)
@@ -1697,6 +1739,7 @@ func _setup_local_player() -> void:
 	# Beds (S3-11, S3-17): E or a right click on a bed at night lies down; when everyone is in bed they
 	# rest a few seconds (the veil darkens), then it is morning.
 	prompt.jeep = jeeps
+	prompt.planes = planes
 	prompt.boats = boats
 	prompt.sleds = sleds
 	prompt.runs = sled_runs
@@ -1705,6 +1748,7 @@ func _setup_local_player() -> void:
 	sleds.message.connect(prompt.show_message)
 	fishing.told.connect(func(text: String) -> void: prompt.show_message(text))
 	jeeps.message.connect(prompt.show_message)
+	planes.message.connect(prompt.show_message)
 	if weather_events != null:
 		weather_events.message.connect(prompt.show_message)
 	prompt.sleep = sleep
@@ -1751,11 +1795,13 @@ func _setup_local_player() -> void:
 			banner.announce(Strings.t(done), false))
 	prompt.note_opened.connect(trails.read)
 	prompt.note_opened.connect(story.opened)
+	prompt.note_opened.connect(airfield.opened)
 	story.told.connect(func(text: String) -> void: banner.announce(text, false))
 	ending.told.connect(func(text: String) -> void: banner.announce(text, false))
 	story.whispered.connect(func(text: String) -> void: prompt.show_message(text))
 	story.me = func() -> Vector3: return p.global_position
 	breeze.me = story.me
+	airfield.me = story.me
 	breeze.idle = func() -> bool: return not (p.digging or p.eating or p.sleeping or p.dazed)
 	breeze.elsewhere = func(at: Vector3) -> Dictionary:
 		return BreezeView.pick(at, compass.my_rumors, trails.next_places(), func(x: int, z: int) -> int: return TerrainGenerator.height_at(world_seed, x, z))
@@ -2004,6 +2050,62 @@ func _setup_story(saved: Variant) -> void:
 	_setup_king()
 	breeze.light = func() -> float: return DayClock.daylight(day_night.brightness)
 	add_child(breeze)
+
+
+## S20-3: Larkfield.
+func _setup_airfield(saved: Variant) -> void:
+	airfield.story = story
+	airfield.planes = planes
+	airfield.now = homecoming.now
+	airfield.avoid = func() -> Array:  # (x, z, radius)
+		var out: Array = []
+		if not story.valley.is_empty():
+			var c: Vector2 = story.valley.center
+			out.append(Vector3(c.x, c.y, SilentValley.RADIUS + Airfield.RADIUS + 20.0))
+		for at: Vector3 in jeeps.found_places() + health.beds.values().filter(func(b: Variant) -> bool: return b is Vector3):
+			out.append(Vector3(at.x, at.z, Airfield.CLEAR))
+		return out
+	airfield.setup(world_seed, building, structures, npc_sync, 1 if edit_sync.is_host else 0, saved)
+	airfield.told.connect(func(text: String) -> void: story.told.emit(text))
+	airfield_view = AirfieldView.new()
+	airfield_view.name = "AirfieldView"
+	airfield_view.setup(airfield)
+	airfield_view.far_land = far_land
+	airfield_view.me = func() -> PlayerController: return local_player as PlayerController if is_instance_valid(local_player) else null
+	airfield_view.swing = func() -> void:
+		if hand_view != null:
+			hand_view.swing()
+	add_child(airfield_view)
+	airfield.posted.connect(airfield_view.letters_at)
+	_setup_baron()
+
+
+## S20-5: the evenings of the Sky Baron.
+func _setup_baron() -> void:
+	baron.is_host = edit_sync.is_host
+	baron.local_peer = heart.local_peer
+	baron.field = airfield
+	baron.building = building
+	baron.bodies = _player_bodies
+	baron.now = villages.now
+	baron.hardness = heart.hardness
+	baron.baron_days = func() -> float: return Difficulty.baron_days(health.level)
+	baron.busy = func() -> bool: return raids.raid != null or ship.fight != null or thief.chase != null or lantern.carrier != 0 or lantern.song != "" or not heart.inside.is_empty()
+	baron.id_for = booklet._id_of
+	baron.accessories = MultiplayerManager.accessories
+	baron.told.connect(func(what: String) -> void:
+		if what in ["dusk", "peaceful"] or story.me.is_valid() and not airfield.field.is_empty() and baron.center().distance_to(story.me.call()) < BaronSync.SEEN:
+			story.told.emit(Strings.t("baron.told.%s" % what)))
+	baron.prize.connect(func(cap: bool, full: bool) -> void:
+		story.told.emit(Strings.t("baron.prize_cap" if cap else "baron.prize"))
+		if full:
+			story.told.emit(Strings.t("thief.prize_full")))
+	baron_view = BaronView.new()
+	baron_view.name = "BaronView"
+	baron_view.setup(baron)
+	baron_view.bodies = _player_bodies
+	baron_view.swing = airfield_view.swing
+	add_child(baron_view)
 
 
 ## S13-1: in the story's last scene there is nothing on the screen but the scene, and nothing in the player's hands but their light.

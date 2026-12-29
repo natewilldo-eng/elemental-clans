@@ -89,6 +89,10 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S15-6 | A right click with a Sprout Charm spends it, and a sapling, crops, bushes, a vine or bare ground grow at once; four elderwood saplings in a square grow into a giant | Built, to be tried |
 | S15-7 | Pets and the people of villages and towns make room for one another instead of standing in the same block | Built, to be tried |
 | S15-8 | Sleds no longer catch on drops of two blocks: they fly off them, keep the speed they fall with, and go faster on long runs | Built, to be tried |
+| S20-6 | The letter round | Built. Once he is beaten, a letter for one village a day: fly low over it (or go there) and it comes down, with a line from it and a thank-you. |
+| S20-5 | The Sky Baron | Built. Cassius Vane in his airship over Larkfield: flares at its engines from planes or the ground, clockwork hawks, a searchlight, the chase after his kite; his goggles to wear. `/vane` |
+| S20-4 | Planes | Built. Six planes at Larkfield to find, mend, paint and share, a pet along: they cannot crash. `/plane` |
+| S20-3 | Larkfield, the abandoned airfield | Built. The second chapter (docs/AIRFIELD.md): a paper plane by home, golden grass, kites on wires, three jobs that go better with two, four people. Also: the green of the biomes was scrambled on some graphics cards (its mask was read back from the card). `/airfield` |
 | S20-2 | A map | Built. M: the land everybody has seen, on parchment, with what was built on it, the places you found or heard of, friends, home and the story; a flag of your own that the compass shows. Older worlds start with the land around found places and buildings. |
 | S20-1 | Chest buttons | Built. Sort puts a chest in order; Put away matching sends in what the chest already has some of. |
 | S19-1 | Double chests | Built. Two chests side by side join into one with twice the room; each half keeps its own things, so nothing moves when they join or part. A builder's hammer joins chests that already stand side by side, and parts them. |

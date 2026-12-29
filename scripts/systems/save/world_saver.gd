@@ -79,6 +79,8 @@ var jeeps: Callable
 var settle: Callable
 ## Returns BoatSync.to_save() (S7-18), saved as "boats".
 var boats: Callable
+## Returns PlaneFleet.to_save() (S20-4), saved as "planes".
+var planes: Callable
 ## Returns MapSync.to_save() (S20-2), saved as "map".
 var map: Callable
 ## Returns SledRuns.to_save() (S18-3), saved as "sled_runs".
@@ -100,6 +102,8 @@ var signs: Callable
 var waystones: Callable
 ## Returns TapeSync.to_save() (S7-6), saved as "tapes".
 var tapes: Callable
+## Returns AirfieldSync.to_save() (S20-3), saved as "airfield".
+var airfield: Callable
 ## Returns StorySync.to_save() (S10-1), saved as "story".
 var story: Callable
 ## Returns ThiefSync.to_save() (S14-1), saved as "thief".
@@ -333,6 +337,8 @@ func _envelope() -> Dictionary:
 		extras["jeeps"] = jeeps.call()
 	if boats.is_valid():
 		extras["boats"] = boats.call()
+	if planes.is_valid():
+		extras["planes"] = planes.call()
 	if map.is_valid():
 		extras["map"] = map.call()
 	if sled_runs.is_valid():
@@ -363,6 +369,8 @@ func _envelope() -> Dictionary:
 		extras["king"] = king.call()
 	if ending.is_valid():
 		extras["ending"] = ending.call()
+	if airfield.is_valid():
+		extras["airfield"] = airfield.call()
 	if story.is_valid():
 		extras["story"] = story.call()
 	if villages.is_valid():

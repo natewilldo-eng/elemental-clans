@@ -1,0 +1,27 @@
+{
+  "format_version": 1,
+  "id": "airfield/mast",
+  "name": "landmark.airfield",
+  "comment": "S20-3: The signal mast. Four flags fly from it, one over the other. Its front is +z. y = 0 is level with the ground. Added to a world as edits, once (Airfield).",
+  "overlay": true,
+  "size": [3, 13, 3],
+  "palette": {"B": "stone_bricks", "L": "log"},
+  "markers": [
+    {"type": "mast", "id": "flags", "pos": [1, 5, 1]}
+  ],
+  "layers": [
+    ["BBB", "BBB", "BBB"],
+    ["...", ".L.", "..."],
+    ["...", ".L.", "..."],
+    ["...", ".L.", "..."],
+    ["...", ".L.", "..."],
+    ["...", ".L.", "..."],
+    ["...", ".L.", "..."],
+    ["...", ".L.", "..."],
+    ["...", ".L.", "..."],
+    ["...", ".L.", "..."],
+    ["...", ".L.", "..."],
+    ["...", ".L.", "..."],
+    ["...", ".L.", "..."]
+  ]
+}

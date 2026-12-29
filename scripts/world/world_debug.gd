@@ -67,6 +67,9 @@ func register(console: DebugConsole) -> void:
 		console.add_command("drop", cmd_drop)
 		console.add_command("grow", cmd_grow)
 		console.add_command("bloom", cmd_bloom)
+		console.add_command("vane", cmd_vane)
+		console.add_command("plane", cmd_plane)
+		console.add_command("airfield", cmd_airfield)
 		console.add_command("rebuild", cmd_rebuild)
 		console.add_command("spawnpet", cmd_spawnpet)
 		console.add_command("tamepet", cmd_tamepet)
@@ -91,6 +94,44 @@ func cmd_jeep(args: PackedStringArray) -> String:
 			jeep._state_changed()
 	var at: Vector3 = jeep.shown.pos
 	return Strings.t("debug.jeep", {"x": floori(at.x), "y": floori(at.y), "z": floori(at.z), "missing": jeep.list_items(jeep.rules.missing(jeep.parts))})
+
+
+## /airfield: where it is; `/airfield letter` (host, debug builds): the paper plane comes now; `/airfield <job>`: that job is done.
+func cmd_airfield(args: PackedStringArray) -> String:
+	if args.size() > 0:
+		if not w.edit_sync.is_host:
+			return Strings.t("debug.host_only")
+		if args[0] == "letter":
+			w.airfield.begin()
+		elif Airfield.JOBS.has(args[0]) and not w.airfield.field.is_empty():
+			w.airfield._finish(args[0])
+	return "at %s, letter %s, jobs %s" % [w.airfield.at, w.airfield.letter, w.airfield.jobs]
+
+
+## S20-5: /vane: the Sky Baron comes to Larkfield now, if you are there (host).
+func cmd_vane(_args: PackedStringArray) -> String:
+	if not w.edit_sync.is_host:
+		return Strings.t("debug.host_only")
+	return Strings.t("debug.vane" if w.baron.begin(true) else "debug.vane_no")
+
+
+## /plane (host, debug builds): puts a plane in front of you, the next one each time; `/plane mend` mends the nearest.
+func cmd_plane(args: PackedStringArray) -> String:
+	if not w.edit_sync.is_host or w.local_player == null:
+		return Strings.t("debug.host_only")
+	var me := w.local_player.global_position
+	if args.size() > 0 and args[0] == "mend":
+		var p := w.planes.nearest(me)
+		p.parts = p.rules.parts.duplicate()
+		p.found = true
+		p._state_changed()
+		return "mended"
+	for i in w.planes.jeeps.size():
+		var p := w.planes.plane(i)
+		if not p.placed:
+			p.place_at(me - w.local_player.global_basis.z * 6.0 + Vector3(0, 0.5, 0), w.local_player.rotation.y)
+			return "plane %d" % i
+	return "all six stand somewhere"
 
 
 ## `/dropnext [peer_id]` (host, debug builds): the next edit is not sent to that client (default:

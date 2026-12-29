@@ -1,0 +1,23 @@
+{
+  "format_version": 1,
+  "id": "airfield/shed",
+  "name": "landmark.airfield",
+  "comment": "S20-3: Hattie Quill's workshop, open to the strip, where she also sleeps. Its front is +z. y = 0 is level with the ground. Added to a world as edits, once (Airfield).",
+  "overlay": true,
+  "size": [11, 7, 9],
+  "palette": {"B": "stone_bricks", "F": "wildflower", "G": "glass", "H": "hearth", "L": "log", "P": "planks", "R": "pine_log", "S": "bookshelf@2", "T": "table", "b": "bed", "c": "chair@1", "h": "bed_head", "o": "lantern", "q": "grass_block"},
+  "markers": [
+    {"type": "stand", "id": "bench", "pos": [6, 1, 4]},
+    {"type": "stand", "id": "front", "pos": [5, 1, 7]},
+    {"type": "stand", "id": "field", "pos": [2, 1, 8]}
+  ],
+  "layers": [
+    ["PPPPPPPPPPP", "PPPPPPPPPPP", "PPPPPPPPPPP", "PPPPPPPPPPP", "PPPPPPPPPPP", "PPPPPPPPPPP", "PPPPPPPPPPP", "qqqqqqqqqqq", "qqqqqqqqqqq"],
+    ["LPPPPLPPPPL", "Pbh...S.H.P", "P.........P", "L...cT...TL", "P.........P", "P.........P", "L.........L", "...........", ".F.......F."],
+    ["LPPGPLPPPPL", "P.......B.P", "G.........P", "L........oL", "P.........G", "P.........P", "L.........L", "...........", "..........."],
+    ["LPPPPLPPPPL", "P.......B.P", "P.........P", "L.........L", "P.........P", "P.........P", "L.........L", "...........", "..........."],
+    ["RRRRRRRRRRR", "RRRRRRRRBRR", "RRRRRRRRRRR", "RRRRRRRRRRR", "RRRRRRRRRRR", "RRRRRRRRRRR", "RRRRRRRRRRR", "...........", "..........."],
+    ["...........", "........B..", "RRRRRRRRRRR", "RRRRRRRRRRR", "RRRRRRRRRRR", "...........", "...........", "...........", "..........."],
+    ["...........", "........B..", "...........", "...........", "...........", "...........", "...........", "...........", "..........."]
+  ]
+}

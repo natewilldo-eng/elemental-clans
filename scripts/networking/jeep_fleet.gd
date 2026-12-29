@@ -14,6 +14,8 @@ var jeeps: Array[JeepSync] = []
 var boats: BoatSync
 ## The sleds (S15-4), or null.
 var sleds: SledSync
+## The planes (S20-4) for the jeeps, and the jeeps for the planes: nobody sits in both. Or null.
+var others: JeepFleet
 ## The Christmas sleigh (S8-7), or null: the same.
 var sleigh: SleighRide
 var _aimed: JeepSync
@@ -22,9 +24,9 @@ var _aimed: JeepSync
 ## `saved`: to_save()'s list (or null). Those not in it stand where they were abandoned.
 func setup(building: BuildingController, world_seed: int, host_mode: int, saved: Variant = null) -> void:
 	var taken: Array[Vector3] = []
-	for i in COUNT:
-		var j := JeepSync.new()
-		j.name = "Jeep%d" % i  # same path on every peer: their RPCs depend on it
+	for i in _count():
+		var j := _make()
+		j.name = _name_of(i)  # same path on every peer: their RPCs depend on it
 		j.fleet = self
 		j.setup(building, world_seed, host_mode, saved[i] if saved is Array and i < (saved as Array).size() else null, i, taken + _saved_after(saved, i))
 		if j.is_host:
@@ -32,6 +34,18 @@ func setup(building: BuildingController, world_seed: int, host_mode: int, saved:
 		j.message.connect(message.emit)
 		jeeps.append(j)
 		add_child(j)
+
+
+func _count() -> int:
+	return COUNT
+
+
+func _make() -> JeepSync:
+	return JeepSync.new()
+
+
+func _name_of(i: int) -> String:
+	return "Jeep%d" % i
 
 
 ## Where the jeeps after number `i` stand in the save (they are not set up yet).
@@ -72,9 +86,9 @@ func is_riding(peer: int) -> bool:
 	return jeeps.any(func(j: JeepSync) -> bool: return j.is_riding(peer))
 
 
-## True while `peer` sits in a boat (S7-18), on a sled (S15-4) or in the sleigh (S8-7).
+## True while `peer` sits in a boat (S7-18), on a sled (S15-4), in the sleigh (S8-7) or in a plane (S20-4).
 func is_afloat(peer: int) -> bool:
-	return (boats != null and boats.is_riding(peer)) or (sleds != null and sleds.is_riding(peer)) or (sleigh != null and sleigh.is_riding(peer))
+	return (others != null and others.is_riding(peer)) or (boats != null and boats.is_riding(peer)) or (sleds != null and sleds.is_riding(peer)) or (sleigh != null and sleigh.is_riding(peer))
 
 
 ## Where pet `id` sits (Transform3D) if it rides in one of them, or null.

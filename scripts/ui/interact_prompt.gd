@@ -65,6 +65,8 @@ var held_item: Callable
 var puzzles: PuzzleSync
 ## Optional: the jeeps (S5-14): put parts in, get in, get out.
 var jeep: JeepFleet
+## Optional: the planes (S20-4): the same.
+var planes: PlaneFleet
 ## Optional: the boats (S7-18): get in, get out, take one up.
 var boats: BoatSync
 ## S18-3.
@@ -173,6 +175,11 @@ func _process(delta: float) -> void:
 			_target = {"type": "jeep_out", "key": "jeep", "driving": jeep.driving()}
 		elif _target.is_empty():
 			_target = jeep.spot_in_view(eye, forward, _blocked)
+	if planes != null:
+		if planes.riding():
+			_target = {"type": "plane_out", "key": "jeep"}
+		elif _target.is_empty():
+			_target = planes.spot_in_view(eye, forward, _blocked)
 	if boats != null:
 		if boats.riding():
 			_target = {"type": "boat_out", "key": "boat"}
@@ -244,7 +251,7 @@ func _can_give(key: String) -> bool:
 
 ## The player that R would hand something to (0: none). Pets and village people in view come first, R is theirs.
 func person_in_view(eye: Vector3, forward: Vector3) -> int:
-	if giving == null or _holding() == "" or _target.get("type", "") in ["cat", "npc", "jeep_out", "boat_out", "boat", "sled_out", "sled"]:
+	if giving == null or _holding() == "" or _target.get("type", "") in ["cat", "npc", "jeep_out", "plane_out", "boat_out", "boat", "sled_out", "sled"]:
 		return 0
 	return giving.player_in_view(eye, forward, _blocked)
 
@@ -355,7 +362,11 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 		return sit if str(spot.get("hook", "")) == "" else sit + "\n" + Strings.t("ui.interact.sled_%s" % str(spot.hook))
 	if spot.type == "jeep_out":
 		return Strings.t("ui.interact.jeep_out_driver" if spot.get("driving", false) else "ui.interact.jeep_out")
-	if spot.type == "jeep":
+	if spot.type == "plane_out":
+		return Strings.t("ui.interact.jeep_out")
+	if spot.type == "plane" and not spot.get("mended", false):
+		return Strings.t("ui.interact.plane_mend", {"missing": str(spot.get("missing_text", ""))})
+	if spot.type == "jeep" or spot.type == "plane":
 		if not spot.get("mended", false):
 			return Strings.t("ui.interact.jeep_mend", {"missing": str(spot.get("missing_text", ""))})
 		return Strings.t("ui.interact.jeep_full" if spot.get("full", false) else "ui.interact.jeep_in")
@@ -518,6 +529,8 @@ func interact(spot: Dictionary) -> void:
 			_pet.request_interact(_holding(), str(spot.key))
 	elif spot.type == "jeep" or spot.type == "jeep_out":
 		jeep.request_use()
+	elif spot.type == "plane" or spot.type == "plane_out":
+		planes.request_use()
 	elif spot.type == "boat" or spot.type == "boat_out":
 		boats.request_use()
 	elif spot.type == "sled" or spot.type == "sled_out":

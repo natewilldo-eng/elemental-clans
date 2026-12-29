@@ -16,7 +16,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 52
+const FORMAT_VERSION := 53
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -319,7 +319,14 @@ static func migrate(env: Dictionary) -> Dictionary:
 		if not data.get("map") is Dictionary:
 			data["map"] = {}
 		data["format_version"] = 52
-	# if v < 53: ...future migration steps go here, in order...
+	if v < 53:
+		# v52 -> v53: Larkfield and its planes (S20-3, S20-4). In older worlds they have yet to come.
+		if not data.get("airfield") is Dictionary:
+			data["airfield"] = {}
+		if not data.get("planes") is Array:
+			data["planes"] = []
+		data["format_version"] = 53
+	# if v < 54: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 

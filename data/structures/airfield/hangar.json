@@ -1,0 +1,29 @@
+{
+  "format_version": 1,
+  "id": "airfield/hangar",
+  "name": "landmark.airfield",
+  "comment": "S20-3: A hangar with room for two planes. Its door (D) is taken away once its job is done. Its front is +z. y = 0 is level with the ground. Added to a world as edits, once (Airfield).",
+  "overlay": true,
+  "size": [17, 9, 10],
+  "palette": {"C": "bookshelf@2", "D": "birch_log", "L": "log", "P": "planks", "R": "pine_log", "T": "table", "s": "bush", "w": "worn_stone"},
+  "markers": [
+    {"type": "plane", "id": "a", "pos": [4, 1, 4]},
+    {"type": "plane", "id": "b", "pos": [12, 1, 4]},
+    {"type": "stand", "id": "stand_a", "pos": [8, 1, 2]},
+    {"type": "stand", "id": "stand_b", "pos": [8, 1, 7]},
+    {"type": "door", "id": "door", "pos": [8, 1, 9], "from": [1, 1, 9], "to": [15, 4, 9]},
+    {"type": "winch", "id": "left", "pos": [0, 1, 9]},
+    {"type": "winch", "id": "right", "pos": [16, 1, 9]}
+  ],
+  "layers": [
+    ["wwwwwwwwwwwwwwwww", "wwwwwwwwwwwwwwwww", "wwwwwwwwwwwwwwwww", "wwwwwwwwwwwwwwwww", "wwwwwwwwwwwwwwwww", "wwwwwwwwwwwwwwwww", "wwwwwwwwwwwwwwwww", "wwwwwwwwwwwwwwwww", "wwwwwwwwwwwwwwwww", "wwwwwwwwwwwwwwwww"],
+    ["LPPPLPPPLPPPLPPPL", "PCs............TP", "P...............P", "L...............L", "P...............P", "P...............P", "L...............L", "P...............P", "P...............P", "LDDDDDDDDDDDDDDDL"],
+    ["LPPPLPPPLPPPLPPPL", "P...............P", "P...............P", "L...............L", "P...............P", "P...............P", "L...............L", "P...............P", "P...............P", "LDDDDDDDDDDDDDDDL"],
+    ["LPPPLPPPLPPPLPPPL", "P...............P", "P...............P", "L...............L", "P...............P", "P...............P", "L...............L", "P...............P", "P...............P", "LDDDDDDDDDDDDDDDL"],
+    ["LPPPLPPPLPPPLPPPL", "P...............P", "P...............P", "L...............L", "P...............P", "P...............P", "L...............L", "P...............P", "P...............P", "LDDDDDDDDDDDDDDDL"],
+    ["LPPPLPPPLPPPLPPPL", "P...............P", "P...............P", "L...............L", "P...............P", "P...............P", "L...............L", "P...............P", "P...............P", "LLLLLLLLLLLLLLLLL"],
+    ["RRRPPPPPPPPPPPRRR", "RRR...........RRR", "RRR...........RRR", "RRR...........RRR", "RRR...........RRR", "RRR...........RRR", "RRR...........RRR", "RRR...........RRR", "RRR...........RRR", "RRRPPPPPPPPPPPRRR"],
+    ["...RRRRRRRRRRR...", "...RRRRRRRRRRR...", "...RRRRRRRRRRR...", "...RRRRRRRRRRR...", "...RRRRRRRRRRR...", "...RRRRRRRRRRR...", "...RRRRRRRRRRR...", "...RRRRRRRRRRR...", "...RRRRRRRRRRR...", "...RRRRRRRRRRR..."],
+    ["........L........", ".................", ".................", ".................", ".................", ".................", ".................", ".................", ".................", "........L........"]
+  ]
+}

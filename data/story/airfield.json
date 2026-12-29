@@ -1,0 +1,104 @@
+{
+  "format_version": 1,
+  "_comment": "S20-3: the people of Larkfield (docs/AIRFIELD.md). hattie: by how far things have got (AirfieldSync.stage). people: who comes home when a job is done: `first` in order, once to each player, then any of `then`; `won` once the Sky Baron is beaten. home: [piece, marker, marker] they walk between (Airfield.PIECES). Written by hand, never AI.",
+  "hattie": {
+    "name": "Hattie Quill", "role": "the last of the letter pilots", "home": ["shed", "front", "bench"],
+    "look": {"skin": "#d8a98a", "hair": "#c9c6c0", "tunic": "#7a5a36", "cloak": "#a8432f", "trousers": "#4b4a42", "boots": "#2e2620", "eyes": "#4f6f7d", "figure": "woman", "style": "short"},
+    "start": {
+      "first": [
+        "You're late. Everyone is. Hand me that spanner. No, the other one. Never mind, I'm holding it.",
+        "Hattie Quill. I flew letters. All of us did. A letter by breakfast, to any village you could name, and some you couldn't.",
+        "Look up. Go on. Those are Cassius Vane's kites. He learned to fly on this very grass, and the first thing he did up there was look down on people.",
+        "He wanted to choose which letters arrived. We said no. So he chained the hangars, ran his wires over the strip, and told every village we had stopped caring.",
+        "That one by the strip is mine. She wants planks, sticks, a pane of glass, iron and charcoal. Press E at her, and give her what you have."
+      ],
+      "then": [
+        "Iron is black rock with rust in it, deep down or in a cave. Melt it in a kiln. Then bring it here, before I am a hundred.",
+        "I am not crying. It is the wind. It is always the wind, here.",
+        "I have folded four hundred paper planes. You are the first one that worked.",
+        "She does not look like much. Neither did I, and I crossed the mountains in a hailstorm."
+      ]
+    },
+    "jobs": {
+      "first": [
+        "Listen to her! Purrs like a cat with a grudge. Take her along the strip, and pull up with Space when she is running.",
+        "Mind the kites. Until they are down you will have to fly low, like a nervous duck.",
+        "There are five more planes behind those doors. The near hangar opens with two winches, both at once. The hut and the tower open the middle one. And the last is his: it opens when his wires go."
+      ],
+      "then": [
+        "Two winches, two people. If you have only the one person, be a quick one.",
+        "From the tower you can see the four flags on the mast. In the hut are four drums. Somebody has to shout.",
+        "For the wires: one holds the brake, and one knocks out the pin. Do not stand under anything.",
+        "She cannot fall out of the sky, you know. She is much too stubborn. I built her."
+      ]
+    },
+    "some": {
+      "first": ["That is one door open that he shut. He will feel that, wherever he is. Like a draught."],
+      "then": [
+        "Look at the grass. It was never meant to be that colour. It is remembering.",
+        "He told people we had stopped caring. The trouble with a lie is you have to keep holding it up. We only have to let go of a wire.",
+        "Keep at it. I shall put the kettle on. I always say that, and then I mend something instead."
+      ]
+    },
+    "ready": {
+      "first": [
+        "Every door open and the sky swept clean. I had forgotten there was so much of it.",
+        "He will not bear it. He comes at dusk, in that great black airship. Be up there before he is."
+      ],
+      "then": [
+        "Right click for a flare, from either seat. Two in a plane is best: one to fly, one to be rude to him.",
+        "Go for his engines. There are four. When one glows, it is hot, and that is the time.",
+        "I would come with you, but somebody has to stand here and look unimpressed."
+      ]
+    },
+    "won": {
+      "first": [
+        "A whole winter of letters, and not one of them lost. He kept them! I will never understand that man. But he kept them.",
+        "People thought nobody had written. All that time. Well. They will know by breakfast."
+      ],
+      "then": [
+        "You have a good pair of hands. And you say very little. That is most of what a letter pilot is.",
+        "Four hundred paper planes. I think I shall fold another one, just for the fun of it.",
+        "If you see a village with its door shut, fly low and wave. Somebody always waves back."
+      ]
+    }
+  },
+  "post": [
+    "One is from a grandmother, and it is mostly about soup.",
+    "The baker reads his out loud, twice, and then goes indoors for a while.",
+    "One only says: I was wrong about the fence.",
+    "Somebody down there has just found out that they are an uncle.",
+    "One is a birthday card, five months late. It is put on the shelf all the same.",
+    "One says: come home, the roof is mended, and nobody is cross.",
+    "A girl gets a pressed flower from a brother who said he would forget.",
+    "One is addressed to 'whoever lives there now', and they are delighted.",
+    "Two neighbours who had not spoken since autumn turn out to have written to each other.",
+    "One is nine pages long, and eight of them are about a goat.",
+    "One says only: thinking of you. It is read more often than all the others.",
+    "An old man waves his hat until you are out of sight.",
+    "One has no name on it, and three people blush."
+  ],
+  "people": {
+    "door": {
+      "name": "Gideon Tolliver", "role": "mechanic", "home": ["hangar_door", "stand_a", "stand_b"],
+      "look": {"skin": "#8d5f43", "hair": "#4a4038", "tunic": "#56645c", "cloak": "#3d4745", "trousers": "#3f3b36", "boots": "#26211d", "eyes": "#3c2c1e", "figure": "man", "style": "short", "beard": "full"},
+      "first": ["So the door opens. I said it never would again. I said so to everybody. Now I shall have to go round and apologise.", "Two planes, a season of dust, and a family of mice in the left wing. It will never fly. Pass me those planks."],
+      "then": ["It flew. Well. It flew once. Let us not get carried away.", "Every engine I have ever mended, I was sure it was the last. That is forty-one years of being wrong. You get used to it.", "The mice have moved into my toolbox. I expect they will want feeding.", "If it rattles, that is good. It is when it stops rattling that you should worry."],
+      "won": {"first": ["I told Hattie it would end badly. It has not ended badly. I do not know what to do with myself."], "then": ["I had a letter. From my sister. She says she is well. She said so in October. I have been worrying since October.", "I may take up optimism. I shall probably not be any good at it."]}
+    },
+    "mast": {
+      "name": "Odette Swale", "role": "signaller", "home": ["hut", "desk", "door"],
+      "look": {"skin": "#5f3f2e", "hair": "#1f1713", "tunic": "#2f5f86", "cloak": "#233a50", "trousers": "#35383d", "boots": "#1f1c1a", "eyes": "#2c1f16", "figure": "woman", "style": "bun"},
+      "first": ["Signal seen. Came at once.", "Good flags. Good shouting."],
+      "then": ["Wind north. Sky clear.", "Say less. Mean it more.", "Gideon talks. I wave. It works.", "Letter due. Always was."],
+      "won": {"first": ["He is gone. Good.", "Read all my letters. Twice. Do not tell Gideon."], "then": ["Sky open.", "All well. All well. All well."]}
+    },
+    "wires": {
+      "name": "Pip Larkin", "role": "future pilot, aged twelve", "home": ["tower", "top", "rail"],
+      "look": {"skin": "#e6b999", "hair": "#b4602c", "tunic": "#c98a2e", "cloak": "#7c3f2c", "trousers": "#4a5260", "boots": "#33281f", "eyes": "#4c7a55", "figure": "girl", "style": "braids"},
+      "first": ["I saw them fall! All of them! I was on the hill and I ran the whole way, and I only fell over twice!", "I know everything about flying. I have never been up. But I know everything."],
+      "then": ["You press Space to go up. I could have told you that.", "Hattie says I can go when I am tall enough to see over the front. I have been standing on this tower to practise.", "If there is ever an empty seat, I am not saying anything. I am just saying.", "Did you know that a plane cannot fall if it does not want to? Hattie said. Hattie never lies. She exaggerates."],
+      "won": {"first": ["You went right at him! I would have gone right at him too! I would have gone at him twice!"], "then": ["I got a letter. I have never had one before. It is from Hattie. She lives over there.", "When I am grown I shall fly the letters to the very furthest place there is, and then one place further."]}
+    }
+  }
+}

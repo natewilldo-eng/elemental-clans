@@ -55,6 +55,8 @@ uniform vec4 silent = vec4(0.0);
 uniform vec3 healed[8];
 uniform int healed_count = 0;
 varying vec2 hushed;
+// S20-3: Larkfield's golden grass (AirfieldView): x, z, how far it reaches, how much of the gold is left.
+uniform vec4 golden = vec4(0.0);
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -140,6 +142,10 @@ void fragment() {
 #ifdef TINT
 	vec2 at = ((world_pos.xz - tint_origin) / tint_scale.x + 0.5) / tint_scale.y;
 	ALBEDO *= mix(vec3(1.0), texture(tint_map, at).rgb * 2.0, textureGrad(tint_mask, uv, dx, dy).r * tint_amount);
+	if (golden.w > 0.0) {
+		float ripe = golden.w * (1.0 - smoothstep(golden.z - 60.0, golden.z, distance(world_pos.xz, golden.xy))) * textureGrad(tint_mask, uv, dx, dy).r;
+		ALBEDO = mix(ALBEDO, dot(ALBEDO, vec3(0.3, 0.59, 0.11)) * vec3(2.35, 1.5, 0.42), ripe * 0.85);
+	}
 	if (snow_amount > 0.0 && world_normal.y > -0.1) {
 		vec3 inside = world_pos - world_normal * 0.01;
 		vec2 off = abs(world_pos.xz - snow_center);

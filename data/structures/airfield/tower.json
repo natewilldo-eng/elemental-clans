@@ -1,0 +1,29 @@
+{
+  "format_version": 1,
+  "id": "airfield/tower",
+  "name": "landmark.airfield",
+  "comment": "S20-3: The look-out tower. From the top one sees the flags on the far mast. Its front is +z. y = 0 is level with the ground. Added to a world as edits, once (Airfield).",
+  "overlay": true,
+  "size": [7, 14, 7],
+  "palette": {"L": "log", "P": "planks", "f": "fence", "g": "fence@1", "l": "ladder@3", "w": "stone_bricks"},
+  "markers": [
+    {"type": "lookout", "id": "top", "pos": [1, 10, 2]},
+    {"type": "stand", "id": "rail", "pos": [5, 10, 2]}
+  ],
+  "layers": [
+    [".......", ".wwwww.", ".wwwww.", ".wwwww.", ".wwwww.", ".wwwww.", "......."],
+    [".......", ".L...L.", ".......", "...L...", "...l...", ".L...L.", "......."],
+    [".......", ".L...L.", ".......", "...L...", "...l...", ".L...L.", "......."],
+    [".......", ".L...L.", ".......", "...L...", "...l...", ".L...L.", "......."],
+    [".......", ".LLLLL.", ".L...L.", ".L.L.L.", ".L.l.L.", ".L...L.", "......."],
+    [".......", ".L...L.", ".......", "...L...", "...l...", ".L...L.", "......."],
+    [".......", ".L...L.", ".......", "...L...", "...l...", ".L...L.", "......."],
+    [".......", ".L...L.", ".......", "...L...", "...l...", ".L...L.", "......."],
+    [".......", ".LLLLL.", ".L...L.", ".L.L.L.", ".L.l.L.", ".L...L.", "......."],
+    ["PPPPPPP", "PPPPPPP", "PPPPPPP", "PPPPPPP", "PPPlPPP", "PPPPPPP", "PPPPPPP"],
+    ["LfffffL", "g.....g", "g.....g", "g.....g", "g.....g", "g.....g", "LfffffL"],
+    ["L.....L", ".......", ".......", ".......", ".......", ".......", "L.....L"],
+    ["L.....L", ".......", ".......", ".......", ".......", ".......", "L.....L"],
+    ["PPPPPPP", "PPPPPPP", "PPPPPPP", "PPPPPPP", "PPPPPPP", "PPPPPPP", "PPPPPPP"]
+  ]
+}

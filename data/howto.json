@@ -50,6 +50,9 @@
     {"q": "Why has a lamp in the silent valley gone dark again?", "a": "The Snuffer has been there. He comes by night to lamps that nobody has looked in on for about a week, and puts them out. Light it again with a torch or a lantern. He never comes in a Peaceful world.", "items": ["torch", "lantern"]},
     {"q": "How do I beat the Snuffer for good?", "a": "Light five lamps in the silent valley. Then go down the stair in its city's square, and look for his iron door at the south end of the halls. E lets you through. Some days later he is back, if you want him.", "items": ["torch", "lantern"]},
     {"q": "How do I drive the Snuffer off?", "a": "A message at dusk tells you when he walks the silent valley. Go there with a torch, stand by the lamp he is after, and right click when he is near. Swing at his shades, and keep clear of his pole.", "items": ["torch", "lantern"]},
+    {"q": "How do I get a plane?", "a": "A paper plane comes down near your home some morning. Read it: it leads to an old airfield. The broken plane by the strip can be mended like a jeep, and there are five more behind the hangar doors.", "items": ["planks", "iron_ingot"]},
+    {"q": "How do I fly?", "a": "W for speed, and Space to climb once you are rolling. Shift comes down, A and D turn, S slows. Let go, and it flies on level. You cannot crash. Land on any open ground or water, and press E to get out."},
+    {"q": "How do I beat the Sky Baron?", "a": "Do the three jobs at Larkfield, and be there in the evening. Right click fires a flare, from a plane or from the ground. Aim at the engines while they glow, and drop the hawks before they peck out the lamps."},
     {"q": "Where do the leaves on the wind lead?", "a": "In the silent valley, to the next dark lamp. Stand still for a moment to call them. Elsewhere they come by themselves, when you are near something you have been looking for."}
   ]
 }

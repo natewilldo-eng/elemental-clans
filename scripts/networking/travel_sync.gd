@@ -163,7 +163,7 @@ func _travel(asker: int, other: int, kind: String) -> String:
 	if at == null:
 		return _tell(asker, "no_room", to)
 	if jeeps != null:
-		for j in jeeps.jeeps:
+		for j in jeeps.jeeps + (jeeps.others.jeeps if jeeps.others != null else [] as Array[JeepSync]):
 			j.get_out(who)
 		if jeeps.boats != null:
 			jeeps.boats.get_out(who)

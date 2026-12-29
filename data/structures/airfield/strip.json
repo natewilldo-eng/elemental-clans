@@ -1,0 +1,28 @@
+{
+  "format_version": 1,
+  "id": "airfield/strip",
+  "name": "landmark.airfield",
+  "comment": "S20-3: The landing strip of Larkfield, with room for lamps along it. Its front is +z. y = 0 is level with the ground. Added to a world as edits, once (Airfield).",
+  "overlay": true,
+  "size": [85, 1, 9],
+  "palette": {"b": "stone_bricks", "c": "sand", "g": "grass_block", "w": "packed_dirt"},
+  "markers": [
+    {"type": "strip_lamp", "id": "lamp0", "pos": [2, 1, 1]},
+    {"type": "strip_lamp", "id": "lamp1", "pos": [2, 1, 8]},
+    {"type": "strip_lamp", "id": "lamp2", "pos": [18, 1, 1]},
+    {"type": "strip_lamp", "id": "lamp3", "pos": [18, 1, 8]},
+    {"type": "strip_lamp", "id": "lamp4", "pos": [34, 1, 1]},
+    {"type": "strip_lamp", "id": "lamp5", "pos": [34, 1, 8]},
+    {"type": "strip_lamp", "id": "lamp6", "pos": [50, 1, 1]},
+    {"type": "strip_lamp", "id": "lamp7", "pos": [50, 1, 8]},
+    {"type": "strip_lamp", "id": "lamp8", "pos": [66, 1, 1]},
+    {"type": "strip_lamp", "id": "lamp9", "pos": [66, 1, 8]},
+    {"type": "strip_lamp", "id": "lamp10", "pos": [82, 1, 1]},
+    {"type": "strip_lamp", "id": "lamp11", "pos": [82, 1, 8]},
+    {"type": "plane", "id": "first", "pos": [78, 1, 5]},
+    {"type": "ship", "id": "over", "pos": [42, 1, 4]}
+  ],
+  "layers": [
+    ["gwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwww", "wwbwwwgwwwwwwwwwwgbwwwwwwwwwgwwwwwbwwwwgwwwwwwwwwwbwwwwwwwwwwgwwwwbwwwwwgwwwwwwwwwbgw", "wgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwww", "wwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwg", "wwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwww", "ccccwwwwccccwwwwccccwwwwccccwwgwccccwwwwccccwwwwccccgwwwccccwwwgccccwwwwccccwwwwccccw", "wwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwww", "wwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwwwwgwwwwwwwww", "wwbwgwwwwwwwwwwgwwbwwwwwwwgwwwwwwwbwwgwwwwwwwwwwgwbwwwwwwwwgwwwwwwbwwwgwwwwwwwwwwgbww"]
+  ]
+}

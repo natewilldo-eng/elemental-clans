@@ -1,0 +1,17 @@
+{
+  "format_version": 1,
+  "id": "airfield/anchor",
+  "name": "landmark.airfield",
+  "comment": "S20-3: Where one of the kites is held: a brake at one end, the pin of its wire at the other. Its front is +z. y = 0 is level with the ground. Added to a world as edits, once (Airfield).",
+  "overlay": true,
+  "size": [11, 2, 3],
+  "palette": {"B": "stone_bricks", "C": "carved_stone", "q": "grass_block"},
+  "markers": [
+    {"type": "brake", "id": "brake", "pos": [1, 1, 1]},
+    {"type": "pin", "id": "pin", "pos": [9, 1, 1]}
+  ],
+  "layers": [
+    ["BBBqqqqqBBB", "BBBqqqqqBBB", "BBBqqqqqBBB"],
+    [".C.......C.", "...........", "..........."]
+  ]
+}

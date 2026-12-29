@@ -23,6 +23,8 @@ var sync: CompassSync
 var players: Node
 ## Optional: Callable() -> Array of Vector3: the jeeps found so far (S5-14).
 var jeeps_at: Callable
+## The same: the planes (S20-4).
+var planes_at: Callable
 ## Optional: Callable(from: Vector3) -> Array of Vector3: the empty boats near there (S7-18).
 var boats_at: Callable
 ## And the empty sleds (S15-4).
@@ -39,6 +41,9 @@ var lantern_to: Callable
 var story_to: Callable
 ## Optional: Callable() -> String: the words for it (data/strings.json; with "_far" when it is near the middle).
 var story_words: Callable
+## The same for the second chapter (S20-3), beside the first.
+var field_to: Callable
+var field_words: Callable
 ## Callable() -> Camera3D (or null).
 var camera: Callable
 var _draw_node: Control
@@ -137,6 +142,12 @@ func marks(from: Vector3, forward: Vector3) -> Array:
 			var near := absf(at) <= NAME_NEAR
 			out.append({"kind": "landmark", "at": at, "color": Color(0.75, 0.9, 1.0), "near": near,
 				"text": Strings.t("compass.jeep_far", {"distance": roundi(Vector2(car.x - from.x, car.z - from.z).length())}) if near else Strings.t("compass.jeep")})
+	for plane: Vector3 in (planes_at.call() if planes_at.is_valid() else []):
+		var at := CompassMath.offset_of(from, forward, plane)
+		if at != INF:
+			var near := absf(at) <= NAME_NEAR
+			out.append({"kind": "landmark", "at": at, "color": Color(1.0, 0.8, 0.45), "near": near,
+				"text": Strings.t("compass.plane_far", {"distance": roundi(Vector2(plane.x - from.x, plane.z - from.z).length())}) if near else Strings.t("compass.plane")})
 	for boat: Vector3 in (boats_at.call(from) if boats_at.is_valid() else []):
 		var at := CompassMath.offset_of(from, forward, boat)
 		if at != INF:
@@ -177,6 +188,14 @@ func marks(from: Vector3, forward: Vector3) -> Array:
 		if at != INF:
 			var near := absf(at) <= NAME_NEAR
 			out.append({"kind": "landmark", "at": at, "color": Color(1.0, 0.45, 0.4), "near": near,
+				"text": Strings.t(words + "_far", {"distance": roundi(Vector2(called_to.x - from.x, called_to.z - from.z).length())}) if near else Strings.t(words)})
+	called_to = field_to.call() if field_to.is_valid() else null
+	if called_to is Vector3:
+		var at := CompassMath.offset_of(from, forward, called_to)
+		var words := str(field_words.call())
+		if at != INF:
+			var near := absf(at) <= NAME_NEAR
+			out.append({"kind": "landmark", "at": at, "color": Color(1.0, 0.78, 0.3), "near": near,
 				"text": Strings.t(words + "_far", {"distance": roundi(Vector2(called_to.x - from.x, called_to.z - from.z).length())}) if near else Strings.t(words)})
 	if players != null:
 		for body: Node in players.get_children():

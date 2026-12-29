@@ -75,12 +75,15 @@ const TINTED: Array[int] = [Tile.GRASS_TOP, Tile.GRASS_SIDE, Tile.LEAVES, Tile.B
 
 static var _atlas: ImageTexture
 static var _mask: ImageTexture
+## The atlas as it was drawn. The mask is made from this: read back from the graphics card (ImageTexture.get_image) it can come back scrambled.
+static var _drawn: Image
 
 
 ## The atlas as a mipmapped texture (cached).
 static func atlas() -> ImageTexture:
 	if _atlas == null:
-		var img := make_image()
+		_drawn = make_image()
+		var img := _drawn.duplicate() as Image
 		img.generate_mipmaps()
 		_atlas = ImageTexture.create_from_image(img)
 	return _atlas
@@ -90,7 +93,8 @@ static func atlas() -> ImageTexture:
 ## tiles, black everywhere else (cached, mipmapped).
 static func tint_mask() -> ImageTexture:
 	if _mask == null:
-		var src := atlas().get_image()
+		atlas()
+		var src := _drawn
 		var img := Image.create(TILE * VARIANTS, TILE * TILE_COUNT, false, Image.FORMAT_L8)
 		for row: int in TINTED:
 			for y in range(row * TILE, (row + 1) * TILE):
