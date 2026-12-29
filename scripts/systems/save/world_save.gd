@@ -16,7 +16,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 51
+const FORMAT_VERSION := 52
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -314,7 +314,12 @@ static func migrate(env: Dictionary) -> Dictionary:
 	if v < 51:
 		# v50 -> v51: the halves of double chests are blocks of their own (S19-1), which older games do not know. Nothing to change.
 		data["format_version"] = 51
-	# if v < 52: ...future migration steps go here, in order...
+	if v < 52:
+		# v51 -> v52: the map (S20-2). Empty in older worlds: it is then drawn from the places that have been found (World).
+		if not data.get("map") is Dictionary:
+			data["map"] = {}
+		data["format_version"] = 52
+	# if v < 53: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 

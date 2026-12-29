@@ -89,6 +89,8 @@ Asked for on 2026-12-23, after Spike 5 was merged. Levels do not buy things for 
 | S15-6 | A right click with a Sprout Charm spends it, and a sapling, crops, bushes, a vine or bare ground grow at once; four elderwood saplings in a square grow into a giant | Built, to be tried |
 | S15-7 | Pets and the people of villages and towns make room for one another instead of standing in the same block | Built, to be tried |
 | S15-8 | Sleds no longer catch on drops of two blocks: they fly off them, keep the speed they fall with, and go faster on long runs | Built, to be tried |
+| S20-2 | A map | Built. M: the land everybody has seen, on parchment, with what was built on it, the places you found or heard of, friends, home and the story; a flag of your own that the compass shows. Older worlds start with the land around found places and buildings. |
+| S20-1 | Chest buttons | Built. Sort puts a chest in order; Put away matching sends in what the chest already has some of. |
 | S19-1 | Double chests | Built. Two chests side by side join into one with twice the room; each half keeps its own things, so nothing moves when they join or part. A builder's hammer joins chests that already stand side by side, and parts them. |
 | S18-8 | Choosing a task's prize | Built. A parent can choose what each task gives (something to wear, a paint, an item), or leave it a surprise; the player sees what they are working for. |
 | S18-7 | A town page in the booklet | Built. Who lives in each town and what they are like, what it has, and what still wants doing. |

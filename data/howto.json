@@ -42,6 +42,8 @@
     {"q": "How do I grow a giant tree?", "a": "Plant four elderwood saplings in a square, two by two, with open sky above. They grow into one giant. The leaves of elderwood trees sometimes drop saplings.", "items": ["elder_sapling"]},
     {"q": "What does the Dawn Lens do?", "a": "Hold it and right click. Its light shows words and other things that nobody can see without it, and drives gloomwisps away.", "items": ["dawn_lens"]},
     {"q": "How do I make a double chest?", "a": "Put a second chest right beside the first: they join, and hold twice as much. Chests that already stand side by side join when you right click one with a builder's hammer. Another click parts them.", "items": ["chest", "builders_hammer"]},
+    {"q": "How do I tidy up my chests?", "a": "Open one and press Sort to put it in order. Put away matching sends in everything from your pack that the chest already has some of. Your hotbar and your tools stay with you.", "items": ["chest"]},
+    {"q": "Is there a map?", "a": "Press M. It fills in where any of you have been; climb high to see further. Drag it, turn the wheel to look closer, and right click to put your flag somewhere: the compass shows the way there."},
     {"q": "How do I open a chest with a sun on its lid?", "a": "Turn the mirrors in the square with E until the light reaches the stone with the same sun."},
     {"q": "How do I win things to wear?", "a": "By finishing real tasks a parent has set. Each gives a prize: a surprise, or one the parent has chosen (parent settings, F4 while hosting). Press O to put it on."},
     {"q": "What are the points for?", "a": "Each new level brings one. Beside a workbench or in an enchanted grove, press E and click a tool to enchant it."},

@@ -4,7 +4,7 @@ extends CanvasLayer
 ## anybody has to remember; the keys on the tabs go straight there, as before.
 
 ## [node name of the panel, its key, words]. "Recipes" is the inventory screen, at its recipe book.
-const TABS := [["InventoryScreen", "E", "tab.things"], ["Recipes", "C", "tab.recipes"], ["PetsPanel", "P", "tab.pets"], ["BookletPanel", "B", "tab.booklet"],
+const TABS := [["InventoryScreen", "E", "tab.things"], ["Recipes", "C", "tab.recipes"], ["MapPanel", "M", "tab.map"], ["PetsPanel", "P", "tab.pets"], ["BookletPanel", "B", "tab.booklet"],
 	["VersesPanel", "V", "tab.verses"], ["WardrobePanel", "O", "tab.outfit"], ["TravelPanel", "T", "tab.players"], ["SettingsWindow", "F2", "tab.settings"]]
 
 ## name -> the tab's button.

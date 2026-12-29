@@ -12,6 +12,7 @@ var storage: StorageSync
 var held := -1
 ## S7-21: how many of it are picked up (0: all).
 var held_amount := 0
+var _held_item := ""
 ## The slots shown, by their number: the pack's, then the chest's.
 var slots: Array[SlotView] = []
 
@@ -51,6 +52,22 @@ func _ready() -> void:
 
 	var chest := _grid(column, "ui.storage.title")
 	_title = column.get_child(0)
+	var top := HBoxContainer.new()  # S20-1: the title, and the two buttons that tidy up
+	column.add_child(top)
+	column.move_child(top, 0)
+	_title.reparent(top)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for b: Array in [["Tidy", "ui.storage.tidy", storage.request_tidy], ["Stow", "ui.storage.stow", storage.request_stow]]:
+		var button := Button.new()
+		button.name = b[0]
+		button.text = Strings.t(b[1])
+		button.tooltip_text = Strings.t(b[1] + "_tip")
+		button.focus_mode = Control.FOCUS_NONE
+		button.pressed.connect(func() -> void:
+			held = -1
+			(b[2] as Callable).call()
+			refresh())
+		top.add_child(button)
 	var pack := _grid(column, "ui.inventory.title")
 	var scroll := ScrollContainer.new()  # (with a pack on there may be more rows than fit)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -133,6 +150,7 @@ func click(index: int, shift: bool = false) -> void:
 		if not slot(index).is_empty():
 			held = index
 			held_amount = 0
+			_held_item = slot(index).item
 	elif held == index:
 		held = -1
 	elif held_amount == 0 or held_amount >= int(slot(held).count) or SlotView.takes(slot(index), slot(held), _registry):
@@ -148,6 +166,7 @@ func right_click(index: int, half: bool = false) -> void:
 	var r := SlotView.right_click(held, held_amount, index, slot(index), slot(held) if held >= 0 else {}, half, _registry)
 	held = r[0]
 	held_amount = r[1]
+	_held_item = str(slot(held).get("item", "")) if held >= 0 else ""
 	if int(r[2]) > 0:
 		storage.request_move(from, index, r[2])
 	refresh()
@@ -161,8 +180,8 @@ func slot(index: int) -> Dictionary:
 func refresh() -> void:
 	if not is_open():
 		return
-	if held >= 0 and slot(held).is_empty():
-		held = -1  # (someone else took it)
+	if held >= 0 and str(slot(held).get("item", "")) != _held_item:
+		held = -1  # (someone else took it, or put the chest in order)
 	_title.text = Strings.t("ui.storage.title_double" if storage.contents.slot_count() > StorageSync.SLOTS else "ui.storage.title")
 	for i in slots.size():
 		slots[i].visible = i < _pack.slot_count() or (i >= StorageSync.CHEST_FROM and i < StorageSync.CHEST_FROM + storage.contents.slot_count())

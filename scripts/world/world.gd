@@ -115,6 +115,8 @@ var enchant: EnchantSync
 ## S4-14: landmarks found and the roster, for the compass bar.
 var compass: CompassSync
 var compass_bar: CompassBar
+## S20-2: the map: what has been seen of the land (shared, saved), and its window.
+var map_sync: MapSync
 ## S4-15: hearts (host decides), and the hearts on screen.
 var health: HealthSync
 var food: FoodSync
@@ -252,6 +254,12 @@ func _ready() -> void:
 	waystones.allow = storage.allow
 	waystones.id_for = MultiplayerManager.id_of
 	add_child(waystones)
+	map_sync = MapSync.new()
+	map_sync.name = "MapSync"  # same path on every peer: its RPCs depend on it
+	map_sync.id_for = MultiplayerManager.id_of
+	map_sync.allow = storage.allow
+	map_sync.bodies = _player_bodies
+	add_child(map_sync)
 	pet_sync = PetSync.new()
 	pet_sync.name = "PetSync"
 	pet_sync.player_for = edit_sync.player_for
@@ -498,6 +506,18 @@ func _start(p_seed: int) -> void:
 		compass.load_saved(save.envelope.get("discoveries"))
 		compass.load_rumors(save.envelope.get("rumors"))
 	add_child(compass)
+	map_sync.setup(building, world_seed, 1 if edit_sync.is_host else 0)
+	if not save.is_empty():
+		if save.envelope.get("map") is Dictionary and not (save.envelope.map as Dictionary).is_empty():
+			map_sync.load_saved(save.envelope.get("map"))
+		else:  # (a world from before there was a map)
+			var spots: Array = []
+			for ids: Array in compass.found.values():
+				for id: String in ids:
+					var l := Landmarks.find(world_seed, compass.landmarks, id)
+					if not l.is_empty():
+						spots.append(l.center)
+			map_sync.remember(spots)
 	# S4-15: hearts. A new world is as hard as this player chose in the menu (S6-22); a saved one keeps its own.
 	health = HealthSync.new()
 	health.name = "HealthSync"  # same path on every peer: its RPCs depend on it
@@ -848,6 +868,7 @@ func _start(p_seed: int) -> void:
 		saver.boats = boats.to_save
 		saver.sleds = sleds.to_save
 		saver.sled_runs = sled_runs.to_save
+		saver.map = map_sync.to_save
 		saver.puzzles = puzzles.to_save
 		saver.trails = trails.to_save
 		saver.storage = storage.to_save
@@ -1353,6 +1374,7 @@ func _setup_local_player() -> void:
 		compass_bar.sleds_at = sleds.places_near
 		compass_bar.waystones = waystones
 		compass_bar.towns = towns
+		compass_bar.flag_at = func() -> Variant: return map_sync.flag
 		compass_bar.lantern_to = func() -> Variant: return lantern.goal if lantern.carrier != 0 and lantern.carrier == lantern.local_peer else null
 		compass_bar.story_to = func() -> Variant:  # (S13-4: first of all to the lamp he is after)
 			var to: Variant = raids.goal(story.me.call()) if story.me.is_valid() else null
@@ -1508,6 +1530,10 @@ func _setup_local_player() -> void:
 	travel_panel.setup(travel, pet_sync.other_players)
 	add_child(travel_panel)
 	travel.message.connect(prompt.show_message)
+	var map_panel := MapPanel.new()
+	map_panel.name = "MapPanel"
+	map_panel.setup(map_sync, compass_bar, func() -> Variant: return local_player)
+	add_child(map_panel)
 	var wardrobe := WardrobePanel.new()
 	wardrobe.name = "WardrobePanel"
 	wardrobe.setup(accessory_sync)
@@ -1533,7 +1559,7 @@ func _setup_local_player() -> void:
 	# S6-14: one menu for them all, and the first steps of a new player.
 	var tabs := PanelTabs.new()
 	tabs.name = "PanelTabs"
-	for panel: Node in [screen, pets_panel, booklet_panel, verses_panel, wardrobe, travel_panel, settings]:
+	for panel: Node in [screen, map_panel, pets_panel, booklet_panel, verses_panel, wardrobe, travel_panel, settings]:
 		tabs.add_panel(panel)
 	add_child(tabs)
 	var steps := FirstStepsCard.new()

@@ -363,6 +363,45 @@ func send_to(from: int, other: Inventory) -> bool:
 	return true
 
 
+## S20-1: puts in order all that `parts` hold together (the halves of a chest): like with like in full stacks, in the order of the
+## item list, from the first slot on. Tools that are worn or enchanted stay as they are. True if anything changed.
+static func tidy(parts: Array) -> bool:
+	if parts.is_empty():
+		return false
+	var reg: ItemRegistry = (parts[0] as Inventory).registry
+	var total := {}
+	var odd: Array = []  # worn and enchanted things
+	for inv: Inventory in parts:
+		for s: Dictionary in inv._slots:
+			if s.size() > 2:
+				odd.append(s)
+			elif not s.is_empty():
+				total[s.item] = int(total.get(s.item, 0)) + int(s.count)
+	var all: Array = odd.duplicate()
+	for item: String in total:
+		var left := int(total[item])
+		while left > 0:
+			var n := mini(left, reg.max_stack(item))
+			all.append({"item": item, "count": n})
+			left -= n
+	var order := {}
+	for item: String in reg.item_ids():
+		order[item] = order.size()
+	var key := func(s: Dictionary) -> Array: return [int(order.get(s.item, 9999)), -int(s.count), int(s.get("wear", 0)), str(s.get("ench", ""))]
+	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return key.call(a) < key.call(b))
+	var changed_parts: Array = []
+	for inv: Inventory in parts:
+		var now: Array = []
+		for i in inv._slots.size():
+			now.append(all.pop_front() if not all.is_empty() else {})
+		if now != inv._slots:
+			inv._slots = now
+			changed_parts.append(inv)
+	for inv: Inventory in changed_parts:  # (once all of them are right)
+		inv.changed.emit()
+	return not changed_parts.is_empty()
+
+
 func is_empty() -> bool:
 	return _slots.all(func(s: Dictionary) -> bool: return s.is_empty())
 

@@ -7,6 +7,8 @@ extends Node
 ##   C -> H   req_storage_open(cell)             look inside
 ##   C -> H   req_storage_move(from, to, amount)  move a slot of the chest being looked in, or of the pack (0: all of it)
 ##   C -> H   req_storage_send(from)             that whole stack to the other side
+##   C -> H   req_storage_tidy()                 S20-1: put what is in the chest in order
+##   C -> H   req_storage_stow()                 S20-1: everything in the pack (not the hotbar) that the chest has some of goes in
 ##   C -> H   req_storage_close()                done looking
 ##   H -> C   storage_now(cell, contents)        what is in it: on opening, and at each change while looking
 ##   H -> C   storage_shut(why)                  it cannot be looked in (any more): ERRORS
@@ -125,6 +127,20 @@ func request_send(from: int) -> void:
 		_send(1, &"req_storage_send", [from])
 
 
+func request_tidy() -> void:
+	if is_host:
+		handle_tidy(BuildingController.LOCAL_PLAYER_ID)
+	else:
+		_send(1, &"req_storage_tidy", [])
+
+
+func request_stow() -> void:
+	if is_host:
+		handle_stow(BuildingController.LOCAL_PLAYER_ID)
+	else:
+		_send(1, &"req_storage_stow", [])
+
+
 ## This peer has stopped looking.
 func close() -> void:
 	_asked = null
@@ -181,8 +197,30 @@ func handle_move(peer: int, from: Variant, to: Variant, amount: Variant = 0) -> 
 
 ## HOST. The whole stack in `from` goes to the other side. Returns whether any of it did.
 func handle_send(peer: int, from: Variant) -> bool:
-	if not from is int or not _may_reach_in(peer):
+	return from is int and _may_reach_in(peer) and _send_over(peer, from)
+
+
+## HOST. S20-1: the chest `peer` looks in is put in order. Returns whether anything moved.
+func handle_tidy(peer: int) -> bool:
+	return _may_reach_in(peer) and Inventory.tidy(halves(looking[peer]).map(_inside))
+
+
+## HOST. S20-1: all in the pack of `peer` that the chest has some of already goes in, as far as there is room; what is in the hotbar,
+## and tools, stay. Returns whether anything did.
+func handle_stow(peer: int) -> bool:
+	if not _may_reach_in(peer):
 		return false
+	var pack: Inventory = building.inventories[peer]
+	var into := halves(looking[peer]).map(_inside)
+	var any := false
+	for i in range(Inventory.HOTBAR_SIZE, pack.slot_count()):
+		var item := str(pack.slot(i).get("item", ""))
+		if item != "" and building.registry.uses(item) == 0 and into.any(func(half: Inventory) -> bool: return half.count(item) > 0):
+			any = _send_over(peer, i) or any
+	return any
+
+
+func _send_over(peer: int, from: int) -> bool:
 	var a := _side(peer, from)
 	var source: Inventory = a[0]
 	if from >= CHEST_FROM:
@@ -312,6 +350,18 @@ func req_storage_move(from: Variant, to: Variant, amount: Variant) -> void:
 func req_storage_send(from: Variant) -> void:
 	if is_host:
 		handle_send(multiplayer.get_remote_sender_id(), from)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func req_storage_tidy() -> void:
+	if is_host:
+		handle_tidy(multiplayer.get_remote_sender_id())
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func req_storage_stow() -> void:
+	if is_host:
+		handle_stow(multiplayer.get_remote_sender_id())
 
 
 @rpc("any_peer", "call_remote", "reliable")

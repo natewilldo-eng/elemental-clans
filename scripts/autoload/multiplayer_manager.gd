@@ -88,7 +88,8 @@ extends Node
 ## 85: a Sprout Charm spent makes things grow (S15-6: CharmSync.sprouted).
 ## 87: snowballs (S18-2: SnowSync), and snowmen in other hats (blocks 239-246).
 ## 88: double chests (S19-1: StorageSync; blocks 249-256).
-const PROTOCOL_VERSION := 88
+## 89: sorting chests (S20-1) and the map (S20-2: MapSync).
+const PROTOCOL_VERSION := 89
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.

@@ -283,3 +283,54 @@ func test_the_screen_of_a_double_chest() -> void:
 	assert_false(screen.slots[-1].visible, "half of it is gone")
 	screen.free()
 	_free(w)
+
+
+func test_sorting_a_chest_and_putting_away_what_matches() -> void:
+	var w := _world()
+	var s: StorageSync = w.s
+	var pack: Inventory = w.b.inventories[7]
+	assert_false(s.handle_tidy(7) or s.handle_stow(7), "not without looking in one")
+	var left := _double(w)
+	s.handle_open(7, left)
+	var a: Inventory = s._inside(left)
+	var b: Inventory = s._inside(CELL)
+	b._slots[5] = {"item": "planks", "count": 30}
+	b._slots[9] = {"item": "dirt", "count": 50}
+	a._slots[20] = {"item": "planks", "count": 40}
+	a._slots[3] = {"item": "stone_axe", "count": 1, "wear": 7}
+	assert_true(s.handle_tidy(7))
+	var all: Array = s._all_in(left).slots.filter(func(x: Dictionary) -> bool: return not x.is_empty())
+	assert_eq(all.size(), 4)
+	assert_eq([a.count("planks") + b.count("planks"), a.count("dirt"), b.is_empty()], [70, 50, true], "all in the first rows")
+	assert_true(all.has({"item": "planks", "count": 64}) and all.has({"item": "planks", "count": 6}) and all.has({"item": "stone_axe", "count": 1, "wear": 7}), str(all))
+	assert_false(s.handle_tidy(7), "it is in order")
+	# What matches goes in; the hotbar, tools and the rest stay.
+	pack._slots.fill({})
+	pack._slots[0] = {"item": "planks", "count": 10}
+	pack._slots[12] = {"item": "planks", "count": 60}
+	pack._slots[13] = {"item": "berries", "count": 3}
+	pack._slots[14] = {"item": "stone_axe", "count": 1}
+	assert_true(s.handle_stow(7))
+	assert_eq([a.count("planks"), pack.count("planks"), pack.count("berries"), pack.count("stone_axe")], [130, 10, 3, 1])
+	assert_false(s.handle_stow(7))
+	_free(w)
+
+
+func test_tidying_loses_nothing() -> void:
+	var reg := ItemRegistry.load_file()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var ids: Array = reg.item_ids()
+	for round in 30:
+		var parts: Array = [Inventory.new(reg, 27), Inventory.new(reg, 27)]
+		var had := {}
+		for inv: Inventory in parts:
+			for i in 27:
+				if rng.randf() < 0.8:
+					var item: String = ids[rng.randi() % mini(ids.size(), 25)]
+					var n := rng.randi_range(1, reg.max_stack(item))
+					inv._slots[i] = {"item": item, "count": n}
+					had[item] = int(had.get(item, 0)) + n
+		Inventory.tidy(parts)
+		for item: String in had:
+			assert_eq((parts[0] as Inventory).count(item) + (parts[1] as Inventory).count(item), had[item], item)

@@ -29,6 +29,8 @@ var boats_at: Callable
 var sleds_at: Callable
 ## Optional: the waystones this player's compass is tied to (S7-13).
 var waystones: WaystoneSync
+## Optional: Callable() -> Vector2 or null: this player's flag on the map (S20-2).
+var flag_at: Callable
 ## Optional (S15-1): an old city that is a town again is called by its own name.
 var towns: TownSync
 ## Optional: Callable() -> Vector3 or null: where the village light this player carries is to go (S7-10).
@@ -154,6 +156,13 @@ func marks(from: Vector3, forward: Vector3) -> Array:
 			var called := waystones.title_of(cell)
 			out.append({"kind": "waystone", "at": at, "color": Color(0.68, 0.92, 1.0), "near": near,
 				"text": Strings.t("compass.waystone_far", {"name": called, "distance": roundi(Vector2(cell.x + 0.5 - from.x, cell.z + 0.5 - from.z).length())}) if near else called})
+	var flag: Variant = flag_at.call() if flag_at.is_valid() else null
+	if flag is Vector2:
+		var at := CompassMath.offset_of(from, forward, Vector3(flag.x, from.y, flag.y))
+		if at != INF:
+			var near := absf(at) <= NAME_NEAR
+			out.append({"kind": "landmark", "at": at, "color": Color(1.0, 0.55, 0.75), "near": near,
+				"text": Strings.t("compass.flag_far", {"distance": roundi(Vector2(flag.x - from.x, flag.y - from.z).length())}) if near else Strings.t("compass.flag")})
 	var next: Variant = lantern_to.call() if lantern_to.is_valid() else null
 	if next is Vector3:
 		var at := CompassMath.offset_of(from, forward, next)

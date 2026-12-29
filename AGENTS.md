@@ -111,6 +111,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/world/sky.gdshader | S4-13: the sky (gradient, sun glow, stars, drifting clouds); DayNight sets it from data/day_night.json |
 | scripts/systems/compass/{landmarks,compass_math}.gd | S4-14: the places the compass can show (from the seed) and where things sit on the bar |
 | scripts/networking/compass_sync.gd | S4-14: host finds landmarks per player ID (saved as `discoveries`), the roster for player dots |
+| scripts/systems/map/map_drawing.gd, scripts/networking/map_sync.gd, scripts/ui/map_panel.gd | S20-2: M: the map: how the land looks on it (pure functions, on a worker thread) and which squares have been seen; the host keeping that for everybody, and each player's flag (saved as `map`); the window, which shows what the compass knows (kept tiles: user://maps) |
 | scripts/ui/compass_bar.gd | S4-14: the compass bar: directions, found places, other players as dots, "Discovered" |
 | scripts/systems/health/hearts.gd | S4-15: hearts rules: which falls cost what, refilling, the daze |
 | scripts/systems/dangers/difficulty.gd, data/difficulty.json | S6-22: how hard the dangers are: Peaceful, Gentle, Normal, Bold (HealthSync.level, saved in `health`); F2 for whoever hosts |
