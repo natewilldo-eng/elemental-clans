@@ -13,10 +13,12 @@ var world_seed: int = 0
 ## Optional player edits laid over the terrain, so edited chunks reload with their edits.
 var overlay: EditOverlay = null
 ## Columns already worked out, per 16 x 16 square (key Vector2i(origin.x, origin.z)): a tall chunk
-## stack (the Highlands) asks for the same columns once per chunk. Cleared when it grows big.
+## stack (the Highlands) asks for the same columns once per chunk. When it grows big it becomes the old one, and what is
+## still asked for moves over.
 var _columns: Dictionary = {}
+var _columns_old: Dictionary = {}
 var _columns_mutex := Mutex.new()
-const COLUMN_CACHE_MAX := 256
+const COLUMN_CACHE_MAX := 320
 ## Block ids to note when placed (S4-12: blocks that give light, for BlockLights). Set before the terrain
 ## starts. Only blocks from the ground up are looked at (and all of a structure's): no generated light
 ## is buried.
@@ -53,7 +55,22 @@ func _generate_block(out_buffer: VoxelBuffer, origin: Vector3i, lod: int) -> voi
 			var x := origin.x + lx
 			# The column (ground height, tree, flower), worked out once; everything above its top is air.
 			var col: Dictionary = cols[lz * size.x + lx]
-			for ly in mini(size.y, int(col.top) - origin.y + 1):
+			# S22-3: the plain rock under the ground in one go (block_in_column would say the same, one block at a time).
+			var solid := mini(size.y, int(col.h) - 3 - origin.y)
+			if solid > 0 and col.site == null and not (col.has("ruin") or col.has("cave") or col.has("deep")):
+				var rock: int = col.get("rock_block", TerrainGenerator.STONE) if col.get("rock", false) else TerrainGenerator.STONE
+				var sky: Vector2i = col.get("sky", Vector2i(1, 0))
+				if sky.x <= sky.y and col.get("rock", false):
+					solid = mini(solid, sky.x - origin.y)
+				if solid > 0:
+					out_buffer.fill_area(rock, Vector3i(lx, 0, lz), Vector3i(lx + 1, solid, lz + 1), VoxelBuffer.CHANNEL_TYPE)
+					if rock == TerrainGenerator.STONE and col.has("ore"):
+						for y: int in col.ore:
+							if y >= origin.y and y < origin.y + solid:
+								out_buffer.set_voxel(col.ore[y], lx, y - origin.y, lz, VoxelBuffer.CHANNEL_TYPE)
+			else:
+				solid = 0
+			for ly in range(maxi(solid, 0), mini(size.y, int(col.top) - origin.y + 1)):
 				var id := TerrainGenerator.block_in_column(col, x, origin.y + ly, z)
 				if id != TerrainGenerator.AIR:
 					out_buffer.set_voxel(id, lx, ly, lz, VoxelBuffer.CHANNEL_TYPE)
@@ -81,7 +98,21 @@ func take_found() -> Array:
 func forget() -> void:
 	_columns_mutex.lock()
 	_columns.clear()
+	_columns_old.clear()
 	_columns_mutex.unlock()
+
+
+## S22-3: whether the columns of the square at `corner` are worked out already, and working them out ahead (LandScout), on any thread.
+func knows(corner: Vector2i) -> bool:
+	_columns_mutex.lock()
+	var out := _columns.has(corner) or _columns_old.has(corner)
+	_columns_mutex.unlock()
+	return out
+
+
+func prepare(corner: Vector2i) -> void:
+	if not closing and not knows(corner):
+		_columns_for(Vector3i(corner.x, 0, corner.y), Vector3i(16, 16, 16))
 
 
 func _apply_overlay(out_buffer: VoxelBuffer, origin: Vector3i, size: Vector3i) -> void:
@@ -104,6 +135,9 @@ func _columns_for(origin: Vector3i, size: Vector3i) -> Array:
 	var key := Vector2i(origin.x, origin.z)
 	_columns_mutex.lock()
 	var cols: Variant = _columns.get(key)
+	if cols == null and _columns_old.has(key):
+		cols = _columns_old[key]
+		_columns[key] = cols
 	_columns_mutex.unlock()
 	if cols != null and (cols as Array).size() == size.x * size.z:
 		return cols
@@ -114,7 +148,8 @@ func _columns_for(origin: Vector3i, size: Vector3i) -> Array:
 			made[lz * size.x + lx] = TerrainGenerator.column_at(world_seed, origin.x + lx, origin.z + lz)
 	_columns_mutex.lock()
 	if _columns.size() >= COLUMN_CACHE_MAX:
-		_columns.clear()
+		_columns_old = _columns
+		_columns = {}
 	_columns[key] = made
 	_columns_mutex.unlock()
 	return made

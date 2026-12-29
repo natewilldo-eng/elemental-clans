@@ -13,6 +13,10 @@ uniform vec4 silent = vec4(0.0);
 // S20-3: the golden grass of the airfield, as in the block shader.
 uniform vec4 golden = vec4(0.0);
 
+// S22-3: which squares of 32 blocks near the camera have their real land (FarLand._find_holes).
+uniform sampler2D drawn : filter_nearest, repeat_disable, hint_default_white;
+uniform vec2 drawn_corner = vec2(0.0);
+
 varying vec2 off;
 varying vec3 up;
 varying vec2 place;
@@ -27,7 +31,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (max(abs(off.x), abs(off.y)) < near - 20.0) {
+	if (max(abs(off.x), abs(off.y)) < near - 20.0 && texture(drawn, (place - drawn_corner) / 512.0).r > 0.5) {
 		discard;
 	}
 	vec3 c = pow(COLOR.rgb, vec3(2.2));

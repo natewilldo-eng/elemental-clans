@@ -244,3 +244,13 @@ What grew with the world, and what was done:
 
 Left: about 0.3 s once in each world when the Snuffer's door is put in; 60-90 ms when the silent valley is put up as a world opens; 20-60 ms once each when
 some far places come to life. Not measured: guests on other PCs, and the villains' fights.
+
+## S22-3: flying into new land
+
+14 s at 22 blocks a second high over new land, then 9 s down to it (1280 x 720, Low): the land within 32 blocks was all there
+6.2 s after coming down, now 0 to 0.4 s (Medium 0.7 s). The slowest hundredth of frames: 31 ms before, 42-47 ms now, since land is
+really being drawn on the way.
+
+- The viewer stayed with the plane: from 50 blocks up it loaded sky, and it always came too late for where the plane was going.
+- Threads hardly help: 1 thread makes 17 squares (16 x 16 columns) a second, 2 make 16, 4 make 21, 6 make 25. GDScript calls cost more
+  the more threads make them. So: fewer calls a column.

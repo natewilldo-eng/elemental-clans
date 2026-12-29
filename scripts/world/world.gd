@@ -1331,6 +1331,11 @@ func _start_terrain() -> void:
 		shadows.lights = block_lights.chooser
 		shadows.ranges = block_lights.ranges()
 	terrain.generator = generator
+	var scout := LandScout.new()  # S22-3: land ahead of whoever flies or drives fast
+	scout.name = "LandScout"
+	scout.setup(func() -> Node3D: return local_player, generator, world_seed)
+	add_child(scout)
+	far_land.is_drawn = terrain.is_area_meshed
 	apply_graphics(GraphicsQuality.current())
 	# Same world limits the host's WorldEditLog enforces for edits.
 	var limits := building.edit_log

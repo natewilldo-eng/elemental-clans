@@ -102,6 +102,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/ui/{settings_panel,settings_window}.gd | S5-25: this player's settings, in the main menu and in a world (F2) with the way back to the menu |
 | scripts/world/far_places.gd | S5-2: notes, chests, mist and glow of far places, made as a player comes near |
 | scripts/world/far_land.{gd,gdshader} | S8-4: the hills, trees and sea beyond the loaded land, in the haze, from the seed: made a tile at a time on a worker thread; only looks |
+| scripts/world/land_scout.gd | S22-3: where the land is loaded round for a player who flies or drives fast: ahead of them and near the ground, in a thin layer; a helper thread works out what comes next. FarLand shows through where the real land is not there yet |
 | scripts/systems/structures/{structure,structure_placer}.gd | Hand-built structures from data/structures (overlay, turning) and where each stands: tower, nook, landmarks (S4-11) |
 | scripts/world/glade_effects.gd | Each glade's dusk glow and night fireflies |
 | scripts/systems/lights/{block_light_data,light_chooser}.gd | S4-12: which blocks give light (data/lights.json), dusk and dawn fade, choosing the nearest for the few real lights |

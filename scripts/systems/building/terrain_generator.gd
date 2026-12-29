@@ -337,6 +337,11 @@ static func height_at(world_seed: int, x: int, z: int) -> int:
 	return known if known != null else _remember(key, _height_with_paths(world_seed, x, z))
 
 
+## height_at() if some thread has asked for it lately, else null: for the main thread, which must not wait for new land (S22-3).
+static func known_height(world_seed: int, x: int, z: int) -> Variant:
+	return _recall(Vector4i(world_seed, x, z, version * 8 + 7))
+
+
 static func _height_with_paths(world_seed: int, x: int, z: int) -> int:
 	if version >= 5:
 		var route := PathPlanner.at(world_seed, x, z)
@@ -646,13 +651,14 @@ static func block_at(world_seed: int, x: int, y: int, z: int) -> int:
 static func column_at(world_seed: int, x: int, z: int) -> Dictionary:
 	if version >= 4:
 		var made := _column_v4(world_seed, x, z)
-		var halls := Catacombs.column(world_seed, x, z) if version >= 9 else {}
+		var over_halls := version >= 9 and _halls_near(world_seed, x, z)
+		var halls := Catacombs.column(world_seed, x, z) if over_halls else {}
 		if not halls.is_empty():  # v9: the old city's halls, far below (and their stairwell in its square)
 			var part: Dictionary = (made.get("ruin", {}) as Dictionary).duplicate()
 			part.merge(halls, true)
 			made["ruin"] = part
 			made["deep"] = true
-		var hall := ThroneHalls.column(world_seed, x, z) if version >= 13 else {}
+		var hall := ThroneHalls.column(world_seed, x, z) if over_halls and version >= 13 else {}
 		if not hall.is_empty():  # v13: the Hollow King's hall, under those
 			var below: Dictionary = (made.get("ruin", {}) as Dictionary).duplicate()
 			below.merge(hall, true)
@@ -679,6 +685,13 @@ static func column_at(world_seed: int, x: int, z: int) -> Dictionary:
 	if flower:
 		top = maxi(top, h + 1)
 	return {"h": h, "top": top, "tree": tree, "flower": flower, "site": null}
+
+
+## Whether one of the old cities' hearts is so near that its halls could be under x, z: asked once for each 16 x 16 columns (S22-3).
+static func _halls_near(world_seed: int, x: int, z: int) -> bool:
+	var key := Vector4i(world_seed, x >> 4, z >> 4, -(version * 8 + 2))
+	var known: Variant = _recall(key)
+	return known if known != null else _remember(key, not Ruins.hearts_near(world_seed, Vector2((x >> 4) * 16 + 8, (z >> 4) * 16 + 8), Catacombs.REACH + 12.0).is_empty())
 
 
 ## Block id at x, y, z given that column's column_at() result.

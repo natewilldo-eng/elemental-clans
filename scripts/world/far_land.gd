@@ -23,8 +23,10 @@ const CROWNS := {"oak": Color(0.27, 0.45, 0.17), "birch": Color(0.42, 0.56, 0.2)
 var world_seed := 0
 ## Callable() -> Camera3D or null.
 var camera: Callable
-## How far the real land is loaded (blocks): nothing is drawn nearer than that.
+## How far the real land is loaded (blocks). Nearer than that this is drawn only where the real land is not there yet (S22-3).
 var near := 64.0
+## Callable(AABB) -> bool: whether the real land there is drawn.
+var is_drawn: Callable
 var environment: Environment
 ## The sky's colour at the horizon and how white the snow lies: Callable() -> [Color, float].
 var look: Callable
@@ -36,6 +38,14 @@ var _made: Array = []
 var _mat := ShaderMaterial.new()
 var _since := CHECK_SECONDS - FIRST_WAIT
 var _tint: BiomeTint
+## Which squares of real land round the camera are drawn: a picture of HOLES x HOLES dots, one a square of HOLE blocks; and how
+## high the ground of each square goes: Vector2i -> Vector2(lowest, highest).
+const HOLES := 16
+const HOLE := 32
+var _drawn := Image.create(HOLES, HOLES, false, Image.FORMAT_R8)
+var _drawn_picture := ImageTexture.create_from_image(_drawn)
+var _spans: Dictionary = {}
+var _look_again := 0.0
 
 
 func setup(p_seed: int) -> void:
@@ -83,6 +93,10 @@ func _process(delta: float) -> void:
 		_mat.set_shader_parameter("horizon", now[0])
 		_mat.set_shader_parameter("snow", now[1])
 	_mat.set_shader_parameter("near", near)
+	_look_again -= delta
+	if _look_again <= 0.0 and is_drawn.is_valid():
+		_look_again = 0.15
+		_find_holes(at)
 	_mat.set_shader_parameter("reach", REACH)
 	if _task >= 0:
 		if not WorkerThreadPool.is_task_completed(_task):
@@ -103,6 +117,46 @@ func _process(delta: float) -> void:
 	if next != null:
 		_making = next
 		_task = WorkerThreadPool.add_task(func() -> void: _made = build(world_seed, _making, _tint), false, "far land")
+
+
+## Which squares round `at` have their real land.
+func _find_holes(at: Vector2) -> void:
+	var corner := Vector2i((at / HOLE).round()) - Vector2i.ONE * (HOLES >> 1)
+	if _spans.size() > 2000:
+		_spans.clear()
+	var r := near + HOLE
+	var fresh := 1  # (new ground is slow to ask about: a square at a time, unless the threads that make land have been there)
+	for j in HOLES:
+		for i in HOLES:
+			var s := corner + Vector2i(i, j)
+			var off := (Vector2(s) + Vector2(0.5, 0.5)) * HOLE - at
+			if maxf(absf(off.x), absf(off.y)) > r:
+				_drawn.set_pixel(i, j, Color.BLACK)
+				continue
+			if not _spans.has(s):
+				var known := TerrainGenerator.known_height(world_seed, s.x * HOLE + 15, s.y * HOLE + 15) != null and TerrainGenerator.known_height(world_seed, s.x * HOLE + 30, s.y * HOLE + 30) != null
+				if not known and fresh <= 0:
+					_drawn.set_pixel(i, j, Color.BLACK)
+					continue
+				if not known:
+					fresh -= 1
+				_spans[s] = _span(world_seed, s)
+			var span: Vector2 = _spans[s]
+			var there: bool = is_drawn.call(AABB(Vector3(s.x * HOLE + 1, span.x, s.y * HOLE + 1), Vector3(HOLE - 2, span.y - span.x + 1.0, HOLE - 2)))
+			_drawn.set_pixel(i, j, Color.WHITE if there else Color.BLACK)
+	_drawn_picture.update(_drawn)
+	_mat.set_shader_parameter("drawn", _drawn_picture)
+	_mat.set_shader_parameter("drawn_corner", Vector2(corner * HOLE))
+
+
+## The lowest and highest ground of square `s`, about.
+static func _span(p_seed: int, s: Vector2i) -> Vector2:
+	var out := Vector2(1e6, -1e6)
+	for j in 3:
+		for i in 3:
+			var h := float(TerrainGenerator.height_at(p_seed, s.x * HOLE + i * 15, s.y * HOLE + j * 15))
+			out = Vector2(minf(out.x, h), maxf(out.y, h))
+	return out
 
 
 ## The nearest tile that is missing, or null.

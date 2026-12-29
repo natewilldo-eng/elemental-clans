@@ -122,9 +122,11 @@ static func pond_near(world_seed: int, x: int, z: int, r: int) -> bool:
 
 ## The plant on open ground `ground` (GRASS or MOSS) at x, z where nothing else grows, or AIR.
 static func plant_on(world_seed: int, x: int, z: int, ground: int) -> int:
-	if not ground in [TerrainGenerator.GRASS, TerrainGenerator.MOSS] or Vector2(x, z).length() < 8.0:
+	if ground != TerrainGenerator.GRASS and ground != TerrainGenerator.MOSS or Vector2(x, z).length() < 8.0:
 		return TerrainGenerator.AIR
 	var r := TerrainGenerator.roll(world_seed ^ 0x6a55, x, z)
+	if r > 0.46:
+		return TerrainGenerator.AIR  # (more than any of the chances below: most columns are done here)
 	if pond_near(world_seed, x, z, 1):
 		return TerrainGenerator.REEDS if r < 0.4 else TerrainGenerator.AIR
 	var patch: float = TerrainGenerator._noises_for(world_seed).flowers.get_noise_2d(x * 0.8 + 900.0, z * 0.8 - 900.0)
