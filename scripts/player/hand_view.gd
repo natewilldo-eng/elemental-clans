@@ -38,6 +38,13 @@ var _up := 0.0       # 0..1: how far a newly taken thing has come into view
 var _bob := 0.0
 var _eat := 0.0      # 0..1: how far the hand is up at the mouth
 var _nod := 0.0
+## S22-2: with a weapon of light: how far a strong swing is gathered, the bow drawn, the shield up (0..1).
+var _charge := 0.0
+var _draw := 0.0
+var _guard := 0.0
+var _shield: HeldTool
+var _string: Array[MeshInstance3D] = []
+var _nock: MeshInstance3D
 
 
 func setup(p: PlayerController, p_interactor: BlockInteractor) -> void:
@@ -91,6 +98,55 @@ func _plain(n: Node) -> void:
 		_plain(c)
 
 
+## S22-2: what the hands do with a weapon of light: `charge` and `draw` 0..1, is the shield up, and what it can still take (0..1).
+func fight(charge: float, draw: float, guard: bool, power: float, delta: float) -> void:
+	_charge = charge
+	_draw = lerpf(_draw, draw, 1.0 - exp(-delta * (30.0 if draw <= 0.0 else 18.0)))
+	_guard = move_toward(_guard, 1.0 if guard else 0.0, delta * 9.0)
+	if _shield == null and guard:
+		_shield = HeldTool.new()
+		get_parent().add_child(_shield)
+		_shield.scale = Vector3.ONE * SCALE * 0.95
+		_shield.show_word(LightWeapons.SHIELD)
+		_plain(_shield)
+	if _shield != null:
+		var u := smoothstep(0.0, 1.0, _guard)
+		_shield.visible = _guard > 0.01 and visible
+		_shield.position = Vector3(-0.42, -0.95, -0.7).lerp(Vector3(-0.27, -0.33, -0.86), u) * SCALE + Vector3(0, (power - 1.0) * 0.03 * u, 0)
+		_shield.rotation = Vector3(-0.1, 0.25, 0.3).lerp(Vector3(0.05, 0.3, 0.1), u)
+
+
+## The bow's string, and the arrow on it.
+func _string_bow() -> void:
+	var bow := tool.item == LightWeapons.BOW
+	if _nock == null:
+		if not bow:
+			return
+		_nock = CombatView.make_arrow()
+		add_child(_nock)
+		for i in 2:
+			var s := MeshInstance3D.new()
+			var m := BoxMesh.new()
+			m.size = Vector3(0.0035, 1.0, 0.0035)
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.albedo_color = Color(1.0, 0.95, 0.8)
+			m.material = mat
+			s.mesh = m
+			s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(s)
+			_string.append(s)
+	var back := Vector3(0, 0, HeldTool.BOW_TIP.z + 0.42 * _draw)
+	for i in 2:
+		_string[i].visible = bow
+		var tip := HeldTool.BOW_TIP * Vector3(1, 1 - 2 * i, 1)
+		_string[i].position = (tip + back) / 2.0
+		_string[i].basis = Basis(Quaternion(Vector3.UP, (tip - back).normalized())) * Basis.from_scale(Vector3(1, tip.distance_to(back), 1))
+	_nock.visible = bow and _draw > 0.03
+	_nock.position = back + Vector3(0.035, 0, 0)
+	_nock.rotation = Vector3(-PI / 2.0, 0, 0)
+
+
 ## One swing: something was placed, a plant picked, a gloomwisp driven off.
 func swing_once() -> void:
 	if _single < 0.0 or _single > 0.6:
@@ -131,7 +187,7 @@ func _process(delta: float) -> void:
 			_single = -1.0
 	var at := interactor.swing if interactor.swing >= 0.0 else _single
 	player.digging = at >= 0.0 and at_work
-	var want := HeldTool.swing(at) if at >= 0.0 else 0.0
+	var want := HeldTool.swing(at) if at >= 0.0 else _charge * 1.15
 	_turn = lerpf(_turn, want, 1.0 - exp(-delta * (38.0 if at >= 0.0 else 12.0)))
 	var eats := interactor.eating >= 0.0 and at_work
 	player.eating = eats
@@ -139,6 +195,7 @@ func _process(delta: float) -> void:
 	var at_food := interactor.eating * Meals.eat_seconds(tool.item) if eats else 0.0
 	_nod = Meals.nod(tool.item, at_food) if eats else 0.0
 	tool.scale = Vector3.ONE * lerpf(tool.scale.x, Meals.left(tool.item, at_food) if eats else 1.0, 1.0 - exp(-delta * 18.0))  # (less of it with each bite)
+	_string_bow()
 	pose(_turn, smoothstep(0.0, 1.0, _up), _walk_bob(delta), smoothstep(0.0, 1.0, _eat))
 
 
@@ -150,10 +207,13 @@ func pose(turn: float, up: float, bob: Vector3, eat: float = 0.0) -> void:
 	var hangs := Bucket.is_bucket(tool.item)
 	if hangs:
 		hand += BUCKET_UP
+	var bow := tool.item == LightWeapons.BOW
+	if bow:
+		hand = hand.lerp(Vector3(0.16, -0.16, -0.92), _draw)
 	if eat > 0.0:  # up to the mouth, and a nod towards it with each bite
 		hand = hand.lerp(AT_MOUTH + Vector3(0, _nod * (0.02 if player != null and player.comfort else 0.06), 0), eat)
 	position = hand * SCALE
-	var lean := BUCKET_LEAN if hangs else LEAN if HeldTool.has_shape(tool.item) else Vector3(0.0, 0.25, 0.0)
+	var lean := BUCKET_LEAN if hangs else Vector3(-0.1, 0.35, -0.35).lerp(Vector3(-0.2, 0.1, -0.12), _draw) if bow else LEAN if HeldTool.has_shape(tool.item) else Vector3(0.0, 0.25, 0.0)
 	rotation = Vector3(lean.x + raised * RAISE - landed * STRIKE, lean.y, lean.z + landed * 0.18) + Vector3(0.2 + _nod * (0.35 if Meals.is_drink(tool.item) else 0.1), -0.1, 0.12) * eat
 	var up_arm := (hand - ELBOW).normalized()
 	var side := up_arm.cross(Vector3.BACK).normalized()

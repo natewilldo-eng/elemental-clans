@@ -27,7 +27,7 @@ the other four, and in the middle, it is dark.
 | Step | What | State |
 |------|------|-------|
 | 1 (S22-1) | The land (terrain version 14), its crystals and blocks, the heartstones, relighting, the camps | built |
-| 2 (S22-2) | Weapons of light: blade, shield, **a bow with arrows of light**; armour; shardlings and lancers, which come while a spire wakes | to do; then the family tries it, before anything else is built |
+| 2 (S22-2) | Weapons of light: blade, shield, **a bow with arrows of light**; armour; shardlings and lancers, which come while a spire wakes | built; the family tries it before anything else is built |
 | 3 (S22-3) | Wardens, the thing in the great spire (a long fight, harder with more players), a creature to befriend | to do |
 | 4 (S22-4) | The earth tool, doors and lifts that light moves, murals that hint at a third chapter | to do |
 
@@ -38,7 +38,16 @@ Everybody can carry all of them, but two hands are two hands: that is how player
 - **Light blade:** quick swings; held, a strong one. **Shield:** held up with a right click; put up just as a blow lands it throws it back.
 - **Bow of light:** hold the right button to draw, let go to loose. The longer it is drawn the farther and harder the arrow goes. Arrows are
   made of light shards, a handful from one, and light up where they land for a while: a way to see in the dark, and to strike a lancer's back.
-- A quick step aside. Every enemy shows what it is about to do.
+- **A quick step aside** (Q). Every enemy shows what it is about to do: its eye turns from violet to gold.
+- **Crystal armour** keeps half of every blow back. Whoever carries it wears it.
+
+What they do and all their numbers: `CrystalFight`, `LightWeapons`, `data/combat.json`; by difficulty: `crystal` in `data/difficulty.json`.
+
+- **Shardlings** come in packs, circle, draw themselves together and leap. No more than two go for one player at a time.
+- **Lancers** are armoured in front, lower their lance and charge along the line drawn on the ground. One that misses reels, open to any blow.
+- **Packs** come up near whoever walks where it is dark. **Waves** (two to four, by difficulty) come while a spire wakes: it burns once they are
+  beaten. If nobody is left standing near, it falls asleep, the shards come back, and the next try goes on with the wave that was reached.
+- What shatters leaves light shards for everybody who was there. When a spire burns, whatever stands in its light bursts.
 
 ## How the land is made
 

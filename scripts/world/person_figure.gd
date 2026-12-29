@@ -25,6 +25,11 @@ var arms_up := false
 var swinging := false
 ## S7-22: true while eating what is in the right hand.
 var eating := false
+## S22-2: "guard": a shield before them; "draw": the bow drawn; and crystal armour.
+var stance := ""
+var _shield: HeldTool
+var _armor: Node3D
+var _stance_up := 0.0
 ## S8-5: true while singing: the mouth opens and closes, and they sway a little.
 var singing := false
 ## S15-2: true while asleep: the eyes stay shut.
@@ -77,6 +82,8 @@ func build(p_look: Dictionary, wear: Array[String] = []) -> void:
 	_arms.clear()
 	_knees.clear()
 	_elbows.clear()
+	_shield = null
+	_armor = null
 	look = p_look
 	var girl: bool = look.get("figure") in ["girl", "woman"]
 	var outfit: String = look.get("outfit", "shirt")
@@ -155,6 +162,43 @@ func held_tool() -> HeldTool:
 	return _held
 
 
+## S22-2: shows crystal armour over what they wear, or takes it off.
+func arm(on: bool) -> void:
+	if on == (_armor != null and is_instance_valid(_armor)):
+		return
+	if not on:
+		_armor.queue_free()
+		_armor = null
+		return
+	var gold := HeldTool.GOLD
+	var light := HeldTool.LIGHT.darkened(0.1)
+	var out := [SoftShape.shape(Vector3(0.4, 0.36, 0.06), Vector3(0, 1.2, -0.15), light, Vector3.ZERO, SoftShape.BLOCK, 1.0, 0.75), SoftShape.shape(Vector3(0.42, 0.05, 0.34), Vector3(0, 1.0, 0), gold, Vector3.ZERO, SoftShape.BLOCK),
+		SoftShape.shape(Vector3(0.38, 0.4, 0.05), Vector3(0, 1.2, 0.15), light.darkened(0.1), Vector3.ZERO, SoftShape.BLOCK), SoftShape.shape(Vector3.ONE * 0.09, Vector3(0, 1.24, -0.19), Color(1, 0.98, 0.85))]
+	for side: float in [-1.0, 1.0]:
+		out.append(SoftShape.shape(Vector3(0.2, 0.13, 0.24), Vector3(side * 0.27, 1.38, 0), light, Vector3(0, 0, -side * 0.35), SoftShape.BALL))
+		out.append(SoftShape.shape(Vector3(0.07, 0.2, 0.09), Vector3(side * 0.31, 1.47, 0), light.lightened(0.3), Vector3(0, 0, -side * 0.5), SoftShape.BLOCK, 0.1, 1.0))
+	_armor = _part(out)
+	add_child(_armor)
+
+
+## The left arm with the shield, or both with the bow.
+func _pose_stance(delta: float) -> void:
+	_stance_up = move_toward(_stance_up, 1.0 if stance != "" else 0.0, delta * 7.0)
+	if stance == "guard" and _shield == null and not _elbows.is_empty():
+		_shield = HeldTool.new()
+		_shield.position = Vector3(0, -0.52 - ELBOW, -0.1)
+		_shield.rotation.x = -PI / 2.0
+		_elbows[0].add_child(_shield)
+		_shield.show_word(LightWeapons.SHIELD)
+	if _shield != null and is_instance_valid(_shield):
+		_shield.visible = stance == "guard"
+	if _stance_up > 0.0 and _arms.size() > 1:
+		_arms[0].rotation.x = lerpf(_arms[0].rotation.x, 1.45, _stance_up)
+		_elbows[0].rotation.x *= 1.0 - _stance_up
+		if stance == "draw":
+			_arms[1].rotation.x = lerpf(_arms[1].rotation.x, 1.5, _stance_up)
+
+
 ## The angle of the right arm while it holds or swings something; its other movements are added to it.
 func _reach_now(delta: float) -> float:
 	_swing_at = fmod(_swing_at + delta / BlockInteractor.SWING_SECONDS, 1.0) if swinging else 0.0
@@ -185,6 +229,7 @@ func _process(delta: float) -> void:
 		_arms[1].scale.y = lerpf(_arms[1].scale.y, 0.75 if eating else 1.0, soon)
 	if not _arms.is_empty():
 		_arms[0].rotation.z = -SPLAY
+	_pose_stance(delta)
 	_pose_emote(delta)
 	if _skirt != null:  # it gives a little with each step, and lies over the knees of someone sitting
 		_skirt.scale = Vector3(1.0, 0.5, 1.7) if sitting else Vector3(1.0, 1.0, 1.0 + absf(sin(_anim)) * _swing * 0.35)

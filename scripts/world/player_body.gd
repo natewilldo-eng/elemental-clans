@@ -79,6 +79,8 @@ func _process(delta: float) -> void:
 		figure.position.z = 0.0
 	figure.hold(p.held if _lean < 0.8 and not p.sleeping and not p.seated and not p.gliding and figure.emote == "" else "")
 	figure.swinging = p.digging
+	figure.stance = p.stance if LightWeapons.is_weapon(p.held) else ""
+	figure.arm(p.armored)
 	figure.eating = p.eating and Meals.can_eat(p.held)
 	var before := _eat_at
 	_eat_at = _eat_at + delta if figure.eating else 0.0

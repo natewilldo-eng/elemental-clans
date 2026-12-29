@@ -78,6 +78,12 @@ static func raid_days(level: String) -> float:
 	return float(_of(level).get("raid_days", 3.0))
 
 
+## S22-2: the crystal creatures of Lightspire: {tough, fast, hard: times their numbers; waves: how many a spire is fought for (0: none)}.
+static func crystal(level: String) -> Dictionary:
+	var own: Dictionary = _of(level).get("crystal", {})
+	return {"tough": float(own.get("tough", 1.0)), "fast": float(own.get("fast", 1.0)), "hard": float(own.get("hard", 1.0)), "waves": int(own.get("waves", 3))}
+
+
 ## How many times faster hearts come back.
 static func refill(level: String) -> float:
 	return float(_of(level).get("refill", 1.0))

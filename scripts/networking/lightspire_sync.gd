@@ -7,7 +7,7 @@ extends Node
 ##
 ##   C -> H   req_lightspire()             a guest who is ready asks which burn (they know from `welcome`, but one may have woken since)
 ##   C -> H   req_kindle(i)                give the heartstone of spire i its shards
-##   H -> C   lightspire_now(words, i, s)  which burn (Lightspire.words), and which is gathering light and for how much longer (-1: none)
+##   H -> C   lightspire_now(words, i, s)  which burn (Lightspire.words), and which is gathering light (-1: none) and for how much longer (-1.0: it is fought for, S22-2)
 ##   H -> C   lightspire_told(what)        "ui.lightspire.<what>" for this player alone
 ##
 ## Debug: /lightspire takes you there; /lightspire wake wakes the spire of the district you are in (host).
@@ -46,6 +46,12 @@ var transport: Callable
 ## Every peer. The spire that is gathering light (-1: none) and for how much longer.
 var waking := -1
 var left := 0.0
+## S22-2. HOST: Callable(i) -> bool: is spire `i` fought for first (CombatSync)? Then it waits until release() or fall_asleep(). Optional.
+var hold: Callable
+## Every peer: the spire that is waking waits.
+var held := false
+var _giver := 0
+var _owed: Dictionary = {}  # HOST. peer -> shards that are theirs and had no room yet
 
 var _task := -1
 var _task_for := -1  # the spire whose changes are being worked out, or lie ready in _made
@@ -124,6 +130,7 @@ func handle_kindle(peer: int, i: Variant) -> String:
 	if why != "":
 		_tell(peer, why)
 		return why
+	_giver = peer
 	begin(i)
 	return ""
 
@@ -132,9 +139,43 @@ func handle_kindle(peer: int, i: Variant) -> String:
 func begin(i: int) -> void:
 	waking = i
 	left = WAKE_SECONDS
+	held = hold.is_valid() and bool(hold.call(i))
 	_tell_state()
 	_work_out(i)
-	gathering.emit(i)
+	if not held:
+		gathering.emit(i)
+
+
+## HOST. The fight for it is won: it gathers its light.
+func release() -> void:
+	if waking >= 0 and held:
+		held = false
+		left = WAKE_SECONDS
+		_tell_state()
+		gathering.emit(waking)
+
+
+## HOST. Nobody has stood by it: it falls asleep again, and whoever gave the shards has them back.
+func fall_asleep() -> void:
+	if waking < 0:
+		return
+	waking = -1
+	held = false
+	_owed[_giver] = int(_owed.get(_giver, 0)) + COST
+	_give_back()
+	_tell_state()
+	for peer: int in building.inventories:
+		_tell(peer, "asleep")
+
+
+## HOST. Shards that are owed, as far as there is room.
+func _give_back() -> void:
+	for peer: int in _owed.keys():
+		var inv: Inventory = building.inventories.get(peer)
+		if inv != null:
+			_owed[peer] = inv.add(SHARD, _owed[peer])
+			if _owed[peer] <= 0:
+				_owed.erase(peer)
 
 
 ## HOST. Where `peer` wakes if they lie dazed on the island: the nearest camp; or null.
@@ -165,7 +206,7 @@ func _tell(peer: int, what: String) -> void:
 func _tell_state() -> void:
 	for peer: int in building.inventories:
 		if peer != local_peer:
-			_send(peer, &"lightspire_now", [Lightspire.words(), waking, left])
+			_send(peer, &"lightspire_now", [Lightspire.words(), waking, -1.0 if held else left])
 
 
 ## HOST. {"lit": ["l0", ...]}, saved as "lightspire".
@@ -235,7 +276,9 @@ func _forget() -> void:
 func _process(delta: float) -> void:
 	if building == null:
 		return
-	if waking >= 0:
+	if not _owed.is_empty():
+		_give_back()
+	if waking >= 0 and not held:
 		left -= delta
 		if left <= 0.0:
 			var i := waking
@@ -271,11 +314,14 @@ func receive_state(words: Variant, i: Variant, seconds: Variant) -> void:
 	if not words is Array or not i is int or not (seconds is float and is_finite(seconds)):
 		return
 	var before := waking
+	var was_held := held
 	waking = i if i >= 0 and i < Lightspire.GREAT + 1 else -1
-	left = clampf(seconds, 0.0, WAKE_SECONDS)
-	if waking >= 0 and waking != before:
+	held = waking >= 0 and seconds < 0.0
+	left = clampf(seconds, 0.0, WAKE_SECONDS) if not held else WAKE_SECONDS
+	if waking >= 0 and (waking != before or was_held and not held):
 		_work_out(waking)
-		gathering.emit(waking)
+		if not held:
+			gathering.emit(waking)
 	for w: Variant in words:
 		if w is String and (w as String).length() == 2 and (w as String).substr(1).is_valid_int():
 			var k := (w as String).substr(1).to_int()
@@ -294,7 +340,7 @@ func _exit_tree() -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func req_lightspire() -> void:
 	if is_host and building != null:
-		_send(multiplayer.get_remote_sender_id(), &"lightspire_now", [Lightspire.words(), waking, left])
+		_send(multiplayer.get_remote_sender_id(), &"lightspire_now", [Lightspire.words(), waking, -1.0 if held else left])
 
 
 @rpc("any_peer", "call_remote", "reliable")

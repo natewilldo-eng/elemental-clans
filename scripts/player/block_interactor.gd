@@ -182,6 +182,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 		select(scrolled(selected, -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1, Inventory.HOTBAR_SIZE))
 		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and LightWeapons.is_weapon(selected_item()) and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] \
+			and (event.button_index == MOUSE_BUTTON_LEFT or fighting() or not at_something()):
+		pass  # (CombatView's)
 	elif event is InputEventMouseButton and _no_aim() and not Meals.can_eat(selected_item()):
 		pass
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
@@ -272,6 +275,14 @@ func at_something() -> bool:
 	var id: int = _voxel_tool.get_voxel(target)
 	return id in [BlockLibrary.WORKBENCH, BlockLibrary.KILN, BlockLibrary.HEARTH, BlockLibrary.BED, BlockLibrary.BED_HEAD, BlockLibrary.WAYSTONE, TerrainGenerator.HEARTSTONE, TerrainGenerator.HEARTSTONE_LIT] \
 		or BlockLibrary.is_chest(id) or BlockLibrary.is_chair(id) or BlockLibrary.is_sign(id) or BlockLibrary.is_tape_player(id) or FestiveShapes.is_present(id) or BlockLibrary.usable(id)
+
+
+## S22-2. Callable() -> bool: is something near that has to be fought? (Then a right click is for the shield.) Optional.
+var danger: Callable
+
+
+func fighting() -> bool:
+	return danger.is_valid() and bool(danger.call())
 
 
 ## S7-22: begins to eat what is in the hand, if that would do any good.

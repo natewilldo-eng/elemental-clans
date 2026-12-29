@@ -1,0 +1,13 @@
+{
+  "format_version": 1,
+  "comment": "S22-2: fighting on Lightspire (LightWeapons, CrystalFight). Distances in blocks, times in seconds, hurts in half hearts. blade: quick and strong swings (damage, reach, wait until the next; strong: how long the button is held). shield: parry: put up this shortly before a blow it throws it back; cost: what a blow takes of its strength (1 is all of it), back: how much comes back a second, again: how much it needs before it can be raised once it has given way. bow: draw: time to draw it fully; slow/fast: speed of an arrow; weak/hard: its damage; falls: how it is pulled down; glows: how long it shines where it struck. step: the quick step aside. armor: how much of a blow comes through. foes: aim: how long they show what is coming; go_fast and go_seconds: the leap or charge; rest: after it; open: how long a lancer that missed can be struck from anywhere; drops: light shards.",
+  "blade": {"quick": 2.0, "strong": 5.0, "reach": 3.6, "strong_reach": 4.2, "wait": 0.36, "strong_wait": 0.7, "hold": 0.55},
+  "shield": {"parry": 0.32, "cost": 0.34, "back": 0.3, "again": 0.6},
+  "bow": {"draw": 0.9, "least": 0.2, "slow": 14.0, "fast": 42.0, "weak": 1.0, "hard": 3.5, "falls": 11.0, "glows": 25.0, "wait": 0.25},
+  "step": {"safe": 0.5, "wait": 1.0, "push": 11.0},
+  "armor": 0.5,
+  "foes": {
+    "shardling": {"hp": 4.0, "speed": 4.4, "ring": 4.6, "reach": 1.25, "hurts": 1, "aim": 0.6, "go_fast": 13.0, "go_seconds": 0.5, "rest": 0.9, "open": 1.6, "tall": 0.7, "wide": 0.65, "drops": 1, "push": 6.0},
+    "lancer": {"hp": 11.0, "speed": 3.0, "ring": 8.5, "reach": 1.4, "hurts": 2, "aim": 1.15, "go_fast": 17.0, "go_seconds": 0.95, "rest": 0.7, "open": 2.2, "tall": 1.5, "wide": 0.9, "drops": 3, "push": 12.0}
+  }
+}

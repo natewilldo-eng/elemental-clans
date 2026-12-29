@@ -1,0 +1,502 @@
+class_name CrystalFight
+extends RefCounted
+## S22-2: the crystal creatures of Lightspire and fighting them: the rules, one step at a time (CombatSync runs them on the host, CombatView
+## draws what comes of it). They are dark crystal and nothing else: they shatter. Every one shows what it is about to do ("aim") and then
+## does it in a straight line, so that whoever watches can step aside, hold up a shield, or strike first.
+##
+##   shardling: small and quick, in packs. Circles, draws itself together, leaps.
+##   lancer:    tall, armoured in front. Lowers its lance, and charges; whoever steps aside has its back.
+##
+##   act: rise -> stalk -> aim -> go -> rest or reel (open to any blow) -> stalk ...; "sink": nobody is left to go after
+##
+## Never after pets, villagers or anybody dazed. Places are blocks in the world, a foe's `pos` is the ground it stands on.
+
+const SHARDLING := "shardling"
+const LANCER := "lancer"
+const KINDS: Array[String] = [SHARDLING, LANCER]
+const ACTS: Array[String] = ["rise", "stalk", "aim", "go", "rest", "reel", "sink"]
+const RISE := 1.1
+const SINK := 1.2
+## They go after whoever is this near, and give up after so long without anybody.
+const SIGHT := 30.0
+const LOSE := 6.0
+## One that can't get near for this long goes into the ground and comes up closer.
+const LOST := 5.0
+## So many may be aiming at one player at a time: the others circle and wait.
+const AT_ONCE := 2
+## While it aims a lancer follows its prey for this part of the time; then its way is set.
+const LOCKED := 0.72
+## A blow at a lancer's front is worth this much.
+const GLANCES := 0.25
+## From in front of it: this much (cosine) of straight ahead.
+const FRONT := 0.35
+## A shield covers this much before its bearer (cosine), a swing reaches this much.
+const COVERS := 0.25
+const SWEEP := 0.45
+const PARRY_HURTS := 2.0
+## One that reels feels a blow this much more.
+const OPEN := 1.5
+const STEP := 1.3
+const MOST := 14
+const ARROW_LIFE := 5.0
+
+
+class Foe:
+	var id := 0
+	var kind := SHARDLING
+	var pos := Vector3.ZERO
+	## The way it looks, along the ground.
+	var face := Vector3.FORWARD
+	var act := "rise"
+	var act_t := 0.0
+	var hp := 1.0
+	var full := 1.0
+	var prey := 0
+	var wait := 1.0
+	var spin := 1.0
+	var alone := 0.0
+	## How long it has not got near its prey; and it goes down only to come up again closer.
+	var lost := 0.0
+	var again := false
+	var reached: Dictionary = {}  # whom this leap has reached already
+
+
+## What a player's hands are doing.
+class Hands:
+	var guard := false
+	var guard_t := 0.0
+	## What the shield can still take: 1..0. `broken`: it gave way and has to gather light first.
+	var power := 1.0
+	var broken := false
+	## Seconds for which nothing reaches them (a quick step), and until the next one, the next swing, the next arrow.
+	var safe := 0.0
+	var step_wait := 0.0
+	var swing_wait := 0.0
+	var bow_wait := 0.0
+
+
+class Arrow:
+	var id := 0
+	var pos := Vector3.ZERO
+	var vel := Vector3.ZERO
+	var damage := 1.0
+	var by := 0
+	var t := 0.0
+
+
+## Callable(at: Vector3, how far up or down to look: int) -> float: the height of the ground to stand on there, or NAN.
+var floor_at: Callable
+## Callable(at: Vector3) -> bool: may they go there? (Not where a spire burns.) Optional.
+var allowed: Callable
+## Callable(from, to) -> Variant: where something solid is in between (Vector3), or null.
+var wall: Callable
+## Callable(from, to, by) -> bool: an arrow has struck something else that counts (a gloomwisp). Optional.
+var other: Callable
+var foes: Dictionary = {}    # id -> Foe
+var hands: Dictionary = {}   # peer -> Hands
+var arrows: Dictionary = {}  # id -> Arrow
+## How tough they are (their hp), how fast, and how hard they hit: the world's difficulty.
+var tough := 1.0
+var fast := 1.0
+var hard := 1.0
+## Blows that landed: [peer, way (Vector3), kind, half hearts].
+var hits: Array = []
+## What has happened, for whoever draws it: [what, id, where]. rise, aim, go, struck, glance, parry, block, broken, shatter, gone, arrow (it stuck there), missed
+var events: Array = []
+## [kind, where, by whom] for each that was shattered.
+var fallen: Array = []
+
+var _next := 1
+var rng := RandomNumberGenerator.new()
+
+
+static func num(kind: String, key: String) -> float:
+	return float((LightWeapons.data().get("foes", {}) as Dictionary).get(kind, {}).get(key, 0.0))
+
+
+func hands_of(peer: int) -> Hands:
+	if not hands.has(peer):
+		hands[peer] = Hands.new()
+	return hands[peer]
+
+
+## One comes up out of the ground at `at`. Returns its id, or 0: there are enough.
+func rise(kind: String, at: Vector3) -> int:
+	if foes.size() >= MOST or not KINDS.has(kind):
+		return 0
+	var f := Foe.new()
+	f.id = _next
+	_next += 1
+	f.kind = kind
+	f.pos = at
+	f.full = num(kind, "hp") * tough
+	f.hp = f.full
+	f.spin = 1.0 if f.id % 2 == 0 else -1.0
+	f.wait = rng.randf_range(0.3, 1.6)
+	foes[f.id] = f
+	events.append(["rise", f.id, at])
+	return f.id
+
+
+## The middle of `f`, where it is struck.
+static func middle(f: Foe) -> Vector3:
+	return f.pos + Vector3(0, num(f.kind, "tall"), 0)
+
+
+## Time goes on. `people`: peer -> where they stand, for those who can be gone after; `looks`: peer -> which way they look.
+func step(delta: float, people: Dictionary, looks: Dictionary) -> void:
+	for peer: int in hands:
+		_rest_hands(hands[peer], delta)
+	var aiming := {}
+	for f: Foe in foes.values():
+		if f.act in ["aim", "go"]:
+			aiming[f.prey] = int(aiming.get(f.prey, 0)) + 1
+	for f: Foe in foes.values():
+		f.act_t += delta
+		match f.act:
+			"rise":
+				if f.act_t >= RISE:
+					_do(f, "stalk")
+			"stalk":
+				_stalk(f, delta, people, aiming)
+			"aim":
+				_aim(f, people)
+			"go":
+				_go(f, delta, people, looks)
+			"rest":
+				if f.act_t >= num(f.kind, "rest"):
+					_wait(f)
+			"reel":
+				if f.act_t >= num(f.kind, "open"):
+					_wait(f)
+			"sink":
+				if f.act_t >= SINK and f.again and people.has(f.prey):
+					_come_closer(f, people[f.prey])
+				elif f.act_t >= SINK:
+					foes.erase(f.id)
+					events.append(["gone", f.id, f.pos])
+	_fly(delta)
+
+
+func _rest_hands(h: Hands, delta: float) -> void:
+	h.safe = maxf(h.safe - delta, 0.0)
+	h.step_wait = maxf(h.step_wait - delta, 0.0)
+	h.swing_wait = maxf(h.swing_wait - delta, 0.0)
+	h.bow_wait = maxf(h.bow_wait - delta, 0.0)
+	h.guard_t += delta
+	h.power = minf(h.power + LightWeapons.num("shield", "back") * delta * (0.35 if h.guard else 1.0), 1.0)
+	if h.broken and h.power >= LightWeapons.num("shield", "again"):
+		h.broken = false
+
+
+func _do(f: Foe, what: String) -> void:
+	f.act = what
+	f.act_t = 0.0
+	if what in ["aim", "go"]:
+		events.append([what, f.id, f.pos])
+
+
+func _wait(f: Foe) -> void:
+	_do(f, "stalk")
+	f.wait = rng.randf_range(1.1, 2.5) / fast
+
+
+## It has nobody left, or its spire burns: back into the ground.
+func sink(f: Foe) -> void:
+	if f.act != "sink":
+		_do(f, "sink")
+
+
+func _come_closer(f: Foe, prey: Vector3) -> void:
+	f.again = false
+	for k in 12:
+		var at := prey + Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU) * num(f.kind, "ring") * rng.randf_range(0.8, 1.2)
+		var y: float = floor_at.call(at, 3) if floor_at.is_valid() else prey.y
+		if not is_nan(y) and (not allowed.is_valid() or bool(allowed.call(at))):
+			f.pos = Vector3(at.x, y, at.z)
+			break
+	_do(f, "rise")
+	events.append(["rise", f.id, f.pos])
+
+
+func _nearest(f: Foe, people: Dictionary) -> int:
+	var best := 0
+	var least := SIGHT
+	for peer: int in people:
+		var d := (people[peer] as Vector3).distance_to(f.pos) - (3.0 if peer == f.prey else 0.0)  # (it does not change its mind at once)
+		if d < least:
+			least = d
+			best = peer
+	return best
+
+
+func _stalk(f: Foe, delta: float, people: Dictionary, aiming: Dictionary) -> void:
+	f.prey = _nearest(f, people)
+	if f.prey == 0:
+		f.alone += delta
+		if f.alone > LOSE:
+			f.again = false
+			sink(f)
+		return
+	f.alone = 0.0
+	var prey: Vector3 = people[f.prey]
+	var away := _flat(f.pos - prey)
+	var far := away.length()
+	var ring := num(f.kind, "ring")
+	if far > 0.05:
+		f.face = -away / far
+	f.wait -= delta
+	if f.wait <= 0.0 and far < ring + 2.5 and far > 1.0 and absf(prey.y - f.pos.y) < 4.0 and int(aiming.get(f.prey, 0)) < AT_ONCE:
+		aiming[f.prey] = int(aiming.get(f.prey, 0)) + 1
+		_do(f, "aim")
+		return
+	f.lost = f.lost + delta if far > ring + 2.5 or absf(prey.y - f.pos.y) >= 4.0 else 0.0
+	if f.lost > LOST:
+		f.lost = 0.0
+		f.again = true
+		sink(f)
+		return
+	# round its prey, at its own distance
+	var to := prey + (away / far if far > 0.05 else Vector3.RIGHT).rotated(Vector3.UP, f.spin * 0.45) * ring
+	var way := _flat(to - f.pos)
+	for g: Foe in foes.values():  # (and not into one another)
+		if g != f and g.act != "sink":
+			var off := _flat(f.pos - g.pos)
+			if off.length() < 2.0:
+				way += (off if off.length() > 0.05 else Vector3(0.1 * f.spin, 0, 0.1)) * 1.5
+	if way.length() > 0.3 and not _walk(f, way.normalized() * minf(num(f.kind, "speed") * fast * delta, way.length())):
+		f.spin = -f.spin
+
+
+func _aim(f: Foe, people: Dictionary) -> void:
+	if not people.has(f.prey):
+		_wait(f)
+		return
+	var long := num(f.kind, "aim") / fast
+	var way := _flat((people[f.prey] as Vector3) - f.pos)
+	if way.length() > 0.05 and (f.kind == SHARDLING or f.act_t < long * LOCKED):
+		f.face = way.normalized()
+	if f.act_t >= long:
+		f.reached.clear()
+		_do(f, "go")
+
+
+func _go(f: Foe, delta: float, people: Dictionary, looks: Dictionary) -> void:
+	var was := f.pos
+	var free := _walk(f, f.face * num(f.kind, "go_fast") * fast * delta)
+	for peer: int in people:
+		if f.reached.has(peer):
+			continue
+		var at: Vector3 = people[peer]
+		var near := Geometry3D.get_closest_point_to_segment(at, was, f.pos)
+		if _flat(near - at).length() <= num(f.kind, "reach") and absf(near.y - at.y) < 2.2:
+			f.reached[peer] = true
+			_reach(f, peer, at, looks.get(peer, Vector3.FORWARD))
+			if f.act != "go":
+				return
+	if not free or f.act_t >= num(f.kind, "go_seconds"):
+		_do(f, "reel" if f.kind == LANCER and f.reached.is_empty() else "rest")  # (a lancer that missed stands there open)
+
+
+## `f` has got to `peer`, who stands at `at` and looks along `look`.
+func _reach(f: Foe, peer: int, at: Vector3, look: Vector3) -> void:
+	var h := hands_of(peer)
+	if h.safe > 0.0:
+		f.reached.erase(peer)  # (stepped aside: that counts as a miss)
+		return
+	var from := _flat(f.pos - at)
+	var before := from.length() < 0.2 or _flat(look).normalized().dot(from.normalized()) > COVERS or _flat(look).normalized().dot(-f.face) > 0.6
+	if h.guard and not h.broken and before:
+		if h.guard_t <= LightWeapons.num("shield", "parry"):
+			events.append(["parry", f.id, f.pos])
+			_do(f, "reel")
+			_walk(f, -f.face * 1.2)
+			hurt(f, PARRY_HURTS, peer)
+			return
+		h.power -= LightWeapons.num("shield", "cost") * (1.6 if f.kind == LANCER else 1.0)
+		if h.power <= 0.0:
+			h.power = 0.0
+			h.broken = true
+			h.guard = false
+		events.append(["broken" if h.broken else "block", f.id, f.pos])
+		_do(f, "rest")
+		return
+	hits.append([peer, f.face, f.kind, maxi(roundi(num(f.kind, "hurts") * hard), 1)])
+
+
+## `f` takes `points`. Gone at none.
+func hurt(f: Foe, points: float, by: int) -> void:
+	f.hp -= points
+	if f.hp <= 0.01 and foes.has(f.id):
+		foes.erase(f.id)
+		events.append(["shatter", f.id, middle(f)])
+		fallen.append([f.kind, f.pos, by])
+
+
+## A blow from `from` lands on `f`. What it is worth: little on a lancer's front, unless it reels.
+func _blow(f: Foe, points: float, from: Vector3, by: int, strong: bool) -> void:
+	var glances := f.kind == LANCER and f.act != "reel" and _flat(from - f.pos).normalized().dot(f.face) > FRONT
+	events.append(["glance" if glances else "struck", f.id, middle(f)])
+	hurt(f, points * (GLANCES if glances else OPEN if f.act == "reel" else 1.0), by)
+	if foes.has(f.id) and not glances and (f.kind == SHARDLING or strong and f.act == "aim"):
+		_walk(f, _flat(f.pos - from).normalized() * (1.4 if strong else 0.7))
+		if f.act in ["aim", "go", "stalk"]:
+			_do(f, "rest")
+
+
+# --- What players do --------------------------------------------------------------------------------
+
+## `peer` swings the blade from `eye` along `forward`. Returns how many it struck, or -1: too soon.
+func swing(peer: int, eye: Vector3, forward: Vector3, strong: bool) -> int:
+	var h := hands_of(peer)
+	if h.swing_wait > 0.0:
+		return -1
+	h.swing_wait = LightWeapons.num("blade", "strong_wait" if strong else "wait")
+	h.guard = false
+	var reach := LightWeapons.num("blade", "strong_reach" if strong else "reach")
+	var near: Array[Foe] = []
+	for f: Foe in foes.values():
+		var to := middle(f) - eye
+		if f.act in ["rise", "sink"] or to.length() - num(f.kind, "wide") > reach:
+			continue
+		if to.length() < 1.2 or to.normalized().dot(forward.normalized()) > SWEEP:
+			near.append(f)
+	near.sort_custom(func(a: Foe, b: Foe) -> bool: return middle(a).distance_squared_to(eye) < middle(b).distance_squared_to(eye))
+	if not strong and near.size() > 2:
+		near.resize(2)
+	for f: Foe in near:
+		_blow(f, LightWeapons.num("blade", "strong" if strong else "quick"), eye, peer, strong)
+	return near.size()
+
+
+## `peer` holds up the shield, or lets it sink.
+func guard(peer: int, up: bool) -> bool:
+	var h := hands_of(peer)
+	if up and h.broken:
+		return false
+	if up and not h.guard:
+		h.guard_t = 0.0
+	h.guard = up
+	return true
+
+
+## `peer` steps quickly aside.
+func sidestep(peer: int) -> bool:
+	var h := hands_of(peer)
+	if h.step_wait > 0.0:
+		return false
+	h.step_wait = LightWeapons.num("step", "wait")
+	h.safe = LightWeapons.num("step", "safe")
+	return true
+
+
+## `peer` looses an arrow from `eye` along `forward`, the bow drawn `power` (0..1). Returns the arrow, or null: too soon.
+func loose(peer: int, eye: Vector3, forward: Vector3, power: float) -> Arrow:
+	var h := hands_of(peer)
+	if h.bow_wait > 0.0:
+		return null
+	h.bow_wait = LightWeapons.num("bow", "wait")
+	h.guard = false
+	var a := Arrow.new()
+	a.id = _next
+	_next += 1
+	a.pos = eye
+	a.vel = forward.normalized() * LightWeapons.arrow_speed(power)
+	a.damage = LightWeapons.arrow_damage(power)
+	a.by = peer
+	arrows[a.id] = a
+	return a
+
+
+func _fly(delta: float) -> void:
+	for a: Arrow in arrows.values():
+		a.t += delta
+		var from := a.pos
+		a.vel = LightWeapons.fall(a.vel, delta)
+		var to := from + a.vel * delta
+		var stop: Variant = wall.call(from, to) if wall.is_valid() else null
+		if stop is Vector3:
+			to = stop
+		var struck: Foe = null
+		var least := INF
+		for f: Foe in foes.values():
+			if f.act in ["rise", "sink"]:
+				continue
+			var m := middle(f)
+			var near := Geometry3D.get_closest_point_to_segment(m, from, to)
+			var off := near - m
+			if Vector2(off.x, off.z).length() <= num(f.kind, "wide") and absf(off.y) <= num(f.kind, "tall") + 0.15 and near.distance_to(from) < least:
+				least = near.distance_to(from)
+				struck = f
+		a.pos = to
+		if struck != null:
+			arrows.erase(a.id)
+			events.append(["missed", a.id, middle(struck)])  # (it is gone; what it struck is said by the blow)
+			_blow(struck, a.damage, from, a.by, false)
+		elif other.is_valid() and bool(other.call(from, to, a.by)):
+			arrows.erase(a.id)
+			events.append(["missed", a.id, to])
+		elif stop is Vector3:
+			arrows.erase(a.id)
+			events.append(["arrow", a.id, to])
+		elif a.t > ARROW_LIFE:
+			arrows.erase(a.id)
+			events.append(["missed", a.id, to])
+
+
+# --- Getting about ----------------------------------------------------------------------------------
+
+static func _flat(v: Vector3) -> Vector3:
+	return Vector3(v.x, 0, v.z)
+
+
+## `f` goes `by` along the ground, or as near to that as it can. False: something is in the way.
+func _walk(f: Foe, by: Vector3) -> bool:
+	for turn: float in [0.0, 0.7, -0.7, 1.4]:
+		if turn != 0.0 and f.act == "go":
+			break
+		var to := f.pos + by.rotated(Vector3.UP, turn * f.spin)
+		var y: float = floor_at.call(to, 3) if floor_at.is_valid() else f.pos.y
+		if is_nan(y) or y - f.pos.y > STEP or f.act != "go" and f.pos.y - y > 3.0 or allowed.is_valid() and not bool(allowed.call(to)):
+			continue
+		f.pos = Vector3(to.x, y, to.z)
+		return true
+	return false
+
+
+# --- For the others ---------------------------------------------------------------------------------
+
+## Where they all are, small enough to send often: [[id, kind, act, how far in it, where, which way, how whole (0..100)], ...]
+func state(near: Vector3 = Vector3.INF, reach: float = 0.0) -> Array:
+	var out := []
+	for f: Foe in foes.values():
+		if reach > 0.0 and f.pos.distance_to(near) > reach:
+			continue
+		out.append([f.id, KINDS.find(f.kind), ACTS.find(f.act), snappedf(f.act_t, 0.01), f.pos, snappedf(atan2(f.face.x, f.face.z), 0.01), ceili(100.0 * f.hp / f.full)])
+	return out
+
+
+## What state() says, checked: id -> {kind, act, t, pos, yaw, whole}; or null.
+static func read_state(d: Variant) -> Variant:
+	if not d is Array or (d as Array).size() > MOST:
+		return null
+	var out := {}
+	for e: Variant in d:
+		if not e is Array or (e as Array).size() != 7 or not (e[0] is int and e[1] is int and e[2] is int and e[3] is float and e[4] is Vector3 and e[5] is float and e[6] is int):
+			return null
+		if e[1] < 0 or e[1] >= KINDS.size() or e[2] < 0 or e[2] >= ACTS.size() or not is_finite(e[3]) or not (e[4] as Vector3).is_finite() or not is_finite(e[5]):
+			return null
+		out[e[0]] = {"kind": KINDS[e[1]], "act": ACTS[e[2]], "t": maxf(e[3], 0.0), "pos": e[4], "yaw": e[5], "whole": clampi(e[6], 0, 100) / 100.0}
+	return out
+
+
+## Who comes in wave `k` (from 0) of a spire that `people` players are waking: kinds.
+static func wave(k: int, people: int) -> Array[String]:
+	var out: Array[String] = []
+	var more := clampi(people, 1, 6) - 1
+	for i in mini(2 + k + more, 9):
+		out.append(SHARDLING)
+	("integer_division")
+	for i in mini((k + 1) / 2 + more * k / 4, 4):  # none, one, one, two
+		out.append(LANCER)
+	return out

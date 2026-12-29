@@ -103,6 +103,8 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _hand_bell()
 		"spyglass":
 			return _spyglass()
+		"light_blade", "light_shield", "light_bow", "light_arrow", "crystal_armor":
+			return _light_arms(item)
 		"dawn_lens":
 			return _lens()
 		"travel_pack", "big_travel_pack":
@@ -728,6 +730,52 @@ static func _spyglass() -> Image:
 		var side := Vector2(0.707, 0.707) * float(at[1])
 		_line(img, (at[0] as Vector2) - side, (at[0] as Vector2) + side, 1.5, brass.darkened(0.25))
 	_line(img, Vector2(12, 33), Vector2(21, 24), 0.9, Color(0.62, 0.42, 0.3))
+	return img
+
+
+## S22-2: the weapons of light, and armour of the same crystal.
+static func _light_arms(item: String) -> Image:
+	var img := _blank()
+	var gold := Color(0.88, 0.66, 0.28)
+	var light := Color(1.0, 0.92, 0.66)
+	var grip := Color(0.42, 0.28, 0.18)
+	match item:
+		"light_blade":
+			_line(img, Vector2(6, 42), Vector2(14, 34), 2.6, grip)
+			_line(img, Vector2(17, 31), Vector2(40, 8), 4.2, gold)
+			_poly(img, PackedVector2Array([Vector2(38, 5), Vector2(44, 4), Vector2(43, 10)]), light)
+			_line(img, Vector2(17, 31), Vector2(40, 8), 3.0, light)
+			_line(img, Vector2(18, 29), Vector2(39, 8), 1.0, Color(1, 1, 0.95))
+			_line(img, Vector2(9, 27), Vector2(21, 39), 2.2, gold)
+		"light_shield":
+			var rim := PackedVector2Array([Vector2(9, 7), Vector2(39, 7), Vector2(39, 25), Vector2(24, 43), Vector2(9, 25)])
+			_poly(img, rim, gold)
+			_poly(img, PackedVector2Array([Vector2(12, 10), Vector2(36, 10), Vector2(36, 24), Vector2(24, 38.5), Vector2(12, 24)]), light)
+			_line(img, Vector2(24, 11), Vector2(24, 36), 1.6, gold)
+			_line(img, Vector2(13, 19), Vector2(35, 19), 1.6, gold)
+			_disc(img, Vector2(24, 19), 4.2, Color(1, 1, 0.95))
+		"light_bow":
+			var last := Vector2(13, 5)
+			for k in 12:
+				var a := lerpf(-1.0, 1.0, (k + 1) / 12.0)
+				var to := Vector2(13 + 21 * (1.0 - a * a), 24 + 19 * a)
+				_line(img, last, to, 2.3 if absf(a) < 0.3 else 1.8, grip if absf(a) < 0.2 else light)
+				last = to
+			_line(img, Vector2(13, 5), Vector2(13, 43), 0.6, Color(0.95, 0.9, 0.8))
+			_disc(img, Vector2(13, 5), 2.0, gold)
+			_disc(img, Vector2(13, 43), 2.0, gold)
+		"light_arrow":
+			for k in 3:
+				var off := Vector2(-7, -7) + Vector2(7, 7) * k
+				_line(img, Vector2(12, 36) + off, Vector2(32, 16) + off, 1.2, Color(0.72, 0.55, 0.34))
+				_poly(img, PackedVector2Array([Vector2(29, 13) + off, Vector2(38, 10) + off, Vector2(35, 19) + off]), light)
+				_line(img, Vector2(10, 34) + off, Vector2(15, 33) + off, 1.2, gold)
+				_line(img, Vector2(14, 38) + off, Vector2(15, 33) + off, 1.2, gold)
+		_:
+			_poly(img, PackedVector2Array([Vector2(8, 11), Vector2(17, 7), Vector2(24, 13), Vector2(31, 7), Vector2(40, 11), Vector2(42, 20), Vector2(35, 21), Vector2(34, 41), Vector2(14, 41), Vector2(13, 21), Vector2(6, 20)]), gold)
+			_poly(img, PackedVector2Array([Vector2(15, 14), Vector2(23, 18), Vector2(23, 38), Vector2(16, 38)]), light)
+			_poly(img, PackedVector2Array([Vector2(33, 14), Vector2(25, 18), Vector2(25, 38), Vector2(32, 38)]), light.darkened(0.1))
+			_disc(img, Vector2(24, 24), 3.2, Color(1, 1, 0.95))
 	return img
 
 

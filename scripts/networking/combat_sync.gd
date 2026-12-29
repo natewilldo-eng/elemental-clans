@@ -1,0 +1,598 @@
+class_name CombatSync
+extends Node
+## S22-2: fighting on Lightspire. The HOST runs the rules (CrystalFight): where the crystal creatures are, what each blow, arrow and shield
+## does, and whom they reach (HealthSync). Two kinds of fights:
+##   - packs that come up out of the ground near whoever walks about where it is dark;
+##   - waves, while a spire wakes: it only burns once they are beaten. If nobody is left standing there it falls asleep again, the shards
+##     come back, and the next try goes on with the wave that was reached.
+## In Peaceful they sleep: nothing comes, and spires wake by themselves. Weapons work everywhere, but strike only these and gloomwisps:
+## never a pet, a villager or another player. Nothing here is saved.
+##
+##   C -> H   req_swing(forward, strong)      I swing my light blade
+##   C -> H   req_guard(up)                   I hold up my shield, or let it sink
+##   C -> H   req_step()                      I step quickly aside
+##   C -> H   req_loose(forward, power)       I loose an arrow, the bow drawn this far (0..1)
+##   H -> C   combat_state(foes)              CrystalFight.state(), twelve a second to those near
+##   H -> C   combat_events(list)             CrystalFight.events, to those near
+##   H -> C   combat_arrow(id, from, vel, by) an arrow flies: every peer works out its way until an event says where it ended
+##   H -> C   combat_shield(power, broken)    what your shield can still take
+##   H -> C   combat_knock(impulse, hurts)    you were struck
+##   H -> all combat_waves(spire, wave, of, left)  how far the fight for a spire is (-1: none)
+##
+## Debug: /fight brings a pack, /fight lancer one lancer, /arms gives you everything (host).
+
+signal knocked(impulse: Vector3, hurts: int)
+## Every peer: [[what, id, where], ...] (CrystalFight.events).
+signal happened(events: Array)
+signal arrow_flies(id: int, from: Vector3, vel: Vector3, by: int)
+## Every peer: a wave has begun (`wave` from 0), or all are beaten (wave == of), or it was given up (spire -1).
+signal waves_changed
+## This peer: something to say to the player here ("ui.combat.<what>").
+signal told(what: String)
+
+const TICK := 0.05
+const EVERY := 0.083
+const SEEN := 90.0
+## Packs: the first after so long in the dark, then between these; so far away; and none while others are this near.
+const FIRST_PACK := 7.0
+const NEXT_PACK := Vector2(20.0, 34.0)
+const PACK_NEAR := 13.0
+const PACK_FAR := 20.0
+const CROWDED := 40.0
+## Waves: who stands this near the heart holds it; between two waves; and given up after so long with nobody there.
+const HOLDS := 42.0
+const BREATHER := 3.0
+const GIVEN_UP := 9.0
+const ONE_EVERY := 0.4
+## Everybody this near to one that is shattered is given its shards.
+const SHARE := 26.0
+const SHARD := "light_shard"
+const NEAR_FOR_USE := 14.0
+
+var is_host := true
+var local_peer := 1
+var world_seed := 0
+var building: BuildingController
+var spires: LightspireSync
+## Callable() -> {peer: Node3D}.
+var bodies: Callable
+## HOST. Callable(peer) -> bool: dazed, on a break, in a story scene: nobody goes after them.
+var out_of_it: Callable
+## HOST. Callable(peer, half hearts).
+var hurt: Callable
+## HOST. Callable() -> String: the world's difficulty.
+var level: Callable
+## HOST. Callable(from, to, by) -> bool: an arrow has struck something else (a gloomwisp).
+var other: Callable
+var transport: Callable
+
+var fight := CrystalFight.new()
+## Every peer. id -> CrystalFight.read_state's; how old it is; and my shield.
+var shown: Dictionary = {}
+var shield := 1.0
+var shield_broken := false
+## Every peer. {spire, wave, of, left} while a spire is fought for, or {}.
+var waves: Dictionary = {}
+
+var _tick := 0.0
+var _since := 0.0
+var _silent := 0.0
+var _second := 0.0
+var _pack_wait: Dictionary = {}  # HOST. peer -> seconds
+var _kept: Dictionary = {}       # HOST. peer -> what their armour has kept back
+var _reached: Dictionary = {}    # HOST. spire -> the wave that was reached
+var _queue: Array[String] = []   # HOST. still to come up in this wave
+var _pause := 0.0
+var _nobody := 0.0
+var _my_step := 0.0
+var rng := RandomNumberGenerator.new()
+
+
+func setup(p_building: BuildingController, p_seed: int, p_spires: LightspireSync, host_mode: int) -> void:
+	building = p_building
+	world_seed = p_seed
+	spires = p_spires
+	is_host = host_mode == 1
+	rng.randomize()
+	if is_host:
+		fight.floor_at = func(at: Vector3, reach: int) -> float: return RaidSync.ground(building, at, reach)
+		fight.allowed = is_dark
+		fight.wall = wall
+		fight.other = other
+		spires.hold = begin_waves
+	spires.woke.connect(_on_woke)
+
+
+# --- Host -------------------------------------------------------------------------------------------
+
+func _level() -> String:
+	return str(level.call()) if level.is_valid() else Difficulty.NORMAL
+
+
+func peaceful() -> bool:
+	return _level() == Difficulty.PEACEFUL
+
+
+## Is `at` on the island, where no spire burns?
+func is_dark(at: Vector3) -> bool:
+	var x := floori(at.x)
+	var z := floori(at.z)
+	return Lightspire.on(world_seed, x, z) and not Lightspire.is_lit(world_seed, x, z)
+
+
+## Where something solid is on the way from `from` to `to`, or null.
+func wall(from: Vector3, to: Vector3) -> Variant:
+	var n := maxi(ceili(from.distance_to(to) / 0.25), 1)
+	var last := from
+	for i in range(1, n + 1):
+		var p := from.lerp(to, float(i) / n)
+		var id := building.block_at(Vector3i(p.floor()))
+		if id != TerrainGenerator.AIR and not BlockLibrary.walk_through(id) and not BlockLibrary.is_leaves(id):
+			return last
+		last = p
+	return null
+
+
+func _people(all: Dictionary) -> Dictionary:
+	var out := {}
+	for peer: int in all:
+		if is_instance_valid(all[peer]) and not (out_of_it.is_valid() and bool(out_of_it.call(peer))):
+			out[peer] = (all[peer] as Node3D).global_position
+	return out
+
+
+func _process(delta: float) -> void:
+	_my_step = maxf(_my_step - delta, 0.0)
+	if building == null:
+		return
+	if not is_host:
+		_silent += delta
+		if _silent > 2.0 and not shown.is_empty():
+			shown = {}  # (too far away to be told)
+		return
+	_tick += delta
+	while _tick >= TICK:
+		_tick -= TICK
+		step(TICK)
+	_since += delta
+	if _since >= EVERY:
+		_since = 0.0
+		broadcast()
+
+
+## HOST. One step of everything.
+func step(delta: float) -> void:
+	var all: Dictionary = bodies.call() if bodies.is_valid() else {}
+	var people := _people(all)
+	var now := Difficulty.crystal(_level())
+	fight.tough = now.tough
+	fight.fast = now.fast
+	fight.hard = now.hard
+	if peaceful():
+		for f: CrystalFight.Foe in fight.foes.values():
+			f.again = false
+			fight.sink(f)
+	else:
+		_run_waves(delta, people)
+		_second += delta
+		if _second >= 1.0:
+			_second -= 1.0
+			_roam(people)
+	if fight.foes.is_empty() and fight.arrows.is_empty() and fight.hands.is_empty():
+		return
+	var looks := {}
+	for peer: int in people:
+		looks[peer] = -(all[peer] as Node3D).global_basis.z
+	fight.step(delta, people, looks)
+	for hit: Array in fight.hits:
+		_strike(hit)
+	fight.hits.clear()
+	for gone: Array in fight.fallen:
+		_share(gone, people)
+	fight.fallen.clear()
+	_tell_events(all)
+
+
+func _strike(hit: Array) -> void:
+	var peer: int = hit[0]
+	var points: int = hit[3]
+	var inv: Inventory = building.inventories.get(peer)
+	if inv != null and inv.count(LightWeapons.ARMOR) > 0:
+		var got := LightWeapons.through_armor(points, float(_kept.get(peer, 0.0)))
+		points = got[0]
+		_kept[peer] = got[1]
+	if hurt.is_valid() and points > 0:
+		hurt.call(peer, points)
+	var impulse := (hit[1] as Vector3) * CrystalFight.num(hit[2], "push") + Vector3(0, 3.0, 0)
+	if peer == local_peer:
+		knocked.emit(impulse, points)
+	else:
+		_send(peer, &"combat_knock", [impulse, points])
+
+
+## Everybody who was there is given what is left of it.
+func _share(gone: Array, people: Dictionary) -> void:
+	for peer: int in people:
+		var inv: Inventory = building.inventories.get(peer)
+		if inv != null and (people[peer] as Vector3).distance_to(gone[1]) < SHARE:
+			inv.add(SHARD, int(CrystalFight.num(gone[0], "drops")))
+
+
+func _tell_events(all: Dictionary) -> void:
+	if fight.events.is_empty():
+		return
+	var list := fight.events.duplicate()
+	fight.events.clear()
+	for peer: int in all:
+		if peer != local_peer and is_instance_valid(all[peer]):
+			var at := (all[peer] as Node3D).global_position
+			if list.any(func(e: Array) -> bool: return (e[2] as Vector3).distance_to(at) < SEEN):
+				_send(peer, &"combat_events", [list])
+		if list.any(func(e: Array) -> bool: return e[0] in ["block", "broken", "parry"]):
+			_tell_shield(peer)
+	happened.emit(list)
+
+
+func _tell_shield(peer: int) -> void:
+	var h := fight.hands_of(peer)
+	if peer == local_peer:
+		shield = h.power
+		shield_broken = h.broken
+	else:
+		_send(peer, &"combat_shield", [h.power, h.broken])
+
+
+## HOST. Tells those near where they all are.
+func broadcast() -> void:
+	var mine := fight.state()
+	shown = CrystalFight.read_state(mine)
+	if mine.is_empty() and _silent < 0.0:
+		return
+	_silent = -1.0 if mine.is_empty() else 0.0  # (once more when there are none left)
+	var all: Dictionary = bodies.call() if bodies.is_valid() else {}
+	for peer: int in all:
+		if peer != local_peer and is_instance_valid(all[peer]):
+			var near := fight.state((all[peer] as Node3D).global_position, SEEN)
+			_send(peer, &"combat_state", [near])
+
+
+## HOST. A spot to come up at, between `near` and `far` from `at`; or null.
+func spot_near(at: Vector3, near: float, far: float) -> Variant:
+	for k in 14:
+		var p := at + Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU) * rng.randf_range(near, far)
+		if not is_dark(p):
+			continue
+		var y := RaidSync.ground(building, p, 7)
+		if not is_nan(y):
+			return Vector3(p.x, y, p.z)
+	return null
+
+
+## HOST. Once a second: does a pack come up near somebody?
+func _roam(people: Dictionary) -> void:
+	for peer: int in _pack_wait.keys():
+		if not people.has(peer) or not is_dark(people[peer]):
+			_pack_wait.erase(peer)
+	if not waves.is_empty() or spires != null and spires.waking >= 0:
+		return
+	for peer: int in people:
+		var at: Vector3 = people[peer]
+		if not is_dark(at) or at.y < TerrainGenerator.SEA_LEVEL - 2:
+			continue
+		if fight.foes.values().any(func(f: CrystalFight.Foe) -> bool: return f.pos.distance_to(at) < CROWDED):
+			_pack_wait[peer] = rng.randf_range(NEXT_PACK.x, NEXT_PACK.y)
+			continue
+		_pack_wait[peer] = float(_pack_wait.get(peer, FIRST_PACK)) - 1.0
+		if _pack_wait[peer] > 0.0:
+			continue
+		var near := people.values().filter(func(p: Vector3) -> bool: return p.distance_to(at) < CROWDED).size()
+		pack(at, near)
+
+
+## HOST. A pack comes up around `at`, for so many players. Returns how many there are of them.
+func pack(at: Vector3, players: int, only: String = "") -> int:
+	var kinds: Array[String] = []
+	for i in rng.randi_range(2, 3) + players - 1:
+		kinds.append(CrystalFight.SHARDLING)
+	if rng.randf() < 0.35:
+		kinds[0] = CrystalFight.LANCER
+	if only != "":
+		kinds = [only]
+	var middle: Variant = spot_near(at, PACK_NEAR, PACK_FAR)
+	if middle == null:
+		return 0
+	var n := 0
+	for kind in kinds:
+		var p: Variant = spot_near(middle, 0.5, 4.5)
+		if p != null and fight.rise(kind, p) > 0:
+			n += 1
+	return n
+
+
+# --- Host: the waves ----------------------------------------------------------------------------------
+
+## HOST. Spire `i` has been given its shards. True: it is fought for, and waits (LightspireSync.hold).
+func begin_waves(i: int) -> bool:
+	var of := int(Difficulty.crystal(_level()).waves)
+	if of <= 0:
+		return false
+	waves = {"spire": i, "wave": mini(int(_reached.get(i, 0)), of - 1), "of": of, "left": 0}
+	_pause = BREATHER
+	_nobody = 0.0
+	_queue.clear()
+	_next_wave()
+	return true
+
+
+func _next_wave() -> void:
+	var heart := _heart()
+	var n := 0
+	var all: Dictionary = bodies.call() if bodies.is_valid() else {}
+	for at: Vector3 in _people(all).values():
+		n += 1 if at.distance_to(heart) < HOLDS else 0
+	_queue = CrystalFight.wave(waves.wave, maxi(n, 1))
+	waves.left = _queue.size()
+	_tell_waves()
+
+
+func _heart() -> Vector3:
+	return Vector3(Lightspire.sites(world_seed)[waves.spire].heart) + Vector3(0.5, 0, 0.5)
+
+
+func _run_waves(delta: float, people: Dictionary) -> void:
+	if waves.is_empty():
+		return
+	if spires.waking != waves.spire or not spires.held:
+		_end_waves()
+		return
+	var heart := _heart()
+	if people.values().any(func(at: Vector3) -> bool: return at.distance_to(heart) < HOLDS):
+		_nobody = 0.0
+	else:
+		_nobody += delta
+		if _nobody > GIVEN_UP:
+			_reached[waves.spire] = waves.wave
+			for f: CrystalFight.Foe in fight.foes.values():
+				f.again = false
+				fight.sink(f)
+			spires.fall_asleep()
+			_end_waves()
+			return
+	_pause -= delta
+	if _pause > 0.0:
+		return
+	if not _queue.is_empty():
+		_pause = ONE_EVERY
+		var at: Variant = spot_near(heart, 9.0, 17.0)
+		if at != null and fight.rise(_queue[0], at) > 0:
+			_queue.pop_front()
+	var left := _queue.size() + fight.foes.size()
+	if left != int(waves.left):
+		waves.left = left
+		_tell_waves()
+	if left > 0:
+		return
+	waves.wave += 1
+	_pause = BREATHER
+	if waves.wave < waves.of:
+		_next_wave()
+		return
+	_reached.erase(waves.spire)
+	_end_waves()
+	spires.release()
+
+
+func _end_waves() -> void:
+	waves = {}
+	_queue.clear()
+	_tell_waves()
+
+
+func _tell_waves() -> void:
+	for peer: int in building.inventories:
+		if peer != local_peer:
+			_send(peer, &"combat_waves", [waves.get("spire", -1), waves.get("wave", 0), waves.get("of", 0), waves.get("left", 0)])
+	waves_changed.emit()
+
+
+## Whatever stands where it is bright now bursts.
+func _on_woke(_i: int) -> void:
+	if not is_host:
+		return
+	for f: CrystalFight.Foe in fight.foes.values():
+		if not is_dark(f.pos):
+			fight.foes.erase(f.id)
+			fight.events.append(["shatter", f.id, CrystalFight.middle(f)])
+
+
+# --- Host: what players ask for -------------------------------------------------------------------------
+
+func _eye(peer: int) -> Variant:
+	var all: Dictionary = bodies.call() if bodies.is_valid() else {}
+	var body: Variant = all.get(peer)
+	if not body is Node3D or not is_instance_valid(body) or out_of_it.is_valid() and bool(out_of_it.call(peer)):
+		return null
+	return (body as Node3D).global_position + Vector3(0, 1.6, 0)
+
+
+func _has(peer: int, item: String) -> bool:
+	var inv: Inventory = building.inventories.get(peer)
+	return inv != null and inv.count(item) > 0
+
+
+static func _is_way(v: Variant) -> bool:
+	return v is Vector3 and (v as Vector3).is_finite() and (v as Vector3).length() > 0.01
+
+
+## HOST. How many it struck, or -1.
+func handle_swing(peer: int, forward: Variant, strong: Variant) -> int:
+	var eye: Variant = _eye(peer)
+	if eye == null or not _is_way(forward) or not strong is bool or not _has(peer, LightWeapons.BLADE):
+		return -1
+	return fight.swing(peer, eye, forward, strong)
+
+
+## HOST.
+func handle_guard(peer: int, up: Variant) -> bool:
+	if not up is bool or up and (_eye(peer) == null or not _has(peer, LightWeapons.SHIELD)):
+		return false
+	return fight.guard(peer, up)
+
+
+## HOST.
+func handle_step(peer: int) -> bool:
+	return _eye(peer) != null and fight.sidestep(peer)
+
+
+## HOST.
+func handle_loose(peer: int, forward: Variant, power: Variant) -> bool:
+	var eye: Variant = _eye(peer)
+	if eye == null or not _is_way(forward) or not (power is float and is_finite(power)) or not _has(peer, LightWeapons.BOW) or not _has(peer, LightWeapons.ARROW):
+		return false
+	var way := (forward as Vector3).normalized()
+	var a := fight.loose(peer, eye, way, clampf(power, 0.0, 1.0))
+	if a == null:
+		return false
+	(building.inventories[peer] as Inventory).remove(LightWeapons.ARROW, 1)
+	var all: Dictionary = bodies.call()
+	for p: int in all:
+		if p != local_peer and is_instance_valid(all[p]) and (all[p] as Node3D).global_position.distance_to(eye) < SEEN * 1.5:
+			_send(p, &"combat_arrow", [a.id, a.pos, a.vel, peer])
+	arrow_flies.emit(a.id, a.pos, a.vel, peer)
+	return true
+
+
+# --- Every peer -----------------------------------------------------------------------------------------
+
+func request_swing(forward: Vector3, strong: bool) -> void:
+	if is_host:
+		handle_swing(local_peer, forward, strong)
+	else:
+		_send(1, &"req_swing", [forward, strong])
+
+
+func request_guard(up: bool) -> void:
+	if is_host:
+		handle_guard(local_peer, up)
+	else:
+		_send(1, &"req_guard", [up])
+
+
+## True if the player here may step aside now (and does).
+func request_step() -> bool:
+	if _my_step > 0.0:
+		return false
+	_my_step = LightWeapons.num("step", "wait")
+	if is_host:
+		handle_step(local_peer)
+	else:
+		_send(1, &"req_step", [])
+	return true
+
+
+func request_loose(forward: Vector3, power: float) -> void:
+	if is_host:
+		handle_loose(local_peer, forward, power)
+	else:
+		_send(1, &"req_loose", [forward, power])
+
+
+## Is one of them near `at`? (Then a right click is for the shield, whatever stands there.)
+func danger(at: Vector3, reach: float = NEAR_FOR_USE) -> bool:
+	return shown.values().any(func(f: Dictionary) -> bool: return (f.pos as Vector3).distance_to(at) < reach)
+
+
+## For the card of what is to do here.
+func goals_at(at: Vector3) -> Dictionary:
+	if waves.is_empty() or at.distance_to(Vector3(Lightspire.sites(world_seed)[waves.spire].heart)) > HOLDS * 1.4:
+		return {}
+	return {"title": Strings.t("combat.goal.title"), "lines": [
+		{"text": Strings.t("combat.goal.wave", {"n": mini(int(waves.wave) + 1, waves.of), "all": waves.of}), "done": false},
+		{"text": Strings.t("combat.goal.left", {"n": waves.left}), "done": int(waves.left) == 0}]}
+
+
+func receive_state(d: Variant) -> void:
+	var got: Variant = CrystalFight.read_state(d)
+	if got != null:
+		shown = got
+		_silent = 0.0
+
+
+func receive_events(list: Variant) -> void:
+	if not list is Array or (list as Array).size() > 80:
+		return
+	for e: Variant in list:
+		if not (e is Array and (e as Array).size() == 3 and e[0] is String and e[1] is int and e[2] is Vector3 and (e[2] as Vector3).is_finite()):
+			return
+	happened.emit(list)
+
+
+func receive_waves(i: Variant, k: Variant, of: Variant, left: Variant) -> void:
+	if i is int and k is int and of is int and left is int and i <= Lightspire.GREAT and k >= 0 and of >= 0 and of < 20 and left >= 0:
+		waves = {} if i < 0 or of == 0 else {"spire": i, "wave": k, "of": of, "left": left}
+		waves_changed.emit()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func req_swing(forward: Variant, strong: Variant) -> void:
+	if is_host and building != null:
+		handle_swing(multiplayer.get_remote_sender_id(), forward, strong)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func req_guard(up: Variant) -> void:
+	if is_host and building != null:
+		handle_guard(multiplayer.get_remote_sender_id(), up)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func req_step() -> void:
+	if is_host and building != null:
+		handle_step(multiplayer.get_remote_sender_id())
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func req_loose(forward: Variant, power: Variant) -> void:
+	if is_host and building != null:
+		handle_loose(multiplayer.get_remote_sender_id(), forward, power)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func combat_state(d: Variant) -> void:
+	receive_state(d)
+
+
+@rpc("authority", "call_remote", "reliable")
+func combat_events(list: Variant) -> void:
+	receive_events(list)
+
+
+@rpc("authority", "call_remote", "reliable")
+func combat_arrow(id: Variant, from: Variant, vel: Variant, by: Variant) -> void:
+	if id is int and by is int and from is Vector3 and vel is Vector3 and (from as Vector3).is_finite() and (vel as Vector3).is_finite():
+		arrow_flies.emit(id, from, vel, by)
+
+
+@rpc("authority", "call_remote", "reliable")
+func combat_shield(power: Variant, broken: Variant) -> void:
+	if power is float and is_finite(power) and broken is bool:
+		shield = clampf(power, 0.0, 1.0)
+		shield_broken = broken
+
+
+@rpc("authority", "call_remote", "reliable")
+func combat_knock(impulse: Variant, hurts: Variant) -> void:
+	if impulse is Vector3 and (impulse as Vector3).is_finite() and hurts is int:
+		knocked.emit((impulse as Vector3).limit_length(16.0), hurts)
+
+
+@rpc("authority", "call_remote", "reliable")
+func combat_waves(i: Variant, k: Variant, of: Variant, left: Variant) -> void:
+	receive_waves(i, k, of, left)
+
+
+func _send(peer: int, method: StringName, args: Array) -> void:
+	if transport.is_valid():
+		transport.call(peer, method, args)
+	elif is_inside_tree() and multiplayer.has_multiplayer_peer() and multiplayer.get_peers().has(peer):
+		callv(&"rpc_id", [peer, method] + args)

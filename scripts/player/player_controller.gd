@@ -177,6 +177,9 @@ var held := ""
 var digging := false
 ## S7-22: eating what is in the hand (synced, for the others to see).
 var eating := false
+## S22-2: what the hands do with a weapon of light ("guard", "draw" or ""), and whether crystal armour is worn (synced).
+var stance := ""
+var armored := false
 ## S9-3: waving, cheering, dancing or pointing (Emotes; "" when not). Synced, for the others to see. _emote_left: seconds.
 var emote := ""
 var _emote_left := 0.0

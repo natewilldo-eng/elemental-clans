@@ -29,6 +29,8 @@ func register(console: DebugConsole) -> void:
 	console.add_command("ship", cmd_ship)
 	console.add_command("king", cmd_king)
 	console.add_command("lightspire", cmd_lightspire)
+	console.add_command("fight", cmd_fight)
+	console.add_command("arms", cmd_arms)
 	console.add_command("town", cmd_town)
 	console.add_command("hurt", cmd_hurt)
 	console.add_command("hunger", cmd_hunger)
@@ -225,6 +227,26 @@ func cmd_lightspire(args: PackedStringArray) -> String:
 	else:
 		(w.local_player as PlayerController).respawn(Lightspire.camp_spot(w.world_seed, 0))
 	return Strings.t("debug.lightspire")
+
+
+## S22-2: /fight: a pack comes up near you, where Lightspire is dark; /fight lancer: one lancer (host).
+func cmd_fight(args: PackedStringArray) -> String:
+	if not w.edit_sync.is_host or w.local_player == null:
+		return Strings.t("debug.host_only")
+	var only := args[0] if args.size() > 0 and CrystalFight.KINDS.has(args[0]) else ""
+	return Strings.t("debug.fight" if w.combat.pack(w.local_player.global_position, 1, only) > 0 else "debug.fight_no")
+
+
+## S22-2: /arms: all the weapons of light, arrows and armour (host).
+func cmd_arms(_args: PackedStringArray) -> String:
+	var inv: Inventory = w.building.inventories.get(w.combat.local_peer)
+	if not w.edit_sync.is_host or inv == null:
+		return Strings.t("debug.host_only")
+	for item: String in LightWeapons.HELD + [LightWeapons.ARMOR]:
+		if inv.count(item) == 0:
+			inv.add(item, 1)
+	inv.add(LightWeapons.ARROW, 40)
+	return Strings.t("debug.arms")
 
 
 ## S14-3: /king: in the halls under an old city: the Hollow King's gate opens, and he is at home (host).

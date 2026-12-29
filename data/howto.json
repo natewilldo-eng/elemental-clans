@@ -55,6 +55,8 @@
     {"q": "How do I fly?", "a": "W for speed, and Space to climb once you are rolling. Shift comes down, A and D turn, S slows. Let go, and it flies on level. You cannot crash. Land on any open ground or water, and press E to get out."},
     {"q": "How do I beat the Sky Baron?", "a": "Do the three jobs at Larkfield, and be there in the evening. Right click fires a flare, from a plane or from the ground. Aim at the engines while they glow, and drop the hawks before they peck out the lamps."},
     {"q": "What shines out over the sea?", "a": "Lightspire, an island of crystal. Row there in a boat. Pick light shards where a spire burns, and right click a dark heartstone to give it eight of them. Then its spire wakes, and there is a camp at its foot.", "items": ["light_shard", "rowboat"]},
+    {"q": "How do I fight on Lightspire?", "a": "Make a light blade, shield and bow from light shards and crystal. Watch their eyes: when they turn gold a leap or a charge is coming. Step aside with Q, or put up the shield just in time.", "items": ["light_blade", "light_shield", "light_bow"]},
+    {"q": "How do I shatter a lancer?", "a": "Its front is armored. Step aside when it charges and strike it while it reels, or get round behind it. A shield put up just as it lands stops it too.", "items": ["light_shield"]},
     {"q": "Where do the leaves on the wind lead?", "a": "In the silent valley, to the next dark lamp. Stand still for a moment to call them. Elsewhere they come by themselves, when you are near something you have been looking for."}
   ]
 }

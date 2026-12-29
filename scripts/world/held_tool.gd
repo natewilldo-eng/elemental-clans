@@ -48,6 +48,8 @@ func show_word(p_word: String) -> void:
 		m.material_override = _material()
 		if p_word.ends_with(ENCHANTED):
 			m.material_overlay = _shine()
+		elif LightWeapons.is_weapon(item):
+			m.material_overlay = _gleam()
 		add_child(m)
 		return
 	var s := Sprite3D.new()
@@ -63,12 +65,12 @@ func show_word(p_word: String) -> void:
 
 ## True for what has a shape of its own: tools that dig, the stick and the fishing rod.
 static func has_shape(p_item: String) -> bool:
-	return p_item == "stick" or Bucket.is_bucket(p_item) or p_item == Fishing.ROD or p_item == ThiefSync.BELL or p_item == ShipSync.GLASS or _registry != null and _registry.dig_kind(p_item) != ""
+	return p_item == "stick" or LightWeapons.is_weapon(p_item) or Bucket.is_bucket(p_item) or p_item == Fishing.ROD or p_item == ThiefSync.BELL or p_item == ShipSync.GLASS or _registry != null and _registry.dig_kind(p_item) != ""
 
 
 static func _mesh_of(p_item: String) -> ArrayMesh:
 	if not _meshes.has(p_item):
-		_meshes[p_item] = SoftShape.mesh(_bell()) if p_item == ThiefSync.BELL else SoftShape.mesh(_glass()) if p_item == ShipSync.GLASS else PetShape.mesh(_rod() if p_item == Fishing.ROD else boxes(p_item, _registry.dig_kind(p_item)))
+		_meshes[p_item] = SoftShape.mesh(_light(p_item)) if LightWeapons.is_weapon(p_item) else SoftShape.mesh(_bell()) if p_item == ThiefSync.BELL else SoftShape.mesh(_glass()) if p_item == ShipSync.GLASS else PetShape.mesh(_rod() if p_item == Fishing.ROD else boxes(p_item, _registry.dig_kind(p_item)))
 	return _meshes[p_item]
 
 
@@ -99,6 +101,51 @@ void fragment() {
 		_glow.shader = sh
 		_glow.set_shader_parameter("glow", GLOW)
 	return _glow
+
+
+static var _gold_glow: ShaderMaterial
+
+
+## S22-2: the same shine in gold, for the weapons of light.
+static func _gleam() -> ShaderMaterial:
+	if _gold_glow == null:
+		_gold_glow = _shine().duplicate()
+		_gold_glow.set_shader_parameter("glow", Color(1.0, 0.74, 0.32))
+	return _gold_glow
+
+
+## S22-2: a blade, a shield (it faces forward, held by its middle) and a bow (its belly forward) of light crystal and gold.
+const LIGHT := Color(1.0, 0.92, 0.68)
+const BOW_TIP := Vector3(0, 0.62, 0.2)
+
+
+static func _light(p_item: String) -> Array:
+	var grip := Color(0.42, 0.28, 0.18)
+	if p_item == LightWeapons.SHIELD:
+		return [SoftShape.shape(Vector3(0.62, 0.78, 0.07), Vector3(0, 0, -0.05), GOLD.darkened(0.12), Vector3.ZERO, SoftShape.BLOCK, 1.0, 0.55),
+			SoftShape.shape(Vector3(0.52, 0.68, 0.08), Vector3(0, 0, -0.06), LIGHT.darkened(0.08), Vector3.ZERO, SoftShape.BLOCK, 1.0, 0.55),
+			SoftShape.shape(Vector3(0.09, 0.5, 0.05), Vector3(0, 0.02, -0.105), GOLD), SoftShape.shape(Vector3(0.38, 0.09, 0.05), Vector3(0, 0.1, -0.105), GOLD),
+			SoftShape.shape(Vector3.ONE * 0.15, Vector3(0, 0.1, -0.12), LIGHT.lightened(0.4)), SoftShape.shape(Vector3(0.5, 0.64, 0.05), Vector3(0, 0, -0.02), LIGHT.lightened(0.25), Vector3.ZERO, SoftShape.BLOCK, 1.0, 0.55),
+			SoftShape.shape(Vector3(0.05, 0.24, 0.05), Vector3(0, 0, 0.03), grip)]
+	if p_item == LightWeapons.BOW:
+		var out := [SoftShape.shape(Vector3(0.06, 0.24, 0.075), Vector3.ZERO, grip, Vector3.ZERO, SoftShape.PILL)]
+		for side: float in [-1.0, 1.0]:
+			var at := Vector3(0, 0.1 * side, 0)
+			for i in 6:
+				var u := (i + 1) / 6.0
+				var to := Vector3(0, lerpf(0.1, BOW_TIP.y, u) * side, BOW_TIP.z * u * u - 0.07 * sin(u * PI))
+				var way := to - at
+				var thick := lerpf(0.055, 0.026, u)
+				out.append(SoftShape.shape(Vector3(thick, way.length() + 0.03, thick * 1.2), (at + to) / 2.0, GOLD if i == 0 else LIGHT.darkened(0.12 * (1.0 - u)), Vector3(atan2(way.z, way.y), 0, 0), SoftShape.BLOCK))
+				at = to
+			out.append(SoftShape.shape(Vector3.ONE * 0.05, at, GOLD))
+		return out
+	return [SoftShape.shape(Vector3(0.05, 0.24, 0.055), Vector3(0, 0, 0), grip, Vector3.ZERO, SoftShape.PILL), SoftShape.shape(Vector3.ONE * 0.075, Vector3(0, -0.14, 0), GOLD),
+		SoftShape.shape(Vector3(0.05, 0.055, 0.28), Vector3(0, 0.14, 0), GOLD, Vector3.ZERO, SoftShape.BLOCK), SoftShape.shape(Vector3.ONE * 0.07, Vector3(0, 0.14, -0.14), GOLD.lightened(0.2)),
+		SoftShape.shape(Vector3.ONE * 0.07, Vector3(0, 0.14, 0.14), GOLD.lightened(0.2)),
+		SoftShape.shape(Vector3(0.035, 0.8, 0.115), Vector3(0, 0.55, 0), LIGHT.darkened(0.06), Vector3.ZERO, SoftShape.BLOCK, 0.72, 1.0),
+		SoftShape.shape(Vector3(0.05, 0.7, 0.04), Vector3(0, 0.5, 0), LIGHT.lightened(0.5), Vector3.ZERO, SoftShape.BLOCK, 0.5, 1.0),
+		SoftShape.shape(Vector3(0.033, 0.16, 0.08), Vector3(0, 0.99, 0), LIGHT.lightened(0.25), Vector3.ZERO, SoftShape.BLOCK, 0.05, 1.0)]
 
 
 ## What a tool's head is made of, by its colour: wood, stone, iron (S8-12) or skystone (S6-20).

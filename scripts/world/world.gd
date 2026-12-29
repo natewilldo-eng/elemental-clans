@@ -149,6 +149,8 @@ var far_land: FarLand
 var mist_watch: MistWatch
 var shadows: ShadowSync
 var shadow_view: ShadowView
+var combat: CombatSync
+var combat_view: CombatView
 ## HOST: flowing water.
 var water_flow: WaterFlow
 var elements: ElementSync
@@ -329,6 +331,9 @@ func _ready() -> void:
 	lightspire = LightspireSync.new()
 	lightspire.name = "LightspireSync"  # same path on every peer: its RPCs depend on it
 	add_child(lightspire)
+	combat = CombatSync.new()
+	combat.name = "CombatSync"  # same path on every peer: its RPCs depend on it
+	add_child(combat)
 	king = KingSync.new()
 	king.name = "KingSync"  # same path on every peer: its RPCs depend on it
 	add_child(king)
@@ -1377,6 +1382,11 @@ func _setup_local_player() -> void:
 	hand.name = "HandView"
 	hand_view = hand
 	hand.setup(p, interactor)
+	if combat_view != null:
+		combat_view.interactor = interactor
+		combat_view.player = p
+		combat_view.hand = hand
+		interactor.danger = func() -> bool: return combat.danger(p.global_position)
 	p.get_node("Head/Camera3D").add_child(hand)
 	if shadow_view != null:
 		shadow_view.eyes = func() -> Camera3D: return null if p.sees_own_face() else p.get_node("Head/Camera3D")
@@ -1623,6 +1633,8 @@ func _setup_local_player() -> void:
 			here = ship.goals_at(p.global_position)
 		if here.is_empty():
 			here = king.goals_at(p.global_position)
+		if here.is_empty():
+			here = combat.goals_at(p.global_position)
 		if here.is_empty():
 			here = lightspire.goals_at(p.global_position)
 		if here.is_empty():
@@ -2288,6 +2300,9 @@ func _setup_lightspire() -> void:
 	lightspire.setup(building, world_seed, 1 if edit_sync.is_host else 0)
 	health.camp_for = lightspire.camp_for
 	lightspire.told.connect(func(what: String) -> void: story.told.emit(Strings.t("ui.lightspire.%s" % what)))
+	lightspire.gathering.connect(func(i: int) -> void:
+		if story.me.is_valid() and health.level != Difficulty.PEACEFUL and (story.me.call() as Vector3).distance_to(Vector3(Lightspire.sites(world_seed)[i].heart)) < CombatSync.SEEN:
+			story.told.emit(Strings.t("ui.combat.won")))
 	lightspire.woke.connect(func(_i: int) -> void: story.told.emit(Strings.t("ui.lightspire.woke")))
 	if block_lights != null:
 		lightspire.repainted.connect(func(cell: Vector3i, id: int) -> void: block_lights._on_block_changed(cell, 0, id))
@@ -2300,6 +2315,25 @@ func _setup_lightspire() -> void:
 		if not compass.mine.has("lightspire"):
 			story.told.emit(Strings.t("ui.lightspire.seen")))
 	day_night.spire_weights = func() -> Vector2: return lightspire_view.amounts
+	_setup_combat()
+
+
+## S22-2: the crystal creatures there, and the weapons of light.
+func _setup_combat() -> void:
+	combat.local_peer = heart.local_peer
+	combat.bodies = _player_bodies
+	combat.level = func() -> String: return health.level
+	combat.hurt = func(peer: int, points: int) -> void: health.hurt(peer, points, "crystal")
+	combat.out_of_it = func(peer: int) -> bool: return health.daze_left.has(peer) or health.is_resting(peer) or heart.inside.has(peer)
+	combat.other = shadows.arrow_strikes
+	combat.setup(building, world_seed, lightspire, 1 if edit_sync.is_host else 0)
+	combat.knocked.connect(func(impulse: Vector3, _hurts: int) -> void: heart.knocked.emit(impulse))
+	combat.told.connect(func(what: String) -> void: story.told.emit(Strings.t("ui.combat.%s" % what)))
+	combat_view = CombatView.new()
+	combat_view.name = "CombatView"
+	combat_view.setup(combat)
+	combat_view.say = func(text: String) -> void: story.told.emit(text)
+	add_child(combat_view)
 
 
 func _setup_king() -> void:

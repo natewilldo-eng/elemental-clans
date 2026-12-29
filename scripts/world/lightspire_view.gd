@@ -101,7 +101,7 @@ func _process(delta: float) -> void:
 	for i in _beams.size():
 		var goal := 1.0 if Lightspire.lit.has(i) else 0.0
 		if sync.waking == i:
-			goal = 0.5 * (1.0 - clampf(sync.left / LightspireSync.WAKE_SECONDS, 0.0, 1.0))
+			goal = 0.14 if sync.held else 0.5 * (1.0 - clampf(sync.left / LightspireSync.WAKE_SECONDS, 0.0, 1.0))
 		_power[i] = move_toward(_power[i], goal, delta * 0.8)
 		_flash[i] = maxf(_flash[i] - delta / FLASH_SECONDS, 0.0)
 		var far := Vector2(at.x - _beams[i].position.x, at.z - _beams[i].position.z).length()

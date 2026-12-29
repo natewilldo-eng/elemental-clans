@@ -178,6 +178,15 @@ func handle_drive_off(sender: int, id: Variant, forward: Variant, now_msec: int 
 	return true
 
 
+## HOST. S22-2: an arrow of light on its way from `from` to `to`: drives off the first gloomwisp it meets.
+func arrow_strikes(from: Vector3, to: Vector3, by: int) -> bool:
+	for w: Wisp in wisps.values():
+		if w.fading < 0.0 and Geometry3D.get_closest_point_to_segment(w.pos, from, to).distance_to(w.pos) < 1.2 and drive_off(w.id):
+			driven_off.emit(by)
+			return true
+	return false
+
+
 ## HOST. The Dawn Lens shone from `eye`: every gloomwisp within lens_reach fades.
 func lens_shone(eye: Vector3) -> int:
 	var n := 0
