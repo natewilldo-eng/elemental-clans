@@ -3,7 +3,7 @@ extends RefCounted
 ## S22-2: the sounds of fighting with light and crystal, made in code: glass that rings, never anything that is hurt. warm() makes them
 ## ahead on a worker thread.
 
-const KINDS: Array[String] = ["swing", "strong", "strike", "glance", "shatter", "block", "parry", "broken", "draw", "loose", "stick", "warn", "charge", "step", "rise"]
+const KINDS: Array[String] = ["swing", "strong", "strike", "glance", "shatter", "block", "parry", "broken", "draw", "loose", "stick", "warn", "charge", "step", "rise", "boom", "gulp", "crack"]
 
 static var _made: Dictionary = {}
 static var _lock := Mutex.new()
@@ -29,7 +29,7 @@ static func _make(kind: String) -> AudioStreamWAV:
 	rng.seed = hash(kind)
 	if kind == "drums":
 		return _drums(rng)
-	var long: float = {"shatter": 1.1, "parry": 1.4, "warn": 0.6, "charge": 0.8, "rise": 1.2, "draw": 0.8, "broken": 1.0}.get(kind, 0.45)
+	var long: float = {"shatter": 1.1, "parry": 1.4, "warn": 0.6, "charge": 0.8, "rise": 1.2, "draw": 0.8, "broken": 1.0, "boom": 1.3, "gulp": 3.0, "crack": 2.2}.get(kind, 0.45)
 	var s := PackedFloat32Array()
 	s.resize(int(long * EatingSfx.RATE))
 	match kind:
@@ -70,6 +70,22 @@ static func _make(kind: String) -> AudioStreamWAV:
 		"stick":
 			BlockSfx._grain(s, rng, 0.0, 0.08, 520.0, 1.5, 45.0, 1.2)
 			BlockSfx._ring(s, 1480.0, 0.02, 9.0, 0.2)
+		"boom":  # it has come down
+			for i in s.size():
+				var t := float(i) / EatingSfx.RATE
+				s[i] = sin(TAU * (46.0 * t + 1.6 * (1.0 - exp(-t * 18.0)))) * exp(-t * 4.5) * 1.3
+			BlockSfx._grain(s, rng, 0.0, 0.3, 140.0, 0.8, 9.0, 1.3)
+			BlockSfx._scatter(s, rng, 18, 0.05, 0.6, 1800.0, 4200.0, 0.35)
+		"gulp":  # light running backwards into it
+			for i in s.size():
+				var t := float(i) / EatingSfx.RATE
+				var u := float(i) / s.size()
+				s[i] = (sin(TAU * (330.0 - 60.0 * u) * t) + 0.6 * sin(TAU * (495.0 - 90.0 * u) * t)) * (0.55 + 0.45 * sin(TAU * 5.0 * t)) * smoothstep(0.0, 0.15, u) * (1.0 - smoothstep(0.85, 1.0, u)) * 0.45
+		"crack":
+			for k in 7:
+				BlockSfx._ring(s, 330.0 + 260.0 * k, k * 0.07, 3.0 + k, 0.2)
+			BlockSfx._grain(s, rng, 0.0, 0.4, 180.0, 0.9, 8.0, 1.2)
+			BlockSfx._scatter(s, rng, 60, 0.0, 1.5, 1900.0, 6800.0, 0.9)
 		"step":
 			BlockSfx._swish(s, rng, 0.22, 700.0, 0.9)
 		"warn", "charge", "rise":  # something gathering: a tone that climbs

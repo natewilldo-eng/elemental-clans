@@ -28,7 +28,7 @@ the other four, and in the middle, it is dark.
 |------|------|-------|
 | 1 (S22-1) | The land (terrain version 14), its crystals and blocks, the heartstones, relighting, the camps | built |
 | 2 (S22-2) | Weapons of light: blade, shield, **a bow with arrows of light**; armour; shardlings and lancers, which come while a spire wakes | built; the family tries it before anything else is built |
-| 3 (S22-5) | Wardens, the thing in the great spire (a long fight, harder with more players), a creature to befriend | to do |
+| 3 (S22-5) | Wardens, the thing in the great spire (a long fight, harder with more players), a creature to befriend | built; the family tries it |
 | 4 (S22-6) | The earth tool, doors and lifts that light moves, murals that hint at a third chapter | to do |
 
 ### Weapons (step 2)
@@ -48,6 +48,21 @@ What they do and all their numbers: `CrystalFight`, `LightWeapons`, `data/combat
 - **Packs** come up near whoever walks where it is dark. **Waves** (two to four, by difficulty) come while a spire wakes: it burns once they are
   beaten. If nobody is left standing near, it falls asleep, the shards come back, and the next try goes on with the wave that was reached.
 - What shatters leaves light shards for everybody who was there. When a spire burns, whatever stands in its light bursts.
+
+### The great spire (step 3)
+
+It wants its shards once the five round it burn. Then it is fought for in four waves, and a party that has to leave goes on with the wave it
+had reached (`GIVEN_UP_GREAT` leaves time to run back from a camp). Numbers from practice players (Normal, armour, 2 to 4 of them): four to
+five minutes, an average one out of hearts once or twice.
+
+1. **Wardens:** a wall of crystal stops everything from in front. It is open from behind (a friend's part), just after it has struck, and when a
+   shield put up in time throws it back.
+2. to 4. **The Nightglass**, in three stages, stronger for more players: it charges (a line), leaps (a ring), lets glass rain (small rings, from its second
+   stage) and drinks light (in its last: hurt it enough and it chokes). Its shell is open only after a leap, after a charge that missed, after the rain, and while it
+   drinks. `NightGlass` has the rules.
+
+Then the whole middle lies in the light, everybody there is given shards, skystone and a circlet, glintfawns come to live on the island, and the beam
+goes out over the sea to a shape on the horizon: the next land, which is not chosen yet.
 
 ## How the land is made
 

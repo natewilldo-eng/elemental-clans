@@ -41,6 +41,8 @@ var lamps: Array[int] = []
 ## Optional (tests), as in HealthSync.
 var transport: Callable
 
+## HOST. Callable(peer) -> bool: something that shines is with them (a glintfawn, S22-5). Optional.
+var companion: Callable
 var _glows: Dictionary = {}  # peer -> OmniLight3D
 var _since := 0.0
 
@@ -80,7 +82,7 @@ func check() -> void:
 	var now: Array[int] = []
 	if building != null:
 		for peer: int in building.inventories:
-			if carries(peer, LAMP) or glows(building.inventories[peer]):
+			if carries(peer, LAMP) or glows(building.inventories[peer]) or companion.is_valid() and bool(companion.call(peer)):
 				now.append(peer)
 	now.sort()
 	if now == lamps:

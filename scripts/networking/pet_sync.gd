@@ -532,6 +532,23 @@ func _notification(what: int) -> void:
 		_end_spots_task()  # (nothing may be left running when the game closes)
 
 
+## HOST. Where creatures live has changed (the great spire burns, S22-5): look again.
+func forget_spots() -> void:
+	_end_spots_task()
+	_known_spots.clear()
+
+
+## A creature called `species` that follows `peer` and is near them (S22-5).
+func has_beside(peer: int, species: String, reach: float) -> bool:
+	var body: Node3D = player_for.call(peer) if player_for.is_valid() else null
+	if body == null or not is_instance_valid(body):
+		return false
+	for p: Pet in pets.values():
+		if not p.wild and p.species.id == species and leader_peer_of(p) == peer and p.body != null and p.body.global_position.distance_to(body.global_position) < reach:
+			return true
+	return false
+
+
 ## Which species live in which biome (WildSpawner.by_biome), worked out once.
 func _living() -> Dictionary:
 	if _species_by_biome.is_empty():

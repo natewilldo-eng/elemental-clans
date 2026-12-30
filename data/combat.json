@@ -8,6 +8,9 @@
   "armor": 0.5,
   "foes": {
     "shardling": {"hp": 4.0, "speed": 4.4, "ring": 4.6, "reach": 1.25, "hurts": 1, "aim": 0.6, "go_fast": 13.0, "go_seconds": 0.5, "rest": 0.9, "open": 1.6, "tall": 0.7, "wide": 0.65, "drops": 1, "push": 6.0},
-    "lancer": {"hp": 11.0, "speed": 3.0, "ring": 8.5, "reach": 1.4, "hurts": 2, "aim": 1.15, "go_fast": 17.0, "go_seconds": 0.95, "rest": 0.7, "open": 2.2, "tall": 1.5, "wide": 0.9, "drops": 3, "push": 12.0}
+    "lancer": {"hp": 11.0, "speed": 3.0, "ring": 8.5, "reach": 1.4, "hurts": 2, "aim": 1.15, "go_fast": 17.0, "go_seconds": 0.95, "rest": 0.7, "open": 2.2, "tall": 1.5, "wide": 0.9, "drops": 3, "push": 12.0},
+    "warden": {"hp": 18.0, "speed": 2.6, "ring": 3.6, "reach": 1.7, "hurts": 3, "aim": 1.0, "go_fast": 11.0, "go_seconds": 0.4, "rest": 1.5, "open": 3.0, "tall": 1.4, "wide": 1.1, "drops": 4, "push": 11.0},
+    "nightglass": {"hp": 70.0, "speed": 3.4, "ring": 8.0, "reach": 2.2, "hurts": 4, "jump_hurts": 4, "pulse_hurts": 3, "choke": 12.0, "aim": 1.25, "go_fast": 16.0, "go_seconds": 1.1, "rest": 2.0, "open": 3.2, "tall": 2.2, "wide": 1.7, "drops": 6, "push": 13.0},
+    "rain": {"hurts": 2, "push": 5.0}
   }
 }

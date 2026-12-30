@@ -6,6 +6,8 @@ extends RefCounted
 ##
 ##   shardling: small and quick, in packs. Circles, draws itself together, leaps.
 ##   lancer:    tall, armoured in front. Lowers its lance, and charges; whoever steps aside has its back.
+##   warden:    (S22-5) broad, behind a wall of crystal that stops everything from in front, until it has struck. A friend has its back.
+##   nightglass: the thing in the great spire (NightGlass).
 ##
 ##   act: rise -> stalk -> aim -> go -> rest or reel (open to any blow) -> stalk ...; "sink": nobody is left to go after
 ##
@@ -13,8 +15,9 @@ extends RefCounted
 
 const SHARDLING := "shardling"
 const LANCER := "lancer"
-const KINDS: Array[String] = [SHARDLING, LANCER]
-const ACTS: Array[String] = ["rise", "stalk", "aim", "go", "rest", "reel", "sink"]
+const WARDEN := "warden"
+const KINDS: Array[String] = [SHARDLING, LANCER, WARDEN, NightGlass.KIND]
+const ACTS: Array[String] = ["rise", "stalk", "aim", "go", "rest", "reel", "sink", "jump", "rain", "drink"]
 const RISE := 1.1
 const SINK := 1.2
 ## They go after whoever is this near, and give up after so long without anybody.
@@ -30,6 +33,10 @@ const LOCKED := 0.72
 const GLANCES := 0.25
 ## From in front of it: this much (cosine) of straight ahead.
 const FRONT := 0.35
+## A warden's wall reaches further round.
+const WALL := 0.05
+## The great spire is fought for in this many waves: its wardens, and the three stages of the Nightglass.
+const GREAT_WAVES := 1 + NightGlass.STAGES
 ## A shield covers this much before its bearer (cosine), a swing reaches this much.
 const COVERS := 0.25
 const SWEEP := 0.45
@@ -59,6 +66,14 @@ class Foe:
 	var lost := 0.0
 	var again := false
 	var reached: Dictionary = {}  # whom this leap has reached already
+	# (the Nightglass alone)
+	var stage := 0
+	var last := ""
+	var from := Vector3.ZERO
+	var mark := Vector3.ZERO
+	var count := 0.0
+	var poured := 0.0
+	var called := false
 
 
 ## What a player's hands are doing.
@@ -99,6 +114,11 @@ var arrows: Dictionary = {}  # id -> Arrow
 var tough := 1.0
 var fast := 1.0
 var hard := 1.0
+## How many players it is fought by (the Nightglass is as strong as that asks), and whether they stay though nobody is near.
+var crowd := 1
+var stay := false
+## What is coming down: [where, seconds left].
+var falling: Array = []
 ## Blows that landed: [peer, way (Vector3), kind, half hearts].
 var hits: Array = []
 ## What has happened, for whoever draws it: [what, id, where]. rise, aim, go, struck, glance, parry, block, broken, shatter, gone, arrow (it stuck there), missed
@@ -129,13 +149,72 @@ func rise(kind: String, at: Vector3) -> int:
 	_next += 1
 	f.kind = kind
 	f.pos = at
-	f.full = num(kind, "hp") * tough
+	f.full = num(kind, "hp") * tough * (1.0 + 0.6 * (crowd - 1) if kind == NightGlass.KIND else 1.0)
 	f.hp = f.full
 	f.spin = 1.0 if f.id % 2 == 0 else -1.0
 	f.wait = rng.randf_range(0.3, 1.6)
 	foes[f.id] = f
 	events.append(["rise", f.id, at])
 	return f.id
+
+
+## One comes up somewhere between `near` and `far` from `at`, if there is room.
+func rise_by(kind: String, at: Vector3, near: float, far: float) -> int:
+	for k in 10:
+		var p := at + Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU) * rng.randf_range(near, far)
+		var y := stands(p)
+		if not is_nan(y):
+			return rise(kind, Vector3(p.x, y, p.z))
+	return 0
+
+
+## The ground one of them could stand on at `at`, or NAN.
+func stands(at: Vector3) -> float:
+	if allowed.is_valid() and not bool(allowed.call(at)):
+		return NAN
+	return floor_at.call(at, 3) if floor_at.is_valid() else at.y
+
+
+## Something begins to come down on `at`.
+func drop(at: Vector3) -> void:
+	var y: float = floor_at.call(at, 6) if floor_at.is_valid() else at.y
+	var p := at if is_nan(y) else Vector3(at.x, y, at.z)
+	falling.append([p, NightGlass.FALL])
+	events.append(["mark", 0, p])
+
+
+func _fall(delta: float, people: Dictionary, looks: Dictionary) -> void:
+	for d: Array in falling.duplicate():
+		d[1] -= delta
+		if d[1] <= 0.0:
+			falling.erase(d)
+			events.append(["burst", 0, d[0]])
+			blast(null, d[0], NightGlass.DROP_RING, num("rain", "hurts"), people, looks)
+
+
+## Everybody within `reach` of `at` is struck, unless they stepped quickly or hold a shield towards it.
+func blast(f: Foe, at: Vector3, reach: float, points: float, people: Dictionary, looks: Dictionary) -> void:
+	for peer: int in people:
+		var off := _flat((people[peer] as Vector3) - at)
+		if off.length() > reach or absf((people[peer] as Vector3).y - at.y) > 3.0:
+			continue
+		var h := hands_of(peer)
+		if h.safe > 0.0:
+			continue
+		var look := _flat(looks.get(peer, Vector3.FORWARD))
+		if h.guard and not h.broken and (f == null or off.length() < 0.8 or look.normalized().dot(-off.normalized()) > COVERS):
+			_shield_takes(h, 0.8 if f == null else 1.8)
+			events.append(["broken" if h.broken else "block", f.id if f != null else 0, people[peer]])
+			continue
+		hits.append([peer, off.normalized() if off.length() > 0.1 else Vector3.FORWARD, f.kind if f != null else "rain", maxi(roundi(points * hard), 1)])
+
+
+func _shield_takes(h: Hands, times: float) -> void:
+	h.power -= LightWeapons.num("shield", "cost") * times
+	if h.power <= 0.0:
+		h.power = 0.0
+		h.broken = true
+		h.guard = false
 
 
 ## The middle of `f`, where it is struck.
@@ -153,6 +232,9 @@ func step(delta: float, people: Dictionary, looks: Dictionary) -> void:
 			aiming[f.prey] = int(aiming.get(f.prey, 0)) + 1
 	for f: Foe in foes.values():
 		f.act_t += delta
+		if f.kind == NightGlass.KIND and f.act in ["stalk", "jump", "rain", "drink"]:
+			NightGlass.step(self, f, delta, people, looks)
+			continue
 		match f.act:
 			"rise":
 				if f.act_t >= RISE:
@@ -175,6 +257,7 @@ func step(delta: float, people: Dictionary, looks: Dictionary) -> void:
 				elif f.act_t >= SINK:
 					foes.erase(f.id)
 					events.append(["gone", f.id, f.pos])
+	_fall(delta, people, looks)
 	_fly(delta)
 
 
@@ -234,7 +317,7 @@ func _stalk(f: Foe, delta: float, people: Dictionary, aiming: Dictionary) -> voi
 	f.prey = _nearest(f, people)
 	if f.prey == 0:
 		f.alone += delta
-		if f.alone > LOSE:
+		if f.alone > LOSE and not stay:
 			f.again = false
 			sink(f)
 		return
@@ -295,7 +378,7 @@ func _go(f: Foe, delta: float, people: Dictionary, looks: Dictionary) -> void:
 			if f.act != "go":
 				return
 	if not free or f.act_t >= num(f.kind, "go_seconds"):
-		_do(f, "reel" if f.kind == LANCER and f.reached.is_empty() else "rest")  # (a lancer that missed stands there open)
+		_do(f, "reel" if f.kind in [LANCER, NightGlass.KIND] and f.reached.is_empty() else "rest")  # (one that missed stands there open)
 
 
 ## `f` has got to `peer`, who stands at `at` and looks along `look`.
@@ -313,11 +396,7 @@ func _reach(f: Foe, peer: int, at: Vector3, look: Vector3) -> void:
 			_walk(f, -f.face * 1.2)
 			hurt(f, PARRY_HURTS, peer)
 			return
-		h.power -= LightWeapons.num("shield", "cost") * (1.6 if f.kind == LANCER else 1.0)
-		if h.power <= 0.0:
-			h.power = 0.0
-			h.broken = true
-			h.guard = false
+		_shield_takes(h, 1.0 if f.kind == SHARDLING else 1.6 if f.kind == LANCER else 2.2)
 		events.append(["broken" if h.broken else "block", f.id, f.pos])
 		_do(f, "rest")
 		return
@@ -327,18 +406,29 @@ func _reach(f: Foe, peer: int, at: Vector3, look: Vector3) -> void:
 ## `f` takes `points`. Gone at none.
 func hurt(f: Foe, points: float, by: int) -> void:
 	f.hp -= points
+	if f.act == "drink":
+		f.poured += points
 	if f.hp <= 0.01 and foes.has(f.id):
 		foes.erase(f.id)
-		events.append(["shatter", f.id, middle(f)])
+		events.append(["crack" if f.kind == NightGlass.KIND and f.stage < NightGlass.STAGES - 1 else "shatter", f.id, middle(f)])
 		fallen.append([f.kind, f.pos, by])
 
 
 ## A blow from `from` lands on `f`. What it is worth: little on a lancer's front, unless it reels.
 func _blow(f: Foe, points: float, from: Vector3, by: int, strong: bool) -> void:
-	var glances := f.kind == LANCER and f.act != "reel" and _flat(from - f.pos).normalized().dot(f.face) > FRONT
+	var before := _flat(from - f.pos).normalized().dot(f.face)
+	var through := 1.0
+	match f.kind:
+		LANCER:
+			through = GLANCES if f.act != "reel" and before > FRONT else 1.0
+		WARDEN:
+			through = 0.0 if not f.act in ["reel", "rest"] and before > WALL else 1.0
+		NightGlass.KIND:
+			through = 1.0 if NightGlass.is_open(f) else NightGlass.SHELL
+	var glances := through < 1.0
 	events.append(["glance" if glances else "struck", f.id, middle(f)])
-	hurt(f, points * (GLANCES if glances else OPEN if f.act == "reel" else 1.0), by)
-	if foes.has(f.id) and not glances and (f.kind == SHARDLING or strong and f.act == "aim"):
+	hurt(f, points * (through if glances else OPEN if f.act == "reel" else 1.0), by)
+	if foes.has(f.id) and not glances and (f.kind == SHARDLING or f.kind != NightGlass.KIND and strong and f.act == "aim"):
 		_walk(f, _flat(f.pos - from).normalized() * (1.4 if strong else 0.7))
 		if f.act in ["aim", "go", "stalk"]:
 			_do(f, "rest")
@@ -490,13 +580,29 @@ static func read_state(d: Variant) -> Variant:
 	return out
 
 
+## Who comes in wave `k` of the great spire: its wardens first, then the Nightglass, and from the second stage on not alone.
+static func great_wave(k: int, people: int) -> Array[String]:
+	var out: Array[String] = []
+	var more := clampi(people, 1, 6) - 1
+	if k > 0:
+		out.append(NightGlass.KIND)
+	for i in [1 + mini(more, 3), 0, 0, 1 + more / 3][clampi(k, 0, 3)]:
+		out.append(WARDEN)
+	@warning_ignore("integer_division")
+	for i in [0, 0, (more + 1) / 2, 0][clampi(k, 0, 3)]:  # (nobody has to look two ways alone)
+		out.append(LANCER)
+	for i in [3 + more, 0, 0 if more > 0 else 2, 0][clampi(k, 0, 3)]:
+		out.append(SHARDLING)
+	return out
+
+
 ## Who comes in wave `k` (from 0) of a spire that `people` players are waking: kinds.
 static func wave(k: int, people: int) -> Array[String]:
 	var out: Array[String] = []
 	var more := clampi(people, 1, 6) - 1
 	for i in mini(2 + k + more, 9):
 		out.append(SHARDLING)
-	("integer_division")
+	@warning_ignore("integer_division")
 	for i in mini((k + 1) / 2 + more * k / 4, 4):  # none, one, one, two
 		out.append(LANCER)
 	return out

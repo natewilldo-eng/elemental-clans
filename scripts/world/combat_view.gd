@@ -18,6 +18,8 @@ var player: PlayerController
 var hand: HandView
 ## Callable(text: String): something for the player here to read.
 var say: Callable
+## Callable(text: String): how to answer what is happening now: at once, where say waits its turn.
+var hint: Callable
 
 var _bodies: Dictionary = {}   # id -> CrystalBody
 var _arrows: Dictionary = {}   # id -> {node, vel, t}
@@ -31,6 +33,9 @@ var _guarding := false
 var _ready_rang := false
 var _told: Dictionary = {}
 var _task := -1
+var _rings: Array = []  # [node, seconds left, how long in all, what falls (or null), where]
+var _drinks := 0  # the Nightglass that is drinking, and light that runs to it
+var _sip := 0.0
 
 static var _arrow_mesh: ArrayMesh
 
@@ -196,6 +201,56 @@ func _process(delta: float) -> void:
 		(_bodies[id] as CrystalBody).show_state(sync.shown[id], delta, first)
 	_fly(delta)
 	_beat(delta)
+	_warn_rings(delta)
+	if _drinks != 0:
+		_sip -= delta
+		if not sync.shown.has(_drinks) or sync.shown[_drinks].act != "drink":
+			_drinks = 0
+		elif _sip <= 0.0:
+			_sip = 0.22
+			BlockEffects.burst(self, (sync.shown[_drinks].pos as Vector3) + Vector3(0, 2.4, 0), GOLD, 14, 7.0, 0.07, 0.9, true)
+
+
+## `falls`: a splinter that comes down in it.
+func _add_ring(at: Vector3, reach: float, seconds: float, falls: bool) -> void:
+	var r := CrystalBody.ring(reach)
+	add_child(r)
+	r.position = at + Vector3(0, 0.14 + 0.01 * (_rings.size() % 6), 0)
+	var glass: MeshInstance3D = null
+	if falls:
+		glass = MeshInstance3D.new()
+		glass.mesh = CrystalBody.shard(1.9, 0.55, 0.7)
+		glass.material_override = CrystalBody._material()
+		glass.rotation.x = PI
+		add_child(glass)
+		glass.position = at + Vector3(0, 22, 0)
+	_rings.append([r, seconds, seconds, glass, at])
+
+
+func _warn_rings(delta: float) -> void:
+	for r: Array in _rings.duplicate():
+		r[1] -= delta
+		var u := 1.0 - clampf(float(r[1]) / float(r[2]), 0.0, 1.0)
+		var mat := (r[0] as MeshInstance3D).material_override as StandardMaterial3D
+		mat.albedo_color.a = smoothstep(0.0, 0.15, u) * (0.75 + 0.25 * sin(u * 40.0) if u > 0.6 else 0.75)
+		if r[3] != null:
+			(r[3] as Node3D).position = (r[4] as Vector3) + Vector3(0, 1.6 + 20.0 * (1.0 - u * u), 0)
+		if r[1] <= 0.0:
+			(r[0] as Node3D).queue_free()
+			if r[3] != null:
+				(r[3] as Node3D).queue_free()
+			_rings.erase(r)
+
+
+## The first time each thing happens, how to answer it.
+func _teach(what: String) -> void:
+	if not _told.has(what):
+		_told[what] = true
+		var text := Strings.t("ui.combat.how_%s" % what)
+		if hint.is_valid():
+			hint.call(text)
+		elif say.is_valid():
+			say.call(text)
 
 
 ## Drums, as long as one of them is near.
@@ -285,7 +340,9 @@ func _on_waves() -> void:
 	_wave = now
 	if now == "" or not say.is_valid() or cam.global_position.distance_to(Vector3(Lightspire.sites(sync.world_seed)[sync.waves.spire].heart)) > CombatSync.SEEN:
 		return
-	if int(sync.waves.wave) < int(sync.waves.of):
+	if sync.waves.spire == Lightspire.GREAT:
+		say.call(Strings.t("ui.combat.great_%d" % clampi(int(sync.waves.wave), 0, CrystalFight.GREAT_WAVES - 1)))
+	elif int(sync.waves.wave) < int(sync.waves.of):
 		say.call(Strings.t("ui.combat.wave", {"n": int(sync.waves.wave) + 1, "all": sync.waves.of}))
 
 
@@ -301,13 +358,47 @@ func _on_events(events: Array) -> void:
 				BlockEffects.burst(self, at, CrystalBody.EDGE, 14, 3.0, 0.09, 0.4)
 				BlockEffects.sound(self, at, CombatSfx.pick("rise"), -6.0)
 			"aim":
-				BlockEffects.sound(self, at, CombatSfx.pick("charge" if b != null and b.kind == CrystalFight.LANCER else "warn"), -4.0)
+				BlockEffects.sound(self, at, CombatSfx.pick("charge" if b != null and b.kind in [CrystalFight.LANCER, NightGlass.KIND] else "warn"), -4.0)
+			"jump":
+				_add_ring(at, NightGlass.RING, NightGlass.JUMP, false)
+				BlockEffects.sound(self, at, CombatSfx.pick("charge"), 0.0)
+				_teach("jump")
+			"land":
+				for r: Array in _rings:
+					if r[3] == null:
+						r[1] = 0.0
+				BlockEffects.burst(self, at + Vector3(0, 0.3, 0), CrystalBody.EDGE, 50, 9.0, 0.16, 1.0)
+				BlockEffects.sound(self, at, CombatSfx.pick("boom"), 5.0)
+				_teach("nightglass")
+			"mark":
+				_add_ring(at, NightGlass.DROP_RING, NightGlass.FALL, true)
+				_teach("rain")
+			"burst":
+				BlockEffects.burst(self, at + Vector3(0, 0.3, 0), CrystalBody.EDGE, 18, 5.0, 0.1, 0.8)
+				BlockEffects.sound(self, at, CombatSfx.pick("shatter"), -6.0)
+			"call":
+				BlockEffects.sound(self, at, CombatSfx.pick("rise"), 2.0)
+			"drink":
+				_drinks = e[1]
+				BlockEffects.sound(self, at + Vector3(0, 2, 0), CombatSfx.pick("gulp"), 3.0)
+				_teach("drink")
+			"spill", "pulse":
+				BlockEffects.burst(self, at, GOLD if e[0] == "spill" else VIOLET, 90, 13.0, 0.12, 1.0, true)
+				BlockEffects.sound(self, at, CombatSfx.pick("parry" if e[0] == "spill" else "boom"), 4.0)
+				if e[0] == "spill":
+					_teach("spill")
+			"crack":
+				BlockEffects.burst(self, at, CrystalBody.EDGE, 80, 10.0, 0.2, 0.9)
+				BlockEffects.burst(self, at, GOLD, 60, 8.0, 0.08, 0.9, true)
+				BlockEffects.sound(self, at, CombatSfx.pick("crack"), 4.0)
 			"struck":
 				if b != null:
 					b.struck()
 				BlockEffects.burst(self, at, GOLD, 12, 4.5, 0.05, 0.15, true)
 				BlockEffects.sound(self, at, CombatSfx.pick("strike"), -4.0)
 			"glance":
+				if b != null and b.kind == CrystalFight.WARDEN:
+					_teach("warden")
 				BlockEffects.burst(self, at, Color(0.8, 0.75, 1.0), 6, 3.0, 0.035, 0.1, true)
 				BlockEffects.sound(self, at, CombatSfx.pick("glance"), -4.0)
 			"block", "broken", "parry":
@@ -317,6 +408,11 @@ func _on_events(events: Array) -> void:
 				BlockEffects.burst(self, at, CrystalBody.EDGE, 26, 5.5, 0.12, 0.35)
 				BlockEffects.burst(self, at, GOLD, 16, 4.0, 0.05, 0.25, true)
 				BlockEffects.sound(self, at, CombatSfx.pick("shatter"), 0.0)
+				if b != null and b.kind == NightGlass.KIND:
+					BlockEffects.burst(self, at, GOLD, 220, 17.0, 0.14, 1.0, true)
+					BlockEffects.burst(self, at, CrystalBody.EDGE, 120, 13.0, 0.26, 1.0)
+					BlockEffects.sound(self, at, CombatSfx.pick("crack"), 6.0)
+					_say("ui.combat.great_won")
 			"arrow", "missed":
 				_end_arrow(e[1], at, e[0] == "arrow")
 

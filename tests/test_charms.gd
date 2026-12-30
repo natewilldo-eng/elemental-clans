@@ -71,6 +71,13 @@ func test_a_lamp_charm_keeps_the_mist_off_its_carrier_and_their_friends() -> voi
 	h.place()
 	assert_eq([h.lamps.size(), mist.lamps.size(), h._glows.size()], [0, 0, 0])
 	assert_eq(sent.back(), [2, &"lamps_now", [[]]])
+	# S22-5: a creature that shines does the same for the one it follows.
+	h.companion = func(peer: int) -> bool: return peer == 2
+	h.check()
+	assert_eq(h.lamps, [2] as Array[int])
+	h.companion = func(_peer: int) -> bool: return false
+	h.check()
+	assert_eq(h.lamps.size(), 0)
 	# Nonsense from the network is skipped; someone who left is forgotten.
 	g.lamps_now("x")
 	g.lamps_now([2, "y", {}])

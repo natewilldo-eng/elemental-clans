@@ -11,6 +11,7 @@
     "grove": ["glowcap", "berries", "fern", "stick"],
     "highlands": ["skystone", "clover", "stick"],
     "cave": ["skystone", "glowcap", "stone"],
+    "lightspire": ["light_shard", "skystone"],
     "coast": ["sea_glass", "driftwood", "shell_sand"],
     "ruinwood": ["vines", "carved_stone", "berries"]
   },

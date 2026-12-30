@@ -47,6 +47,8 @@ static func spots_in_region(world_seed: int, rx: int, rz: int, species_by_biome:
 		var kinds: Array = (species_by_biome.get(biome, []) as Array).filter(func(k: Variant) -> bool:
 			var above := ground - TerrainGenerator.SEA_LEVEL
 			return not k is Dictionary or above >= int(k.get("high", 0)) and above <= int(k.get("low", 999)))
+		if biome == "lightspire" and not Lightspire.lit.has(Lightspire.GREAT):
+			continue  # (S22-5: they come back with the light of the great spire)
 		if kinds.is_empty() or not _has_room(world_seed, x, ground, z, biome):
 			continue
 		var kind := _pick(kinds, TerrainGenerator._unit(TerrainGenerator._hash(world_seed ^ 0x2545f491, rx * SLOTS + slot, rz)))
@@ -94,7 +96,7 @@ static func _dry(world_seed: int, cell: Vector3i) -> bool:
 ## S5-8: whether a creature can stand at column x, z on its ground: the coast has rocks, stacks and caves over
 ## its ground, and Ruinwood fallen stones. (Not asked in the older biomes, whose creatures stay where they are.)
 static func _has_room(world_seed: int, x: int, ground: int, z: int, biome: String) -> bool:
-	if biome != "coast" and biome != "ruinwood":
+	if biome != "coast" and biome != "ruinwood" and biome != "lightspire":
 		return true
 	return BuildingController.is_solid(TerrainGenerator.block_at(world_seed, x, ground, z)) \
 		and not BuildingController.is_solid(TerrainGenerator.block_at(world_seed, x, ground + 1, z)) \

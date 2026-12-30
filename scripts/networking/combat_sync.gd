@@ -3,6 +3,7 @@ extends Node
 ## S22-2: fighting on Lightspire. The HOST runs the rules (CrystalFight): where the crystal creatures are, what each blow, arrow and shield
 ## does, and whom they reach (HealthSync). Two kinds of fights:
 ##   - packs that come up out of the ground near whoever walks about where it is dark;
+##   - the great spire (S22-5): its wardens, and then the Nightglass, in three stages. Whoever is there when it shatters is thanked.
 ##   - waves, while a spire wakes: it only burns once they are beaten. If nobody is left standing there it falls asleep again, the shards
 ##     come back, and the next try goes on with the wave that was reached.
 ## In Peaceful they sleep: nothing comes, and spires wake by themselves. Weapons work everywhere, but strike only these and gloomwisps:
@@ -12,6 +13,7 @@ extends Node
 ##   C -> H   req_guard(up)                   I hold up my shield, or let it sink
 ##   C -> H   req_step()                      I step quickly aside
 ##   C -> H   req_loose(forward, power)       I loose an arrow, the bow drawn this far (0..1)
+##   H -> C   combat_prize(circlet, full)     the great spire is won: what is yours (circlet: that too; full: some of it waits for room)
 ##   H -> C   combat_state(foes)              CrystalFight.state(), twelve a second to those near
 ##   H -> C   combat_events(list)             CrystalFight.events, to those near
 ##   H -> C   combat_arrow(id, from, vel, by) an arrow flies: every peer works out its way until an event says where it ended
@@ -29,6 +31,10 @@ signal arrow_flies(id: int, from: Vector3, vel: Vector3, by: int)
 signal waves_changed
 ## This peer: something to say to the player here ("ui.combat.<what>").
 signal told(what: String)
+## This peer: the great spire is won, and the player here was there.
+signal prize(circlet: bool, full: bool)
+## HOST. `peer` has been given something to wear.
+signal keepsake_given(peer: int)
 
 const TICK := 0.05
 const EVERY := 0.083
@@ -43,6 +49,10 @@ const CROWDED := 40.0
 const HOLDS := 42.0
 const BREATHER := 3.0
 const GIVEN_UP := 9.0
+## At the great spire it takes longer: from the nearest camp it is a long way back.
+const GIVEN_UP_GREAT := 28.0
+const THANKS := {"light_shard": 24, "skystone": 4}
+const KEEPSAKE := "spire_circlet"
 const ONE_EVERY := 0.4
 ## Everybody this near to one that is shattered is given its shards.
 const SHARE := 26.0
@@ -65,6 +75,9 @@ var level: Callable
 ## HOST. Callable(from, to, by) -> bool: an arrow has struck something else (a gloomwisp).
 var other: Callable
 var transport: Callable
+## HOST. Callable(peer) -> String: their player ID; and who owns what to wear.
+var id_for: Callable
+var accessories: AccessoryStore
 
 var fight := CrystalFight.new()
 ## Every peer. id -> CrystalFight.read_state's; how old it is; and my shield.
@@ -85,6 +98,7 @@ var _queue: Array[String] = []   # HOST. still to come up in this wave
 var _pause := 0.0
 var _nobody := 0.0
 var _my_step := 0.0
+var _thanks := Thanks.new()
 var rng := RandomNumberGenerator.new()
 
 
@@ -168,6 +182,7 @@ func step(delta: float) -> void:
 	fight.tough = now.tough
 	fight.fast = now.fast
 	fight.hard = now.hard
+	fight.stay = not waves.is_empty()
 	if peaceful():
 		for f: CrystalFight.Foe in fight.foes.values():
 			f.again = false
@@ -177,6 +192,8 @@ func step(delta: float) -> void:
 		_second += delta
 		if _second >= 1.0:
 			_second -= 1.0
+			_thanks.building = building
+			_thanks.tick()
 			_roam(people)
 	if fight.foes.is_empty() and fight.arrows.is_empty() and fight.hands.is_empty():
 		return
@@ -316,6 +333,8 @@ func begin_waves(i: int) -> bool:
 	var of := int(Difficulty.crystal(_level()).waves)
 	if of <= 0:
 		return false
+	if i == Lightspire.GREAT:
+		of = CrystalFight.GREAT_WAVES
 	waves = {"spire": i, "wave": mini(int(_reached.get(i, 0)), of - 1), "of": of, "left": 0}
 	_pause = BREATHER
 	_nobody = 0.0
@@ -330,7 +349,8 @@ func _next_wave() -> void:
 	var all: Dictionary = bodies.call() if bodies.is_valid() else {}
 	for at: Vector3 in _people(all).values():
 		n += 1 if at.distance_to(heart) < HOLDS else 0
-	_queue = CrystalFight.wave(waves.wave, maxi(n, 1))
+	fight.crowd = clampi(n, 1, 6)
+	_queue = CrystalFight.great_wave(waves.wave, fight.crowd) if waves.spire == Lightspire.GREAT else CrystalFight.wave(waves.wave, fight.crowd)
 	waves.left = _queue.size()
 	_tell_waves()
 
@@ -350,7 +370,7 @@ func _run_waves(delta: float, people: Dictionary) -> void:
 		_nobody = 0.0
 	else:
 		_nobody += delta
-		if _nobody > GIVEN_UP:
+		if _nobody > (GIVEN_UP_GREAT if waves.spire == Lightspire.GREAT else GIVEN_UP):
 			_reached[waves.spire] = waves.wave
 			for f: CrystalFight.Foe in fight.foes.values():
 				f.again = false
@@ -364,7 +384,10 @@ func _run_waves(delta: float, people: Dictionary) -> void:
 	if not _queue.is_empty():
 		_pause = ONE_EVERY
 		var at: Variant = spot_near(heart, 9.0, 17.0)
-		if at != null and fight.rise(_queue[0], at) > 0:
+		var id := fight.rise(_queue[0], at) if at != null else 0
+		if id > 0:
+			if _queue[0] == NightGlass.KIND:
+				NightGlass.enter(fight.foes[id], waves.wave - 1)
 			_queue.pop_front()
 	var left := _queue.size() + fight.foes.size()
 	if left != int(waves.left):
@@ -378,8 +401,30 @@ func _run_waves(delta: float, people: Dictionary) -> void:
 		_next_wave()
 		return
 	_reached.erase(waves.spire)
+	if waves.spire == Lightspire.GREAT:
+		_reward(heart, people)
 	_end_waves()
 	spires.release()
+
+
+## HOST. The Nightglass is no more: thanks for everybody who is there, or was a moment ago.
+func _reward(heart: Vector3, _people_up: Dictionary) -> void:
+	_thanks.building = building
+	var all: Dictionary = bodies.call() if bodies.is_valid() else {}
+	for peer: int in all:
+		if not is_instance_valid(all[peer]) or (all[peer] as Node3D).global_position.distance_to(heart) > SEEN * 1.5:
+			continue
+		var g := _thanks.give(peer, THANKS, "")
+		if not g.ok:
+			continue
+		var id: String = id_for.call(peer) if id_for.is_valid() else ""
+		var circlet := id != "" and accessories != null and accessories.give(id, KEEPSAKE)
+		if circlet:
+			keepsake_given.emit(peer)
+		if peer == local_peer:
+			prize.emit(circlet, g.full)
+		else:
+			_send(peer, &"combat_prize", [circlet, g.full])
 
 
 func _end_waves() -> void:
@@ -506,6 +551,12 @@ func danger(at: Vector3, reach: float = NEAR_FOR_USE) -> bool:
 func goals_at(at: Vector3) -> Dictionary:
 	if waves.is_empty() or at.distance_to(Vector3(Lightspire.sites(world_seed)[waves.spire].heart)) > HOLDS * 1.4:
 		return {}
+	if waves.spire == Lightspire.GREAT and int(waves.wave) > 0:
+		var it: Array = shown.values().filter(func(f: Dictionary) -> bool: return f.kind == NightGlass.KIND)
+		return {"title": Strings.t("combat.goal.great"), "lines": [
+			{"text": Strings.t("combat.goal.stage", {"n": waves.wave, "all": NightGlass.STAGES}), "done": false},
+			{"text": Strings.t("combat.goal.shell", {"n": ceili(float(it[0].whole) * 100.0) if not it.is_empty() else 100}), "done": false},
+			{"text": Strings.t("combat.goal.open" if not it.is_empty() and it[0].act in ["rest", "reel", "drink"] else "combat.goal.shut"), "done": false}]}
 	return {"title": Strings.t("combat.goal.title"), "lines": [
 		{"text": Strings.t("combat.goal.wave", {"n": mini(int(waves.wave) + 1, waves.of), "all": waves.of}), "done": false},
 		{"text": Strings.t("combat.goal.left", {"n": waves.left}), "done": int(waves.left) == 0}]}
@@ -584,6 +635,12 @@ func combat_shield(power: Variant, broken: Variant) -> void:
 func combat_knock(impulse: Variant, hurts: Variant) -> void:
 	if impulse is Vector3 and (impulse as Vector3).is_finite() and hurts is int:
 		knocked.emit((impulse as Vector3).limit_length(16.0), hurts)
+
+
+@rpc("authority", "call_remote", "reliable")
+func combat_prize(circlet: Variant, full: Variant) -> void:
+	if circlet is bool and full is bool:
+		prize.emit(circlet, full)
 
 
 @rpc("authority", "call_remote", "reliable")

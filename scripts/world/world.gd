@@ -472,6 +472,7 @@ func _start(p_seed: int) -> void:
 		raids.keepsake_given.connect(accessory_sync.tell)
 		king.keepsake_given.connect(accessory_sync.tell)
 		baron.keepsake_given.connect(accessory_sync.tell)
+		combat.keepsake_given.connect(accessory_sync.tell)
 		memory.accessories = mm.accessories
 		memory.paints_given.connect(accessory_sync.tell)
 		accessory_sync.attach(mm.accessories, 1 if edit_sync.is_host else 0)
@@ -799,6 +800,7 @@ func _start(p_seed: int) -> void:
 		add_child(cloudbells)
 	charms.bodies = _player_bodies
 	charms.night = func() -> float: return maxf(block_lights.data.strength_at(day_night.clock.hour), day_night.underground) if block_lights != null else 0.0
+	charms.companion = func(peer: int) -> bool: return pet_sync.has_beside(peer, "glintfawn", 14.0)
 	charms.setup(building, dark_mist, 1 if edit_sync.is_host else 0)
 	homecoming.now = func() -> float: return day_night.clock.day + day_night.clock.hour / 24.0
 	homecoming.setup(world_seed, structures, npc_sync, building, 1 if edit_sync.is_host else 0, save.envelope.get("folk") if not save.is_empty() else null)
@@ -1485,6 +1487,8 @@ func _setup_local_player() -> void:
 	p.view.changed.connect(func(mode: int) -> void: prompt.show_message(Strings.t(["view.eyes", "view.behind", "view.front"][mode])))
 	prompt.tapes = tapes
 	tapes.told.connect(func(text: String) -> void: prompt.show_message(text))
+	if combat_view != null:
+		combat_view.hint = prompt.show_message
 	prompt.sleigh = sleigh
 	sleigh.told.connect(func(text: String) -> void: prompt.show_message(text))
 	prompt.lantern = lantern
@@ -2308,8 +2312,13 @@ func _setup_lightspire() -> void:
 	lightspire.told.connect(func(what: String) -> void: story.told.emit(Strings.t("ui.lightspire.%s" % what)))
 	lightspire.gathering.connect(func(i: int) -> void:
 		if story.me.is_valid() and health.level != Difficulty.PEACEFUL and (story.me.call() as Vector3).distance_to(Vector3(Lightspire.sites(world_seed)[i].heart)) < CombatSync.SEEN:
-			story.told.emit(Strings.t("ui.combat.won")))
-	lightspire.woke.connect(func(_i: int) -> void: story.told.emit(Strings.t("ui.lightspire.woke")))
+			if i != Lightspire.GREAT:
+				story.told.emit(Strings.t("ui.combat.won")))
+	lightspire.woke.connect(func(i: int) -> void:
+		story.told.emit(Strings.t("ui.lightspire.woke" if i != Lightspire.GREAT else "ui.lightspire.great_woke"))
+		if i == Lightspire.GREAT:
+			pet_sync.forget_spots()  # (glintfawns live there now)
+			story.told.emit(Strings.t("ui.lightspire.beyond")))
 	if block_lights != null:
 		lightspire.repainted.connect(func(cell: Vector3i, id: int) -> void: block_lights._on_block_changed(cell, 0, id))
 	lightspire_view = LightspireView.new()
@@ -2332,6 +2341,12 @@ func _setup_combat() -> void:
 	combat.hurt = func(peer: int, points: int) -> void: health.hurt(peer, points, "crystal")
 	combat.out_of_it = func(peer: int) -> bool: return health.daze_left.has(peer) or health.is_resting(peer) or heart.inside.has(peer)
 	combat.other = shadows.arrow_strikes
+	combat.id_for = booklet._id_of
+	combat.accessories = MultiplayerManager.accessories
+	combat.prize.connect(func(circlet: bool, full: bool) -> void:
+		story.told.emit(Strings.t("ui.combat.prize_circlet" if circlet else "ui.combat.prize"))
+		if full:
+			story.told.emit(Strings.t("thief.prize_full")))
 	combat.setup(building, world_seed, lightspire, 1 if edit_sync.is_host else 0)
 	combat.knocked.connect(func(impulse: Vector3, _hurts: int) -> void: heart.knocked.emit(impulse))
 	combat.told.connect(func(what: String) -> void: story.told.emit(Strings.t("ui.combat.%s" % what)))

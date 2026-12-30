@@ -17,6 +17,11 @@ const FLASH_SECONDS := 2.5
 const NOTICED := 430.0
 const GOLD := Color(1.0, 0.86, 0.56)
 const VIOLET := Color(0.56, 0.4, 0.86)
+## S22-5: the beam of the great spire once it burns: out over the sea, to and fro, and what it falls on out there.
+const REACH_LONG := 520.0
+const REACH_TURN := 0.45
+const REACH_SECONDS := 38.0
+const BEYOND := 880.0
 
 var sync: LightspireSync
 var world_seed := 0
@@ -35,6 +40,11 @@ var _dark: CPUParticles3D
 var _chime: AudioStreamPlayer3D
 var _since := 1.0
 var _noticed := false
+var _reach: Node3D
+var _reach_mat: ShaderMaterial
+var _beyond: MeshInstance3D
+var _beyond_mat: StandardMaterial3D
+var _time := 0.0
 
 
 func setup(p_sync: LightspireSync) -> void:
@@ -79,6 +89,7 @@ func setup(p_sync: LightspireSync) -> void:
 		_hums.append(hum)
 		_power.append(1.0 if Lightspire.lit.has(s.i) else 0.0)
 		_flash.append(0.0)
+	_make_reach()
 	_bright = _motes(GOLD, 46, 0.35)
 	_dark = _motes(VIOLET, 34, 0.12)
 	_chime = AudioStreamPlayer3D.new()
@@ -113,6 +124,7 @@ func _process(delta: float) -> void:
 		var heard := _power[i] > 0.5 and at.distance_to(_hums[i].global_position) < 40.0
 		if heard != _hums[i].playing:
 			_hums[i].playing = heard
+	_swing_reach(delta, at, night)
 	_since += delta
 	if _since >= 0.3:
 		_since = 0.0
@@ -128,6 +140,87 @@ func _process(delta: float) -> void:
 	_dark.emitting = amounts.y > 0.4
 	_bright.global_position = at
 	_dark.global_position = at
+
+
+## Which way the beam points: out to the open sea, away from where everybody came from.
+static func reach_way(p_seed: int) -> Vector3:
+	var c := Lightspire.center(p_seed).normalized()
+	return Vector3(c.x, 0.0, c.y)
+
+
+func _make_reach() -> void:
+	var s: Dictionary = Lightspire.sites(world_seed)[Lightspire.GREAT]
+	_reach = Node3D.new()
+	_reach.position = Vector3(s.at.x + 0.5, float(s.level) + Lightspire.TALL_GREAT - 5.0, s.at.y + 0.5)
+	_reach.visible = false
+	add_child(_reach)
+	var mesh := CylinderMesh.new()
+	mesh.bottom_radius = 1.3
+	mesh.top_radius = 11.0
+	mesh.height = REACH_LONG
+	mesh.radial_segments = 20
+	mesh.rings = 1
+	mesh.cap_top = false
+	mesh.cap_bottom = false
+	_reach_mat = ShaderMaterial.new()
+	_reach_mat.shader = BEAM
+	mesh.material = _reach_mat
+	var beam := MeshInstance3D.new()
+	beam.mesh = mesh
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beam.rotation.x = -PI * 0.5 - 0.03  # (its foot at the spire, its end out along -Z and a little down)
+	beam.position = Basis(Vector3.RIGHT, beam.rotation.x) * Vector3(0, REACH_LONG * 0.5, 0)
+	_reach.add_child(beam)
+	# Peaks on the horizon: only a shape, and gone when one comes nearer.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 44
+	var tops := PackedVector2Array()
+	for i in n + 1:
+		var u := float(i) / n
+		var h := sin(PI * u) * (34.0 + 46.0 * TerrainGenerator.roll(world_seed ^ 0x6d1f, i, 1) * (1.0 if i % 3 == 0 else 0.45))
+		tops.append(Vector2((u - 0.5) * 620.0, h))
+	for i in n:
+		var a := tops[i]
+		var b := tops[i + 1]
+		for p: Array in [[a.x, -8.0], [a.x, a.y], [b.x, b.y], [a.x, -8.0], [b.x, b.y], [b.x, -8.0]]:
+			st.set_color(Color(1, 1, 1, clampf(float(p[1]) / 26.0, 0.0, 1.0)))
+			st.add_vertex(Vector3(p[0], p[1], 0))
+	_beyond = MeshInstance3D.new()
+	_beyond.mesh = st.commit()
+	_beyond_mat = StandardMaterial3D.new()
+	_beyond_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_beyond_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_beyond_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_beyond_mat.vertex_color_use_as_albedo = true
+	_beyond_mat.disable_fog = true
+	_beyond_mat.disable_receive_shadows = true
+	_beyond.material_override = _beyond_mat
+	_beyond.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var way := reach_way(world_seed)
+	var c := Lightspire.center(world_seed)
+	_beyond.position = Vector3(c.x + way.x * BEYOND, TerrainGenerator.SEA_LEVEL + 1.0, c.y + way.z * BEYOND)
+	_beyond.rotation.y = atan2(way.x, way.z)
+	_beyond.visible = false
+	add_child(_beyond)
+
+
+func _swing_reach(delta: float, at: Vector3, night: float) -> void:
+	_time += delta
+	var power := _power[Lightspire.GREAT] if Lightspire.lit.has(Lightspire.GREAT) else 0.0
+	var way := reach_way(world_seed)
+	var turn := sin(TAU * _time / REACH_SECONDS) * REACH_TURN
+	_reach.visible = power > 0.01 and Vector2(at.x - _reach.position.x, at.z - _reach.position.z).length() < SEEN
+	if _reach.visible:
+		_reach.rotation.y = atan2(-way.x, -way.z) + turn
+		_reach_mat.set_shader_parameter("strength", power * (0.28 + 0.62 * night) + _flash[Lightspire.GREAT] * 2.0)
+	var far := Vector2(at.x - _beyond.position.x, at.z - _beyond.position.z).length()
+	var clear := power * smoothstep(480.0, 760.0, far) * (1.0 - smoothstep(1050.0, 1300.0, far))
+	_beyond.visible = clear > 0.01
+	if _beyond.visible:
+		var shines := 1.0 - smoothstep(0.0, 0.3, absf(turn))  # (brighter while the beam lies on it)
+		_beyond_mat.albedo_color = Color(0.62, 0.66, 0.84).lerp(GOLD, 0.45 * shines) * lerpf(1.0, 0.35 + 0.4 * shines, night)
+		_beyond_mat.albedo_color.a = clear * (0.4 + 0.3 * shines)
 
 
 func _motes(color: Color, amount: int, rise: float) -> CPUParticles3D:

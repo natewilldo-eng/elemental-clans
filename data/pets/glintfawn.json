@@ -1,0 +1,34 @@
+{
+  "format_version": 1,
+  "_comment": "The glintfawn (S22-5): a slender, light-footed creature with clear crystal along its back. It came back to Lightspire with the light: it lives there, and only once the great spire burns (WildSpawner). Its light keeps the dark mist off the one it follows (CharmSync.companion). See cat.json and glimmole.json for the fields.",
+  "id": "glintfawn",
+  "name_key": "pet.species.glintfawn",
+  "default_name_key": "pet.default_name.glintfawn",
+  "home_biome": "lightspire",
+  "size": 1.5,
+  "speeds": {"walk": 5.4, "run": 11.5},
+  "jump_velocity": 9.0,
+  "look": {
+    "build": "slim",
+    "fur": "#e9dcc3",
+    "chest": "#fffaf0",
+    "eyes": "#3a2c55",
+    "nose": "#b58a9c",
+    "horn": "#ffe9a8",
+    "snout": "narrow",
+    "feet": "hooves",
+    "ears": "antlers",
+    "tail": "puff",
+    "glow": "#ffdf94",
+    "crystals": "#fff0b8",
+    "coats": [
+      {"fur": "#cdbfe6", "chest": "#f7f1ff"},
+      {"fur": "#bfd9e6", "chest": "#f1fbff"},
+      {"fur": "#e8c3b4", "chest": "#fff3ea"}
+    ]
+  },
+  "gait": "trot",
+  "temperament": "shy",
+  "taming": {"method": "patience", "needs": 25, "treats": ["light_shard"]},
+  "wild": {"weight": 1.0, "pack": 2}
+}

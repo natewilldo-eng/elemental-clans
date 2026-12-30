@@ -117,7 +117,7 @@ func handle_kindle(peer: int, i: Variant) -> String:
 		why = "too_far"
 	elif Lightspire.lit.has(i):
 		why = "burns"
-	elif i == Lightspire.GREAT:
+	elif i == Lightspire.GREAT and rim_lit() < Lightspire.RIM:
 		why = "great"
 	elif waking >= 0:
 		why = "waking"
@@ -216,6 +216,14 @@ func to_save() -> Dictionary:
 
 # --- Every peer -------------------------------------------------------------------------------------
 
+## How many of the spires round the great one burn.
+static func rim_lit() -> int:
+	var n := 0
+	for k in Lightspire.RIM:
+		n += 1 if Lightspire.lit.has(k) else 0
+	return n
+
+
 ## What the goal card says at `at`.
 func goals_at(at: Vector3) -> Dictionary:
 	if not exists() or Lightspire.shore(world_seed, floori(at.x), floori(at.z)) > 0.0:
@@ -224,10 +232,11 @@ func goals_at(at: Vector3) -> Dictionary:
 	if Lightspire.lit.has(i):
 		return {}
 	if i == Lightspire.GREAT:
-		var n := 0
-		for k in Lightspire.RIM:
-			n += 1 if Lightspire.lit.has(k) else 0
-		return {"title": Strings.t("lightspire.goal.great"), "lines": [{"text": Strings.t("lightspire.goal.rim", {"n": n}), "done": n == Lightspire.RIM}]}
+		var lines: Array = [{"text": Strings.t("lightspire.goal.rim", {"n": rim_lit()}), "done": rim_lit() == Lightspire.RIM}]
+		if rim_lit() == Lightspire.RIM:
+			lines.append({"text": Strings.t("lightspire.goal.shards", {"n": COST}), "done": false})
+			lines.append({"text": Strings.t("lightspire.goal.nightglass"), "done": false})
+		return {"title": Strings.t("lightspire.goal.great"), "lines": lines}
 	return {"title": Strings.t("lightspire.goal.title"), "lines": [
 		{"text": Strings.t("lightspire.goal.shards", {"n": COST}), "done": false},
 		{"text": Strings.t("lightspire.goal.heart"), "done": false}]}
