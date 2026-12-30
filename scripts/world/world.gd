@@ -101,6 +101,11 @@ var ship_view: ShipView
 var king: KingSync
 var lightspire: LightspireSync
 var lightspire_view: LightspireView
+## S23-2: the Storm Isles.
+var storm_winds: StormWinds
+var storm_view: StormView
+var storm: StormSync
+var storm_towers: StormTowersView
 var king_view: KingView
 ## The commands of the debug console.
 var debug: WorldDebug
@@ -334,6 +339,9 @@ func _ready() -> void:
 	combat = CombatSync.new()
 	combat.name = "CombatSync"  # same path on every peer: its RPCs depend on it
 	add_child(combat)
+	storm = StormSync.new()
+	storm.name = "StormSync"  # same path on every peer: its RPCs depend on it
+	add_child(storm)
 	king = KingSync.new()
 	king.name = "KingSync"  # same path on every peer: its RPCs depend on it
 	add_child(king)
@@ -786,6 +794,7 @@ func _start(p_seed: int) -> void:
 		thief.load_saved(save.envelope.get("thief"))
 		ship.load_saved(save.envelope.get("ship"))
 		king.load_saved(save.envelope.get("king"))
+		storm.receive(save.envelope.get("storm"), false)
 	villages.setup(world_seed, building, npc_sync, 1 if edit_sync.is_host else 0, save.envelope.get("villages") if not save.is_empty() else null)
 	trades.towns = towns
 	trades.setup(world_seed, building, villages, 1 if edit_sync.is_host else 0, save.envelope.get("trades") if not save.is_empty() else null)
@@ -924,6 +933,7 @@ func _start(p_seed: int) -> void:
 		saver.ship = ship.to_save
 		saver.king = king.to_save
 		saver.lightspire = lightspire.to_save
+		saver.storm = storm.to_save
 		saver.ending = ending.to_save
 		saver.towns = towns.to_save
 		saver.trades = trades.to_save
@@ -1651,6 +1661,8 @@ func _setup_local_player() -> void:
 		if here.is_empty():
 			here = lightspire.goals_at(p.global_position)
 		if here.is_empty():
+			here = storm.goals_at(p.global_position)
+		if here.is_empty():
 			here = baron.goals_at(p.global_position)
 		if here.is_empty():
 			here = ending.goals_at(p.global_position)
@@ -2311,7 +2323,11 @@ func _setup_lightspire() -> void:
 	if generator != null:
 		lightspire.forget = generator.forget
 	lightspire.setup(building, world_seed, 1 if edit_sync.is_host else 0)
-	health.camp_for = lightspire.camp_for
+	health.camp_for = func(peer: int) -> Variant:
+		var body: Variant = edit_sync.player_for.call(peer)
+		if body is Node3D and is_instance_valid(body) and StormIsles.here(world_seed, (body as Node3D).global_position):
+			return StormIsles.camp_spot(world_seed)
+		return lightspire.camp_for(peer)
 	lightspire.told.connect(func(what: String) -> void: story.told.emit(Strings.t("ui.lightspire.%s" % what)))
 	lightspire.gathering.connect(func(i: int) -> void:
 		if story.me.is_valid() and health.level != Difficulty.PEACEFUL and (story.me.call() as Vector3).distance_to(Vector3(Lightspire.sites(world_seed)[i].heart)) < CombatSync.SEEN:
@@ -2333,7 +2349,37 @@ func _setup_lightspire() -> void:
 		if not compass.mine.has("lightspire"):
 			story.told.emit(Strings.t("ui.lightspire.seen")))
 	day_night.spire_weights = func() -> Vector2: return lightspire_view.amounts
+	_setup_storm()
 	_setup_combat()
+
+
+## S23-2: the Storm Isles: the winds between them, and how they look.
+func _setup_storm() -> void:
+	storm_winds = StormWinds.new()
+	storm_winds.name = "StormWinds"
+	storm_winds.me = func() -> PlayerController: return local_player as PlayerController if is_instance_valid(local_player) else null
+	storm_winds.open = func() -> bool: return Lightspire.lit.has(Lightspire.GREAT)
+	storm_winds.been = func() -> bool: return compass != null and compass.mine.has("storm")
+	storm_winds.bodies = _player_bodies
+	storm_winds.pets = pet_sync
+	storm_winds.setup(world_seed, edit_sync.is_host)
+	storm_winds.told.connect(func(what: String) -> void: story.told.emit(Strings.t("ui.storm.%s" % what)))
+	add_child(storm_winds)
+	if DisplayServer.get_name() == "headless":
+		return
+	storm_view = StormView.new()
+	storm_view.name = "StormView"
+	storm_view.camera = func() -> Camera3D: return get_viewport().get_camera_3d()
+	storm_view.environment = $WorldEnvironment.environment
+	storm_view.daylight = func() -> float: return 1.0 - PetBody.night
+	storm_view.comfort = GameSettings.get_bool(GameSettings.COMFORT_VIEW)
+	storm_view.strike = func(near: float) -> void:
+		if weather_events != null:
+			weather_events.strike(near)
+	storm_view.been = storm_winds.been
+	storm_view.is_drawn = terrain.is_area_meshed
+	add_child(storm_view)
+	storm_view.setup(world_seed)
 
 
 ## S22-2: the crystal creatures there, and the weapons of light.
@@ -2358,6 +2404,46 @@ func _setup_combat() -> void:
 	combat_view.setup(combat)
 	combat_view.say = func(text: String) -> void: story.told.emit(text)
 	add_child(combat_view)
+	_setup_towers()
+
+
+## S23-3: the wind towers of the Storm Isles.
+func _setup_towers() -> void:
+	storm.combat = combat
+	storm.bodies = _player_bodies
+	storm.local_peer = heart.local_peer
+	storm.allow = storage.allow
+	combat.storm = storm
+	storm.told.connect(func(what: String) -> void: story.told.emit(Strings.t("ui.storm.%s" % what)))
+	storm.woke.connect(func(i: int) -> void:
+		combat._on_woke(i)
+		if story.me.is_valid() and StormIsles.here(world_seed, story.me.call()):
+			story.told.emit(Strings.t("ui.storm.woke_%d" % i))
+			if storm.turning.size() == StormTowers.TOWERS.size():
+				story.told.emit(Strings.t("ui.storm.all")))
+	storm.setup(building, world_seed, 1 if edit_sync.is_host else 0)
+	var seconds := func() -> float:  # (nights pass faster; the wind keeps its beat)
+		var clock := day_night.clock
+		return clock.hour / 24.0 * clock.day_length_seconds / (clock.night_speed if clock.is_night(clock.hour) else 1.0)
+	storm_winds.gale = func(at: Vector3) -> Vector3:
+		if StormTowers.isle_of(world_seed, at) != StormTowers.BELLOWS or storm.turning.has(StormTowers.BELLOWS):
+			return Vector3.ZERO
+		var g := StormTowers.gust(seconds.call())
+		if g < 0.05 or StormTowers.in_lee(world_seed, at, func(c: Vector3i) -> bool: return BuildingController.is_solid(building.block_at(c))):
+			return Vector3.ZERO
+		return StormTowers.wind_way(world_seed) * g * StormTowers.GUST
+	if DisplayServer.get_name() == "headless":
+		return
+	storm_towers = StormTowersView.new()
+	storm_towers.name = "StormTowersView"
+	storm_towers.setup(storm)
+	storm_towers.me = storm_winds.me
+	storm_towers.seconds = seconds
+	storm_towers.strike = storm_view.strike
+	storm_towers.swing = func() -> void:
+		if hand_view != null:
+			hand_view.swing()
+	add_child(storm_towers)
 
 
 func _setup_king() -> void:

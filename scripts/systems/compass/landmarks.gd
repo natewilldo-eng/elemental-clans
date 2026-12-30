@@ -47,6 +47,8 @@ static func all(world_seed: int) -> Array:
 			"radius": 8.0 + REACH})
 	if TerrainGenerator.version >= 14:
 		out.append({"id": "lightspire", "name_key": "biome.lightspire", "center": Lightspire.center(world_seed), "radius": Lightspire.RADIUS + 20.0})
+	if StormIsles.exists():
+		out.append({"id": "storm", "name_key": "biome.storm", "center": Vector2(StormIsles.isles(world_seed)[StormIsles.LANDING].at), "radius": 60.0, "above": StormIsles.LEVEL - 10.0})
 	_mutex.lock()
 	_cache[key] = out
 	_mutex.unlock()
@@ -127,6 +129,6 @@ static func reached(list: Array, pos: Vector3, found: Dictionary) -> Array[Strin
 	var out: Array[String] = []
 	var at := Vector2(pos.x, pos.z)
 	for l: Dictionary in list:
-		if not found.has(l.id) and at.distance_to(l.center) <= float(l.radius) and pos.y < float(l.get("below", INF)):
+		if not found.has(l.id) and at.distance_to(l.center) <= float(l.radius) and pos.y < float(l.get("below", INF)) and pos.y > float(l.get("above", -INF)):
 			out.append(l.id)
 	return out

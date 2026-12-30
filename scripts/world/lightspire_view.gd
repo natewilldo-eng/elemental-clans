@@ -216,7 +216,7 @@ func _swing_reach(delta: float, at: Vector3, night: float) -> void:
 		_reach_mat.set_shader_parameter("strength", power * (0.28 + 0.62 * night) + _flash[Lightspire.GREAT] * 2.0)
 	var far := Vector2(at.x - _beyond.position.x, at.z - _beyond.position.z).length()
 	var clear := power * smoothstep(480.0, 760.0, far) * (1.0 - smoothstep(1050.0, 1300.0, far))
-	_beyond.visible = clear > 0.01
+	_beyond.visible = clear > 0.01 and not StormIsles.exists()  # (S23-2: there they are: StormView)
 	if _beyond.visible:
 		var shines := 1.0 - smoothstep(0.0, 0.3, absf(turn))  # (brighter while the beam lies on it)
 		_beyond_mat.albedo_color = Color(0.62, 0.66, 0.84).lerp(GOLD, 0.45 * shines) * lerpf(1.0, 0.35 + 0.4 * shines, night)

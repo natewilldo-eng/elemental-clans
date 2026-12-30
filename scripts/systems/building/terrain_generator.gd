@@ -45,13 +45,15 @@ extends RefCounted
 ##
 ## Version 14 (S22-1): Lightspire, an island in the middle of the first sea (Lightspire). Nothing but open sea is changed.
 ##
+## Version 15 (S23-2): the Storm Isles (StormIsles), high up in open air. No ground is changed.
+##
 ## The next version can be built up the same way: raise DRAFT_VERSION alone (only use_draft() turns it on,
 ## and no save or guest can use it), and to release it raise VERSION and add its golden values.
 
 ## The newest terrain version: new worlds are made with it.
-const VERSION := 14
+const VERSION := 15
 ## The version being built, or VERSION when none is. Not a supported version until VERSION reaches it.
-const DRAFT_VERSION := 14
+const DRAFT_VERSION := 15
 ## The oldest version this game can still build. Worlds from before it (v1, v2: Spike 1 and the first
 ## Spike 2 builds) are refused with a clear message.
 const OLDEST_SUPPORTED := 3
@@ -672,6 +674,8 @@ static func column_at(world_seed: int, x: int, z: int) -> Dictionary:
 			var ore := Ores.column(world_seed, x, z, int(made.h))
 			if not ore.is_empty():
 				made["ore"] = ore
+		if version >= 15:
+			StormIsles.shape(world_seed, made, x, z)
 		return made
 	var h := height_at(world_seed, x, z)
 	var tree := tree_in_cell(world_seed, floori(float(x) / TREE_CELL), floori(float(z) / TREE_CELL))

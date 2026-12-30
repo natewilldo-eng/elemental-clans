@@ -100,6 +100,11 @@ static func land(world_seed: int, t: Vector2i, tint: BiomeTint) -> Image:
 				c = c.darkened(light * 0.35) if light > 0.0 else c.lightened(-light * 0.3)
 				if floorf(here / CONTOUR) > floorf(minf(h[k + 1], h[k + wide]) / CONTOUR):
 					c = c.lerp(INK, 0.22)
+			var isle := StormIsles.at(world_seed, x, z)
+			if not isle.is_empty():  # S23-2: over whatever lies under it, with its shadow at the rim
+				c = GROUND.stone if isle.id in [1, StormIsles.EYE] else GROUND.grass
+				if StormIsles.out_of(world_seed, isle, x, z) > 0.84:
+					c = c.lerp(INK, 0.55)
 			for n: int in [k - 1, k + 1, k - wide, k + wide]:
 				if (h[n] < sea) != wet:
 					c = c.lerp(INK, 0.3)

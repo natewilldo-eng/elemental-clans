@@ -60,7 +60,7 @@ func flight() -> PlaneMotion:
 	return motion as PlaneMotion
 
 
-func setup(p_building: BuildingController, _world_seed: int, host_mode: int, saved: Variant = null, index: int = 0, _taken: Array[Vector3] = []) -> void:
+func setup(p_building: BuildingController, world_seed: int, host_mode: int, saved: Variant = null, index: int = 0, _taken: Array[Vector3] = []) -> void:
 	number = index
 	is_host = host_mode == 1
 	building = p_building
@@ -69,6 +69,7 @@ func setup(p_building: BuildingController, _world_seed: int, host_mode: int, sav
 		return
 	min_y = building.edit_log.min_y
 	motion = _make_motion()
+	flight().wind = func(at: Vector3) -> Vector3: return StormIsles.push(world_seed, at, Lightspire.lit.has(Lightspire.GREAT))
 	building.edit_applied.connect(func(_d: Dictionary) -> void: motion.forget())
 	if load_saved(saved):
 		_begin()

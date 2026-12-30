@@ -85,8 +85,9 @@ func _process(delta: float) -> void:
 	var ratio := minf(_ratio, LAYER / viewer.view_distance) if Vector2(speed.x, speed.z).length() > (SLOW if viewer.view_distance_vertical_ratio < _ratio else FAST) else _ratio
 	if not is_equal_approx(ratio, viewer.view_distance_vertical_ratio):
 		viewer.view_distance_vertical_ratio = ratio
+	var high := StormIsles.here(world_seed, at)  # (S23-2: up there the isles are the ground)
 	viewer.global_position = aim(at, speed, viewer.view_distance * ratio,
-		func(x: int, z: int) -> Variant: return TerrainGenerator.known_height(world_seed, x, z))
+		func(x: int, z: int) -> Variant: return StormIsles.LEVEL - 8 if high else TerrainGenerator.known_height(world_seed, x, z))
 	_help()
 
 

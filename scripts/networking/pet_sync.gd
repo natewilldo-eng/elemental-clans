@@ -709,6 +709,21 @@ func _welcome_back(p: Pet, peer: int, owner_body: Node3D) -> void:
 	_event_to(peer, p, "welcome")
 
 
+## A fall can hurt a pet, but not among the Storm Isles: the wind sets it down softly.
+func _landed(p: Pet, height: float) -> void:
+	var at := p.body.global_position
+	if not StormIsles.under(world_seed, at):
+		p.brain.on_landed(height)
+
+
+## HOST. S23-2: `p` is beside its person at `at` (the wind brought it over).
+func bring_beside(p: Pet, at: Vector3) -> void:
+	p.body.global_position = at + Vector3(0.9, 0.3, 0.7)
+	p.body.velocity = Vector3.ZERO
+	p.body.spirit_glow()
+	p.calm = false
+
+
 ## HOST. The peer pet `p` follows now: its owner if they are in the world, else its leader_id.
 func leader_peer_of(p: Pet) -> int:
 	var mm := get_node_or_null("/root/MultiplayerManager")
@@ -1704,7 +1719,7 @@ func _add_host_pet(d: Dictionary) -> Pet:
 	p.owner_id = str(d.get("owner_id", ""))
 	p.brain.home = find_home()
 	p.brain.event.connect(_on_brain_event.bind(p))
-	p.body.landed.connect(func(h: float) -> void: p.brain.on_landed(h))
+	p.body.landed.connect(func(h: float) -> void: _landed(p, h))
 	p.body.global_position = d.get("pos") if d.get("pos") is Vector3 else spawn_home + new_cat_offset
 	if machine.state != PetStateMachine.State.LOST and d.get("was_lost", false):
 		p.body.global_position = p.brain.home  # it came home while the game was closed
@@ -1736,7 +1751,7 @@ func _add_wild(spot: Dictionary) -> Pet:
 	p.brain.wild_home = spot.pos
 	p.brain.home = find_home()
 	p.brain.event.connect(_on_brain_event.bind(p))
-	p.body.landed.connect(func(h: float) -> void: p.brain.on_landed(h))
+	p.body.landed.connect(func(h: float) -> void: _landed(p, h))
 	p.body.global_position = spot.pos
 	pets[p.id] = p
 	_sync_state(p, true)

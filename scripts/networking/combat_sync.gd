@@ -58,12 +58,16 @@ const ONE_EVERY := 0.4
 const SHARE := 26.0
 const SHARD := "light_shard"
 const NEAR_FOR_USE := 14.0
+## S23-3: `waves.spire` of the fight at the Wreck of the Storm Isles.
+const STORM := 20
 
 var is_host := true
 var local_peer := 1
 var world_seed := 0
 var building: BuildingController
 var spires: LightspireSync
+## S23-3. Optional.
+var storm: StormSync
 ## Callable() -> {peer: Node3D}.
 var bodies: Callable
 ## HOST. Callable(peer) -> bool: dazed, on a break, in a story scene: nobody goes after them.
@@ -131,7 +135,7 @@ func peaceful() -> bool:
 func is_dark(at: Vector3) -> bool:
 	var x := floori(at.x)
 	var z := floori(at.z)
-	return Lightspire.on(world_seed, x, z) and not Lightspire.is_lit(world_seed, x, z)
+	return Lightspire.on(world_seed, x, z) and not Lightspire.is_lit(world_seed, x, z) or storm != null and storm.is_wild(at)
 
 
 ## Where something solid is on the way from `from` to `to`, or null.
@@ -220,7 +224,7 @@ func _strike(hit: Array) -> void:
 		_kept[peer] = got[1]
 	if hurt.is_valid() and points > 0:
 		hurt.call(peer, points)
-	var impulse := (hit[1] as Vector3) * CrystalFight.num(hit[2], "push") + Vector3(0, 3.0, 0)
+	var impulse := (hit[1] as Vector3) * CrystalFight.num(hit[2], "push") + Vector3(0, maxf(CrystalFight.num(hit[2], "lift"), 3.0), 0)
 	if peer == local_peer:
 		knocked.emit(impulse, points)
 	else:
@@ -313,6 +317,9 @@ func pack(at: Vector3, players: int, only: String = "") -> int:
 		kinds.append(CrystalFight.SHARDLING)
 	if rng.randf() < 0.35:
 		kinds[0] = CrystalFight.LANCER
+	var isle := StormTowers.isle_of(world_seed, at) if storm != null else 0
+	if isle > 0:
+		kinds = StormTowers.pack(isle, kinds.size(), rng)
 	if only != "":
 		kinds = [only]
 	var middle: Variant = spot_near(at, PACK_NEAR, PACK_FAR)
@@ -350,19 +357,24 @@ func _next_wave() -> void:
 	for at: Vector3 in _people(all).values():
 		n += 1 if at.distance_to(heart) < HOLDS else 0
 	fight.crowd = clampi(n, 1, 6)
-	_queue = CrystalFight.great_wave(waves.wave, fight.crowd) if waves.spire == Lightspire.GREAT else CrystalFight.wave(waves.wave, fight.crowd)
+	_queue = StormTowers.wave(waves.wave, fight.crowd) if waves.spire == STORM else CrystalFight.great_wave(waves.wave, fight.crowd) if waves.spire == Lightspire.GREAT else CrystalFight.wave(waves.wave, fight.crowd)
 	waves.left = _queue.size()
 	_tell_waves()
 
 
 func _heart() -> Vector3:
-	return Vector3(Lightspire.sites(world_seed)[waves.spire].heart) + Vector3(0.5, 0, 0.5)
+	return heart_of(waves.spire)
+
+
+## Every peer. Where spire `i` is fought for.
+func heart_of(i: int) -> Vector3:
+	return StormTowers.brake(world_seed) if i == STORM else Vector3(Lightspire.sites(world_seed)[i].heart) + Vector3(0.5, 0, 0.5)
 
 
 func _run_waves(delta: float, people: Dictionary) -> void:
 	if waves.is_empty():
 		return
-	if spires.waking != waves.spire or not spires.held:
+	if waves.spire != STORM and (spires.waking != waves.spire or not spires.held):
 		_end_waves()
 		return
 	var heart := _heart()
@@ -375,8 +387,12 @@ func _run_waves(delta: float, people: Dictionary) -> void:
 			for f: CrystalFight.Foe in fight.foes.values():
 				f.again = false
 				fight.sink(f)
-			spires.fall_asleep()
+			var at_wreck: bool = waves.spire == STORM
+			if not at_wreck:
+				spires.fall_asleep()
 			_end_waves()
+			if at_wreck:
+				storm.fought(false)
 			return
 	_pause -= delta
 	if _pause > 0.0:
@@ -403,8 +419,12 @@ func _run_waves(delta: float, people: Dictionary) -> void:
 	_reached.erase(waves.spire)
 	if waves.spire == Lightspire.GREAT:
 		_reward(heart, people)
+	var wreck: bool = waves.spire == STORM
 	_end_waves()
-	spires.release()
+	if wreck:
+		storm.fought(true)
+	else:
+		spires.release()
 
 
 ## HOST. The Nightglass is no more: thanks for everybody who is there, or was a moment ago.
@@ -440,7 +460,7 @@ func _tell_waves() -> void:
 	waves_changed.emit()
 
 
-## Whatever stands where it is bright now bursts.
+## Whatever stands where it is bright now (or calm: S23-3) bursts.
 func _on_woke(_i: int) -> void:
 	if not is_host:
 		return
@@ -549,7 +569,7 @@ func danger(at: Vector3, reach: float = NEAR_FOR_USE) -> bool:
 
 ## For the card of what is to do here.
 func goals_at(at: Vector3) -> Dictionary:
-	if waves.is_empty() or at.distance_to(Vector3(Lightspire.sites(world_seed)[waves.spire].heart)) > HOLDS * 1.4:
+	if waves.is_empty() or at.distance_to(heart_of(waves.spire)) > HOLDS * 1.4:
 		return {}
 	if waves.spire == Lightspire.GREAT and int(waves.wave) > 0:
 		var it: Array = shown.values().filter(func(f: Dictionary) -> bool: return f.kind == NightGlass.KIND)
@@ -557,7 +577,7 @@ func goals_at(at: Vector3) -> Dictionary:
 			{"text": Strings.t("combat.goal.stage", {"n": waves.wave, "all": NightGlass.STAGES}), "done": false},
 			{"text": Strings.t("combat.goal.shell", {"n": ceili(float(it[0].whole) * 100.0) if not it.is_empty() else 100}), "done": false},
 			{"text": Strings.t("combat.goal.open" if not it.is_empty() and it[0].act in ["rest", "reel", "drink"] else "combat.goal.shut"), "done": false}]}
-	return {"title": Strings.t("combat.goal.title"), "lines": [
+	return {"title": Strings.t("combat.goal.title" if waves.spire != STORM else "storm.goal.title_4"), "lines": [
 		{"text": Strings.t("combat.goal.wave", {"n": mini(int(waves.wave) + 1, waves.of), "all": waves.of}), "done": false},
 		{"text": Strings.t("combat.goal.left", {"n": waves.left}), "done": int(waves.left) == 0}]}
 
@@ -579,7 +599,7 @@ func receive_events(list: Variant) -> void:
 
 
 func receive_waves(i: Variant, k: Variant, of: Variant, left: Variant) -> void:
-	if i is int and k is int and of is int and left is int and i <= Lightspire.GREAT and k >= 0 and of >= 0 and of < 20 and left >= 0:
+	if i is int and k is int and of is int and left is int and (i <= Lightspire.GREAT or i == STORM) and k >= 0 and of >= 0 and of < 20 and left >= 0:
 		waves = {} if i < 0 or of == 0 else {"spire": i, "wave": k, "of": of, "left": left}
 		waves_changed.emit()
 

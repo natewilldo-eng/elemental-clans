@@ -6,7 +6,7 @@ extends JeepMotion
 
 const PATH := "res://data/plane.json"
 const DEFAULTS := {"speed": 14.0, "road_speed": 16.0, "reverse_speed": 3.0, "accelerate": 7.0, "coast": 4.0, "brake": 16.0, "turn": 1.6, "wade": 1.0,
-	"lift": 8.0, "fly": 22.0, "cruise": 15.0, "slow": 9.0, "air_accelerate": 7.0, "air_turn": 0.95, "climb": 8.0, "sink": 9.0, "glide": 4.0, "top": 160.0}
+	"lift": 8.0, "fly": 22.0, "cruise": 15.0, "slow": 9.0, "air_accelerate": 7.0, "air_turn": 0.95, "climb": 8.0, "sink": 9.0, "glide": 4.0, "top": 210.0}
 ## How fast it goes up when there is something in its way, and how far ahead it feels for that.
 const LIFT_OVER := 14.0
 static var FEEL: Array[Vector3] = [Vector3(0, 0.7, -2.4), Vector3(0, 0.7, -5.0), Vector3(-2.6, 1.2, -1.0), Vector3(2.6, 1.2, -1.0), Vector3(0, 0.4, 0)]
@@ -20,6 +20,8 @@ var climb := 0.0
 var manned := false
 ## Callable(at: Vector3) -> float: as high as it may go there, or INF. Optional (the kites over Larkfield).
 var ceiling: Callable
+## Callable(at: Vector3) -> Vector3: how the wind drives it there, in blocks a second. Optional (the storm of the Storm Isles).
+var wind: Callable
 ## Seconds for which it is not itself: slow, and swaying (a hawk has caught it).
 var shaken := 0.0
 
@@ -116,6 +118,10 @@ func _fly(delta: float, throttle: float, steer: float) -> void:
 		pos += f * speed * delta
 	else:
 		speed = maxf(speed - 20.0 * delta, rules.num("slow"))
+	var gale: Vector3 = wind.call(pos) if wind.is_valid() else Vector3.ZERO
+	if gale != Vector3.ZERO:
+		pos += gale * delta
+		yaw = rotate_toward(yaw, atan2(-gale.x, -gale.z), minf(gale.length() * 0.09, 2.4) * delta)  # (it is turned round, too)
 	var next := pos.y + _rising * delta
 	if _rising <= 0.0:
 		var s := surface(pos.x, pos.z, pos.y)

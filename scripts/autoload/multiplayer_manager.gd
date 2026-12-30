@@ -92,11 +92,12 @@ extends Node
 ## 90: Lightspire (S22-1: LightspireSync; terrain version 14; blocks 257-268; `welcome` says which spires burn).
 ## 91: fighting there with weapons of light (S22-2: CombatSync; a player's `stance` and `armored`).
 ## 92: Lightspire's finale (S22-5). 93: pets that live at home (S23-1: a pet's state "home"; block 269).
-const PROTOCOL_VERSION := 93
+## 94: the Storm Isles (S23-2: terrain version 15). 95: waking their towers (S23-3: StormSync; two more kinds of foes).
+const PROTOCOL_VERSION := 95
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.
-const TERRAIN_VERSION := 14
+const TERRAIN_VERSION := 15
 const DEFAULT_PORT := 7777
 const DEFAULT_WORLD_SEED := 12345
 const MAX_CLIENTS := 8

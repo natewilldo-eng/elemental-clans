@@ -8,6 +8,8 @@ extends RefCounted
 ##   lancer:    tall, armoured in front. Lowers its lance, and charges; whoever steps aside has its back.
 ##   warden:    (S22-5) broad, behind a wall of crystal that stops everything from in front, until it has struck. A friend has its back.
 ##   nightglass: the thing in the great spire (NightGlass).
+##   boltling:  (S23-3, the Storm Isles) a spark on legs of light: far leaps, at whoever stands highest. A shield in time throws it back.
+##   squall:    (S23-3) a small whirlwind that throws people up in the air. Blows go through it while it whirls; it can be struck when it slows.
 ##
 ##   act: rise -> stalk -> aim -> go -> rest or reel (open to any blow) -> stalk ...; "sink": nobody is left to go after
 ##
@@ -16,7 +18,9 @@ extends RefCounted
 const SHARDLING := "shardling"
 const LANCER := "lancer"
 const WARDEN := "warden"
-const KINDS: Array[String] = [SHARDLING, LANCER, WARDEN, NightGlass.KIND]
+const BOLTLING := "boltling"
+const SQUALL := "squall"
+const KINDS: Array[String] = [SHARDLING, LANCER, WARDEN, NightGlass.KIND, BOLTLING, SQUALL]
 const ACTS: Array[String] = ["rise", "stalk", "aim", "go", "rest", "reel", "sink", "jump", "rain", "drink"]
 const RISE := 1.1
 const SINK := 1.2
@@ -307,6 +311,8 @@ func _nearest(f: Foe, people: Dictionary) -> int:
 	var least := SIGHT
 	for peer: int in people:
 		var d := (people[peer] as Vector3).distance_to(f.pos) - (3.0 if peer == f.prey else 0.0)  # (it does not change its mind at once)
+		if f.kind == BOLTLING:
+			d -= clampf((people[peer] as Vector3).y - f.pos.y, 0.0, 6.0) * 2.0
 		if d < least:
 			least = d
 			best = peer
@@ -357,7 +363,7 @@ func _aim(f: Foe, people: Dictionary) -> void:
 		return
 	var long := num(f.kind, "aim") / fast
 	var way := _flat((people[f.prey] as Vector3) - f.pos)
-	if way.length() > 0.05 and (f.kind == SHARDLING or f.act_t < long * LOCKED):
+	if way.length() > 0.05 and (f.kind in [SHARDLING, SQUALL] or f.act_t < long * LOCKED):
 		f.face = way.normalized()
 	if f.act_t >= long:
 		f.reached.clear()
@@ -423,6 +429,8 @@ func _blow(f: Foe, points: float, from: Vector3, by: int, strong: bool) -> void:
 			through = GLANCES if f.act != "reel" and before > FRONT else 1.0
 		WARDEN:
 			through = 0.0 if not f.act in ["reel", "rest"] and before > WALL else 1.0
+		SQUALL:
+			through = 1.0 if f.act in ["aim", "rest", "reel"] else GLANCES
 		NightGlass.KIND:
 			through = 1.0 if NightGlass.is_open(f) else NightGlass.SHELL
 	var glances := through < 1.0

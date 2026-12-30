@@ -404,3 +404,25 @@ at the same setting, and the full tests pass.
   a post they live where pets always went home to. If the post is broken they move to another one, or back there: none is lost.
 - P (or E at the post) shows who is along and who is at home: "Come with me" and "Send home", from anywhere.
 - At home their needs never run low, so many pets are not many chores.
+
+### S23-2: The Storm Isles, first step (2026-12-29)
+
+- Terrain version 15: six isles about 120 blocks over sea and land, where the beam of Lightspire's great spire points (docs/STORM_ISLES.md). No
+  ground is changed. An older world gets them when it is opened, unless somebody has built up there.
+- The landing isle has a level green runway with lamps, and a roof with beds and a hearth. The others have their own look and an old wind tower
+  each; the Eye stands in the middle of a storm that turns, lightens and can be seen from far off.
+- **Rivers of wind** carry whoever steps in to the next isle, without a kite. One leads back to Lightspire, and once a player has been
+  there another brings them up again. Whoever falls off an isle is caught and set down on it, unhurt. Pets are brought along, and land softly.
+- The storm turns planes round: at the Eye always (for now), and all round the isles until the great spire burns. Planes may fly higher (210).
+- `/storm` goes to the camp there. Nothing new is sent or saved; protocol 94 because the terrain differs.
+
+### S23-3: The four wind towers (2026-12-29)
+
+- Each of the four isles has its own task; the goal card says which, and how far it has come. **The Anvil:** lightning marks the ground where
+  somebody stands and strikes 1.6 seconds later; led into every iron rod it wakes the tower. **The Orchard:** four sails to find and send back.
+  **The Bellows:** three wheels to turn before the first runs down, with gusts in between and walls to stand behind. **The Wreck:** loosen the
+  brake and beat what comes out of the ship, wave by wave (in a peaceful world it simply comes loose).
+- Two new creatures, on those isles by day and night as long as their tower sleeps: **boltlings** (they leap far, at whoever stands highest) and
+  **squalls** (they throw you up; blows go through them until they slow down). Never at the camp on the landing isle, nor where a tower turns.
+- The sails are no longer blocks: they hang still, and turn once the tower is awake. Everybody there gets thanks.
+- Host: StormSync, saved as `storm` (format 56), protocol 95. `/storm 1` to `/storm 4` go to an isle, `/storm wake` wakes the tower there.

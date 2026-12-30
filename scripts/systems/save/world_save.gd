@@ -16,7 +16,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 55
+const FORMAT_VERSION := 56
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -334,7 +334,12 @@ static func migrate(env: Dictionary) -> Dictionary:
 	if v < 55:
 		# v54 -> v55: pets that live at home (S23-1: `at_home` in each). In older worlds they all come along.
 		data["format_version"] = 55
-	# if v < 56: ...future migration steps go here, in order...
+	if v < 56:
+		# v55 -> v56: which wind towers of the Storm Isles turn (S23-3): none yet.
+		if not data.get("storm") is Dictionary:
+			data["storm"] = {}
+		data["format_version"] = 56
+	# if v < 57: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 
@@ -407,12 +412,12 @@ static func terrain_version_of(envelope: Dictionary) -> int:
 
 
 ## Gives the world in `save` (a successful load()) the catacombs if its terrain is version 8 (S5-36), the hedge mazes
-## if it is 9 (S7-9), the caves if it is 10 (S8-2), coal and iron in the rock if it is 11 (S8-12), and the Hollow King's halls if it is 12 (S14-3), and Lightspire if it is 13 (S22-1; not where someone changed something on the spot): those versions only add to the one before. Where someone has built or dug in the way, the land stays
+## if it is 9 (S7-9), the caves if it is 10 (S8-2), coal and iron in the rock if it is 11 (S8-12), and the Hollow King's halls if it is 12 (S14-3), and Lightspire if it is 13 (S22-1; not where someone changed something on the spot), and the Storm Isles if it is 14 (S23-2; the same): those versions only add to the one before. Where someone has built or dug in the way, the land stays
 ## as it is. Sets TerrainGenerator.version, Catacombs.closed, Mazes.closed, Caves.closed and ThroneHalls.closed for the world. Returns false if its terrain cannot be built.
 static func use_terrain_of(save: Dictionary) -> bool:
 	var env: Dictionary = save.envelope
 	var made_with := terrain_version_of(env)
-	if made_with in [8, 9, 10, 11, 12, 13]:
+	if made_with in [8, 9, 10, 11, 12, 13, 14]:
 		var log: WorldEditLog = save.log
 		var edits := {}
 		for key: Variant in log.chunk_keys():
@@ -428,10 +433,13 @@ static func use_terrain_of(save: Dictionary) -> bool:
 		Catacombs.close(env.get("closed_catacombs"))
 		if made_with <= 12 and TerrainGenerator.use_version(13):
 			env["closed_thrones"] = ThroneHalls.closed_by(log.world_seed, edits)
-		env["terrain_version"] = 13
-		if Lightspire.may_rise(log.world_seed, changed) and TerrainGenerator.use_version(14):
-			env["terrain_version"] = 14
-			_clear_the_island(env, log.world_seed)
+		if made_with <= 13:
+			env["terrain_version"] = 13
+			if Lightspire.may_rise(log.world_seed, changed) and TerrainGenerator.use_version(14):
+				env["terrain_version"] = 14
+				_clear_the_island(env, log.world_seed)
+		if terrain_version_of(env) == 14 and StormIsles.may_rise(log.world_seed, changed) and TerrainGenerator.use_version(15):
+			env["terrain_version"] = 15
 	Lightspire.light((env.lightspire as Dictionary).get("lit") if env.get("lightspire") is Dictionary else null)
 	Catacombs.close(env.get("closed_catacombs"))
 	Mazes.close(env.get("closed_mazes"))

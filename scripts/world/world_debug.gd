@@ -29,6 +29,7 @@ func register(console: DebugConsole) -> void:
 	console.add_command("ship", cmd_ship)
 	console.add_command("king", cmd_king)
 	console.add_command("lightspire", cmd_lightspire)
+	console.add_command("storm", cmd_storm)
 	console.add_command("fight", cmd_fight)
 	console.add_command("arms", cmd_arms)
 	console.add_command("town", cmd_town)
@@ -227,6 +228,21 @@ func cmd_lightspire(args: PackedStringArray) -> String:
 	else:
 		(w.local_player as PlayerController).respawn(Lightspire.camp_spot(w.world_seed, 0))
 	return Strings.t("debug.lightspire")
+
+
+## S23-2: /storm: to the camp on the landing isle of the Storm Isles; S23-3: /storm 1 to 4: to that isle; /storm wake: its tower turns (host).
+func cmd_storm(args: PackedStringArray) -> String:
+	if not w.edit_sync.is_host or w.local_player == null:
+		return Strings.t("debug.host_only")
+	if not StormIsles.exists():
+		return Strings.t("debug.storm_no")
+	if args.size() > 0 and args[0] == "wake":
+		w.storm.wake(StormTowers.isle_of(w.world_seed, w.local_player.global_position))
+	elif args.size() > 0 and args[0].is_valid_int() and args[0].to_int() in StormTowers.TOWERS:
+		(w.local_player as PlayerController).respawn(StormIsles.back_on(w.world_seed, StormIsles.isles(w.world_seed)[args[0].to_int()]))
+	else:
+		(w.local_player as PlayerController).respawn(StormIsles.camp_spot(w.world_seed))
+	return Strings.t("debug.storm")
 
 
 ## S22-2: /fight: a pack comes up near you, where Lightspire is dark; /fight lancer: one lancer (host).
