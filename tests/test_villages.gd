@@ -223,6 +223,10 @@ func test_a_village_comes_to_life_a_little_at_a_time() -> void:
 	for i in 400:
 		var before := npcs.residents.size()
 		far._process(1.0)
+		if far.awake.is_empty() and far._task >= 0:  # (S22-4: the seed is asked on the worker thread first)
+			WorkerThreadPool.wait_for_task_completion(far._task)
+			far._task = -1
+			far._looked = far._asked
 		if far._steps.is_empty() and far.awake.has(v.id):
 			break
 		if far._steps.size() > 0:

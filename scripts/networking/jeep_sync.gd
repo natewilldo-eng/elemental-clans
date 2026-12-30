@@ -558,10 +558,23 @@ func load_saved(d: Variant) -> bool:
 
 # --- Every peer -------------------------------------------------------------------------------------
 
+## An empty one this far from the player here is seen to only this often (S22-4).
+const IDLE_FAR := 100.0
+const IDLE_SECONDS := 0.5
+var _idle_left := 0.0
+
+
 func _process(delta: float) -> void:
 	if not known:
 		return
 	_net_age += delta
+	if _is_idle():
+		_idle_left -= delta
+		if _idle_left > 0.0:
+			return
+		_idle_left = IDLE_SECONDS
+	else:
+		_idle_left = 0.0
 	var ahead := JeepMotion.forward_of(_net.yaw) * float(_net.speed) * (0.0 if is_host else minf(_net_age, 0.15))
 	var k := clampf((20.0 if is_host else 12.0) * delta, 0.0, 1.0)
 	var to: Vector3 = _net.pos + ahead
@@ -578,6 +591,20 @@ func _process(delta: float) -> void:
 	if _body != null:
 		_body.show_at(shown, delta, seats[0] != 0, float(hour.call()) if hour.is_valid() else 12.0)
 	_seat_riders(turned)
+
+
+## Nobody and nothing is in it, it stands where it is drawn, and the player here is far from it.
+func _is_idle() -> bool:
+	if (shown.pos as Vector3).distance_squared_to(_net.pos) > 0.01 or absf(float(_net.speed)) > 0.01:
+		return false
+	for peer: int in seats:
+		if peer != 0:
+			return false
+	for id: String in pet_ids:
+		if id != "":
+			return false
+	var me: PlayerController = local_player.call() if local_player.is_valid() else null
+	return me != null and me.global_position.distance_squared_to(_net.pos) > IDLE_FAR * IDLE_FAR
 
 
 ## Puts whoever rides in their seat, on every peer. This peer's player turns with it.

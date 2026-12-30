@@ -135,7 +135,8 @@ func move_step(order: Dictionary, delta: float) -> void:
 		_rest_left = REST_CHECK
 	else:
 		_rest_left = 0.0
-	if pose == "away" or not _ground_ready():
+	_held = pose == "away" or not _ground_ready()
+	if _held:
 		velocity = Vector3.ZERO
 		return
 	_unstick()
@@ -192,7 +193,11 @@ func _at_rest(order: Dictionary) -> bool:
 
 ## True if it stands on the ground and nothing pushes it.
 func is_still() -> bool:
-	return _push == Vector3.ZERO and is_on_floor() and velocity.length_squared() < 0.0001
+	return _push == Vector3.ZERO and (is_on_floor() or _held) and velocity.length_squared() < 0.0001
+
+
+## It is kept where it is: hidden away, or on land that is not loaded.
+var _held := false
 
 
 ## S4-6: true if the pet's body (a little above its feet) is in water.

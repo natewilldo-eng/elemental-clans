@@ -34,6 +34,8 @@ var _steps: Array[Callable] = []
 var _gradually := false
 var _since := CHECK_SECONDS
 var _task := -1
+var _asked: Array[Vector3] = []  # where the players were when the worker thread was last asked
+var _looked: Array[Vector3] = []  # and where that is done
 
 
 func _process(delta: float) -> void:
@@ -48,6 +50,8 @@ func _process(delta: float) -> void:
 	var at: Array[Vector3] = []
 	for body: Node3D in (bodies.call() as Dictionary).values():
 		at.append(body.global_position)
+		if not _is_known(body.global_position):
+			continue  # put down somewhere new (S22-4): the seed is asked on the worker thread first, which took 0.2 s here
 		_gradually = true
 		var woke := wake_near(body.global_position, 1)
 		_gradually = false
@@ -56,6 +60,17 @@ func _process(delta: float) -> void:
 			return
 	# What is a little further on is worked out on a worker thread and remembered, so that it is quick when they get there (S6-7).
 	_task = WorkerThreadPool.add_task(_look_ahead.bind(world_seed, at), false, "far places")
+	_asked = at
+	if not at.all(_is_known):
+		_since = CHECK_SECONDS  # (as soon as that is done)
+
+
+## True if what stands round `pos` has been worked out ahead (_look_ahead).
+func _is_known(pos: Vector3) -> bool:
+	for p in _looked:
+		if Vector2(p.x - pos.x, p.z - pos.z).length_squared() < AHEAD * AHEAD:
+			return true
+	return false
 
 
 ## Takes the steps that wait, first come first served, for about `usec` microseconds: at least one.
@@ -102,6 +117,7 @@ func _end_task() -> void:
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+		_looked = _asked
 
 
 func _notification(what: int) -> void:

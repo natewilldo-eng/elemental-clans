@@ -572,3 +572,23 @@ func test_every_world_has_one_on_dry_level_ground() -> void:
 			assert_eq(JeepRules.home(s, m), at, "the same every time")
 			print("jeep home v%d seed %d: %s (%d from spawn)" % [v, s, at.pos, Vector2(at.pos.x, at.pos.z).length()])
 	TerrainGenerator.version = TerrainGenerator.VERSION
+
+
+func test_an_empty_jeep_far_away_is_left_alone() -> void:  # S22-4
+	var j := JeepSync.new()
+	var me := (load("res://scenes/player/player.tscn") as PackedScene).instantiate() as PlayerController
+	host.add_child(me)
+	me.global_position = Vector3(JeepSync.IDLE_FAR + 20, 0, 0)
+	assert_false(j._is_idle(), "nobody to be far from")
+	j.local_player = func() -> PlayerController: return me
+	assert_true(j._is_idle())
+	j.seats[0] = 7
+	assert_false(j._is_idle(), "somebody drives it")
+	j.seats[0] = 0
+	j._net.pos = Vector3(5, 0, 0)
+	assert_false(j._is_idle(), "it is still on its way there")
+	j._net.pos = Vector3.ZERO
+	me.global_position = Vector3(20, 0, 0)
+	assert_false(j._is_idle(), "close by")
+	me.free()
+	j.free()

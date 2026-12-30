@@ -28,8 +28,8 @@ the other four, and in the middle, it is dark.
 |------|------|-------|
 | 1 (S22-1) | The land (terrain version 14), its crystals and blocks, the heartstones, relighting, the camps | built |
 | 2 (S22-2) | Weapons of light: blade, shield, **a bow with arrows of light**; armour; shardlings and lancers, which come while a spire wakes | built; the family tries it before anything else is built |
-| 3 (S22-3) | Wardens, the thing in the great spire (a long fight, harder with more players), a creature to befriend | to do |
-| 4 (S22-4) | The earth tool, doors and lifts that light moves, murals that hint at a third chapter | to do |
+| 3 (S22-5) | Wardens, the thing in the great spire (a long fight, harder with more players), a creature to befriend | to do |
+| 4 (S22-6) | The earth tool, doors and lifts that light moves, murals that hint at a third chapter | to do |
 
 ### Weapons (step 2)
 

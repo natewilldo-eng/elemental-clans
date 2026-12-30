@@ -355,9 +355,6 @@ func _physics_process(delta: float) -> void:
 		_look_for_people()
 	for p: Pet in pets.values():
 		p.company_left -= delta
-		if not p.wild and rides.is_valid() and rides.call(p.id) != null:
-			p.waiting = false  # JeepSync keeps it in its seat
-			continue
 		# S18-1: with nobody anywhere near (its land is not even loaded) it is seen to a few times a second only.
 		p.owed += delta
 		var here := p.body.global_position
@@ -367,6 +364,9 @@ func _physics_process(delta: float) -> void:
 			continue
 		var step := p.owed
 		p.owed = 0.0
+		if not p.wild and rides.is_valid() and rides.call(p.id) != null:
+			p.waiting = false  # JeepSync keeps it in its seat
+			continue
 		if owner_away(p) or (not p.wild and is_riding.is_valid() and is_riding.call(leader_peer_of(p))):
 			# Its owner is not in the world, or off in the jeep: it waits where it is (never lost) until they come back.
 			p.waiting = true

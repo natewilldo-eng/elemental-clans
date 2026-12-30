@@ -183,3 +183,29 @@ func test_a_far_chest_can_be_opened_and_stays_open() -> void:
 		assert_eq(sync.get_child_count(), count, "once only")
 		far.free()
 		sync.free())
+
+
+func test_a_far_place_is_worked_out_on_a_thread_before_it_is_made() -> void:  # S22-4
+	_in_draft(func() -> void:
+		var f := _place(12345, Regions.FALLS)
+		var body := Node3D.new()
+		host.add_child(body)
+		body.global_position = Vector3(f.center.x + 50, 60, f.center.y)
+		var sync := StructureSync.new()
+		sync.setup(12345, null, 1)
+		var far := FarPlaces.new()
+		far.world_seed = 12345
+		far.structures = sync
+		far.hour = func() -> float: return 12.0
+		far.bodies = func() -> Dictionary: return {1: body}
+		far._process(0.0)
+		assert_true(far.awake.is_empty(), "not in the frame they are put down there")
+		WorkerThreadPool.wait_for_task_completion(far._task)
+		far._task = -1
+		far._looked = far._asked
+		for i in 300:
+			far._process(0.02)
+		assert_true(sync.spots.has(f.id + "/falls_nook/chest"), "soon after")
+		far.free()
+		sync.free()
+		body.free())

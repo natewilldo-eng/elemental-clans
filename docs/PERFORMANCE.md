@@ -254,3 +254,26 @@ really being drawn on the way.
 - The viewer stayed with the plane: from 50 blocks up it loaded sky, and it always came too late for where the plane was going.
 - Threads hardly help: 1 thread makes 17 squares (16 x 16 columns) a second, 2 make 16, 4 make 21, 6 make 25. GDScript calls cost more
   the more threads make them. So: fewer calls a column.
+
+## S22-4: the family's world again, a first look (2026-12-29)
+
+The family laptop, 1280 x 720, Low, vsync off, a copy of the family's world (about 48,000 edits, 14 pets, 6 planes, 4 jeeps). Before the changes
+below; one run each, and the same scene swings between 38 and 60 fps from run to run.
+
+| Scene | Average | 99th percentile | Worst |
+|-------|---------|-----------------|-------|
+| Home | 38, 48 fps | 57, 51 ms | 58, 100 ms |
+| The town, put down there / there | 34 / 41 fps | 73 / 44 ms | 209 / 57 ms |
+| Lightspire, put down there (no fight) | 42 fps | 79 ms | 138 ms |
+| The fight with the Snuffer (/heart) | 41 fps | 78 ms | 136 ms |
+
+At home, of 16.4 ms a frame: 12 go when nothing in the world runs its scripts, about 3 when all bars and windows are hidden, 5 without 3D drawing (they
+overlap). It is the same wherever the player is.
+
+Changed, and not measured in a window yet:
+- **Far places** near somebody put down in a new spot are asked of the seed on the worker thread first (the 209 ms and 157 ms frames).
+- **Creatures** on land that is not loaded think 16 times a second, not 60; who rides where is asked only of a pet that is about to think.
+- **Jeeps and planes** that are empty and over 100 blocks away are seen to twice a second.
+
+Left: the 46 canvas layers of bars and windows, most of them empty; 75 ms and 65 ms once when the silent valley and the airfield are looked up after a
+world opens; the villains' fights and Lightspire's waves.
