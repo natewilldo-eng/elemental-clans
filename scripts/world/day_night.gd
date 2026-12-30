@@ -50,6 +50,8 @@ var rainbow := 0.0
 ## (Weather.RAIN, FOG or CLEAR; "": as it comes; not saved).
 var world_seed := 0
 var weather_set := ""
+## S23-5: Callable() -> String: what a small wind tower makes of the weather where the player here stands (WindTowers.weather_at; "": nothing).
+var local_weather: Callable
 
 var _env: Environment
 var _sky: ProceduralSkyMaterial
@@ -129,6 +131,9 @@ func _process(delta: float) -> void:
 
 ## S5-10: how much of `kind` (Weather.RAIN or FOG) there is now, everywhere alike.
 func weather_amount(kind: String) -> float:
+	var near: String = local_weather.call() if local_weather.is_valid() else ""
+	if near != "":
+		return 1.0 if near == kind else 0.0
 	if weather_set != "":
 		return 1.0 if weather_set == kind or (weather_set == Weather.STORM and kind == Weather.RAIN) else 0.0
 	return Weather.amount(world_seed, kind, clock.day, clock.hour)
@@ -136,7 +141,7 @@ func weather_amount(kind: String) -> float:
 
 ## How much snow lies in the Christmas season (0..1); weather the host has set goes first.
 func snow_lying() -> float:
-	if weather_set != "":
+	if weather_set != "" or (local_weather.is_valid() and local_weather.call() != ""):
 		return weather_amount(Weather.RAIN)
 	return Christmas.lying(world_seed, clock.day, clock.hour)
 

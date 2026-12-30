@@ -434,3 +434,13 @@ at the same setting, and the full tests pass.
 - [x] He runs; the storm ends for good, and is saved. A rematch at any time. Peaceful: the lever stops the engine.
 - [x] Nimbucks on the green isles once it is calm; with one beside you, you land softly.
 - [x] Storm glass, wind blade, wind chimes, weather vane, a cloak. (Wind sails and the small wind tower for home: S23-5.)
+
+### S23-5 and S22-6: What the calm sky shows, and light and earth to build with (2026-12-29)
+
+- [x] **Wind sails** (storm glass, sticks and leaves) for a rowboat or a mended plane: right click beside it. Boats go 1.6 times as fast, planes 1.25. Taking the boat up gives the sail back.
+- [x] **A small wind tower** for home: a right click chooses clear, rain, fog or as it comes, for 72 blocks round it. Everybody there sees and hears it; it waters fields, and clear melts the snow. The vane says so.
+- [x] **The earth staff**: raises 3 by 3 blocks of soft ground by one, and with Shift lowers them. Rock, buildings and the ground under anybody's feet are left alone.
+- [x] **Doors and lifts of light**: an arrow of light, or the Dawn Lens beside them, opens and shuts all that touch one another; a lift carries whoever holds Space up its beam, and lets them down softly.
+- [x] **Five painted stones** at the wind towers and on the Eye, and on calm nights a ring of seven lights under the sea. They hint at a land that is only an idea: nobody has chosen it yet.
+- [x] The lever on the Eye stood inside the tower: it stands before it, in the open, on level ground (test: test_wright.gd).
+- [x] Speed: a pet caught on the edge of a block "fell" faster and faster without moving, and took 2.4 ms of every step. It hops free (docs/PERFORMANCE.md).

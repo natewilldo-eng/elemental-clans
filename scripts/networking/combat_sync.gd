@@ -26,6 +26,8 @@ extends Node
 signal knocked(impulse: Vector3, hurts: int)
 ## Every peer: [[what, id, where], ...] (CrystalFight.events).
 signal happened(events: Array)
+## HOST: an arrow of light has struck a wall or the ground at `at` (S22-6: LightWorks).
+signal arrow_ended(at: Vector3)
 signal arrow_flies(id: int, from: Vector3, vel: Vector3, by: int)
 ## Every peer: a wave has begun (`wave` from 0), or all are beaten (wave == of), or it was given up (spire -1).
 signal waves_changed
@@ -247,6 +249,9 @@ func _tell_events(all: Dictionary) -> void:
 		return
 	var list := fight.events.duplicate()
 	fight.events.clear()
+	for e: Array in list:
+		if e[0] == "arrow":
+			arrow_ended.emit(e[2])
 	for peer: int in all:
 		if peer != local_peer and is_instance_valid(all[peer]):
 			var at := (all[peer] as Node3D).global_position

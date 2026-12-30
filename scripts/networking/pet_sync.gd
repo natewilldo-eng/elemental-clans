@@ -367,7 +367,7 @@ func _physics_process(delta: float) -> void:
 		# S18-1: with nobody anywhere near (its land is not even loaded) it is seen to a few times a second only.
 		p.owed += delta
 		var here := p.body.global_position
-		if p.calm and p.owed < CALM_SECONDS and p.body.is_still():
+		if (p.calm or p.body.is_held()) and p.owed < CALM_SECONDS and p.body.is_still():
 			continue  # it stands, sits or lies there: it need not think sixty times a second
 		if p.owed < FAR_SECONDS and not players.is_empty() and players.all(func(at: Vector3) -> bool: return at.distance_squared_to(here) > FAR_AWAY * FAR_AWAY):
 			continue

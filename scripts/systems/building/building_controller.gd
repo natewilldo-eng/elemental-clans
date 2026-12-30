@@ -352,22 +352,25 @@ func workable(id: int, item: String) -> bool:
 			return Farming.is_farmland(id) or Farming.is_crop(id)
 		"sickle":
 			return Farming.is_ripe(id)
+		EarthWork.KIND:
+			return EarthWork.is_soft(id)
 	return false
 
 
 ## The local player uses the tool in slot `held` on the block at `cell` (workable). A client asks the host.
-func request_work(cell: Vector3i, held: int, eye: Variant = null) -> Dictionary:
+## `down`: the other way round (the Earth Staff lowers the ground instead of raising it).
+func request_work(cell: Vector3i, held: int, eye: Variant = null, down: bool = false) -> Dictionary:
 	if send_work.is_valid():
-		send_work.call(cell, held)
+		send_work.call(cell, held, down)
 		return {"ok": false, "error": "sent", "pending": true}
-	var result := host_work(LOCAL_PLAYER_ID, cell, eye, inventory, held)
+	var result := host_work(LOCAL_PLAYER_ID, cell, eye, inventory, held, down)
 	if not result.ok:
 		edit_rejected.emit(result.error)
 	return result
 
 
 ## HOST. `player_id` uses the tool in slot `held` of `inv` on the block at `cell`.
-func host_work(player_id: int, cell: Vector3i, eye: Variant, inv: Inventory, held: int) -> Dictionary:
+func host_work(player_id: int, cell: Vector3i, eye: Variant, inv: Inventory, held: int, down: bool = false) -> Dictionary:
 	if inv == null:
 		return {"ok": false, "error": "no_inventory"}
 	var id := block_at(cell)
@@ -380,6 +383,8 @@ func host_work(player_id: int, cell: Vector3i, eye: Variant, inv: Inventory, hel
 	var kind := registry.dig_kind(inv.working_item(held))
 	if kind == "can":
 		return _water(player_id, cell if Farming.is_farmland(id) else cell + Vector3i.DOWN, eye, inv, held)
+	if kind == EarthWork.KIND:
+		return _shape_earth(cell, eye, inv, held, down)
 	if kind == "sickle":
 		return _reap(player_id, cell, eye, inv, held)
 	var now := BlockLibrary.turned(id) if kind == "hammer" else -1
@@ -406,6 +411,24 @@ func host_work(player_id: int, cell: Vector3i, eye: Variant, inv: Inventory, hel
 	if kind == "shovel" or kind == "hoe":
 		_lose_footing(player_id, cell, now, inv)
 	return result
+
+
+## S22-6, HOST. Callable(cell) -> bool: somebody (a player, a pet, a villager) is in it. Optional.
+var somebody_in: Callable
+
+
+## HOST. S22-6: the Earth Staff in slot `held` raises the ground round `cell`, or lowers it (EarthWork).
+func _shape_earth(cell: Vector3i, eye: Variant, inv: Inventory, held: int, down: bool) -> Dictionary:
+	if eye is Vector3 and (eye as Vector3).distance_to(Vector3(cell) + Vector3.ONE * 0.5) > edit_log.max_reach:
+		return {"ok": false, "error": "out_of_reach"}
+	var moved := 0
+	for change: Array in EarthWork.changes(cell, down, block_at, somebody_in):
+		if world_edit(change[0], int(change[1])).ok:
+			moved += 1
+	if moved == 0:
+		return {"ok": false, "error": "no_room"}
+	inv.wear(held, TerrainGenerator.roll(edit_log.seq, cell.z, cell.x * 7919 + cell.y))
+	return {"ok": true, "delta": {"seq": edit_log.seq}}
 
 
 ## HOST. S15-6: the charm in slot `held` is spent on `cell`, unless nothing can grow there.

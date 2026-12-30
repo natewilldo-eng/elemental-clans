@@ -63,6 +63,23 @@ func _ready() -> void:
 	_age = randf() * 10.0
 
 
+var _sail: Node3D
+
+
+## S23-5: a mast with a wind sail before the rower, or none.
+func set_sail(on: bool) -> void:
+	if on == (_sail != null):
+		return
+	if not on:
+		_sail.queue_free()
+		_sail = null
+		return
+	_sail = _part(PetShape.mesh([PetShape.box(Vector3(0.09, 2.9, 0.09), Vector3(0, 1.6, -0.5), RIM), PetShape.box(Vector3(1.9, 0.07, 0.07), Vector3(0, 2.95, -0.5), RIM),
+		PetShape.box(Vector3(1.7, 1.45, 0.04), Vector3(0, 2.2, -0.58), Color("#cfe6ee")), PetShape.box(Vector3(0.34, 1.45, 0.05), Vector3(0, 2.2, -0.585), Color("#7fb4cf")),
+		PetShape.box(Vector3(1.75, 0.06, 0.06), Vector3(0, 1.45, -0.52), RIM)]), true)
+	add_child(_sail)
+
+
 static func _part(m: Mesh, shadow: bool) -> MeshInstance3D:
 	var out := MeshInstance3D.new()
 	out.mesh = m

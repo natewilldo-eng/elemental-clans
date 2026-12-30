@@ -131,6 +131,8 @@ var spawn_yaw := 0.0
 var void_y := -80.0
 ## Seconds of stagger left after a soft landing (0 = none).
 var stagger := 0.0
+## S22-6: Callable(at: Vector3) -> float: how high (y) the lift of light under `at` carries, -INF without one (LightWorks.lift_top).
+var lift: Callable
 ## Callable() -> bool: true while this player holds something to glide with (the world sets it).
 var can_glide: Callable
 ## True while gliding. Synced to every peer (player.tscn), which shows the kite.
@@ -626,7 +628,14 @@ func _physics_process(delta: float) -> void:
 	elif gliding:
 		velocity.y = maxf(velocity.y, -GLIDE_FALL_SPEED)
 		speed = GLIDE_SPEED
-	_go_on_diving(dir != Vector3.ZERO and not flying)
+	var lifted: float = lift.call(global_position) if lift.is_valid() and water == 0 and not flying else -INF
+	if lifted > -INF:
+		if not typing and Input.is_action_pressed("jump"):
+			velocity.y = LightWorks.RISE if global_position.y < lifted - 1.9 else 0.0
+			_jumped = true
+		elif not is_on_floor():
+			velocity.y = maxf(velocity.y, -FLOAT_FALL_SPEED)
+	_go_on_diving(dir != Vector3.ZERO and not flying and lifted == -INF)
 	if water == 2 and not flying:
 		var rise := not typing and Input.is_action_pressed("jump")
 		var swim := swim_velocity(sprinting, head.rotation.x, true)

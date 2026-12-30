@@ -291,3 +291,20 @@ Looked at and left alone: 38 of the 46 canvas layers of bars and windows are emp
 some 28 creatures at 0.05 to 0.1 ms for each that is awake.
 
 Left: 80 ms and 50 ms once when the silent valley and the airfield are looked up after a world opens.
+
+## 2026-12-29: before build 253 (S23-5)
+
+Measured in the family's world, on the same laptop:
+
+| Scene | Before | After |
+|-------|--------|-------|
+| Home | 41 fps, 99th percentile 52 ms, worst 59 ms | 52 fps, 49 ms, 49 ms |
+| The town, put down there | 29 fps, 103 ms, 121 ms | 32 fps, 83 ms, 109 ms |
+| The Storm Isles, put down there / there | 50 / 54 fps, 73 / 58 ms | not measured again |
+| The fight on the Eye | 35 fps, 79 ms, 126 ms | 46 fps, 72 ms, 102 ms |
+
+- **A pet squeezed between two blocks** never stood and never fell: its speed downwards grew without end (132 blocks a second), and with it what
+  each step cost (2.4 ms for one pet, sixty times a second). It hops now, and nothing falls faster than 45. Not in every run: only when it happened.
+- **Creatures on land that has no ground to stand on yet** were lifted and fell again sixty times a second. They wait.
+- **The light puzzle of an old city** asked the seed for every block in the way of its light (65 ms) as somebody came near. It waits for the land.
+- **The iron kites** share one shape. The first moment of the fight still has one frame of some 43 ms more.

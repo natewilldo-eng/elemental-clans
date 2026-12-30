@@ -140,6 +140,12 @@ func move_step(order: Dictionary, delta: float) -> void:
 		velocity = Vector3.ZERO
 		return
 	_unstick()
+	if _lifts > LIFTS and order.target == null and _push == Vector3.ZERO:
+		if not test_move(global_transform, Vector3.DOWN * 0.1):
+			_held = true  # the land is there but not solid yet (far off): it waits on top of it
+			velocity = Vector3.ZERO
+			return
+		_lifts = 0
 	var want := Vector3.ZERO
 	if order.target != null:
 		var to: Vector3 = order.target - global_position
@@ -164,11 +170,17 @@ func move_step(order: Dictionary, delta: float) -> void:
 		if _blocked:
 			velocity.y = species.jump_velocity  # hop up a block (a cat's 7 clears 1.2 blocks)
 	else:
-		velocity.y -= GRAVITY * delta
+		velocity.y = maxf(velocity.y - GRAVITY * delta, -FASTEST_FALL)
 		if species.wings != "":
 			velocity.y = maxf(velocity.y, -DRIFT_SPEED)
 			_air_top = global_position.y  # never a hard landing
+	var fell_from := global_position.y
 	move_and_slide()
+	if is_on_floor():
+		_lifts = 0
+	elif velocity.y < -WEDGED and not swimming and fell_from - global_position.y < WEDGED * delta * 0.2:
+		velocity.y = species.jump_velocity  # caught on the edge of a block, with nothing under it: it hops free
+		_air_top = global_position.y
 	var stepped := false
 	if want != Vector3.ZERO and is_on_floor() and is_on_wall() and velocity.y <= 0.0:
 		stepped = StepUp.try(self, want * delta, STEP_HEIGHT, STEP_FORWARD) > 0.0
@@ -185,6 +197,14 @@ func move_step(order: Dictionary, delta: float) -> void:
 	_was_on_floor = is_on_floor()
 
 
+## S23-5: a creature never falls faster than this (blocks a second); and one that "falls" this fast and does not move is caught.
+const FASTEST_FALL := 45.0
+const WEDGED := 5.0
+## How many times it was lifted out of the ground since it last stood on it: after LIFTS, the ground is not solid yet.
+const LIFTS := 4
+var _lifts := 0
+
+
 ## True if nothing is moving this body: no order to go anywhere, on the ground, not pushed or falling.
 func _at_rest(order: Dictionary) -> bool:
 	return order.target == null and order.teleport == null and not order.get("place") is Vector3 and pose != "away" \
@@ -198,6 +218,11 @@ func is_still() -> bool:
 
 ## It is kept where it is: hidden away, or on land that is not loaded.
 var _held := false
+
+
+## True if it is kept where it is, whatever it would like to do.
+func is_held() -> bool:
+	return _held
 
 
 ## S4-6: true if the pet's body (a little above its feet) is in water.
@@ -403,6 +428,7 @@ func _unstick() -> void:
 		cell.y += 1
 		lifted = true
 	if lifted:
+		_lifts += 1
 		global_position.y = cell.y + 0.01
 		velocity.y = 0.0
 		_air_top = global_position.y

@@ -11,10 +11,13 @@ const DEFAULTS := {"speed": 14.0, "road_speed": 16.0, "reverse_speed": 3.0, "acc
 const LIFT_OVER := 14.0
 static var FEEL: Array[Vector3] = [Vector3(0, 0.7, -2.4), Vector3(0, 0.7, -5.0), Vector3(-2.6, 1.2, -1.0), Vector3(2.6, 1.2, -1.0), Vector3(0, 0.4, 0)]
 const BANK := 0.6
+## S23-5: how many times faster wind sails make it.
+const SAILS := 1.25
 ## Off a ledge at least this high above the ground, and this fast, it flies.
 const LEDGE := 1.4
 
 var in_air := false
+var boost := 1.0
 ## What the pilot asks for: -1 (down) to 1 (up). And whether there is one.
 var climb := 0.0
 var manned := false
@@ -81,7 +84,7 @@ func _take_off(straight_up: bool) -> void:
 func _fly(delta: float, throttle: float, steer: float) -> void:
 	stopped_by = ""
 	depth = 0
-	var goal := rules.num("fly") if throttle > 0.0 else rules.num("slow") if throttle < 0.0 else rules.num("cruise")
+	var goal := rules.num("fly") * boost if throttle > 0.0 else rules.num("slow") if throttle < 0.0 else rules.num("cruise") * boost
 	var up := climb * rules.num("climb" if climb > 0.0 else "sink")
 	if not manned:
 		goal = rules.num("slow")

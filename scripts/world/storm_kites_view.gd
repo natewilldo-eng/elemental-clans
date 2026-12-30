@@ -106,16 +106,27 @@ static func make_kite() -> Node3D:
 ## An iron one: a dart of plates with a lamp in its nose. Its nose is -Z.
 static func make_iron(eye: StandardMaterial3D) -> Node3D:
 	var out := Node3D.new()
-	var parts: Array = [PetShape.box(Vector3(0.36, 0.36, 3.0), Vector3.ZERO, IRON), PetShape.box(Vector3(0.08, 0.9, 0.9), Vector3(0, 0.5, 1.2), Color("#8f3d2c"))]
-	for i in 5:
-		for side: float in [-1.0, 1.0]:
-			parts.append(PetShape.box(Vector3(0.42, 0.08, 1.9 - 0.32 * i), Vector3(side * (0.36 + 0.4 * i), 0.06 * i, 0.35 + 0.17 * i), IRON.lightened(0.06 * (i % 2 + 1))))
-	out.add_child(_part(parts))
+	if _iron_mesh == null:
+		_iron_mesh = PetShape.mesh(_iron_parts())
+	var body := JeepBody._mesh(_iron_mesh, JeepBody._paint(), true)
+	body.visibility_range_end = 0.0
+	out.add_child(body)
 	var lamp := BaronView._ball(Vector3.ONE * 0.5, Color(0.95, 0.8, 0.45), 2.0)
 	lamp.material_override = eye
 	lamp.position = Vector3(0, 0, -1.6)
 	out.add_child(lamp)
 	return out
+
+
+static var _iron_mesh: Mesh  # (they are all alike)
+
+
+static func _iron_parts() -> Array:
+	var parts: Array = [PetShape.box(Vector3(0.36, 0.36, 3.0), Vector3.ZERO, IRON), PetShape.box(Vector3(0.08, 0.9, 0.9), Vector3(0, 0.5, 1.2), Color("#8f3d2c"))]
+	for i in 5:
+		for side: float in [-1.0, 1.0]:
+			parts.append(PetShape.box(Vector3(0.42, 0.08, 1.9 - 0.32 * i), Vector3(side * (0.36 + 0.4 * i), 0.06 * i, 0.35 + 0.17 * i), IRON.lightened(0.06 * (i % 2 + 1))))
+	return parts
 
 
 func _make(f: StormKites) -> void:

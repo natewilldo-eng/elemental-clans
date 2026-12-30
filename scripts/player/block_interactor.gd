@@ -27,6 +27,8 @@ signal food_used(slot: int, item: String)
 signal bitten(item: String, how: String)
 signal not_hungry
 ## S7-18: a rowboat in hand, on the water below `cell` (null: no water in reach), facing `yaw`.
+## S23-5: a right click with a wind sail in slot `slot`.
+signal sail_used(slot: int)
 signal boat_used(slot: int, cell: Variant, yaw: float)
 ## S15-4: a sled in hand, on the ground at the open `cell` (null: nothing in reach).
 signal sled_used(slot: int, cell: Variant, yaw: float)
@@ -203,7 +205,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and has_target and controller.workable(_voxel_tool.get_voxel(target), selected_item()):
-		controller.request_work(target, selected, camera.global_position)  # S6-21
+		controller.request_work(target, selected, camera.global_position, Input.is_action_pressed("sprint"))  # S6-21; (Shift: the Earth Staff lowers)
 		tapped.emit()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
@@ -215,6 +217,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			start_eating()
 		else:
 			tool_used.emit(selected_item())  # tools work anywhere, even pointing at the sky
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
+			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and selected_item() == SailSync.ITEM and not at_something():
+		sail_used.emit(selected)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and selected_item() == BoatSync.ITEM:
@@ -243,7 +249,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				bed_used.emit(target)
 			elif BlockLibrary.is_chest(id):
 				chest_used.emit(target)
-			elif BlockLibrary.is_chair(id) or BlockLibrary.is_sign(id) or BlockLibrary.is_tape_player(id) or id in [BlockLibrary.WAYSTONE, BlockLibrary.PET_POST, BlockLibrary.WEATHER_VANE, TerrainGenerator.HEARTSTONE, TerrainGenerator.HEARTSTONE_LIT]:
+			elif BlockLibrary.is_chair(id) or BlockLibrary.is_sign(id) or BlockLibrary.is_tape_player(id) or id in [BlockLibrary.WAYSTONE, BlockLibrary.PET_POST, BlockLibrary.WEATHER_VANE, BlockLibrary.WIND_TOWER, TerrainGenerator.HEARTSTONE, TerrainGenerator.HEARTSTONE_LIT]:
 				furniture_used.emit(target)
 			elif FestiveShapes.is_present(id) or ChristmasSync.trimmed(id, selected_item()) >= 0:
 				festive_used.emit(target)
@@ -273,7 +279,7 @@ func at_something() -> bool:
 	if not has_target:
 		return false
 	var id: int = _voxel_tool.get_voxel(target)
-	return id in [BlockLibrary.WORKBENCH, BlockLibrary.KILN, BlockLibrary.HEARTH, BlockLibrary.BED, BlockLibrary.BED_HEAD, BlockLibrary.WAYSTONE, BlockLibrary.PET_POST, BlockLibrary.WEATHER_VANE, TerrainGenerator.HEARTSTONE, TerrainGenerator.HEARTSTONE_LIT] \
+	return id in [BlockLibrary.WORKBENCH, BlockLibrary.KILN, BlockLibrary.HEARTH, BlockLibrary.BED, BlockLibrary.BED_HEAD, BlockLibrary.WAYSTONE, BlockLibrary.PET_POST, BlockLibrary.WEATHER_VANE, BlockLibrary.WIND_TOWER, TerrainGenerator.HEARTSTONE, TerrainGenerator.HEARTSTONE_LIT] \
 		or BlockLibrary.is_chest(id) or BlockLibrary.is_chair(id) or BlockLibrary.is_sign(id) or BlockLibrary.is_tape_player(id) or FestiveShapes.is_present(id) or BlockLibrary.usable(id)
 
 

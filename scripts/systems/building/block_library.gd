@@ -111,7 +111,13 @@ const PET_POST := 269
 ## S23-4: from the Storm Isles: wind chimes to hang up (WindChimes), and a vane that says what weather comes (World.read_vane).
 const WIND_CHIMES := 270
 const WEATHER_VANE := 271
-const LAST_ID := 271
+## S23-5: a small wind tower that decides the weather round it (WindTowers). S22-6: doors and lifts of light crystal (LightWorks).
+const WIND_TOWER := 272
+const LIGHT_DOOR := 273
+const LIGHT_DOOR_OPEN := 274
+const LIGHT_LIFT := 275
+const LIGHT_LIFT_ON := 276
+const LAST_ID := 276
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE}
@@ -260,6 +266,7 @@ const COLORS := {
 	TerrainGenerator.HEARTSTONE: Color(0.36, 0.3, 0.48), TerrainGenerator.HEARTSTONE_LIT: Color(1.0, 0.88, 0.6),
 	TerrainGenerator.CRYSTAL_LAMP: Color(1.0, 0.88, 0.6), TerrainGenerator.SPIRE_BRICKS: Color(0.62, 0.6, 0.69),
 	PET_POST: Color(0.72, 0.55, 0.33), WIND_CHIMES: Color(0.72, 0.84, 0.9), WEATHER_VANE: Color(0.78, 0.6, 0.3),
+	WIND_TOWER: Color(0.62, 0.6, 0.56), LIGHT_DOOR: Color(0.98, 0.86, 0.6), LIGHT_DOOR_OPEN: Color(0.98, 0.86, 0.6), LIGHT_LIFT: Color(0.8, 0.72, 0.6), LIGHT_LIFT_ON: Color(1.0, 0.88, 0.58),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -369,6 +376,8 @@ static func item_block(id: int) -> int:
 		return TerrainGenerator.BERRY_BUSH  # (its berries come too: BuildingController)
 	if id == PET_BOWL_FULL:
 		return PET_BOWL
+	if id in [LIGHT_DOOR_OPEN, LIGHT_LIFT_ON]:
+		return id - 1
 	if id in [TerrainGenerator.LIGHT_VEIN, TerrainGenerator.DULL_VEIN]:
 		return TerrainGenerator.SPIRESTONE
 	if id in [TerrainGenerator.DARK_CRYSTAL, TerrainGenerator.DARK_SHARDS, TerrainGenerator.HEARTSTONE, TerrainGenerator.HEARTSTONE_LIT]:
@@ -636,6 +645,15 @@ static func boxes(id: int) -> Array[AABB]:
 			for i in 5:
 				var low := 0.3 + 0.08 * absf(i - 1.5)
 				out.append(AABB(Vector3(0.155 + 0.15 * i, low, 0.46), Vector3(0.08, 0.84375 - low, 0.08)))
+		WIND_TOWER:  # a foot, a body, and a cap (its sails: WindTowers)
+			out.append(AABB(Vector3(0.125, 0.0, 0.125), Vector3(0.75, 0.1875, 0.75)))
+			out.append(AABB(Vector3(0.1875, 0.1875, 0.1875), Vector3(0.625, 0.4375, 0.625)))
+			out.append(AABB(Vector3(0.25, 0.625, 0.25), Vector3(0.5, 0.3125, 0.5)))
+			out.append(AABB(Vector3(0.3125, 0.9375, 0.3125), Vector3(0.375, 0.0625, 0.375)))
+		LIGHT_DOOR_OPEN:  # four thin edges of light
+			for x: float in [0.0, 0.9375]:
+				for z: float in [0.0, 0.9375]:
+					out.append(AABB(Vector3(x, 0.0, z), Vector3(0.0625, 1.0, 0.0625)))
 		WEATHER_VANE:  # a pole, an arrow, and a fin to catch the wind
 			out.append(AABB(Vector3(0.46875, 0.0, 0.46875), Vector3(0.0625, 0.9375, 0.0625)))
 			out.append(AABB(Vector3(0.375, 0.0, 0.375), Vector3(0.25, 0.0625, 0.25)))
@@ -811,7 +829,7 @@ static func is_lying(id: int) -> bool:
 
 ## True for blocks you walk (or swim) straight through: air, plants, torches and water.
 static func walk_through(id: int) -> bool:
-	return id == TerrainGenerator.AIR or id in PLANTS or id == TORCH or FestiveShapes.is_flag(id) or is_vine(id) or is_water(id)
+	return id == TerrainGenerator.AIR or id in PLANTS or id == TORCH or id == LIGHT_DOOR_OPEN or FestiveShapes.is_flag(id) or is_vine(id) or is_water(id)
 
 
 ## True for water you can swim in: still water, falling water (a waterfall, S4-8) and water that has
@@ -853,10 +871,10 @@ static func shaped_model(id: int, opaque: Material, cutout: Material, glow: Mate
 		var moved := SurfaceTool.new()
 		moved.append_from(boxes_mesh(_gate_across(way), tiles_for(id)), 0, Transform3D(Basis.IDENTITY, Vector3(gate_swing_dir(way)) * 0.5))
 		m.mesh = moved.commit()
-	m.set_material_override(0, glow if id in [TORCH, SKYSTONE_LAMP, WAYSTONE] else (cutout if is_ladder(id) or is_vine(id) else opaque))
+	m.set_material_override(0, glow if id in [TORCH, SKYSTONE_LAMP, WAYSTONE, LIGHT_DOOR_OPEN] else (cutout if is_ladder(id) or is_vine(id) else opaque))
 	m.collision_aabbs = parts
 	m.culls_neighbors = false
-	if id == TORCH or is_vine(id):
+	if id == TORCH or id == LIGHT_DOOR_OPEN or is_vine(id):
 		m.set_mesh_collision_enabled(0, false)  # walk through it; the box is only for aiming at it
 		m.transparency_index = 2
 	if is_ladder(id):
@@ -1274,6 +1292,12 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.PET_POST)
 		WIND_CHIMES:
 			return all.call(BlockTextures.Tile.WIND_CHIMES)
+		WIND_TOWER:
+			return all.call(BlockTextures.Tile.STONE_BRICKS)
+		LIGHT_DOOR, LIGHT_DOOR_OPEN:
+			return all.call(BlockTextures.Tile.LIGHT_DOOR)
+		LIGHT_LIFT, LIGHT_LIFT_ON:
+			return all.call(BlockTextures.Tile.LIGHT_LIFT if id == LIGHT_LIFT else BlockTextures.Tile.LIGHT_LIFT_ON)
 		WEATHER_VANE:
 			return all.call(BlockTextures.Tile.WEATHER_VANE)
 		SIGN, WALL_SIGN:

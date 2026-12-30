@@ -89,8 +89,8 @@ func attach(p_building: BuildingController, host_mode: int = -1) -> void:
 		_send(1, &"req_edit", [pos.x, pos.y, pos.z, block_id, held])
 	building.send_toggle = func(cell: Vector3i) -> void:
 		_send(1, &"req_toggle", [cell.x, cell.y, cell.z])
-	building.send_work = func(cell: Vector3i, held: int) -> void:
-		_send(1, &"req_work", [cell, held])
+	building.send_work = func(cell: Vector3i, held: int, down: bool) -> void:
+		_send(1, &"req_work", [cell, held, down])
 	local_inventory = Inventory.new(building.registry)
 	if _pending_inventory != null:
 		inventory_sync(_pending_inventory)
@@ -195,17 +195,17 @@ func handle_toggle(sender: int, x: Variant, y: Variant, z: Variant) -> Dictionar
 
 
 ## HOST. A client uses the tool in slot `held` on the block at `cell` (S6-21). Checked like an edit.
-func handle_work(sender: int, cell: Variant, held: Variant) -> Dictionary:
+func handle_work(sender: int, cell: Variant, held: Variant, down: Variant = false) -> Dictionary:
 	if building == null or not _is_joined(sender):
 		return {"ok": false, "error": "not_joined"}
-	if not (cell is Vector3i and held is int):
+	if not (cell is Vector3i and held is int and down is bool):
 		return {"ok": false, "error": "malformed"}
 	if not allow_rate(sender, Time.get_ticks_msec()):
 		return {"ok": false, "error": "too_fast"}
 	var body: Node3D = player_for.call(sender) if player_for.is_valid() else null
 	if body == null:
 		return {"ok": false, "error": "no_player"}
-	return building.host_work(sender, cell, body.global_position + Vector3(0, EYE_HEIGHT, 0), building.inventories.get(sender), held)
+	return building.host_work(sender, cell, body.global_position + Vector3(0, EYE_HEIGHT, 0), building.inventories.get(sender), held, down)
 
 
 ## Moves inventory slot `from` onto `to` for the local player (the inventory screen). The host does
@@ -300,11 +300,11 @@ func req_edit(x: Variant, y: Variant, z: Variant, block_id: Variant, held: Varia
 
 ## C -> H. Use a shovel or a builder's hammer on a block (S6-21).
 @rpc("any_peer", "call_remote", "reliable")
-func req_work(cell: Variant, held: Variant) -> void:
+func req_work(cell: Variant, held: Variant, down: Variant) -> void:
 	if not is_host:
 		return
 	var sender := _sender()
-	var r := handle_work(sender, cell, held)
+	var r := handle_work(sender, cell, held, down)
 	if not r.ok and r.error != "not_joined":
 		_send(sender, &"edit_rejected", [str(r.error)])
 

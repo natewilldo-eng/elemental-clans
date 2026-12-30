@@ -12,6 +12,8 @@ const PLANE_EVENTS := {"found": "plane.found", "parts": "plane.parts", "nothing"
 
 ## Which of them it is: 0 to 5 (its colour).
 var number := 0
+## HOST. S23-5: it carries wind sails (SailSync).
+var sail := false
 ## HOST. It has a place in the world.
 var placed := false
 ## HOST. Optional: Callable() -> bool: it stands behind a door that is still shut.
@@ -72,7 +74,12 @@ func setup(p_building: BuildingController, world_seed: int, host_mode: int, save
 	flight().wind = func(at: Vector3) -> Vector3: return StormIsles.push(world_seed, at, Lightspire.lit.has(Lightspire.GREAT))
 	building.edit_applied.connect(func(_d: Dictionary) -> void: motion.forget())
 	if load_saved(saved):
+		sail = (saved as Dictionary).get("sail") == true
 		_begin()
+
+
+func body_shown() -> PlaneBody:
+	return _body as PlaneBody
 
 
 ## HOST. It stands at `at` from now on, unless it has a place already.
@@ -130,6 +137,7 @@ func to_save() -> Dictionary:
 	if not placed:
 		return {}
 	var out := super()
+	out.sail = sail
 	if flight().in_air:  # (it is found again on the ground)
 		out.pos = [_dry.pos.x, _dry.pos.y, _dry.pos.z]
 		out.yaw = _dry.yaw

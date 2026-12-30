@@ -30,7 +30,7 @@ from each other. The first three steps are built.
   harder than the Nightglass: there, about one in three fell once, which was right.
 - **To befriend:** the **nimbuck**, a small cloud-coloured ram on the green isles, once the storm is over. With one along you land softly from any height.
 - **To bring home:** storm glass from the wreck of his machine, and from it a wind blade (its strong swing throws a gust), wind chimes, and a weather
-  vane that says what weather comes; a cloak to wear. Not built yet, and moved to step 4: wind sails for planes and boats, and a small wind tower that
+  vane that says what weather comes; a cloak to wear. And since step 4: wind sails for planes and boats, and a small wind tower that
   decides the weather round your home.
 
 ## What does not change
@@ -46,7 +46,7 @@ from each other. The first three steps are built.
 | 1 (S23-2) | The isles in the sky, the runway, the rivers of wind, being caught when you fall, the storm seen from afar | built |
 | 2 (S23-3) | The four towers and their challenges, lightning, squalls and boltlings | built; the family tries it |
 | 3 (S23-4) | Iron kites, the Stormwright, the nimbuck, what there is to bring home | built; the family tries it |
-| 4 (S23-5) | What the calm sky shows next; wind sails; the small wind tower for home | to do |
+| 4 (S23-5) | What the calm sky shows next (painted stones, and lights under the sea); wind sails; the small wind tower for home | built |
 
 ## The last fight (S23-4)
 

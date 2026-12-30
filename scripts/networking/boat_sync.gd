@@ -44,6 +44,8 @@ class Boat:
 	var id := 0
 	var seats: Array[int] = [0, 0]  # peer ids: [rower, passenger], 0 for nobody
 	var pet := ""
+	## HOST. S23-5: it carries a wind sail (SailSync).
+	var sail := false
 	var body: BoatBody
 	## Where it is drawn, and what the host last said.
 	var shown := {"pos": Vector3.ZERO, "yaw": 0.0, "speed": 0.0}
@@ -315,9 +317,11 @@ func handle_take(peer: int, id: Variant, now_msec: int = -1) -> String:
 		return "too_fast"
 	if b.seats != [0, 0]:
 		return _refuse(peer, "in_use")
-	if not inv.can_add(item, 1):
+	if not inv.can_add(item, 1) or (b.sail and not inv.can_add(SailSync.ITEM, 1)):
 		return _refuse(peer, "bag_full")
 	inv.add(item, 1)
+	if b.sail:
+		inv.add(SailSync.ITEM, 1)
 	receive_gone(b.id)
 	_send_all(&"boat_gone", [b.id])
 	_refuse(peer, "taken")
@@ -397,7 +401,7 @@ func handle_request(sender: int) -> void:
 
 ## HOST. Saved as "boats".
 func to_save() -> Array:
-	return boats.values().map(func(b: Boat) -> Dictionary: return {"pos": [b.motion.pos.x, b.motion.pos.y, b.motion.pos.z], "yaw": b.motion.yaw})
+	return boats.values().map(func(b: Boat) -> Dictionary: return {"pos": [b.motion.pos.x, b.motion.pos.y, b.motion.pos.z], "yaw": b.motion.yaw, "sail": b.sail})
 
 
 func load_saved(saved: Variant) -> void:
@@ -405,7 +409,7 @@ func load_saved(saved: Variant) -> void:
 		var c: Variant = d.get("pos") if d is Dictionary else null
 		var y: Variant = d.get("yaw") if d is Dictionary else null
 		if boats.size() < MAX_BOATS and c is Array and (c as Array).size() == 3 and (c as Array).all(_is_number) and _is_number(y):
-			_add(Vector3(c[0], c[1], c[2]), float(y))
+			_add(Vector3(c[0], c[1], c[2]), float(y)).sail = d.get("sail") == true
 
 
 static func _is_number(v: Variant) -> bool:

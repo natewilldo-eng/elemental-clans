@@ -638,3 +638,28 @@ func test_a_pet_down_inside_a_bed_steps_up_onto_the_cushion() -> void:
 	assert_eq(PetBody.small_top(bed, Vector3(0.02, 0.0, 0.5)), 0.0, "beside the bed, not in it")
 	assert_eq(PetBody.small_top(TerrainGenerator.GRASS, Vector3(0.5, 0.0, 0.5)), 0.0)
 	assert_near(PetBody.small_top(BlockLibrary.LANTERN, Vector3(0.5, 0.2, 0.5)), 0.62, 0.001)
+
+
+## S23-5: caught between two edges with nothing under it, a pet "fell" faster and faster without moving, and took
+## more and more of the computer's time.
+func test_a_pet_caught_on_an_edge_hops_free() -> void:
+	# Squeezed between two walls, a little too close together for it.
+	var a := _static_box(Vector3(1, 12, 6), Vector3(-0.5 - 0.17, 0, 0))
+	var b := _static_box(Vector3(1, 12, 6), Vector3(0.5 + 0.17, 0, 0))
+	var cat := PetBody.new()
+	cat.setup(true, null)
+	host.add_child(cat)
+	cat.global_position = Vector3(0, 3, 0)
+	await host.get_tree().physics_frame
+	await host.get_tree().physics_frame
+	var hopped := false
+	var fastest := 0.0
+	for i in 600:
+		cat.move_step({"target": null, "pose": "idle", "speed": 0.0, "teleport": null}, 1.0 / 60.0)
+		hopped = hopped or cat.velocity.y > 1.0
+		if i > 300:
+			fastest = minf(fastest, cat.velocity.y)
+	assert_true(hopped, "it hops when it is caught")
+	assert_true(fastest > -20.0, "and does not go on falling faster where it hangs (%.0f)" % fastest)
+	for n: Node in [cat, a, b]:
+		n.free()

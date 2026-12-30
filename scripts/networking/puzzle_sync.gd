@@ -94,7 +94,7 @@ func steps_for(p: StructurePlacer.Placement) -> Array[Callable]:
 			for z in range(p.origin.z, p.origin.z + p.structure.size.z):
 				_cells[Vector3i(x, p.to_world(b.pos).y, z)] = key
 		out.append(_make_view.bind(key))
-		out.append(_look.bind(key))
+		out.append(_look_soon.bind(key))
 	return out
 
 
@@ -314,6 +314,33 @@ func handle_turn(sender: int, key: Variant, index: Variant) -> String:
 
 
 ## Draws `key` as it is now. On the host, light that reaches the stone solves it.
+## S23-5: a place far off (keys): their light is worked out once the land there is loaded, since asking the seed for
+## every block in its way takes long. After LAND_WAIT seconds it is done anyway (somebody else may be there).
+const LAND_WAIT := 12.0
+var _unseen: Dictionary = {}
+var _unseen_left := 0.0
+
+
+func _look_soon(key: String) -> void:
+	if building == null or building.is_land_there(puzzles[key].beam, 14):
+		_look(key)
+	else:
+		_unseen[key] = LAND_WAIT
+
+
+func _process(delta: float) -> void:
+	_unseen_left -= delta
+	if _unseen.is_empty() or _unseen_left > 0.0:
+		return
+	_unseen_left = 0.4
+	for key: String in _unseen.keys():
+		_unseen[key] -= 0.4
+		if _unseen[key] <= 0.0 or building.is_land_there(puzzles[key].beam, 14):
+			_unseen.erase(key)
+			_look(key)
+			return  # (one at a time)
+
+
 func _look(key: String) -> void:
 	var light := light_of(key)
 	if is_host and light.hit and not is_solved(key):

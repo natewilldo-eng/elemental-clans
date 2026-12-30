@@ -398,3 +398,17 @@ func test_what_storm_glass_makes() -> void:
 	assert_true(WindChimes.tone(2).data.size() > 1000)
 	chimes.queue_free()
 	c.queue_free()
+
+
+## The lever stands in the open: once it was inside the tower, where nobody could have pulled it.
+func test_one_can_walk_up_to_the_lever() -> void:
+	for s: int in [SEED, 777, 2026]:
+		var at := StormTowers.engine(s)
+		var built := {}
+		for x in range(-2, 3):
+			for z in range(-1, 5):
+				var c := Vector3i(at.floor()) + Vector3i(x, 0, z)
+				for y in range(0, 3):
+					built[Vector2i(x, z)] = built.get(Vector2i(x, z), true) and BlockLibrary.walk_through(TerrainGenerator.block_at(s, c.x, c.y + y, c.z))
+		assert_true(built[Vector2i(0, 1)] and built[Vector2i(0, 2)] and built[Vector2i(0, 3)], "free before it in world %d" % s)
+		assert_true(at.distance_to(StormTowers.eye_ground(s)) > 7.0, "outside the tower")

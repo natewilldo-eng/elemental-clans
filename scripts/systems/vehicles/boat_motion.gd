@@ -7,6 +7,8 @@ extends RefCounted
 ## Half its width and length.
 const HALF := Vector2(0.6, 1.25)
 const SPEED := 7.0
+## S23-5: how many times faster a wind sail makes it.
+const SAILS := 1.6
 const BACK_SPEED := 2.5
 const ACCELERATE := 4.0
 const DRAG := 2.6
@@ -26,6 +28,7 @@ var block_at: Callable
 var pos := Vector3.ZERO
 var yaw := 0.0
 var speed := 0.0
+var boost := 1.0
 var afloat := true
 ## What the last step ran into: "", "shore" or "someone".
 var stopped_by := ""
@@ -107,7 +110,7 @@ func step(delta: float, throttle: float, steer: float, boats: Array = [], people
 		_moved = pos != was
 		return
 	throttle = clampf(throttle, -1.0, 1.0)
-	var goal := throttle * (SPEED if throttle > 0.0 else BACK_SPEED)
+	var goal := throttle * (SPEED * boost if throttle > 0.0 else BACK_SPEED)
 	speed = move_toward(speed, goal, (ACCELERATE if absf(goal) > absf(speed) or goal * speed < 0.0 else DRAG) * delta)
 	var turned := wrapf(yaw - clampf(steer, -1.0, 1.0) * TURN * (0.55 + 0.45 * minf(absf(speed) / 3.0, 1.0)) * delta, -PI, PI)
 	var go := JeepMotion.forward_of(turned) * speed * delta

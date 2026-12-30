@@ -70,7 +70,7 @@ static func has_shape(p_item: String) -> bool:
 
 static func _mesh_of(p_item: String) -> ArrayMesh:
 	if not _meshes.has(p_item):
-		_meshes[p_item] = SoftShape.mesh(_light(p_item)) if LightWeapons.is_weapon(p_item) else SoftShape.mesh(_bell()) if p_item == ThiefSync.BELL else SoftShape.mesh(_glass()) if p_item == ShipSync.GLASS else PetShape.mesh(_rod() if p_item == Fishing.ROD else boxes(p_item, _registry.dig_kind(p_item)))
+		_meshes[p_item] = SoftShape.mesh(_light(p_item)) if LightWeapons.is_weapon(p_item) or p_item == EarthWork.ITEM else SoftShape.mesh(_bell()) if p_item == ThiefSync.BELL else SoftShape.mesh(_glass()) if p_item == ShipSync.GLASS else PetShape.mesh(_rod() if p_item == Fishing.ROD else boxes(p_item, _registry.dig_kind(p_item)))
 	return _meshes[p_item]
 
 
@@ -140,6 +140,10 @@ static func _light(p_item: String) -> Array:
 				at = to
 			out.append(SoftShape.shape(Vector3.ONE * 0.05, at, GOLD))
 		return out
+	if p_item == EarthWork.ITEM:  # (S22-6: a branch with a crystal in its fork)
+		var branch := Color(0.45, 0.31, 0.18)
+		return [SoftShape.shape(Vector3(0.05, 0.95, 0.05), Vector3(0, 0.25, 0), branch, Vector3.ZERO, SoftShape.PILL), SoftShape.shape(Vector3(0.04, 0.22, 0.04), Vector3(0, 0.78, 0.06), branch, Vector3(0.5, 0, 0), SoftShape.PILL),
+			SoftShape.shape(Vector3(0.04, 0.22, 0.04), Vector3(0, 0.78, -0.06), branch, Vector3(-0.5, 0, 0), SoftShape.PILL), SoftShape.shape(Vector3.ONE * 0.13, Vector3(0, 0.9, 0), Color(0.98, 0.8, 0.45))]
 	if p_item == LightWeapons.WIND_BLADE:  # (S23-4: pale blue and silver, bent like a wing)
 		var sky := Color(0.62, 0.88, 1.0)
 		var silver := Color(0.74, 0.78, 0.86)

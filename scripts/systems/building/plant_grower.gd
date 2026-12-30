@@ -47,6 +47,8 @@ var to_look: Dictionary = {}
 var fields: Dictionary = {}
 ## Callable() -> bool: whether it rains now. Optional.
 var raining: Callable
+## S23-5: Callable(pos: Vector3) -> String: what a small wind tower makes of the weather there ("": nothing). Optional.
+var tower_weather: Callable
 var waiting: Dictionary = {}
 
 ## HOST. Callable() -> Array of positions of the players. Not set (tests): everything is looked at, wherever it is.
@@ -229,6 +231,11 @@ func grow_all() -> int:
 	return count
 
 
+func _rains_on(pos: Vector3i) -> bool:
+	var made: String = tower_weather.call(Vector3(pos)) if tower_weather.is_valid() else ""
+	return made == Weather.RAIN if made != "" else raining.is_valid() and bool(raining.call())
+
+
 ## What the block at `pos` would grow: {at: the cell that changes, id: into what}, or {}. (Whether dirt has
 ## open sky is left to grow(): it takes longer.)
 func what_grows(pos: Vector3i) -> Dictionary:
@@ -238,7 +245,7 @@ func what_grows(pos: Vector3i) -> Dictionary:
 	if Farming.is_crop(id):
 		return {"at": pos, "id": id + 1} if not Farming.is_ripe(id) and building.block_at(pos + Vector3i.DOWN) == Farming.FARMLAND_WET else {}
 	if Farming.is_farmland(id):
-		var wet: bool = Farming.water_near(pos, building.block_at) or (raining.is_valid() and raining.call() and open_sky(pos))
+		var wet: bool = Farming.water_near(pos, building.block_at) or (_rains_on(pos) and open_sky(pos))
 		if wet == (id == Farming.FARMLAND_WET):
 			return {}
 		return {"at": pos, "id": Farming.FARMLAND_WET if wet else Farming.FARMLAND}

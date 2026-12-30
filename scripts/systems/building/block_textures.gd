@@ -70,8 +70,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# The pet post (S23-1)
 	PET_POST,
 	# Wind chimes and a weather vane (S23-4)
-	WIND_CHIMES, WEATHER_VANE }
-const TILE_COUNT := 137
+	WIND_CHIMES, WEATHER_VANE,
+	# Doors and lifts that light moves (S22-6)
+	LIGHT_DOOR, LIGHT_LIFT, LIGHT_LIFT_ON }
+const TILE_COUNT := 140
 ## Bark on its side -> the bark it is.
 const LYING_OF := {Tile.LOG_LYING: Tile.LOG_SIDE, Tile.BIRCH_LYING: Tile.BIRCH_SIDE, Tile.PINE_LYING: Tile.PINE_SIDE, Tile.ELDER_LYING: Tile.ELDER_SIDE}
 
@@ -179,7 +181,7 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_kiln(img, rng, false)
 		Tile.KILN_TOP:
 			_kiln(img, rng, true)
-		Tile.FABRIC, Tile.BOOKS, Tile.LAMP, Tile.SIGN, Tile.PET_BED_TOP, Tile.PET_POST, Tile.WIND_CHIMES, Tile.WEATHER_VANE:
+		Tile.FABRIC, Tile.BOOKS, Tile.LAMP, Tile.SIGN, Tile.PET_BED_TOP, Tile.PET_POST, Tile.WIND_CHIMES, Tile.WEATHER_VANE, Tile.LIGHT_DOOR, Tile.LIGHT_LIFT, Tile.LIGHT_LIFT_ON:
 			_furniture(img, rng, kind)
 		Tile.RUG_RED:
 			_rug(img, rng, Color(0.7, 0.24, 0.22))
@@ -640,6 +642,18 @@ static func _furniture(img: Image, rng: RandomNumberGenerator, kind: int) -> voi
 								c = Color(0.95, 0.94, 0.88)
 				Tile.WIND_CHIMES:  # a wooden bar above, pipes of pale glass below
 					c = Color(0.55, 0.38, 0.22) if y < 5 else Color(0.66, 0.84, 0.93).lightened(0.25 if x % 5 == 1 else 0.0)
+				Tile.LIGHT_DOOR:  # panes of light crystal in a brass frame, a sun in the middle
+					var far := Vector2(x - 15.5, y - 15.5).length()
+					c = Color(0.99, 0.88, 0.64).lightened(0.18 if (x + y) % 9 < 2 else 0.0)
+					if x < 2 or y < 2 or x > 29 or y > 29 or (far > 7.0 and far < 9.0):
+						c = Color(0.72, 0.52, 0.27)
+					elif far <= 7.0:
+						c = Color(1.0, 0.96, 0.8)
+				Tile.LIGHT_LIFT, Tile.LIGHT_LIFT_ON:  # stone, with an arrow that glows when it runs
+					var arrow := (absi(x - 16) <= y - 7 and y < 17) or (absi(x - 16) < 4 and y >= 17 and y < 26)
+					c = Color(0.62, 0.58, 0.54).darkened(0.1 if x < 2 or y < 2 or x > 29 or y > 29 else 0.0)
+					if arrow:
+						c = Color(1.0, 0.92, 0.62) if kind == Tile.LIGHT_LIFT_ON else Color(0.42, 0.4, 0.4)
 				Tile.WEATHER_VANE:  # brass, green in places
 					c = Color(0.8, 0.61, 0.29).darkened(0.12 if (x + y) % 7 == 0 else 0.0)
 					if y > 24:

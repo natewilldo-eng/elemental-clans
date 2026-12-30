@@ -30,6 +30,27 @@ func _ready() -> void:
 	_sound.max_distance = 90.0
 
 
+var _sails: Node3D
+
+
+## S23-5: wind sails on the tips of the upper wing and at the tail, or none.
+func set_sail(on: bool) -> void:
+	if on == (_sails != null):
+		return
+	if not on:
+		_sails.queue_free()
+		_sails = null
+		return
+	var pale := Color("#cfe6ee")
+	var blue := Color("#7fb4cf")
+	var parts: Array = [PetShape.box(Vector3(0.05, 0.7, 0.8), Vector3(0, 2.05, 2.0), pale, Vector3(-0.35, 0, 0))]
+	for side: float in [-1.0, 1.0]:
+		parts.append(PetShape.box(Vector3(0.05, 0.85, 1.05), Vector3(side * 3.35, 2.35, -0.85), pale, Vector3(-0.3, 0, side * -0.2)))
+		parts.append(PetShape.box(Vector3(0.06, 0.2, 1.08), Vector3(side * 3.35, 2.3, -0.85), blue, Vector3(-0.3, 0, side * -0.2)))
+	_sails = _mesh(PetShape.mesh(parts), _paint(), true)
+	add_child(_sails)
+
+
 func show_mended(rules: JeepRules, parts: Dictionary, paint: String) -> void:
 	if _shown_parts != null and _shown_parts == parts and _shown_paint == paint:
 		return

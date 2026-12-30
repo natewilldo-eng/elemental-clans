@@ -105,6 +105,10 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _spyglass()
 		"storm_glass":
 			return _storm_glass()
+		"earth_staff":
+			return _earth_staff()
+		"wind_sail":
+			return _wind_sail()
 		"light_blade", "wind_blade", "light_shield", "light_bow", "light_arrow", "crystal_armor":
 			return _light_arms(item)
 		"dawn_lens":
@@ -272,7 +276,7 @@ static func _building_block(block: int, tiles: Array[int]) -> Image:
 					img.set_pixelv(to, c)
 		return img
 	match BlockLibrary.run_start(block):
-		BlockLibrary.CHAIR, BlockLibrary.ARMCHAIR, BlockLibrary.TABLE, BlockLibrary.SKYSTONE_LAMP, BlockLibrary.SIGN, BlockLibrary.WAYSTONE, BlockLibrary.PET_POST, BlockLibrary.WIND_CHIMES, BlockLibrary.WEATHER_VANE:
+		BlockLibrary.CHAIR, BlockLibrary.ARMCHAIR, BlockLibrary.TABLE, BlockLibrary.SKYSTONE_LAMP, BlockLibrary.SIGN, BlockLibrary.WAYSTONE, BlockLibrary.PET_POST, BlockLibrary.WIND_CHIMES, BlockLibrary.WEATHER_VANE, BlockLibrary.WIND_TOWER:
 			return boxes_picture(BlockLibrary.boxes(BlockLibrary.run_start(block) + (3 if BlockLibrary.RUNS.has(BlockLibrary.run_start(block)) else 0)), tiles)
 		BlockLibrary.TAPE_PLAYER:
 			return _tape_player()
@@ -791,6 +795,27 @@ static func _light_arms(item: String) -> Image:
 			_poly(img, PackedVector2Array([Vector2(15, 14), Vector2(23, 18), Vector2(23, 38), Vector2(16, 38)]), light)
 			_poly(img, PackedVector2Array([Vector2(33, 14), Vector2(25, 18), Vector2(25, 38), Vector2(32, 38)]), light.darkened(0.1))
 			_disc(img, Vector2(24, 24), 3.2, Color(1, 1, 0.95))
+	return img
+
+
+## S22-6: a branch with a crystal in its fork, and earth round the foot.
+static func _earth_staff() -> Image:
+	var img := _blank()
+	_line(img, Vector2(12, 42), Vector2(31, 17), 3.0, Color(0.45, 0.31, 0.18))
+	_line(img, Vector2(31, 17), Vector2(29, 7), 2.2, Color(0.45, 0.31, 0.18))
+	_line(img, Vector2(31, 17), Vector2(41, 15), 2.2, Color(0.45, 0.31, 0.18))
+	_disc(img, Vector2(36, 9), 5.5, Color(0.93, 0.68, 0.3))
+	_disc(img, Vector2(35, 8), 2.6, Color(1.0, 0.92, 0.66))
+	_disc(img, Vector2(12, 42), 4.5, Color(0.42, 0.6, 0.3))
+	return img
+
+
+## S23-5: pale cloth full of wind, on a spar.
+static func _wind_sail() -> Image:
+	var img := _blank()
+	_poly(img, PackedVector2Array([Vector2(12, 8), Vector2(38, 12), Vector2(43, 26), Vector2(36, 40), Vector2(12, 42), Vector2(20, 25)]), Color(0.5, 0.7, 0.81))
+	_poly(img, PackedVector2Array([Vector2(14, 11), Vector2(36, 15), Vector2(40, 26), Vector2(34, 37), Vector2(15, 39), Vector2(22, 25)]), Color(0.85, 0.94, 0.97))
+	_line(img, Vector2(10, 4), Vector2(10, 45), 2.0, Color(0.45, 0.31, 0.18))
 	return img
 
 

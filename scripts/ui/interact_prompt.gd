@@ -16,6 +16,7 @@ signal chest_chosen(cell: Vector3i)
 signal heartstone_chosen(cell: Vector3i)
 ## S23-1: the pet post: the player's pets, to choose who comes along.
 signal vane_chosen
+signal wind_tower_chosen(cell: Vector3i)
 signal pet_post_chosen
 ## The player opens the waystone at `cell` (S7-13).
 signal waystone_chosen(cell: Vector3i)
@@ -327,6 +328,8 @@ func door_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 		return {"type": "heartstone", "key": "heartstone", "cell": hit.position}
 	if id == BlockLibrary.WAYSTONE:
 		return {"type": "waystone", "key": "waystone", "cell": hit.position, "name": waystones.names.get(hit.position, "") if waystones != null else ""}
+	if id == BlockLibrary.WIND_TOWER:
+		return {"type": "windtower", "key": "windtower", "cell": hit.position}
 	if id == BlockLibrary.WEATHER_VANE:
 		return {"type": "vane", "key": "vane", "cell": hit.position}
 	if id == BlockLibrary.PET_POST:
@@ -411,6 +414,8 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 		return Strings.t("ui.interact.present" if spot.type == "present" else "ui.interact.trim")
 	if spot.type == "waystone":
 		return Strings.t("ui.interact.waystone") if spot.get("name", "") == "" else Strings.t("ui.interact.waystone_named", {"name": spot.name})
+	if spot.type == "windtower":
+		return Strings.t("ui.interact.windtower")
 	if spot.type == "vane":
 		return Strings.t("ui.interact.vane")
 	if spot.type == "pet_post":
@@ -590,6 +595,8 @@ func interact(spot: Dictionary) -> void:
 		heartstone_chosen.emit(spot.cell)
 	elif spot.type == "waystone":
 		waystone_chosen.emit(spot.cell)
+	elif spot.type == "windtower":
+		wind_tower_chosen.emit(spot.cell)
 	elif spot.type == "vane":
 		vane_chosen.emit()
 	elif spot.type == "pet_post":

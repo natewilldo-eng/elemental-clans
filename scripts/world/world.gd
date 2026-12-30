@@ -44,6 +44,9 @@ var chairs: SeatSync
 var giving: GiveSync
 var signs: SignSync
 var waystones: WaystoneSync
+var wind_towers: WindTowers
+var light_works: LightWorks
+var sails: SailSync
 ## Host only: grows planted saplings into trees.
 var grower: SaplingGrower
 ## Host only: spreads grass, grows vines down and ripens berries (S5-6).
@@ -273,6 +276,19 @@ func _ready() -> void:
 	waystones.allow = storage.allow
 	waystones.id_for = MultiplayerManager.id_of
 	add_child(waystones)
+	wind_towers = WindTowers.new()
+	wind_towers.name = "WindTowers"  # same path on every peer: its RPCs depend on it
+	wind_towers.player_for = edit_sync.player_for
+	wind_towers.allow = storage.allow
+	add_child(wind_towers)
+	sails = SailSync.new()
+	sails.name = "SailSync"  # same path on every peer: its RPCs depend on it
+	sails.player_for = edit_sync.player_for
+	sails.allow = storage.allow
+	add_child(sails)
+	light_works = LightWorks.new()
+	light_works.name = "LightWorks"
+	add_child(light_works)
 	map_sync = MapSync.new()
 	map_sync.name = "MapSync"  # same path on every peer: its RPCs depend on it
 	map_sync.id_for = MultiplayerManager.id_of
@@ -522,6 +538,12 @@ func _start(p_seed: int) -> void:
 		return MultiplayerManager.accessories.owned(MultiplayerManager.id_of(peer)) if MultiplayerManager.accessories != null else []
 	signs.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("signs") if not save.is_empty() else null)
 	waystones.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("waystones") if not save.is_empty() else null)
+	wind_towers.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("wind_towers") if not save.is_empty() else null)
+	light_works.setup(building, 1 if edit_sync.is_host else 0)
+	building.somebody_in = _somebody_in
+	light_works.taken = _somebody_in
+	if edit_sync.is_host:
+		elements.light_used.connect(func(eye: Vector3) -> void: light_works.shine(eye))
 	puzzles.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("puzzles") if not save.is_empty() else null)
 	memory.setup(world_seed, building, 1 if edit_sync.is_host else 0, GameSettings.get_bool(GameSettings.SHOW_MEMORY_STONES), true)
 	if not save.is_empty():
@@ -652,6 +674,7 @@ func _start(p_seed: int) -> void:
 	jeeps.boats = boats
 	planes.boats = boats
 	add_child(boats)
+	sails.setup(building, boats, planes, 1 if edit_sync.is_host else 0)
 	# S15-4: sleds.
 	sleds = SledSync.new()
 	sleds.name = "SledSync"  # same path on every peer: its RPCs depend on it
@@ -703,6 +726,7 @@ func _start(p_seed: int) -> void:
 		building.grow_sapling = grower.grow  # S15-6: a Sprout Charm does it at once
 		plants = PlantGrower.new()
 		plants.name = "PlantGrower"
+		plants.tower_weather = wind_towers.weather_at
 		plants.raining = func() -> bool: return day_night != null and Weather.amount(world_seed, Weather.RAIN, day_night.clock.day, day_night.clock.hour) > 0.3
 		plants.players = _where_players_are
 		plants.setup(building)
@@ -739,6 +763,7 @@ func _start(p_seed: int) -> void:
 		env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	day_night.setup(clock, $WorldEnvironment.environment, $Sun, edit_sync.is_host)
 	day_night.world_seed = world_seed
+	day_night.local_weather = func() -> String: return wind_towers.weather_at((local_player as Node3D).global_position) if is_instance_valid(local_player) else ""
 	day_night.highland_weight = func() -> float:
 		if local_player == null:
 			return 0.0
@@ -932,6 +957,7 @@ func _start(p_seed: int) -> void:
 		saver.storage = storage.to_save
 		saver.signs = signs.to_save
 		saver.waystones = waystones.to_save
+		saver.wind_towers = wind_towers.to_save
 		saver.tapes = tapes.to_save
 		saver.story = story.to_save
 		saver.airfield = airfield.to_save
@@ -1549,6 +1575,14 @@ func _setup_local_player() -> void:
 	add_child(waystone_panel)
 	prompt.waystones = waystones
 	prompt.vane_chosen.connect(func() -> void: prompt.show_message(read_vane()))
+	prompt.wind_tower_chosen.connect(wind_towers.request_turn)
+	wind_towers.turned.connect(func(cell: Vector3i, kind: String) -> void:
+		if p.global_position.distance_to(Vector3(cell)) < 12.0:
+			prompt.show_message(Strings.t("windtower.%s" % (kind if kind != "" else "free")))
+			BlockEffects.sound(self, Vector3(cell) + Vector3.ONE * 0.5, WindChimes.tone(WindTowers.KINDS.find(kind)), -8.0))
+	wind_towers.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(WindTowers.ERRORS[why])))
+	sails.told.connect(func(what: String) -> void: prompt.show_message(Strings.t(SailSync.MESSAGES[what])))
+	p.lift = light_works.lift_top
 	prompt.waystone_chosen.connect(waystone_panel.open_at)
 	prompt.heartstone_chosen.connect(lightspire.request_kindle)
 	waystones.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(WaystoneSync.ERRORS[why])))
@@ -1561,6 +1595,8 @@ func _setup_local_player() -> void:
 			(get_node("PetsPanel") as PetsPanel).set_open(true)
 		elif building.block_at(cell) == BlockLibrary.WEATHER_VANE:
 			prompt.show_message(read_vane())
+		elif building.block_at(cell) == BlockLibrary.WIND_TOWER:
+			wind_towers.request_turn(cell)
 		elif lightspire.spire_at(cell) >= 0:
 			lightspire.request_kindle(cell)
 		elif BlockLibrary.is_tape_player(building.block_at(cell)):
@@ -1720,6 +1756,7 @@ func _setup_local_player() -> void:
 		if cause == "hunger":
 			prompt.show_message(Strings.t("hunger.hurts")))
 	interactor.boat_used.connect(boats.request_launch)
+	interactor.sail_used.connect(sails.request)
 	interactor.sled_used.connect(sleds.request_launch)
 	interactor.rod_used.connect(fishing.use)
 	interactor.may_scoop = snowballs.can_scoop
@@ -1746,6 +1783,10 @@ func _setup_local_player() -> void:
 			prompt.show_message(Strings.t("ui.tool.hint_glass"))
 		elif interactor.selected_item() == BoatSync.ITEM:
 			prompt.show_message(Strings.t("boat.hint"))
+		elif interactor.selected_item() == SailSync.ITEM:
+			prompt.show_message(Strings.t("sail.hint"))
+		elif interactor.selected_item() == EarthWork.ITEM:
+			prompt.show_message(Strings.t("ui.tool.hint_earth"))
 		elif interactor.selected_item() == SledSync.SLED:
 			prompt.show_message(Strings.t("sled.hint"))
 		elif interactor.selected_item() == "run_start" or interactor.selected_item() == "run_finish":
@@ -2402,6 +2443,7 @@ func _setup_combat() -> void:
 	combat.hurt = func(peer: int, points: int) -> void: health.hurt(peer, points, "crystal")
 	combat.out_of_it = func(peer: int) -> bool: return health.daze_left.has(peer) or health.is_resting(peer) or heart.inside.has(peer)
 	combat.other = shadows.arrow_strikes
+	combat.arrow_ended.connect(func(at: Vector3) -> void: light_works.shine(at, LightWorks.ARROW_REACH))
 	combat.id_for = booklet._id_of
 	combat.accessories = MultiplayerManager.accessories
 	combat.prize.connect(func(circlet: bool, full: bool) -> void:
@@ -2485,14 +2527,35 @@ func _setup_towers() -> void:
 	kites_view.swing = storm_towers.swing
 	kites_view.kept = func() -> bool: return _is_resting(heart.local_peer)
 	add_child(kites_view)
+	var murals := StormMurals.new()
+	murals.name = "StormMurals"
+	murals.me = storm_winds.me
+	murals.hour = func() -> float: return day_night.clock.hour
+	murals.tell = func(text: String) -> void: story.told.emit(text)
+	murals.setup(world_seed)
+	add_child(murals)
 	var chimes := WindChimes.new()
 	chimes.name = "WindChimes"
 	chimes.setup(building, func() -> float: return Weather.amount(world_seed, "rain", day_night.clock.day, day_night.clock.hour))
 	add_child(chimes)
 
 
+## S22-6: whether a player, a pet or a villager is in `cell`.
+func _somebody_in(cell: Vector3i) -> bool:
+	var box := AABB(Vector3(cell), Vector3.ONE).grow(0.3)
+	var all: Array = _player_bodies().values().filter(func(b: Variant) -> bool: return b is Node3D and is_instance_valid(b)).map(func(b: Node3D) -> Vector3: return b.global_position)
+	all.append_array(npc_sync.positions())
+	for pet: PetSync.Pet in pet_sync.pets.values():
+		if pet.body != null and pet.body.is_inside_tree():
+			all.append(pet.body.global_position)
+	return all.any(func(at: Vector3) -> bool: return box.has_point(at + Vector3(0, 0.1, 0)) or box.has_point(at + Vector3(0, 1.2, 0)))
+
+
 ## S23-4: what a weather vane says: what the sky will do next.
 func read_vane() -> String:
+	var made := wind_towers.weather_at((local_player as Node3D).global_position) if local_player != null else ""
+	if made != "":
+		return Strings.t("ui.vane.tower")
 	var clock := day_night.clock
 	var best := ""
 	var least := 99999.0

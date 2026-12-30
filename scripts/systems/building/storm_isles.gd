@@ -138,7 +138,7 @@ static func surface(world_seed: int, one: Dictionary, x: int, z: int) -> int:
 	if one.id == LANDING:
 		return one.level
 	var n := TerrainGenerator._noises_for(world_seed).hills.get_noise_2d(x * 2.4 + 90.0, z * 2.4)
-	var flat := smoothstep(7.0, 14.0, Vector2(x, z).distance_to(tower_spot(one)))  # (the tower stands on level ground)
+	var flat := smoothstep(12.0 if one.id == EYE else 7.0, 18.0 if one.id == EYE else 14.0, Vector2(x, z).distance_to(tower_spot(one)))  # (the tower stands on level ground)
 	for mouth: Vector2i in _mouths(one):
 		flat = minf(flat, smoothstep(3.0, 9.0, Vector2(x, z).distance_to(mouth)))
 	return int(one.level) + roundi(n * 5.0 * flat * (1.0 - 0.6 * out_of(world_seed, one, x, z)))
@@ -201,7 +201,7 @@ static func _ground(world_seed: int, one: Dictionary, x: int, z: int, out: Dicti
 			return
 		if absf(p.x) <= RUNWAY.x + 4.0 and absf(p.y) <= RUNWAY.y + 3.0:
 			return
-	if Vector2(x, z).distance_to(tower_spot(one)) < 6.0 and id != LANDING or _mouths(one).any(func(m: Vector2i) -> bool: return Vector2(x, z).distance_to(m) < 3.5):
+	if Vector2(x, z).distance_to(tower_spot(one)) < (13.0 if id == EYE else 6.0) and id != LANDING or _mouths(one).any(func(m: Vector2i) -> bool: return Vector2(x, z).distance_to(m) < 3.5):
 		return
 	if r < (0.3 if id == 2 else 0.16):
 		out[top + 1] = TerrainGenerator.FERN if id == 2 and r < 0.12 else TerrainGenerator.FLOWER if r < 0.07 else TerrainGenerator.TALL_GRASS
@@ -307,6 +307,8 @@ static func _tower(world_seed: int, one: Dictionary, cells: Dictionary) -> void:
 
 ## The way the tower on `one` looks: along the nearest of the four sides, to the middle of the isle.
 static func facing(one: Dictionary) -> Vector2i:
+	if one.id == EYE:
+		return Vector2i(0, 1)  # (its tower stands in the middle: the lever is before it, on this side)
 	var d := Vector2(one.at) - Vector2(tower_spot(one))
 	return Vector2i(signi(roundi(d.x)), 0) if absf(d.x) > absf(d.y) else Vector2i(0, signi(roundi(d.y)))
 
