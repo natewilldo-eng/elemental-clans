@@ -87,7 +87,7 @@ func step(p: PlayerController, delta: float) -> void:
 		_isle = over
 		if not _arrived:
 			_arrived = true
-			told.emit("arrived")
+			told.emit("arrived" if over.id != StormIsles.EYE or StormIsles.calm_on.has(StormIsles.EYE) else "at_eye")
 	if not _isle.is_empty() and Vector2(pos.x, pos.z).distance_to(StormIsles.center(world_seed)) > StormIsles.REACH:
 		_isle = {}  # (gliding off on purpose: down to the sea with you)
 		return
@@ -112,7 +112,7 @@ func step(p: PlayerController, delta: float) -> void:
 ## The wind that begins at `pos`, or {}.
 func lane_at(pos: Vector3) -> Dictionary:
 	for l: Dictionary in StormIsles.lanes(world_seed):
-		if _begins(l, pos):
+		if _begins(l, pos) and (StormIsles.eye_open or not l.has("eye")):
 			return l
 	return {}
 

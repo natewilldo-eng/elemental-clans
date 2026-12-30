@@ -426,3 +426,11 @@ at the same setting, and the full tests pass.
   **squalls** (they throw you up; blows go through them until they slow down). Never at the camp on the landing isle, nor where a tower turns.
 - The sails are no longer blocks: they hang still, and turn once the tower is awake. Everybody there gets thanks.
 - Host: StormSync, saved as `storm` (format 56), protocol 95. `/storm 1` to `/storm 4` go to an isle, `/storm wake` wakes the tower there.
+
+### S23-4: The Stormwright (2026-12-29)
+
+- [x] The Eye opens when all four towers turn: the storm parts, and a river of wind runs there and back.
+- [x] The last fight: iron kites and his storm kite in the air (flares, from a plane or the ground), then the Galewalker on foot in three stages, with lightning to turn against it. A little tougher than the Nightglass.
+- [x] He runs; the storm ends for good, and is saved. A rematch at any time. Peaceful: the lever stops the engine.
+- [x] Nimbucks on the green isles once it is calm; with one beside you, you land softly.
+- [x] Storm glass, wind blade, wind chimes, weather vane, a cloak. (Wind sails and the small wind tower for home: S23-5.)

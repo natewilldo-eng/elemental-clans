@@ -40,6 +40,11 @@ static var _lanes: Dictionary = {}
 static var _mutex := Mutex.new()
 
 
+## S23-4. Every peer: the storm lets people in to the Eye (its four towers turn: StormSync), and on which isles it is calm.
+static var eye_open := false
+static var calm_on: Dictionary = {}
+
+
 static func exists() -> bool:
 	return TerrainGenerator.version >= 15
 
@@ -92,6 +97,11 @@ static func here(world_seed: int, pos: Vector3) -> bool:
 ## Whether `pos` is anywhere under or among them.
 static func under(world_seed: int, pos: Vector3) -> bool:
 	return exists() and Vector2(pos.x, pos.z).distance_to(center(world_seed)) < REACH + 30.0
+
+
+## Whether `pos` is on the Eye.
+static func on_eye(world_seed: int, pos: Vector3) -> bool:
+	return exists() and pos.y > LEVEL - 10.0 and int(at(world_seed, floori(pos.x), floori(pos.z)).get("id", -1)) == EYE
 
 
 ## x, z as the isle has them: along its length, and across.
@@ -421,6 +431,15 @@ static func lanes(world_seed: int) -> Array:
 				high += Vector3(off.x, 0, off.y).normalized() * (WALL + 40.0 - off.length()) * 1.4
 			out.append({"from": pair.x, "to": pair.y, "points": _curve(from, from.lerp(to, 0.25) + high, from.lerp(to, 0.8) + high, to)})
 	var landing: Dictionary = all[LANDING]
+	# S23-4: to the Eye and back, straight through the storm: only once it is open.
+	var eye: Dictionary = all[EYE]
+	for back_again: bool in [false, true]:
+		var here := _over(world_seed, landing, _eye_mouth(landing, back_again), 0.1 if back_again else 1.2)
+		var there := _over(world_seed, eye, _mouth(eye, landing, 5.0 if back_again else -5.0), 1.2 if back_again else 0.1)
+		var a := there if back_again else here
+		var b := here if back_again else there
+		out.append({"from": EYE if back_again else LANDING, "to": LANDING if back_again else EYE, "eye": true,
+			"points": _curve(a, a.lerp(b, 0.25) + Vector3.UP * 30.0, a.lerp(b, 0.8) + Vector3.UP * 30.0, b)})
 	var off := _over(world_seed, landing, _home_mouth(landing), 1.2)
 	var back := -way(world_seed)
 	var end := off + Vector3(back.x, 0.12, back.y) * 90.0
@@ -466,12 +485,17 @@ static func _home_mouth(landing: Dictionary) -> Vector2i:
 	return spot(landing, -14.0, 16.0)
 
 
+## S23-4: where the wind to the Eye begins on the landing isle, and where the one from it ends: either side of the runway's far end.
+static func _eye_mouth(landing: Dictionary, from_it: bool) -> Vector2i:
+	return spot(landing, 31.0, -11.0 if from_it else 11.0)
+
+
 ## Every place on isle `one` where a wind begins or ends.
 static func _mouths(one: Dictionary) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	var id: int = one.id
-	if id == EYE:
-		return out
+	if id == EYE:  # (S23-4)
+		return [_mouth(one, _place_of(one, LANDING), 5.0), _mouth(one, _place_of(one, LANDING), -5.0)]
 	for link in LINKS:
 		if link.x != id and link.y != id:
 			continue
@@ -481,6 +505,8 @@ static func _mouths(one: Dictionary) -> Array[Vector2i]:
 		out.append(_mouth(one, that, -5.0))
 	if id == LANDING:
 		out.append(_home_mouth(one))
+		out.append(_eye_mouth(one, false))
+		out.append(_eye_mouth(one, true))
 	return out
 
 
@@ -501,7 +527,7 @@ static func _over(world_seed: int, one: Dictionary, c: Vector2i, up: float) -> V
 
 ## How the storm throws back whoever is at `pos`, in blocks a second. `open`: the great spire burns.
 static func push(world_seed: int, pos: Vector3, open: bool) -> Vector3:
-	if not exists() or pos.y < LEVEL - 40.0:
+	if not exists() or pos.y < LEVEL - 40.0 or open and eye_open:
 		return Vector3.ZERO
 	var off := Vector2(pos.x, pos.z) - center(world_seed)
 	var wall := WALL if open else SHUT

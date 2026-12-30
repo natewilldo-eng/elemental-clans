@@ -21,6 +21,9 @@ const PACK_MAX := 4
 ## S8-8: how many creatures live in the great hall of a cave (Caves), and the biome they are told by.
 const CAVE_SLOTS := 3
 const CAVE := "cave"
+## S23-4: how many creatures live on each of the Storm Isles once the storm is over, and what they are told by.
+const STORM_SLOTS := 3
+const STORM := "storm"
 ## Most regions a caller of spots_near remembers.
 const MAX_KNOWN := 2048
 
@@ -65,6 +68,8 @@ static func spots_in_region(world_seed: int, rx: int, rz: int, species_by_biome:
 				"species": kind.id, "biome": biome, "coat_roll": (mr >> 4) & 0xffff})
 	if species_by_biome.has(CAVE):
 		_in_caves(world_seed, rx, rz, species_by_biome[CAVE], out)
+	if species_by_biome.has(STORM) and StormIsles.exists() and StormIsles.calm_on.has(StormIsles.EYE):
+		_on_isles(world_seed, rx, rz, species_by_biome[STORM], out)
 	return out
 
 
@@ -87,6 +92,28 @@ static func _in_caves(world_seed: int, rx: int, rz: int, kinds: Array, out: Arra
 				out.append({"key": key_for(rx, rz, SLOTS + SLOTS * PACK_MAX + i), "pos": at, "species": kind.id, "biome": CAVE, "coat_roll": (r >> 4) & 0xffff})
 				break
 		return
+
+
+## S23-4: the creatures of a Storm Isle whose middle is in this region: on its grass, away from its edge. (Not on the Anvil and the Eye: bare rock.)
+static func _on_isles(world_seed: int, rx: int, rz: int, kinds: Array, out: Array) -> void:
+	for one: Dictionary in StormIsles.isles(world_seed):
+		if one.id in [StormTowers.ANVIL, StormIsles.EYE] or floori(float(one.at.x) / REGION) != rx or floori(float(one.at.y) / REGION) != rz:
+			continue
+		var n := 0
+		for tries in 40:
+			var r := TerrainGenerator._hash(world_seed ^ 0x7c31e5a9, rx * 64 + tries, rz)
+			var off := Vector2.from_angle(TerrainGenerator._unit(r) * TAU) * (5.0 + float((r >> 8) % 1000) / 1000.0 * float(one.radius) * 0.5)
+			var x := int(one.at.x) + roundi(off.x)
+			var z := int(one.at.y) + roundi(off.y)
+			var y := StormIsles.surface(world_seed, one, x, z)
+			if StormIsles.out_of(world_seed, one, x, z) > 0.7 or not BuildingController.is_solid(TerrainGenerator.block_at(world_seed, x, y, z)) \
+					or BuildingController.is_solid(TerrainGenerator.block_at(world_seed, x, y + 1, z)) or BuildingController.is_solid(TerrainGenerator.block_at(world_seed, x, y + 2, z)):
+				continue
+			var kind := _pick(kinds, TerrainGenerator._unit(r))
+			out.append({"key": key_for(rx, rz, SLOTS + SLOTS * PACK_MAX + CAVE_SLOTS + n), "pos": Vector3(x + 0.5, y + 1.05, z + 0.5), "species": kind.id, "biome": STORM, "coat_roll": (r >> 4) & 0xffff})
+			n += 1
+			if n >= STORM_SLOTS:
+				return
 
 
 static func _dry(world_seed: int, cell: Vector3i) -> bool:
@@ -190,4 +217,4 @@ static func is_valid_key(key: String) -> bool:
 		return false
 	var parts := key.substr(1).split("_")
 	return parts.size() == 3 and parts[0].is_valid_int() and parts[1].is_valid_int() and parts[2].is_valid_int() \
-		and int(parts[2]) >= 0 and int(parts[2]) < SLOTS + SLOTS * PACK_MAX + CAVE_SLOTS
+		and int(parts[2]) >= 0 and int(parts[2]) < SLOTS + SLOTS * PACK_MAX + CAVE_SLOTS + STORM_SLOTS

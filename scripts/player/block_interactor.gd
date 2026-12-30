@@ -243,7 +243,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				bed_used.emit(target)
 			elif BlockLibrary.is_chest(id):
 				chest_used.emit(target)
-			elif BlockLibrary.is_chair(id) or BlockLibrary.is_sign(id) or BlockLibrary.is_tape_player(id) or id in [BlockLibrary.WAYSTONE, BlockLibrary.PET_POST, TerrainGenerator.HEARTSTONE, TerrainGenerator.HEARTSTONE_LIT]:
+			elif BlockLibrary.is_chair(id) or BlockLibrary.is_sign(id) or BlockLibrary.is_tape_player(id) or id in [BlockLibrary.WAYSTONE, BlockLibrary.PET_POST, BlockLibrary.WEATHER_VANE, TerrainGenerator.HEARTSTONE, TerrainGenerator.HEARTSTONE_LIT]:
 				furniture_used.emit(target)
 			elif FestiveShapes.is_present(id) or ChristmasSync.trimmed(id, selected_item()) >= 0:
 				festive_used.emit(target)
@@ -273,7 +273,7 @@ func at_something() -> bool:
 	if not has_target:
 		return false
 	var id: int = _voxel_tool.get_voxel(target)
-	return id in [BlockLibrary.WORKBENCH, BlockLibrary.KILN, BlockLibrary.HEARTH, BlockLibrary.BED, BlockLibrary.BED_HEAD, BlockLibrary.WAYSTONE, BlockLibrary.PET_POST, TerrainGenerator.HEARTSTONE, TerrainGenerator.HEARTSTONE_LIT] \
+	return id in [BlockLibrary.WORKBENCH, BlockLibrary.KILN, BlockLibrary.HEARTH, BlockLibrary.BED, BlockLibrary.BED_HEAD, BlockLibrary.WAYSTONE, BlockLibrary.PET_POST, BlockLibrary.WEATHER_VANE, TerrainGenerator.HEARTSTONE, TerrainGenerator.HEARTSTONE_LIT] \
 		or BlockLibrary.is_chest(id) or BlockLibrary.is_chair(id) or BlockLibrary.is_sign(id) or BlockLibrary.is_tape_player(id) or FestiveShapes.is_present(id) or BlockLibrary.usable(id)
 
 

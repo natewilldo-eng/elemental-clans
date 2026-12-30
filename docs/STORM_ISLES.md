@@ -2,7 +2,7 @@
 
 Whoever wakes the great spire of Lightspire sees its beam go out over the sea to a shape on the horizon. This is that shape: a ring of
 isles hanging in the air round a storm that never moves. The way there is by plane (S20-4), so Larkfield, Lightspire and this land follow on
-from each other. The first two steps are built.
+from each other. The first three steps are built.
 
 ## What it is
 
@@ -28,9 +28,10 @@ from each other. The first two steps are built.
   highest up; a shield throws their spark back), and **iron kites** in the air, for whoever flies. Weapons of light work on all of them.
 - **The last fight** has two halves: in the air, planes against his storm kite, and then on foot on the Eye, with the lightning. A little
   harder than the Nightglass: there, about one in three fell once, which was right.
-- **To befriend:** the **nimbuck**, a small cloud-coloured ram that leaps from isle to isle. With one along you fall slowly.
-- **To bring home:** a wind blade (its strong swing throws a gust), wind sails for planes and boats, wind chimes and weather vanes to build with,
-  and a small wind tower that decides the weather round your home.
+- **To befriend:** the **nimbuck**, a small cloud-coloured ram on the green isles, once the storm is over. With one along you land softly from any height.
+- **To bring home:** storm glass from the wreck of his machine, and from it a wind blade (its strong swing throws a gust), wind chimes, and a weather
+  vane that says what weather comes; a cloak to wear. Not built yet, and moved to step 4: wind sails for planes and boats, and a small wind tower that
+  decides the weather round your home.
 
 ## What does not change
 
@@ -44,8 +45,17 @@ from each other. The first two steps are built.
 |------|------|-------|
 | 1 (S23-2) | The isles in the sky, the runway, the rivers of wind, being caught when you fall, the storm seen from afar | built |
 | 2 (S23-3) | The four towers and their challenges, lightning, squalls and boltlings | built; the family tries it |
-| 3 (S23-4) | Iron kites, the Stormwright, the nimbuck, what there is to bring home | to do |
-| 4 (S23-5) | What the calm sky shows next | to do |
+| 3 (S23-4) | Iron kites, the Stormwright, the nimbuck, what there is to bring home | built; the family tries it |
+| 4 (S23-5) | What the calm sky shows next; wind sails; the small wind tower for home | to do |
+
+## The last fight (S23-4)
+
+- When the fourth tower turns the storm parts, and a wind runs from the landing isle into the Eye. The lever of the engine there calls him (in a
+  Peaceful world it simply stops the engine).
+- In the air: iron kites hang still and turn red, then dive in a straight line. Two flares break one. When all are gone he can be reached himself.
+- On foot: his walking machine, the Galewalker, in three stages. It charges, stamps, blows everybody away (a shield holds), and holds up a rod:
+  lead the lightning into its ring and the machine is struck by its own weather. If everybody leaves, the stage they had reached is kept.
+- He runs. The storm is over for good; the lever calls him back for another round, and then it is calm again whatever comes of it.
 
 ## How it can be built
 

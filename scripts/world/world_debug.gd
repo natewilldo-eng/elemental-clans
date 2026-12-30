@@ -231,6 +231,7 @@ func cmd_lightspire(args: PackedStringArray) -> String:
 
 
 ## S23-2: /storm: to the camp on the landing isle of the Storm Isles; S23-3: /storm 1 to 4: to that isle; /storm wake: its tower turns (host).
+## S23-4: /storm eye: all four turn, and you are on the Eye; /storm wright: he comes; /storm walker: he comes in his machine; /storm calm: it is over.
 func cmd_storm(args: PackedStringArray) -> String:
 	if not w.edit_sync.is_host or w.local_player == null:
 		return Strings.t("debug.host_only")
@@ -238,6 +239,18 @@ func cmd_storm(args: PackedStringArray) -> String:
 		return Strings.t("debug.storm_no")
 	if args.size() > 0 and args[0] == "wake":
 		w.storm.wake(StormTowers.isle_of(w.world_seed, w.local_player.global_position))
+	elif args.size() > 0 and args[0] in ["eye", "wright", "walker", "calm"]:
+		for i in StormTowers.TOWERS:
+			w.storm.wake(i)
+		if not StormIsles.on_eye(w.world_seed, w.local_player.global_position):
+			(w.local_player as PlayerController).respawn(StormIsles.back_on(w.world_seed, StormIsles.isles(w.world_seed)[StormIsles.EYE]))
+		if args[0] == "wright":
+			w.wright.begin()
+		elif args[0] == "walker":
+			w.storm.stir()
+			w.combat.begin_waves(CombatSync.EYE)
+		elif args[0] == "calm":
+			w.storm.quiet()
 	elif args.size() > 0 and args[0].is_valid_int() and args[0].to_int() in StormTowers.TOWERS:
 		(w.local_player as PlayerController).respawn(StormIsles.back_on(w.world_seed, StormIsles.isles(w.world_seed)[args[0].to_int()]))
 	else:

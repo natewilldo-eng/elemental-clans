@@ -134,7 +134,7 @@ func build(p_kind: String) -> void:
 	_eye.position = {CrystalFight.LANCER: Vector3(0, 2.25, -0.19), CrystalFight.WARDEN: Vector3(0, 2.38, -0.2), NightGlass.KIND: Vector3(0, 2.6, -1.2)}.get(kind, Vector3(0, 0.7, -0.27))
 	_eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_eye)
-	if kind == CrystalFight.LANCER or kind == NightGlass.KIND:
+	if kind == CrystalFight.LANCER or CrystalFight.is_great(kind):
 		_line = MeshInstance3D.new()
 		var q := PlaneMesh.new()
 		q.size = Vector2(1.5 if kind == CrystalFight.LANCER else 4.0, CrystalFight.num(kind, "go_fast") * CrystalFight.num(kind, "go_seconds"))

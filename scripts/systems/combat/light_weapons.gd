@@ -4,12 +4,14 @@ extends RefCounted
 
 const PATH := "res://data/combat.json"
 const BLADE := "light_blade"
+## S23-4: a light blade with storm glass in it: its strong swing throws a gust (CrystalFight.gust).
+const WIND_BLADE := "wind_blade"
 const SHIELD := "light_shield"
 const BOW := "light_bow"
 const ARROW := "light_arrow"
 const ARMOR := "crystal_armor"
 ## What one can hold up to fight with.
-const HELD: Array[String] = [BLADE, SHIELD, BOW]
+const HELD: Array[String] = [BLADE, SHIELD, BOW, WIND_BLADE]
 
 static var _data: Dictionary = {}
 
@@ -24,6 +26,10 @@ static func data() -> Dictionary:
 ## One of the numbers: num("bow", "draw").
 static func num(what: String, key: String) -> float:
 	return float((data().get(what, {}) as Dictionary).get(key, 0.0))
+
+
+static func is_blade(item: String) -> bool:
+	return item == BLADE or item == WIND_BLADE
 
 
 static func is_weapon(item: String) -> bool:

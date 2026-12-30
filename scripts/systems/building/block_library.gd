@@ -108,7 +108,10 @@ const CHEST_RIGHT := 253        # 253-256
 ## 257-268: Lightspire's (TerrainGenerator.GLIMMER_TURF and on; S22-1).
 ## S23-1: a pet post (PetYard): the pets that are not taken along live round it.
 const PET_POST := 269
-const LAST_ID := 269
+## S23-4: from the Storm Isles: wind chimes to hang up (WindChimes), and a vane that says what weather comes (World.read_vane).
+const WIND_CHIMES := 270
+const WEATHER_VANE := 271
+const LAST_ID := 271
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE}
@@ -256,7 +259,7 @@ const COLORS := {
 	TerrainGenerator.LIGHT_VEIN: Color(0.8, 0.72, 0.6), TerrainGenerator.DULL_VEIN: Color(0.42, 0.38, 0.52),
 	TerrainGenerator.HEARTSTONE: Color(0.36, 0.3, 0.48), TerrainGenerator.HEARTSTONE_LIT: Color(1.0, 0.88, 0.6),
 	TerrainGenerator.CRYSTAL_LAMP: Color(1.0, 0.88, 0.6), TerrainGenerator.SPIRE_BRICKS: Color(0.62, 0.6, 0.69),
-	PET_POST: Color(0.72, 0.55, 0.33),
+	PET_POST: Color(0.72, 0.55, 0.33), WIND_CHIMES: Color(0.72, 0.84, 0.9), WEATHER_VANE: Color(0.78, 0.6, 0.3),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -627,6 +630,19 @@ static func boxes(id: int) -> Array[AABB]:
 			out.append(AABB(Vector3(0.1875, 0.375, 0.1875), Vector3(0.625, 0.4375, 0.625)))
 			out.append(AABB(Vector3(0.09375, 0.8125, 0.09375), Vector3(0.8125, 0.09375, 0.8125)))
 			out.append(AABB(Vector3(0.25, 0.90625, 0.25), Vector3(0.5, 0.09375, 0.5)))
+		WIND_CHIMES:  # a bar under the ceiling, and pipes of glass on it
+			out.append(AABB(Vector3(0.47, 0.9375, 0.47), Vector3(0.06, 0.0625, 0.06)))
+			out.append(AABB(Vector3(0.125, 0.84375, 0.4375), Vector3(0.75, 0.09375, 0.125)))
+			for i in 5:
+				var low := 0.3 + 0.08 * absf(i - 1.5)
+				out.append(AABB(Vector3(0.155 + 0.15 * i, low, 0.46), Vector3(0.08, 0.84375 - low, 0.08)))
+		WEATHER_VANE:  # a pole, an arrow, and a fin to catch the wind
+			out.append(AABB(Vector3(0.46875, 0.0, 0.46875), Vector3(0.0625, 0.9375, 0.0625)))
+			out.append(AABB(Vector3(0.375, 0.0, 0.375), Vector3(0.25, 0.0625, 0.25)))
+			out.append(AABB(Vector3(0.0625, 0.625, 0.46875), Vector3(0.875, 0.0625, 0.0625)))
+			out.append(AABB(Vector3(0.0625, 0.5625, 0.484375), Vector3(0.1875, 0.1875, 0.03125)))
+			out.append(AABB(Vector3(0.6875, 0.5, 0.484375), Vector3(0.25, 0.3125, 0.03125)))
+			out.append(AABB(Vector3(0.4375, 0.40625, 0.125), Vector3(0.125, 0.0625, 0.75)))
 		SIGN:
 			out.append(AABB(Vector3(0.4375, 0.0, 0.4375), Vector3(0.125, 0.45, 0.125)))
 			out.append(AABB(Vector3(0.45, 0.4, 0.03), Vector3(0.1, 0.56, 0.94)) if DIRS[way].x != 0 else AABB(Vector3(0.03, 0.4, 0.45), Vector3(0.94, 0.56, 0.1)))
@@ -1256,6 +1272,10 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.WAYSTONE)
 		PET_POST:
 			return all.call(BlockTextures.Tile.PET_POST)
+		WIND_CHIMES:
+			return all.call(BlockTextures.Tile.WIND_CHIMES)
+		WEATHER_VANE:
+			return all.call(BlockTextures.Tile.WEATHER_VANE)
 		SIGN, WALL_SIGN:
 			return all.call(BlockTextures.Tile.SIGN)
 		RUG_RED:

@@ -103,7 +103,9 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _hand_bell()
 		"spyglass":
 			return _spyglass()
-		"light_blade", "light_shield", "light_bow", "light_arrow", "crystal_armor":
+		"storm_glass":
+			return _storm_glass()
+		"light_blade", "wind_blade", "light_shield", "light_bow", "light_arrow", "crystal_armor":
 			return _light_arms(item)
 		"dawn_lens":
 			return _lens()
@@ -270,7 +272,7 @@ static func _building_block(block: int, tiles: Array[int]) -> Image:
 					img.set_pixelv(to, c)
 		return img
 	match BlockLibrary.run_start(block):
-		BlockLibrary.CHAIR, BlockLibrary.ARMCHAIR, BlockLibrary.TABLE, BlockLibrary.SKYSTONE_LAMP, BlockLibrary.SIGN, BlockLibrary.WAYSTONE, BlockLibrary.PET_POST:
+		BlockLibrary.CHAIR, BlockLibrary.ARMCHAIR, BlockLibrary.TABLE, BlockLibrary.SKYSTONE_LAMP, BlockLibrary.SIGN, BlockLibrary.WAYSTONE, BlockLibrary.PET_POST, BlockLibrary.WIND_CHIMES, BlockLibrary.WEATHER_VANE:
 			return boxes_picture(BlockLibrary.boxes(BlockLibrary.run_start(block) + (3 if BlockLibrary.RUNS.has(BlockLibrary.run_start(block)) else 0)), tiles)
 		BlockLibrary.TAPE_PLAYER:
 			return _tape_player()
@@ -733,14 +735,27 @@ static func _spyglass() -> Image:
 	return img
 
 
+## S23-4: glass that lightning has made: a jagged pale blue piece, forked inside.
+static func _storm_glass() -> Image:
+	var img := _blank()
+	_poly(img, PackedVector2Array([Vector2(12, 40), Vector2(8, 24), Vector2(19, 6), Vector2(27, 14), Vector2(38, 9), Vector2(41, 27), Vector2(30, 43)]), Color(0.36, 0.56, 0.74))
+	_poly(img, PackedVector2Array([Vector2(14, 37), Vector2(11, 25), Vector2(19, 11), Vector2(26, 18), Vector2(35, 14), Vector2(37, 26), Vector2(28, 39)]), Color(0.62, 0.84, 0.95))
+	for way: Array in [[Vector2(20, 12), Vector2(23, 23)], [Vector2(23, 23), Vector2(19, 30)], [Vector2(19, 30), Vector2(25, 38)], [Vector2(23, 23), Vector2(33, 27)]]:
+		_line(img, way[0], way[1], 1.4, Color(1, 1, 0.92))
+	return img
+
+
 ## S22-2: the weapons of light, and armour of the same crystal.
 static func _light_arms(item: String) -> Image:
 	var img := _blank()
 	var gold := Color(0.88, 0.66, 0.28)
 	var light := Color(1.0, 0.92, 0.66)
 	var grip := Color(0.42, 0.28, 0.18)
+	if item == "wind_blade":
+		light = Color(0.66, 0.9, 1.0)
+		gold = Color(0.72, 0.76, 0.84)
 	match item:
-		"light_blade":
+		"light_blade", "wind_blade":
 			_line(img, Vector2(6, 42), Vector2(14, 34), 2.6, grip)
 			_line(img, Vector2(17, 31), Vector2(40, 8), 4.2, gold)
 			_poly(img, PackedVector2Array([Vector2(38, 5), Vector2(44, 4), Vector2(43, 10)]), light)

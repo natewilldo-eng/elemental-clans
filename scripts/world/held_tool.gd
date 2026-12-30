@@ -140,6 +140,13 @@ static func _light(p_item: String) -> Array:
 				at = to
 			out.append(SoftShape.shape(Vector3.ONE * 0.05, at, GOLD))
 		return out
+	if p_item == LightWeapons.WIND_BLADE:  # (S23-4: pale blue and silver, bent like a wing)
+		var sky := Color(0.62, 0.88, 1.0)
+		var silver := Color(0.74, 0.78, 0.86)
+		return [SoftShape.shape(Vector3(0.05, 0.24, 0.055), Vector3(0, 0, 0), grip, Vector3.ZERO, SoftShape.PILL), SoftShape.shape(Vector3.ONE * 0.075, Vector3(0, -0.14, 0), silver),
+			SoftShape.shape(Vector3(0.05, 0.05, 0.2), Vector3(0, 0.16, -0.1), silver, Vector3(0.5, 0, 0), SoftShape.PILL), SoftShape.shape(Vector3(0.05, 0.05, 0.2), Vector3(0, 0.16, 0.1), silver, Vector3(-0.5, 0, 0), SoftShape.PILL),
+			SoftShape.shape(Vector3(0.036, 0.46, 0.13), Vector3(0, 0.37, 0.0), sky.darkened(0.08), Vector3.ZERO, SoftShape.BLOCK, 0.9, 1.0), SoftShape.shape(Vector3(0.034, 0.44, 0.12), Vector3(0, 0.74, 0.03), sky, Vector3(0.16, 0, 0), SoftShape.BLOCK, 0.3, 1.0),
+			SoftShape.shape(Vector3(0.05, 0.62, 0.03), Vector3(0, 0.48, 0.0), Color(0.93, 0.99, 1.0), Vector3(0.05, 0, 0), SoftShape.BLOCK, 0.5, 1.0)]
 	return [SoftShape.shape(Vector3(0.05, 0.24, 0.055), Vector3(0, 0, 0), grip, Vector3.ZERO, SoftShape.PILL), SoftShape.shape(Vector3.ONE * 0.075, Vector3(0, -0.14, 0), GOLD),
 		SoftShape.shape(Vector3(0.05, 0.055, 0.28), Vector3(0, 0.14, 0), GOLD, Vector3.ZERO, SoftShape.BLOCK), SoftShape.shape(Vector3.ONE * 0.07, Vector3(0, 0.14, -0.14), GOLD.lightened(0.2)),
 		SoftShape.shape(Vector3.ONE * 0.07, Vector3(0, 0.14, 0.14), GOLD.lightened(0.2)),

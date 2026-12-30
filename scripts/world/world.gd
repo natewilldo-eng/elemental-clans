@@ -106,6 +106,9 @@ var storm_winds: StormWinds
 var storm_view: StormView
 var storm: StormSync
 var storm_towers: StormTowersView
+var wright: WrightSync
+var _was_calm := false
+var kites_view: StormKitesView
 var king_view: KingView
 ## The commands of the debug console.
 var debug: WorldDebug
@@ -342,6 +345,9 @@ func _ready() -> void:
 	storm = StormSync.new()
 	storm.name = "StormSync"  # same path on every peer: its RPCs depend on it
 	add_child(storm)
+	wright = WrightSync.new()
+	wright.name = "WrightSync"  # same path on every peer: its RPCs depend on it
+	add_child(wright)
 	king = KingSync.new()
 	king.name = "KingSync"  # same path on every peer: its RPCs depend on it
 	add_child(king)
@@ -481,6 +487,7 @@ func _start(p_seed: int) -> void:
 		king.keepsake_given.connect(accessory_sync.tell)
 		baron.keepsake_given.connect(accessory_sync.tell)
 		combat.keepsake_given.connect(accessory_sync.tell)
+		wright.keepsake_given.connect(accessory_sync.tell)
 		memory.accessories = mm.accessories
 		memory.paints_given.connect(accessory_sync.tell)
 		accessory_sync.attach(mm.accessories, 1 if edit_sync.is_host else 0)
@@ -569,7 +576,7 @@ func _start(p_seed: int) -> void:
 	food.name = "FoodSync"  # same path on every peer: its RPCs depend on it
 	food.setup(building, health, 1 if edit_sync.is_host else 0)
 	health.warm = food.is_warm
-	health.soft = func(peer: int) -> bool: return charms.carries(peer, CharmSync.CLOUD)
+	health.soft = func(peer: int) -> bool: return charms.carries(peer, CharmSync.CLOUD) or pet_sync.has_beside(peer, "nimbuck", 16.0)
 	add_child(food)
 	hunger = HungerSync.new()  # S7-20
 	hunger.name = "HungerSync"  # same path on every peer: its RPCs depend on it
@@ -1541,6 +1548,7 @@ func _setup_local_player() -> void:
 	waystone_panel.setup(waystones)
 	add_child(waystone_panel)
 	prompt.waystones = waystones
+	prompt.vane_chosen.connect(func() -> void: prompt.show_message(read_vane()))
 	prompt.waystone_chosen.connect(waystone_panel.open_at)
 	prompt.heartstone_chosen.connect(lightspire.request_kindle)
 	waystones.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(WaystoneSync.ERRORS[why])))
@@ -1551,6 +1559,8 @@ func _setup_local_player() -> void:
 			waystone_panel.open_at(cell)
 		elif building.block_at(cell) == BlockLibrary.PET_POST:
 			(get_node("PetsPanel") as PetsPanel).set_open(true)
+		elif building.block_at(cell) == BlockLibrary.WEATHER_VANE:
+			prompt.show_message(read_vane())
 		elif lightspire.spire_at(cell) >= 0:
 			lightspire.request_kindle(cell)
 		elif BlockLibrary.is_tape_player(building.block_at(cell)):
@@ -1656,6 +1666,8 @@ func _setup_local_player() -> void:
 			here = ship.goals_at(p.global_position)
 		if here.is_empty():
 			here = king.goals_at(p.global_position)
+		if here.is_empty():
+			here = wright.goals_at(p.global_position)
 		if here.is_empty():
 			here = combat.goals_at(p.global_position)
 		if here.is_empty():
@@ -2414,6 +2426,28 @@ func _setup_towers() -> void:
 	storm.local_peer = heart.local_peer
 	storm.allow = storage.allow
 	combat.storm = storm
+	wright.storm = storm
+	wright.combat = combat
+	wright.planes = planes
+	wright.building = building
+	wright.accessories = MultiplayerManager.accessories
+	wright.bodies = _player_bodies
+	wright.id_for = booklet._id_of
+	wright.local_peer = heart.local_peer
+	wright.is_host = edit_sync.is_host
+	storm.wright = wright
+	combat.wright = wright
+	wright.told.connect(func(what: String) -> void:
+		if what == "beaten":
+			story.told.emit(Strings.t("ui.storm.over")))
+	wright.prize.connect(func(cloak: bool, full: bool) -> void:
+		story.told.emit(Strings.t("ui.storm.prize_cloak" if cloak else "ui.storm.prize"))
+		if full:
+			story.told.emit(Strings.t("ui.storm.full")))
+	storm.changed.connect(func() -> void:
+		if _was_calm != storm.calm:
+			_was_calm = storm.calm
+			pet_sync.forget_spots())  # (S23-4: nimbucks live there now)
 	storm.told.connect(func(what: String) -> void: story.told.emit(Strings.t("ui.storm.%s" % what)))
 	storm.woke.connect(func(i: int) -> void:
 		combat._on_woke(i)
@@ -2444,6 +2478,34 @@ func _setup_towers() -> void:
 		if hand_view != null:
 			hand_view.swing()
 	add_child(storm_towers)
+	kites_view = StormKitesView.new()
+	kites_view.name = "StormKitesView"
+	kites_view.setup(wright)
+	kites_view.me = storm_winds.me
+	kites_view.swing = storm_towers.swing
+	kites_view.kept = func() -> bool: return _is_resting(heart.local_peer)
+	add_child(kites_view)
+	var chimes := WindChimes.new()
+	chimes.name = "WindChimes"
+	chimes.setup(building, func() -> float: return Weather.amount(world_seed, "rain", day_night.clock.day, day_night.clock.hour))
+	add_child(chimes)
+
+
+## S23-4: what a weather vane says: what the sky will do next.
+func read_vane() -> String:
+	var clock := day_night.clock
+	var best := ""
+	var least := 99999.0
+	for kind: String in ["rain", "fog"]:
+		var n := Weather.next(world_seed, kind, clock.day, clock.hour)
+		var away := 99999.0 if n.is_empty() else (int(n.day) - clock.day) * 24.0 + float(n.from) - clock.hour
+		if away < least:
+			least = away
+			best = kind
+	if best == "":
+		return Strings.t("ui.vane.clear")
+	var until := "now" if least <= 0.0 else "soon" if least < 4.0 else "today" if clock.hour + least < 24.0 else "tomorrow" if clock.hour + least < 48.0 else "later"
+	return Strings.t("ui.vane.%s" % until, {"what": Strings.t("ui.vane.%s" % best), "n": floori((clock.hour + least) / 24.0)})
 
 
 func _setup_king() -> void:

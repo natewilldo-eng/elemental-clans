@@ -92,7 +92,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not event is InputEventMouseButton or not LightWeapons.is_weapon(_item()):
 		return
 	var click := event as InputEventMouseButton
-	if click.button_index == MOUSE_BUTTON_LEFT and click.pressed and _able() and _item() == LightWeapons.BLADE:
+	if click.button_index == MOUSE_BUTTON_LEFT and click.pressed and _able() and LightWeapons.is_blade(_item()):
 		_swing(false)
 		_pressed = 0.0
 		_ready_rang = false
@@ -161,8 +161,8 @@ func _hands(delta: float) -> void:
 		if _pressed >= hold and not _ready_rang and left:
 			_ready_rang = true
 			BlockEffects.sound(self, interactor.camera.global_position, CombatSfx.pick("glance"), -20.0)
-		if not left or not able or item != LightWeapons.BLADE:
-			if _pressed >= hold and able and item == LightWeapons.BLADE:
+		if not left or not able or not LightWeapons.is_blade(item):
+			if _pressed >= hold and able and LightWeapons.is_blade(item):
 				_swing(true)
 			_pressed = -1.0
 	if _drawing >= 0.0:
@@ -175,7 +175,7 @@ func _hands(delta: float) -> void:
 				sync.request_loose(_forward(), power)
 				BlockEffects.sound(self, interactor.camera.global_position, CombatSfx.pick("loose"), -9.0)
 			_drawing = -1.0
-	if _guarding and (not right or not able or sync.shield_broken or not item in [LightWeapons.BLADE, LightWeapons.SHIELD]):
+	if _guarding and (not right or not able or sync.shield_broken or not (LightWeapons.is_blade(item) or item == LightWeapons.SHIELD)):
 		_guard(false)
 	player.stance = "guard" if _guarding else "draw" if _drawing >= 0.0 else ""
 	player.armored = _has(LightWeapons.ARMOR)
@@ -194,7 +194,7 @@ func _process(delta: float) -> void:
 	for id: int in sync.shown:
 		var first := not _bodies.has(id)
 		if first:
-			var b := StormBody.new() if sync.shown[id].kind in [CrystalFight.BOLTLING, CrystalFight.SQUALL] else CrystalBody.new()
+			var b: CrystalBody = GaleBody.new() if sync.shown[id].kind == GaleWalker.KIND else StormBody.new() if sync.shown[id].kind in [CrystalFight.BOLTLING, CrystalFight.SQUALL] else CrystalBody.new()
 			b.build(sync.shown[id].kind)
 			add_child(b)
 			_bodies[id] = b
@@ -340,7 +340,10 @@ func _on_waves() -> void:
 	_wave = now
 	if now == "" or not say.is_valid() or cam.global_position.distance_to(sync.heart_of(sync.waves.spire)) > CombatSync.SEEN:
 		return
-	if sync.waves.spire == Lightspire.GREAT:
+	if sync.waves.spire == CombatSync.EYE:
+		if int(sync.waves.wave) < GaleWalker.STAGES:
+			say.call(Strings.t("ui.storm.walker_%d" % int(sync.waves.wave)))
+	elif sync.waves.spire == Lightspire.GREAT:
 		say.call(Strings.t("ui.combat.great_%d" % clampi(int(sync.waves.wave), 0, CrystalFight.GREAT_WAVES - 1)))
 	elif int(sync.waves.wave) < int(sync.waves.of):
 		say.call(Strings.t("ui.combat.wave", {"n": int(sync.waves.wave) + 1, "all": sync.waves.of}))
@@ -363,7 +366,7 @@ func _on_events(events: Array) -> void:
 				BlockEffects.burst(self, at, CrystalBody.EDGE, 14, 3.0, 0.09, 0.4)
 				BlockEffects.sound(self, at, CombatSfx.pick("rise"), -6.0)
 			"aim":
-				BlockEffects.sound(self, at, CombatSfx.pick("charge" if b != null and b.kind in [CrystalFight.LANCER, NightGlass.KIND] else "warn"), -4.0)
+				BlockEffects.sound(self, at, CombatSfx.pick("charge" if b != null and b.kind in [CrystalFight.LANCER, NightGlass.KIND, GaleWalker.KIND] else "warn"), -4.0)
 			"jump":
 				_add_ring(at, NightGlass.RING, NightGlass.JUMP, false)
 				BlockEffects.sound(self, at, CombatSfx.pick("charge"), 0.0)
@@ -374,7 +377,20 @@ func _on_events(events: Array) -> void:
 						r[1] = 0.0
 				BlockEffects.burst(self, at + Vector3(0, 0.3, 0), CrystalBody.EDGE, 50, 9.0, 0.16, 1.0)
 				BlockEffects.sound(self, at, CombatSfx.pick("boom"), 5.0)
-				_teach("nightglass")
+				_teach("stormwright" if b != null and b.kind == GaleWalker.KIND else "nightglass")
+			"gale":
+				BlockEffects.sound(self, at, CombatSfx.pick("charge"), 4.0)
+				_teach("gale")
+			"blow":
+				for k in 3:
+					BlockEffects.burst(self, at + Vector3(0, 0.6 + k * 0.7, 0), StormBody.CLOUD, 60, 17.0, 0.1, 0.8, true)
+				BlockEffects.sound(self, at, CombatSfx.pick("strong"), 8.0)
+			"rod":
+				BlockEffects.sound(self, at + Vector3(0, 3, 0), CombatSfx.pick("rise"), 4.0)
+				_teach("rod")
+			"gust":
+				BlockEffects.burst(self, at, StormBody.CLOUD, 34, 11.0, 0.08, 0.3, true)
+				BlockEffects.sound(self, at, CombatSfx.pick("strong"), 2.0)
 			"mark":
 				_add_ring(at, NightGlass.DROP_RING, NightGlass.FALL, true)
 				_teach("rain")
@@ -388,10 +404,11 @@ func _on_events(events: Array) -> void:
 				BlockEffects.sound(self, at + Vector3(0, 2, 0), CombatSfx.pick("gulp"), 3.0)
 				_teach("drink")
 			"spill", "pulse":
-				BlockEffects.burst(self, at, GOLD if e[0] == "spill" else VIOLET, 90, 13.0, 0.12, 1.0, true)
+				var storms := b != null and b.kind == GaleWalker.KIND
+				BlockEffects.burst(self, at, StormBody.SPARK if storms else GOLD if e[0] == "spill" else VIOLET, 90, 13.0, 0.12, 1.0, true)
 				BlockEffects.sound(self, at, CombatSfx.pick("parry" if e[0] == "spill" else "boom"), 4.0)
 				if e[0] == "spill":
-					_teach("spill")
+					_teach("struck_rod" if storms else "spill")
 			"crack":
 				BlockEffects.burst(self, at, CrystalBody.EDGE, 80, 10.0, 0.2, 0.9)
 				BlockEffects.burst(self, at, GOLD, 60, 8.0, 0.08, 0.9, true)

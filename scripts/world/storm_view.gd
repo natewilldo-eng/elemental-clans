@@ -36,11 +36,14 @@ var _storm: Array[MeshInstance3D] = []
 var _storm_mats: Array[ShaderMaterial] = []
 var _lanes: Node3D
 var _up: MeshInstance3D
+var _to_eye: Node3D
+var _calm := -1.0
 var _lane_mat: ShaderMaterial
 var _bolt: MeshInstance3D
 var _flash := 0.0
 var _next := 4.0
 var _look := 0.0
+var _open := 0.0
 var _middle := Vector3.ZERO
 
 
@@ -81,6 +84,8 @@ func setup(p_seed: int) -> void:
 		_storm_mats.append(mat)
 	_lanes = Node3D.new()
 	add_child(_lanes)
+	_to_eye = Node3D.new()  # (S23-4: only once the Eye is open)
+	_lanes.add_child(_to_eye)
 	_lane_mat = ShaderMaterial.new()
 	_lane_mat.shader = LANE
 	for l: Dictionary in StormIsles.lanes(world_seed):
@@ -88,7 +93,7 @@ func setup(p_seed: int) -> void:
 		m.mesh = make_lane(l.points)
 		m.material_override = _lane_mat
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_lanes.add_child(m)
+		(_to_eye if l.has("eye") else _lanes).add_child(m)
 	_up = MeshInstance3D.new()
 	_up.mesh = make_lane(StormIsles.up_lane(world_seed).points)
 	_up.material_override = _lane_mat
@@ -127,6 +132,14 @@ func _process(delta: float) -> void:
 	if _look <= 0.0:
 		_look = 0.4
 	_flash = maxf(0.0, _flash - delta * 2.6)
+	# S23-4: the storm: whole, parted (the Eye is open), or over and gone.
+	var calm := 1.0 if StormIsles.calm_on.has(StormIsles.EYE) else 0.0
+	_calm = calm if _calm < 0.0 else move_toward(_calm, calm, delta / 9.0)
+	_to_eye.visible = StormIsles.eye_open
+	_open = move_toward(_open, 1.0 if StormIsles.eye_open else 0.0, delta / 6.0)
+	for k in _storm_mats.size():
+		_storm[k].visible = _calm < 1.0
+		_storm_mats[k].set_shader_parameter("thick", (1.25 if k == 0 else 0.8) * (1.0 - _calm) * (1.0 - 0.45 * _open))
 	for m in _storm_mats:
 		m.set_shader_parameter("haze", haze)
 		m.set_shader_parameter("hazy", hazy * 0.92)
@@ -136,7 +149,7 @@ func _process(delta: float) -> void:
 	_up.visible = far > StormIsles.FAR * 0.6 and been.is_valid() and been.call()
 	_lane_mat.set_shader_parameter("day", day)
 	_bolt.visible = _flash > 0.55 and not comfort
-	_next -= delta
+	_next -= delta if _calm < 0.5 else 0.0
 	if _next <= 0.0:
 		_next = randf_range(LIGHTENS.x, LIGHTENS.y)
 		_lighten(far)

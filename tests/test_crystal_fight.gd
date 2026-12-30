@@ -38,6 +38,8 @@ func _heard(f: CrystalFight, what: String) -> bool:
 
 func test_each_shows_what_is_coming_before_it_strikes() -> void:
 	for kind: String in CrystalFight.KINDS:
+		if kind == GaleWalker.KIND:
+			continue  # (it warns of each thing in its own way: test_wright.gd)
 		var f := _fight()
 		f.rise(kind, Vector3(0, 0, -9))
 		_run(f, 25.0, func() -> bool: return _heard(f, "aim"))

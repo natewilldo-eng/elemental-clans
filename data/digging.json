@@ -75,6 +75,8 @@
     "skystone_lamp": [0.3, ""],
     "waystone":      [1.6, "pick"],
     "sign":          [0.3, "axe"],
+    "wind_chimes":   [0.4, ""],
+    "weather_vane":  [0.6, "pickaxe"],
     "pet_post":      [0.8, "axe"],
     "pet_bed":       [0.4, ""],
     "christmas_tree": [0.4, "axe"],

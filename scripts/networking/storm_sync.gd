@@ -6,7 +6,7 @@ extends Node
 ##
 ##   C -> H   req_storm()                     a guest who is ready asks how things stand
 ##   C -> H   req_storm_use(what)             a right click on a sail, a wheel or the brake (StormTowers.thing)
-##   H -> C   storm_now(state)                {"turning": [], "rods": [], "sails": [], "wheels": [seconds left, ...]}
+##   H -> C   storm_now(state)                {"turning": [], "rods": [], "sails": [], "wheels": [seconds left, ...], "calm": the storm is over}
 ##   H -> C   storm_mark(at)                  lightning will strike there in StormTowers.GLOWS seconds
 ##   H -> C   storm_told(what)                "ui.storm.<what>" for this player alone
 ##
@@ -26,6 +26,8 @@ const CHECK := 0.5
 
 var building: BuildingController
 var combat: CombatSync
+## S23-4: whoever built the storm.
+var wright: WrightSync
 var world_seed := 0
 var is_host := true
 var local_peer := 1
@@ -38,6 +40,10 @@ var rods: Dictionary = {}     # those that have been struck
 var sails: Dictionary = {}    # those that are back
 var wheels: Array[float] = [0.0, 0.0, 0.0]
 
+## S23-4: the Stormwright has been beaten, and the storm is over. (While he is back for another round: `stirred`.)
+var calm := false
+var stirred := false
+
 var _strikes: Array = []  # HOST. [where, seconds left]
 var _next := 3.0
 var _thanks := Thanks.new()
@@ -49,6 +55,8 @@ func setup(p_building: BuildingController, p_seed: int, host_mode: int) -> void:
 	building = p_building
 	world_seed = p_seed
 	is_host = host_mode == 1
+	StormIsles.eye_open = false
+	StormIsles.calm_on = {}
 	rng.randomize()
 	_thanks.building = building
 	if not is_host:
@@ -62,11 +70,11 @@ func is_wild(at: Vector3) -> bool:
 
 
 func state() -> Dictionary:
-	return {"turning": turning.keys(), "rods": rods.keys(), "sails": sails.keys(), "wheels": wheels.duplicate()}
+	return {"turning": turning.keys(), "rods": rods.keys(), "sails": sails.keys(), "wheels": wheels.duplicate(), "calm": calm and not stirred}
 
 
 func to_save() -> Dictionary:
-	return {"turning": turning.keys(), "rods": rods.keys(), "sails": sails.keys()}
+	return {"turning": turning.keys(), "rods": rods.keys(), "sails": sails.keys(), "calm": calm}
 
 
 # --- Host -------------------------------------------------------------------------------------------
@@ -82,6 +90,8 @@ func _process(delta: float) -> void:
 	if _since >= CHECK:
 		_since = 0.0
 		_thanks.tick()
+		if wright != null:
+			wright.tick()
 	lighten(delta)
 
 
@@ -89,13 +99,16 @@ func _people() -> Dictionary:
 	return combat._people(bodies.call()) if combat != null and bodies.is_valid() else {}
 
 
-## HOST. The lightning over the Anvil, as long as its tower sleeps and somebody is there.
+## HOST. The lightning over the Anvil, as long as its tower sleeps and somebody is there; and on the Eye while he is out.
 func lighten(delta: float) -> void:
-	if turning.has(StormTowers.ANVIL):
+	var on_anvil := not turning.has(StormTowers.ANVIL)
+	var on_eye := wright != null and wright.is_on()
+	if not on_anvil and not on_eye:
 		_strikes.clear()
 		return
 	var people := _people()
-	var there := people.values().filter(func(p: Vector3) -> bool: return StormTowers.isle_of(world_seed, p) == StormTowers.ANVIL)
+	var there := people.values().filter(func(p: Vector3) -> bool:
+		return on_anvil and StormTowers.isle_of(world_seed, p) == StormTowers.ANVIL or on_eye and StormIsles.on_eye(world_seed, p))
 	for s: Array in _strikes.duplicate():
 		s[1] -= delta
 		if s[1] <= 0.0:
@@ -108,6 +121,8 @@ func lighten(delta: float) -> void:
 	if _next > 0.0:
 		return
 	_next = rng.randf_range(StormTowers.STRIKE_EVERY.x, StormTowers.STRIKE_EVERY.y)
+	if on_eye:  # (seldom, but again and again while he holds up his rod)
+		_next = 1.5 if combat.fight.foes.values().any(func(f: CrystalFight.Foe) -> bool: return f.act == "rod") else _next * 1.8
 	var at: Vector3 = there[rng.randi() % there.size()]
 	var y := RaidSync.ground(building, at + Vector3(0, 0.2, 0), 5)
 	if not is_nan(y):
@@ -128,6 +143,8 @@ func strike(at: Vector3, people: Dictionary) -> void:
 		var looks := {}
 		fight.blast(null, at, StormTowers.STRIKES, StormTowers.STRIKE_HURTS, people, looks)
 	for f: CrystalFight.Foe in fight.foes.values():
+		if GaleWalker.struck(fight, f, at) or f.kind == GaleWalker.KIND:
+			continue
 		if f.pos.distance_to(at) < StormTowers.STRIKES:
 			fight.hurt(f, StormTowers.STRIKE_BREAKS, 0)
 	var all := StormTowers.rods(world_seed)
@@ -176,6 +193,8 @@ func handle_use(peer: int, what: Variant) -> String:
 				wake(StormTowers.BELLOWS)
 			else:
 				_say_near(at, "wheel")
+		"engine":
+			return wright.begin() if wright != null and StormIsles.eye_open else "shut"
 		"brake":
 			if turning.has(StormTowers.WRECK):
 				return "done"
@@ -187,6 +206,37 @@ func handle_use(peer: int, what: Variant) -> String:
 				_say_near(at, "brake")
 	_tell_state()
 	return ""
+
+
+## HOST. S23-4: the engine stands still: the storm is over, for good.
+func quiet() -> void:
+	calm = true
+	stirred = false
+	_settle()
+	_tell_state()
+
+
+## HOST. He is at it again (WrightSync).
+func stir() -> void:
+	stirred = calm
+	_settle()
+	_tell_state()
+
+
+## HOST. He has gone back to his work, or away: as calm as it was before.
+func let_be() -> void:
+	if stirred:
+		stirred = false
+		_settle()
+		_tell_state()
+
+
+## Every peer. What the isles go by (StormIsles).
+func _settle() -> void:
+	StormIsles.eye_open = turning.size() == StormTowers.TOWERS.size()
+	StormIsles.calm_on = turning.duplicate()
+	if calm and not stirred:
+		StormIsles.calm_on[StormIsles.EYE] = true
 
 
 ## HOST. The fight at the Wreck is over.
@@ -243,6 +293,7 @@ func _turn(i: int, aloud := true) -> void:
 	if turning.has(i):
 		return
 	turning[i] = true
+	_settle()
 	if aloud:
 		woke.emit(i)
 
@@ -253,6 +304,8 @@ func in_use(what: String) -> bool:
 		return not turning.has(StormTowers.ORCHARD) and not sails.has(what.right(1).to_int())
 	if what.begins_with("wheel"):
 		return not turning.has(StormTowers.BELLOWS)
+	if what == "engine":
+		return StormIsles.eye_open and wright != null and not wright.is_on()
 	return not turning.has(StormTowers.WRECK) and combat.waves.is_empty()
 
 
@@ -263,7 +316,10 @@ func goals_at(at: Vector3) -> Dictionary:
 	var i := int(StormIsles.at(world_seed, floori(at.x), floori(at.z)).get("id", -1))
 	if i == StormIsles.LANDING:
 		return {"title": Strings.t("storm.goal.landing"), "lines": [
-			{"text": Strings.t("storm.goal.towers", {"n": turning.size()}), "done": turning.size() == StormTowers.TOWERS.size()}]}
+			{"text": Strings.t("storm.goal.towers", {"n": turning.size()}), "done": turning.size() == StormTowers.TOWERS.size()}]
+			+ ([{"text": Strings.t("storm.goal.to_eye"), "done": calm}] if StormIsles.eye_open else [])}
+	if i == StormIsles.EYE and not calm:
+		return {"title": Strings.t("storm.goal.title_5"), "lines": [{"text": Strings.t("storm.goal.lever"), "done": false}]}
 	if not i in StormTowers.TOWERS or turning.has(i):
 		return {}
 	var lines: Array = [{"text": Strings.t("storm.goal.do_%d" % i), "done": false}]
@@ -292,6 +348,8 @@ func receive(d: Variant, aloud := true) -> void:
 			wheels[i] = clampf(left[i], 0.0, StormTowers.RUNS)
 	for i: int in _numbers(d.get("turning"), 1, 5):
 		_turn(i, aloud)
+	calm = d.get("calm") is bool and d.calm
+	_settle()
 	changed.emit()
 
 

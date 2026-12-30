@@ -9,6 +9,7 @@ extends RefCounted
 ##   warden:    (S22-5) broad, behind a wall of crystal that stops everything from in front, until it has struck. A friend has its back.
 ##   nightglass: the thing in the great spire (NightGlass).
 ##   boltling:  (S23-3, the Storm Isles) a spark on legs of light: far leaps, at whoever stands highest. A shield in time throws it back.
+##   stormwright: (S23-4) the man who built the storm, in his walking machine (GaleWalker).
 ##   squall:    (S23-3) a small whirlwind that throws people up in the air. Blows go through it while it whirls; it can be struck when it slows.
 ##
 ##   act: rise -> stalk -> aim -> go -> rest or reel (open to any blow) -> stalk ...; "sink": nobody is left to go after
@@ -20,8 +21,8 @@ const LANCER := "lancer"
 const WARDEN := "warden"
 const BOLTLING := "boltling"
 const SQUALL := "squall"
-const KINDS: Array[String] = [SHARDLING, LANCER, WARDEN, NightGlass.KIND, BOLTLING, SQUALL]
-const ACTS: Array[String] = ["rise", "stalk", "aim", "go", "rest", "reel", "sink", "jump", "rain", "drink"]
+const KINDS: Array[String] = [SHARDLING, LANCER, WARDEN, NightGlass.KIND, BOLTLING, SQUALL, GaleWalker.KIND]
+const ACTS: Array[String] = ["rise", "stalk", "aim", "go", "rest", "reel", "sink", "jump", "rain", "drink", "gale", "rod"]
 const RISE := 1.1
 const SINK := 1.2
 ## They go after whoever is this near, and give up after so long without anybody.
@@ -138,6 +139,11 @@ static func num(kind: String, key: String) -> float:
 	return float((LightWeapons.data().get("foes", {}) as Dictionary).get(kind, {}).get(key, 0.0))
 
 
+## One that is fought in stages, by everybody together.
+static func is_great(kind: String) -> bool:
+	return kind == NightGlass.KIND or kind == GaleWalker.KIND
+
+
 func hands_of(peer: int) -> Hands:
 	if not hands.has(peer):
 		hands[peer] = Hands.new()
@@ -153,7 +159,7 @@ func rise(kind: String, at: Vector3) -> int:
 	_next += 1
 	f.kind = kind
 	f.pos = at
-	f.full = num(kind, "hp") * tough * (1.0 + 0.6 * (crowd - 1) if kind == NightGlass.KIND else 1.0)
+	f.full = num(kind, "hp") * tough * (1.0 + 0.6 * (crowd - 1) if is_great(kind) else 1.0)
 	f.hp = f.full
 	f.spin = 1.0 if f.id % 2 == 0 else -1.0
 	f.wait = rng.randf_range(0.3, 1.6)
@@ -196,8 +202,8 @@ func _fall(delta: float, people: Dictionary, looks: Dictionary) -> void:
 			blast(null, d[0], NightGlass.DROP_RING, num("rain", "hurts"), people, looks)
 
 
-## Everybody within `reach` of `at` is struck, unless they stepped quickly or hold a shield towards it.
-func blast(f: Foe, at: Vector3, reach: float, points: float, people: Dictionary, looks: Dictionary) -> void:
+## Everybody within `reach` of `at` is struck (by `kind`: its push, unless `f` did it by itself), unless they stepped quickly or hold a shield towards it.
+func blast(f: Foe, at: Vector3, reach: float, points: float, people: Dictionary, looks: Dictionary, kind := "rain") -> void:
 	for peer: int in people:
 		var off := _flat((people[peer] as Vector3) - at)
 		if off.length() > reach or absf((people[peer] as Vector3).y - at.y) > 3.0:
@@ -210,7 +216,7 @@ func blast(f: Foe, at: Vector3, reach: float, points: float, people: Dictionary,
 			_shield_takes(h, 0.8 if f == null else 1.8)
 			events.append(["broken" if h.broken else "block", f.id if f != null else 0, people[peer]])
 			continue
-		hits.append([peer, off.normalized() if off.length() > 0.1 else Vector3.FORWARD, f.kind if f != null else "rain", maxi(roundi(points * hard), 1)])
+		hits.append([peer, off.normalized() if off.length() > 0.1 else Vector3.FORWARD, f.kind if f != null and kind == "rain" else kind, maxi(roundi(points * hard), 1)])
 
 
 func _shield_takes(h: Hands, times: float) -> void:
@@ -238,6 +244,9 @@ func step(delta: float, people: Dictionary, looks: Dictionary) -> void:
 		f.act_t += delta
 		if f.kind == NightGlass.KIND and f.act in ["stalk", "jump", "rain", "drink"]:
 			NightGlass.step(self, f, delta, people, looks)
+			continue
+		if f.kind == GaleWalker.KIND and f.act in ["stalk", "jump", "gale", "rod"]:
+			GaleWalker.step(self, f, delta, people, looks)
 			continue
 		match f.act:
 			"rise":
@@ -384,7 +393,7 @@ func _go(f: Foe, delta: float, people: Dictionary, looks: Dictionary) -> void:
 			if f.act != "go":
 				return
 	if not free or f.act_t >= num(f.kind, "go_seconds"):
-		_do(f, "reel" if f.kind in [LANCER, NightGlass.KIND] and f.reached.is_empty() else "rest")  # (one that missed stands there open)
+		_do(f, "reel" if (f.kind == LANCER or is_great(f.kind)) and f.reached.is_empty() else "rest")  # (one that missed stands there open)
 
 
 ## `f` has got to `peer`, who stands at `at` and looks along `look`.
@@ -416,7 +425,7 @@ func hurt(f: Foe, points: float, by: int) -> void:
 		f.poured += points
 	if f.hp <= 0.01 and foes.has(f.id):
 		foes.erase(f.id)
-		events.append(["crack" if f.kind == NightGlass.KIND and f.stage < NightGlass.STAGES - 1 else "shatter", f.id, middle(f)])
+		events.append(["crack" if is_great(f.kind) and f.stage < NightGlass.STAGES - 1 else "shatter", f.id, middle(f)])
 		fallen.append([f.kind, f.pos, by])
 
 
@@ -433,10 +442,12 @@ func _blow(f: Foe, points: float, from: Vector3, by: int, strong: bool) -> void:
 			through = 1.0 if f.act in ["aim", "rest", "reel"] else GLANCES
 		NightGlass.KIND:
 			through = 1.0 if NightGlass.is_open(f) else NightGlass.SHELL
+		GaleWalker.KIND:
+			through = 1.0 if GaleWalker.is_open(f) else GaleWalker.PLATES
 	var glances := through < 1.0
 	events.append(["glance" if glances else "struck", f.id, middle(f)])
 	hurt(f, points * (through if glances else OPEN if f.act == "reel" else 1.0), by)
-	if foes.has(f.id) and not glances and (f.kind == SHARDLING or f.kind != NightGlass.KIND and strong and f.act == "aim"):
+	if foes.has(f.id) and not glances and (f.kind == SHARDLING or not is_great(f.kind) and strong and f.act == "aim"):
 		_walk(f, _flat(f.pos - from).normalized() * (1.4 if strong else 0.7))
 		if f.act in ["aim", "go", "stalk"]:
 			_do(f, "rest")
@@ -465,6 +476,23 @@ func swing(peer: int, eye: Vector3, forward: Vector3, strong: bool) -> int:
 	for f: Foe in near:
 		_blow(f, LightWeapons.num("blade", "strong" if strong else "quick"), eye, peer, strong)
 	return near.size()
+
+
+## S23-4: the strong swing of a wind blade throws a gust: whatever stands before `eye` is blown back and has to begin again. How many it reached.
+func gust(eye: Vector3, forward: Vector3) -> int:
+	var n := 0
+	for f: Foe in foes.values():
+		var to := _flat(middle(f) - eye)
+		if f.act in ["rise", "sink"] or to.length() > LightWeapons.num("wind", "reach") or to.length() > 1.0 and to.normalized().dot(_flat(forward).normalized()) < 0.35:
+			continue
+		n += 1
+		if is_great(f.kind):
+			continue  # (too heavy)
+		for k in 4:
+			_walk(f, to.normalized() * LightWeapons.num("wind", "push") / 4.0)
+		if f.act in ["stalk", "aim", "go"]:
+			_do(f, "rest")
+	return n
 
 
 ## `peer` holds up the shield, or lets it sink.

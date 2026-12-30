@@ -77,13 +77,27 @@ static func _on(world_seed: int, one: Dictionary, c: Vector2i) -> Vector3:
 	return Vector3(c.x + 0.5, StormIsles.surface(world_seed, one, c.x, c.y) + 1.0, c.y + 0.5)
 
 
-## Everything one can lay hands on: "sail_0" .. "sail_3", "wheel_0" .. "wheel_2", "brake". Where it is, or null.
+## S23-4: the middle of the Eye, on its ground; and the lever of the engine there.
+static func eye_ground(world_seed: int) -> Vector3:
+	var one: Dictionary = StormIsles.isles(world_seed)[StormIsles.EYE]
+	return Vector3(one.at.x + 0.5, float(one.level) + 1.0, one.at.y + 0.5)
+
+
+static func engine(world_seed: int) -> Vector3:
+	var one: Dictionary = StormIsles.isles(world_seed)[StormIsles.EYE]
+	var face := StormIsles.facing(one)
+	return _on(world_seed, one, (one.at as Vector2i) + face * 8 + Vector2i(-face.y, face.x) * 2)
+
+
+## Everything one can lay hands on: "engine", "sail_0" .. "sail_3", "wheel_0" .. "wheel_2", "brake". Where it is, or null.
 static func thing(world_seed: int, what: String) -> Variant:
 	var n := what.right(1).to_int()
 	if what.begins_with("sail_") and what.length() == 6 and n < SAILS:
 		return sails(world_seed)[n]
 	if what.begins_with("wheel_") and what.length() == 7 and n < WHEELS:
 		return wheels(world_seed)[n]
+	if what == "engine":
+		return engine(world_seed)
 	return brake(world_seed) if what == "brake" else null
 
 

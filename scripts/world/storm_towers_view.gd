@@ -25,6 +25,7 @@ var _glows: Array[MeshInstance3D] = []
 var _lying: Array[Node3D] = []
 var _wheels: Array[Node3D] = []
 var _brake: Node3D
+var _lever: Node3D
 var _streaks: CPUParticles3D
 var _marks: Array = []  # [ring, seconds left, bolt, where]
 var _things: Dictionary = {}  # StormTowers.thing: where each is
@@ -49,7 +50,7 @@ func setup(p_sync: StormSync) -> void:
 	_hint.offset_top = 105
 	_hint.add_theme_font_size_override("font_size", 18)
 	_hint.visible = false
-	for what: String in ["sail_0", "sail_1", "sail_2", "sail_3", "wheel_0", "wheel_1", "wheel_2", "brake"]:
+	for what: String in ["sail_0", "sail_1", "sail_2", "sail_3", "wheel_0", "wheel_1", "wheel_2", "brake", "engine"]:
 		_things[what] = StormTowers.thing(sync.world_seed, what)
 	_build()
 	sync.changed.connect(_show)
@@ -143,6 +144,14 @@ func _build() -> void:
 	_brake = _part([PetShape.box(Vector3(0.16, 1.7, 0.16), Vector3(0, 0.85, 0), WOOD), PetShape.box(Vector3(0.3, 0.3, 0.3), Vector3(0, 1.7, 0), Color("#a8432f"))])
 	_brake.position.y = 0.4
 	stand.add_child(_brake)
+	var engine := Node3D.new()  # (S23-4)
+	engine.position = StormTowers.engine(s)
+	add_child(engine)
+	engine.add_child(_part([PetShape.box(Vector3(1.3, 0.9, 0.9), Vector3(0, 0.45, 0), Color("#4b4c57")), PetShape.box(Vector3(1.4, 0.12, 1.0), Vector3(0, 0.92, 0), Color("#b98a42")), PetShape.box(Vector3(0.24, 0.9, 0.24), Vector3(-0.45, 1.35, 0.2), Color("#a35a3a")),
+		PetShape.box(Vector3(0.24, 1.2, 0.24), Vector3(0.45, 1.5, 0.2), Color("#a35a3a")), PetShape.box(Vector3(0.5, 0.5, 0.1), Vector3(0, 0.5, -0.46), Color("#e9e2cf"))]))
+	_lever = _part([PetShape.box(Vector3(0.14, 1.3, 0.14), Vector3(0, 0.65, 0), Color("#b98a42")), PetShape.box(Vector3(0.28, 0.28, 0.28), Vector3(0, 1.35, 0), Color("#a8432f"))])
+	_lever.position = Vector3(0, 0.9, -0.1)
+	engine.add_child(_lever)
 	_streaks = CPUParticles3D.new()
 	var thin := BoxMesh.new()
 	thin.size = Vector3(0.05, 0.05, 2.6)
@@ -219,6 +228,7 @@ func _process(delta: float) -> void:
 		_glows[i].scale = Vector3.ONE * (1.0 + 0.1 * sin(_time * 6.0 + i))
 	for i in _wheels.size():
 		_wheels[i].rotation.z += delta * (6.0 if sync.turning.has(StormTowers.BELLOWS) else 7.0 * smoothstep(0.0, 8.0, sync.wheels[i]))
+	_lever.rotation.x = lerpf(_lever.rotation.x, 0.8 if StormIsles.calm_on.has(StormIsles.EYE) else -0.6, 1.0 - exp(-delta * 4.0))
 	_brake.rotation.x = lerpf(_brake.rotation.x, 0.9 if sync.turning.has(StormTowers.WRECK) else -0.5 + 0.08 * sin(_time * 11.0) * (0.0 if sync.combat.waves.is_empty() else 1.0), 1.0 - exp(-delta * 4.0))
 	_gusts(p)
 	_strikes(delta, p)
@@ -314,7 +324,7 @@ func aimed() -> String:
 	var p: PlayerController = me.call() if me.is_valid() else null
 	if p == null or p.riding:
 		return ""
-	var isle := StormTowers.isle_of(sync.world_seed, p.global_position)
+	var isle := StormIsles.EYE if StormIsles.on_eye(sync.world_seed, p.global_position) else StormTowers.isle_of(sync.world_seed, p.global_position)
 	var all: Array[String] = []
 	match isle:
 		StormTowers.ORCHARD:
@@ -323,6 +333,8 @@ func aimed() -> String:
 			all.assign(["wheel_0", "wheel_1", "wheel_2"])
 		StormTowers.WRECK:
 			all.assign(["brake"])
+		StormIsles.EYE:
+			all.assign(["engine"])
 	var best := ""
 	var most := 0.8
 	for what in all:

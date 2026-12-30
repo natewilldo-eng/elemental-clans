@@ -60,6 +60,8 @@ const SHARD := "light_shard"
 const NEAR_FOR_USE := 14.0
 ## S23-3: `waves.spire` of the fight at the Wreck of the Storm Isles.
 const STORM := 20
+## S23-4: and of the one on the Eye (WrightSync).
+const EYE := 21
 
 var is_host := true
 var local_peer := 1
@@ -68,6 +70,7 @@ var building: BuildingController
 var spires: LightspireSync
 ## S23-3. Optional.
 var storm: StormSync
+var wright: WrightSync
 ## Callable() -> {peer: Node3D}.
 var bodies: Callable
 ## HOST. Callable(peer) -> bool: dazed, on a break, in a story scene: nobody goes after them.
@@ -135,7 +138,7 @@ func peaceful() -> bool:
 func is_dark(at: Vector3) -> bool:
 	var x := floori(at.x)
 	var z := floori(at.z)
-	return Lightspire.on(world_seed, x, z) and not Lightspire.is_lit(world_seed, x, z) or storm != null and storm.is_wild(at)
+	return Lightspire.on(world_seed, x, z) and not Lightspire.is_lit(world_seed, x, z) or storm != null and (storm.is_wild(at) or waves.get("spire") == EYE and StormIsles.on_eye(world_seed, at))
 
 
 ## Where something solid is on the way from `from` to `to`, or null.
@@ -340,6 +343,8 @@ func begin_waves(i: int) -> bool:
 	var of := int(Difficulty.crystal(_level()).waves)
 	if of <= 0:
 		return false
+	if i == EYE:
+		of = GaleWalker.STAGES
 	if i == Lightspire.GREAT:
 		of = CrystalFight.GREAT_WAVES
 	waves = {"spire": i, "wave": mini(int(_reached.get(i, 0)), of - 1), "of": of, "left": 0}
@@ -357,7 +362,7 @@ func _next_wave() -> void:
 	for at: Vector3 in _people(all).values():
 		n += 1 if at.distance_to(heart) < HOLDS else 0
 	fight.crowd = clampi(n, 1, 6)
-	_queue = StormTowers.wave(waves.wave, fight.crowd) if waves.spire == STORM else CrystalFight.great_wave(waves.wave, fight.crowd) if waves.spire == Lightspire.GREAT else CrystalFight.wave(waves.wave, fight.crowd)
+	_queue = StormTowers.wave(waves.wave, fight.crowd) if waves.spire == STORM else GaleWalker.wave(waves.wave, fight.crowd) if waves.spire == EYE else CrystalFight.great_wave(waves.wave, fight.crowd) if waves.spire == Lightspire.GREAT else CrystalFight.wave(waves.wave, fight.crowd)
 	waves.left = _queue.size()
 	_tell_waves()
 
@@ -368,13 +373,15 @@ func _heart() -> Vector3:
 
 ## Every peer. Where spire `i` is fought for.
 func heart_of(i: int) -> Vector3:
+	if i == EYE:
+		return StormTowers.eye_ground(world_seed)
 	return StormTowers.brake(world_seed) if i == STORM else Vector3(Lightspire.sites(world_seed)[i].heart) + Vector3(0.5, 0, 0.5)
 
 
 func _run_waves(delta: float, people: Dictionary) -> void:
 	if waves.is_empty():
 		return
-	if waves.spire != STORM and (spires.waking != waves.spire or not spires.held):
+	if waves.spire < STORM and (spires.waking != waves.spire or not spires.held):
 		_end_waves()
 		return
 	var heart := _heart()
@@ -382,17 +389,19 @@ func _run_waves(delta: float, people: Dictionary) -> void:
 		_nobody = 0.0
 	else:
 		_nobody += delta
-		if _nobody > (GIVEN_UP_GREAT if waves.spire == Lightspire.GREAT else GIVEN_UP):
+		if _nobody > (GIVEN_UP_GREAT if waves.spire in [Lightspire.GREAT, EYE] else GIVEN_UP):
 			_reached[waves.spire] = waves.wave
 			for f: CrystalFight.Foe in fight.foes.values():
 				f.again = false
 				fight.sink(f)
-			var at_wreck: bool = waves.spire == STORM
-			if not at_wreck:
+			var was: int = waves.spire
+			if was < STORM:
 				spires.fall_asleep()
 			_end_waves()
-			if at_wreck:
+			if was == STORM:
 				storm.fought(false)
+			elif was == EYE:
+				wright.fought(false)
 			return
 	_pause -= delta
 	if _pause > 0.0:
@@ -402,8 +411,8 @@ func _run_waves(delta: float, people: Dictionary) -> void:
 		var at: Variant = spot_near(heart, 9.0, 17.0)
 		var id := fight.rise(_queue[0], at) if at != null else 0
 		if id > 0:
-			if _queue[0] == NightGlass.KIND:
-				NightGlass.enter(fight.foes[id], waves.wave - 1)
+			if CrystalFight.is_great(_queue[0]):
+				NightGlass.enter(fight.foes[id], waves.wave - (1 if waves.spire == Lightspire.GREAT else 0))
 			_queue.pop_front()
 	var left := _queue.size() + fight.foes.size()
 	if left != int(waves.left):
@@ -419,10 +428,12 @@ func _run_waves(delta: float, people: Dictionary) -> void:
 	_reached.erase(waves.spire)
 	if waves.spire == Lightspire.GREAT:
 		_reward(heart, people)
-	var wreck: bool = waves.spire == STORM
+	var was: int = waves.spire
 	_end_waves()
-	if wreck:
+	if was == STORM:
 		storm.fought(true)
+	elif was == EYE:
+		wright.fought(true)
 	else:
 		spires.release()
 
@@ -492,9 +503,13 @@ static func _is_way(v: Variant) -> bool:
 ## HOST. How many it struck, or -1.
 func handle_swing(peer: int, forward: Variant, strong: Variant) -> int:
 	var eye: Variant = _eye(peer)
-	if eye == null or not _is_way(forward) or not strong is bool or not _has(peer, LightWeapons.BLADE):
+	if eye == null or not _is_way(forward) or not strong is bool or not (_has(peer, LightWeapons.BLADE) or _has(peer, LightWeapons.WIND_BLADE)):
 		return -1
-	return fight.swing(peer, eye, forward, strong)
+	var n := fight.swing(peer, eye, forward, strong)
+	if n >= 0 and strong and _has(peer, LightWeapons.WIND_BLADE):
+		fight.gust(eye, forward)
+		fight.events.append(["gust", 0, (eye as Vector3) + (forward as Vector3).normalized() * 2.0])
+	return n
 
 
 ## HOST.
@@ -577,6 +592,13 @@ func goals_at(at: Vector3) -> Dictionary:
 			{"text": Strings.t("combat.goal.stage", {"n": waves.wave, "all": NightGlass.STAGES}), "done": false},
 			{"text": Strings.t("combat.goal.shell", {"n": ceili(float(it[0].whole) * 100.0) if not it.is_empty() else 100}), "done": false},
 			{"text": Strings.t("combat.goal.open" if not it.is_empty() and it[0].act in ["rest", "reel", "drink"] else "combat.goal.shut"), "done": false}]}
+	if waves.spire == EYE:
+		var him: Array = shown.values().filter(func(f: Dictionary) -> bool: return f.kind == GaleWalker.KIND)
+		var act: String = him[0].act if not him.is_empty() else ""
+		return {"title": Strings.t("storm.goal.title_5"), "lines": [
+			{"text": Strings.t("combat.goal.stage", {"n": int(waves.wave) + 1, "all": GaleWalker.STAGES}), "done": false},
+			{"text": Strings.t("storm.goal.plates", {"n": ceili(float(him[0].whole) * 100.0) if not him.is_empty() else 100}), "done": false},
+			{"text": Strings.t("storm.goal.rod" if act == "rod" else "storm.goal.open" if act in ["rest", "reel"] else "storm.goal.firm"), "done": false}]}
 	return {"title": Strings.t("combat.goal.title" if waves.spire != STORM else "storm.goal.title_4"), "lines": [
 		{"text": Strings.t("combat.goal.wave", {"n": mini(int(waves.wave) + 1, waves.of), "all": waves.of}), "done": false},
 		{"text": Strings.t("combat.goal.left", {"n": waves.left}), "done": int(waves.left) == 0}]}
@@ -599,7 +621,7 @@ func receive_events(list: Variant) -> void:
 
 
 func receive_waves(i: Variant, k: Variant, of: Variant, left: Variant) -> void:
-	if i is int and k is int and of is int and left is int and (i <= Lightspire.GREAT or i == STORM) and k >= 0 and of >= 0 and of < 20 and left >= 0:
+	if i is int and k is int and of is int and left is int and (i <= Lightspire.GREAT or i in [STORM, EYE]) and k >= 0 and of >= 0 and of < 20 and left >= 0:
 		waves = {} if i < 0 or of == 0 else {"spire": i, "wave": k, "of": of, "left": left}
 		waves_changed.emit()
 

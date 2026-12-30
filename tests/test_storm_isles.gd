@@ -114,13 +114,13 @@ func test_every_isle_can_be_reached_by_wind_and_left_again() -> void:
 		for l: Dictionary in lanes:
 			if seen.has(l.from) and l.to != StormIsles.HOME:
 				seen[l.to] = true
-	assert_eq(seen.size(), 5, "all but the Eye")
+	assert_eq(seen.size(), 6)
 	for l: Dictionary in lanes:
 		assert_true(lanes.any(func(b: Dictionary) -> bool: return b.from == l.to and b.to == l.from) or l.to == StormIsles.HOME)
 		var points: PackedVector3Array = l.points
 		for i in points.size():
 			assert_true(BlockLibrary.walk_through(_at(points[i])), "nothing in the way of %d to %d" % [l.from, l.to])
-			assert_true(Vector2(points[i].x, points[i].z).distance_to(StormIsles.center(SEED)) > StormIsles.WALL + 5.0, "clear of the storm")
+			assert_true(l.has("eye") or Vector2(points[i].x, points[i].z).distance_to(StormIsles.center(SEED)) > StormIsles.WALL + 5.0, "clear of the storm")
 		if l.to != StormIsles.HOME:
 			var end := points[points.size() - 1]
 			assert_false(BlockLibrary.walk_through(_at(end + Vector3.DOWN * 0.5)), "firm ground where it sets you down")
