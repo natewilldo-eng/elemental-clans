@@ -52,11 +52,11 @@ func test_creatures_only_live_in_their_own_biome() -> void:
 
 
 func test_enough_creatures_for_every_player_to_tame_five() -> void:
-	# Eight players (the most a world takes) times five pets, all within a walk of the spawn.
+	# Eight players (the most a world takes) times the five that come along, all within a walk of the spawn.
 	var species := WildSpawner.by_biome(PetSpecies.load_all())
 	for world_seed in [SEED, 777, 1, 2, 3]:
 		var n := WildSpawner.spots_near(world_seed, Vector3.ZERO, 160.0, species).size()
-		assert_true(n >= MultiplayerManager.MAX_CLIENTS * PetSync.MAX_OWNED, "seed %d: %d creatures near the spawn" % [world_seed, n])
+		assert_true(n >= MultiplayerManager.MAX_CLIENTS * PetSync.MAX_ACTIVE, "seed %d: %d creatures near the spawn" % [world_seed, n])
 
 
 func test_wild_brain_is_shy_wanders_near_home_and_goes_home() -> void:

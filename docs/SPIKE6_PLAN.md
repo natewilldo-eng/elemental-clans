@@ -396,3 +396,11 @@ at the same setting, and the full tests pass.
   the clothes and lost their look. They say what they do now, and Undo takes any change back.
 - **Jeep paint:** won for every 10 memory stones, but the message came up behind the verse window and was gone when that closed. The window
   itself says so now, with a chime, and the verse list (V) says how many are won and when the next comes.
+
+### S23-1: A home for pets (2026-12-29)
+
+- Players look after up to 24 pets. Five come along; the others live at home. A sixth pet is no longer refused: it goes home by itself.
+- A **pet post** (block 269) marks where: they potter about it, sleep in pet beds near it, and stay there while their player is away. Without
+  a post they live where pets always went home to. If the post is broken they move to another one, or back there: none is lost.
+- P (or E at the post) shows who is along and who is at home: "Come with me" and "Send home", from anywhere.
+- At home their needs never run low, so many pets are not many chores.

@@ -126,8 +126,13 @@ func step(delta: float) -> void:
 		elif rain and not riding and open_sky(p.body.global_position):
 			wet = float(PetCare.data().get("rain", 1.0))
 		p.care.tick(delta, apart, wet, _cheered(p))
+		if p.at_home:
+			p.care.settle()
 		_flame_step(p, delta)
 		if riding:
+			continue
+		if p.at_home:  # it has all it needs there, and does not go looking for things
+			_bowl_step(p, delta)
 			continue
 		_growl_step(p, peer, delta)
 		if not _flames.has(p.id):

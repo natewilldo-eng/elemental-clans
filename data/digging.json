@@ -75,6 +75,7 @@
     "skystone_lamp": [0.3, ""],
     "waystone":      [1.6, "pick"],
     "sign":          [0.3, "axe"],
+    "pet_post":      [0.8, "axe"],
     "pet_bed":       [0.4, ""],
     "christmas_tree": [0.4, "axe"],
     "wreath":        [0.1, ""],

@@ -187,6 +187,9 @@ static func _pet_entry(d: Dictionary, machine: PetStateMachine) -> Dictionary:
 	var coat: Variant = d.get("coat")
 	if (coat is float or coat is int) and is_finite(float(coat)):
 		out["coat"] = clampi(int(coat), 0, 64)
+	var h: Variant = d.get("at_home")
+	if h is Array and (h as Array).size() == 3 and (h as Array).all(func(v: Variant) -> bool: return (v is float or v is int) and absf(float(v)) < 1.0e7):
+		out["at_home"] = Vector3i(int(h[0]), int(h[1]), int(h[2]))
 	if d.get("care") is Dictionary:
 		out["care"] = d.care
 	var p: Variant = d.get("pos")

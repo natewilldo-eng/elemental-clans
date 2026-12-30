@@ -106,7 +106,9 @@ const TOP_PLANK_SLAB := 234     # 234-238
 const CHEST_LEFT := 249         # 249-252
 const CHEST_RIGHT := 253        # 253-256
 ## 257-268: Lightspire's (TerrainGenerator.GLIMMER_TURF and on; S22-1).
-const LAST_ID := 268
+## S23-1: a pet post (PetYard): the pets that are not taken along live round it.
+const PET_POST := 269
+const LAST_ID := 269
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE}
@@ -254,6 +256,7 @@ const COLORS := {
 	TerrainGenerator.LIGHT_VEIN: Color(0.8, 0.72, 0.6), TerrainGenerator.DULL_VEIN: Color(0.42, 0.38, 0.52),
 	TerrainGenerator.HEARTSTONE: Color(0.36, 0.3, 0.48), TerrainGenerator.HEARTSTONE_LIT: Color(1.0, 0.88, 0.6),
 	TerrainGenerator.CRYSTAL_LAMP: Color(1.0, 0.88, 0.6), TerrainGenerator.SPIRE_BRICKS: Color(0.62, 0.6, 0.69),
+	PET_POST: Color(0.72, 0.55, 0.33),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS]
@@ -619,6 +622,11 @@ static func boxes(id: int) -> Array[AABB]:
 			out.append(AABB(Vector3(0.125, 0.0, 0.125), Vector3(0.75, 0.125, 0.75)))
 			out.append(AABB(Vector3(0.21875, 0.125, 0.21875), Vector3(0.5625, 0.6875, 0.5625)))
 			out.append(AABB(Vector3(0.3125, 0.8125, 0.3125), Vector3(0.375, 0.1875, 0.375)))
+		PET_POST:  # a post with a paw on every side of its head, and a little roof
+			out.append(AABB(Vector3(0.40625, 0.0, 0.40625), Vector3(0.1875, 0.4375, 0.1875)))
+			out.append(AABB(Vector3(0.1875, 0.375, 0.1875), Vector3(0.625, 0.4375, 0.625)))
+			out.append(AABB(Vector3(0.09375, 0.8125, 0.09375), Vector3(0.8125, 0.09375, 0.8125)))
+			out.append(AABB(Vector3(0.25, 0.90625, 0.25), Vector3(0.5, 0.09375, 0.5)))
 		SIGN:
 			out.append(AABB(Vector3(0.4375, 0.0, 0.4375), Vector3(0.125, 0.45, 0.125)))
 			out.append(AABB(Vector3(0.45, 0.4, 0.03), Vector3(0.1, 0.56, 0.94)) if DIRS[way].x != 0 else AABB(Vector3(0.03, 0.4, 0.45), Vector3(0.94, 0.56, 0.1)))
@@ -1246,6 +1254,8 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.LAMP)
 		WAYSTONE:
 			return all.call(BlockTextures.Tile.WAYSTONE)
+		PET_POST:
+			return all.call(BlockTextures.Tile.PET_POST)
 		SIGN, WALL_SIGN:
 			return all.call(BlockTextures.Tile.SIGN)
 		RUG_RED:

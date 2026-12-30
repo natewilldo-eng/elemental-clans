@@ -44,6 +44,7 @@ Read this before every task. Give each agent ONE ticket plus this file.
 | scripts/systems/pets/pet_trust.gd | Taming progress per creature and player (patience, return, fetch); saved |
 | scripts/systems/pets/pet_names.gd | Pet name rules and the family-friendly word filter (data/name_filter.json) |
 | scripts/systems/pets/pet_care.gd, scripts/networking/pet_care_sync.gd, scripts/world/pet_extras.gd, data/pet_care.json | S6-5: caring for pets: food, company and coat, the bond, what they wear (pure rules, saved with the pet as `care`); the host doing it, bowls, finds, and what some creatures can do (S11-5: growl, scent, flame); the bubble, hearts and ball seen around a pet |
+| scripts/systems/pets/pet_yard.gd | S23-1: pets that are not taken along (PetSync.MAX_ACTIVE come, MAX_OWNED in all) live at home round a pet post: which post, where they stand (pure functions); PetBrain.yard is their day, PetSync._home_step runs it (saved as `at_home`, state "home") |
 | scripts/ui/pets_panel.gd | P: your pets; follow, stay, go home, rename, give |
 | scripts/systems/npcs/dialogue_service.gd | The only entry point for NPC lines (retry + fallback + limits) |
 | scripts/systems/npcs/npc_dialogue_provider.gd | Provider interface |

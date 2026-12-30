@@ -110,6 +110,7 @@
     "skystone_lamp": {"name": "Skystone Lamp", "max_stack": 16, "block_id": 155},
     "waystone":      {"name": "Waystone",      "max_stack": 16, "block_id": 208},
     "sign":          {"name": "Sign",          "max_stack": 16, "block_id": 156},
+    "pet_post":      {"name": "Pet Post",      "max_stack": 4,  "block_id": 269},
     "pet_bed":       {"name": "Pet Bed",       "max_stack": 4,  "block_id": 164},
     "christmas_tree": {"name": "Christmas Tree", "max_stack": 16, "block_id": 173},
     "wreath":        {"name": "Wreath",        "max_stack": 64, "block_id": 181},

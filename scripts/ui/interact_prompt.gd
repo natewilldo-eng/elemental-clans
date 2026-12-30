@@ -14,6 +14,8 @@ signal bed_chosen(cell: Vector3i)
 signal chest_chosen(cell: Vector3i)
 ## The player gives light to the heartstone at `cell` (S22-1).
 signal heartstone_chosen(cell: Vector3i)
+## S23-1: the pet post: the player's pets, to choose who comes along.
+signal pet_post_chosen
 ## The player opens the waystone at `cell` (S7-13).
 signal waystone_chosen(cell: Vector3i)
 ## The player writes on the sign at `cell` (S6-8).
@@ -324,6 +326,8 @@ func door_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 		return {"type": "heartstone", "key": "heartstone", "cell": hit.position}
 	if id == BlockLibrary.WAYSTONE:
 		return {"type": "waystone", "key": "waystone", "cell": hit.position, "name": waystones.names.get(hit.position, "") if waystones != null else ""}
+	if id == BlockLibrary.PET_POST:
+		return {"type": "pet_post", "key": "pet_post", "cell": hit.position}
 	if BlockLibrary.is_tape_player(id) and tapes != null:
 		return {"type": "tapes", "key": "tapes", "cell": hit.position, "words": tapes.prompt_for(hit.position, _holding())}
 	if FestiveShapes.is_present(id):
@@ -404,6 +408,8 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 		return Strings.t("ui.interact.present" if spot.type == "present" else "ui.interact.trim")
 	if spot.type == "waystone":
 		return Strings.t("ui.interact.waystone") if spot.get("name", "") == "" else Strings.t("ui.interact.waystone_named", {"name": spot.name})
+	if spot.type == "pet_post":
+		return Strings.t("ui.interact.pet_post")
 	if spot.type == "board":
 		return Strings.t("ui.interact.board")
 	if spot.type == "sign":
@@ -463,6 +469,8 @@ static func cat_prompt_text(state: String, sitting: bool, pet_name: String, owne
 		action = Strings.t("ui.interact.wild_pet", params)
 	elif state == "injured" or state == "recovering":
 		action = Strings.t("ui.interact.comfort_pet", params)
+	elif state == "home":
+		action = Strings.t("ui.interact.take_pet", params)
 	else:
 		action = Strings.t("ui.interact.call_pet" if sitting else "ui.interact.stay_pet", params)
 	return action + "\n" + Strings.t("ui.interact.owned_pet", params) if owner != "" else action
@@ -577,6 +585,8 @@ func interact(spot: Dictionary) -> void:
 		heartstone_chosen.emit(spot.cell)
 	elif spot.type == "waystone":
 		waystone_chosen.emit(spot.cell)
+	elif spot.type == "pet_post":
+		pet_post_chosen.emit()
 	elif spot.type == "board":
 		board_chosen.emit(str(spot.village))
 	elif spot.type == "sign":

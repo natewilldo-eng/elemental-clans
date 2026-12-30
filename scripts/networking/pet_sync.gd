@@ -64,6 +64,7 @@ signal treated(p: Pet, peer: int, item: String)
 signal played(p: Pet, peer: int)
 
 const POSE_HZ := 10.0
+const POSES_AT_ONCE := 24  # (a message that has to be cut up is lost whole if one piece is)
 ## Pets further than this (blocks, along the ground) from a player send that player no poses.
 const POSE_RANGE := 64.0
 const INTERACT_REACH := 4.0
@@ -83,7 +84,9 @@ const WILD_FAR := 112.0
 const MAX_WILD := 40
 const WILD_CHECK_SECONDS := 1.0
 ## Most pets one player looks after.
-const MAX_OWNED := 5
+const MAX_OWNED := 24
+## S23-1: how many of them come along; the others live at home (PetYard).
+const MAX_ACTIVE := 5
 ## Most names of released creatures remembered (the oldest is forgotten first; the creature itself is not).
 const MAX_FREED := 512
 ## Patience: how near a player stands, and how little they may move between messages, to count.
@@ -165,6 +168,10 @@ class Pet:
 	var called_away := false
 	## HOST. S6-5: how well it is looked after (null for wild creatures).
 	var care: PetCare
+
+	## HOST. S23-1: it lives at home (state "home") and is not taken along; and the pet post it lives at (Vector3i; null: there is none).
+	var at_home := false
+	var post: Variant = null
 
 	func is_owned() -> bool:
 		return owner_id != "" or owner_name != ""
@@ -269,6 +276,8 @@ var _calm_left := 0.0
 var _players_here: Array = []  # CLIENT: [[peer, name], ...] from pet_players
 var _early_poses: Dictionary = {}  # CLIENT: pet ID -> its latest pose, for pets not made yet
 var _lanterns: Dictionary = {}  # HOST: Vector3i -> true, every placed lantern (lures night creatures)
+## HOST. S23-1: every pet post: Vector3i -> true.
+var _posts: Dictionary = {}
 var _species_by_biome: Dictionary = {}
 var _known_spots: Dictionary = {}  # HOST. WildSpawner.spots_near's memory (looking again took 5 ms a player, every second)
 ## HOST. True in a real world: which wild creatures live in new land is worked out on a worker thread (S6-7: up to 40 ms at once
@@ -367,6 +376,9 @@ func _physics_process(delta: float) -> void:
 		if not p.wild and rides.is_valid() and rides.call(p.id) != null:
 			p.waiting = false  # JeepSync keeps it in its seat
 			continue
+		if p.at_home:
+			_home_step(p, players, step)
+			continue
 		if owner_away(p) or (not p.wild and is_riding.is_valid() and is_riding.call(leader_peer_of(p))):
 			# Its owner is not in the world, or off in the jeep: it waits where it is (never lost) until they come back.
 			p.waiting = true
@@ -403,8 +415,8 @@ func _physics_process(delta: float) -> void:
 		_pose_left = 1.0 / POSE_HZ
 		for id in _clients():
 			var near := poses_near(id)
-			if not near.is_empty():
-				_send(id, &"pet_poses", [near])
+			for from in range(0, near.size(), POSES_AT_ONCE):
+				_send(id, &"pet_poses", [near.slice(from, from + POSES_AT_ONCE)])
 
 
 ## Tells every creature who stands near it.
@@ -432,7 +444,7 @@ func _company_step(p: Pet) -> void:
 	for q: Pet in pets.values():
 		if q.wild or q.body == null:
 			continue
-		var together := leader_peer_of(q) == leader
+		var together := leader_peer_of(q) == leader and q.at_home == p.at_home
 		if q == p:
 			place = following
 		if together:
@@ -749,6 +761,8 @@ func handle_interact(sender: int, item: String = "", id: String = "") -> String:
 		return _give_treat(p, sender, item)
 	if item != "":
 		return "no_item"
+	if p.brain.state_name() == "home":
+		return handle_command(sender, p.id, "follow")  # (its own person asks it along)
 	var what := p.brain.interact()
 	if what == "follow":
 		leave_bed(p, true)
@@ -815,6 +829,8 @@ func _tame(p: Pet, sender: int) -> String:
 	p.owner_name = who
 	p.owner_id = _player_id(sender)
 	p.leader_id = sender
+	p.at_home = false
+	p.brain.yard = null
 	if p.wild:
 		p.wild = false
 		p.care = PetCare.new()
@@ -826,8 +842,13 @@ func _tame(p: Pet, sender: int) -> String:
 		if freed.has(p.wild_key):
 			p.pet_name = freed[p.wild_key]  # it remembers
 			freed.erase(p.wild_key)
+	var no_more := active_count(sender) > MAX_ACTIVE
+	if no_more:
+		_settle(p, sender)
 	_sync_state(p, true)
 	_event_all(p, "claimed", who)
+	if no_more:
+		_event_to(sender, p, "claimed_home")
 	_event_to(sender, p, "name_it")
 	return "claimed"
 
@@ -917,6 +938,11 @@ func owned_count(peer: int) -> int:
 	return pets_of(peer).size()
 
 
+## HOST. How many of them come along: all that do not live at home.
+func active_count(peer: int) -> int:
+	return pets_of(peer).filter(func(p: Pet) -> bool: return not p.at_home).size()
+
+
 ## HOST. The pets (not wild) the player at `peer` looks after.
 func pets_of(peer: int) -> Array:
 	var pid := _player_id(peer)
@@ -938,9 +964,91 @@ func told_of(peer: int) -> Dictionary:
 	return {"name": best.pet_name, "state": best.state} if best != null else {}
 
 
-## HOST. Whether the player at `peer` may take on another pet (fewer than MAX_OWNED).
+## HOST. Whether the player at `peer` may take on another pet: they have fewer than MAX_OWNED, and the world has room (a save keeps
+## MAX_PETS: never one more, or it would be lost).
 func has_room(peer: int) -> bool:
-	return owned_count(peer) < MAX_OWNED
+	return owned_count(peer) < MAX_OWNED and pet_count() < MAX_PETS
+
+
+## HOST. S23-1: pet `p` lives at home from now on. It is put there; `sender` sent it (0: nobody did, its post is gone).
+func _settle(p: Pet, sender: int) -> void:
+	var body: Node3D = player_for.call(sender) if sender != 0 and player_for.is_valid() else null
+	var others: Variant = null
+	for q: Pet in pets.values():
+		if q != p and q.at_home and q.owner_id == p.owner_id and q.owner_name == p.owner_name and q.post is Vector3i:
+			others = q.post
+	p.at_home = true
+	p.waiting = false
+	leave_bed(p)
+	p.brain.sitting = false
+	p.brain.stop_fetch()
+	p.fetch_peer = 0
+	p.brain.errand = null
+	_live_at(p, PetYard.choose(_posts, body.global_position if body != null else null, others, p.brain.home))
+
+
+## HOST. `p` goes to live at `post` (null: where pets go home). If it is far from there, it turns up there.
+func _live_at(p: Pet, post: Variant) -> void:
+	p.post = post
+	var n := pets.values().filter(func(q: Pet) -> bool: return q != p and q.at_home and q.post == post).size()
+	p.brain.yard = PetYard.place(post, n, building.block_at) if post is Vector3i else p.brain.home
+	if p.body.global_position.distance_to(p.brain.yard) > PetYard.ROAM + 3.0:
+		p.body.global_position = p.brain.yard
+		p.body.velocity = Vector3.ZERO
+		p.body.spirit_glow()
+	p.calm = false
+
+
+## HOST. One step of a pet that lives at home: day in, day out, whether its person is in the world or not.
+func _home_step(p: Pet, players: Array, step: float) -> void:
+	var person: Node3D = player_for.call(leader_peer_of(p)) if player_for.is_valid() and not owner_away(p) else null
+	_home_bed_step(p, step)
+	_water_step(p, p.brain.yard, step)
+	_company_step(p)
+	var order := p.brain.decide(p.body.global_position, players, step, person.global_position if person != null else null)
+	p.body.move_step(order, step)
+	p.calm = order.target == null and order.teleport == null and not order.get("place") is Vector3
+	_sync_state(p)
+
+
+## HOST. At night it looks for a bed of its own near its post, and gets up in the morning.
+func _home_bed_step(p: Pet, delta: float) -> void:
+	var tired := PetBody.night > 0.5 and p.brain.machine.state == PetStateMachine.State.FOLLOWING and not p.brain.is_fetching()
+	if p.bed is Vector3i:
+		if not tired or not suits(p.species, building.block_at(p.bed)):
+			leave_bed(p)
+		return
+	p.bed_look_left -= delta
+	if not tired or p.bed_look_left > 0.0:
+		return
+	p.bed_look_left = 5.0
+	var best_d := PetYard.BEDS
+	var best: Variant = null
+	for cell: Vector3i in _pet_beds:
+		var d := (p.brain.yard as Vector3).distance_to(Vector3(cell))
+		if d < best_d and not bed_claims.has(cell) and suits(p.species, building.block_at(cell)):
+			best_d = d
+			best = cell
+	if best is Vector3i:
+		p.bed = best
+		bed_claims[best] = p.id
+		p.brain.bed_spot = bed_spot(best)
+
+
+## HOST. Pet `p` comes along with `sender` again. If it is far off it comes running (turns up beside them).
+func _come_along(p: Pet, sender: int) -> void:
+	p.at_home = false
+	p.post = null
+	p.brain.yard = null
+	p.brain.sitting = false
+	p.leader_id = sender
+	leave_bed(p, true)
+	var body: Node3D = player_for.call(sender) if player_for.is_valid() else null
+	if body != null and p.body.global_position.distance_to(body.global_position) > WELCOME_DISTANCE:
+		p.body.global_position = body.global_position + Vector3(1.5, 0.5, 1.0)
+		p.body.velocity = Vector3.ZERO
+		p.body.spirit_glow()
+	p.calm = false
 
 
 ## The local player asks the host to do `command` to pet `id` (see handle_command).
@@ -952,7 +1060,8 @@ func request_command(id: String, command: String, arg: String = "") -> void:
 
 
 ## HOST. A command from the Pets panel. `command`:
-##   follow / stay / home   for a pet of theirs (home: it goes to its bed and stays there)
+##   follow / stay / home   for a pet of theirs (home: it lives at home from now on, S23-1; follow: it comes along, if fewer
+##                          than MAX_ACTIVE do)
 ##   rename                 `arg` is the new name (PetNames: refused names are never shown to others)
 ##   give                   `arg` is the peer to offer it to (they must have room)
 ##   release                it is nobody's again (see release)
@@ -972,21 +1081,24 @@ func handle_command(sender: int, id: String, command: String, arg: String = "") 
 		"follow", "stay":
 			if p.brain.machine.state != PetStateMachine.State.FOLLOWING:
 				return "away"
+			if p.at_home and command == "stay":
+				return "home"
+			if p.at_home and active_count(sender) >= MAX_ACTIVE:
+				_event_to(sender, p, "full_along")
+				return "full"
 			p.brain.sitting = command == "stay"
 			if command == "follow":
-				p.leader_id = sender
-				leave_bed(p, true)  # called: it gets up
+				_come_along(p, sender)  # called: it gets up
 			_sync_state(p)
 			_event_to(sender, p, command)
 			return command
 		"home":
 			if p.brain.machine.state == PetStateMachine.State.LOST:
 				return "away"  # it is coming home by itself
-			leave_bed(p)
-			p.body.global_position = p.brain.home
-			p.body.velocity = Vector3.ZERO
-			p.brain.sitting = p.brain.machine.state == PetStateMachine.State.FOLLOWING
-			p.body.spirit_glow()
+			if rides.is_valid() and rides.call(p.id) != null:
+				_event_to(sender, p, "release_wait")
+				return "away"
+			_settle(p, sender)
 			_sync_state(p, true)
 			_event_to(sender, p, "went_home")
 			return "home"
@@ -1044,6 +1156,9 @@ func release(p: Pet, sender: int) -> String:
 		return "released"
 	_event_all(p, "released_meadow", who)
 	p.leader_id = BuildingController.LOCAL_PLAYER_ID
+	p.at_home = false
+	p.post = null
+	p.brain.yard = null
 	p.waiting = false
 	p.body.global_position = spawn_home + new_cat_offset
 	p.body.velocity = Vector3.ZERO
@@ -1075,8 +1190,10 @@ func _answer_offer(sender: int, p: Pet, yes: bool) -> String:
 		return "full"
 	p.owner_id = _player_id(sender)
 	p.owner_name = _player_name(sender)
-	p.leader_id = sender
-	p.brain.sitting = false
+	_come_along(p, sender)
+	if active_count(sender) > MAX_ACTIVE:
+		_settle(p, sender)
+		_event_to(sender, p, "claimed_home")
 	_sync_state(p, true)
 	_event_all(p, "given", p.owner_name)
 	return "given"
@@ -1288,6 +1405,10 @@ func _note_bed(pos: Vector3i, id: int) -> void:
 		_pet_beds[pos] = true
 	else:
 		_pet_beds.erase(pos)
+	if id == BlockLibrary.PET_POST:
+		_posts[pos] = true
+	else:
+		_posts.erase(pos)
 	if id == BlockLibrary.BED:
 		_player_beds[pos] = true
 	else:
@@ -1365,6 +1486,9 @@ func to_save() -> Array:
 		d["owner"] = p.owner_name
 		d["owner_id"] = p.owner_id
 		d["wild_key"] = p.wild_key
+		if p.at_home:
+			var post: Vector3i = p.post if p.post is Vector3i else Vector3i(0, -1, 0)
+			d["at_home"] = [post.x, post.y, post.z]  # (y -1: there is no post)
 		d["coat"] = p.coat
 		if p.care != null:
 			d["care"] = p.care.to_dict()
@@ -1528,6 +1652,8 @@ const EVENT_KEYS := {
 	"fetch_gift": "pet.fetch_gift",
 	"thrown_wet": "pet.thrown_wet",
 	"full": "pet.full",
+	"full_along": "pet.full_along",
+	"claimed_home": "pet.claimed_home",
 	"full_other": "pet.full_other",
 	"not_yours": "pet.not_yours",
 	"went_home": "pet.went_home",
@@ -1582,6 +1708,10 @@ func _add_host_pet(d: Dictionary) -> Pet:
 	p.body.global_position = d.get("pos") if d.get("pos") is Vector3 else spawn_home + new_cat_offset
 	if machine.state != PetStateMachine.State.LOST and d.get("was_lost", false):
 		p.body.global_position = p.brain.home  # it came home while the game was closed
+	if d.get("at_home") is Vector3i and p.is_owned():
+		p.at_home = true
+		p.brain.sitting = false
+		_live_at(p, d.at_home if _posts.has(d.at_home) else PetYard.choose(_posts, null, null, p.brain.home))
 	p.state = p.brain.state_name()
 	p.sitting = p.brain.sitting
 	pets[p.id] = p
@@ -1718,7 +1848,12 @@ func _on_edit(delta: Dictionary) -> void:
 		_lanterns[pos] = true
 	else:
 		_lanterns.erase(pos)
+	var had_post := _posts.has(pos)
 	_note_bed(pos, int(delta.id))
+	if had_post != _posts.has(pos):  # those without a post move in; those whose post is gone go to another
+		for p: Pet in pets.values():
+			if p.at_home and (p.post == pos or p.post == null):
+				_live_at(p, PetYard.choose(_posts, null, null, p.brain.yard))
 	for p: Pet in pets.values():
 		if int(delta.id) in [BlockLibrary.CAT_BED, BlockLibrary.PET_BED]:
 			p.brain.home = bed_spot(pos)  # the newest bed is home

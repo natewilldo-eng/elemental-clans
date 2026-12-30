@@ -68,6 +68,12 @@ func tick(delta: float, apart := false, wet := 1.0, cheered := false) -> void:
 			_low_for[n] = 0.0
 
 
+## S23-1: at home it is never short of anything: twenty pets are not twenty chores.
+func settle() -> void:
+	for n in NEEDS:
+		needs[n] = maxf(needs[n], SELF_LEVEL)
+
+
 func _fall(need: String, by: float) -> void:
 	needs[need] = maxf(needs[need] - by, LOWEST)
 

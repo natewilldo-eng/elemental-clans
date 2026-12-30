@@ -199,14 +199,15 @@ func test_fetch_gives_up_if_the_thrower_leaves() -> void:
 	_free(w)
 
 
-# --- Five pets each ---
+# --- As many pets as MAX_OWNED each (those that come along: tests/test_pet_yard.gd) ---
 
-func test_five_pets_each_and_a_sixth_stays_free() -> void:
+func test_so_many_pets_each_and_one_more_stays_free() -> void:
 	var w := _world()
-	w.c.inventories[A].add("catnip", 10)
-	for i in 5:
+	var most := PetSync.MAX_OWNED
+	w.c.inventories[A].add("catnip", most + 5)
+	for i in most:
 		assert_eq(w.s.handle_interact(A, "catnip", _wild(w, "cat").id), "claimed")
-	assert_eq(w.s.owned_count(A), 5)
+	assert_eq(w.s.owned_count(A), most)
 	var sixth := _wild(w, "cat")
 	assert_eq(w.s.handle_interact(A, "catnip", sixth.id), "full")
 	assert_true(sixth.wild, "it won't follow")
@@ -220,10 +221,10 @@ func test_five_pets_each_and_a_sixth_stays_free() -> void:
 		w.s.handle_calm(A, t)
 	assert_true(calm.wild)
 	# Biscuit counts if you own it.
-	w.c.inventories[B].add("catnip", 6)
+	w.c.inventories[B].add("catnip", most + 1)
 	w.bodies[B].global_position = w.s.first.body.global_position + Vector3(1, -0.5, 0)
 	assert_eq(w.s.handle_interact(B, "catnip", w.s.first.id), "claimed")
-	for i in 4:
+	for i in most - 1:
 		assert_eq(w.s.handle_interact(B, "catnip", _wild(w, "cat", B).id), "claimed")
 	assert_eq(w.s.handle_interact(B, "catnip", _wild(w, "cat", B).id), "full")
 	_free(w)
@@ -248,7 +249,7 @@ func test_follow_stay_and_go_home() -> void:
 	assert_eq(p.leader_id, A)
 	assert_eq(w.s.handle_command(A, p.id, "home"), "home")
 	assert_eq(p.body.global_position, p.brain.home)
-	assert_true(p.brain.sitting, "it stays at home")
+	assert_true(p.at_home, "it stays at home")
 	assert_eq(w.s.handle_command(B, p.id, "stay"), "not_yours", "another player can't")
 	assert_eq(w.s.handle_command(A, p.id, "dance"), "bad_command")
 	assert_eq(w.s.handle_command(A, "p999", "stay"), "no_pet")

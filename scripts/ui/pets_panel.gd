@@ -2,7 +2,7 @@ class_name PetsPanel
 extends CanvasLayer
 ## Press P to open your Pets panel (P or Esc closes it). It lists the pets you look after (at most
 ## PetSync.MAX_OWNED) with their name, species and state, and lets you tell each one to follow, stay
-## or go home, rename it, give it to another player, or release it (asked twice). It also opens by itself to name a pet you just
+## or live at home (S23-1: at most PetSync.MAX_ACTIVE come along), rename it, give it to another player, or release it (asked twice). It also opens by itself to name a pet you just
 ## tamed, and to show a pet another player offers you. Every command goes to the host
 ## (PetSync.request_command), which checks it.
 
@@ -13,6 +13,7 @@ var _sync: PetSync
 var care: PetCareSync
 var _root: Control
 var _rows: VBoxContainer
+var _scroll: ScrollContainer
 var _count: Label
 var _name_box: HBoxContainer
 var _name_label: Label
@@ -52,7 +53,7 @@ func _ready() -> void:
 	panel.add_child(margin)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
-	column.custom_minimum_size = Vector2(560, 0)
+	column.custom_minimum_size = Vector2(640, 0)
 	margin.add_child(column)
 
 	var head := HBoxContainer.new()
@@ -96,9 +97,14 @@ func _ready() -> void:
 	_release_box.visible = false
 	column.add_child(_release_box)
 
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(_scroll)
 	_rows = VBoxContainer.new()
+	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rows.add_theme_constant_override("separation", 6)
-	column.add_child(_rows)
+	_rows.minimum_size_changed.connect(_fit)
+	_scroll.add_child(_rows)
 	var hint := Label.new()
 	hint.text = Strings.t("ui.pets.hint")
 	hint.modulate = Color(1, 1, 1, 0.6)
@@ -106,6 +112,11 @@ func _ready() -> void:
 
 	_sync.name_wanted.connect(open_naming)
 	_sync.offer_received.connect(show_offer)
+
+
+## As tall as the pets need, up to what the window has room for.
+func _fit() -> void:
+	_scroll.custom_minimum_size.y = minf(_rows.get_combined_minimum_size().y, maxf(_root.size.y - 260.0, 160.0))
 
 
 func is_open() -> bool:
@@ -171,10 +182,13 @@ func refresh() -> void:
 	var key := ";".join(mine.map(func(p: PetSync.Pet) -> String:
 		return "%s|%s|%s|%s|%s" % [p.id, p.pet_name, p.state, p.sitting, care.shown.get(p.id, []) if care != null else []]))
 	_count.text = Strings.t("ui.pets.count", {"count": mine.size(), "max": PetSync.MAX_OWNED})
+	var along := mine.filter(func(p: PetSync.Pet) -> bool: return p.state != "home")
+	var at_home := mine.filter(func(p: PetSync.Pet) -> bool: return p.state == "home")
 	if key == _shown:
 		return
 	_shown = key
 	for c in _rows.get_children():
+		_rows.remove_child(c)
 		c.queue_free()
 	if mine.is_empty():
 		var none := Label.new()
@@ -182,16 +196,28 @@ func refresh() -> void:
 		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		none.custom_minimum_size = Vector2(520, 0)
 		_rows.add_child(none)
-	for p: PetSync.Pet in mine:
+	else:
+		_rows.add_child(_part(Strings.t("ui.pets.along", {"count": along.size(), "max": PetSync.MAX_ACTIVE})))
+	for p: PetSync.Pet in along + at_home:
+		if not at_home.is_empty() and p == at_home[0]:
+			_rows.add_child(_part(Strings.t("ui.pets.at_home", {"count": at_home.size()})))
 		_rows.add_child(_make_row(p))
 		if care != null and care.shown.has(p.id):
 			_rows.add_child(_make_care(p, care.shown[p.id]))
 		var able := "pet.can.%s" % p.species.id
-		if Strings.has(able):  # S11-5: what it can do
+		if Strings.has(able) and p.state != "home":  # S11-5: what it can do
 			var what := Label.new()
 			what.text = Strings.t(able)
 			what.modulate = Color(1, 1, 1, 0.75)
 			_rows.add_child(what)
+
+
+func _part(words: String) -> Label:
+	var l := Label.new()
+	l.text = words
+	l.modulate = Color(1.0, 0.86, 0.6)
+	l.add_theme_font_size_override("font_size", 18)
+	return l
 
 
 ## The words for a pet's state on its row.
@@ -211,9 +237,13 @@ func _make_row(p: PetSync.Pet) -> Control:
 		"state": state_text(p.state, p.sitting)})
 	row.add_child(label)
 	var id := p.id
-	row.add_child(_button("ui.pets.follow", func() -> void: _sync.request_command(id, "follow")))
-	row.add_child(_button("ui.pets.stay", func() -> void: _sync.request_command(id, "stay")))
-	row.add_child(_button("ui.pets.home", func() -> void: _sync.request_command(id, "home")))
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if p.state == "home":
+		row.add_child(_button("ui.pets.take", func() -> void: _sync.request_command(id, "follow")))
+	else:
+		row.add_child(_button("ui.pets.follow", func() -> void: _sync.request_command(id, "follow")))
+		row.add_child(_button("ui.pets.stay", func() -> void: _sync.request_command(id, "stay")))
+		row.add_child(_button("ui.pets.home", func() -> void: _sync.request_command(id, "home")))
 	row.add_child(_button("ui.pets.rename", func() -> void: open_naming(id)))
 	row.add_child(_button("ui.pets.give", func() -> void: _open_give(id)))
 	row.add_child(_button("ui.pets.release", func() -> void: open_release(id)))

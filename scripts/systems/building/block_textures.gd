@@ -66,8 +66,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# The halves of a double chest (S19-1): no frame where they meet. LEFT and RIGHT as you stand before it; a top by where it goes on
 	CHEST_FRONT_LEFT, CHEST_FRONT_RIGHT, CHEST_BACK_LEFT, CHEST_BACK_RIGHT, CHEST_TOP_X_ON, CHEST_TOP_X_BACK, CHEST_TOP_Z_ON, CHEST_TOP_Z_BACK,
 	# Lightspire (S22-1): from SPIRESTONE on in the order of the blocks
-	GLIMMER_TOP, GLIMMER_SIDE, SPIRESTONE, LIGHT_CRYSTAL, DARK_CRYSTAL, LIGHT_SHARDS, DARK_SHARDS, LIGHT_VEIN, DULL_VEIN, HEARTSTONE, HEARTSTONE_LIT, CRYSTAL_LAMP, SPIRE_BRICKS }
-const TILE_COUNT := 134
+	GLIMMER_TOP, GLIMMER_SIDE, SPIRESTONE, LIGHT_CRYSTAL, DARK_CRYSTAL, LIGHT_SHARDS, DARK_SHARDS, LIGHT_VEIN, DULL_VEIN, HEARTSTONE, HEARTSTONE_LIT, CRYSTAL_LAMP, SPIRE_BRICKS,
+	# The pet post (S23-1)
+	PET_POST }
+const TILE_COUNT := 135
 ## Bark on its side -> the bark it is.
 const LYING_OF := {Tile.LOG_LYING: Tile.LOG_SIDE, Tile.BIRCH_LYING: Tile.BIRCH_SIDE, Tile.PINE_LYING: Tile.PINE_SIDE, Tile.ELDER_LYING: Tile.ELDER_SIDE}
 
@@ -175,7 +177,7 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_kiln(img, rng, false)
 		Tile.KILN_TOP:
 			_kiln(img, rng, true)
-		Tile.FABRIC, Tile.BOOKS, Tile.LAMP, Tile.SIGN, Tile.PET_BED_TOP:
+		Tile.FABRIC, Tile.BOOKS, Tile.LAMP, Tile.SIGN, Tile.PET_BED_TOP, Tile.PET_POST:
 			_furniture(img, rng, kind)
 		Tile.RUG_RED:
 			_rug(img, rng, Color(0.7, 0.24, 0.22))
@@ -625,6 +627,15 @@ static func _furniture(img: Image, rng: RandomNumberGenerator, kind: int) -> voi
 							c = Color(0.35, 0.38, 0.44)
 				Tile.SIGN:
 					c = Color(0.79, 0.63, 0.4).darkened(0.07 if y % 8 == 7 else 0.0)
+				Tile.PET_POST:  # wood below, a blue board with a paw, and a red roof
+					c = Color(0.62, 0.45, 0.27).darkened(0.08 if x % 6 == 0 else 0.0)
+					if y < 6:
+						c = Color(0.74, 0.29, 0.24).darkened(0.15 if y % 3 == 2 else 0.0)
+					elif y < 20:
+						c = Color(0.33, 0.53, 0.72) if y > 6 and y < 19 and x > 7 and x < 24 else Color(0.5, 0.36, 0.21)
+						for toe: Vector3 in [Vector3(16, 15.4, 2.6), Vector3(12.2, 12.4, 1.3), Vector3(14.6, 10.4, 1.3), Vector3(17.6, 10.4, 1.3), Vector3(20, 12.4, 1.3)]:
+							if Vector2(x + 0.5, y + 0.5).distance_to(Vector2(toe.x, toe.y)) < toe.z:
+								c = Color(0.95, 0.94, 0.88)
 				Tile.PET_BED_TOP:
 					c = Color(0.34, 0.48, 0.72).lightened(0.12 if Vector2(x - 15.5, y - 15.5).length() < 9.0 else 0.0)
 					if mini(mini(x, y), mini(TILE - 1 - x, TILE - 1 - y)) < 4:

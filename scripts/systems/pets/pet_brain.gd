@@ -81,6 +81,8 @@ var home := Vector3.ZERO
 var sitting := false
 ## S3-14: where it lies in the cat bed it has chosen (PetSync picks it and lets it go), or null.
 var bed_spot: Variant = null
+## S23-1: the middle of where it lives while it is not taken along (Vector3), or null: it follows nobody, and is never lost.
+var yard: Variant = null
 ## S6-5: somewhere it goes for a moment of its own accord (a bowl of food; PetCareSync), or null.
 var errand: Variant = null
 const ERRAND_FOR := 12.0
@@ -132,6 +134,8 @@ var _leader_last: Variant = null
 var _lead_dir := Vector3.ZERO
 var _check_in := 0.0
 var _wander_wait := 0.0
+var _sits := false
+var _romps := false
 var _wander_for := 0.0  # seconds spent on the current wander target (gives up if it cannot get there)
 var _rng := RandomNumberGenerator.new()
 var _fetch_to: Variant = null  # where the stick landed (wild fetch), or null
@@ -176,8 +180,8 @@ func decide(pos: Vector3, players: Array, dt: float, leader: Variant = null) -> 
 			out.teleport = _dry_spot(pos, players, leader)
 			out.pose = "lie" if machine.state != PetStateMachine.State.FOLLOWING else "idle"
 			return out
-		if machine.state == PetStateMachine.State.FOLLOWING and _fetch_to == null and not (swims and wild_home == null and not sitting):
-			var goal: Variant = shore if shore is Vector3 else (leader if leader is Vector3 else _nearest(pos, players))
+		if machine.state == PetStateMachine.State.FOLLOWING and _fetch_to == null and not (swims and wild_home == null and yard == null and not sitting):
+			var goal: Variant = shore if shore is Vector3 else yard if yard is Vector3 else (leader if leader is Vector3 else _nearest(pos, players))
 			if goal is Vector3:
 				out.pose = "walk"
 				out.target = goal
@@ -206,12 +210,23 @@ func decide(pos: Vector3, players: Array, dt: float, leader: Variant = null) -> 
 	if bed_spot is Vector3:
 		return _decide_bed(pos, dt, out)
 	_bed_walk_for = 0.0
+	if yard is Vector3 and _flat_distance(pos, yard) > PetYard.LEASH:
+		_wander_to = null
+		out.teleport = yard
+		return out
 	var apart: Variant = _step_apart(pos, dt)
 	if sitting:
 		out.pose = "sit"
 		_reset_follow()
 		habit = ""
 		if apart is Vector3:
+			out.merge({"pose": "walk", "target": apart, "speed": walk_speed * 0.5}, true)
+		return out
+	if yard is Vector3:
+		_reset_follow()
+		habit = ""
+		_decide_yard(pos, dt, out, leader)
+		if apart is Vector3 and out.target == null:
 			out.merge({"pose": "walk", "target": apart, "speed": walk_speed * 0.5}, true)
 		return out
 	if wild_home is Vector3:
@@ -444,11 +459,46 @@ func _decide_wild(pos: Vector3, players: Array, dt: float, out: Dictionary, lead
 	return out
 
 
+## A day at home (`yard`): it potters about, romps after another, looks in on its person (`leader`) if they are there, and
+## rests a good while in between.
+func _decide_yard(pos: Vector3, dt: float, out: Dictionary, leader: Variant) -> void:
+	if _wander_to == null:
+		_wander_wait -= dt
+		if _wander_wait > 0.0:
+			out.pose = "sit" if _sits else "idle"
+			return
+		_wander_for = 0.0
+		_romps = false
+		var to := (yard as Vector3) + Vector3.RIGHT.rotated(Vector3.UP, _rng.randf() * TAU) * _rng.randf_range(1.5, PetYard.ROAM)
+		var what := _rng.randf()
+		if leader is Vector3 and what < 0.3 and _flat_distance(leader, yard) < PetYard.ROAM + 4.0:
+			to = (leader as Vector3) + Vector3.RIGHT.rotated(Vector3.UP, _rng.randf() * TAU) * 1.8
+		elif what > 0.75 and not company.is_empty():
+			var other: Vector3 = company[_rng.randi() % company.size()].pos
+			if _flat_distance(other, yard) < PetYard.ROAM + 2.0:
+				to = other + Vector3.RIGHT.rotated(Vector3.UP, _rng.randf() * TAU) * 1.4
+				_romps = true
+		to.y = pos.y
+		if water_at.is_valid() and water_at.call(to) or not _can_stand(to):
+			_wander_wait = _rng.randf_range(0.5, 1.5)
+			return
+		_wander_to = to
+	_wander_for += dt
+	if _flat_distance(pos, _wander_to) < 0.6 or _wander_for > 7.0:
+		_wander_to = null
+		_wander_wait = _rng.randf_range(4.0, 16.0)
+		_sits = _rng.randf() < 0.5
+		return
+	out.merge({"pose": "walk", "target": _wander_to, "speed": run_speed * 0.7 if _romps else walk_speed * 0.5}, true)
+
+
 ## Where a pet that has been in water too long hops to: just behind its person (decide's `leader`, or
 ## the nearest player), or a wild creature's home, or its own home if nobody is about. All dry.
 func _dry_spot(pos: Vector3, players: Array, leader: Variant) -> Vector3:
 	if wild_home is Vector3:
 		return (wild_home as Vector3) + Vector3(0, 0.5, 0)
+	if yard is Vector3:
+		return (yard as Vector3) + Vector3(0, 0.5, 0)
 	var target: Variant = leader if leader is Vector3 else _nearest(pos, players)
 	if target == null:
 		return home + Vector3(0, 0.5, 0)
@@ -553,8 +603,10 @@ func interact() -> String:
 	return ""
 
 
-## The cat's state as a lower-case name ("following", "injured", "lost", "recovering").
+## The cat's state as a lower-case name ("following", "injured", "lost", "recovering"; "home": well, and living at home).
 func state_name() -> String:
+	if yard is Vector3 and machine.state == PetStateMachine.State.FOLLOWING:
+		return "home"
 	return PetStateMachine.state_name(machine.state)
 
 

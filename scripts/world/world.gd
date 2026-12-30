@@ -1539,6 +1539,8 @@ func _setup_local_player() -> void:
 			sign_panel.write_on(cell)
 		elif building.block_at(cell) == BlockLibrary.WAYSTONE:
 			waystone_panel.open_at(cell)
+		elif building.block_at(cell) == BlockLibrary.PET_POST:
+			(get_node("PetsPanel") as PetsPanel).set_open(true)
 		elif lightspire.spire_at(cell) >= 0:
 			lightspire.request_kindle(cell)
 		elif BlockLibrary.is_tape_player(building.block_at(cell)):
@@ -1569,6 +1571,7 @@ func _setup_local_player() -> void:
 	pets_panel.name = "PetsPanel"
 	pets_panel.setup(pet_sync)
 	pets_panel.care = pet_care
+	prompt.pet_post_chosen.connect(func() -> void: pets_panel.set_open(true))
 	add_child(pets_panel)
 	var verses_panel := VersesPanel.new()
 	verses_panel.name = "VersesPanel"
