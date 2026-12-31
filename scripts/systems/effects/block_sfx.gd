@@ -13,7 +13,7 @@ const MATERIALS := ["earth", "stone", "wood", "glass", "sand", "snow", "leaf", "
 ## What a block sounds like, by the tool that digs it (data/digging.json).
 const BY_TOOL := {"pick": "stone", "axe": "wood", "shovel": "earth"}
 ## The others, and exceptions, by a part of their item's name.
-const BY_NAME := {"sand": "sand", "snow": "snow", "glass": "glass", "lamp": "glass", "lantern": "glass", "light": "glass", "candle": "glass",
+const BY_NAME := {"sand": "sand", "snow": "snow", "ice": "glass", "glass": "glass", "lamp": "glass", "lantern": "glass", "light": "glass", "candle": "glass",
 	"star": "glass", "rug": "cloth", "cat_bed": "cloth", "pet_bed": "cloth", "stocking": "cloth", "present": "cloth", "bowl": "wood"}
 
 static var _cache: Dictionary = {}

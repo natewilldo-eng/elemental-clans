@@ -171,6 +171,8 @@ func _process(delta: float) -> void:
 	_light.light_energy = own_light(env.ambient_light_energy) if env != null else 0.0
 	var item := interactor.selected_item()
 	var word := HeldTool.word(item, not interactor.inventory.enchantments(interactor.selected).is_empty() if interactor.inventory != null else false)
+	if item == Grapple.ITEM and player.hook != Vector3.ZERO:  # (S25-1: it is out there, at the end of the rope)
+		word = ""
 	if word != _word:
 		_word = word
 		tool.show_word(word)

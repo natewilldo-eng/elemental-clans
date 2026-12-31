@@ -96,11 +96,12 @@ extends Node
 ## 98: Bellhaven (S24-1: terrain version 16; a player's `helmeted`) and its four places (S24-2: TideSync; two more kinds of foes).
 ## 99: the Salvor (S24-3: SalvorSync; three more kinds of foes).
 ## 100: submarines (S24-4: SubSync; `boat_now` with a list of seats), bellfins and holding on to them, blocks 284-286.
-const PROTOCOL_VERSION := 100
+## 101: Hoarfell (S25-1: terrain 17, blocks 287-291), the grappling hook (players sync `hook`).
+const PROTOCOL_VERSION := 101
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.
-const TERRAIN_VERSION := 16
+const TERRAIN_VERSION := 17
 const DEFAULT_PORT := 7777
 const DEFAULT_WORLD_SEED := 12345
 const MAX_CLIENTS := 8

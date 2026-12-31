@@ -122,6 +122,8 @@ var lightspire: Callable
 var wind_towers: Callable
 ## Returns TideSync.to_save() (S24-2), saved as "tides".
 var tides: Callable
+## Returns ColdWatch.to_save() (S25-1), saved as "cold".
+var cold: Callable
 ## Returns SalvorSync.to_save() (S24-3), saved as "salvor".
 var salvor: Callable
 ## Returns StormSync.to_save() (S23-3), saved as "storm".
@@ -384,6 +386,8 @@ func _envelope() -> Dictionary:
 		extras["towns"] = towns.call()
 	if lightspire.is_valid():
 		extras["lightspire"] = lightspire.call()
+	if cold.is_valid():
+		extras["cold"] = cold.call()
 	if salvor.is_valid():
 		extras["salvor"] = salvor.call()
 	if tides.is_valid():

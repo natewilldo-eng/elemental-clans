@@ -132,6 +132,9 @@ var story: StorySync
 var silence: SilenceView
 var breeze: BreezeView
 var breath: BreathWatch
+var cold := ColdWatch.new()  # S25-1
+var hoarfell_view: HoarfellView
+var _hook_hints := 4
 var characters: CharacterSync
 var snow: SnowCover
 ## S5-33: what the memory stones' keepsakes do.
@@ -881,6 +884,7 @@ func _start(p_seed: int) -> void:
 		storm.receive(save.envelope.get("storm"), false)
 		tides.receive(save.envelope.get("tides"), false)
 		salvor.load_saved(save.envelope.get("salvor"))
+		cold.load_saved(save.envelope.get("cold"))
 	villages.setup(world_seed, building, npc_sync, 1 if edit_sync.is_host else 0, save.envelope.get("villages") if not save.is_empty() else null)
 	trades.towns = towns
 	trades.setup(world_seed, building, villages, 1 if edit_sync.is_host else 0, save.envelope.get("trades") if not save.is_empty() else null)
@@ -1024,6 +1028,7 @@ func _start(p_seed: int) -> void:
 		saver.storm = storm.to_save
 		saver.tides = tides.to_save
 		saver.salvor = salvor.to_save
+		saver.cold = cold.to_save
 		saver.ending = ending.to_save
 		saver.towns = towns.to_save
 		saver.trades = trades.to_save
@@ -1251,6 +1256,7 @@ func _setup_mist() -> void:
 			inv = edit_sync.local_inventory
 		return inv != null and inv.count(Breath.HELMET) > 0
 	add_child(breath)
+	_setup_cold()
 	if edit_sync.is_host:
 		mist_watch = MistWatch.new()
 		mist_watch.name = "MistWatch"
@@ -1574,6 +1580,11 @@ func _setup_local_player() -> void:
 		breath_bar.name = "BreathBar"
 		breath_bar.setup(breath)
 		add_child(breath_bar)
+		var cold_bar := ColdBar.new()
+		cold_bar.name = "ColdBar"
+		cold_bar.comfort = GameSettings.get_bool(GameSettings.COMFORT_VIEW)
+		cold_bar.setup(cold)
+		add_child(cold_bar)
 		hunger.changed.connect(_slow_the_hungry)
 		health.hearts_changed.connect(func(_points: int, _cause: String) -> void: _slow_the_hungry())  # (or the world became Peaceful)
 		food.changed.connect(func() -> void:
@@ -1823,6 +1834,11 @@ func _setup_local_player() -> void:
 	compass.rumored.connect(func(id: String) -> void:
 		prompt.show_message(Strings.t("rumor.marked", {"name": Landmarks.name_of(world_seed, Landmarks.find(world_seed, compass.landmarks, id))})))
 	breath.told.connect(func(what: String) -> void: prompt.show_message(Strings.t("breath.%s" % what)))
+	cold.told.connect(func(what: String) -> void: prompt.show_message(Strings.t("cold.%s" % what)))
+	p.hook_told.connect(func(what: String) -> void:
+		if what != "holds" or _hook_hints > 0:
+			_hook_hints -= 1 if what == "holds" else 0
+			prompt.show_message(Strings.t("hook.%s" % what)))
 	hunger.told.connect(func(what: String) -> void: prompt.show_message(Strings.t("hunger.%s" % what)))
 	health.hearts_changed.connect(func(_points: int, cause: String) -> void:
 		if cause == "hunger":
@@ -2293,7 +2309,7 @@ func _setup_baron() -> void:
 
 ## S13-1: in the story's last scene there is nothing on the screen but the scene, and nothing in the player's hands but their light.
 func _clear_view(cleared: bool) -> void:
-	for path: String in ["Hotbar", "CompassBar", "GoalCard", "HeartsBar/Under", "MealBar", "HungerBar", "BreathBar"]:
+	for path: String in ["Hotbar", "CompassBar", "GoalCard", "HeartsBar/Under", "MealBar", "HungerBar", "BreathBar", "ColdBar"]:
 		var layer := get_node_or_null(path) as CanvasLayer
 		if layer != null:
 			layer.visible = not cleared
@@ -2461,6 +2477,9 @@ func _setup_lightspire() -> void:
 			return StormIsles.camp_spot(world_seed)
 		if body is Node3D and is_instance_valid(body):  # S24-1
 			var at := (body as Node3D).global_position
+			var fire: Variant = cold.camp_for(peer, at)
+			if fire != null:
+				return fire
 			if Bellhaven.deep_down(world_seed, at):
 				return Bellhaven.square_spot(world_seed)
 			if at.distance_to(Bellhaven.bell_up(world_seed)) < 40.0 and Bellhaven.exists():
@@ -2490,6 +2509,29 @@ func _setup_lightspire() -> void:
 	_setup_storm()
 	_setup_deep()
 	_setup_combat()
+
+
+## S25-1: Hoarfell: who gets cold there, and how it looks.
+func _setup_cold() -> void:
+	cold.name = "ColdWatch"
+	cold.bodies = _player_bodies
+	cold.has_coat = func(peer: int) -> bool:
+		var inv: Inventory = building.inventories.get(peer) if edit_sync.is_host else edit_sync.local_inventory if peer == cold.local_peer else null
+		return inv != null and inv.count(Cold.COAT) > 0
+	cold.ate_hot = func(peer: int) -> bool: return food.is_warm(peer) if edit_sync.is_host else food.mine.has("warm")
+	cold.sheltered = func(peer: int) -> bool: return subs.is_riding(peer)
+	cold.id_for = booklet._id_of
+	cold.setup(building, health, world_seed, 1 if edit_sync.is_host else 0)
+	add_child(cold)
+	if not Hoarfell.exists() or DisplayServer.get_name() == "headless":
+		return
+	hoarfell_view = HoarfellView.new()
+	hoarfell_view.name = "HoarfellView"
+	hoarfell_view.camera = func() -> Camera3D: return get_viewport().get_camera_3d()
+	hoarfell_view.daylight = func() -> float: return 1.0 - PetBody.night
+	add_child(hoarfell_view)
+	hoarfell_view.setup(world_seed)
+	day_night.frost = func() -> float: return hoarfell_view.amount
 
 
 ## S23-2: the Storm Isles: the winds between them, and how they look.
@@ -2531,13 +2573,13 @@ func _setup_deep() -> void:
 		var before := building.keep_block
 		building.keep_block = func(cell: Vector3i) -> String:
 			var why: String = str(before.call(cell)) if before.is_valid() else ""
-			return why if why != "" else "dome" if Bellhaven.is_shell(world_seed, cell, building.block_at(cell)) else ""
+			return why if why != "" else "dome" if Bellhaven.is_shell(world_seed, cell, building.block_at(cell)) else "fire" if Hoarfell.is_fire(world_seed, cell) else ""
 	pet_sync.out_of_reach = func(peer: int) -> bool:
 		var body: Variant = edit_sync.player_for.call(peer)
 		if not body is Node3D or not is_instance_valid(body):
 			return false
 		var at := (body as Node3D).global_position
-		return Bellhaven.in_wind(world_seed, at) or Bellhaven.deep_down(world_seed, at) and not Bellhaven.in_dome(world_seed, at + Vector3.UP)
+		return (body is PlayerController and (body as PlayerController).hook != Vector3.ZERO) or Hoarfell.in_wind(world_seed, at) or Bellhaven.in_wind(world_seed, at) or Bellhaven.deep_down(world_seed, at) and not Bellhaven.in_dome(world_seed, at + Vector3.UP)
 	diving_bell = DivingBell.new()
 	diving_bell.name = "DivingBell"
 	diving_bell.me = storm_winds.me
@@ -2582,7 +2624,9 @@ func _setup_tides(seconds: Callable) -> void:
 	salvor.prize.connect(func(helm: bool, full: bool) -> void:
 		story.told.emit(Strings.t("ui.salvor.prize_helm" if helm else "ui.salvor.prize"))
 		if full:
-			story.told.emit(Strings.t("ui.tide.full")))
+			story.told.emit(Strings.t("ui.tide.full"))
+		if Hoarfell.exists():
+			story.told.emit(Strings.t("ui.hoarfell.wind")))
 	salvor.changed.connect(func() -> void:
 		if _was_freed != salvor.beaten:
 			_was_freed = salvor.beaten

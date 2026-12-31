@@ -41,6 +41,8 @@ var spire_weights: Callable
 var spire_amounts := Vector2.ZERO
 ## S24-1: Callable() -> Vector2: how far down in Bellhaven's sea the camera is (x), and in the dry air of the city (y), 0..1 (DeepView.amounts).
 var deep_weights: Callable
+## S25-1. Callable() -> float: how much of Hoarfell's cold light there is (0..1). Optional.
+var frost: Callable
 ## S5-10: how hard it rains and how thick the fog bank round the camera is (0..1), set by WeatherView.
 var rain_amount := 0.0
 var fog_amount := 0.0
@@ -251,6 +253,19 @@ static func with_halls(look: Dictionary, amount: float) -> Dictionary:
 
 ## S24-1: the look down in the sea at Bellhaven, blended in by `amount`; `dry`: in the clear air under the dome. Blue-green by day and
 ## nearly black by night, and little is left of the sun.
+static func with_frost(look: Dictionary, amount: float) -> Dictionary:
+	if amount <= 0.0:
+		return look
+	var light := clampf(DayClock.daylight(float(look.ambient)), 0.0, 1.0)
+	var haze := Color(0.1, 0.13, 0.21).lerp(Color(0.72, 0.83, 0.93), light)
+	var out := look.duplicate()
+	out.sun_color = (look.sun_color as Color).lerp(Color(0.86, 0.93, 1.0), 0.55 * amount)
+	out.fog_color = (look.fog_color as Color).lerp(haze, 0.8 * amount)
+	out.fog_density = float(look.fog_density) + 0.0045 * amount
+	out.sky_horizon = (look.sky_horizon as Color).lerp(haze, 0.6 * amount)
+	return out
+
+
 static func with_deep(look: Dictionary, amount: float, dry: float) -> Dictionary:
 	if amount <= 0.0:
 		return look
@@ -362,6 +377,7 @@ func apply() -> void:
 	look = with_silence(look, grey_amount, silence_amount)
 	look = with_dark_mist(look, dark_mist_amount)
 	look = with_halls(look, underground)
+	look = with_frost(look, frost.call() if frost.is_valid() else 0.0)
 	var deep: Vector2 = deep_weights.call() if deep_weights.is_valid() else Vector2.ZERO
 	look = with_deep(look, deep.x, deep.y)
 	horizon = look.sky_horizon

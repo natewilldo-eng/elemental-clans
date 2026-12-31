@@ -97,7 +97,7 @@ static func _make(world_seed: int, id: String) -> Dictionary:
 	var places: Array = []
 	if id == HOME:
 		# (not to Lightspire, over the sea, nor up to the Storm Isles; and worlds from before it keep the trail they had)
-		places = Landmarks.all(world_seed).filter(func(l: Dictionary) -> bool: return not l.id in ["lightspire", "storm", "bellhaven"])
+		places = Landmarks.all(world_seed).filter(func(l: Dictionary) -> bool: return not l.id in ["lightspire", "storm", "bellhaven", "hoarfell"])
 	else:
 		var parts := id.substr(1).split("_")
 		cell = Vector2i(parts[0].to_int(), parts[1].to_int())

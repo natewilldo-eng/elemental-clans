@@ -145,6 +145,26 @@ static func paint(img: Image, kind: int, variant: int) -> bool:
 					var edge := mini(mini(x, y), mini(T - 1 - x, T - 1 - y))
 					var soft := 0.5 + 0.5 * sin(turn + x * 0.42 + y * 0.31 + sin(y * 0.5))
 					img.set_pixel(x, y, Color(0.86, 0.97, 0.92).lerp(Color(0.68, 0.9, 0.86), soft) if edge > 4 else Color(0.66, 0.5, 0.28).darkened(0.3 if edge in [0, 4] else 0.0))
+		BlockTextures.Tile.BLUE_ICE:
+			_ice(img, shared, own, Color(0.6, 0.79, 0.91), Color(0.86, 0.95, 1.0), 0.05)
+		BlockTextures.Tile.GLASS_ICE:
+			_ice(img, shared, own, Color(0.17, 0.33, 0.47), Color(0.5, 0.72, 0.84), 0.035)
+			for i in 12:  # a hard shine across it
+				for w in 2:
+					img.set_pixel(8 + i, 20 - i + w, Color(0.62, 0.82, 0.92))
+		BlockTextures.Tile.FROST_STONE:
+			_stone(img, shared, own, Color(0.44, 0.47, 0.54))
+			_specks(img, own, 9, Color(0.84, 0.9, 0.96))
+		BlockTextures.Tile.ICE_RING:
+			_stone(img, shared, own, Color(0.44, 0.47, 0.54))
+			_specks(img, own, 6, Color(0.84, 0.9, 0.96))
+			for y in T:
+				for x in T:
+					var ring := Vector2(x - 15.5, y - 18.0).length()
+					if ring > 6.0 and ring < 9.6:
+						img.set_pixel(x, y, Color(0.36, 0.2, 0.13) if ring < 6.9 or ring > 8.9 else Color(0.78, 0.46, 0.25) if x + y < 32 else Color(0.62, 0.35, 0.2))
+			img.fill_rect(Rect2i(12, 5, 8, 7), Color(0.36, 0.2, 0.13))
+			img.fill_rect(Rect2i(13, 6, 6, 5), Color(0.8, 0.5, 0.28))
 		BlockTextures.Tile.PATH_TOP:
 			_tones(img, shared, own, Color(0.61, 0.48, 0.33), 3, 0.025)
 			_specks(img, own, 5, Color(0.68, 0.62, 0.52))
@@ -364,6 +384,20 @@ static func _crystal(img: Image, shared: RandomNumberGenerator, own: RandomNumbe
 					var c := _shade(base, tone[i])
 					img.set_pixel(x, y, c.lerp(edge, 0.75) if near < 0.5 else c.lerp(edge, 0.18) if near < 1.6 else c)
 					break
+
+
+## S25-1: ice: broad soft tones, with a few pale cracks that stay clear of the edge.
+static func _ice(img: Image, shared: RandomNumberGenerator, own: RandomNumberGenerator, base: Color, crack: Color, step: float) -> void:
+	_tones(img, shared, own, base, 3, step)
+	for k in 3:
+		var p := Vector2(own.randf_range(6.0, 26.0), own.randf_range(6.0, 26.0))
+		var way := Vector2.from_angle(own.randf() * TAU)
+		for i in 5 + own.randi() % 8:
+			if p.x < 2.0 or p.y < 2.0 or p.x > T - 3.0 or p.y > T - 3.0:
+				break
+			img.set_pixel(int(p.x), int(p.y), base.lerp(crack, 0.75))
+			way = way.rotated(own.randf_range(-0.5, 0.5))
+			p += way
 
 
 ## S22-1: spirestone with a seam of crystal running through it.

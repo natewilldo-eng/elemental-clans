@@ -88,6 +88,8 @@ static func land(world_seed: int, t: Vector2i, tint: BiomeTint) -> Image:
 				c = GROUND.grass
 				if here >= TerrainGenerator.SNOW_LINE:
 					c = GROUND.snow
+				elif Hoarfell.on(world_seed, x, z):
+					c = GROUND.stone if steep > 1.6 else GROUND.snow
 				elif here >= TerrainGenerator.TREELINE or steep > 1.1:
 					c = GROUND.stone
 				elif here < sea + 3 and TerrainGenerator.coast_weight(world_seed, x, z) > 0.5:

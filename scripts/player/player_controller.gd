@@ -189,6 +189,21 @@ var stance := ""
 var armored := false
 ## S24-1: a diving helmet on, under water (BreathWatch). Synced.
 var helmeted := false
+## S25-1: where the hook of their grappling hook is (Grapple), ZERO without one. Synced, for the others to see (RopeLine).
+var hook := Vector3.ZERO
+var _hit: Dictionary = {}  # what it was thrown at, or holds in
+var _hook_flies := 0.0     # blocks still to fly
+var _hangs := false        # it holds
+var _rope := 0.0           # how long the rope is
+var _over: Array = []      # climbing over an edge: [from, onto, how far (0..1)]
+var _line: RopeLine
+## S25-1: how they slide on, over ice or after letting go of a rope (across), and whether they are in the air with it.
+var _slides := Vector2.ZERO
+var _flung := false
+## How fast one changes the way one goes (m/s per second) on old ice, on glass ice, and in the air.
+const GRIP_ICE := 11.0
+const GRIP_GLASS := 5.0
+const GRIP_AIR := 5.0
 ## S9-3: waving, cheering, dancing or pointing (Emotes; "" when not). Synced, for the others to see. _emote_left: seconds.
 var emote := ""
 var _emote_left := 0.0
@@ -206,6 +221,8 @@ var hunger_slow := 1.0
 signal wants_to_get_up
 ## Every landing, with how fast the player was falling (m/s, down). S4-15: high falls cost hearts.
 signal landed(fall_speed: float)
+## S25-1: their grappling hook "holds", "slips" off glass ice, or finds nothing in reach ("far").
+signal hook_told(what: String)
 
 var _buried := 0.0      # seconds with the feet and head inside solid blocks
 var _passing: Array = []  # the players this one is let through (_pass_through_others)
@@ -427,6 +444,9 @@ func _ready() -> void:
 	add_to_group(PLAYERS)
 	_kite = _make_kite()
 	add_child(_kite)
+	if DisplayServer.get_name() != "headless":
+		_line = RopeLine.new(self)
+		add_child(_line)
 	if not is_local():
 		_become_remote()
 		return
@@ -519,6 +539,7 @@ func push(impulse: Vector3) -> void:
 func respawn(at: Variant = null) -> void:
 	sleeping = false
 	riding = false
+	let_go(false)
 	global_position = at if at is Vector3 else spawn_point
 	rotation.y = spawn_yaw
 	if head != null:
@@ -566,6 +587,8 @@ func _go_on_with_emote(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if emote != "":
 		_go_on_with_emote(delta)
+	if hook != Vector3.ZERO and (riding or sleeping or dazed or held_still):
+		let_go(false)
 	if riding:  # (JeepSync moves them)
 		velocity = Vector3.ZERO
 		_fall_speed = 0.0
@@ -597,6 +620,8 @@ func _physics_process(delta: float) -> void:
 			wants_to_get_up.emit()
 		return
 	water = water_level()
+	if hook != Vector3.ZERO and _on_the_rope(delta, typing):
+		return
 	if is_on_floor():
 		_since_floor = 0.0
 		_jumped = false
@@ -663,12 +688,15 @@ func _physics_process(delta: float) -> void:
 	if water > 0:
 		_fall_speed = 0.0  # landing in water never hurts
 	climbing = not flying and on_ladder()
+	if is_on_floor() and _under_foot() == TerrainGenerator.SOFT_SNOW:
+		speed *= 0.6
 	if climbing:
 		# (Vines are climbed only by walking into their wall, so walking along under them stays a walk.)
 		var up := not typing and (Input.is_action_pressed("jump") or (input.y < -0.1 and (_on_ladder_block or is_on_wall())))
 		velocity.y = CLIMB_SPEED if up else maxf(velocity.y - gravity * delta, -LADDER_SLIDE_SPEED)
-	velocity.x = dir.x * speed + push_velocity.x
-	velocity.z = dir.z * speed + push_velocity.z
+	_slide_on(Vector2(dir.x, dir.z) * speed, flying, delta)
+	velocity.x = _slides.x + push_velocity.x
+	velocity.z = _slides.y + push_velocity.z
 	push_velocity = push_velocity.move_toward(Vector3.ZERO, ElementSync.PUSH_DECAY * delta)
 	if not is_on_floor() and water == 0:
 		_fall_speed = maxf(-velocity.y, 0.0)
@@ -678,6 +706,8 @@ func _physics_process(delta: float) -> void:
 	velocity += carried
 	move_and_slide()
 	velocity -= carried
+	if is_on_wall():
+		_slides = _slides.limit_length(Vector2(velocity.x, velocity.z).length())
 	if is_on_floor():
 		velocity.y = 0.0
 	# Walking into something low: step up onto it (S4-1). Not while flying, gliding or rising.
@@ -696,6 +726,153 @@ func _physics_process(delta: float) -> void:
 	_step_ease = move_toward(_step_ease, 0.0, delta * STEP_EASE_SPEED)
 	head.position.y = _head_height - _dip - _step_ease
 	_show_underwater(_camera_in_water())
+
+
+# --- The grappling hook (S25-1) -----------------------------------------------------------------
+
+## Throws it where they look.
+func throw_hook() -> void:
+	if riding or sleeping or dazed or held_still or not block_at.is_valid() or not _over.is_empty():
+		return
+	var eye := head.global_position
+	var hit := Grapple.aim(block_at, eye, -head.global_basis.z)
+	if hit.is_empty():
+		hook_told.emit("far")
+		return
+	var swinging := _hangs
+	let_go(false)
+	if swinging:  # (thrown anew from the rope: they fly on until it holds)
+		_flung = true
+		_slides = Vector2(velocity.x, velocity.z)
+	_hit = hit
+	_hook_flies = eye.distance_to(hit.point)
+	hook = eye
+	_rope = Grapple.LONGEST
+	BlockEffects.sound(self, eye, BlockSfx.pick("place", TerrainGenerator.LOG), -8.0)
+
+
+## Lets go of the rope. `hop`: with a little jump, for whoever hangs on it.
+func let_go(hop := true) -> void:
+	if _hangs and hop and not is_on_floor():
+		_flung = true
+		_slides = Vector2(velocity.x, velocity.z)
+		velocity.y = maxf(velocity.y, minf(velocity.y + 2.0, JUMP_VELOCITY))
+	hook = Vector3.ZERO
+	_hangs = false
+	_hit = {}
+	_over = []
+
+
+## True while the hook holds and they hang on it, or climb over an edge.
+func is_hanging() -> bool:
+	return _hangs and not is_on_floor() or not _over.is_empty()
+
+
+## One frame with the hook out. True: the rope moves them, false: they walk, jump or fall as ever.
+func _on_the_rope(delta: float, typing: bool) -> bool:
+	if not _over.is_empty():
+		_climb_over(delta)
+		return true
+	if not _hangs:
+		var left: float = hook.distance_to(_hit.point)
+		hook = hook.move_toward(_hit.point, Grapple.FLY * delta)
+		if left > Grapple.FLY * delta:
+			return false
+		var id := int(block_at.call(_hit.cell))
+		BlockEffects.sound(self, hook, BlockSfx.pick("place", id), 2.0)
+		BlockEffects.burst(self, hook, Color(0.9, 0.95, 1.0), 8, 2.0, 0.06)
+		if not Grapple.holds(id):
+			var stopped := Grapple.stops(id)
+			let_go(false)
+			hook_told.emit("slips" if stopped else "far")
+			return false
+		_hangs = true
+		_rope = minf((global_position + Vector3(0, Grapple.HANDS, 0)).distance_to(hook), Grapple.LONGEST)
+		hook_told.emit("holds")
+	if not Grapple.holds(int(block_at.call(_hit.cell))):  # (somebody dug it out)
+		let_go()
+		return false
+	var hands := global_position + Vector3(0, Grapple.HANDS, 0)
+	var far := hands.distance_to(hook)
+	var pull := 0.0 if typing else (1.0 if Input.is_action_pressed("jump") else 0.0) - (1.0 if Input.is_action_pressed("sprint") else 0.0)
+	if _line != null:
+		_line.length = _rope
+	if pull <= 0.0 and (is_on_floor() or water > 0):
+		if far > Grapple.LONGEST:
+			let_go(false)
+		_rope = maxf(far, 2.0)
+		return false
+	if pull > 0.0:
+		var onto: Variant = Grapple.ledge(block_at, _hit, hands)
+		if onto != null:
+			_over = [global_position, onto, 0.0]
+			return true
+	var input := Vector2.ZERO if typing else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var lean := (transform.basis * Vector3(input.x, 0.0, input.y)).limit_length(1.0)
+	if is_on_floor() and velocity.y < 0.0:
+		velocity.y = 0.0
+	velocity.y -= gravity * delta
+	var now := Grapple.swing(hands, velocity, hook, _rope, lean, pull, delta)
+	velocity = now[0]
+	_rope = now[1]
+	gliding = false
+	diving = false
+	floating_down = false
+	push_velocity = Vector3.ZERO
+	stagger = 0.0
+	_pass_through_others()
+	move_and_slide()
+	# (held up by a brow of rock: the rope is as long as it is)
+	_rope = maxf(_rope, (global_position + Vector3(0, Grapple.HANDS, 0)).distance_to(hook) - 0.5)
+	_fall_speed = 0.0
+	_was_on_floor = is_on_floor()
+	_since_floor = 0.0 if is_on_floor() else 1.0
+	_jumped = true
+	_slides = Vector2(velocity.x, velocity.z)
+	if not look_through(delta):
+		_camera.fov = move_toward(_camera.fov, base_fov, delta * 40.0)
+	_dip = move_toward(_dip, 0.0, delta * 1.5)
+	_step_ease = move_toward(_step_ease, 0.0, delta * STEP_EASE_SPEED)
+	head.position.y = _head_height - _dip - _step_ease
+	_show_underwater(_camera_in_water())
+	return true
+
+
+## Up along the edge, and then over it.
+func _climb_over(delta: float) -> void:
+	var from: Vector3 = _over[0]
+	var onto: Vector3 = _over[1]
+	_over[2] = minf(float(_over[2]) + delta / 0.38, 1.0)
+	var t: float = _over[2]
+	var up := smoothstep(0.0, 0.65, t)
+	var across := smoothstep(0.45, 1.0, t)
+	global_position = Vector3(lerpf(from.x, onto.x, across), lerpf(from.y, onto.y, up), lerpf(from.z, onto.z, across))
+	velocity = Vector3.ZERO
+	_fall_speed = 0.0
+	if t < 1.0:
+		return
+	let_go(false)
+	_slides = Vector2.ZERO
+	_was_on_floor = true
+	waiting_for_ground = not _ground_below()  # (it may not have loaded yet up here)
+
+
+## S25-1: which way they really go who want to go at `want` (across): at once as a rule, but on ice, and in the air after a swing, only little by little.
+func _slide_on(want: Vector2, flying: bool, delta: float) -> void:
+	var grip := INF
+	if water > 0 or flying or gliding or climbing:
+		_flung = false
+	elif is_on_floor():
+		var id := _under_foot()
+		grip = GRIP_ICE if id == TerrainGenerator.BLUE_ICE else GRIP_GLASS if id == TerrainGenerator.GLASS_ICE else INF
+		_flung = grip < INF  # (who jumps from ice flies on)
+	elif _flung:
+		grip = GRIP_AIR
+	_slides = want if grip == INF else _slides.move_toward(want, grip * delta)
+
+
+func _under_foot() -> int:
+	return int(block_at.call(_cell_at(-0.1))) if block_at.is_valid() else TerrainGenerator.AIR
 
 
 ## S8-16: whoever stands inside this player (put down on the same spot by a sleigh, a boat or a journey) is let through
@@ -721,6 +898,8 @@ func _pass_through_others() -> void:
 ## Returns the landing strength (0 = an ordinary landing, nothing happens).
 func on_landed(fall_speed: float) -> float:
 	_fall_speed = 0.0
+	if _under_foot() == TerrainGenerator.SOFT_SNOW:  # S25-1: deep and soft
+		fall_speed = minf(fall_speed, SMALL_LANDING_SPEED)
 	landed.emit(fall_speed)
 	var strength := landing_strength(fall_speed)
 	if strength <= 0.0:

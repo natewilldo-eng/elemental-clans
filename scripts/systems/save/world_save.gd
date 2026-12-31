@@ -16,7 +16,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 60
+const FORMAT_VERSION := 61
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -359,7 +359,13 @@ static func migrate(env: Dictionary) -> Dictionary:
 		if not data.get("subs") is Array:
 			data["subs"] = []
 		data["format_version"] = 60
-	# if v < 61: ...future migration steps go here, in order...
+	if v < 61:
+		# v60 -> v61: the last fire of Hoarfell that everybody warmed themselves at (S25-1): none yet. Whether the mountain is there:
+		# use_terrain_of() works it out.
+		if not data.get("cold") is Dictionary:
+			data["cold"] = {}
+		data["format_version"] = 61
+	# if v < 62: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 
@@ -432,12 +438,12 @@ static func terrain_version_of(envelope: Dictionary) -> int:
 
 
 ## Gives the world in `save` (a successful load()) the catacombs if its terrain is version 8 (S5-36), the hedge mazes
-## if it is 9 (S7-9), the caves if it is 10 (S8-2), coal and iron in the rock if it is 11 (S8-12), and the Hollow King's halls if it is 12 (S14-3), and Lightspire if it is 13 (S22-1; not where someone changed something on the spot), and the Storm Isles if it is 14 (S23-2; the same), and Bellhaven if it is 15 (S24-1; the same): those versions only add to the one before. Where someone has built or dug in the way, the land stays
+## if it is 9 (S7-9), the caves if it is 10 (S8-2), coal and iron in the rock if it is 11 (S8-12), and the Hollow King's halls if it is 12 (S14-3), and Lightspire if it is 13 (S22-1; not where someone changed something on the spot), and the Storm Isles if it is 14 (S23-2; the same), and Bellhaven if it is 15 (S24-1; the same), and Hoarfell if it is 16 (S25-1; the same): those versions only add to the one before. Where someone has built or dug in the way, the land stays
 ## as it is. Sets TerrainGenerator.version, Catacombs.closed, Mazes.closed, Caves.closed and ThroneHalls.closed for the world. Returns false if its terrain cannot be built.
 static func use_terrain_of(save: Dictionary) -> bool:
 	var env: Dictionary = save.envelope
 	var made_with := terrain_version_of(env)
-	if made_with in [8, 9, 10, 11, 12, 13, 14, 15]:
+	if made_with in [8, 9, 10, 11, 12, 13, 14, 15, 16]:
 		var log: WorldEditLog = save.log
 		var edits := {}
 		for key: Variant in log.chunk_keys():
@@ -457,12 +463,16 @@ static func use_terrain_of(save: Dictionary) -> bool:
 			env["terrain_version"] = 13
 			if Lightspire.may_rise(log.world_seed, changed) and TerrainGenerator.use_version(14):
 				env["terrain_version"] = 14
-				_clear_the_island(env, log.world_seed)
+				_clear_the_way(env, Lightspire.clear_of, log.world_seed)
 		if terrain_version_of(env) == 14 and StormIsles.may_rise(log.world_seed, changed) and TerrainGenerator.use_version(15):
 			env["terrain_version"] = 15
 		if terrain_version_of(env) == 15 and TerrainGenerator.use_version(16):
 			if Bellhaven.may_sink(log.world_seed, changed):
 				env["terrain_version"] = 16
+		if terrain_version_of(env) == 16 and TerrainGenerator.use_version(17):
+			if Hoarfell.may_rise(log.world_seed, changed):
+				env["terrain_version"] = 17
+				_clear_the_way(env, Hoarfell.clear_of, log.world_seed)
 	Lightspire.light((env.lightspire as Dictionary).get("lit") if env.get("lightspire") is Dictionary else null)
 	Catacombs.close(env.get("closed_catacombs"))
 	Mazes.close(env.get("closed_mazes"))
@@ -471,19 +481,20 @@ static func use_terrain_of(save: Dictionary) -> bool:
 	return TerrainGenerator.use_version(terrain_version_of(env))
 
 
-## S22-1: boats, pets and players who were out at sea where Lightspire comes up are beside it now.
-static func _clear_the_island(env: Dictionary, world_seed: int) -> void:
-	for field: String in ["boats", "sleds", "jeeps", "planes", "pets"]:
+## S22-1: boats, pets and players who were out at sea where Lightspire (or Hoarfell, S25-1) comes up are beside it now.
+## `clear_of`: Callable(world_seed, at: Vector3) -> Vector3.
+static func _clear_the_way(env: Dictionary, clear_of: Callable, world_seed: int) -> void:
+	for field: String in ["boats", "subs", "sleds", "jeeps", "planes", "pets"]:
 		if env.get(field) is Array:
 			for e: Variant in env[field]:
 				if e is Dictionary and _is_spot(e.get("pos"), 3):
-					var at := Lightspire.clear_of(world_seed, Vector3(e.pos[0], e.pos[1], e.pos[2]))
+					var at: Vector3 = clear_of.call(world_seed, Vector3(e.pos[0], e.pos[1], e.pos[2]))
 					e["pos"] = [at.x, at.y, at.z]
 	if env.get("places") is Dictionary:
 		for pid: Variant in env.places:
 			var c: Variant = env.places[pid]
 			if _is_spot(c, 4):
-				var at := Lightspire.clear_of(world_seed, Vector3(c[0], c[1], c[2]))
+				var at: Vector3 = clear_of.call(world_seed, Vector3(c[0], c[1], c[2]))
 				env.places[pid] = [at.x, at.y, at.z, c[3]]
 
 

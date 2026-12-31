@@ -31,6 +31,7 @@ func register(console: DebugConsole) -> void:
 	console.add_command("lightspire", cmd_lightspire)
 	console.add_command("storm", cmd_storm)
 	console.add_command("deep", cmd_deep)
+	console.add_command("cold", cmd_cold)
 	console.add_command("fight", cmd_fight)
 	console.add_command("arms", cmd_arms)
 	console.add_command("town", cmd_town)
@@ -292,6 +293,19 @@ func cmd_deep(args: PackedStringArray) -> String:
 		return Strings.t("debug.deep")
 	(w.local_player as PlayerController).respawn(Bellhaven.square_spot(w.world_seed) if args.size() > 0 and args[0] in ["city", "free"] else Bellhaven.raft_spot(w.world_seed))
 	return Strings.t("debug.deep")
+
+
+## S25-1: /cold [1 to 4]: to a camp of Hoarfell, with a hook and a coat (host).
+func cmd_cold(args: PackedStringArray) -> String:
+	if not w.edit_sync.is_host or w.local_player == null:
+		return Strings.t("debug.host_only")
+	if not Hoarfell.exists():
+		return Strings.t("debug.cold_no")
+	for item: String in [Grapple.ITEM, Cold.COAT]:
+		if w.building.inventory.count(item) == 0:
+			w.building.inventory.add(item, 1)
+	(w.local_player as PlayerController).respawn(Hoarfell.camp_spot(w.world_seed, clampi(args[0].to_int() - 1, 0, 3) if args.size() > 0 else 0))
+	return Strings.t("debug.cold")
 
 
 ## S22-2: /fight: a pack comes up near you, where Lightspire is dark; /fight lancer: one lancer (host).

@@ -481,3 +481,14 @@ at the same setting, and the full tests pass.
 - [x] Bellfins: four live in Bellhaven once the Salvor is beaten. A tame one swims along; holding its fin (E) one goes much faster and has air. Not during the fights round the city.
 - [x] An aquarium (side by side they look like one), a harbour bell that everybody near hears, and an air stone: good air over it as high as the water goes, at most fourteen blocks.
 - [x] Save format 60 (`subs`), protocol 100. Debug: `/deep free`.
+
+### S25-1: Hoarfell, the frozen mountain (2026-12-31; plan: docs/HOARFELL.md)
+
+- [x] A mountain in the open sea: four steps, 72 blocks of cliff in all, with crevasses that open outwards so that nobody is trapped in one. Terrain 17; a world where somebody built there stays 16.
+- [x] A grappling hook (iron ingots, tall grass, a stick): right click throws, Space pulls up and over the edge, Shift lets rope out, W A S D swing, left click lets go. Bare glass ice does not hold it; frost stone, blue ice and iron rings do. It works everywhere, not only there.
+- [x] Five new blocks: blue ice and glass ice (slippery), frost stone, iron rings, soft snow (slow to walk in, soft to land on).
+- [x] The cold: little flames that go out in two and a half minutes, frost on the view, then hearts. Fires, a warm coat, hot food and hearths of one's own help. None in Peaceful.
+- [x] Four camps with a fire and beds; whoever faints on the mountain wakes at the last one they warmed at.
+- [x] The way there: a wind from the raft over Bellhaven once the Salvor is beaten, and one back.
+- [x] Pets wait while one hangs on the rope and come up after, once their person stands.
+- [x] Save format 61 (`cold`), protocol 101. Debug: `/cold 1` to `/cold 4`.

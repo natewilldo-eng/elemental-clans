@@ -16,7 +16,7 @@ const CHECK_SECONDS := 0.25
 const FIRST_WAIT := 6.0
 const SHADER := preload("res://scripts/world/far_land.gdshader")
 
-const GROUND := {"grass": Color(0.33, 0.52, 0.2), "stone": Color(0.5, 0.51, 0.52), "snow": Color(0.9, 0.93, 0.97), "sand": Color(0.86, 0.79, 0.58), "sea": Color(0.16, 0.4, 0.62), "glimmer": Color(0.42, 0.58, 0.54),
+const GROUND := {"grass": Color(0.33, 0.52, 0.2), "stone": Color(0.5, 0.51, 0.52), "snow": Color(0.9, 0.93, 0.97), "sand": Color(0.86, 0.79, 0.58), "ice": Color(0.56, 0.74, 0.86), "sea": Color(0.16, 0.4, 0.62), "glimmer": Color(0.42, 0.58, 0.54),
 	"light": Color(1.0, 0.9, 0.64), "dark": Color(0.3, 0.22, 0.43)}
 const CROWNS := {"oak": Color(0.27, 0.45, 0.17), "birch": Color(0.42, 0.56, 0.2), "pine": Color(0.15, 0.33, 0.24), "elder": Color(0.2, 0.42, 0.27)}
 
@@ -220,6 +220,8 @@ static func build(p_seed: int, t: Vector2i, tint: BiomeTint) -> Array:
 				slope = Vector3.UP
 			elif h >= TerrainGenerator.SNOW_LINE:
 				c = GROUND.snow
+			elif Hoarfell.on(p_seed, x, z):
+				c = GROUND.ice if steep > 1.2 else GROUND.snow
 			elif h >= TerrainGenerator.TREELINE or steep > 1.1:
 				c = GROUND.stone
 			elif h < sea + 3 and TerrainGenerator.coast_weight(p_seed, x, z) > 0.5:

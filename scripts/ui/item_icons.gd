@@ -109,6 +109,10 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _storm_glass()
 		"earth_staff":
 			return _earth_staff()
+		"grapple_hook":
+			return _grapple_hook()
+		"warm_coat":
+			return _warm_coat()
 		"diving_helmet":
 			return _diving_helmet()
 		"wind_sail":
@@ -865,7 +869,41 @@ static func _earth_staff() -> Image:
 	return img
 
 
-## S23-5: pale cloth full of wind, on a spar.
+## S25-1: three prongs of iron on a coil of rope.
+static func _grapple_hook() -> Image:
+	var img := _blank()
+	var iron := Color(0.72, 0.76, 0.82)
+	var rope := Color(0.8, 0.67, 0.44)
+	for r: float in [11.0, 7.5]:
+		for i in 28:
+			var a := TAU * i / 28.0
+			var b := TAU * (i + 1) / 28.0
+			_line(img, Vector2(17 + cos(a) * r, 32 + sin(a) * r), Vector2(17 + cos(b) * r, 32 + sin(b) * r), 2.4, rope if i % 3 != 0 else rope.darkened(0.25))
+	_line(img, Vector2(20, 28), Vector2(32, 15), 2.4, rope)
+	_line(img, Vector2(28, 19), Vector2(37, 10), 3.4, iron.darkened(0.15))
+	for tip: Array in [[Vector2(25, 8), Vector2(24, 14)], [Vector2(40, 23), Vector2(34, 24)], [Vector2(43, 4), Vector2(43, 11)]]:
+		_line(img, Vector2(37, 10), tip[0], 3.0, iron)
+		_line(img, tip[0], tip[1], 2.6, iron.lightened(0.3))
+	return img
+
+
+## S25-1: a thick coat with a collar of pale wool.
+static func _warm_coat() -> Image:
+	var img := _blank()
+	var cloth := Color(0.62, 0.29, 0.22)
+	var wool := Color(0.94, 0.89, 0.79)
+	_poly(img, PackedVector2Array([Vector2(14, 11), Vector2(34, 11), Vector2(44, 32), Vector2(37, 36), Vector2(34, 28), Vector2(35, 43), Vector2(13, 43), Vector2(14, 28), Vector2(11, 36), Vector2(4, 32)]), cloth)
+	_line(img, Vector2(14, 42), Vector2(34, 42), 4.0, wool)
+	_line(img, Vector2(5, 33), Vector2(11, 36), 4.0, wool)
+	_line(img, Vector2(43, 33), Vector2(37, 36), 4.0, wool)
+	_line(img, Vector2(24, 16), Vector2(24, 40), 1.4, cloth.darkened(0.4))
+	for i in 7:
+		_disc(img, Vector2(14.0 + i * 3.4, 11.0 + sin(PI * i / 6.0) * 4.0), 3.8, wool if i % 2 == 0 else wool.darkened(0.06))
+	for y: float in [22.0, 29.0, 36.0]:
+		_disc(img, Vector2(27, y), 1.5, Color(0.9, 0.75, 0.42))
+	return img
+
+
 static func _diving_helmet() -> Image:
 	var img := _blank()
 	_poly(img, PackedVector2Array([Vector2(8, 36), Vector2(40, 36), Vector2(43, 43), Vector2(5, 43)]), Color(0.5, 0.37, 0.2))

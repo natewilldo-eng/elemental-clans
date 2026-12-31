@@ -34,7 +34,7 @@ static func data() -> Dictionary:
 ## kept clear. `block_at`: Callable(cell) -> int.
 static func snowy(block_at: Callable, cell: Vector3i, lying: bool) -> bool:
 	var id := int(block_at.call(cell))
-	if id == TerrainGenerator.SNOW:
+	if id == TerrainGenerator.SNOW or id == TerrainGenerator.SOFT_SNOW:
 		return true
 	if not lying or not SnowCover.kind_of(id) in [SnowCover.ROOF, SnowCover.LOW_ROOF]:
 		return false

@@ -49,13 +49,15 @@ extends RefCounted
 ##
 ## Version 16 (S24-1): Bellhaven, a city under a dome on the bed of the open sea (Bellhaven). Nothing but open sea is changed.
 ##
+## Version 17 (S25-1): Hoarfell, a mountain of ice in the open sea (Hoarfell). Nothing but open sea is changed.
+##
 ## The next version can be built up the same way: raise DRAFT_VERSION alone (only use_draft() turns it on,
 ## and no save or guest can use it), and to release it raise VERSION and add its golden values.
 
 ## The newest terrain version: new worlds are made with it.
-const VERSION := 16
+const VERSION := 17
 ## The version being built, or VERSION when none is. Not a supported version until VERSION reaches it.
-const DRAFT_VERSION := 16
+const DRAFT_VERSION := 17
 ## The oldest version this game can still build. Worlds from before it (v1, v2: Spike 1 and the first
 ## Spike 2 builds) are refused with a clear message.
 const OLDEST_SUPPORTED := 3
@@ -148,6 +150,12 @@ const PEARL_BRICKS := 280
 const TIDE_GLASS := 281
 const BRASS := 282
 const PEARL_LAMP := 283
+## Hoarfell (S25-1): old ice, ice that no hook holds in, the rock of the mountain, an iron ring in it, and snow deep enough to fall into.
+const BLUE_ICE := 287
+const GLASS_ICE := 288
+const FROST_STONE := 289
+const ICE_RING := 290
+const SOFT_SNOW := 291
 ## Version 5: open low ground fills with still water up to this height (S4-5 on).
 const SEA_LEVEL := 22
 
@@ -346,7 +354,14 @@ static func height_at(world_seed: int, x: int, z: int) -> int:
 		return height_before_paths(world_seed, x, z)
 	var key := Vector4i(world_seed, x, z, version * 8 + 7)
 	var known: Variant = _recall(key)
-	return known if known != null else _remember(key, Bellhaven.ground(world_seed, x, z, _height_with_paths(world_seed, x, z)) if version >= 16 else _height_with_paths(world_seed, x, z))
+	return known if known != null else _remember(key, _height_with_lands(world_seed, x, z))
+
+
+static func _height_with_lands(world_seed: int, x: int, z: int) -> int:
+	var h := _height_with_paths(world_seed, x, z)
+	if version >= 16:
+		h = Bellhaven.ground(world_seed, x, z, h)
+	return Hoarfell.ground(world_seed, x, z, h) if version >= 17 else h
 
 
 ## S24-1: the same without Bellhaven's basin, which is dug where this is deep enough.
@@ -461,7 +476,7 @@ static func highland_weight(world_seed: int, x: int, z: int) -> float:
 
 
 static func _highland_weight(world_seed: int, x: int, z: int) -> float:
-	if version < 5 or Lightspire.on(world_seed, x, z):
+	if version < 5 or Lightspire.on(world_seed, x, z) or Hoarfell.on(world_seed, x, z):
 		return 0.0
 	var p := Vector2(x, z)
 	var edge := smoothstep(HIGHLANDS_CLEAR, HIGHLANDS_CLEAR + HIGHLANDS_FADE, p.length())
@@ -573,7 +588,7 @@ static func ruinwood_weight(world_seed: int, x: int, z: int) -> float:
 
 
 static func _ruinwood_weight(world_seed: int, x: int, z: int) -> float:
-	if Lightspire.on(world_seed, x, z):
+	if Lightspire.on(world_seed, x, z) or Hoarfell.on(world_seed, x, z):
 		return 0.0
 	var n := _noises_for(world_seed)
 	var p := Vector2(x, z)
@@ -595,10 +610,12 @@ static func first_ruinwood_center(world_seed: int) -> Vector2:
 
 
 ## The biome of column x, z: "highlands", "grove" or "meadow", and from version 6 "coast" (the sea
-## too) or "ruinwood"; from version 14 "lightspire".
+## too) or "ruinwood"; from version 14 "lightspire", from version 17 "hoarfell".
 static func biome_at(world_seed: int, x: int, z: int) -> String:
 	if Lightspire.on(world_seed, x, z):
 		return "lightspire"
+	if Hoarfell.on(world_seed, x, z):
+		return "hoarfell"
 	if version >= 6:
 		if coast_weight(world_seed, x, z) > 0.5:
 			return "coast"
@@ -849,7 +866,7 @@ static func tree_block(tree: Dictionary, x: int, y: int, z: int) -> int:
 ## How much column x, z belongs to the Ancient Grove: 0 (meadow) to 1 (deep grove). Always 0 before
 ## version 4. The grove is where this is above 0.5; around 0.5 the two blend into each other.
 static func grove_weight(world_seed: int, x: int, z: int) -> float:
-	if version < 4 or Lightspire.on(world_seed, x, z):
+	if version < 4 or Lightspire.on(world_seed, x, z) or Hoarfell.on(world_seed, x, z):
 		return 0.0
 	var n := _noises_for(world_seed)
 	var p := Vector2(x, z)
@@ -881,6 +898,8 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 		return Lightspire.column(world_seed, x, z, h)
 	if version >= 16 and h < SEA_LEVEL and Bellhaven.on(world_seed, x, z):
 		return Bellhaven.column(world_seed, x, z, h)
+	if h >= SEA_LEVEL and Hoarfell.on(world_seed, x, z):
+		return Hoarfell.column(world_seed, x, z, h)
 	var site := StructurePlacer.at_column(world_seed, x, z)
 	if site != null and not site.structure.embedded and not site.structure.overlay:
 		return {"h": h, "top": site.origin.y + site.structure.size.y - 1, "tree": {}, "flower": false, "site": site}
@@ -1047,7 +1066,7 @@ static func _plant_v4(world_seed: int, x: int, z: int, w: float, ground: int) ->
 ## {x, z, base, height, kind, radius}, or {}.
 static func _tree_in_cell_v4(world_seed: int, cx: int, cz: int) -> Dictionary:
 	var center := Vector2((cx + 0.5) * TREE_CELL, (cz + 0.5) * TREE_CELL)
-	if center.length() < CLEARING_RADIUS + TREE_CELL / 2.0 or Lightspire.on(world_seed, int(center.x), int(center.y)):
+	if center.length() < CLEARING_RADIUS + TREE_CELL / 2.0 or Lightspire.on(world_seed, int(center.x), int(center.y)) or Hoarfell.on(world_seed, int(center.x), int(center.y)):
 		return {}
 	var w := grove_weight(world_seed, int(center.x), int(center.y))
 	var r := _hash(world_seed, cx, cz)

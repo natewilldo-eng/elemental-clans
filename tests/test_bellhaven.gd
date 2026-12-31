@@ -161,7 +161,7 @@ func _older(edit: Vector3i) -> Dictionary:
 func test_an_older_world_is_given_the_city_unless_somebody_built_there() -> void:
 	var save := _older(Vector3i(10, 60, 10))
 	assert_true(WorldSave.use_terrain_of(save))
-	assert_eq([TerrainGenerator.version, int(save.envelope.terrain_version)], [16, 16])
+	assert_eq([TerrainGenerator.version, int(save.envelope.terrain_version)], [17, 17])
 	var c := Bellhaven.middle(SEED)
 	save = _older(Vector3i(c.x + 30, TerrainGenerator.SEA_LEVEL + 1, c.y))
 	assert_true(WorldSave.use_terrain_of(save))

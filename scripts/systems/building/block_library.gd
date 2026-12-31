@@ -122,7 +122,8 @@ const LIGHT_LIFT_ON := 276
 const AQUARIUM := 284
 const HARBOUR_BELL := 285
 const AIR_STONE := 286
-const LAST_ID := 286
+## 287-291: Hoarfell's (TerrainGenerator.BLUE_ICE and on; S25-1).
+const LAST_ID := 291
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE}
@@ -276,6 +277,8 @@ const COLORS := {
 	TerrainGenerator.PEARL_BRICKS: Color(0.84, 0.86, 0.86), TerrainGenerator.TIDE_GLASS: Color(0.72, 0.93, 0.92, 0.35), TerrainGenerator.BRASS: Color(0.72, 0.56, 0.3),
 	TerrainGenerator.PEARL_LAMP: Color(0.9, 1.0, 0.94),
 	AQUARIUM: Color(0.6, 0.85, 0.95, 0.4), HARBOUR_BELL: Color(0.78, 0.6, 0.3), AIR_STONE: Color(0.72, 0.86, 0.86),
+	TerrainGenerator.BLUE_ICE: Color(0.62, 0.8, 0.92), TerrainGenerator.GLASS_ICE: Color(0.2, 0.36, 0.5), TerrainGenerator.FROST_STONE: Color(0.45, 0.48, 0.54),
+	TerrainGenerator.ICE_RING: Color(0.45, 0.48, 0.54), TerrainGenerator.SOFT_SNOW: Color(0.95, 0.97, 1.0),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS, TerrainGenerator.TIDE_GLASS, AQUARIUM]
@@ -1108,6 +1111,10 @@ static func tiles_for(id: int) -> Array[int]:
 		TerrainGenerator.CORAL_RED, TerrainGenerator.CORAL_GOLD, TerrainGenerator.CORAL_VIOLET, TerrainGenerator.PEARL_BRICKS, TerrainGenerator.TIDE_GLASS, \
 		TerrainGenerator.BRASS, TerrainGenerator.PEARL_LAMP:  # (in the order of their tiles)
 			return all.call(BlockTextures.Tile.CORAL_RED + id - TerrainGenerator.CORAL_RED)
+		TerrainGenerator.BLUE_ICE, TerrainGenerator.GLASS_ICE, TerrainGenerator.FROST_STONE, TerrainGenerator.ICE_RING:  # (in the order of their tiles)
+			return all.call(BlockTextures.Tile.BLUE_ICE + id - TerrainGenerator.BLUE_ICE)
+		TerrainGenerator.SOFT_SNOW:
+			return all.call(BlockTextures.Tile.SNOW_TOP)
 		TerrainGenerator.PATH:
 			var p: Array[int] = all.call(BlockTextures.Tile.DIRT)
 			p[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.PATH_TOP

@@ -105,6 +105,8 @@
     {"id": "harbour_bell",     "category": "home", "station": "workbench", "inputs": {"brass_plate": 6, "planks": 3}, "outputs": {"harbour_bell": 1}},
     {"id": "air_stone",        "category": "tools", "station": "workbench", "inputs": {"stone": 4, "sea_glass": 2, "brass_plate": 1}, "outputs": {"air_stone": 2}},
     {"id": "wind_tower",       "category": "home", "station": "workbench", "inputs": {"storm_glass": 1, "stone": 6, "stick": 4}, "outputs": {"wind_tower": 1}},
+    {"id": "grapple_hook",     "category": "tools", "station": "workbench", "inputs": {"iron_ingot": 2, "tall_grass": 8, "stick": 1}, "outputs": {"grapple_hook": 1}},
+    {"id": "warm_coat",        "category": "tools", "station": "workbench", "inputs": {"tall_grass": 16, "wheat": 4, "clover": 4}, "outputs": {"warm_coat": 1}},
     {"id": "diving_helmet",    "category": "tools", "station": "workbench", "inputs": {"storm_glass": 1, "iron_ingot": 3, "sea_glass": 2}, "outputs": {"diving_helmet": 1}},
     {"id": "wind_sail",        "category": "tools", "station": "workbench", "inputs": {"storm_glass": 1, "stick": 3, "leaves": 6}, "outputs": {"wind_sail": 1}},
     {"id": "earth_staff",      "category": "tools", "station": "workbench", "inputs": {"stick": 2, "stone": 2, "light_shard": 3}, "outputs": {"earth_staff": 1}},

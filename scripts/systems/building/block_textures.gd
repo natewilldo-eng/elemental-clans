@@ -76,8 +76,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# Bellhaven (S24-1), in the order of the blocks
 	CORAL_RED, CORAL_GOLD, CORAL_VIOLET, PEARL_BRICKS, TIDE_GLASS, BRASS, PEARL_LAMP,
 	# From Bellhaven, for home (S24-4)
-	AQUARIUM, AIR_STONE }
-const TILE_COUNT := 149
+	AQUARIUM, AIR_STONE,
+	# Hoarfell (S25-1), in the order of the blocks
+	BLUE_ICE, GLASS_ICE, FROST_STONE, ICE_RING }
+const TILE_COUNT := 153
 ## Bark on its side -> the bark it is.
 const LYING_OF := {Tile.LOG_LYING: Tile.LOG_SIDE, Tile.BIRCH_LYING: Tile.BIRCH_SIDE, Tile.PINE_LYING: Tile.PINE_SIDE, Tile.ELDER_LYING: Tile.ELDER_SIDE}
 

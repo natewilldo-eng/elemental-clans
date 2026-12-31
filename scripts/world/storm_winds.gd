@@ -79,6 +79,11 @@ func step(p: PlayerController, delta: float) -> void:
 		_arrived = false
 		var up := StormIsles.up_lane(world_seed) if been.is_valid() and been.call() else {}
 		var back := sea_lane(1)
+		var cold := cold_lane(pos)
+		if not cold.is_empty():  # S25-1: from the raft to Hoarfell, and back
+			if _outside:
+				begin(p, cold.points, SEA_SPEED, StormIsles.SEA)
+			return
 		if not back.is_empty() and _begins(back, pos):  # S24-1: from the raft over Bellhaven
 			if _outside:
 				begin(p, back.points, SEA_SPEED, StormIsles.LANDING)
@@ -126,6 +131,15 @@ func lane_at(pos: Vector3) -> Dictionary:
 ## S24-1: the wind down to the raft over Bellhaven (0), or up from it (1): once the storm is over. Else {}.
 func sea_lane(i: int) -> Dictionary:
 	return Bellhaven.lanes(world_seed)[i] if Bellhaven.exists() and StormIsles.calm_on.has(StormIsles.EYE) else {}
+
+
+## S25-1: the wind between the raft over Bellhaven and Hoarfell that begins at `pos`, once the Salvor is beaten. Else {}.
+func cold_lane(pos: Vector3) -> Dictionary:
+	if Hoarfell.exists() and Bellhaven.freed:
+		for l: Dictionary in Hoarfell.lanes(world_seed):
+			if _begins(l, pos):
+				return l
+	return {}
 
 
 static func _begins(lane: Dictionary, pos: Vector3) -> bool:
@@ -222,6 +236,12 @@ func bring_pets() -> void:
 			continue
 		var who := body as PlayerController
 		var at := who.global_position
+		if Hoarfell.near(world_seed, at):  # S25-1: up a cliff after them, once they stand on something
+			var off := p.body.global_position - at
+			if who.hook == Vector3.ZERO and not who.riding and not who.gliding and Grapple.stops(pets.building.block_at(Vector3i((at - Vector3(0, 0.3, 0)).floor()))) \
+					and (absf(off.y) > 6.0 or Vector2(off.x, off.z).length() > 30.0):
+				pets.bring_beside(p, at)
+			continue
 		# (while the wind carries their person too: they would think they are lost)
 		if not StormIsles.here(world_seed, at) or who.riding and not who.gliding or not who.gliding and StormIsles.at(world_seed, floori(at.x), floori(at.z)).is_empty():
 			continue

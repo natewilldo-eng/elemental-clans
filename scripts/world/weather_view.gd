@@ -235,7 +235,7 @@ func _put(s: int, c: Vector2i, at: Vector3) -> void:
 		return
 	_floors[s] = lands
 	_tops[s] = from
-	var snow := 1.0 if snows or lands >= Weather.SNOW_HEIGHT else 0.0
+	var snow := 1.0 if snows or lands >= Weather.SNOW_HEIGHT or Hoarfell.near(world_seed, Vector3(c.x, 0, c.y)) else 0.0
 	for d in MOST_DROPS:
 		var i := d * SIDE * SIDE + s
 		var r := hash(Vector3i(c.x, c.y, d))
@@ -359,7 +359,7 @@ func place_puffs(at: Vector3, moved: Vector2) -> int:
 
 func _play(at: Vector3, delta: float) -> void:
 	var target := 0.0
-	if rain > 0.0 and at.y < Weather.SNOW_HEIGHT and not snows:
+	if rain > 0.0 and at.y < Weather.SNOW_HEIGHT and not snows and not Hoarfell.near(world_seed, at):
 		target = rain * (0.35 if sheltered(at) else 1.0)
 	_loud = move_toward(_loud, target * quiet, delta * 0.7)
 	if _loud <= 0.001:

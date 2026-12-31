@@ -140,6 +140,8 @@ func _ready() -> void:
 func _look_at_hand() -> void:
 	if inventory == null:
 		return
+	if body is PlayerController and selected_item() != Grapple.ITEM:
+		(body as PlayerController).let_go()  # S25-1
 	var now := [selected, selected_item(), inventory.uses_left(selected)]
 	if now[2] == 0 and int(_hand[2]) > 0 and now[0] == _hand[0] and now[1] == _hand[1]:
 		tool_worn_out.emit(selected_item())
@@ -186,6 +188,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 		select(scrolled(selected, -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1, Inventory.HOTBAR_SIZE))
 		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and selected_item() == Grapple.ITEM and body is PlayerController and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _in_jeep() and not _no_aim() \
+			and (event.button_index == MOUSE_BUTTON_RIGHT and not at_something() or event.button_index == MOUSE_BUTTON_LEFT and (body as PlayerController).hook != Vector3.ZERO):
+		if event.pressed:  # S25-1
+			if event.button_index == MOUSE_BUTTON_RIGHT:
+				(body as PlayerController).throw_hook()
+				tapped.emit()
+			else:
+				(body as PlayerController).let_go()
+			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and LightWeapons.is_weapon(selected_item()) and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] \
 			and (event.button_index == MOUSE_BUTTON_LEFT or fighting() or not at_something()):
 		pass  # (CombatView's)

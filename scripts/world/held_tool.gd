@@ -65,12 +65,12 @@ func show_word(p_word: String) -> void:
 
 ## True for what has a shape of its own: tools that dig, the stick and the fishing rod.
 static func has_shape(p_item: String) -> bool:
-	return p_item == "stick" or LightWeapons.is_weapon(p_item) or Bucket.is_bucket(p_item) or p_item == Fishing.ROD or p_item == ThiefSync.BELL or p_item == ShipSync.GLASS or _registry != null and _registry.dig_kind(p_item) != ""
+	return p_item == "stick" or LightWeapons.is_weapon(p_item) or Bucket.is_bucket(p_item) or p_item == Fishing.ROD or p_item == Grapple.ITEM or p_item == ThiefSync.BELL or p_item == ShipSync.GLASS or _registry != null and _registry.dig_kind(p_item) != ""
 
 
 static func _mesh_of(p_item: String) -> ArrayMesh:
 	if not _meshes.has(p_item):
-		_meshes[p_item] = SoftShape.mesh(_light(p_item)) if LightWeapons.is_weapon(p_item) or p_item == EarthWork.ITEM else SoftShape.mesh(_bell()) if p_item == ThiefSync.BELL else SoftShape.mesh(_glass()) if p_item == ShipSync.GLASS else PetShape.mesh(_rod() if p_item == Fishing.ROD else boxes(p_item, _registry.dig_kind(p_item)))
+		_meshes[p_item] = SoftShape.mesh(_light(p_item)) if LightWeapons.is_weapon(p_item) or p_item == EarthWork.ITEM else SoftShape.mesh(_grapple()) if p_item == Grapple.ITEM else SoftShape.mesh(_bell()) if p_item == ThiefSync.BELL else SoftShape.mesh(_glass()) if p_item == ShipSync.GLASS else PetShape.mesh(_rod() if p_item == Fishing.ROD else boxes(p_item, _registry.dig_kind(p_item)))
 	return _meshes[p_item]
 
 
@@ -187,6 +187,15 @@ static func _bell() -> Array:
 		SoftShape.shape(Vector3(0.19, 0.19, 0.19), Vector3(0, 0.25, 0), brass, Vector3.ZERO, Vector2(0.6, 1.0), 1.0, 0.6),
 		SoftShape.shape(Vector3(0.25, 0.05, 0.25), Vector3(0, 0.345, 0), brass.lightened(0.12), Vector3.ZERO, SoftShape.DISC, 1.0, 0.8),
 		SoftShape.shape(Vector3.ONE * 0.06, Vector3(0, 0.385, 0), brass.darkened(0.45))]
+
+
+## S25-1: a coil of rope in the hand, and the hook over it.
+static func _grapple() -> Array:
+	var out := RopeLine.claw(Vector3(0, 0.34, -0.03))
+	for i in 5:
+		out.append(SoftShape.shape(Vector3(0.23 - absf(i - 2.0) * 0.02, 0.05, 0.16), Vector3(0.0, -0.1 + i * 0.045, 0.0), RopeLine.ROPE.darkened(0.08 * (i % 2)), Vector3(0.12, 0, 0.08), SoftShape.DISC))
+	out.append(SoftShape.shape(Vector3(0.05, 0.3, 0.05), Vector3(0.02, 0.1, -0.02), RopeLine.ROPE.darkened(0.12), Vector3.ZERO, SoftShape.PILL))
+	return out
 
 
 ## S14-2: a brass spyglass in three pulls, held by its leather, pointing up and forward.

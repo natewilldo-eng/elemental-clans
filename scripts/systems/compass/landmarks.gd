@@ -51,6 +51,8 @@ static func all(world_seed: int) -> Array:
 		out.append({"id": "storm", "name_key": "biome.storm", "center": Vector2(StormIsles.isles(world_seed)[StormIsles.LANDING].at), "radius": 60.0, "above": StormIsles.LEVEL - 10.0})
 	if Bellhaven.exists():
 		out.append({"id": "bellhaven", "name_key": "biome.bellhaven", "center": Vector2(Bellhaven.middle(world_seed) + Bellhaven.CHAIN), "radius": 30.0})
+	if Hoarfell.exists():
+		out.append({"id": "hoarfell", "name_key": "biome.hoarfell", "center": Hoarfell.center(world_seed), "radius": Hoarfell.REACH + 15.0})
 	_mutex.lock()
 	_cache[key] = out
 	_mutex.unlock()
