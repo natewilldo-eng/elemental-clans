@@ -80,6 +80,7 @@ var storm: StormSync
 var wright: WrightSync
 var tides: TideSync
 var salvor: SalvorSync
+var frost: FrostSync
 ## Callable() -> {peer: Node3D}.
 var bodies: Callable
 ## HOST. Callable(peer) -> bool: dazed, on a break, in a story scene: nobody goes after them.
@@ -147,7 +148,7 @@ func peaceful() -> bool:
 func is_dark(at: Vector3) -> bool:
 	var x := floori(at.x)
 	var z := floori(at.z)
-	return Lightspire.on(world_seed, x, z) and not Lightspire.is_lit(world_seed, x, z) or storm != null and (storm.is_wild(at) or waves.get("spire") == EYE and StormIsles.on_eye(world_seed, at)) or tides != null and tides.is_wild(at)
+	return Lightspire.on(world_seed, x, z) and not Lightspire.is_lit(world_seed, x, z) or storm != null and (storm.is_wild(at) or waves.get("spire") == EYE and StormIsles.on_eye(world_seed, at)) or tides != null and tides.is_wild(at) or frost != null and frost.is_wild(at)
 
 
 ## The ground to stand on at `at`: under water the sea bed is that too (S24-2).
@@ -223,6 +224,7 @@ func step(delta: float) -> void:
 	var looks := {}
 	for peer: int in people:
 		looks[peer] = -(all[peer] as Node3D).global_basis.z
+	fight.ropes = _ropes(all, people)
 	fight.step(delta, people, looks)
 	for hit: Array in fight.hits:
 		_strike(hit)
@@ -231,6 +233,18 @@ func step(delta: float) -> void:
 		_share(gone, people)
 	fight.fallen.clear()
 	_tell_events(all)
+
+
+## HOST. Who hangs on a rope over Hoarfell, and where it holds (S25-2).
+func _ropes(all: Dictionary, people: Dictionary) -> Dictionary:
+	var out := {}
+	if frost == null:
+		return out
+	for peer: int in people:
+		var p := all[peer] as PlayerController
+		if p != null and p.hook != Vector3.ZERO and frost.is_wild(people[peer]) and is_nan(ground(people[peer], 1)):
+			out[peer] = p.hook
+	return out
 
 
 func _strike(hit: Array) -> void:
@@ -313,6 +327,9 @@ func spot_near(at: Vector3, near: float, far: float) -> Variant:
 
 ## HOST. The same for one of `kind`: a fish wants free water, no ground.
 func spot_for(kind: String, at: Vector3, near: float, far: float) -> Variant:
+	if kind == FrostFoes.SHEARWING:  # (S25-2: from above)
+		var p := at + Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU) * rng.randf_range(near, far)
+		return p + Vector3(0, FrostFoes.HIGH, 0) if is_dark(p) else null
 	if kind != CrystalFight.LURELING:
 		return spot_near(at, near, far)
 	for k in 14:
@@ -355,6 +372,8 @@ func pack(at: Vector3, players: int, only: String = "") -> int:
 		kinds = StormTowers.pack(isle, kinds.size(), rng)
 	if tides != null and tides.is_wild(at):
 		kinds = TideSync.pack(players, rng)
+	if frost != null and frost.is_wild(at):
+		kinds = FrostTrials.pack(FrostSync.step_of(at), players, not fight.ropes.is_empty(), rng)
 	if only != "":
 		kinds = [only]
 	var middle: Variant = spot_for(kinds[0], at, PACK_NEAR, PACK_FAR)
@@ -637,7 +656,7 @@ func request_loose(forward: Vector3, power: float) -> void:
 
 ## Is one of them near `at`? (Then a right click is for the shield, whatever stands there.)
 func danger(at: Vector3, reach: float = NEAR_FOR_USE) -> bool:
-	return shown.values().any(func(f: Dictionary) -> bool: return (f.pos as Vector3).distance_to(at) < reach)
+	return shown.values().any(func(f: Dictionary) -> bool: return f.act != "lurk" and (f.pos as Vector3).distance_to(at) < reach)
 
 
 ## For the card of what is to do here.

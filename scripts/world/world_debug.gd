@@ -295,12 +295,17 @@ func cmd_deep(args: PackedStringArray) -> String:
 	return Strings.t("debug.deep")
 
 
-## S25-1: /cold [1 to 4]: to a camp of Hoarfell, with a hook and a coat (host).
+## S25-1: /cold [1 to 4]: to a camp of Hoarfell, with a hook and a coat; /cold win: the piece of the step you are on; /cold beacon: all three (host).
 func cmd_cold(args: PackedStringArray) -> String:
 	if not w.edit_sync.is_host or w.local_player == null:
 		return Strings.t("debug.host_only")
 	if not Hoarfell.exists():
 		return Strings.t("debug.cold_no")
+	if args.size() > 0 and args[0] in ["win", "beacon"]:
+		for i in FrostTrials.COUNT:
+			if args[0] == "beacon" or i == FrostTrials.at_trial(w.world_seed, (w.local_player as PlayerController).global_position):
+				w.frost.win(i)
+		return Strings.t("debug.cold")
 	for item: String in [Grapple.ITEM, Cold.COAT]:
 		if w.building.inventory.count(item) == 0:
 			w.building.inventory.add(item, 1)

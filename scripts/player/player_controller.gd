@@ -191,6 +191,8 @@ var armored := false
 var helmeted := false
 ## S25-1: where the hook of their grappling hook is (Grapple), ZERO without one. Synced, for the others to see (RopeLine).
 var hook := Vector3.ZERO
+## S25-2: the wind that pushes them now (FrostSync), for whoever hangs on a rope.
+var gust := Vector3.ZERO
 var _hit: Dictionary = {}  # what it was thrown at, or holds in
 var _hook_flies := 0.0     # blocks still to fly
 var _hangs := false        # it holds
@@ -768,6 +770,15 @@ func is_hanging() -> bool:
 	return _hangs and not is_on_floor() or not _over.is_empty()
 
 
+## Whether their hook holds in something, and in which block.
+func is_holding() -> bool:
+	return _hangs and not _hit.is_empty()
+
+
+func hook_cell() -> Vector3i:
+	return _hit.get("cell", Vector3i.ZERO)
+
+
 ## One frame with the hook out. True: the rope moves them, false: they walk, jump or fall as ever.
 func _on_the_rope(delta: float, typing: bool) -> bool:
 	if not _over.is_empty():
@@ -812,6 +823,7 @@ func _on_the_rope(delta: float, typing: bool) -> bool:
 	if is_on_floor() and velocity.y < 0.0:
 		velocity.y = 0.0
 	velocity.y -= gravity * delta
+	velocity += gust * 1.6 * delta
 	var now := Grapple.swing(hands, velocity, hook, _rope, lean, pull, delta)
 	velocity = now[0]
 	_rope = now[1]

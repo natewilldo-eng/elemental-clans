@@ -492,3 +492,13 @@ at the same setting, and the full tests pass.
 - [x] The way there: a wind from the raft over Bellhaven once the Salvor is beaten, and one back.
 - [x] Pets wait while one hangs on the rope and come up after, once their person stands.
 - [x] Save format 61 (`cold`), protocol 101. Debug: `/cold 1` to `/cold 4`.
+
+### S25-2: What there is to do on Hoarfell (2026-12-31; docs/HOARFELL.md)
+
+- [x] The frozen camp: a torch from the camp's fire, carried through the wind, thaws four bundles of old gear. Friends can pass the flame on. It gives the beacon's wick.
+- [x] The singing crevasses: five bells of ice in one go, on the hook, while the old ice cracks under it. It gives the lens.
+- [x] The storm ledge: three winches to turn between two gusts, with boulders to hide behind. It gives the mirror.
+- [x] Driftlings, heaps of snow that spring at one's back, and shearwings, birds of ice that cut the rope one hangs on. None in Peaceful.
+- [x] The three pieces set into the beacon on the top. It stays dark until step 3.
+- [x] No change to the terrain (still 17). Save format 62 (`frost`), protocol 102. Debug: `/cold win`, `/cold beacon`.
+- [x] Mended on the way: the arm swings again on a right click at Larkfield, the Storm Isles and Bellhaven.

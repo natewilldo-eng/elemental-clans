@@ -41,7 +41,7 @@ func test_each_shows_what_is_coming_before_it_strikes() -> void:
 		if kind in [GaleWalker.KIND, Salvor.KIND, Salvor.CLAMP, Salvor.KEG]:
 			continue  # (they warn of each thing in their own way: test_wright.gd, test_salvor.gd)
 		var f := _fight()
-		f.rise(kind, Vector3(0, 0, -9))
+		f.rise(kind, Vector3(0, 0, -9) if kind != FrostFoes.DRIFTLING else Vector3(0, 0, 5))  # (that one waits behind one's back: S25-2)
 		_run(f, 25.0, func() -> bool: return _heard(f, "aim"))
 		assert_true(_heard(f, "aim"), kind)
 		assert_eq(f.hits.size(), 0, "nothing without a warning")

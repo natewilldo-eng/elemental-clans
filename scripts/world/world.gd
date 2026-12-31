@@ -115,6 +115,8 @@ var diving_bell: DivingBell
 var deep_view: DeepView
 var storm: StormSync
 var tides: TideSync
+var frost: FrostSync
+var frost_view: FrostView
 var salvor: SalvorSync
 var salvor_view: SalvorView
 var deep_places: DeepPlacesView
@@ -383,6 +385,9 @@ func _ready() -> void:
 	tides = TideSync.new()
 	tides.name = "TideSync"  # same path on every peer: its RPCs depend on it
 	add_child(tides)
+	frost = FrostSync.new()
+	frost.name = "FrostSync"  # same path on every peer: its RPCs depend on it
+	add_child(frost)
 	salvor = SalvorSync.new()
 	salvor.name = "SalvorSync"  # same path on every peer: its RPCs depend on it
 	add_child(salvor)
@@ -883,6 +888,7 @@ func _start(p_seed: int) -> void:
 		king.load_saved(save.envelope.get("king"))
 		storm.receive(save.envelope.get("storm"), false)
 		tides.receive(save.envelope.get("tides"), false)
+		frost.receive(save.envelope.get("frost"), false)
 		salvor.load_saved(save.envelope.get("salvor"))
 		cold.load_saved(save.envelope.get("cold"))
 	villages.setup(world_seed, building, npc_sync, 1 if edit_sync.is_host else 0, save.envelope.get("villages") if not save.is_empty() else null)
@@ -1027,6 +1033,7 @@ func _start(p_seed: int) -> void:
 		saver.lightspire = lightspire.to_save
 		saver.storm = storm.to_save
 		saver.tides = tides.to_save
+		saver.frost = frost.to_save
 		saver.salvor = salvor.to_save
 		saver.cold = cold.to_save
 		saver.ending = ending.to_save
@@ -1794,6 +1801,8 @@ func _setup_local_player() -> void:
 		if here.is_empty():
 			here = tides.goals_at(p.global_position)
 		if here.is_empty():
+			here = frost.goals_at(p.global_position)
+		if here.is_empty():
 			here = baron.goals_at(p.global_position)
 		if here.is_empty():
 			here = ending.goals_at(p.global_position)
@@ -2273,7 +2282,7 @@ func _setup_airfield(saved: Variant) -> void:
 	airfield_view.me = func() -> PlayerController: return local_player as PlayerController if is_instance_valid(local_player) else null
 	airfield_view.swing = func() -> void:
 		if hand_view != null:
-			hand_view.swing()
+			hand_view.swing_once()
 	add_child(airfield_view)
 	airfield.posted.connect(airfield_view.letters_at)
 	_setup_baron()
@@ -2597,6 +2606,36 @@ func _setup_deep() -> void:
 	day_night.deep_weights = func() -> Vector2: return deep_view.amounts + Vector2(deep_places.gloom * deep_view.amounts.x if deep_places != null else 0.0, 0.0)
 
 
+## S25-2: what there is to do on the way up Hoarfell, and what lives in its ice.
+func _setup_frost(seconds: Callable) -> void:
+	frost.combat = combat
+	frost.bodies = _player_bodies
+	frost.local_peer = heart.local_peer
+	frost.allow = storage.allow
+	frost.me = storm_winds.me
+	frost.seconds = seconds
+	frost.level = combat.level
+	combat.frost = frost
+	frost.told.connect(func(what: String) -> void: story.told.emit(Strings.t("ui.frost.%s" % what)))
+	frost.won_trial.connect(func(i: int) -> void:
+		if story.me.is_valid() and Hoarfell.near(world_seed, story.me.call()):
+			story.told.emit(Strings.t("ui.frost.won_%d" % i))
+			if frost.won.size() == FrostTrials.COUNT:
+				story.told.emit(Strings.t("ui.frost.all")))
+	frost.setup(building, world_seed, 1 if edit_sync.is_host else 0)
+	if DisplayServer.get_name() == "headless":
+		return
+	frost_view = FrostView.new()
+	frost_view.name = "FrostView"
+	frost_view.me = storm_winds.me
+	frost_view.bodies = _player_bodies
+	frost_view.swing = func() -> void:
+		if hand_view != null:
+			hand_view.swing_once()
+	add_child(frost_view)
+	frost_view.setup(frost)
+
+
 ## S24-2: the four places round Bellhaven, and the hammers of its bell.
 func _setup_tides(seconds: Callable) -> void:
 	tides.combat = combat
@@ -2640,7 +2679,7 @@ func _setup_tides(seconds: Callable) -> void:
 	deep_places.me = storm_winds.me
 	deep_places.swing = func() -> void:
 		if hand_view != null:
-			hand_view.swing()
+			hand_view.swing_once()
 	add_child(deep_places)
 	salvor_view = SalvorView.new()
 	salvor_view.name = "SalvorView"
@@ -2723,6 +2762,7 @@ func _setup_towers() -> void:
 			return Vector3.ZERO
 		return StormTowers.wind_way(world_seed) * g * StormTowers.GUST
 	_setup_tides(seconds)
+	_setup_frost(seconds)
 	if DisplayServer.get_name() == "headless":
 		return
 	storm_towers = StormTowersView.new()
@@ -2733,7 +2773,7 @@ func _setup_towers() -> void:
 	storm_towers.strike = storm_view.strike
 	storm_towers.swing = func() -> void:
 		if hand_view != null:
-			hand_view.swing()
+			hand_view.swing_once()
 	add_child(storm_towers)
 	kites_view = StormKitesView.new()
 	kites_view.name = "StormKitesView"

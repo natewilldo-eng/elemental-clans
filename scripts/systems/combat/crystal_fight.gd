@@ -16,6 +16,8 @@ extends RefCounted
 ##
 ##   salvor, clamp, keg: (S24-3) the Salvor in his iron crab, his grapnels, his powder kegs (Salvor).
 ##
+##   driftling, shearwing: (S25-2) what lives in the ice of Hoarfell (FrostFoes).
+##
 ##   act: rise -> stalk -> aim -> go -> rest or reel (open to any blow) -> stalk ...; "sink": nobody is left to go after
 ##
 ## Never after pets, villagers or anybody dazed. Places are blocks in the world, a foe's `pos` is the ground it stands on.
@@ -27,8 +29,8 @@ const BOLTLING := "boltling"
 const SQUALL := "squall"
 const LURELING := "lureling"
 const CLAWBACK := "clawback"
-const KINDS: Array[String] = [SHARDLING, LANCER, WARDEN, NightGlass.KIND, BOLTLING, SQUALL, GaleWalker.KIND, LURELING, CLAWBACK, Salvor.KIND, Salvor.CLAMP, Salvor.KEG]
-const ACTS: Array[String] = ["rise", "stalk", "aim", "go", "rest", "reel", "sink", "jump", "rain", "drink", "gale", "rod", "whirl", "hook", "swallow", "toss"]
+const KINDS: Array[String] = [SHARDLING, LANCER, WARDEN, NightGlass.KIND, BOLTLING, SQUALL, GaleWalker.KIND, LURELING, CLAWBACK, Salvor.KIND, Salvor.CLAMP, Salvor.KEG, FrostFoes.DRIFTLING, FrostFoes.SHEARWING]
+const ACTS: Array[String] = ["rise", "stalk", "aim", "go", "rest", "reel", "sink", "jump", "rain", "drink", "gale", "rod", "whirl", "hook", "swallow", "toss", "lurk", "cut"]
 const RISE := 1.1
 const SINK := 1.2
 ## They go after whoever is this near, and give up after so long without anybody.
@@ -130,6 +132,8 @@ var hard := 1.0
 ## How many players it is fought by (the Nightglass is as strong as that asks), and whether they stay though nobody is near.
 var crowd := 1
 var stay := false
+## S25-2: peer -> where their hook holds, for those who hang on a rope.
+var ropes: Dictionary = {}
 ## What is coming down: [where, seconds left].
 var falling: Array = []
 ## Blows that landed: [peer, way (Vector3), kind, half hearts].
@@ -172,7 +176,8 @@ func rise(kind: String, at: Vector3) -> int:
 	f.spin = 1.0 if f.id % 2 == 0 else -1.0
 	f.wait = rng.randf_range(0.3, 1.6)
 	foes[f.id] = f
-	events.append(["rise", f.id, at])
+	if kind != FrostFoes.DRIFTLING:  # (that one does not want to be noticed)
+		events.append(["rise", f.id, at])
 	return f.id
 
 
@@ -258,6 +263,8 @@ func step(delta: float, people: Dictionary, looks: Dictionary) -> void:
 			continue
 		if f.kind in [Salvor.KIND, Salvor.CLAMP, Salvor.KEG] and Salvor.step(self, f, delta, people, looks):
 			continue
+		if f.kind in FrostFoes.KINDS and FrostFoes.step(self, f, delta, people, looks):
+			continue
 		match f.act:
 			"rise":
 				if f.act_t >= RISE:
@@ -319,12 +326,13 @@ func _come_closer(f: Foe, prey: Vector3) -> void:
 	f.again = false
 	for k in 12:
 		var at := prey + Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU) * num(f.kind, "ring") * rng.randf_range(0.8, 1.2)
-		var y: float = floor_at.call(at, 3) if floor_at.is_valid() and f.kind != LURELING else prey.y
+		var y: float = floor_at.call(at, 3) if floor_at.is_valid() and not f.kind in [LURELING, FrostFoes.SHEARWING] else prey.y
 		if not is_nan(y) and (not allowed.is_valid() or bool(allowed.call(at))):
 			f.pos = Vector3(at.x, y, at.z)
 			break
 	_do(f, "rise")
-	events.append(["rise", f.id, f.pos])
+	if f.kind != FrostFoes.DRIFTLING:
+		events.append(["rise", f.id, f.pos])
 
 
 func _nearest(f: Foe, people: Dictionary) -> int:
@@ -406,7 +414,7 @@ func _go(f: Foe, delta: float, people: Dictionary, looks: Dictionary) -> void:
 			if f.act != "go":
 				return
 	if not free or f.act_t >= num(f.kind, "go_seconds"):
-		_do(f, "reel" if (f.kind in [LANCER, LURELING, CLAWBACK] or is_great(f.kind)) and f.reached.is_empty() else "rest")  # (one that missed stands there open)
+		_do(f, "reel" if (f.kind in [LANCER, LURELING, CLAWBACK, FrostFoes.DRIFTLING, FrostFoes.SHEARWING] or is_great(f.kind)) and f.reached.is_empty() else "rest")  # (one that missed stands there open)
 
 
 ## `f` has got to `peer`, who stands at `at` and looks along `look`.
@@ -424,7 +432,7 @@ func _reach(f: Foe, peer: int, at: Vector3, look: Vector3) -> void:
 			_walk(f, -f.face * 1.2)
 			hurt(f, PARRY_HURTS, peer)
 			return
-		_shield_takes(h, 1.0 if f.kind in [SHARDLING, LURELING] else 1.6 if f.kind == LANCER else 2.2)
+		_shield_takes(h, 1.0 if f.kind in [SHARDLING, LURELING, FrostFoes.DRIFTLING, FrostFoes.SHEARWING] else 1.6 if f.kind == LANCER else 2.2)
 		events.append(["broken" if h.broken else "block", f.id, f.pos])
 		_do(f, "rest")
 		return
@@ -468,11 +476,13 @@ func _blow(f: Foe, points: float, from: Vector3, by: int, strong: bool) -> void:
 			through = 1.0 if GaleWalker.is_open(f) else GaleWalker.PLATES
 	var glances := through < 1.0
 	events.append(["glance" if glances else "struck", f.id, middle(f)])
-	hurt(f, points * (through if glances else OPEN if f.act == "reel" else 1.0), by)
+	hurt(f, points * (through if glances else OPEN if f.act == "reel" else FrostFoes.ASLEEP if f.act == "lurk" else 1.0), by)
 	if foes.has(f.id) and not glances and f.kind != Salvor.CLAMP and (f.kind == SHARDLING or not is_great(f.kind) and strong and f.act == "aim"):
 		_walk(f, _flat(f.pos - from).normalized() * (1.4 if strong else 0.7))
 		if f.act in ["aim", "go", "stalk"]:
 			_do(f, "rest")
+	elif foes.has(f.id) and f.act in ["lurk", "cut"]:  # (out of the snow, off the rope)
+		_do(f, "reel" if f.act == "lurk" else "rest")
 
 
 # --- What players do --------------------------------------------------------------------------------
@@ -606,7 +616,7 @@ static func _flat(v: Vector3) -> Vector3:
 
 ## `f` goes `by` along the ground, or as near to that as it can. False: something is in the way.
 func _walk(f: Foe, by: Vector3) -> bool:
-	if f.kind == LURELING:
+	if f.kind == LURELING or f.kind == FrostFoes.SHEARWING:
 		return _swim(f, by)
 	for turn: float in [0.0, 0.7, -0.7, 1.4]:
 		if turn != 0.0 and f.act == "go":
@@ -635,8 +645,8 @@ func _swim(f: Foe, by: Vector3) -> bool:
 
 ## It keeps to the height of whoever it is after.
 func _dive_after(f: Foe, y: float, delta: float) -> void:
-	if f.kind == LURELING and absf(y - f.pos.y) > 0.15:
-		_swim(f, Vector3(0, clampf(y - f.pos.y, -4.5 * delta, 4.5 * delta), 0))
+	if f.kind in [LURELING, FrostFoes.SHEARWING] and absf(y - f.pos.y) > 0.15:
+		_swim(f, Vector3(0, clampf(y - f.pos.y, -(4.5 if f.kind == LURELING else 7.0) * delta, 4.5 * delta), 0))
 
 
 # --- For the others ---------------------------------------------------------------------------------
