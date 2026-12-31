@@ -13,6 +13,7 @@
     "cave": ["skystone", "glowcap", "stone"],
     "lightspire": ["light_shard", "skystone"],
     "bellhaven": ["sea_glass", "coral_gold", "coral_red"],
+    "hoarfell": ["snowball", "skystone", "stone"],
     "coast": ["sea_glass", "driftwood", "shell_sand"],
     "ruinwood": ["vines", "carved_stone", "berries"]
   },

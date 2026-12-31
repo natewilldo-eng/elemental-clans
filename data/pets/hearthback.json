@@ -1,0 +1,35 @@
+{
+  "format_version": 1,
+  "_comment": "The hearthback (S25-4): a huge, shaggy beast that comes back to Hoarfell once the beacon burns (WildSpawner). Its person can ride it (RideSync): saddle is how high its back is, in blocks. It climbs snow and ice with its claws. See cat.json and cragling.json for the other fields.",
+  "id": "hearthback",
+  "name_key": "pet.species.hearthback",
+  "default_name_key": "pet.default_name.hearthback",
+  "home_biome": "hoarfell",
+  "size": 2.4,
+  "saddle": 1.42,
+  "speeds": {"walk": 4.2, "run": 10.5},
+  "jump_velocity": 8.0,
+  "look": {
+    "build": "shaggy",
+    "fur": "#a5673f",
+    "chest": "#ecd2a4",
+    "eyes": "#3a2a1c",
+    "nose": "#4a332a",
+    "snout": "long",
+    "feet": "claws",
+    "ears": "horns",
+    "horn": "#e9dcc0",
+    "mane": true,
+    "tail": "short",
+    "coats": [
+      {"fur": "#e9e6de", "chest": "#ffffff"},
+      {"fur": "#5f5550", "chest": "#b9aca0"},
+      {"fur": "#c9893f", "chest": "#f8e3b4"},
+      {"fur": "#7f8ea6", "chest": "#dfe8f2"}
+    ]
+  },
+  "gait": "trot",
+  "temperament": "calm",
+  "taming": {"method": "food", "treats": ["wheat", "carrots"]},
+  "wild": {"weight": 1.0, "pack": 1}
+}

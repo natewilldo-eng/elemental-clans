@@ -41,7 +41,8 @@ Once the Salvor is beaten a wind blows from the raft over Bellhaven to the foot 
 | 1 (S25-1) | The grappling hook, the mountain, the ice, the crevasses, the cold, the camps, the way there | done (2026-12-31) |
 | 2 (S25-2) | What there is to do on each step, what lives in the ice and does not like visitors | done (2026-12-31) |
 | 3 (S25-3) | Who sits at the top, and why the beacon is cold. As hard and as unpredictable as the Stormwright | done (2026-12-31) |
-| 4 (S25-4) | Whom to befriend, and what comes home | idea |
+| 4 (S25-4) | Whom to befriend: the hearthback, to ride on | done (2026-12-31) |
+| 5 | What comes home: a beacon lamp, a sled winch, ice to build with, rings for the hook | idea |
 
 ## What there is to do on the way up (S25-2)
 
@@ -77,6 +78,17 @@ a person, no ghost. Right click on the beacon, once its three pieces are in, cal
 Then she leaves on a slip of ice. Light the beacon with another right click: warmth runs down the mountain, the gusts stop, the cold no longer hurts and nothing wild
 is about. Everybody there gets a share, and the Rimewarden's mantle to wear. She can be called again. In a Peaceful world she lets herself be talked round.
 
+## Hearthbacks (S25-4)
+
+Huge, shaggy and gentle. They come back once the beacon burns: three on the lowest step, one on the next, one on the top. They trust whoever gives them wheat or
+carrots, and live at home with the other pets when they are not taken along. E on your own, with nothing in your hand that it wants, gets you on its back; E again gets
+you down.
+
+- It walks as fast as you run, gallops with Shift, and is fastest on snow. It goes up a whole block without a jump, and jumps two and a half.
+- Pushed against a wall of snow, ice or frost stone it climbs. Let go, and it slides down slowly, holding on.
+- It does not slip on ice or sink into soft snow, and the dark mist does not slow it. It swims with its back out of the water, and lands softly.
+- It stays out of fights (Lightspire, the Storm Isles, the sea, the summit): its rider has to get down. It never sits in a jeep or a boat.
+
 ## What does not change
 
 - Nobody loses their things or their pets.
@@ -91,4 +103,6 @@ is about. Everybody there gets a share, and the Rimewarden's mantle to wear. She
   (`FrostSync`, saved as `frost`); gusts and cracking ice each peer works out for its own player from the clock everybody shares.
 - The Rimewarden's rules are pure (`Rimewarden`, foes of `CrystalFight`, waves of `CombatSync`: RIME). `RimeSync` is the host's side (saved as `rime`). The slabs are
   shapes, not blocks: `PlayerController.more_holds` lets a hook hold in them and in the giant's hands. The avalanche and the giant's breath push each peer's own player.
+- Riding (`RideSync`): the rider moves as ever (`PlayerController.astride` changes how), and every peer draws the beast under them. The host keeps who rides which; it
+  is never saved. Any species with a `saddle` in data/pets can be ridden. Hearthbacks need no terrain: `WildSpawner._on_mountain` finds their places.
 - The cold is counted as the breath is (`ColdWatch`): each peer for its own bar, the host for the hearts.

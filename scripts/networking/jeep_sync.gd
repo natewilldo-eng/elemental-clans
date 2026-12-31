@@ -458,7 +458,7 @@ static func follower_near(pets: PetSync, peer: int, at: Vector3, reach: float, r
 	var best := ""
 	var best_d := reach
 	for p: PetSync.Pet in pets.pets.values():
-		if (rides.is_valid() and rides.call(p.id)) or (pets.rides.is_valid() and pets.rides.call(p.id) != null) or p.wild or p.at_home or p.body == null or p.brain == null or p.brain.sitting or not p.is_owned() and p != pets.first \
+		if (rides.is_valid() and rides.call(p.id)) or (pets.rides.is_valid() and pets.rides.call(p.id) != null) or p.wild or p.at_home or p.species.saddle > 0.0 or p.body == null or p.brain == null or p.brain.sitting or not p.is_owned() and p != pets.first \
 				or p.brain.machine.state != PetStateMachine.State.FOLLOWING or pets.owner_away(p) or pets.leader_peer_of(p) != peer:
 			continue
 		var d := p.body.global_position.distance_to(at)

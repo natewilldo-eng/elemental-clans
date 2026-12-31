@@ -64,7 +64,7 @@ func show_view(m: int, keep: bool = true) -> void:
 
 
 func _wanted() -> float:
-	return RIDE_DISTANCE if player.riding and not player.on_chair else DISTANCE
+	return RIDE_DISTANCE if player.riding and not player.on_chair or player.astride > 0.0 else DISTANCE
 
 
 func _process(delta: float) -> void:

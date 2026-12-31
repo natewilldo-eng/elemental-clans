@@ -19,6 +19,8 @@ const BLINK := 0.13
 var walking := false
 ## True while sitting (legs forward).
 var sitting := false
+## S25-4: true while riding on a back: sitting, with a leg down each side.
+var astride := false
 ## True while hanging from a kite (arms up).
 var arms_up := false
 ## S6-18: true while swinging what is in the right hand.
@@ -229,7 +231,8 @@ func _process(delta: float) -> void:
 	_swing = move_toward(_swing, 0.5 if walking and not sitting else 0.0, delta * 4.0)  # (it settles, never snaps)
 	for i in _legs.size():
 		var swing := sin(_anim + i * PI) * _swing
-		_legs[i].rotation.x = PI * 0.45 if sitting else swing
+		_legs[i].rotation.x = (PI * 0.3 if astride else PI * 0.45) if sitting else swing
+		_legs[i].rotation.z = (-0.62 if _legs[i].position.x < 0.0 else 0.62) if astride else 0.0
 		# The knee gives as the leg comes forward, the elbow a little all the time (S8-17).
 		_knees[i].rotation.x = -PI * 0.45 if sitting else -(0.06 + maxf(0.0, cos(_anim + i * PI)) * _swing * 1.5)
 		_elbows[i].rotation.x = 0.0 if arms_up else 0.55 if sitting else 0.14 + _swing * 0.7

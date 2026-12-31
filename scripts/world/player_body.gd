@@ -64,13 +64,16 @@ func _process(delta: float) -> void:
 	_last = at
 	# (Positions arrive a few times a second: an average over a few frames keeps the legs even.)
 	_speed = lerpf(_speed, step / delta if step < TELEPORT else 0.0, clampf(delta * 8.0, 0.0, 1.0))
-	figure.walking = _speed > WALKING and not p.sleeping and not p.gliding
+	figure.walking = _speed > WALKING and p.astride <= 0.0 and not p.sleeping and not p.gliding
 	figure.pace = clampf(_speed / PlayerController.WALK_SPEED, 0.6, 1.7) * 1.5
 	_lie_forward(p, delta)
 	figure.arms_up = p.gliding or _lean > 0.8
-	figure.sitting = p.seated or p.on_chair
+	figure.astride = p.astride > 0.0
+	figure.sitting = p.seated or p.on_chair or figure.astride
+	if _tag != null:
+		_tag.position.y = 2.25 - MIDDLE + p.lifted()
 	figure.emote_pitch = p.head.rotation.x if p.head != null else 0.0
-	figure.position.y = -MIDDLE - (0.35 if figure.sitting else 0.0) + figure.lift
+	figure.position.y = -MIDDLE - (0.35 if figure.sitting and not figure.astride else 0.0) + figure.lift + (p.lifted() - 0.02 if figure.astride else 0.0)
 	figure.rotation = figure.sway - Vector3(_lean, 0, 0)
 	if _lean > 0.01:  # (round the middle of the body)
 		figure.position = Basis.from_euler(figure.rotation) * Vector3(0, figure.position.y, 0)
@@ -117,7 +120,7 @@ func _lie_forward(p: PlayerController, delta: float) -> void:
 	var to := 0.0
 	if p.diving:
 		to = clampf(PI * 0.5 + _sinking * 0.09, PI * 0.5, PI * 0.9)
-	elif _deep and not p.riding and not p.sleeping and maxf(_speed, _sinking) > SWIMS_FLAT:
+	elif _deep and p.astride <= 0.0 and not p.riding and not p.sleeping and maxf(_speed, _sinking) > SWIMS_FLAT:
 		to = PI * 0.5 - (p.head.rotation.x if p.head != null else 0.0) * 0.9
 	_lean = lerpf(_lean, to, 1.0 - exp(-delta * 7.0))
 

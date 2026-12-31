@@ -35,6 +35,10 @@ const BUILDS := {
 	"digger": {"body": Vector3(0.32, 0.23, 0.44), "body_y": 0.21, "head": Vector3(0.2, 0.16, 0.2), "head_at": Vector3(0, 0.25, -0.3),
 		"leg": 0.1, "leg_w": 0.085, "hip_x": 0.11, "hip_z": Vector2(-0.15, 0.14), "muzzle": Vector3(0.1, 0.07, 0.11),
 		"tail_at": Vector3(0, 0.2, 0.23), "height": 0.4},
+	# S25-4: big enough to ride: a great body, a hump at the shoulders and thick legs.
+	"shaggy": {"body": Vector3(0.36, 0.32, 0.6), "body_y": 0.41, "head": Vector3(0.24, 0.22, 0.2), "head_at": Vector3(0, 0.46, -0.44),
+		"leg": 0.27, "leg_w": 0.12, "hip_x": 0.115, "hip_z": Vector2(-0.19, 0.22), "muzzle": Vector3(0.16, 0.11, 0.09),
+		"tail_at": Vector3(0, 0.46, 0.31), "height": 0.62},
 	# S24-4: a calf of a small whale: all head and belly, with no legs to speak of (PetAnimator hides them).
 	"whale": {"body": Vector3(0.36, 0.3, 0.56), "body_y": 0.2, "head": Vector3(0.34, 0.27, 0.3), "head_at": Vector3(0, 0.22, -0.25),
 		"leg": 0.05, "leg_w": 0.05, "hip_x": 0.08, "hip_z": Vector2(-0.1, 0.1), "muzzle": Vector3(0.2, 0.08, 0.05),
@@ -214,6 +218,14 @@ static func _body(species: PetSpecies, b: Dictionary, fur: Color, chest: Color) 
 		for i in 7:
 			var a := (i - 3) * 0.62
 			out.append(_soft(Vector3(s.x * 0.36, s.y * 0.6, s.z * 0.17), Vector3(sin(a) * s.x * 0.5, 0.03 + cos(a) * s.y * 0.5, -s.z * 0.2), chest.darkened(0.03 * (i % 2)), Vector3(0.5, 0, -a)))
+	if species.build == "shaggy":
+		# Long hair hanging down its sides, in locks of two lengths, and a hump.
+		out.append(_fine(_soft(Vector3(s.x * 0.86, s.y * 0.5, s.z * 0.5), Vector3(0, s.y * 0.38, -s.z * 0.24), fur.darkened(0.04))))
+		for i in 18:
+			var side := -1.0 if i % 2 == 0 else 1.0
+			var k := i / 2
+			var long := 0.2 + 0.05 * (k % 2) + 0.02 * (k % 3)
+			out.append(_soft(Vector3(0.05, long, 0.1), Vector3(side * s.x * (0.52 - 0.02 * (k % 2)), -s.y * 0.3 - long * 0.18, (k - 4) * s.z * 0.115), fur.darkened(0.05 + 0.05 * (k % 3)), Vector3(0.08 * (k % 3 - 1), 0, side * 0.12), SoftShape.BALL, 0.9, 0.45))
 	if species.has_crystals:
 		for c: Array in [[Vector3(0, 0.58, -0.2), 0.13, 0.25], [Vector3(-0.22, 0.52, 0.02), 0.1, 0.1], [Vector3(0.2, 0.55, 0.12), 0.15, -0.15], [Vector3(-0.08, 0.56, 0.3), 0.11, -0.35]]:
 			out.append(_soft(Vector3(0.05, c[1], 0.05), (c[0] as Vector3) * s + Vector3(0, float(c[1]) * 0.3, 0), species.crystals, Vector3(c[2], 0.6, -(c[0] as Vector3).x * 1.6), SoftShape.BLOCK, 0.35, 1.0))
@@ -286,6 +298,13 @@ static func _head(species: PetSpecies, b: Dictionary, fur: Color, chest: Color) 
 					out.append(_soft(Vector3(0.1, 0.005, 0.005), Vector3(side * (m.x * 0.5 + 0.045), y + 0.002 + i * 0.018, front - m.z * 0.25), chest.lightened(0.3), Vector3(0, side * 0.3, side * (i * 0.3 - 0.12))))
 			out.append(_soft(Vector3(m.x * 0.6, 0.04, 0.05), Vector3(0, y - m.y * 0.5, front + 0.004), chest))
 			out.append(_fine(_soft(Vector3(0.034, 0.026, 0.026), Vector3(0, y + m.y * 0.4, front - m.z + 0.012), species.nose), 2))
+	if species.build == "shaggy":
+		# A fringe over the forehead, and a beard.
+		for i in 5:
+			var a := (i - 2) * 0.4
+			out.append(_soft(Vector3(0.06, 0.1, 0.05), Vector3(sin(a) * h.x * 0.34, h.y * 0.42 - absf(a) * 0.02, front * 0.72), fur.darkened(0.06 * (i % 2)), Vector3(0.5, 0, a * 0.5), SoftShape.BALL, 1.0, 0.6))
+		for i in 3:
+			out.append(_soft(Vector3(0.055, 0.13 + 0.03 * (i % 2), 0.06), Vector3((i - 1) * 0.05, -h.y * 0.62, front * 0.7), chest, Vector3(0.15, 0, 0), SoftShape.BALL, 1.0, 0.4))
 	if species.ears == "antlers":
 		# S7-0: a reindeer's: up and out, with three points each.
 		for side: float in [-1.0, 1.0]:

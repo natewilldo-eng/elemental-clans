@@ -10,7 +10,7 @@ extends RefCounted
 const DIR := "res://data/pets"
 const EARS := ["pointed", "floppy", "round", "long", "horns", "antlers", "crest", "feelers", "pearls"]
 const TAILS := ["long", "short", "bushy", "puff", "rudder", "fan", "fluke"]
-const BUILDS := ["slim", "round", "compact", "sturdy", "sleek", "bird", "moth", "digger", "whale"]
+const BUILDS := ["slim", "round", "compact", "sturdy", "sleek", "bird", "moth", "digger", "whale", "shaggy"]
 const SNOUTS := ["short", "long", "narrow", "soft", "button", "whiskers", "beak", "fuzzy", "broad"]
 const FEET := ["paws", "hooves", "big", "webbed", "claws"]
 const GAITS := ["trot", "hop", "waddle", "fly", "flutter"]
@@ -49,6 +49,8 @@ var snout := "short"
 var feet := "paws"
 ## S5-8: "feather" or "moth" wings, "flipper" (S24-4), or none. With wings it drifts down from any height unhurt.
 var wings := ""
+## S25-4: how high its back is, in blocks, for its person to ride on it (RideSync); 0: it is not ridden.
+var saddle := 0.0
 ## At home in the water: it follows its person across, quicker than others, and fetches from it.
 var swims := false
 ## Wild: lives only on ground this many blocks or more above the sea (a sea bird on its cliffs).
@@ -155,6 +157,8 @@ static func from_dict(raw: Variant, expected_id: String = "") -> PetSpecies:
 	if look.has("wings"):
 		s.wings = s._choice(look, "wings", WINGS, s.wings)
 	s.swims = _yes(d, "swims")
+	if d.has("saddle"):
+		s.saddle = s._number(d, "saddle", 0.0, 0.3, 2.5)
 	if d.has("gait"):
 		s.gait = s._choice(d, "gait", GAITS, s.gait)
 	if d.has("follow_style"):

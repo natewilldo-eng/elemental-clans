@@ -82,6 +82,11 @@ var runs: SledRuns
 var sleds: BoatSync
 ## S24-4: holding on to bellfins, or null.
 var fins: FinSync
+## S25-4: riding, or null.
+var rides: RideSync
+var _riding_for := 0.0
+## So long a rider is told how to get down, in seconds.
+const RIDE_TOLD := 6.0
 ## And the submarines (S24-4).
 var subs: BoatSync
 ## S7-0.
@@ -237,7 +242,16 @@ func _process(delta: float) -> void:
 			_target = {"type": "fin_off", "key": "fin"}
 		elif not _target.is_empty() and fins.can_hold(str(_target.key)):
 			_target = {"type": "fin", "key": str(_target.key), "name": _pet.pet(str(_target.key)).pet_name}
-	_prompt.visible = not _target.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if rides != null and rides.mine() == "":
+		_riding_for = 0.0
+	if rides != null and _target.get("type", "cat") == "cat":
+		if rides.mine() != "":
+			_target = {"type": "ride_off", "key": "ride"}
+			_riding_for += get_process_delta_time()
+		elif not _target.is_empty() and rides.can_ride(str(_target.key)) and not _holding() in _pet.pet(str(_target.key)).species.treats \
+				and (care == null or care.action_for(_pet.pet(str(_target.key)), _holding()) == ""):
+			_target = {"type": "ride", "key": str(_target.key), "name": _pet.pet(str(_target.key)).pet_name}
+	_prompt.visible = not _target.is_empty() and not (_target.get("type") == "ride_off" and _riding_for > RIDE_TOLD) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	_person = person_in_view(eye, forward)
 	if _prompt.visible and _target.type == "bowl":
 		_target["held"] = PetCare.is_food(_holding())
@@ -390,6 +404,10 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 		return Strings.t("ui.interact.jeep_out")
 	if spot.type == "fin":
 		return Strings.t("ui.interact.fin", {"name": str(spot.name)})
+	if spot.type == "ride":
+		return Strings.t("ui.interact.ride", {"name": str(spot.name)})
+	if spot.type == "ride_off":
+		return Strings.t("ui.interact.ride_off")
 	if spot.type == "fin_off":
 		return Strings.t("ui.interact.fin_off")
 	if spot.type in ["boat", "sled", "sub"]:
@@ -585,6 +603,10 @@ func interact(spot: Dictionary) -> void:
 		sleds.request_use()
 	elif spot.type == "fin":
 		fins.request(str(spot.key))
+	elif spot.type == "ride":
+		rides.request(str(spot.key))
+	elif spot.type == "ride_off":
+		rides.request("")
 	elif spot.type == "fin_off":
 		fins.request("")
 	elif spot.type == "sub" or spot.type == "sub_out":

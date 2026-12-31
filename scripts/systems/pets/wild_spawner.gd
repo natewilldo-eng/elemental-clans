@@ -27,6 +27,9 @@ const STORM := "storm"
 ## S24-4: how many live in Bellhaven once the Salvor is beaten (Bellhaven.freed), and what they are told by.
 const BELL_SLOTS := 4
 const BELL := "bellhaven"
+## S25-4: how many live on Hoarfell once its beacon burns (Hoarfell.calm), and what they are told by.
+const HOAR_SLOTS := 5
+const HOAR := "hoarfell"
 ## Most regions a caller of spots_near remembers.
 const MAX_KNOWN := 2048
 
@@ -49,8 +52,8 @@ static func spots_in_region(world_seed: int, rx: int, rz: int, species_by_biome:
 				or Caves.occupied(world_seed, x, z):
 			continue
 		var biome := TerrainGenerator.biome_at(world_seed, x, z)
-		if biome == BELL:
-			continue  # (_in_city)
+		if biome == BELL or biome == HOAR:
+			continue  # (_in_city, _on_mountain)
 		var ground := TerrainGenerator.height_at(world_seed, x, z)
 		var kinds: Array = (species_by_biome.get(biome, []) as Array).filter(func(k: Variant) -> bool:
 			var above := ground - TerrainGenerator.SEA_LEVEL
@@ -77,7 +80,47 @@ static func spots_in_region(world_seed: int, rx: int, rz: int, species_by_biome:
 		_on_isles(world_seed, rx, rz, species_by_biome[STORM], out)
 	if species_by_biome.has(BELL) and Bellhaven.exists() and Bellhaven.freed:
 		_in_city(world_seed, rx, rz, species_by_biome[BELL], out)
+	if species_by_biome.has(HOAR) and Hoarfell.exists() and Hoarfell.calm:
+		_on_mountain(world_seed, rx, rz, species_by_biome[HOAR], out)
 	return out
+
+
+## S25-4: the creatures of Hoarfell, if its middle is in this region: three on the lowest step, one on the next, and one on the top.
+static func _on_mountain(world_seed: int, rx: int, rz: int, kinds: Array, out: Array) -> void:
+	var c := Hoarfell.middle(world_seed)
+	if floori(float(c.x) / REGION) != rx or floori(float(c.y) / REGION) != rz:
+		return
+	var stood: Array[Vector3] = []
+	for i in HOAR_SLOTS:
+		var step := 0 if i < 3 else 1 if i == 3 else 3
+		var inner: float = Hoarfell.EDGES[step + 1] if step < 3 else 6.0
+		for tries in 60:
+			var r := TerrainGenerator._hash(world_seed ^ 0x4e6b21d5, rx * 512 + i * 64 + tries, rz)
+			var off := Vector2.from_angle(TerrainGenerator._unit(r) * TAU) * lerpf(inner + 4.0, Hoarfell.EDGES[step] - 4.0, float((r >> 8) % 1000) / 1000.0)
+			var cell := Vector3i(c.x + roundi(off.x), Hoarfell.LEVELS[step], c.y + roundi(off.y))
+			var y := _open_ground(world_seed, cell)
+			var at := Vector3(cell.x + 0.5, y + 0.05, cell.z + 0.5)
+			if y == 0 or stood.any(func(o: Vector3) -> bool: return o.distance_to(at) < 14.0):
+				continue
+			out.append({"key": key_for(rx, rz, SLOTS + SLOTS * PACK_MAX + CAVE_SLOTS + STORM_SLOTS + BELL_SLOTS + i), "pos": at, "species": _pick(kinds, TerrainGenerator._unit(r)).id, "biome": HOAR, "coat_roll": (r >> 4) & 0xffff})
+			stood.append(at)
+			break
+
+
+## The height to stand at near `cell`, if there is room for something big with firm ground all round; else 0.
+static func _open_ground(world_seed: int, cell: Vector3i) -> int:
+	for y in range(cell.y + 4, cell.y - 3, -1):
+		if not BuildingController.is_solid(TerrainGenerator.block_at(world_seed, cell.x, y - 1, cell.z)):
+			continue
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				if not BuildingController.is_solid(TerrainGenerator.block_at(world_seed, cell.x + dx, y - 1, cell.z + dz)) and not BuildingController.is_solid(TerrainGenerator.block_at(world_seed, cell.x + dx, y - 2, cell.z + dz)):
+					return 0
+				for up in range(1, 4):
+					if BuildingController.is_solid(TerrainGenerator.block_at(world_seed, cell.x + dx, y + up, cell.z + dz)):
+						return 0
+		return y
+	return 0
 
 
 ## S24-4: the creatures of Bellhaven, if its middle is in this region: about its square and streets.
@@ -244,4 +287,4 @@ static func is_valid_key(key: String) -> bool:
 		return false
 	var parts := key.substr(1).split("_")
 	return parts.size() == 3 and parts[0].is_valid_int() and parts[1].is_valid_int() and parts[2].is_valid_int() \
-		and int(parts[2]) >= 0 and int(parts[2]) < SLOTS + SLOTS * PACK_MAX + CAVE_SLOTS + STORM_SLOTS + BELL_SLOTS
+		and int(parts[2]) >= 0 and int(parts[2]) < SLOTS + SLOTS * PACK_MAX + CAVE_SLOTS + STORM_SLOTS + BELL_SLOTS + HOAR_SLOTS

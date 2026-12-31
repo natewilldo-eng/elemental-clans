@@ -72,6 +72,7 @@ var boats: BoatSync
 var sleds: SledSync
 var subs: SubSync
 var fins: FinSync
+var ride_sync: RideSync
 ## NPCs who live at structures, and talking to them.
 var npc_sync: NpcSync
 var _voxels: VoxelTool
@@ -139,6 +140,8 @@ var breath: BreathWatch
 var cold := ColdWatch.new()  # S25-1
 var hoarfell_view: HoarfellView
 var _hook_hints := 4
+var _ride_hints := 3
+var _was_warm := false
 var characters: CharacterSync
 var snow: SnowCover
 ## S5-33: what the memory stones' keepsakes do.
@@ -753,6 +756,21 @@ func _start(p_seed: int) -> void:
 		return b != null and combat.waves.get("spire") in [CombatSync.DEEP, CombatSync.SALVAGE] and Bellhaven.near(world_seed, b.global_position)
 	add_child(fins)
 	fins.setup(pet_sync, building.block_at, 1 if edit_sync.is_host else 0)
+	ride_sync = RideSync.new()
+	ride_sync.name = "RideSync"  # same path on every peer: its RPCs depend on it
+	ride_sync.bodies = _player_bodies
+	ride_sync.local_peer = fins.local_peer
+	ride_sync.busy = func(peer: int) -> bool:
+		var b := players.get_node_or_null(str(peer)) as PlayerController
+		return bool(fins.busy.call(peer)) or b.on_chair or b.hook != Vector3.ZERO or boats.is_riding(peer) or sleds.is_riding(peer) or subs.is_riding(peer) or planes.is_riding(peer) or (sleigh_ride != null and sleigh_ride.is_riding(peer)) \
+			or pet_sync.out_of_reach.is_valid() and bool(pet_sync.out_of_reach.call(peer))
+	ride_sync.fighting = func(peer: int) -> bool:
+		var b := players.get_node_or_null(str(peer)) as PlayerController
+		return b != null and not combat.waves.is_empty() and combat.is_dark(b.global_position)
+	add_child(ride_sync)
+	ride_sync.setup(pet_sync, building.block_at, 1 if edit_sync.is_host else 0)
+	if edit_sync.is_host:
+		pet_sync.along = func(p: PetSync.Pet, seconds: float) -> bool: return ride_sync.along(p, seconds) or fins.along(p, seconds)
 	jeeps.subs = subs
 	planes.subs = subs
 	add_child(subs)
@@ -1958,6 +1976,11 @@ func _setup_local_player() -> void:
 	prompt.sleds = sleds
 	prompt.subs = subs
 	prompt.fins = fins
+	prompt.rides = ride_sync
+	ride_sync.told.connect(func(what: String) -> void:
+		if what != "on" or _ride_hints > 0:
+			_ride_hints -= 1 if what == "on" else 0
+			prompt.show_message(Strings.t("ui.ride.%s" % what)))
 	fins.told.connect(func(what: String) -> void: prompt.show_message(Strings.t("ui.fin.%s" % what)))
 	prompt.runs = sled_runs
 	sled_runs.told.connect(func(text: String) -> void: prompt.show_message(text))
@@ -2652,6 +2675,10 @@ func _setup_frost(seconds: Callable) -> void:
 	rime.told.connect(func(what: String) -> void:
 		if what == "lit" and story.me.is_valid() and Hoarfell.near(world_seed, story.me.call()):
 			story.told.emit(Strings.t("ui.rime.lit")))
+	rime.changed.connect(func() -> void:
+		if _was_warm != rime.lit:
+			_was_warm = rime.lit
+			pet_sync.forget_spots())  # (S25-4: hearthbacks live there now)
 	rime.setup(building, world_seed, 1 if edit_sync.is_host else 0)
 	if DisplayServer.get_name() == "headless":
 		return

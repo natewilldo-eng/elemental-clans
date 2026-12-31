@@ -128,6 +128,27 @@ func let_go() -> void:
 	rotation = Vector3(0, rotation.y, 0)
 
 
+var _blanket: MeshInstance3D
+
+
+## S25-4: a woven blanket on its back, while somebody rides it.
+func show_blanket(on: bool) -> void:
+	if _blanket == null:
+		if not on or _visual == null:
+			return
+		var s: Vector3 = build().body
+		var red := Color(0.68, 0.2, 0.17)
+		var shapes := [SoftShape.shape(Vector3(s.x * 1.2, 0.05, s.z * 0.42), Vector3(0, s.y * 0.6, 0.03), red, Vector3.ZERO, SoftShape.CUSHION)]
+		for side: float in [-1.0, 1.0]:
+			shapes.append(SoftShape.shape(Vector3(0.045, s.y * 0.62, s.z * 0.42), Vector3(side * s.x * 0.6, s.y * 0.32, 0.03), red, Vector3(0, 0, side * 0.08), SoftShape.CUSHION))
+			shapes.append(SoftShape.shape(Vector3(0.05, 0.035, s.z * 0.43), Vector3(side * s.x * 0.61, s.y * 0.1, 0.03), Color(0.95, 0.82, 0.5), Vector3.ZERO, SoftShape.CUSHION))
+		_blanket = MeshInstance3D.new()
+		_blanket.mesh = SoftShape.mesh(shapes)
+		_blanket.material_override = PetAnimator._material()
+		_visual.body.add_child(_blanket)
+	_blanket.visible = on
+
+
 ## HOST. A gust nudges the cat: `impulse` along the ground fades as it slides; its upward part hops it.
 func nudge(impulse: Vector3) -> void:
 	_push = Vector3(impulse.x, 0, impulse.z)

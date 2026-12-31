@@ -511,3 +511,10 @@ at the same setting, and the full tests pass.
 - [x] The giant of ice: hooks in its hands pull it over, more people pull faster, and it flings away who holds on too long.
 - [x] Lighting the beacon: warmth runs down the mountain, the wind calms, the cold no longer hurts. A share for everybody, and the mantle.
 - [x] No change to the terrain (still 17). Save format 63 (`rime`), protocol 103. Debug: `/cold rime [1-3]`, `/cold lit`.
+
+### S25-4: The hearthback (2026-12-31; docs/HOARFELL.md)
+
+- [x] A huge, shaggy creature that lives on Hoarfell once the beacon burns, tamed with wheat or carrots.
+- [x] The first pet to ride: fast on snow, up a block without a jump, up walls of ice with its claws, no slipping, soft landings. For every player, with a blanket on its back.
+- [x] It stays out of fights and out of vehicles, and nobody gets stuck on it (sitting, sleeping, dazed, fights, given away).
+- [ ] What comes home from Hoarfell: beacon lamp, sled winch, ice to build with, rings for the hook.

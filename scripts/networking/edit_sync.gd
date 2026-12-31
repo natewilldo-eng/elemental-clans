@@ -24,6 +24,13 @@ extends Node
 const MAX_EDITS_PER_SEC := 30
 ## Height of the player's eyes above their feet (the Head node in player.tscn).
 const EYE_HEIGHT := 1.6
+
+
+## Where the eyes of the player whose body is `body` are: higher on the back of a hearthback (S25-4).
+static func eye_of(body: Node3D) -> Vector3:
+	return body.global_position + Vector3(0, EYE_HEIGHT + ((body as PlayerController).lifted() if body is PlayerController else 0.0), 0)
+
+
 ## Host answers at most one resync per player in this time.
 const RESYNC_COOLDOWN_MSEC := 1000
 ## Client asks again if a gap is still there this long after its last resync request.
@@ -175,7 +182,7 @@ func handle_request(sender: int, x: Variant, y: Variant, z: Variant, block_id: V
 	var body: Node3D = player_for.call(sender) if player_for.is_valid() else null
 	if body == null:
 		return {"ok": false, "error": "no_player"}
-	var eye := body.global_position + Vector3(0, EYE_HEIGHT, 0)
+	var eye := eye_of(body)
 	return building.host_edit(sender, Vector3i(x, y, z), block_id, eye, building.inventories.get(sender), held)
 
 
@@ -191,7 +198,7 @@ func handle_toggle(sender: int, x: Variant, y: Variant, z: Variant) -> Dictionar
 	var body: Node3D = player_for.call(sender) if player_for.is_valid() else null
 	if body == null:
 		return {"ok": false, "error": "no_player"}
-	return building.host_toggle(sender, Vector3i(x, y, z), body.global_position + Vector3(0, EYE_HEIGHT, 0))
+	return building.host_toggle(sender, Vector3i(x, y, z), eye_of(body))
 
 
 ## HOST. A client uses the tool in slot `held` on the block at `cell` (S6-21). Checked like an edit.
@@ -205,7 +212,7 @@ func handle_work(sender: int, cell: Variant, held: Variant, down: Variant = fals
 	var body: Node3D = player_for.call(sender) if player_for.is_valid() else null
 	if body == null:
 		return {"ok": false, "error": "no_player"}
-	return building.host_work(sender, cell, body.global_position + Vector3(0, EYE_HEIGHT, 0), building.inventories.get(sender), held, down)
+	return building.host_work(sender, cell, eye_of(body), building.inventories.get(sender), held, down)
 
 
 ## Moves inventory slot `from` onto `to` for the local player (the inventory screen). The host does

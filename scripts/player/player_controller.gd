@@ -148,6 +148,29 @@ var stream := Vector3.ZERO
 ## S24-4: they hold on to a bellfin, which pulls them (FinSync): always fast, and this much faster than anybody swims.
 var towed := false
 const TOW := 1.75
+## S25-4: how high the back is that they ride on (RideSync sets it on every peer), 0 on foot. A rider is faster, goes up a whole block without a jump,
+## climbs snow, ice and rock of the cold land, slides on no ice, wades through no snow, and lands softer.
+var astride := 0.0:
+	set(v):
+		if v != astride:
+			astride = v
+			_fit_shape()
+const RIDE_SPEED := 7.0
+const RIDE_FAST := 11.5
+## On snow it is at home.
+const RIDE_SNOW := 1.2
+const RIDE_JUMP := 7.0
+const RIDE_STEP := 1.05
+const RIDE_CLIMB := 4.2
+const RIDE_SWIM := 4.2
+const RIDE_SLIDE := 3.0
+## How fast it gets going and turns (m/s per second): it is heavy.
+const RIDE_GRIP := 26.0
+## A landing counts as this much of its speed.
+const RIDE_SOFT := 0.55
+## From the back up to where the hips of somebody standing on the ground would be.
+const HIPS := 0.82
+var _claws := false  # it climbs a wall now
 ## S12-3: on the way down into water, head first. Synced to every peer, which shows it (PlayerBody).
 var diving := false
 var _plunge := false  # (just dived in, and still going down)
@@ -299,6 +322,37 @@ static func flight_velocity_y(velocity_y: float, holding_jump: bool, has_fan: bo
 	if on_updraft or floating:
 		return maxf(velocity_y, -FLOAT_FALL_SPEED)
 	return velocity_y
+
+
+## S25-4: how much higher the rider is than on foot.
+func lifted() -> float:
+	return maxf(astride - HIPS + 0.1, 0.0) if astride > 0.0 else 0.0
+
+
+## A rider is taller, and a little wider.
+func _fit_shape() -> void:
+	var shape := get_node_or_null("CollisionShape3D") as CollisionShape3D
+	if shape == null:
+		return
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.42 if astride > 0.0 else 0.35
+	capsule.height = 1.75 + lifted()
+	shape.shape = capsule
+	shape.position.y = capsule.height / 2.0
+
+
+## S25-4: whether claws hold in what is before them along `dir`: the snow, ice and rock of the cold land, and any other snow.
+func _claws_hold(dir: Vector3) -> bool:
+	if not block_at.is_valid() or dir == Vector3.ZERO:
+		return false
+	for up: float in [0.1, 1.0, 1.9]:
+		if clawed(int(block_at.call(Vector3i((global_position + dir * 0.75 + Vector3(0, up, 0)).floor())))):
+			return true
+	return false
+
+
+static func clawed(id: int) -> bool:
+	return id in [TerrainGenerator.SNOW, TerrainGenerator.SOFT_SNOW, TerrainGenerator.BLUE_ICE, TerrainGenerator.GLASS_ICE, TerrainGenerator.FROST_STONE]
 
 
 ## Lies down on a bed: still, at `at` (SleepSync.lie_point), along `toward_feet` (from the pillow
@@ -571,7 +625,7 @@ func check_out_of_world() -> bool:
 
 ## Does `kind` (Emotes.KINDS), if this player is up and about. From a seat all but the dance.
 func start_emote(kind: String) -> void:
-	if not kind in Emotes.KINDS or sleeping or gliding or dazed or held_still or (riding and kind == "dance"):
+	if not kind in Emotes.KINDS or sleeping or gliding or dazed or held_still or ((riding or astride > 0.0) and kind == "dance"):
 		return
 	_emotes_done = Emotes.again(_emotes_done, kind)
 	emote = _emotes_done
@@ -637,7 +691,7 @@ func _physics_process(delta: float) -> void:
 		if water == 0:  # in water, swimming speeds take over from gravity (below)
 			velocity.y -= gravity * delta
 	if Input.is_action_just_pressed("jump") and not typing and can_jump(is_on_floor(), _since_floor, _jumped):
-		velocity.y = JUMP_VELOCITY
+		velocity.y = RIDE_JUMP if astride > 0.0 else JUMP_VELOCITY
 		_jumped = true
 
 	var input := Vector2.ZERO if typing else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -648,7 +702,9 @@ func _physics_process(delta: float) -> void:
 	var sprinting := not typing and (Input.is_action_pressed("sprint") or tap_sprint) and input.y < -0.1
 	stagger = maxf(stagger - delta, 0.0)
 	var speed := move_speed(sprinting, stagger > 0.0) * mist_slow * meal_speed * hunger_slow
-	var glide := should_glide(is_on_floor(), velocity.y, not typing and Input.is_action_pressed("jump"),
+	if astride > 0.0:
+		speed = (RIDE_FAST if sprinting else RIDE_SPEED) * (RIDE_SNOW if _under_foot() in [TerrainGenerator.SNOW, TerrainGenerator.SOFT_SNOW] else 1.0) * meal_speed
+	var glide := astride <= 0.0 and should_glide(is_on_floor(), velocity.y, not typing and Input.is_action_pressed("jump"),
 		can_glide.is_valid() and can_glide.call(), gliding)
 	updraft_left = maxf(updraft_left - delta, 0.0)
 	if floating_down and is_on_floor():
@@ -675,7 +731,15 @@ func _physics_process(delta: float) -> void:
 		elif not is_on_floor():
 			velocity.y = maxf(velocity.y, -FLOAT_FALL_SPEED)
 	_go_on_diving(dir != Vector3.ZERO and not flying and lifted == -INF)
-	if water == 2 and not flying:
+	if water > 0 and astride > 0.0:  # it swims with its back out of the water, and climbs out by itself
+		speed = RIDE_SWIM if water == 2 or not is_on_floor() else speed * 0.8
+		if water == 2:
+			velocity.y = move_toward(velocity.y, SWIM_RISE_SPEED, WATER_DRAG * delta)
+		elif not is_on_floor():
+			velocity.y = move_toward(velocity.y, -0.4, WATER_DRAG * delta)
+		if is_on_wall() and dir != Vector3.ZERO:
+			velocity.y = WATER_EXIT_SPEED
+	elif water == 2 and not flying:
 		var rise := not typing and Input.is_action_pressed("jump")
 		var swim := swim_velocity(sprinting or towed, head.rotation.x, true) * (TOW if towed else 1.0)
 		velocity.y = move_toward(velocity.y, maxf(SWIM_RISE_SPEED, swim.y) if rise else swim.y, (DIVE_DRAG if _plunge else WATER_DRAG) * delta)
@@ -694,8 +758,14 @@ func _physics_process(delta: float) -> void:
 				velocity.y = WATER_EXIT_SPEED  # up onto the bank
 	if water > 0:
 		_fall_speed = 0.0  # landing in water never hurts
-	climbing = not flying and on_ladder()
-	if is_on_floor() and _under_foot() == TerrainGenerator.SOFT_SNOW:
+	climbing = not flying and astride <= 0.0 and on_ladder()
+	if astride > 0.0:
+		_claws = water == 0 and is_on_wall() and dir != Vector3.ZERO and (_claws_hold(dir) or dir.dot(get_wall_normal()) < -0.2 and _claws_hold(-get_wall_normal()))
+		if _claws:
+			velocity.y = maxf(velocity.y, RIDE_CLIMB)
+		elif water == 0 and velocity.y < -RIDE_SLIDE and _claws_hold(-transform.basis.z):  # (it holds on to the wall before it, and slides down)
+			velocity.y = move_toward(velocity.y, -RIDE_SLIDE, delta * 60.0)
+	elif is_on_floor() and _under_foot() == TerrainGenerator.SOFT_SNOW:
 		speed *= 0.6
 	if climbing:
 		# (Vines are climbed only by walking into their wall, so walking along under them stays a walk.)
@@ -713,16 +783,21 @@ func _physics_process(delta: float) -> void:
 	velocity += carried
 	move_and_slide()
 	velocity -= carried
+	var going := _slides
 	if is_on_wall():
 		_slides = _slides.limit_length(Vector2(velocity.x, velocity.z).length())
 	if is_on_floor():
 		velocity.y = 0.0
 	# Walking into something low: step up onto it (S4-1). Not while flying, gliding or rising.
 	if dir != Vector3.ZERO and is_on_floor() and is_on_wall() and velocity.y <= 0.0 and not flying and not gliding:
-		_step_ease = minf(_step_ease + StepUp.try(self, walk, STEP_HEIGHT, STEP_FORWARD), STEP_HEIGHT)
+		var high := RIDE_STEP if astride > 0.0 else STEP_HEIGHT
+		var rose := StepUp.try(self, walk, high, STEP_FORWARD)
+		_step_ease = minf(_step_ease + rose, high)
+		if rose > 0.0 and astride > 0.0:
+			_slides = going  # (it does not break its stride)
 	elif not is_on_floor() and _since_floor < 0.25 and not _jumped and velocity.y <= 0.0 and not flying and not gliding and not climbing and water == 0 \
-			and _ground_within(STEP_HEIGHT + 0.1):
-		velocity.y = minf(velocity.y, -STEP_DOWN_SPEED)
+			and _ground_within((RIDE_STEP if astride > 0.0 else STEP_HEIGHT) + 0.1):
+		velocity.y = minf(velocity.y, -STEP_DOWN_SPEED * (2.0 if astride > 0.0 else 1.0))
 	if is_on_floor() and not _was_on_floor:
 		on_landed(_fall_speed)
 	_was_on_floor = is_on_floor()
@@ -730,8 +805,8 @@ func _physics_process(delta: float) -> void:
 	if not look_through(delta):
 		_camera.fov = move_toward(_camera.fov, target_fov(base_fov, sprinting, stagger > 0.0, comfort), delta * 40.0)
 	_dip = move_toward(_dip, 0.0, delta * 1.5)
-	_step_ease = move_toward(_step_ease, 0.0, delta * STEP_EASE_SPEED)
-	head.position.y = _head_height - _dip - _step_ease
+	_step_ease = move_toward(_step_ease, 0.0, delta * STEP_EASE_SPEED * (2.5 if astride > 0.0 else 1.0))
+	head.position.y = _head_height - _dip - _step_ease + lifted()
 	_show_underwater(_camera_in_water())
 
 
@@ -740,6 +815,9 @@ func _physics_process(delta: float) -> void:
 ## Throws it where they look.
 func throw_hook() -> void:
 	if riding or sleeping or dazed or held_still or not block_at.is_valid() or not _over.is_empty():
+		return
+	if astride > 0.0:
+		hook_told.emit("astride")
 		return
 	var eye := head.global_position
 	var hit := Grapple.aim(block_at, eye, -head.global_basis.z)
@@ -897,6 +975,9 @@ func _slide_on(want: Vector2, flying: bool, delta: float) -> void:
 	var grip := INF
 	if water > 0 or flying or gliding or climbing:
 		_flung = false
+	elif astride > 0.0:
+		grip = RIDE_GRIP
+		_flung = false
 	elif is_on_floor():
 		var id := _under_foot()
 		grip = GRIP_ICE if id == TerrainGenerator.BLUE_ICE else GRIP_GLASS if id == TerrainGenerator.GLASS_ICE else INF
@@ -933,6 +1014,8 @@ func _pass_through_others() -> void:
 ## Returns the landing strength (0 = an ordinary landing, nothing happens).
 func on_landed(fall_speed: float) -> float:
 	_fall_speed = 0.0
+	if astride > 0.0:
+		fall_speed *= RIDE_SOFT
 	if _under_foot() == TerrainGenerator.SOFT_SNOW:  # S25-1: deep and soft
 		fall_speed = minf(fall_speed, SMALL_LANDING_SPEED)
 	landed.emit(fall_speed)
@@ -996,7 +1079,7 @@ func _go_on_diving(moving: bool) -> void:
 		if water > 0:
 			_plunge = true
 		diving = water == 0 and not (is_on_floor() or gliding or climbing or floating_down or updraft_on or dazed)
-	elif moving and water == 0 and velocity.y < -1.0 and not (is_on_floor() or gliding or climbing) and block_at.is_valid():
+	elif moving and astride <= 0.0 and water == 0 and velocity.y < -1.0 and not (is_on_floor() or gliding or climbing) and block_at.is_valid():
 		diving = drop_to_water(global_position, block_at) >= DIVE_DROP
 	if water == 0 and is_on_floor():
 		_plunge = false

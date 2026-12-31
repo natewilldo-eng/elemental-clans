@@ -30,7 +30,7 @@ func test_it_lives_in_every_cave_and_nowhere_else() -> void:
 		var plain := WildSpawner.spots_near(s, Vector3.ZERO, 300.0, by).filter(func(o: Dictionary) -> bool: return o.species == "glimmole")
 		for o: Dictionary in plain:
 			assert_false(Caves.at(s, o.pos).is_empty())
-	assert_false(WildSpawner.is_valid_key("w1_1_%d" % (WildSpawner.SLOTS + WildSpawner.SLOTS * WildSpawner.PACK_MAX + WildSpawner.CAVE_SLOTS + WildSpawner.STORM_SLOTS + WildSpawner.BELL_SLOTS)))
+	assert_false(WildSpawner.is_valid_key("w1_1_%d" % (WildSpawner.SLOTS + WildSpawner.SLOTS * WildSpawner.PACK_MAX + WildSpawner.CAVE_SLOTS + WildSpawner.STORM_SLOTS + WildSpawner.BELL_SLOTS + WildSpawner.HOAR_SLOTS)))
 
 
 func test_the_others_live_where_they_did() -> void:
