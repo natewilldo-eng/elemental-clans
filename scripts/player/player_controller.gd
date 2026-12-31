@@ -193,6 +193,11 @@ var helmeted := false
 var hook := Vector3.ZERO
 ## S25-2: the wind that pushes them now (FrostSync), for whoever hangs on a rope.
 var gust := Vector3.ZERO
+## S25-3: things that are no blocks but hold a hook, and may move or fall (RimeSync). Callable(eye, way) -> {key, point, normal} or {}; Callable(key) -> where
+## it is now, or null; Callable(key, hands) -> where one climbs onto, or null.
+var more_holds: Callable
+var hold_at: Callable
+var hold_onto: Callable
 var _hit: Dictionary = {}  # what it was thrown at, or holds in
 var _hook_flies := 0.0     # blocks still to fly
 var _hangs := false        # it holds
@@ -738,6 +743,9 @@ func throw_hook() -> void:
 		return
 	var eye := head.global_position
 	var hit := Grapple.aim(block_at, eye, -head.global_basis.z)
+	var more: Dictionary = more_holds.call(eye, -head.global_basis.z) if more_holds.is_valid() else {}
+	if not more.is_empty() and (hit.is_empty() or eye.distance_to(more.point) < eye.distance_to(hit.point) + 1.0):
+		hit = more
 	if hit.is_empty():
 		hook_told.emit("far")
 		return
@@ -775,6 +783,15 @@ func is_holding() -> bool:
 	return _hangs and not _hit.is_empty()
 
 
+## What the hook holds in that is no block (RimeSync), or [].
+func hook_key() -> Array:
+	return _hit.get("key", [])
+
+
+func _hook_holds() -> bool:
+	return hold_at.call(_hit.key) != null if _hit.has("key") else Grapple.holds(int(block_at.call(_hit.cell)))
+
+
 func hook_cell() -> Vector3i:
 	return _hit.get("cell", Vector3i.ZERO)
 
@@ -784,23 +801,29 @@ func _on_the_rope(delta: float, typing: bool) -> bool:
 	if not _over.is_empty():
 		_climb_over(delta)
 		return true
+	if _hit.has("key"):
+		var now_at: Variant = hold_at.call(_hit.key)
+		if now_at is Vector3:
+			_hit.point = now_at
+			if _hangs:
+				hook = hook.lerp(now_at, 1.0 - exp(-delta * 18.0))
 	if not _hangs:
 		var left: float = hook.distance_to(_hit.point)
 		hook = hook.move_toward(_hit.point, Grapple.FLY * delta)
 		if left > Grapple.FLY * delta:
 			return false
-		var id := int(block_at.call(_hit.cell))
+		var id := int(block_at.call(_hit.cell)) if _hit.has("cell") else TerrainGenerator.BLUE_ICE
 		BlockEffects.sound(self, hook, BlockSfx.pick("place", id), 2.0)
 		BlockEffects.burst(self, hook, Color(0.9, 0.95, 1.0), 8, 2.0, 0.06)
-		if not Grapple.holds(id):
-			var stopped := Grapple.stops(id)
+		if not _hook_holds():
+			var stopped := _hit.has("cell") and Grapple.stops(id)
 			let_go(false)
 			hook_told.emit("slips" if stopped else "far")
 			return false
 		_hangs = true
 		_rope = minf((global_position + Vector3(0, Grapple.HANDS, 0)).distance_to(hook), Grapple.LONGEST)
 		hook_told.emit("holds")
-	if not Grapple.holds(int(block_at.call(_hit.cell))):  # (somebody dug it out)
+	if not _hook_holds():  # (somebody dug it out)
 		let_go()
 		return false
 	var hands := global_position + Vector3(0, Grapple.HANDS, 0)
@@ -814,7 +837,7 @@ func _on_the_rope(delta: float, typing: bool) -> bool:
 		_rope = maxf(far, 2.0)
 		return false
 	if pull > 0.0:
-		var onto: Variant = Grapple.ledge(block_at, _hit, hands)
+		var onto: Variant = hold_onto.call(_hit.key, hands) if _hit.has("key") else Grapple.ledge(block_at, _hit, hands)
 		if onto != null:
 			_over = [global_position, onto, 0.0]
 			return true

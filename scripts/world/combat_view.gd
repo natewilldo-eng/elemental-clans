@@ -194,7 +194,7 @@ func _process(delta: float) -> void:
 	for id: int in sync.shown:
 		var first := not _bodies.has(id)
 		if first:
-			var b: CrystalBody = GaleBody.new() if sync.shown[id].kind == GaleWalker.KIND else SalvorBody.new() if sync.shown[id].kind in [Salvor.KIND, Salvor.CLAMP, Salvor.KEG] else FrostBody.new() if sync.shown[id].kind in FrostFoes.KINDS else SeaBody.new() if sync.shown[id].kind in [CrystalFight.LURELING, CrystalFight.CLAWBACK] else StormBody.new() if sync.shown[id].kind in [CrystalFight.BOLTLING, CrystalFight.SQUALL] else CrystalBody.new()
+			var b: CrystalBody = GaleBody.new() if sync.shown[id].kind == GaleWalker.KIND else SalvorBody.new() if sync.shown[id].kind in [Salvor.KIND, Salvor.CLAMP, Salvor.KEG] else RimeBody.new() if sync.shown[id].kind in [Rimewarden.KIND, Rimewarden.GIANT] else FrostBody.new() if sync.shown[id].kind in FrostFoes.KINDS else SeaBody.new() if sync.shown[id].kind in [CrystalFight.LURELING, CrystalFight.CLAWBACK] else StormBody.new() if sync.shown[id].kind in [CrystalFight.BOLTLING, CrystalFight.SQUALL] else CrystalBody.new()
 			b.build(sync.shown[id].kind)
 			add_child(b)
 			if b.kind == Salvor.KIND:
@@ -222,7 +222,7 @@ func _add_ring(at: Vector3, reach: float, seconds: float, falls: bool) -> void:
 	if falls:
 		glass = MeshInstance3D.new()
 		glass.mesh = CrystalBody.shard(1.9, 0.55, 0.7)
-		glass.material_override = CrystalBody._material()
+		glass.material_override = CrystalBody._material() if sync.waves.get("spire") != CombatSync.RIME else RimeBody.splinter()
 		glass.rotation.x = PI
 		add_child(glass)
 		glass.position = at + Vector3(0, 22, 0)
@@ -345,6 +345,9 @@ func _on_waves() -> void:
 	if sync.waves.spire == CombatSync.SALVAGE:
 		if int(sync.waves.wave) < Salvor.WAVES:
 			say.call(Strings.t("ui.salvor.wave_%d" % int(sync.waves.wave)))
+	elif sync.waves.spire == CombatSync.RIME:
+		if int(sync.waves.wave) < Rimewarden.WAVES:
+			say.call(Strings.t("ui.rime.wave_%d" % int(sync.waves.wave)))
 	elif sync.waves.spire == CombatSync.EYE:
 		if int(sync.waves.wave) < GaleWalker.STAGES:
 			say.call(Strings.t("ui.storm.walker_%d" % int(sync.waves.wave)))
@@ -371,7 +374,7 @@ func _on_events(events: Array) -> void:
 				BlockEffects.burst(self, at, CrystalBody.EDGE, 14, 3.0, 0.09, 0.4)
 				BlockEffects.sound(self, at, CombatSfx.pick("rise"), -6.0)
 			"aim":
-				BlockEffects.sound(self, at, CombatSfx.pick("charge" if b != null and b.kind in [CrystalFight.LANCER, NightGlass.KIND, GaleWalker.KIND, Salvor.KIND, Salvor.CLAMP] else "warn"), -4.0)
+				BlockEffects.sound(self, at, CombatSfx.pick("charge" if b != null and b.kind in [CrystalFight.LANCER, NightGlass.KIND, GaleWalker.KIND, Salvor.KIND, Salvor.CLAMP, Rimewarden.KIND] else "warn"), -4.0)
 			"spring":
 				BlockEffects.burst(self, at + Vector3(0, 0.4, 0), FrostBody.SNOW, 44, 6.0, 0.12, 0.8)
 				BlockEffects.sound(self, at, CombatSfx.pick("rise"), 4.0).pitch_scale = 1.5
@@ -390,7 +393,7 @@ func _on_events(events: Array) -> void:
 						r[1] = 0.0
 				BlockEffects.burst(self, at + Vector3(0, 0.3, 0), CrystalBody.EDGE, 50, 9.0, 0.16, 1.0)
 				BlockEffects.sound(self, at, CombatSfx.pick("boom"), 5.0)
-				_teach("stormwright" if b != null and b.kind == GaleWalker.KIND else "salvor" if b != null and b.kind == Salvor.KIND else "nightglass")
+				_teach("stormwright" if b != null and b.kind == GaleWalker.KIND else "salvor" if b != null and b.kind == Salvor.KIND else "hoargiant" if b != null and b.kind == Rimewarden.GIANT else "nightglass")
 			"gale":
 				BlockEffects.sound(self, at, CombatSfx.pick("charge"), 4.0)
 				_teach("gale")
@@ -404,7 +407,17 @@ func _on_events(events: Array) -> void:
 			"heave":
 				BlockEffects.burst(self, at + Vector3(0, 0.6, 0), StormBody.CLOUD, 50, 13.0, 0.1, 0.8, true)
 				BlockEffects.sound(self, at, CombatSfx.pick("boom"), 1.0).pitch_scale = 1.3
-				_teach("clamp")
+				if b == null or not b is RimeBody:
+					_teach("clamp")
+			"slams":
+				_add_ring(at, Rimewarden.SLAM_WIDE, Rimewarden.SLAM, false)
+			"sweep":
+				_add_ring(at, Rimewarden.SWEEP_WIDE, Rimewarden.SWEEP, false)
+				_teach("sweep")
+			"nova":
+				_add_ring(at, Rimewarden.NOVA_WIDE, Rimewarden.NOVA, false)
+			"lance", "cracks", "surge", "breath", "topple", "fling":
+				_teach(e[0])
 			"whirl", "hook", "swallow":
 				BlockEffects.sound(self, at, CombatSfx.pick("charge" if e[0] == "hook" else "gulp" if e[0] == "swallow" else "rise"), 5.0)
 				_teach(e[0])
@@ -430,7 +443,7 @@ func _on_events(events: Array) -> void:
 				BlockEffects.sound(self, at, CombatSfx.pick("strong"), 2.0)
 			"mark":
 				_add_ring(at, NightGlass.DROP_RING, NightGlass.FALL, true)
-				_teach("rain")
+				_teach("icefall" if sync.waves.get("spire") == CombatSync.RIME else "rain")
 			"burst":
 				BlockEffects.burst(self, at + Vector3(0, 0.3, 0), CrystalBody.EDGE, 18, 5.0, 0.1, 0.8)
 				BlockEffects.sound(self, at, CombatSfx.pick("shatter"), -6.0)
@@ -457,6 +470,8 @@ func _on_events(events: Array) -> void:
 				BlockEffects.burst(self, at, GOLD, 12, 4.5, 0.05, 0.15, true)
 				BlockEffects.sound(self, at, CombatSfx.pick("strike"), -4.0)
 			"glance":
+				if b != null and b.kind == Rimewarden.GIANT:
+					_teach("ice")
 				if b != null and b.kind in [CrystalFight.WARDEN, CrystalFight.SQUALL, CrystalFight.CLAWBACK, Salvor.CLAMP]:
 					_teach(b.kind)
 				BlockEffects.burst(self, at, Color(0.8, 0.75, 1.0), 6, 3.0, 0.035, 0.1, true)
@@ -465,9 +480,13 @@ func _on_events(events: Array) -> void:
 				BlockEffects.burst(self, at + Vector3(0, 1.0, 0), GOLD, 26 if e[0] == "parry" else 12, 5.0, 0.05, 0.3, true)
 				BlockEffects.sound(self, at, CombatSfx.pick(e[0]), -1.0)
 			"shatter":
-				BlockEffects.burst(self, at, FrostBody.color_of(b.kind) if b != null and b.kind in FrostFoes.KINDS else StormBody.color_of(b.kind) if b != null else CrystalBody.EDGE, 26, 5.5, 0.12, 0.35)
+				BlockEffects.burst(self, at, FrostBody.ICE if b is RimeBody else FrostBody.color_of(b.kind) if b != null and b.kind in FrostFoes.KINDS else StormBody.color_of(b.kind) if b != null else CrystalBody.EDGE, 26, 5.5, 0.12, 0.35)
 				BlockEffects.burst(self, at, GOLD, 16, 4.0, 0.05, 0.25, true)
 				BlockEffects.sound(self, at, CombatSfx.pick("shatter"), 0.0)
+				if b != null and b.kind == Rimewarden.GIANT:
+					BlockEffects.burst(self, at, FrostBody.ICE, 200, 15.0, 0.34, 1.0)
+					BlockEffects.burst(self, at, FrostBody.SNOW, 160, 12.0, 0.2, 1.0)
+					BlockEffects.sound(self, at, CombatSfx.pick("crack"), 8.0)
 				if b != null and b.kind == NightGlass.KIND:
 					BlockEffects.burst(self, at, GOLD, 220, 17.0, 0.14, 1.0, true)
 					BlockEffects.burst(self, at, CrystalBody.EDGE, 120, 13.0, 0.26, 1.0)

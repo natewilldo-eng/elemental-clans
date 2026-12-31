@@ -85,7 +85,7 @@ func camp_near(at: Vector3) -> int:
 
 ## How it is at `at` (feet): see Cold.after.
 func where(at: Vector3) -> String:
-	if not Hoarfell.near(world_seed, at) or at.y > Hoarfell.TOP + 45.0 or at.y < TerrainGenerator.SEA_LEVEL - 4.0:
+	if Hoarfell.calm or not Hoarfell.near(world_seed, at) or at.y > Hoarfell.TOP + 45.0 or at.y < TerrainGenerator.SEA_LEVEL - 4.0:
 		return ""
 	if camp_near(at) >= 0 or hearths.keys().any(func(c: Vector3i) -> bool: return at.distance_to(Vector3(c) + Vector3(0.5, 0, 0.5)) < Cold.FIRE):
 		return "fire"

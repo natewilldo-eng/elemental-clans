@@ -38,6 +38,8 @@ static var DEPTHS: Array[int] = [0, 15, 19, 0]
 static var CAMPS: Array[float] = [0.0, 0.75, 3.05, 5.35]
 static var WINDOWS: Array[float] = [0.0, 0.4, 2.75, 5.65]
 static var CRACKS: Array = [[], [1.4, 2.1, 3.7, 5.2], [3.75, 4.75, 1.9, 0.6], []]
+## S25-3: true once its beacon burns again (RimeSync): no cold, no gusts, nothing that stirs in the ice. The land itself does not change.
+static var calm := false
 static var _centers: Dictionary = {}  # seed -> Vector2
 static var _built: Dictionary = {}  # seed -> {Vector2i: {y: block}}
 static var _lanes: Dictionary = {}

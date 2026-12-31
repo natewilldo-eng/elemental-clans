@@ -123,7 +123,10 @@ func _process(delta: float) -> void:
 	var at := cam.global_position
 	var far := Vector2(at.x, at.z).distance_to(Hoarfell.center(world_seed))
 	var here := (1.0 - smoothstep(Hoarfell.REACH - 20.0, Hoarfell.REACH + 25.0, far)) * (1.0 - smoothstep(Hoarfell.TOP + 30.0, Hoarfell.TOP + 60.0, at.y))
+	if Hoarfell.calm:  # (S25-3: the beacon burns)
+		here *= 0.3
 	amount = move_toward(amount, here, delta * 0.5)
+	_snow.amount_ratio = 0.35 if Hoarfell.calm else 1.0
 	_snow.emitting = amount > 0.2 and at.y > TerrainGenerator.SEA_LEVEL
 	_snow.global_position = at + Vector3(-9, 3, -3)
 	_wind.volume_db = lerpf(_wind.volume_db, lerpf(-50.0, -17.0, amount), 1.0 - exp(-delta * 2.0))

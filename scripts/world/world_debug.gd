@@ -296,11 +296,26 @@ func cmd_deep(args: PackedStringArray) -> String:
 
 
 ## S25-1: /cold [1 to 4]: to a camp of Hoarfell, with a hook and a coat; /cold win: the piece of the step you are on; /cold beacon: all three (host).
+## S25-3: /cold rime [1 to 3]: the Rimewarden comes, from that stage on; /cold lit: she is beaten, and the beacon burns.
 func cmd_cold(args: PackedStringArray) -> String:
 	if not w.edit_sync.is_host or w.local_player == null:
 		return Strings.t("debug.host_only")
 	if not Hoarfell.exists():
 		return Strings.t("debug.cold_no")
+	if args.size() > 0 and args[0] in ["rime", "lit"]:
+		for i in FrostTrials.COUNT:
+			w.frost.win(i)
+		w.frost.ready_now = true
+		w.frost._tell_state()
+		if args[0] == "lit":
+			w.rime.light()
+			return Strings.t("debug.cold")
+		if not w.rime.on_top((w.local_player as PlayerController).global_position):
+			(w.local_player as PlayerController).respawn(FrostTrials.beacon(w.world_seed) + Vector3(0, 0, 6))
+		if args.size() > 1 and args[1].is_valid_int():
+			w.combat._reached[CombatSync.RIME] = clampi(args[1].to_int(), 1, Rimewarden.WAVES) - 1
+		w.rime.begin()
+		return Strings.t("debug.cold")
 	if args.size() > 0 and args[0] in ["win", "beacon"]:
 		for i in FrostTrials.COUNT:
 			if args[0] == "beacon" or i == FrostTrials.at_trial(w.world_seed, (w.local_player as PlayerController).global_position):

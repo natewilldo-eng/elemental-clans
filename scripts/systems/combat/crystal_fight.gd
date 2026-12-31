@@ -18,6 +18,8 @@ extends RefCounted
 ##
 ##   driftling, shearwing: (S25-2) what lives in the ice of Hoarfell (FrostFoes).
 ##
+##   rimewarden, hoargiant: (S25-3) the last keeper of its beacon, and her giant of ice (Rimewarden).
+##
 ##   act: rise -> stalk -> aim -> go -> rest or reel (open to any blow) -> stalk ...; "sink": nobody is left to go after
 ##
 ## Never after pets, villagers or anybody dazed. Places are blocks in the world, a foe's `pos` is the ground it stands on.
@@ -29,8 +31,8 @@ const BOLTLING := "boltling"
 const SQUALL := "squall"
 const LURELING := "lureling"
 const CLAWBACK := "clawback"
-const KINDS: Array[String] = [SHARDLING, LANCER, WARDEN, NightGlass.KIND, BOLTLING, SQUALL, GaleWalker.KIND, LURELING, CLAWBACK, Salvor.KIND, Salvor.CLAMP, Salvor.KEG, FrostFoes.DRIFTLING, FrostFoes.SHEARWING]
-const ACTS: Array[String] = ["rise", "stalk", "aim", "go", "rest", "reel", "sink", "jump", "rain", "drink", "gale", "rod", "whirl", "hook", "swallow", "toss", "lurk", "cut"]
+const KINDS: Array[String] = [SHARDLING, LANCER, WARDEN, NightGlass.KIND, BOLTLING, SQUALL, GaleWalker.KIND, LURELING, CLAWBACK, Salvor.KIND, Salvor.CLAMP, Salvor.KEG, FrostFoes.DRIFTLING, FrostFoes.SHEARWING, Rimewarden.KIND, Rimewarden.GIANT]
+const ACTS: Array[String] = ["rise", "stalk", "aim", "go", "rest", "reel", "sink", "jump", "rain", "drink", "gale", "rod", "whirl", "hook", "swallow", "toss", "lurk", "cut", "hop", "lance", "nova", "surge", "slam", "sweep", "breath", "hurl"]
 const RISE := 1.1
 const SINK := 1.2
 ## They go after whoever is this near, and give up after so long without anybody.
@@ -89,6 +91,11 @@ class Foe:
 	var count := 0.0
 	var poured := 0.0
 	var called := false
+	# (the Rimewarden and her giant alone)
+	var turns := 0
+	var slab := -1
+	var drawn := 0.0
+	var grip := 0.0
 
 
 ## What a player's hands are doing.
@@ -134,6 +141,10 @@ var crowd := 1
 var stay := false
 ## S25-2: peer -> where their hook holds, for those who hang on a rope.
 var ropes: Dictionary = {}
+## S25-3, on the top of Hoarfell: peer -> where their hook is, for everybody who has it out; the slabs of ice ({at, how, t}: Rimewarden); the top of the beacon.
+var hooks: Dictionary = {}
+var slabs: Array[Dictionary] = []
+var peak := Vector3.ZERO
 ## What is coming down: [where, seconds left].
 var falling: Array = []
 ## Blows that landed: [peer, way (Vector3), kind, half hearts].
@@ -153,7 +164,7 @@ static func num(kind: String, key: String) -> float:
 
 ## One that is fought in stages, by everybody together.
 static func is_great(kind: String) -> bool:
-	return kind == NightGlass.KIND or kind == GaleWalker.KIND or kind == Salvor.KIND
+	return kind == NightGlass.KIND or kind == GaleWalker.KIND or kind == Salvor.KIND or kind == Rimewarden.KIND or kind == Rimewarden.GIANT
 
 
 func hands_of(peer: int) -> Hands:
@@ -242,6 +253,8 @@ func _shield_takes(h: Hands, times: float) -> void:
 
 ## The middle of `f`, where it is struck.
 static func middle(f: Foe) -> Vector3:
+	if f.kind == Rimewarden.GIANT and f.act == "reel":  # (it lies there)
+		return f.pos + f.face * 1.5 + Vector3(0, 1.4, 0)
 	return f.pos + Vector3(0, num(f.kind, "tall"), 0)
 
 
@@ -264,6 +277,8 @@ func step(delta: float, people: Dictionary, looks: Dictionary) -> void:
 		if f.kind in [Salvor.KIND, Salvor.CLAMP, Salvor.KEG] and Salvor.step(self, f, delta, people, looks):
 			continue
 		if f.kind in FrostFoes.KINDS and FrostFoes.step(self, f, delta, people, looks):
+			continue
+		if f.kind in [Rimewarden.KIND, Rimewarden.GIANT] and Rimewarden.step(self, f, delta, people, looks):
 			continue
 		match f.act:
 			"rise":
@@ -474,6 +489,10 @@ func _blow(f: Foe, points: float, from: Vector3, by: int, strong: bool) -> void:
 			through = 1.0 if NightGlass.is_open(f) else NightGlass.SHELL
 		GaleWalker.KIND:
 			through = 1.0 if GaleWalker.is_open(f) else GaleWalker.PLATES
+		Rimewarden.KIND:
+			through = 1.0 if Rimewarden.is_open(f) else Rimewarden.WARDS
+		Rimewarden.GIANT:
+			through = 1.0 if Rimewarden.is_open(f) else Rimewarden.ICE
 	var glances := through < 1.0
 	events.append(["glance" if glances else "struck", f.id, middle(f)])
 	hurt(f, points * (through if glances else OPEN if f.act == "reel" else FrostFoes.ASLEEP if f.act == "lurk" else 1.0), by)

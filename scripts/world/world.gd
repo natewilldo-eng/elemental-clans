@@ -117,6 +117,8 @@ var storm: StormSync
 var tides: TideSync
 var frost: FrostSync
 var frost_view: FrostView
+var rime: RimeSync
+var rime_view: RimeView
 var salvor: SalvorSync
 var salvor_view: SalvorView
 var deep_places: DeepPlacesView
@@ -388,6 +390,9 @@ func _ready() -> void:
 	frost = FrostSync.new()
 	frost.name = "FrostSync"  # same path on every peer: its RPCs depend on it
 	add_child(frost)
+	rime = RimeSync.new()
+	rime.name = "RimeSync"  # same path on every peer: its RPCs depend on it
+	add_child(rime)
 	salvor = SalvorSync.new()
 	salvor.name = "SalvorSync"  # same path on every peer: its RPCs depend on it
 	add_child(salvor)
@@ -535,6 +540,7 @@ func _start(p_seed: int) -> void:
 		combat.keepsake_given.connect(accessory_sync.tell)
 		wright.keepsake_given.connect(accessory_sync.tell)
 		salvor.keepsake_given.connect(accessory_sync.tell)
+		rime.keepsake_given.connect(accessory_sync.tell)
 		memory.accessories = mm.accessories
 		memory.paints_given.connect(accessory_sync.tell)
 		accessory_sync.attach(mm.accessories, 1 if edit_sync.is_host else 0)
@@ -630,7 +636,7 @@ func _start(p_seed: int) -> void:
 	food.name = "FoodSync"  # same path on every peer: its RPCs depend on it
 	food.setup(building, health, 1 if edit_sync.is_host else 0)
 	health.warm = food.is_warm
-	health.soft = func(peer: int) -> bool: return charms.carries(peer, CharmSync.CLOUD) or pet_sync.has_beside(peer, "nimbuck", 16.0)
+	health.soft = func(peer: int) -> bool: return charms.carries(peer, CharmSync.CLOUD) or pet_sync.has_beside(peer, "nimbuck", 16.0) or rime.soft(peer)
 	add_child(food)
 	hunger = HungerSync.new()  # S7-20
 	hunger.name = "HungerSync"  # same path on every peer: its RPCs depend on it
@@ -889,6 +895,7 @@ func _start(p_seed: int) -> void:
 		storm.receive(save.envelope.get("storm"), false)
 		tides.receive(save.envelope.get("tides"), false)
 		frost.receive(save.envelope.get("frost"), false)
+		rime.load_saved(save.envelope.get("rime"))
 		salvor.load_saved(save.envelope.get("salvor"))
 		cold.load_saved(save.envelope.get("cold"))
 	villages.setup(world_seed, building, npc_sync, 1 if edit_sync.is_host else 0, save.envelope.get("villages") if not save.is_empty() else null)
@@ -1034,6 +1041,7 @@ func _start(p_seed: int) -> void:
 		saver.storm = storm.to_save
 		saver.tides = tides.to_save
 		saver.frost = frost.to_save
+		saver.rime = rime.to_save
 		saver.salvor = salvor.to_save
 		saver.cold = cold.to_save
 		saver.ending = ending.to_save
@@ -1496,6 +1504,9 @@ func _setup_local_player() -> void:
 	p.void_y = building.edit_log.min_y + 0.25
 	apply_graphics(GraphicsQuality.current())  # S4-13: the view distance is the local player's
 	p.block_at = building.block_at  # ladders (S4-2)
+	p.more_holds = func(eye: Vector3, way: Vector3) -> Dictionary: return rime.hold_for(eye, way)
+	p.hold_at = func(key: Array) -> Variant: return rime.holds_at(key)
+	p.hold_onto = func(key: Array, hands: Vector3) -> Variant: return rime.ledge_of(key, hands)
 	p.respawn()  # hovers until the ground under it has loaded
 	places.request()  # back where they left off, if they have been here before
 
@@ -1792,6 +1803,8 @@ func _setup_local_player() -> void:
 			here = wright.goals_at(p.global_position)
 		if here.is_empty():
 			here = salvor.goals_at(p.global_position)
+		if here.is_empty():
+			here = rime.goals_at(p.global_position)
 		if here.is_empty():
 			here = combat.goals_at(p.global_position)
 		if here.is_empty():
@@ -2623,6 +2636,23 @@ func _setup_frost(seconds: Callable) -> void:
 			if frost.won.size() == FrostTrials.COUNT:
 				story.told.emit(Strings.t("ui.frost.all")))
 	frost.setup(building, world_seed, 1 if edit_sync.is_host else 0)
+	rime.combat = combat
+	rime.frost = frost
+	rime.accessories = MultiplayerManager.accessories
+	rime.bodies = _player_bodies
+	rime.id_for = booklet._id_of
+	rime.allow = storage.allow
+	rime.me = storm_winds.me
+	rime.local_peer = heart.local_peer
+	combat.rime = rime
+	rime.prize.connect(func(mantle: bool, full: bool) -> void:
+		story.told.emit(Strings.t("ui.rime.prize_mantle" if mantle else "ui.rime.prize"))
+		if full:
+			story.told.emit(Strings.t("ui.frost.full")))
+	rime.told.connect(func(what: String) -> void:
+		if what == "lit" and story.me.is_valid() and Hoarfell.near(world_seed, story.me.call()):
+			story.told.emit(Strings.t("ui.rime.lit")))
+	rime.setup(building, world_seed, 1 if edit_sync.is_host else 0)
 	if DisplayServer.get_name() == "headless":
 		return
 	frost_view = FrostView.new()
@@ -2634,6 +2664,12 @@ func _setup_frost(seconds: Callable) -> void:
 			hand_view.swing_once()
 	add_child(frost_view)
 	frost_view.setup(frost)
+	rime_view = RimeView.new()
+	rime_view.name = "RimeView"
+	rime_view.me = storm_winds.me
+	rime_view.swing = frost_view.swing
+	add_child(rime_view)
+	rime_view.setup(rime)
 
 
 ## S24-2: the four places round Bellhaven, and the hammers of its bell.

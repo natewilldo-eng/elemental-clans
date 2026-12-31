@@ -95,7 +95,7 @@ func in_lee(at: Vector3) -> bool:
 
 ## How the wind pushes somebody at `at` now.
 func wind_at(at: Vector3) -> Vector3:
-	if won.has(FrostTrials.WINCHES) or not FrostTrials.is_windy(world_seed, at):
+	if Hoarfell.calm or won.has(FrostTrials.WINCHES) or not FrostTrials.is_windy(world_seed, at):
 		return Vector3.ZERO
 	var g := FrostTrials.gust(now())
 	if g < 0.05 or in_lee(at):
@@ -106,7 +106,7 @@ func wind_at(at: Vector3) -> Vector3:
 ## Whether the creatures of the ice may be at `at`: anywhere on the mountain but near the camps, and while they have somebody's flame or bells to disturb
 ## they do it from a little way off.
 func is_wild(at: Vector3) -> bool:
-	if not Hoarfell.exists() or at.y < TerrainGenerator.SEA_LEVEL + 1.0 or at.y > Hoarfell.TOP - 2.0 or not Hoarfell.near(world_seed, at, Hoarfell.EDGES[0]):
+	if not Hoarfell.exists() or Hoarfell.calm or at.y < TerrainGenerator.SEA_LEVEL + 1.0 or at.y > Hoarfell.TOP - 2.0 or not Hoarfell.near(world_seed, at, Hoarfell.EDGES[0]):
 		return false
 	for f: Vector3i in Hoarfell.fires(world_seed):
 		if Vector3(f).distance_to(at) < 12.0:
@@ -141,7 +141,7 @@ func _physics_process(delta: float) -> void:
 
 ## The ice their hook holds in cracks, and gives way.
 func _strain(p: PlayerController, delta: float) -> void:
-	var holds := p.hook != Vector3.ZERO and p.is_holding() and not won.has(FrostTrials.BELLS) \
+	var holds := p.hook != Vector3.ZERO and p.is_holding() and p.hook_key().is_empty() and not won.has(FrostTrials.BELLS) \
 			and FrostTrials.cracks(world_seed, p.hook_cell(), building.block_at(p.hook_cell()))
 	if not holds or _held_at.distance_to(p.hook) > 0.05:
 		_held = 0.0

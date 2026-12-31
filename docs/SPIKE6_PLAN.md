@@ -502,3 +502,12 @@ at the same setting, and the full tests pass.
 - [x] The three pieces set into the beacon on the top. It stays dark until step 3.
 - [x] No change to the terrain (still 17). Save format 62 (`frost`), protocol 102. Debug: `/cold win`, `/cold beacon`.
 - [x] Mended on the way: the arm swings again on a right click at Larkfield, the Storm Isles and Bellhaven.
+
+### S25-3: The Rimewarden (2026-12-31; docs/HOARFELL.md)
+
+- [x] The last keeper of the beacon, who put it out on purpose. Right click on the finished beacon calls her; none of it in Peaceful, where she is talked round.
+- [x] The breaking top: nine floating slabs to climb with the hook, lances of ice, slabs that crack and fall under whoever is on them.
+- [x] The avalanche: hang from a slab or stand behind the beacon, or be swept a step down the mountain.
+- [x] The giant of ice: hooks in its hands pull it over, more people pull faster, and it flings away who holds on too long.
+- [x] Lighting the beacon: warmth runs down the mountain, the wind calms, the cold no longer hurts. A share for everybody, and the mantle.
+- [x] No change to the terrain (still 17). Save format 63 (`rime`), protocol 103. Debug: `/cold rime [1-3]`, `/cold lit`.

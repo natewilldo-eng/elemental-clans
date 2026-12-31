@@ -40,7 +40,7 @@ Once the Salvor is beaten a wind blows from the raft over Bellhaven to the foot 
 |------|------|-------|
 | 1 (S25-1) | The grappling hook, the mountain, the ice, the crevasses, the cold, the camps, the way there | done (2026-12-31) |
 | 2 (S25-2) | What there is to do on each step, what lives in the ice and does not like visitors | done (2026-12-31) |
-| 3 (S25-3) | Who sits at the top, and why the beacon is cold. As hard and as unpredictable as the Stormwright | idea |
+| 3 (S25-3) | Who sits at the top, and why the beacon is cold. As hard and as unpredictable as the Stormwright | done (2026-12-31) |
 | 4 (S25-4) | Whom to befriend, and what comes home | idea |
 
 ## What there is to do on the way up (S25-2)
@@ -62,6 +62,21 @@ What lives there (none in Peaceful, and none near the camps):
   take two and a half times as much.
 - **Shearwings** circle overhead and swoop. When somebody hangs on a rope they go for that: let go and throw anew before they are through, or have a friend shoot them.
 
+## The Rimewarden (S25-3)
+
+The last keeper of the beacon. She kept it for thirty years, and then put it out on purpose: she wants the sea frozen and still, with nobody coming or going. She is
+a person, no ghost. Right click on the beacon, once its three pieces are in, calls her. Whoever falls in this fight lands softly; what hurts is what she does.
+
+1. **The breaking top.** Nine slabs of ice hang round the summit, the first within reach of a hook from the ground. She leaps from one to the next, throws lances of ice
+   along a line one sees first, and cracks the slab one stands on or hangs from: it glows and shakes, and falls. It grows back after a few seconds. Arrows reach her.
+2. **The avalanche.** She comes down to fight, and every few blows leaps onto the beacon and calls the snow. It takes everybody on the ground over the edge, a step down
+   the mountain. Hang from a slab, or stand right behind the beacon. Afterwards she is worn out for a while.
+3. **The giant of ice.** She puts on a suit of old ice, and blades hardly scratch it. Hooks hold in its hands: pull until it falls over, then strike. The more there are
+   of us, the more it takes; alone it takes two or three throws. Who holds on too long is flung away. It slams, sweeps all round, breathes frost and hurls splinters.
+
+Then she leaves on a slip of ice. Light the beacon with another right click: warmth runs down the mountain, the gusts stop, the cold no longer hurts and nothing wild
+is about. Everybody there gets a share, and the Rimewarden's mantle to wear. She can be called again. In a Peaceful world she lets herself be talked round.
+
 ## What does not change
 
 - Nobody loses their things or their pets.
@@ -74,4 +89,6 @@ What lives there (none in Peaceful, and none near the camps):
 - The hook is the player's own business, like walking (`Grapple`): the others are only told where it holds (`PlayerController.hook`).
 - What there is to do on the way up is no blocks but shapes (`FrostTrials` says where, `FrostView` shows them), so the terrain is still version 17. The host decides
   (`FrostSync`, saved as `frost`); gusts and cracking ice each peer works out for its own player from the clock everybody shares.
+- The Rimewarden's rules are pure (`Rimewarden`, foes of `CrystalFight`, waves of `CombatSync`: RIME). `RimeSync` is the host's side (saved as `rime`). The slabs are
+  shapes, not blocks: `PlayerController.more_holds` lets a hook hold in them and in the giant's hands. The avalanche and the giant's breath push each peer's own player.
 - The cold is counted as the breath is (`ColdWatch`): each peer for its own bar, the host for the hearts.
