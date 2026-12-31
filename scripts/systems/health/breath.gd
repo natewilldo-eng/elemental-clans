@@ -15,11 +15,14 @@ const BUBBLES := 10
 ## The eyes, above the feet.
 const EYES := 1.6
 const HURT_SECONDS := 2.0
+## S24-1: a breath in a diving helmet lasts this many times as long. It only has to be carried.
+const HELMET := "diving_helmet"
+const HELMET_TIMES := 4.0
 
 
 ## What is left (0..1) of the breath `left` after `seconds`.
-static func after(left: float, under: bool, seconds: float) -> float:
-	return clampf(left + (-seconds / SECONDS if under else seconds / REFILL), 0.0, 1.0)
+static func after(left: float, under: bool, seconds: float, times := 1.0) -> float:
+	return clampf(left + (-seconds / (SECONDS * times) if under else seconds / REFILL), 0.0, 1.0)
 
 
 ## True if somebody whose feet are at `at` has their head under water. A waterfall coming down on it does not count.

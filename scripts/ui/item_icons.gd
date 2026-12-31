@@ -107,6 +107,8 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _storm_glass()
 		"earth_staff":
 			return _earth_staff()
+		"diving_helmet":
+			return _diving_helmet()
 		"wind_sail":
 			return _wind_sail()
 		"light_blade", "wind_blade", "light_shield", "light_bow", "light_arrow", "crystal_armor":
@@ -811,6 +813,16 @@ static func _earth_staff() -> Image:
 
 
 ## S23-5: pale cloth full of wind, on a spar.
+static func _diving_helmet() -> Image:
+	var img := _blank()
+	_poly(img, PackedVector2Array([Vector2(8, 36), Vector2(40, 36), Vector2(43, 43), Vector2(5, 43)]), Color(0.5, 0.37, 0.2))
+	_disc(img, Vector2(24, 21), 16.0, Color(0.74, 0.57, 0.3))
+	_disc(img, Vector2(24, 22), 10.0, Color(0.48, 0.35, 0.19))
+	_disc(img, Vector2(24, 22), 7.6, Color(0.55, 0.86, 0.9))
+	_disc(img, Vector2(21, 19), 2.2, Color(0.92, 1.0, 1.0))
+	return img
+
+
 static func _wind_sail() -> Image:
 	var img := _blank()
 	_poly(img, PackedVector2Array([Vector2(12, 8), Vector2(38, 12), Vector2(43, 26), Vector2(36, 40), Vector2(12, 42), Vector2(20, 25)]), Color(0.5, 0.7, 0.81))

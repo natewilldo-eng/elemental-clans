@@ -47,6 +47,12 @@ var _wet := false
 var _wet_left := 0.0     # until it next feels for water
 var _speed := 0.0
 var _air_top := 0.0
+
+
+## HOST. Somebody has just put it where it is (its person came back, the wind brought it over): it did not fall there.
+func set_down() -> void:
+	velocity = Vector3.ZERO
+	_air_top = global_position.y
 var _was_on_floor := true
 var _blocked := false
 var _push := Vector3.ZERO  # a gust's push along the ground, fading (ElementSync)

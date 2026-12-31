@@ -1,8 +1,8 @@
 class_name StormMurals
 extends Node3D
 ## S22-6, S23-5: five painted stones by the wind towers and on the Eye, which tell of a city that went down into the sea with its lamp still
-## burning; and, once the storm is over, what they mean: on still nights lights shine under the sea, far off. A hint at a land to come, and no
-## more than that. Only looks: every peer makes them from the seed.
+## burning; and, once the storm is over, what they mean: on still nights lights shine under the sea, far off. They shine over Bellhaven (S24-1).
+## Only looks: every peer makes them from the seed.
 
 const COUNT := 5
 const SIZE := Vector2(3.0, 2.25)
@@ -21,7 +21,6 @@ var tell: Callable
 var _stones: Array[Node3D] = []
 var _lights: Array[MeshInstance3D] = []
 var _place: Variant = null  # where the lights are
-var _tries := 0
 var _told := false
 var _time := 0.0
 var _layer := CanvasLayer.new()
@@ -203,20 +202,6 @@ static func paint(i: int) -> Image:
 
 # --- The lights under the sea -----------------------------------------------------------------------
 
-## The `n`-th place where they might be: far out from the isles, all round.
-static func maybe(p_seed: int, n: int) -> Vector2:
-	var turn := StormIsles.way(p_seed).angle() + PI * 0.5 + TAU * float(n % 16) / 16.0
-	return StormIsles.center(p_seed) + Vector2.from_angle(turn) * (360.0 + 60.0 * floorf(n / 16.0))
-
-
-## Whether there is deep water all round `at`.
-static func is_deep(p_seed: int, at: Vector2) -> bool:
-	for d: Vector2 in [Vector2.ZERO, Vector2(34, 0), Vector2(-34, 0), Vector2(0, 34), Vector2(0, -34)]:
-		if TerrainGenerator.height_at(p_seed, roundi(at.x + d.x), roundi(at.y + d.y)) > TerrainGenerator.SEA_LEVEL - 5:
-			return false
-	return true
-
-
 static func darkness(h: float) -> float:
 	return maxf(smoothstep(19.5, 21.0, h), 1.0 - smoothstep(4.0, 5.2, h))
 
@@ -257,11 +242,9 @@ func _process(delta: float) -> void:
 	_read(p if here else null)
 	var dark := darkness(hour.call()) if hour.is_valid() else 0.0
 	var shine := dark * clampf((p.global_position.y - 90.0) / 30.0, 0.0, 1.0) if StormIsles.calm_on.has(StormIsles.EYE) else 0.0
-	if shine > 0.0 and _place == null and _tries < 48:  # (one place a frame)
-		if is_deep(world_seed, maybe(world_seed, _tries)):
-			_place = maybe(world_seed, _tries)
-			_make_lights()
-		_tries += 1
+	if shine > 0.0 and _place == null and Bellhaven.exists():
+		_place = Bellhaven.center(world_seed)
+		_make_lights()
 	for k in _lights.size():
 		_lights[k].visible = shine > 0.0
 		(_lights[k].material_override as StandardMaterial3D).albedo_color = Color(0.45, 0.95, 0.85) * shine * (0.6 + 0.3 * sin(_time * 0.7 + k * 0.9))

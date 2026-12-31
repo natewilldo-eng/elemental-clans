@@ -74,7 +74,7 @@ static func far_amount(x: float, z: float) -> float:
 ## How dense the mist would be at (x, z) in the deep night with no lights about: 0..1.
 func bank_at(x: float, z: float) -> float:
 	var far := far_amount(x, z)
-	if far <= 0.0 or Lightspire.on(_seed, floori(x), floori(z)):  # (Lightspire has a dark of its own)
+	if far <= 0.0 or Lightspire.on(_seed, floori(x), floori(z)) or Bellhaven.near(_seed, Vector3(x, 0, z)):  # (Lightspire has a dark of its own; none over Bellhaven)
 		return 0.0
 	var t := lerpf(THRESHOLD_NEAR, THRESHOLD_FAR, far)
 	return smoothstep(t, t + EDGE, noise.get_noise_2d(x, z)) * minf(far * 4.0, 1.0)

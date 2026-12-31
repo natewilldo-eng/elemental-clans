@@ -70,7 +70,11 @@ func _generate_block(out_buffer: VoxelBuffer, origin: Vector3i, lod: int) -> voi
 								out_buffer.set_voxel(col.ore[y], lx, y - origin.y, lz, VoxelBuffer.CHANNEL_TYPE)
 			else:
 				solid = 0
-			for ly in range(maxi(solid, 0), mini(size.y, int(col.top) - origin.y + 1)):
+			var last := int(col.top)
+			if col.has("bath"):  # S24-1: fifty blocks of plain water (and what stands in it) in one go, for the same reason
+				last = int(col.h)
+				_fill_bath(out_buffer, col, lx, lz, origin, size.y, found)
+			for ly in range(maxi(solid, 0), mini(size.y, last - origin.y + 1)):
 				var id := TerrainGenerator.block_in_column(col, x, origin.y + ly, z)
 				if id != TerrainGenerator.AIR:
 					out_buffer.set_voxel(id, lx, ly, lz, VoxelBuffer.CHANNEL_TYPE)
@@ -82,6 +86,20 @@ func _generate_block(out_buffer: VoxelBuffer, origin: Vector3i, lod: int) -> voi
 		_found_mutex.unlock()
 	if overlay != null:
 		_apply_overlay(out_buffer, origin, size)
+
+
+## S24-1: what is over the bed of column `col` (Bellhaven.column): water up to the sea's height, and its "ruin" in it.
+func _fill_bath(out: VoxelBuffer, col: Dictionary, lx: int, lz: int, origin: Vector3i, high: int, found: Array) -> void:
+	var a := clampi(int(col.h) + 1 - origin.y, 0, high)
+	var b := clampi(TerrainGenerator.SEA_LEVEL + 1 - origin.y, 0, high)
+	if b > a:
+		out.fill_area(TerrainGenerator.WATER, Vector3i(lx, a, lz), Vector3i(lx + 1, b, lz + 1), VoxelBuffer.CHANNEL_TYPE)
+	var part: Dictionary = col.get("ruin", {})
+	for y: int in part:
+		if y > int(col.h) and y >= origin.y and y < origin.y + high:
+			out.set_voxel(part[y], lx, y - origin.y, lz, VoxelBuffer.CHANNEL_TYPE)
+			if report_ids.has(part[y]):
+				found.append([Vector3i(origin.x + lx, y, origin.z + lz), part[y]])
 
 
 ## The noted blocks (report_ids) placed since the last call: [[cell: Vector3i, id], ...]. A chunk that

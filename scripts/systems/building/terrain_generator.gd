@@ -47,13 +47,15 @@ extends RefCounted
 ##
 ## Version 15 (S23-2): the Storm Isles (StormIsles), high up in open air. No ground is changed.
 ##
+## Version 16 (S24-1): Bellhaven, a city under a dome on the bed of the open sea (Bellhaven). Nothing but open sea is changed.
+##
 ## The next version can be built up the same way: raise DRAFT_VERSION alone (only use_draft() turns it on,
 ## and no save or guest can use it), and to release it raise VERSION and add its golden values.
 
 ## The newest terrain version: new worlds are made with it.
-const VERSION := 15
+const VERSION := 16
 ## The version being built, or VERSION when none is. Not a supported version until VERSION reaches it.
-const DRAFT_VERSION := 15
+const DRAFT_VERSION := 16
 ## The oldest version this game can still build. Worlds from before it (v1, v2: Spike 1 and the first
 ## Spike 2 builds) are refused with a clear message.
 const OLDEST_SUPPORTED := 3
@@ -138,6 +140,14 @@ const HEARTSTONE := 265
 const HEARTSTONE_LIT := 266
 const CRYSTAL_LAMP := 267
 const SPIRE_BRICKS := 268
+## Bellhaven (S24-1): three corals, and what the city under the sea is built of.
+const CORAL_RED := 277
+const CORAL_GOLD := 278
+const CORAL_VIOLET := 279
+const PEARL_BRICKS := 280
+const TIDE_GLASS := 281
+const BRASS := 282
+const PEARL_LAMP := 283
 ## Version 5: open low ground fills with still water up to this height (S4-5 on).
 const SEA_LEVEL := 22
 
@@ -336,7 +346,12 @@ static func height_at(world_seed: int, x: int, z: int) -> int:
 		return height_before_paths(world_seed, x, z)
 	var key := Vector4i(world_seed, x, z, version * 8 + 7)
 	var known: Variant = _recall(key)
-	return known if known != null else _remember(key, _height_with_paths(world_seed, x, z))
+	return known if known != null else _remember(key, Bellhaven.ground(world_seed, x, z, _height_with_paths(world_seed, x, z)) if version >= 16 else _height_with_paths(world_seed, x, z))
+
+
+## S24-1: the same without Bellhaven's basin, which is dug where this is deep enough.
+static func sea_bed(world_seed: int, x: int, z: int) -> int:
+	return _height_with_paths(world_seed, x, z)
 
 
 ## height_at() if some thread has asked for it lately, else null: for the main thread, which must not wait for new land (S22-3).
@@ -864,6 +879,8 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 	var h := height_at(world_seed, x, z)
 	if Lightspire.on(world_seed, x, z):
 		return Lightspire.column(world_seed, x, z, h)
+	if version >= 16 and h < SEA_LEVEL and Bellhaven.on(world_seed, x, z):
+		return Bellhaven.column(world_seed, x, z, h)
 	var site := StructurePlacer.at_column(world_seed, x, z)
 	if site != null and not site.structure.embedded and not site.structure.overlay:
 		return {"h": h, "top": site.origin.y + site.structure.size.y - 1, "tree": {}, "flower": false, "site": site}

@@ -10,6 +10,7 @@ signal told(what: String)
 const SPEED := 17.0
 const HOME_SPEED := 24.0
 const CATCH_SPEED := 30.0
+const SEA_SPEED := 36.0
 ## This near to where a wind begins (over the ground, and up or down) it takes you.
 const TAKES := 2.1
 const TAKES_UP := 3.0
@@ -77,7 +78,11 @@ func step(p: PlayerController, delta: float) -> void:
 	if not StormIsles.here(world_seed, pos) and _isle.is_empty():
 		_arrived = false
 		var up := StormIsles.up_lane(world_seed) if been.is_valid() and been.call() else {}
-		if up.is_empty() or not _begins(up, pos):
+		var back := sea_lane(1)
+		if not back.is_empty() and _begins(back, pos):  # S24-1: from the raft over Bellhaven
+			if _outside:
+				begin(p, back.points, SEA_SPEED, StormIsles.LANDING)
+		elif up.is_empty() or not _begins(up, pos):
 			_outside = true
 		elif _outside:
 			begin(p, up.points, HOME_SPEED, StormIsles.LANDING, true)
@@ -106,7 +111,7 @@ func step(p: PlayerController, delta: float) -> void:
 	if lane.is_empty():
 		_outside = true
 	elif _outside:
-		begin(p, lane.points, HOME_SPEED if lane.to == StormIsles.HOME else SPEED, lane.to)
+		begin(p, lane.points, HOME_SPEED if lane.to == StormIsles.HOME else SEA_SPEED if lane.to == StormIsles.SEA else SPEED, lane.to)
 
 
 ## The wind that begins at `pos`, or {}.
@@ -114,7 +119,13 @@ func lane_at(pos: Vector3) -> Dictionary:
 	for l: Dictionary in StormIsles.lanes(world_seed):
 		if _begins(l, pos) and (StormIsles.eye_open or not l.has("eye")):
 			return l
-	return {}
+	var down := sea_lane(0)
+	return down if not down.is_empty() and _begins(down, pos) else {}
+
+
+## S24-1: the wind down to the raft over Bellhaven (0), or up from it (1): once the storm is over. Else {}.
+func sea_lane(i: int) -> Dictionary:
+	return Bellhaven.lanes(world_seed)[i] if Bellhaven.exists() and StormIsles.calm_on.has(StormIsles.EYE) else {}
 
 
 static func _begins(lane: Dictionary, pos: Vector3) -> bool:
@@ -170,6 +181,8 @@ func _carry(p: PlayerController, delta: float) -> void:
 		_isle = {}
 		told.emit("home")
 		return
+	if to == StormIsles.SEA:
+		_isle = {}
 	p.stop_riding(goal)
 	p.gliding = false
 

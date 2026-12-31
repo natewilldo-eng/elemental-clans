@@ -15,6 +15,8 @@ const FAR := 880.0
 const LANDING := 0
 const EYE := 5
 const HOME := -1
+## S24-1: down to the raft over Bellhaven (Bellhaven.lanes).
+const SEA := -2
 const NAMES := ["landing", "anvil", "orchard", "bellows", "wreck", "eye"]
 ## The y of the landing isle's grass. (No mountain is as high as the lowest rock of an isle.)
 const LEVEL := 144

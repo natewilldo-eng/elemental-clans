@@ -117,7 +117,8 @@ const LIGHT_DOOR := 273
 const LIGHT_DOOR_OPEN := 274
 const LIGHT_LIFT := 275
 const LIGHT_LIFT_ON := 276
-const LAST_ID := 276
+## 277-283: Bellhaven's (TerrainGenerator.CORAL_RED and on; S24-1).
+const LAST_ID := 283
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE}
@@ -267,9 +268,12 @@ const COLORS := {
 	TerrainGenerator.CRYSTAL_LAMP: Color(1.0, 0.88, 0.6), TerrainGenerator.SPIRE_BRICKS: Color(0.62, 0.6, 0.69),
 	PET_POST: Color(0.72, 0.55, 0.33), WIND_CHIMES: Color(0.72, 0.84, 0.9), WEATHER_VANE: Color(0.78, 0.6, 0.3),
 	WIND_TOWER: Color(0.62, 0.6, 0.56), LIGHT_DOOR: Color(0.98, 0.86, 0.6), LIGHT_DOOR_OPEN: Color(0.98, 0.86, 0.6), LIGHT_LIFT: Color(0.8, 0.72, 0.6), LIGHT_LIFT_ON: Color(1.0, 0.88, 0.58),
+	TerrainGenerator.CORAL_RED: Color(0.88, 0.42, 0.4), TerrainGenerator.CORAL_GOLD: Color(0.93, 0.72, 0.36), TerrainGenerator.CORAL_VIOLET: Color(0.62, 0.45, 0.78),
+	TerrainGenerator.PEARL_BRICKS: Color(0.84, 0.86, 0.86), TerrainGenerator.TIDE_GLASS: Color(0.72, 0.93, 0.92, 0.35), TerrainGenerator.BRASS: Color(0.72, 0.56, 0.3),
+	TerrainGenerator.PEARL_LAMP: Color(0.9, 1.0, 0.94),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
-const TRANSPARENT := [GLASS]
+const TRANSPARENT := [GLASS, TerrainGenerator.TIDE_GLASS]
 ## Small plants drawn as two crossed pictures. You walk through them; you can still break them.
 const PLANTS := [TerrainGenerator.FLOWER, SAPLING, TerrainGenerator.FERN, TerrainGenerator.GLOWCAP,
 	BIRCH_SAPLING, PINE_SAPLING, ELDER_SAPLING, TerrainGenerator.BEACH_GRASS, TerrainGenerator.TALL_GRASS, TerrainGenerator.REEDS,
@@ -281,7 +285,7 @@ const GLOWING := [TerrainGenerator.GLOWCAP, TerrainGenerator.CLOUDBELL, TerrainG
 const GLOWING_CUBES := [HEARTH, TerrainGenerator.LIGHT_CRYSTAL, TerrainGenerator.LIGHT_VEIN, TerrainGenerator.HEARTSTONE_LIT]
 ## Lanterns glow by their texture too (S4-12): their bright panes give off light, so a lantern too far
 ## away for one of BlockLights' real lights still shows at night.
-const GLOWING_SMALL := [LANTERN, SUNRISE_LANTERN, TerrainGenerator.CRYSTAL_LAMP]
+const GLOWING_SMALL := [LANTERN, SUNRISE_LANTERN, TerrainGenerator.CRYSTAL_LAMP, TerrainGenerator.PEARL_LAMP]
 ## Blocks smaller than their cell: id -> the box they fill (also their collision box).
 const SMALL := {
 	LANTERN: AABB(Vector3(0.28, 0.0, 0.28), Vector3(0.44, 0.62, 0.44)),
@@ -297,6 +301,7 @@ const SMALL := {
 	PET_BED: AABB(Vector3.ZERO, Vector3(1.0, 0.3, 1.0)),
 	TerrainGenerator.SEA_GLASS: AABB(Vector3(0.3, 0.0, 0.34), Vector3(0.4, 0.22, 0.32)),
 	TerrainGenerator.CRYSTAL_LAMP: AABB(Vector3(0.3, 0.0, 0.3), Vector3(0.4, 0.8, 0.4)),
+	TerrainGenerator.PEARL_LAMP: AABB(Vector3(0.26, 0.0, 0.26), Vector3(0.48, 0.56, 0.48)),
 }
 ## Blocks a plant can be placed on.
 const SOIL := [TerrainGenerator.GRASS, TerrainGenerator.DIRT, TerrainGenerator.MOSS, TerrainGenerator.GLIMMER_TURF]
@@ -1091,6 +1096,9 @@ static func tiles_for(id: int) -> Array[int]:
 		TerrainGenerator.LIGHT_VEIN, TerrainGenerator.DULL_VEIN, TerrainGenerator.HEARTSTONE, TerrainGenerator.HEARTSTONE_LIT, TerrainGenerator.CRYSTAL_LAMP, \
 		TerrainGenerator.SPIRE_BRICKS:  # (in the order of their tiles)
 			return all.call(BlockTextures.Tile.SPIRESTONE + id - TerrainGenerator.SPIRESTONE)
+		TerrainGenerator.CORAL_RED, TerrainGenerator.CORAL_GOLD, TerrainGenerator.CORAL_VIOLET, TerrainGenerator.PEARL_BRICKS, TerrainGenerator.TIDE_GLASS, \
+		TerrainGenerator.BRASS, TerrainGenerator.PEARL_LAMP:  # (in the order of their tiles)
+			return all.call(BlockTextures.Tile.CORAL_RED + id - TerrainGenerator.CORAL_RED)
 		TerrainGenerator.PATH:
 			var p: Array[int] = all.call(BlockTextures.Tile.DIRT)
 			p[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.PATH_TOP

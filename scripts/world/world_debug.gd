@@ -30,6 +30,7 @@ func register(console: DebugConsole) -> void:
 	console.add_command("king", cmd_king)
 	console.add_command("lightspire", cmd_lightspire)
 	console.add_command("storm", cmd_storm)
+	console.add_command("deep", cmd_deep)
 	console.add_command("fight", cmd_fight)
 	console.add_command("arms", cmd_arms)
 	console.add_command("town", cmd_town)
@@ -256,6 +257,16 @@ func cmd_storm(args: PackedStringArray) -> String:
 	else:
 		(w.local_player as PlayerController).respawn(StormIsles.camp_spot(w.world_seed))
 	return Strings.t("debug.storm")
+
+
+## S24-1: /deep: to the raft over Bellhaven; /deep city: down to its square (host).
+func cmd_deep(args: PackedStringArray) -> String:
+	if not w.edit_sync.is_host or w.local_player == null:
+		return Strings.t("debug.host_only")
+	if not Bellhaven.exists():
+		return Strings.t("debug.deep_no")
+	(w.local_player as PlayerController).respawn(Bellhaven.square_spot(w.world_seed) if args.size() > 0 and args[0] == "city" else Bellhaven.raft_spot(w.world_seed))
+	return Strings.t("debug.deep")
 
 
 ## S22-2: /fight: a pack comes up near you, where Lightspire is dark; /fight lancer: one lancer (host).

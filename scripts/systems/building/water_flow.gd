@@ -26,6 +26,8 @@ const MAX_PER_STEP := 96
 const MAX_CELLS := 600
 
 var building: BuildingController
+## S24-1. Callable(cell) -> bool: water keeps out there (Bellhaven's dome). Optional.
+var keeps_dry: Callable
 ## How far each flowing water block is from where it started (0 = falling or still). Flowing water
 ## from a saved world has no level: it counts as MAX_SPREAD (it can still fall, not spread).
 var levels: Dictionary = {}
@@ -113,7 +115,7 @@ func step() -> int:
 	var fills: Array = []
 	for c: Vector3i in cells:
 		var l := fill_level(c, at, levels)
-		if l >= 0:
+		if l >= 0 and not (keeps_dry.is_valid() and keeps_dry.call(c)):
 			fills.append([c, l])
 	var n := 0
 	for fl: Array in fills:

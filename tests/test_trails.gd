@@ -60,7 +60,7 @@ func test_the_data_is_sound() -> void:
 		assert_true(reg.uses(tool.item) > 0, tool.item)
 		assert_eq(Enchantments.clean(tool.ench).size(), tool.ench.size())
 	for l: Dictionary in Landmarks.all(12345):
-		assert_true(l.id in ["lightspire", "storm"] or Strings.has("trail.to." + l.name_key), l.name_key)
+		assert_true(l.id in ["lightspire", "storm", "bellhaven"] or Strings.has("trail.to." + l.name_key), l.name_key)
 	for id: String in ["trail0", "t0_0", "t-3_12"]:
 		assert_true(Trails.is_id(id) and Regions.is_place_key(id + "/trail/chest"), id)
 	for id: String in ["", "t", "t1", "tx_y", "trail1", "q1_1", "t1_2_3", "t" + "1".repeat(40) + "_1"]:
@@ -73,7 +73,7 @@ func test_new_lands_moved_no_trail() -> void:
 	var before := TerrainGenerator.version
 	for world_seed: int in [12345, 777, 4242]:
 		var found := []
-		for v: int in [13, 14, 15]:
+		for v: int in [13, 14, 15, 16]:
 			TerrainGenerator.use_version(v)
 			var trail := Trails.by_id(world_seed, Trails.HOME)
 			found.append(trail)

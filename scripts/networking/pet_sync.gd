@@ -183,6 +183,8 @@ var pets: Dictionary = {}
 ## Callable(peer) -> bool: that player rides, so their other pets wait where they are.
 var rides: Callable
 var is_riding: Callable
+## S24-1. Callable(peer) -> bool: they are down in the deep sea, where no pet can follow: it waits where it is (Bellhaven). Optional.
+var out_of_reach: Callable
 ## S6-5 (PetCareSync). HOST. Callable(pet, peer) -> bool: takes off what it wears before it is released (false: no room).
 var undress: Callable
 var building: BuildingController
@@ -379,7 +381,7 @@ func _physics_process(delta: float) -> void:
 		if p.at_home:
 			_home_step(p, players, step)
 			continue
-		if owner_away(p) or (not p.wild and is_riding.is_valid() and is_riding.call(leader_peer_of(p))):
+		if owner_away(p) or (not p.wild and is_riding.is_valid() and is_riding.call(leader_peer_of(p))) or (not p.wild and out_of_reach.is_valid() and out_of_reach.call(leader_peer_of(p))):
 			# Its owner is not in the world, or off in the jeep: it waits where it is (never lost) until they come back.
 			p.waiting = true
 			p.back_for = 0.0
@@ -702,7 +704,7 @@ func _welcome_back(p: Pet, peer: int, owner_body: Node3D) -> void:
 		return  # it is finding its way home and will turn up
 	if p.body.global_position.distance_to(owner_body.global_position) > WELCOME_DISTANCE:
 		p.body.global_position = owner_body.global_position + Vector3(1.5, 0.5, 1.0)
-		p.body.velocity = Vector3.ZERO
+		p.body.set_down()
 		p.body.spirit_glow()
 	p.brain.sitting = false
 	_sync_state(p, true)
@@ -719,7 +721,7 @@ func _landed(p: Pet, height: float) -> void:
 ## HOST. S23-2: `p` is beside its person at `at` (the wind brought it over).
 func bring_beside(p: Pet, at: Vector3) -> void:
 	p.body.global_position = at + Vector3(0.9, 0.3, 0.7)
-	p.body.velocity = Vector3.ZERO
+	p.body.set_down()
 	p.body.spirit_glow()
 	p.calm = false
 

@@ -72,8 +72,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# Wind chimes and a weather vane (S23-4)
 	WIND_CHIMES, WEATHER_VANE,
 	# Doors and lifts that light moves (S22-6)
-	LIGHT_DOOR, LIGHT_LIFT, LIGHT_LIFT_ON }
-const TILE_COUNT := 140
+	LIGHT_DOOR, LIGHT_LIFT, LIGHT_LIFT_ON,
+	# Bellhaven (S24-1), in the order of the blocks
+	CORAL_RED, CORAL_GOLD, CORAL_VIOLET, PEARL_BRICKS, TIDE_GLASS, BRASS, PEARL_LAMP }
+const TILE_COUNT := 147
 ## Bark on its side -> the bark it is.
 const LYING_OF := {Tile.LOG_LYING: Tile.LOG_SIDE, Tile.BIRCH_LYING: Tile.BIRCH_SIDE, Tile.PINE_LYING: Tile.PINE_SIDE, Tile.ELDER_LYING: Tile.ELDER_SIDE}
 
@@ -145,6 +147,8 @@ static func make_tile(kind: int, variant: int) -> Image:
 		_crop(img, rng, (kind - Tile.WHEAT_0) / 4, (kind - Tile.WHEAT_0) % 4)
 		return img
 	match kind:
+		Tile.TIDE_GLASS:
+			_tide_glass(img, rng)
 		Tile.GLASS:
 			_glass(img, rng)
 		Tile.FLOWER:
@@ -265,6 +269,16 @@ static func make_tile(kind: int, variant: int) -> Image:
 
 
 # --- Materials --------------------------------------------------------------------------------
+
+## S24-1: the old glass of Bellhaven: hardly a rim, a breath of green, and a long soft gleam.
+static func _tide_glass(img: Image, rng: RandomNumberGenerator) -> void:
+	var shift := rng.randi_range(-3, 3)
+	for y in range(TILE):
+		for x in range(TILE):
+			var edge := x == 0 or y == 0 or x == TILE - 1 or y == TILE - 1
+			var gleam := 0.16 if absi(x + y - TILE + shift) < 3 else 0.0
+			img.set_pixel(x, y, Color(0.72, 0.95, 0.92, 0.6) if edge else Color(0.7, 0.94, 0.92, 0.1 + gleam))
+
 
 static func _glass(img: Image, rng: RandomNumberGenerator) -> void:
 	var pane := Color(0.75, 0.9, 0.95, 0.22)

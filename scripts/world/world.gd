@@ -107,6 +107,9 @@ var lightspire_view: LightspireView
 ## S23-2: the Storm Isles.
 var storm_winds: StormWinds
 var storm_view: StormView
+## S24-1: Bellhaven: the diving bell, and how it all looks (not there when headless).
+var diving_bell: DivingBell
+var deep_view: DeepView
 var storm: StormSync
 var storm_towers: StormTowersView
 var wright: WrightSync
@@ -1186,6 +1189,12 @@ func _setup_mist() -> void:
 	breath.name = "BreathWatch"
 	breath.setup(health, building.block_at, 1 if edit_sync.is_host else 0)
 	breath.bodies = _player_bodies
+	breath.air_at = func(head: Vector3) -> bool: return Bellhaven.has_air(world_seed, head)
+	breath.has_helmet = func(peer: int) -> bool:
+		var inv: Inventory = building.inventories.get(peer) if edit_sync.is_host else null
+		if not edit_sync.is_host and peer == breath.local_peer:
+			inv = edit_sync.local_inventory
+		return inv != null and inv.count(Breath.HELMET) > 0
 	add_child(breath)
 	if edit_sync.is_host:
 		mist_watch = MistWatch.new()
@@ -1358,7 +1367,7 @@ func _start_terrain() -> void:
 		func() -> Variant:
 			var cam := get_viewport().get_camera_3d()
 			return cam.global_position if cam != null else null)
-	block_lights.underground = func() -> float: return day_night.underground if day_night != null else 0.0
+	block_lights.underground = func() -> float: return maxf(day_night.underground, deep_view.amounts.x if deep_view != null else 0.0) if day_night != null else 0.0
 	add_child(block_lights)
 	for key: String in structures.lamps:
 		_beacon(key)
@@ -2380,6 +2389,12 @@ func _setup_lightspire() -> void:
 		var body: Variant = edit_sync.player_for.call(peer)
 		if body is Node3D and is_instance_valid(body) and StormIsles.here(world_seed, (body as Node3D).global_position):
 			return StormIsles.camp_spot(world_seed)
+		if body is Node3D and is_instance_valid(body):  # S24-1
+			var at := (body as Node3D).global_position
+			if Bellhaven.deep_down(world_seed, at):
+				return Bellhaven.square_spot(world_seed)
+			if at.distance_to(Bellhaven.bell_up(world_seed)) < 40.0 and Bellhaven.exists():
+				return Bellhaven.raft_spot(world_seed)
 		return lightspire.camp_for(peer)
 	lightspire.told.connect(func(what: String) -> void: story.told.emit(Strings.t("ui.lightspire.%s" % what)))
 	lightspire.gathering.connect(func(i: int) -> void:
@@ -2403,6 +2418,7 @@ func _setup_lightspire() -> void:
 			story.told.emit(Strings.t("ui.lightspire.seen")))
 	day_night.spire_weights = func() -> Vector2: return lightspire_view.amounts
 	_setup_storm()
+	_setup_deep()
 	_setup_combat()
 
 
@@ -2433,6 +2449,40 @@ func _setup_storm() -> void:
 	storm_view.is_drawn = terrain.is_area_meshed
 	add_child(storm_view)
 	storm_view.setup(world_seed)
+
+
+## S24-1: Bellhaven, under the sea.
+func _setup_deep() -> void:
+	if not Bellhaven.exists():
+		return
+	if water_flow != null:
+		water_flow.keeps_dry = func(cell: Vector3i) -> bool: return Bellhaven.keeps_dry(world_seed, cell)
+	if edit_sync.is_host:
+		var before := building.keep_block
+		building.keep_block = func(cell: Vector3i) -> String:
+			var why: String = str(before.call(cell)) if before.is_valid() else ""
+			return why if why != "" else "dome" if Bellhaven.is_shell(world_seed, cell, building.block_at(cell)) else ""
+	pet_sync.out_of_reach = func(peer: int) -> bool:
+		var body: Variant = edit_sync.player_for.call(peer)
+		if not body is Node3D or not is_instance_valid(body):
+			return false
+		var at := (body as Node3D).global_position
+		return Bellhaven.in_wind(world_seed, at) or Bellhaven.deep_down(world_seed, at) and not Bellhaven.in_dome(world_seed, at + Vector3.UP)
+	diving_bell = DivingBell.new()
+	diving_bell.name = "DivingBell"
+	diving_bell.me = storm_winds.me
+	diving_bell.setup(world_seed)
+	diving_bell.told.connect(func(what: String) -> void: story.told.emit(Strings.t("ui.deep.%s" % what)))
+	add_child(diving_bell)
+	if DisplayServer.get_name() == "headless":
+		return
+	deep_view = DeepView.new()
+	deep_view.name = "DeepView"
+	deep_view.camera = func() -> Camera3D: return get_viewport().get_camera_3d()
+	deep_view.bodies = _player_bodies
+	add_child(deep_view)
+	deep_view.setup(world_seed)
+	day_night.deep_weights = func() -> Vector2: return deep_view.amounts
 
 
 ## S22-2: the crystal creatures there, and the weapons of light.

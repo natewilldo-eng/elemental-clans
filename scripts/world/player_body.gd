@@ -81,6 +81,7 @@ func _process(delta: float) -> void:
 	figure.swinging = p.digging
 	figure.stance = p.stance if LightWeapons.is_weapon(p.held) else ""
 	figure.arm(p.armored)
+	figure.put_helmet(p.helmeted)
 	figure.eating = p.eating and Meals.can_eat(p.held)
 	var before := _eat_at
 	_eat_at = _eat_at + delta if figure.eating else 0.0

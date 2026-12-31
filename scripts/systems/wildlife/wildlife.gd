@@ -131,7 +131,7 @@ static func _fish(world_seed: int, cell: Vector2i) -> Array:
 		return out
 	var c := _spot(world_seed, FISH, cell, 41)
 	var top: Variant = water_top(world_seed, c.x, c.y, FISH_DEPTH)
-	if top == null:
+	if top == null or Bellhaven.near(world_seed, Vector3(c.x, 0, c.y)):  # (DeepView has the shoals round Bellhaven)
 		return out
 	# A shoal, circling where there is water all round.
 	for r: int in [2, 1]:

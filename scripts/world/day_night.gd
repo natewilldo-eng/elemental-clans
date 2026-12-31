@@ -39,6 +39,8 @@ var _place_target := Vector2.ZERO
 ## S22-1: Callable() -> Vector2: how much the player stands in Lightspire's light (x) and in its dark (y), 0..1 (LightspireView.amounts).
 var spire_weights: Callable
 var spire_amounts := Vector2.ZERO
+## S24-1: Callable() -> Vector2: how far down in Bellhaven's sea the camera is (x), and in the dry air of the city (y), 0..1 (DeepView.amounts).
+var deep_weights: Callable
 ## S5-10: how hard it rains and how thick the fog bank round the camera is (0..1), set by WeatherView.
 var rain_amount := 0.0
 var fog_amount := 0.0
@@ -247,6 +249,28 @@ static func with_halls(look: Dictionary, amount: float) -> Dictionary:
 	return out
 
 
+## S24-1: the look down in the sea at Bellhaven, blended in by `amount`; `dry`: in the clear air under the dome. Blue-green by day and
+## nearly black by night, and little is left of the sun.
+static func with_deep(look: Dictionary, amount: float, dry: float) -> Dictionary:
+	if amount <= 0.0:
+		return look
+	var a := clampf(amount, 0.0, 1.0)
+	var light := clampf(DayClock.daylight(float(look.ambient)), 0.0, 1.0)
+	var sea := Color(0.012, 0.05, 0.085).lerp(Color(0.06, 0.3, 0.37), light)
+	var out := look.duplicate()
+	out.sun_energy = float(look.sun_energy) * (1.0 - lerpf(0.72, 0.45, dry) * a)
+	out.sun_color = (look.sun_color as Color).lerp(Color(0.6, 0.92, 0.95), a * lerpf(0.8, 0.25, dry))
+	out.moon_energy = float(look.moon_energy) * (1.0 - 0.6 * a)
+	out.ambient = lerpf(float(look.ambient), lerpf(0.26, 0.46, light), a)
+	out.fog_color = (look.fog_color as Color).lerp(sea, a)
+	out.fog_density = lerpf(float(look.fog_density), lerpf(0.026, 0.009, dry), a)
+	out.sky_top = (look.sky_top as Color).lerp(sea.lightened(0.12), a)
+	out.sky_horizon = (look.sky_horizon as Color).lerp(sea, a)
+	out.stars = float(look.stars) * (1.0 - a)
+	out["clouds"] = float(look.get("clouds", 0.45)) * (1.0 - a)
+	return out
+
+
 ## The look at hour `h`, with the morning mist (open ground only), the Highlands and the grove
 ## blended in by how much the player stands in each.
 static func look_at(c: DayClock, h: float, grove: float, highland: float, coast: float = 0.0, ruinwood: float = 0.0) -> Dictionary:
@@ -330,6 +354,8 @@ func apply() -> void:
 	look = with_silence(look, grey_amount, silence_amount)
 	look = with_dark_mist(look, dark_mist_amount)
 	look = with_halls(look, underground)
+	var deep: Vector2 = deep_weights.call() if deep_weights.is_valid() else Vector2.ZERO
+	look = with_deep(look, deep.x, deep.y)
 	horizon = look.sky_horizon
 	var to_sun := DayClock.sun_direction(clock.hour)
 	if _sun != null:
@@ -353,6 +379,7 @@ func apply() -> void:
 	if _env != null:
 		_env.fog_light_color = look.fog_color
 		_env.fog_density = look.fog_density
+		_env.fog_sky_affect = lerpf(0.15, 1.0, deep.x)
 		_env.adjustment_saturation = lerpf(1.1, 0.8, grey_amount)
 		_env.ambient_light_energy = look.ambient
 		_env.ambient_light_color = NIGHT_AMBIENT

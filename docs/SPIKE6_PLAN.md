@@ -444,3 +444,14 @@ at the same setting, and the full tests pass.
 - [x] **Five painted stones** at the wind towers and on the Eye, and on calm nights a ring of seven lights under the sea. They hint at a land that is only an idea: nobody has chosen it yet.
 - [x] The lever on the Eye stood inside the tower: it stands before it, in the open, on level ground (test: test_wright.gd).
 - [x] Speed: a pet caught on the edge of a block "fell" faster and faster without moving, and took 2.4 ms of every step. It hops free (docs/PERFORMANCE.md).
+
+### S24-1: Bellhaven, the city under the sea (2026-12-30; plan: docs/BELLHAVEN.md)
+
+- [x] Terrain version 16: a basin 52 blocks deep where the lights shone, with coral, kelp and sea fans, and in it a city under a dome of glass and brass. Worlds of version 15 get it when they are opened, unless somebody built there.
+- [x] The way there, once the storm is over: a wind from the landing isle down to a raft, and one back up. A boat or a plane reaches the raft too.
+- [x] A diving bell on a chain takes you down through the glass to the square, and up again.
+- [x] The air is good in the city, and the sea stays out of its four open gates. The old glass cannot be broken.
+- [x] Out in the deep: streams of bubbles to breathe in, and a diving helmet (storm glass, iron, sea glass) that makes a breath four times as long.
+- [x] Pets wait while you are in the wind, in the bell or out in the deep, and join you on the raft and in the city, unhurt.
+- [x] Shoals, a great ray, and light that turns blue-green with depth, dark at night; the lamp of the tower lights the streets. No dark mist and no gloomwisps there.
+- [x] Seven new blocks: three corals, pearl bricks, tide glass, brass plates, pearl lamps.

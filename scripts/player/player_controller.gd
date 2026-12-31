@@ -182,6 +182,8 @@ var eating := false
 ## S22-2: what the hands do with a weapon of light ("guard", "draw" or ""), and whether crystal armour is worn (synced).
 var stance := ""
 var armored := false
+## S24-1: a diving helmet on, under water (BreathWatch). Synced.
+var helmeted := false
 ## S9-3: waving, cheering, dancing or pointing (Emotes; "" when not). Synced, for the others to see. _emote_left: seconds.
 var emote := ""
 var _emote_left := 0.0

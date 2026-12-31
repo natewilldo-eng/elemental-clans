@@ -118,6 +118,33 @@ static func paint(img: Image, kind: int, variant: int) -> bool:
 				for x in T:
 					var v := img.get_pixel(x, y).get_luminance()
 					img.set_pixel(x, y, Color(v * 1.07, v * 1.03, v * 1.22))
+		BlockTextures.Tile.CORAL_RED, BlockTextures.Tile.CORAL_GOLD, BlockTextures.Tile.CORAL_VIOLET:
+			var c: Color = [Color(0.86, 0.38, 0.38), Color(0.91, 0.68, 0.34), Color(0.59, 0.42, 0.76)][kind - BlockTextures.Tile.CORAL_RED]
+			_tones(img, shared, own, c, 3, 0.05)
+			_specks(img, own, 12, c.lightened(0.35))
+			_specks(img, own, 6, c.darkened(0.2))
+		BlockTextures.Tile.PEARL_BRICKS:
+			_bricks(img, own)
+			for y in T:
+				for x in T:
+					var v := img.get_pixel(x, y).get_luminance()
+					img.set_pixel(x, y, Color(0.3 + v * 0.98, 0.32 + v * 0.98, 0.34 + v * 0.98))
+		BlockTextures.Tile.BRASS:
+			_tones(img, shared, own, Color(0.7, 0.54, 0.29), 3, 0.03)
+			_specks(img, own, 7, Color(0.42, 0.62, 0.52))
+			for i in T:
+				for e: int in [0, T - 1]:
+					img.set_pixel(i, e, Color(0.5, 0.37, 0.2))
+					img.set_pixel(e, i, Color(0.5, 0.37, 0.2))
+			for q: Vector2i in [Vector2i(3, 3), Vector2i(T - 5, 3), Vector2i(3, T - 5), Vector2i(T - 5, T - 5)]:
+				img.fill_rect(Rect2i(q, Vector2i(2, 2)), Color(0.88, 0.75, 0.46))
+		BlockTextures.Tile.PEARL_LAMP:
+			var turn := own.randf() * TAU
+			for y in T:
+				for x in T:
+					var edge := mini(mini(x, y), mini(T - 1 - x, T - 1 - y))
+					var soft := 0.5 + 0.5 * sin(turn + x * 0.42 + y * 0.31 + sin(y * 0.5))
+					img.set_pixel(x, y, Color(0.86, 0.97, 0.92).lerp(Color(0.68, 0.9, 0.86), soft) if edge > 4 else Color(0.66, 0.5, 0.28).darkened(0.3 if edge in [0, 4] else 0.0))
 		BlockTextures.Tile.PATH_TOP:
 			_tones(img, shared, own, Color(0.61, 0.48, 0.33), 3, 0.025)
 			_specks(img, own, 5, Color(0.68, 0.62, 0.52))

@@ -50,6 +50,7 @@ var _gaze := Vector2.ZERO
 var _to_glance := 1.0
 var _idle := randf() * 10.0
 var _skirt: Node3D
+var _helmet: MeshInstance3D
 var _anim := 0.0
 var _swing := 0.0
 var _to_blink := 1.0
@@ -84,6 +85,7 @@ func build(p_look: Dictionary, wear: Array[String] = []) -> void:
 	_elbows.clear()
 	_shield = null
 	_armor = null
+	_helmet = null
 	look = p_look
 	var girl: bool = look.get("figure") in ["girl", "woman"]
 	var outfit: String = look.get("outfit", "shirt")
@@ -163,6 +165,18 @@ func held_tool() -> HeldTool:
 
 
 ## S22-2: shows crystal armour over what they wear, or takes it off.
+## S24-1: a diving helmet over the head: brass, round, with a pane before the face.
+func put_helmet(on: bool) -> void:
+	if on == (_helmet != null and _helmet.visible):
+		return
+	if _helmet == null:
+		_helmet = _part([_soft(Vector3(0.62, 0.62, 0.62), Vector3(0, 0.02, 0), Color(0.74, 0.57, 0.3)), _soft(Vector3(0.66, 0.12, 0.6), Vector3(0, -0.25, 0), Color(0.5, 0.38, 0.2)),
+			_soft(Vector3(0.36, 0.34, 0.1), Vector3(0, 0.03, -0.28), Color(0.5, 0.38, 0.2)), _soft(Vector3(0.28, 0.26, 0.1), Vector3(0, 0.03, -0.31), Color(0.62, 0.92, 0.95)),
+			_soft(Vector3(0.1, 0.18, 0.18), Vector3(0.3, 0.03, 0), Color(0.5, 0.38, 0.2)), _soft(Vector3(0.1, 0.18, 0.18), Vector3(-0.3, 0.03, 0), Color(0.5, 0.38, 0.2))])
+		_head.add_child(_helmet)
+	_helmet.visible = on
+
+
 func arm(on: bool) -> void:
 	if on == (_armor != null and is_instance_valid(_armor)):
 		return

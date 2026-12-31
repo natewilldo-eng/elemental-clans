@@ -12,6 +12,10 @@ var health: HealthSync
 var block_at: Callable
 ## Callable() -> Dictionary {peer: Node3D}: the players' bodies.
 var bodies: Callable
+## S24-1. Callable(head: Vector3) -> bool: there is air to breathe there, though it is under water (Bellhaven.has_air). Optional.
+var air_at: Callable
+## S24-1. Callable(peer) -> bool: whether they carry a diving helmet (a guest only knows about itself). Optional.
+var has_helmet: Callable
 var is_host := true
 var local_peer := 1
 
@@ -49,6 +53,10 @@ func _process(delta: float) -> void:
 		_since = 0.0
 
 
+func _helmet(peer: int) -> bool:
+	return has_helmet.is_valid() and has_helmet.call(peer)
+
+
 ## `elapsed` seconds have passed since the last look.
 func check(elapsed: float) -> void:
 	var all: Dictionary = bodies.call() if bodies.is_valid() else {}
@@ -61,8 +69,12 @@ func check(elapsed: float) -> void:
 			continue
 		var at := (all[peer] as Node3D).global_position
 		var under := not health.peaceful and not health.daze_left.has(peer) and not health.is_resting(peer) and Breath.is_under(at, block_at)
+		if peer == local_peer and all[peer] is PlayerController:  # (it is put on when it is needed)
+			(all[peer] as PlayerController).helmeted = _helmet(peer) and Breath.is_under(at, block_at)
+		if under and air_at.is_valid() and air_at.call(at + Vector3(0, Breath.EYES, 0)):
+			under = false
 		var was: float = left.get(peer, 1.0)
-		left[peer] = Breath.after(was, under, elapsed)
+		left[peer] = Breath.after(was, under, elapsed, Breath.HELMET_TIMES if _helmet(peer) else 1.0)
 		if peer == local_peer and _new_here and BlockLibrary.is_water(int(block_at.call(Vector3i((at + Vector3(0, PlayerController.SWIM_HEIGHT, 0)).floor())))):
 			_new_here = false
 			GameSettings.set_value(GameSettings.SWIM_TOLD, true)
