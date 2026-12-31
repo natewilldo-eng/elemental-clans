@@ -29,11 +29,12 @@ Each of the four gates leads to a place of its own, and each place holds one of 
 |------|-------------------|
 | Coral gardens | Great shells that open and shut in beats, and a tune to play on them. |
 | Kelp forest | Dark, and with currents that sweep you away. Something kind lights the way, if it is followed gently. |
-| The vents | The sea bed blows: ride its bursts from ledge to ledge. |
-| The lower town | A fleet that went down with the city. What lives in it now does not like lamps. |
+| The chimney | A rock where cold water sinks and beats every swimmer. Its vents blow in beats: ride their bursts from ledge to ledge. |
+| The harbour | A fleet that went down with the city. What lives in it now does not like lamps. |
 
-- **What fights here:** creatures of the deep with lights of their own, which lure and snap. Weapons of light work under water; arrows sink.
-- **To befriend:** something large and gentle that carries its person through the water.
+- **What fights here:** creatures of the deep with lights of their own, which lure and snap. Weapons of light work under water; arrows fly there too. A lureling swims at your height and snaps when its lamp turns gold; a clawback turns every blow but from behind or after a miss.
+- **When all four hammers hang again:** the great bell can be rung, and somebody far out hears it.
+- **To befriend (step 4):** something large and gentle that carries its person through the water.
 
 ## Who is behind it (step 3)
 
@@ -53,7 +54,7 @@ and throws them out somewhere else.
 | Step | What | State |
 |------|------|-------|
 | 1 (S24-1) | The basin, the city, the bell and the raft, bubbles and the helmet, the way there | built (2026-12-30) |
-| 2 (S24-2) | The four places and their challenges, the creatures | planned |
+| 2 (S24-2) | The four places and their challenges, the creatures | built (2026-12-30) |
 | 3 (S24-3) | The Salvor, his crab and the whirlpool; what there is to befriend | planned |
 | 4 (S24-4) | What comes home: things to build with, a small submarine | idea |
 

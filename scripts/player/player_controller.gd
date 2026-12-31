@@ -143,6 +143,8 @@ var gliding := false:
 			_kite.visible = v
 ## A gust's push along the ground (m/s); it fades at ElementSync.PUSH_DECAY.
 var push_velocity := Vector3.ZERO
+## S24-2: how the water goes where they are (TideSync, every frame): it carries them while they swim.
+var stream := Vector3.ZERO
 ## S12-3: on the way down into water, head first. Synced to every peer, which shows it (PlayerBody).
 var diving := false
 var _plunge := false  # (just dived in, and still going down)
@@ -669,7 +671,12 @@ func _physics_process(delta: float) -> void:
 		_fall_speed = maxf(-velocity.y, 0.0)
 	var walk := Vector3(velocity.x, 0.0, velocity.z) * delta
 	_pass_through_others()
+	var carried := stream if water > 0 and not flying else Vector3.ZERO
+	velocity += carried
 	move_and_slide()
+	velocity -= carried
+	if is_on_floor():
+		velocity.y = 0.0
 	# Walking into something low: step up onto it (S4-1). Not while flying, gliding or rising.
 	if dir != Vector3.ZERO and is_on_floor() and is_on_wall() and velocity.y <= 0.0 and not flying and not gliding:
 		_step_ease = minf(_step_ease + StepUp.try(self, walk, STEP_HEIGHT, STEP_FORWARD), STEP_HEIGHT)

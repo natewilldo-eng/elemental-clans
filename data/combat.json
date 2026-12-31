@@ -15,6 +15,8 @@
     "boltling": {"hp": 3.0, "speed": 5.2, "ring": 6.5, "reach": 1.2, "hurts": 1, "aim": 0.7, "go_fast": 19.0, "go_seconds": 0.5, "rest": 1.1, "open": 2.0, "tall": 0.6, "wide": 0.65, "drops": 1, "push": 6.0},
     "squall": {"hp": 7.0, "speed": 3.6, "ring": 5.0, "reach": 1.5, "hurts": 1, "aim": 0.9, "go_fast": 9.0, "go_seconds": 1.1, "rest": 1.8, "open": 2.0, "tall": 1.2, "wide": 0.9, "drops": 2, "push": 5.0, "lift": 11.0},
     "stormwright": {"hp": 78.0, "speed": 3.6, "ring": 7.5, "reach": 2.2, "hurts": 4, "jump_hurts": 4, "gale_hurts": 1, "pulse_hurts": 3, "lightning": 9.0, "aim": 1.2, "go_fast": 16.5, "go_seconds": 1.1, "rest": 1.8, "open": 3.4, "tall": 1.9, "wide": 1.7, "drops": 6, "push": 13.0},
+    "lureling": {"hp": 7.0, "speed": 4.2, "ring": 6.0, "reach": 1.4, "hurts": 2, "aim": 0.95, "go_fast": 16.0, "go_seconds": 0.6, "rest": 0.9, "open": 1.9, "tall": 0.8, "wide": 0.8, "drops": 1, "push": 8.0},
+    "clawback": {"hp": 13.0, "speed": 3.4, "ring": 5.0, "reach": 1.7, "hurts": 2, "aim": 1.1, "go_fast": 12.0, "go_seconds": 0.7, "rest": 1.4, "open": 2.6, "tall": 0.9, "wide": 1.1, "drops": 3, "push": 9.0, "lift": 12.0},
     "gale": {"push": 15.0, "lift": 7.0},
     "iron_kite": {"push": 9.0},
     "rain": {"hurts": 2, "push": 5.0}

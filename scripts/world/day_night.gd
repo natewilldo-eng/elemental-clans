@@ -264,6 +264,14 @@ static func with_deep(look: Dictionary, amount: float, dry: float) -> Dictionary
 	out.ambient = lerpf(float(look.ambient), lerpf(0.26, 0.46, light), a)
 	out.fog_color = (look.fog_color as Color).lerp(sea, a)
 	out.fog_density = lerpf(float(look.fog_density), lerpf(0.026, 0.009, dry), a)
+	var gloom := clampf(amount - 1.0, 0.0, 1.0)  # (S24-2: the kelp forest)
+	if gloom > 0.0:
+		sea = sea.darkened(0.75 * gloom)
+		out.sun_energy *= 1.0 - 0.85 * gloom
+		out.moon_energy *= 1.0 - 0.85 * gloom
+		out.ambient *= 1.0 - 0.6 * gloom
+		out.fog_color = sea
+		out.fog_density += 0.016 * gloom
 	out.sky_top = (look.sky_top as Color).lerp(sea.lightened(0.12), a)
 	out.sky_horizon = (look.sky_horizon as Color).lerp(sea, a)
 	out.stars = float(look.stars) * (1.0 - a)
@@ -379,7 +387,7 @@ func apply() -> void:
 	if _env != null:
 		_env.fog_light_color = look.fog_color
 		_env.fog_density = look.fog_density
-		_env.fog_sky_affect = lerpf(0.15, 1.0, deep.x)
+		_env.fog_sky_affect = lerpf(0.15, 1.0, minf(deep.x, 1.0))
 		_env.adjustment_saturation = lerpf(1.1, 0.8, grey_amount)
 		_env.ambient_light_energy = look.ambient
 		_env.ambient_light_color = NIGHT_AMBIENT

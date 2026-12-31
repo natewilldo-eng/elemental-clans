@@ -194,7 +194,7 @@ func _process(delta: float) -> void:
 	for id: int in sync.shown:
 		var first := not _bodies.has(id)
 		if first:
-			var b: CrystalBody = GaleBody.new() if sync.shown[id].kind == GaleWalker.KIND else StormBody.new() if sync.shown[id].kind in [CrystalFight.BOLTLING, CrystalFight.SQUALL] else CrystalBody.new()
+			var b: CrystalBody = GaleBody.new() if sync.shown[id].kind == GaleWalker.KIND else SeaBody.new() if sync.shown[id].kind in [CrystalFight.LURELING, CrystalFight.CLAWBACK] else StormBody.new() if sync.shown[id].kind in [CrystalFight.BOLTLING, CrystalFight.SQUALL] else CrystalBody.new()
 			b.build(sync.shown[id].kind)
 			add_child(b)
 			_bodies[id] = b
@@ -346,7 +346,7 @@ func _on_waves() -> void:
 	elif sync.waves.spire == Lightspire.GREAT:
 		say.call(Strings.t("ui.combat.great_%d" % clampi(int(sync.waves.wave), 0, CrystalFight.GREAT_WAVES - 1)))
 	elif int(sync.waves.wave) < int(sync.waves.of):
-		say.call(Strings.t("ui.combat.wave", {"n": int(sync.waves.wave) + 1, "all": sync.waves.of}))
+		say.call(Strings.t("ui.tide.wave" if sync.waves.spire == CombatSync.DEEP else "ui.combat.wave", {"n": int(sync.waves.wave) + 1, "all": sync.waves.of}))
 
 
 ## Is the player here down on the ground, not among the Storm Isles?
@@ -357,7 +357,7 @@ func cam_low() -> bool:
 func _on_events(events: Array) -> void:
 	if sync.waves.is_empty() and not _told.has("pack") and events.any(func(e: Array) -> bool: return e[0] == "rise"):
 		_told["pack"] = true
-		_say("ui.combat.pack" if cam_low() else "ui.storm.pack")
+		_say("ui.tide.pack" if player != null and is_instance_valid(player) and Bellhaven.deep_down(sync.world_seed, player.global_position) else "ui.combat.pack" if cam_low() else "ui.storm.pack")
 	for e: Array in events:
 		var at: Vector3 = e[2]
 		var b: CrystalBody = _bodies.get(e[1])
@@ -419,7 +419,7 @@ func _on_events(events: Array) -> void:
 				BlockEffects.burst(self, at, GOLD, 12, 4.5, 0.05, 0.15, true)
 				BlockEffects.sound(self, at, CombatSfx.pick("strike"), -4.0)
 			"glance":
-				if b != null and b.kind in [CrystalFight.WARDEN, CrystalFight.SQUALL]:
+				if b != null and b.kind in [CrystalFight.WARDEN, CrystalFight.SQUALL, CrystalFight.CLAWBACK]:
 					_teach(b.kind)
 				BlockEffects.burst(self, at, Color(0.8, 0.75, 1.0), 6, 3.0, 0.035, 0.1, true)
 				BlockEffects.sound(self, at, CombatSfx.pick("glance"), -4.0)

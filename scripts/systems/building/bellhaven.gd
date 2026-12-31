@@ -149,6 +149,8 @@ static func has_air(world_seed: int, pos: Vector3) -> bool:
 		return near(world_seed, pos, 20.0) and _off_chain(world_seed, pos) < CHAIN_AIR
 	if _off_chain(world_seed, pos) < CHAIN_AIR:
 		return true
+	if DeepPlaces.in_vent(world_seed, pos - Vector3(0, 1.6, 0)) >= 0:
+		return true
 	for v: Vector3 in bubbles(world_seed):
 		if pos.y > v.y - 1.0 and pos.y < v.y + STREAM_HIGH and Vector2(pos.x - v.x, pos.z - v.z).length() < STREAM:
 			return true
@@ -171,7 +173,7 @@ static func ground(world_seed: int, x: int, z: int, was: int) -> int:
 	var n := TerrainGenerator._noises_for(world_seed)
 	var rough := n.hills.get_noise_2d(x * 1.9 + 300.0, z * 1.9) * 7.0 + n.bumps.get_noise_2d(x * 1.6, z * 1.6) * 1.6
 	var bed := FLOOR + rough * smoothstep(FLAT, FLAT + 22.0, d) + 5.0 * smoothstep(50.0, 95.0, d)
-	return mini(was, roundi(lerpf(was, bed, w)))
+	return mini(was, roundi(lerpf(lerpf(was, bed, w), DeepPlaces.LEVEL, DeepPlaces.levelled(world_seed, x, z))))
 
 
 ## Column x, z of this land, its ground at `h`.
@@ -243,6 +245,7 @@ static func built(world_seed: int) -> Dictionary:
 	_lamps(world_seed, cells)
 	_city(world_seed, cells)
 	_raft(world_seed, cells)
+	DeepPlaces.build(world_seed, cells)  # S24-2
 	for v: Vector3 in bubbles(world_seed):
 		_vent(Vector3i(v.floor()), cells)
 	_mutex.lock()
@@ -520,9 +523,10 @@ static func bubbles(world_seed: int) -> PackedVector3Array:
 			break
 		var far := 38.0 + 3.6 * out.size()
 		var p := c + Vector2i((Vector2.from_angle(k * 2.4 + TerrainGenerator.roll(world_seed ^ 0xb0b, k, 1)) * far).round())
-		if weight(world_seed, p.x, p.y) < 0.75 or mini(absi(p.x - c.x), absi(p.y - c.y)) < 6 or range(LAMPS).any(func(i: int) -> bool: return Vector2i(lamp(world_seed, i).x, lamp(world_seed, i).z).distance_to(p) < 7.0):
+		if weight(world_seed, p.x, p.y) < 0.75 or DeepPlaces.at_site(world_seed, p.x, p.y) >= 0 or mini(absi(p.x - c.x), absi(p.y - c.y)) < 6 or range(LAMPS).any(func(i: int) -> bool: return Vector2i(lamp(world_seed, i).x, lamp(world_seed, i).z).distance_to(p) < 7.0):
 			continue
 		out.append(Vector3(p.x + 0.5, _bed(world_seed, p.x, p.y) + 1.0, p.y + 0.5))
+	out.append_array(DeepPlaces.air(world_seed))  # S24-2
 	_mutex.lock()
 	_built[key] = out
 	_mutex.unlock()

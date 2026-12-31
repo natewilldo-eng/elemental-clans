@@ -455,3 +455,11 @@ at the same setting, and the full tests pass.
 - [x] Pets wait while you are in the wind, in the bell or out in the deep, and join you on the raft and in the city, unhurt.
 - [x] Shoals, a great ray, and light that turns blue-green with depth, dark at night; the lamp of the tower lights the streets. No dark mist and no gloomwisps there.
 - [x] Seven new blocks: three corals, pearl bricks, tide glass, brass plates, pearl lamps.
+
+### S24-2: The four places round Bellhaven (2026-12-30; plan: docs/BELLHAVEN.md)
+
+- [x] The coral gardens: five great shells open and shut in beats. The pearl plays a tune, and each shell rings only while it is open; a wrong one shuts them all.
+- [x] The kelp forest: dark, with currents. A lantern fish leads whoever follows gently; its light keeps the current off, and haste scares it.
+- [x] The chimney: sinking water beats every swimmer, and bursts from brass vents carry one from ledge to ledge up to the crank.
+- [x] The harbour: lighting the drowned lamp brings waves of lurelings and clawbacks (at once lit in Peaceful). Until then small packs roam the open deep.
+- [x] Thanks for everybody near, four hammers at the great bell on the square, and the bell to ring. Saved as `tides` (format 58).

@@ -111,6 +111,8 @@ var storm_view: StormView
 var diving_bell: DivingBell
 var deep_view: DeepView
 var storm: StormSync
+var tides: TideSync
+var deep_places: DeepPlacesView
 var storm_towers: StormTowersView
 var wright: WrightSync
 var _was_calm := false
@@ -364,6 +366,9 @@ func _ready() -> void:
 	storm = StormSync.new()
 	storm.name = "StormSync"  # same path on every peer: its RPCs depend on it
 	add_child(storm)
+	tides = TideSync.new()
+	tides.name = "TideSync"  # same path on every peer: its RPCs depend on it
+	add_child(tides)
 	wright = WrightSync.new()
 	wright.name = "WrightSync"  # same path on every peer: its RPCs depend on it
 	add_child(wright)
@@ -830,6 +835,7 @@ func _start(p_seed: int) -> void:
 		ship.load_saved(save.envelope.get("ship"))
 		king.load_saved(save.envelope.get("king"))
 		storm.receive(save.envelope.get("storm"), false)
+		tides.receive(save.envelope.get("tides"), false)
 	villages.setup(world_seed, building, npc_sync, 1 if edit_sync.is_host else 0, save.envelope.get("villages") if not save.is_empty() else null)
 	trades.towns = towns
 	trades.setup(world_seed, building, villages, 1 if edit_sync.is_host else 0, save.envelope.get("trades") if not save.is_empty() else null)
@@ -970,6 +976,7 @@ func _start(p_seed: int) -> void:
 		saver.king = king.to_save
 		saver.lightspire = lightspire.to_save
 		saver.storm = storm.to_save
+		saver.tides = tides.to_save
 		saver.ending = ending.to_save
 		saver.towns = towns.to_save
 		saver.trades = trades.to_save
@@ -1719,6 +1726,8 @@ func _setup_local_player() -> void:
 			here = lightspire.goals_at(p.global_position)
 		if here.is_empty():
 			here = storm.goals_at(p.global_position)
+		if here.is_empty():
+			here = tides.goals_at(p.global_position)
 		if here.is_empty():
 			here = baron.goals_at(p.global_position)
 		if here.is_empty():
@@ -2482,7 +2491,36 @@ func _setup_deep() -> void:
 	deep_view.bodies = _player_bodies
 	add_child(deep_view)
 	deep_view.setup(world_seed)
-	day_night.deep_weights = func() -> Vector2: return deep_view.amounts
+	day_night.deep_weights = func() -> Vector2: return deep_view.amounts + Vector2(deep_places.gloom * deep_view.amounts.x if deep_places != null else 0.0, 0.0)
+
+
+## S24-2: the four places round Bellhaven, and the hammers of its bell.
+func _setup_tides(seconds: Callable) -> void:
+	tides.combat = combat
+	tides.bodies = _player_bodies
+	tides.local_peer = heart.local_peer
+	tides.allow = storage.allow
+	tides.me = storm_winds.me
+	tides.seconds = seconds
+	combat.tides = tides
+	var down := func() -> bool: return story.me.is_valid() and Bellhaven.deep_down(world_seed, story.me.call())
+	tides.told.connect(func(what: String) -> void: story.told.emit(Strings.t("ui.tide.%s" % what)))
+	tides.won_place.connect(func(i: int) -> void:
+		if down.call():
+			story.told.emit(Strings.t("ui.tide.won_%d" % i))
+			if tides.won.size() == DeepPlaces.COUNT:
+				story.told.emit(Strings.t("ui.tide.all")))
+	tides.setup(building, world_seed, 1 if edit_sync.is_host else 0)
+	if DisplayServer.get_name() == "headless":
+		return
+	deep_places = DeepPlacesView.new()
+	deep_places.name = "DeepPlacesView"
+	deep_places.setup(tides)
+	deep_places.me = storm_winds.me
+	deep_places.swing = func() -> void:
+		if hand_view != null:
+			hand_view.swing()
+	add_child(deep_places)
 
 
 ## S22-2: the crystal creatures there, and the weapons of light.
@@ -2558,6 +2596,7 @@ func _setup_towers() -> void:
 		if g < 0.05 or StormTowers.in_lee(world_seed, at, func(c: Vector3i) -> bool: return BuildingController.is_solid(building.block_at(c))):
 			return Vector3.ZERO
 		return StormTowers.wind_way(world_seed) * g * StormTowers.GUST
+	_setup_tides(seconds)
 	if DisplayServer.get_name() == "headless":
 		return
 	storm_towers = StormTowersView.new()

@@ -11,6 +11,8 @@ extends RefCounted
 ##   boltling:  (S23-3, the Storm Isles) a spark on legs of light: far leaps, at whoever stands highest. A shield in time throws it back.
 ##   stormwright: (S23-4) the man who built the storm, in his walking machine (GaleWalker).
 ##   squall:    (S23-3) a small whirlwind that throws people up in the air. Blows go through it while it whirls; it can be struck when it slows.
+##   lureling:  (S24-2, the sea round Bellhaven) a fish with a lamp before its jaws: swims at the height of its prey, and snaps.
+##   clawback:  (S24-2) a crab on the sea bed, whose shell turns every blow but from behind, or after it has missed. It throws people up.
 ##
 ##   act: rise -> stalk -> aim -> go -> rest or reel (open to any blow) -> stalk ...; "sink": nobody is left to go after
 ##
@@ -21,7 +23,9 @@ const LANCER := "lancer"
 const WARDEN := "warden"
 const BOLTLING := "boltling"
 const SQUALL := "squall"
-const KINDS: Array[String] = [SHARDLING, LANCER, WARDEN, NightGlass.KIND, BOLTLING, SQUALL, GaleWalker.KIND]
+const LURELING := "lureling"
+const CLAWBACK := "clawback"
+const KINDS: Array[String] = [SHARDLING, LANCER, WARDEN, NightGlass.KIND, BOLTLING, SQUALL, GaleWalker.KIND, LURELING, CLAWBACK]
 const ACTS: Array[String] = ["rise", "stalk", "aim", "go", "rest", "reel", "sink", "jump", "rain", "drink", "gale", "rod"]
 const RISE := 1.1
 const SINK := 1.2
@@ -255,6 +259,8 @@ func step(delta: float, people: Dictionary, looks: Dictionary) -> void:
 			"stalk":
 				_stalk(f, delta, people, aiming)
 			"aim":
+				if people.has(f.prey):
+					_dive_after(f, (people[f.prey] as Vector3).y, delta)
 				_aim(f, people)
 			"go":
 				_go(f, delta, people, looks)
@@ -307,7 +313,7 @@ func _come_closer(f: Foe, prey: Vector3) -> void:
 	f.again = false
 	for k in 12:
 		var at := prey + Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU) * num(f.kind, "ring") * rng.randf_range(0.8, 1.2)
-		var y: float = floor_at.call(at, 3) if floor_at.is_valid() else prey.y
+		var y: float = floor_at.call(at, 3) if floor_at.is_valid() and f.kind != LURELING else prey.y
 		if not is_nan(y) and (not allowed.is_valid() or bool(allowed.call(at))):
 			f.pos = Vector3(at.x, y, at.z)
 			break
@@ -338,6 +344,7 @@ func _stalk(f: Foe, delta: float, people: Dictionary, aiming: Dictionary) -> voi
 		return
 	f.alone = 0.0
 	var prey: Vector3 = people[f.prey]
+	_dive_after(f, prey.y, delta)
 	var away := _flat(f.pos - prey)
 	var far := away.length()
 	var ring := num(f.kind, "ring")
@@ -393,7 +400,7 @@ func _go(f: Foe, delta: float, people: Dictionary, looks: Dictionary) -> void:
 			if f.act != "go":
 				return
 	if not free or f.act_t >= num(f.kind, "go_seconds"):
-		_do(f, "reel" if (f.kind == LANCER or is_great(f.kind)) and f.reached.is_empty() else "rest")  # (one that missed stands there open)
+		_do(f, "reel" if (f.kind in [LANCER, LURELING, CLAWBACK] or is_great(f.kind)) and f.reached.is_empty() else "rest")  # (one that missed stands there open)
 
 
 ## `f` has got to `peer`, who stands at `at` and looks along `look`.
@@ -411,7 +418,7 @@ func _reach(f: Foe, peer: int, at: Vector3, look: Vector3) -> void:
 			_walk(f, -f.face * 1.2)
 			hurt(f, PARRY_HURTS, peer)
 			return
-		_shield_takes(h, 1.0 if f.kind == SHARDLING else 1.6 if f.kind == LANCER else 2.2)
+		_shield_takes(h, 1.0 if f.kind in [SHARDLING, LURELING] else 1.6 if f.kind == LANCER else 2.2)
 		events.append(["broken" if h.broken else "block", f.id, f.pos])
 		_do(f, "rest")
 		return
@@ -438,6 +445,8 @@ func _blow(f: Foe, points: float, from: Vector3, by: int, strong: bool) -> void:
 			through = GLANCES if f.act != "reel" and before > FRONT else 1.0
 		WARDEN:
 			through = 0.0 if not f.act in ["reel", "rest"] and before > WALL else 1.0
+		CLAWBACK:
+			through = GLANCES if not f.act in ["reel", "rest"] and before > -0.3 else 1.0
 		SQUALL:
 			through = 1.0 if f.act in ["aim", "rest", "reel"] else GLANCES
 		NightGlass.KIND:
@@ -578,6 +587,8 @@ static func _flat(v: Vector3) -> Vector3:
 
 ## `f` goes `by` along the ground, or as near to that as it can. False: something is in the way.
 func _walk(f: Foe, by: Vector3) -> bool:
+	if f.kind == LURELING:
+		return _swim(f, by)
 	for turn: float in [0.0, 0.7, -0.7, 1.4]:
 		if turn != 0.0 and f.act == "go":
 			break
@@ -588,6 +599,25 @@ func _walk(f: Foe, by: Vector3) -> bool:
 		f.pos = Vector3(to.x, y, to.z)
 		return true
 	return false
+
+
+## `f` swims `by`, or not at all: false.
+func _swim(f: Foe, by: Vector3) -> bool:
+	for turn: float in [0.0, 0.8, -0.8]:
+		if turn != 0.0 and f.act == "go":
+			break
+		var to := f.pos + by.rotated(Vector3.UP, turn * f.spin)
+		if allowed.is_valid() and not bool(allowed.call(to)) or wall.is_valid() and wall.call(f.pos + Vector3(0, 0.6, 0), to + Vector3(0, 0.6, 0) + by.normalized() * 0.5) != null:
+			continue
+		f.pos = to
+		return true
+	return false
+
+
+## It keeps to the height of whoever it is after.
+func _dive_after(f: Foe, y: float, delta: float) -> void:
+	if f.kind == LURELING and absf(y - f.pos.y) > 0.15:
+		_swim(f, Vector3(0, clampf(y - f.pos.y, -4.5 * delta, 4.5 * delta), 0))
 
 
 # --- For the others ---------------------------------------------------------------------------------

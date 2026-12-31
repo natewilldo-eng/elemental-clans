@@ -64,6 +64,8 @@ const NEAR_FOR_USE := 14.0
 const STORM := 20
 ## S23-4: and of the one on the Eye (WrightSync).
 const EYE := 21
+## S24-2: and of the one for the light of Bellhaven's harbour (TideSync).
+const DEEP := 22
 
 var is_host := true
 var local_peer := 1
@@ -73,6 +75,7 @@ var spires: LightspireSync
 ## S23-3. Optional.
 var storm: StormSync
 var wright: WrightSync
+var tides: TideSync
 ## Callable() -> {peer: Node3D}.
 var bodies: Callable
 ## HOST. Callable(peer) -> bool: dazed, on a break, in a story scene: nobody goes after them.
@@ -118,7 +121,7 @@ func setup(p_building: BuildingController, p_seed: int, p_spires: LightspireSync
 	is_host = host_mode == 1
 	rng.randomize()
 	if is_host:
-		fight.floor_at = func(at: Vector3, reach: int) -> float: return RaidSync.ground(building, at, reach)
+		fight.floor_at = ground
 		fight.allowed = is_dark
 		fight.wall = wall
 		fight.other = other
@@ -140,7 +143,14 @@ func peaceful() -> bool:
 func is_dark(at: Vector3) -> bool:
 	var x := floori(at.x)
 	var z := floori(at.z)
-	return Lightspire.on(world_seed, x, z) and not Lightspire.is_lit(world_seed, x, z) or storm != null and (storm.is_wild(at) or waves.get("spire") == EYE and StormIsles.on_eye(world_seed, at))
+	return Lightspire.on(world_seed, x, z) and not Lightspire.is_lit(world_seed, x, z) or storm != null and (storm.is_wild(at) or waves.get("spire") == EYE and StormIsles.on_eye(world_seed, at)) or tides != null and tides.is_wild(at)
+
+
+## The ground to stand on at `at`: under water the sea bed is that too (S24-2).
+func ground(at: Vector3, reach: int) -> float:
+	if tides != null and Bellhaven.deep_down(world_seed, at):
+		return DeepPlaces.bed(at, reach, func(c: Vector3i) -> bool: return BuildingController.is_solid(building.block_at(c)))
+	return RaidSync.ground(building, at, reach)
 
 
 ## Where something solid is on the way from `from` to `to`, or null.
@@ -291,9 +301,20 @@ func spot_near(at: Vector3, near: float, far: float) -> Variant:
 		var p := at + Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU) * rng.randf_range(near, far)
 		if not is_dark(p):
 			continue
-		var y := RaidSync.ground(building, p, 7)
+		var y := ground(p, 7)
 		if not is_nan(y):
 			return Vector3(p.x, y, p.z)
+	return null
+
+
+## HOST. The same for one of `kind`: a fish wants free water, no ground.
+func spot_for(kind: String, at: Vector3, near: float, far: float) -> Variant:
+	if kind != CrystalFight.LURELING:
+		return spot_near(at, near, far)
+	for k in 14:
+		var p := at + Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU) * rng.randf_range(near, far) + Vector3(0, rng.randf_range(-1.0, 2.5), 0)
+		if is_dark(p) and BlockLibrary.is_water(building.block_at(Vector3i(p.floor()))) and wall(at + Vector3(0, 1.2, 0), p + Vector3(0, 0.6, 0)) == null:
+			return p
 	return null
 
 
@@ -306,7 +327,7 @@ func _roam(people: Dictionary) -> void:
 		return
 	for peer: int in people:
 		var at: Vector3 = people[peer]
-		if not is_dark(at) or at.y < TerrainGenerator.SEA_LEVEL - 2:
+		if not is_dark(at) or at.y < TerrainGenerator.SEA_LEVEL - 2 and not (tides != null and tides.is_wild(at)):
 			continue
 		if fight.foes.values().any(func(f: CrystalFight.Foe) -> bool: return f.pos.distance_to(at) < CROWDED):
 			_pack_wait[peer] = rng.randf_range(NEXT_PACK.x, NEXT_PACK.y)
@@ -328,14 +349,16 @@ func pack(at: Vector3, players: int, only: String = "") -> int:
 	var isle := StormTowers.isle_of(world_seed, at) if storm != null else 0
 	if isle > 0:
 		kinds = StormTowers.pack(isle, kinds.size(), rng)
+	if tides != null and tides.is_wild(at):
+		kinds = TideSync.pack(players, rng)
 	if only != "":
 		kinds = [only]
-	var middle: Variant = spot_near(at, PACK_NEAR, PACK_FAR)
+	var middle: Variant = spot_for(kinds[0], at, PACK_NEAR, PACK_FAR)
 	if middle == null:
 		return 0
 	var n := 0
 	for kind in kinds:
-		var p: Variant = spot_near(middle, 0.5, 4.5)
+		var p: Variant = spot_for(kind, middle, 0.5, 4.5)
 		if p != null and fight.rise(kind, p) > 0:
 			n += 1
 	return n
@@ -367,7 +390,7 @@ func _next_wave() -> void:
 	for at: Vector3 in _people(all).values():
 		n += 1 if at.distance_to(heart) < HOLDS else 0
 	fight.crowd = clampi(n, 1, 6)
-	_queue = StormTowers.wave(waves.wave, fight.crowd) if waves.spire == STORM else GaleWalker.wave(waves.wave, fight.crowd) if waves.spire == EYE else CrystalFight.great_wave(waves.wave, fight.crowd) if waves.spire == Lightspire.GREAT else CrystalFight.wave(waves.wave, fight.crowd)
+	_queue = TideSync.wave(waves.wave, fight.crowd) if waves.spire == DEEP else StormTowers.wave(waves.wave, fight.crowd) if waves.spire == STORM else GaleWalker.wave(waves.wave, fight.crowd) if waves.spire == EYE else CrystalFight.great_wave(waves.wave, fight.crowd) if waves.spire == Lightspire.GREAT else CrystalFight.wave(waves.wave, fight.crowd)
 	waves.left = _queue.size()
 	_tell_waves()
 
@@ -380,6 +403,8 @@ func _heart() -> Vector3:
 func heart_of(i: int) -> Vector3:
 	if i == EYE:
 		return StormTowers.eye_ground(world_seed)
+	if i == DEEP:
+		return DeepPlaces.spot(world_seed, DeepPlaces.HARBOUR)
 	return StormTowers.brake(world_seed) if i == STORM else Vector3(Lightspire.sites(world_seed)[i].heart) + Vector3(0.5, 0, 0.5)
 
 
@@ -394,7 +419,7 @@ func _run_waves(delta: float, people: Dictionary) -> void:
 		_nobody = 0.0
 	else:
 		_nobody += delta
-		if _nobody > (GIVEN_UP_GREAT if waves.spire in [Lightspire.GREAT, EYE] else GIVEN_UP):
+		if _nobody > (GIVEN_UP_GREAT if waves.spire in [Lightspire.GREAT, EYE, DEEP] else GIVEN_UP):
 			_reached[waves.spire] = waves.wave
 			for f: CrystalFight.Foe in fight.foes.values():
 				f.again = false
@@ -407,13 +432,15 @@ func _run_waves(delta: float, people: Dictionary) -> void:
 				storm.fought(false)
 			elif was == EYE:
 				wright.fought(false)
+			elif was == DEEP:
+				tides.fought(false)
 			return
 	_pause -= delta
 	if _pause > 0.0:
 		return
 	if not _queue.is_empty():
 		_pause = ONE_EVERY
-		var at: Variant = spot_near(heart, 9.0, 17.0)
+		var at: Variant = spot_for(_queue[0], heart + Vector3(0, 1.5 if waves.spire == DEEP else 0.0, 0), 9.0, 17.0)
 		var id := fight.rise(_queue[0], at) if at != null else 0
 		if id > 0:
 			if CrystalFight.is_great(_queue[0]):
@@ -439,6 +466,8 @@ func _run_waves(delta: float, people: Dictionary) -> void:
 		storm.fought(true)
 	elif was == EYE:
 		wright.fought(true)
+	elif was == DEEP:
+		tides.fought(true)
 	else:
 		spires.release()
 
@@ -604,9 +633,9 @@ func goals_at(at: Vector3) -> Dictionary:
 			{"text": Strings.t("combat.goal.stage", {"n": int(waves.wave) + 1, "all": GaleWalker.STAGES}), "done": false},
 			{"text": Strings.t("storm.goal.plates", {"n": ceili(float(him[0].whole) * 100.0) if not him.is_empty() else 100}), "done": false},
 			{"text": Strings.t("storm.goal.rod" if act == "rod" else "storm.goal.open" if act in ["rest", "reel"] else "storm.goal.firm"), "done": false}]}
-	return {"title": Strings.t("combat.goal.title" if waves.spire != STORM else "storm.goal.title_4"), "lines": [
+	return {"title": Strings.t("tide.goal.title_3" if waves.spire == DEEP else "combat.goal.title" if waves.spire != STORM else "storm.goal.title_4"), "lines": [
 		{"text": Strings.t("combat.goal.wave", {"n": mini(int(waves.wave) + 1, waves.of), "all": waves.of}), "done": false},
-		{"text": Strings.t("combat.goal.left", {"n": waves.left}), "done": int(waves.left) == 0}]}
+		{"text": Strings.t("tide.goal.left" if waves.spire == DEEP else "combat.goal.left", {"n": waves.left}), "done": int(waves.left) == 0}]}
 
 
 func receive_state(d: Variant) -> void:

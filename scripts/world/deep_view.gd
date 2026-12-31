@@ -125,7 +125,10 @@ func _plant() -> void:
 		var r := TerrainGenerator.roll(world_seed ^ 0x63, k, 3)
 		if built.has(cell) or mini(absi(off.x), absi(off.y)) < 4 and out < 66.0 or Bellhaven.weight(world_seed, cell.x, cell.y) < 0.35:
 			continue
-		var kelp := g < -0.02
+		var place := DeepPlaces.at_site(world_seed, p.x, p.y, 13.0)
+		if place >= 0 and place != DeepPlaces.KELP:
+			continue  # (S24-2: room for what is there)
+		var kelp := g < -0.02 or absi(off.x) < 24 and off.y > 40  # (and the kelp forest is one)
 		if not kelp and r > 0.6:
 			continue
 		var mm := _kelp if kelp else _fans

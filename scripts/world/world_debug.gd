@@ -259,12 +259,24 @@ func cmd_storm(args: PackedStringArray) -> String:
 	return Strings.t("debug.storm")
 
 
-## S24-1: /deep: to the raft over Bellhaven; /deep city: down to its square (host).
+## S24-1: /deep: to the raft over Bellhaven; /deep city: down to its square; /deep 1 to 4: to a place round it (S24-2); /deep win: the hammer of the
+## place you are at; /deep bell: all four (host).
 func cmd_deep(args: PackedStringArray) -> String:
 	if not w.edit_sync.is_host or w.local_player == null:
 		return Strings.t("debug.host_only")
 	if not Bellhaven.exists():
 		return Strings.t("debug.deep_no")
+	var p := w.local_player as PlayerController
+	var to := args[0] if args.size() > 0 else ""
+	if to in ["1", "2", "3", "4"]:
+		var i := to.to_int() - 1
+		p.respawn(DeepPlaces.spot(w.world_seed, i) - Vector3(DeepPlaces.way(i).x, 0, DeepPlaces.way(i).y) * (12.0 if i != DeepPlaces.KELP else 27.0) + Vector3(0, 2, 0))
+		return Strings.t("debug.deep")
+	if to in ["win", "bell"]:
+		for i in DeepPlaces.COUNT:
+			if to == "bell" or DeepPlaces.at_site(w.world_seed, p.global_position.x, p.global_position.z, 24.0) == i:
+				w.tides.win(i)
+		return Strings.t("debug.deep")
 	(w.local_player as PlayerController).respawn(Bellhaven.square_spot(w.world_seed) if args.size() > 0 and args[0] == "city" else Bellhaven.raft_spot(w.world_seed))
 	return Strings.t("debug.deep")
 
