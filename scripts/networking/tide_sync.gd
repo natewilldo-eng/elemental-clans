@@ -33,6 +33,8 @@ const ALONE := 25.0
 
 var building: BuildingController
 var combat: CombatSync
+## S24-3. Optional.
+var salvor: SalvorSync
 var world_seed := 0
 var is_host := true
 var local_peer := 1
@@ -87,6 +89,9 @@ func to_save() -> Dictionary:
 ## Whether the creatures of the deep may be at `at`: in the dark water, not near the city, nor where somebody has something quiet to do.
 ## Once the harbour burns again they keep to the deeps far away.
 func is_wild(at: Vector3) -> bool:
+	if salvor != null and salvor.is_on():  # (everywhere but in the city, and not on its very doorstep)
+		return Bellhaven.deep_down(world_seed, at) and not Bellhaven.in_dome(world_seed, at) \
+			and (at.y > Bellhaven.FLOOR + 7.0 or Vector2(at.x, at.z).distance_to(Bellhaven.center(world_seed)) > 35.5)
 	if not Bellhaven.deep_down(world_seed, at) or Vector2(at.x, at.z).distance_to(Bellhaven.center(world_seed)) < 41.0:
 		return false
 	if fighting():
@@ -136,6 +141,8 @@ func stream_at(at: Vector3) -> Vector3:
 		out += DeepPlaces.current(world_seed, now(), at, DeepPlaces.guide_at(world_seed, led))
 	if not won.has(DeepPlaces.CHIMNEY) or DeepPlaces.in_vent(world_seed, at) >= 0:  # (afterwards the bursts are there to play in)
 		out += DeepPlaces.rush(world_seed, now(), at)
+	if salvor != null:
+		out += salvor.pull_at(at)
 	return out
 
 
@@ -246,7 +253,11 @@ func handle_use(peer: int, what: Variant) -> String:
 			win(DeepPlaces.CHIMNEY)
 		"harbour":
 			if won.has(DeepPlaces.HARBOUR):
-				return "done"
+				if salvor == null or not rang:
+					return "done"
+				if salvor.begin() != "":
+					return "busy"
+				return ""
 			if not combat.waves.is_empty():
 				return "busy"
 			if combat.begin_waves(CombatSync.DEEP):
@@ -368,12 +379,14 @@ func in_use(what: String) -> bool:
 		"crank":
 			return not won.has(DeepPlaces.CHIMNEY)
 		"harbour":
-			return not won.has(DeepPlaces.HARBOUR) and combat.waves.is_empty()
+			return (not won.has(DeepPlaces.HARBOUR) or rang and salvor != null) and combat.waves.is_empty()
 	return true
 
 
 ## What the goal card says at `at`.
 func goals_at(at: Vector3) -> Dictionary:
+	if rang and salvor != null and not salvor.beaten and Bellhaven.exists() and Bellhaven.deep_down(world_seed, at):
+		return {"title": Strings.t("salvor.goal.title"), "lines": [{"text": Strings.t("salvor.goal.call"), "done": false}, {"text": Strings.t("salvor.goal.ready"), "done": false}]}
 	if not Bellhaven.exists() or rang or not Bellhaven.deep_down(world_seed, at):
 		return {}
 	var i := DeepPlaces.at_site(world_seed, at.x, at.z, 24.0)

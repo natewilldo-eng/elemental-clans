@@ -463,3 +463,14 @@ at the same setting, and the full tests pass.
 - [x] The chimney: sinking water beats every swimmer, and bursts from brass vents carry one from ledge to ledge up to the crank.
 - [x] The harbour: lighting the drowned lamp brings waves of lurelings and clawbacks (at once lit in Peaceful). Until then small packs roam the open deep.
 - [x] Thanks for everybody near, four hammers at the great bell on the square, and the bell to ring. Saved as `tides` (format 58).
+
+### S24-3: The Salvor (2026-12-31; plan: docs/BELLHAVEN.md)
+
+- Once the great bell of Bellhaven has rung, the harbour light calls him (right click). In a Peaceful world he sees that somebody lives there and leaves.
+- First his ship hangs grapnels in the dome: each glows, heaves and flings off whoever is near, and can be struck while it hangs loose. Lurelings and
+  powder kegs come with it. Then he himself, in an iron crab, in three stages: charge, stamp, chain hook, kegs, whirlpool, furnace.
+- A keg goes where one looks when a blade strikes it, and off at once when an arrow does; beside the crab it breaks it open.
+- The whirlpool drags everybody round and in and throws them out; whoever swims off at once gets away. Each peer carries its own swimmer.
+- Swimmers can step quickly aside too (Q). Guests are told of the waves at the harbour (they were not since S24-2).
+- For everybody there: light, pearl lamps, storm glass, iron, and his brass helm to wear. He can be called back.
+- Debug: `/deep salvor`, `/deep crab`.

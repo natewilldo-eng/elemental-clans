@@ -112,6 +112,8 @@ var diving_bell: DivingBell
 var deep_view: DeepView
 var storm: StormSync
 var tides: TideSync
+var salvor: SalvorSync
+var salvor_view: SalvorView
 var deep_places: DeepPlacesView
 var storm_towers: StormTowersView
 var wright: WrightSync
@@ -369,6 +371,9 @@ func _ready() -> void:
 	tides = TideSync.new()
 	tides.name = "TideSync"  # same path on every peer: its RPCs depend on it
 	add_child(tides)
+	salvor = SalvorSync.new()
+	salvor.name = "SalvorSync"  # same path on every peer: its RPCs depend on it
+	add_child(salvor)
 	wright = WrightSync.new()
 	wright.name = "WrightSync"  # same path on every peer: its RPCs depend on it
 	add_child(wright)
@@ -512,6 +517,7 @@ func _start(p_seed: int) -> void:
 		baron.keepsake_given.connect(accessory_sync.tell)
 		combat.keepsake_given.connect(accessory_sync.tell)
 		wright.keepsake_given.connect(accessory_sync.tell)
+		salvor.keepsake_given.connect(accessory_sync.tell)
 		memory.accessories = mm.accessories
 		memory.paints_given.connect(accessory_sync.tell)
 		accessory_sync.attach(mm.accessories, 1 if edit_sync.is_host else 0)
@@ -836,6 +842,7 @@ func _start(p_seed: int) -> void:
 		king.load_saved(save.envelope.get("king"))
 		storm.receive(save.envelope.get("storm"), false)
 		tides.receive(save.envelope.get("tides"), false)
+		salvor.load_saved(save.envelope.get("salvor"))
 	villages.setup(world_seed, building, npc_sync, 1 if edit_sync.is_host else 0, save.envelope.get("villages") if not save.is_empty() else null)
 	trades.towns = towns
 	trades.setup(world_seed, building, villages, 1 if edit_sync.is_host else 0, save.envelope.get("trades") if not save.is_empty() else null)
@@ -977,6 +984,7 @@ func _start(p_seed: int) -> void:
 		saver.lightspire = lightspire.to_save
 		saver.storm = storm.to_save
 		saver.tides = tides.to_save
+		saver.salvor = salvor.to_save
 		saver.ending = ending.to_save
 		saver.towns = towns.to_save
 		saver.trades = trades.to_save
@@ -1196,7 +1204,7 @@ func _setup_mist() -> void:
 	breath.name = "BreathWatch"
 	breath.setup(health, building.block_at, 1 if edit_sync.is_host else 0)
 	breath.bodies = _player_bodies
-	breath.air_at = func(head: Vector3) -> bool: return Bellhaven.has_air(world_seed, head)
+	breath.air_at = func(head: Vector3) -> bool: return Bellhaven.has_air(world_seed, head) or salvor.has_air(head)
 	breath.has_helmet = func(peer: int) -> bool:
 		var inv: Inventory = building.inventories.get(peer) if edit_sync.is_host else null
 		if not edit_sync.is_host and peer == breath.local_peer:
@@ -1720,6 +1728,8 @@ func _setup_local_player() -> void:
 			here = king.goals_at(p.global_position)
 		if here.is_empty():
 			here = wright.goals_at(p.global_position)
+		if here.is_empty():
+			here = salvor.goals_at(p.global_position)
 		if here.is_empty():
 			here = combat.goals_at(p.global_position)
 		if here.is_empty():
@@ -2511,6 +2521,18 @@ func _setup_tides(seconds: Callable) -> void:
 			if tides.won.size() == DeepPlaces.COUNT:
 				story.told.emit(Strings.t("ui.tide.all")))
 	tides.setup(building, world_seed, 1 if edit_sync.is_host else 0)
+	salvor.combat = combat
+	salvor.accessories = MultiplayerManager.accessories
+	salvor.bodies = _player_bodies
+	salvor.id_for = booklet._id_of
+	salvor.local_peer = heart.local_peer
+	combat.salvor = salvor
+	tides.salvor = salvor
+	salvor.prize.connect(func(helm: bool, full: bool) -> void:
+		story.told.emit(Strings.t("ui.salvor.prize_helm" if helm else "ui.salvor.prize"))
+		if full:
+			story.told.emit(Strings.t("ui.tide.full")))
+	salvor.setup(building, world_seed, 1 if edit_sync.is_host else 0)
 	if DisplayServer.get_name() == "headless":
 		return
 	deep_places = DeepPlacesView.new()
@@ -2521,6 +2543,11 @@ func _setup_tides(seconds: Callable) -> void:
 		if hand_view != null:
 			hand_view.swing()
 	add_child(deep_places)
+	salvor_view = SalvorView.new()
+	salvor_view.name = "SalvorView"
+	salvor_view.me = storm_winds.me
+	salvor_view.setup(salvor)
+	add_child(salvor_view)
 
 
 ## S22-2: the crystal creatures there, and the weapons of light.

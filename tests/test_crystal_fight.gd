@@ -38,8 +38,8 @@ func _heard(f: CrystalFight, what: String) -> bool:
 
 func test_each_shows_what_is_coming_before_it_strikes() -> void:
 	for kind: String in CrystalFight.KINDS:
-		if kind == GaleWalker.KIND:
-			continue  # (it warns of each thing in its own way: test_wright.gd)
+		if kind in [GaleWalker.KIND, Salvor.KIND, Salvor.CLAMP, Salvor.KEG]:
+			continue  # (they warn of each thing in their own way: test_wright.gd, test_salvor.gd)
 		var f := _fight()
 		f.rise(kind, Vector3(0, 0, -9))
 		_run(f, 25.0, func() -> bool: return _heard(f, "aim"))
@@ -219,5 +219,5 @@ func test_what_guests_are_told_is_read_with_care() -> void:
 	_one(f, LANCER, 4.0)
 	var got: Dictionary = CrystalFight.read_state(bytes_to_var(var_to_bytes(f.state())))
 	assert_eq([got.size(), got.values()[0].kind, got.values()[0].whole], [1, LANCER, 1.0])
-	for bad: Variant in [null, 3, [1], [[1, 0, 0, 0.0, Vector3.ZERO, 0.0]], [[1, 9, 0, 0.0, Vector3.ZERO, 0.0, 5]], [[1, 0, 0, NAN, Vector3.ZERO, 0.0, 5]]]:
+	for bad: Variant in [null, 3, [1], [[1, 0, 0, 0.0, Vector3.ZERO, 0.0]], [[1, 99, 0, 0.0, Vector3.ZERO, 0.0, 5]], [[1, 0, 0, NAN, Vector3.ZERO, 0.0, 5]]]:
 		assert_true(CrystalFight.read_state(bad) == null, str(bad))

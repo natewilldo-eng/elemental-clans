@@ -43,6 +43,11 @@ means to haul it up and sell the glass, and he does not care that the dome falls
 be about as hard as the Stormwright, which the family called perfect, and as unpredictable: he opens a **whirlpool** that drags everybody round
 and throws them out somewhere else.
 
+How it goes: ring the great bell, then signal him with the light of the harbour (so nobody is surprised, and everybody is armed). First his ship hangs
+grapnels in the glass of the dome: each glows, heaves and flings off whoever is near, and then hangs loose for a moment. When they are off he walks in, in
+three stages: charges, stamps, a chain hook that reaches swimmers however high they are, powder kegs that can be knocked back at him, the whirlpool, and
+a furnace that draws everybody in and can be choked. A simulated player loses about as many hearts to him as to the Stormwright (tests/test_salvor.gd).
+
 ## What does not change
 
 - Nobody loses their things or their pets. Peaceful: no drowning and no fighting, and everything can be seen.
@@ -55,8 +60,8 @@ and throws them out somewhere else.
 |------|------|-------|
 | 1 (S24-1) | The basin, the city, the bell and the raft, bubbles and the helmet, the way there | built (2026-12-30) |
 | 2 (S24-2) | The four places and their challenges, the creatures | built (2026-12-30) |
-| 3 (S24-3) | The Salvor, his crab and the whirlpool; what there is to befriend | planned |
-| 4 (S24-4) | What comes home: things to build with, a small submarine | idea |
+| 3 (S24-3) | The Salvor, his grapnels, his crab and the whirlpool | built (2026-12-31) |
+| 4 (S24-4) | What there is to befriend; what comes home: things to build with, a small submarine | idea |
 
 After it, a **frozen land**: the family wants an ascent there with grappling hooks, and crevasses to climb through and out of (2026-12-30).
 

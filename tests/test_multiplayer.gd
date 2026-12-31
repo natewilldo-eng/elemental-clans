@@ -76,9 +76,9 @@ func test_the_player_name_is_kept_between_launches() -> void:
 	GameSettings.path = old_path
 
 func test_refusal_message_is_readable() -> void:
-	var r := MM.check_hello(99, ID_A, [])
+	var r := MM.check_hello(9999, ID_A, [])
 	var text := Strings.t(r.key, r.params)
-	assert_true(text.contains("99") and text.contains(str(MM.PROTOCOL_VERSION)), text)
+	assert_true(text.contains("9999") and text.contains(str(MM.PROTOCOL_VERSION)), text)
 	assert_false(text.contains("{"), "every placeholder filled: " + text)
 
 

@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "comment": "S22-2: fighting on Lightspire (LightWeapons, CrystalFight). Distances in blocks, times in seconds, hurts in half hearts. blade: quick and strong swings (damage, reach, wait until the next; strong: how long the button is held). shield: parry: put up this shortly before a blow it throws it back; cost: what a blow takes of its strength (1 is all of it), back: how much comes back a second, again: how much it needs before it can be raised once it has given way. bow: draw: time to draw it fully; slow/fast: speed of an arrow; weak/hard: its damage; falls: how it is pulled down; glows: how long it shines where it struck. step: the quick step aside. armor: how much of a blow comes through. foes: aim: how long they show what is coming; go_fast and go_seconds: the leap or charge; rest: after it; open: how long a lancer that missed can be struck from anywhere; drops: light shards; lift: thrown up in the air (else 3). wind: the gust of a wind blade.",
+  "comment": "S22-2: fighting on Lightspire (LightWeapons, CrystalFight). Distances in blocks, times in seconds, hurts in half hearts. blade: quick and strong swings (damage, reach, wait until the next; strong: how long the button is held). shield: parry: put up this shortly before a blow it throws it back; cost: what a blow takes of its strength (1 is all of it), back: how much comes back a second, again: how much it needs before it can be raised once it has given way. bow: draw: time to draw it fully; slow/fast: speed of an arrow; weak/hard: its damage; falls: how it is pulled down; glows: how long it shines where it struck. step: the quick step aside. armor: how much of a blow comes through. foes: aim: how long they show what is coming; go_fast and go_seconds: the leap or charge; rest: after it; open: how long a lancer that missed can be struck from anywhere; drops: light shards; lift: thrown up in the air (else 3). high: how far above its feet a charge still reaches somebody (else 2.2). breaks: what a keg does to whatever it goes off beside. wind: the gust of a wind blade.",
   "blade": {"quick": 2.0, "strong": 5.0, "reach": 3.6, "strong_reach": 4.2, "wait": 0.36, "strong_wait": 0.7, "hold": 0.55},
   "shield": {"parry": 0.32, "cost": 0.34, "back": 0.3, "again": 0.6},
   "bow": {"draw": 0.9, "least": 0.2, "slow": 14.0, "fast": 42.0, "weak": 1.0, "hard": 3.5, "falls": 11.0, "glows": 25.0, "wait": 0.25},
@@ -17,6 +17,11 @@
     "stormwright": {"hp": 78.0, "speed": 3.6, "ring": 7.5, "reach": 2.2, "hurts": 4, "jump_hurts": 4, "gale_hurts": 1, "pulse_hurts": 3, "lightning": 9.0, "aim": 1.2, "go_fast": 16.5, "go_seconds": 1.1, "rest": 1.8, "open": 3.4, "tall": 1.9, "wide": 1.7, "drops": 6, "push": 13.0},
     "lureling": {"hp": 7.0, "speed": 4.2, "ring": 6.0, "reach": 1.4, "hurts": 2, "aim": 0.95, "go_fast": 16.0, "go_seconds": 0.6, "rest": 0.9, "open": 1.9, "tall": 0.8, "wide": 0.8, "drops": 1, "push": 8.0},
     "clawback": {"hp": 13.0, "speed": 3.4, "ring": 5.0, "reach": 1.7, "hurts": 2, "aim": 1.1, "go_fast": 12.0, "go_seconds": 0.7, "rest": 1.4, "open": 2.6, "tall": 0.9, "wide": 1.1, "drops": 3, "push": 9.0, "lift": 12.0},
+    "salvor": {"hp": 54.0, "speed": 3.4, "ring": 9.0, "reach": 2.7, "high": 3.4, "hurts": 4, "jump_hurts": 4, "hook_hurts": 2, "whirl_hurts": 1, "pulse_hurts": 3, "choke": 14.0, "aim": 1.2, "go_fast": 16.5, "go_seconds": 1.15, "rest": 1.9, "open": 3.3, "tall": 2.6, "wide": 2.5, "drops": 6, "push": 13.0},
+    "clamp": {"hp": 15.0, "hurts": 1, "aim": 1.3, "rest": 2.8, "tall": 0.9, "wide": 0.8, "drops": 3, "push": 12.0, "lift": 7.0},
+    "keg": {"hp": 1.0, "speed": 3.6, "hurts": 2, "breaks": 9.0, "tall": 0.5, "wide": 0.6, "drops": 0, "push": 11.0, "lift": 11.0},
+    "hook": {"push": 15.0, "lift": 5.0},
+    "whirl": {"push": 13.0, "lift": 9.0},
     "gale": {"push": 15.0, "lift": 7.0},
     "iron_kite": {"push": 9.0},
     "rain": {"hurts": 2, "push": 5.0}

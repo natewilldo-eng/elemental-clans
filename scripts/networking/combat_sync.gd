@@ -66,6 +66,9 @@ const STORM := 20
 const EYE := 21
 ## S24-2: and of the one for the light of Bellhaven's harbour (TideSync).
 const DEEP := 22
+## S24-3: and of the one with the Salvor (SalvorSync). Whoever is this near its middle, between the city and the harbour, holds it.
+const SALVAGE := 23
+const SALVAGE_HOLDS := 66.0
 
 var is_host := true
 var local_peer := 1
@@ -76,6 +79,7 @@ var spires: LightspireSync
 var storm: StormSync
 var wright: WrightSync
 var tides: TideSync
+var salvor: SalvorSync
 ## Callable() -> {peer: Node3D}.
 var bodies: Callable
 ## HOST. Callable(peer) -> bool: dazed, on a break, in a story scene: nobody goes after them.
@@ -373,6 +377,8 @@ func begin_waves(i: int) -> bool:
 		return false
 	if i == EYE:
 		of = GaleWalker.STAGES
+	if i == SALVAGE:
+		of = Salvor.WAVES
 	if i == Lightspire.GREAT:
 		of = CrystalFight.GREAT_WAVES
 	waves = {"spire": i, "wave": mini(int(_reached.get(i, 0)), of - 1), "of": of, "left": 0}
@@ -383,14 +389,25 @@ func begin_waves(i: int) -> bool:
 	return true
 
 
+## Where one of `kind` comes in the fight with the Salvor, or null.
+func _salvage_spot(kind: String, people: Dictionary) -> Variant:
+	if kind == Salvor.CLAMP:
+		return Salvor.clamp_at(world_seed, _queue.count(kind) - 1)
+	var harbour := DeepPlaces.spot(world_seed, DeepPlaces.HARBOUR)
+	if kind == Salvor.KIND:
+		return spot_near(harbour, 5.0, 11.0)
+	var out := people.values().filter(is_dark)  # (the fish come to whoever is outside)
+	return spot_for(kind, (out[rng.randi() % out.size()] as Vector3) if not out.is_empty() else harbour + Vector3(0, 2, 0), 8.0, 15.0)
+
+
 func _next_wave() -> void:
 	var heart := _heart()
 	var n := 0
 	var all: Dictionary = bodies.call() if bodies.is_valid() else {}
 	for at: Vector3 in _people(all).values():
-		n += 1 if at.distance_to(heart) < HOLDS else 0
+		n += 1 if at.distance_to(heart) < (SALVAGE_HOLDS if waves.spire == SALVAGE else HOLDS) else 0
 	fight.crowd = clampi(n, 1, 6)
-	_queue = TideSync.wave(waves.wave, fight.crowd) if waves.spire == DEEP else StormTowers.wave(waves.wave, fight.crowd) if waves.spire == STORM else GaleWalker.wave(waves.wave, fight.crowd) if waves.spire == EYE else CrystalFight.great_wave(waves.wave, fight.crowd) if waves.spire == Lightspire.GREAT else CrystalFight.wave(waves.wave, fight.crowd)
+	_queue = Salvor.wave(waves.wave, fight.crowd) if waves.spire == SALVAGE else TideSync.wave(waves.wave, fight.crowd) if waves.spire == DEEP else StormTowers.wave(waves.wave, fight.crowd) if waves.spire == STORM else GaleWalker.wave(waves.wave, fight.crowd) if waves.spire == EYE else CrystalFight.great_wave(waves.wave, fight.crowd) if waves.spire == Lightspire.GREAT else CrystalFight.wave(waves.wave, fight.crowd)
 	waves.left = _queue.size()
 	_tell_waves()
 
@@ -405,21 +422,24 @@ func heart_of(i: int) -> Vector3:
 		return StormTowers.eye_ground(world_seed)
 	if i == DEEP:
 		return DeepPlaces.spot(world_seed, DeepPlaces.HARBOUR)
+	if i == SALVAGE:
+		return DeepPlaces.spot(world_seed, DeepPlaces.HARBOUR).lerp(Vector3(Bellhaven.square_spot(world_seed)), 0.42)
 	return StormTowers.brake(world_seed) if i == STORM else Vector3(Lightspire.sites(world_seed)[i].heart) + Vector3(0.5, 0, 0.5)
 
 
 func _run_waves(delta: float, people: Dictionary) -> void:
 	if waves.is_empty():
 		return
+	var holds := SALVAGE_HOLDS if waves.spire == SALVAGE else HOLDS
 	if waves.spire < STORM and (spires.waking != waves.spire or not spires.held):
 		_end_waves()
 		return
 	var heart := _heart()
-	if people.values().any(func(at: Vector3) -> bool: return at.distance_to(heart) < HOLDS):
+	if people.values().any(func(at: Vector3) -> bool: return at.distance_to(heart) < holds):
 		_nobody = 0.0
 	else:
 		_nobody += delta
-		if _nobody > (GIVEN_UP_GREAT if waves.spire in [Lightspire.GREAT, EYE, DEEP] else GIVEN_UP):
+		if _nobody > (GIVEN_UP_GREAT if waves.spire in [Lightspire.GREAT, EYE, DEEP, SALVAGE] else GIVEN_UP):
 			_reached[waves.spire] = waves.wave
 			for f: CrystalFight.Foe in fight.foes.values():
 				f.again = false
@@ -434,17 +454,19 @@ func _run_waves(delta: float, people: Dictionary) -> void:
 				wright.fought(false)
 			elif was == DEEP:
 				tides.fought(false)
+			elif was == SALVAGE:
+				salvor.fought(false)
 			return
 	_pause -= delta
 	if _pause > 0.0:
 		return
 	if not _queue.is_empty():
 		_pause = ONE_EVERY
-		var at: Variant = spot_for(_queue[0], heart + Vector3(0, 1.5 if waves.spire == DEEP else 0.0, 0), 9.0, 17.0)
+		var at: Variant = _salvage_spot(_queue[0], people) if waves.spire == SALVAGE else spot_for(_queue[0], heart + Vector3(0, 1.5 if waves.spire == DEEP else 0.0, 0), 9.0, 17.0)
 		var id := fight.rise(_queue[0], at) if at != null else 0
 		if id > 0:
 			if CrystalFight.is_great(_queue[0]):
-				NightGlass.enter(fight.foes[id], waves.wave - (1 if waves.spire == Lightspire.GREAT else 0))
+				NightGlass.enter(fight.foes[id], waves.wave - (1 if waves.spire in [Lightspire.GREAT, SALVAGE] else 0))
 			_queue.pop_front()
 	var left := _queue.size() + fight.foes.size()
 	if left != int(waves.left):
@@ -468,6 +490,8 @@ func _run_waves(delta: float, people: Dictionary) -> void:
 		wright.fought(true)
 	elif was == DEEP:
 		tides.fought(true)
+	elif was == SALVAGE:
+		salvor.fought(true)
 	else:
 		spires.release()
 
@@ -655,7 +679,7 @@ func receive_events(list: Variant) -> void:
 
 
 func receive_waves(i: Variant, k: Variant, of: Variant, left: Variant) -> void:
-	if i is int and k is int and of is int and left is int and (i <= Lightspire.GREAT or i in [STORM, EYE]) and k >= 0 and of >= 0 and of < 20 and left >= 0:
+	if i is int and k is int and of is int and left is int and (i <= Lightspire.GREAT or i in [STORM, EYE, DEEP, SALVAGE]) and k >= 0 and of >= 0 and of < 20 and left >= 0:
 		waves = {} if i < 0 or of == 0 else {"spire": i, "wave": k, "of": of, "left": left}
 		waves_changed.emit()
 

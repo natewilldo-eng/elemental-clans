@@ -14,6 +14,8 @@ extends RefCounted
 ##   lureling:  (S24-2, the sea round Bellhaven) a fish with a lamp before its jaws: swims at the height of its prey, and snaps.
 ##   clawback:  (S24-2) a crab on the sea bed, whose shell turns every blow but from behind, or after it has missed. It throws people up.
 ##
+##   salvor, clamp, keg: (S24-3) the Salvor in his iron crab, his grapnels, his powder kegs (Salvor).
+##
 ##   act: rise -> stalk -> aim -> go -> rest or reel (open to any blow) -> stalk ...; "sink": nobody is left to go after
 ##
 ## Never after pets, villagers or anybody dazed. Places are blocks in the world, a foe's `pos` is the ground it stands on.
@@ -25,8 +27,8 @@ const BOLTLING := "boltling"
 const SQUALL := "squall"
 const LURELING := "lureling"
 const CLAWBACK := "clawback"
-const KINDS: Array[String] = [SHARDLING, LANCER, WARDEN, NightGlass.KIND, BOLTLING, SQUALL, GaleWalker.KIND, LURELING, CLAWBACK]
-const ACTS: Array[String] = ["rise", "stalk", "aim", "go", "rest", "reel", "sink", "jump", "rain", "drink", "gale", "rod"]
+const KINDS: Array[String] = [SHARDLING, LANCER, WARDEN, NightGlass.KIND, BOLTLING, SQUALL, GaleWalker.KIND, LURELING, CLAWBACK, Salvor.KIND, Salvor.CLAMP, Salvor.KEG]
+const ACTS: Array[String] = ["rise", "stalk", "aim", "go", "rest", "reel", "sink", "jump", "rain", "drink", "gale", "rod", "whirl", "hook", "swallow", "toss"]
 const RISE := 1.1
 const SINK := 1.2
 ## They go after whoever is this near, and give up after so long without anybody.
@@ -53,6 +55,8 @@ const PARRY_HURTS := 2.0
 ## One that reels feels a blow this much more.
 const OPEN := 1.5
 const STEP := 1.3
+## (S24-3: the iron crab climbs over what comes to its knees.)
+const STEP_CRAB := 3.1
 const MOST := 14
 const ARROW_LIFE := 5.0
 
@@ -145,7 +149,7 @@ static func num(kind: String, key: String) -> float:
 
 ## One that is fought in stages, by everybody together.
 static func is_great(kind: String) -> bool:
-	return kind == NightGlass.KIND or kind == GaleWalker.KIND
+	return kind == NightGlass.KIND or kind == GaleWalker.KIND or kind == Salvor.KIND
 
 
 func hands_of(peer: int) -> Hands:
@@ -251,6 +255,8 @@ func step(delta: float, people: Dictionary, looks: Dictionary) -> void:
 			continue
 		if f.kind == GaleWalker.KIND and f.act in ["stalk", "jump", "gale", "rod"]:
 			GaleWalker.step(self, f, delta, people, looks)
+			continue
+		if f.kind in [Salvor.KIND, Salvor.CLAMP, Salvor.KEG] and Salvor.step(self, f, delta, people, looks):
 			continue
 		match f.act:
 			"rise":
@@ -394,7 +400,7 @@ func _go(f: Foe, delta: float, people: Dictionary, looks: Dictionary) -> void:
 			continue
 		var at: Vector3 = people[peer]
 		var near := Geometry3D.get_closest_point_to_segment(at, was, f.pos)
-		if _flat(near - at).length() <= num(f.kind, "reach") and absf(near.y - at.y) < 2.2:
+		if _flat(near - at).length() <= num(f.kind, "reach") and absf(near.y - at.y) < maxf(num(f.kind, "high"), 2.2):
 			f.reached[peer] = true
 			_reach(f, peer, at, looks.get(peer, Vector3.FORWARD))
 			if f.act != "go":
@@ -428,7 +434,7 @@ func _reach(f: Foe, peer: int, at: Vector3, look: Vector3) -> void:
 ## `f` takes `points`. Gone at none.
 func hurt(f: Foe, points: float, by: int) -> void:
 	f.hp -= points
-	if f.act == "drink":
+	if f.act in ["drink", "swallow"]:
 		f.poured += points
 	if f.hp <= 0.01 and foes.has(f.id):
 		foes.erase(f.id)
@@ -438,9 +444,16 @@ func hurt(f: Foe, points: float, by: int) -> void:
 
 ## A blow from `from` lands on `f`. What it is worth: little on a lancer's front, unless it reels.
 func _blow(f: Foe, points: float, from: Vector3, by: int, strong: bool) -> void:
+	if f.kind == Salvor.KEG:
+		Salvor.light_it(f)
+		return
 	var before := _flat(from - f.pos).normalized().dot(f.face)
 	var through := 1.0
 	match f.kind:
+		Salvor.KIND:
+			through = 1.0 if Salvor.is_open(f) or f.act == "swallow" and before > 0.2 else Salvor.PLATES
+		Salvor.CLAMP:
+			through = 1.0 if f.act == "rest" else GLANCES
 		LANCER:
 			through = GLANCES if f.act != "reel" and before > FRONT else 1.0
 		WARDEN:
@@ -456,7 +469,7 @@ func _blow(f: Foe, points: float, from: Vector3, by: int, strong: bool) -> void:
 	var glances := through < 1.0
 	events.append(["glance" if glances else "struck", f.id, middle(f)])
 	hurt(f, points * (through if glances else OPEN if f.act == "reel" else 1.0), by)
-	if foes.has(f.id) and not glances and (f.kind == SHARDLING or not is_great(f.kind) and strong and f.act == "aim"):
+	if foes.has(f.id) and not glances and f.kind != Salvor.CLAMP and (f.kind == SHARDLING or not is_great(f.kind) and strong and f.act == "aim"):
 		_walk(f, _flat(f.pos - from).normalized() * (1.4 if strong else 0.7))
 		if f.act in ["aim", "go", "stalk"]:
 			_do(f, "rest")
@@ -483,6 +496,9 @@ func swing(peer: int, eye: Vector3, forward: Vector3, strong: bool) -> int:
 	if not strong and near.size() > 2:
 		near.resize(2)
 	for f: Foe in near:
+		if f.kind == Salvor.KEG:
+			Salvor.bat(self, f, forward)
+			continue
 		_blow(f, LightWeapons.num("blade", "strong" if strong else "quick"), eye, peer, strong)
 	return near.size()
 
@@ -495,7 +511,10 @@ func gust(eye: Vector3, forward: Vector3) -> int:
 		if f.act in ["rise", "sink"] or to.length() > LightWeapons.num("wind", "reach") or to.length() > 1.0 and to.normalized().dot(_flat(forward).normalized()) < 0.35:
 			continue
 		n += 1
-		if is_great(f.kind):
+		if f.kind == Salvor.KEG:
+			Salvor.bat(self, f, forward)
+			continue
+		if is_great(f.kind) or f.kind == Salvor.CLAMP:
 			continue  # (too heavy)
 		for k in 4:
 			_walk(f, to.normalized() * LightWeapons.num("wind", "push") / 4.0)
@@ -594,7 +613,7 @@ func _walk(f: Foe, by: Vector3) -> bool:
 			break
 		var to := f.pos + by.rotated(Vector3.UP, turn * f.spin)
 		var y: float = floor_at.call(to, 3) if floor_at.is_valid() else f.pos.y
-		if is_nan(y) or y - f.pos.y > STEP or f.act != "go" and f.pos.y - y > 3.0 or allowed.is_valid() and not bool(allowed.call(to)):
+		if is_nan(y) or y - f.pos.y > (STEP_CRAB if f.kind == Salvor.KIND else STEP) or f.act != "go" and f.pos.y - y > 3.0 or allowed.is_valid() and not bool(allowed.call(to)):
 			continue
 		f.pos = Vector3(to.x, y, to.z)
 		return true

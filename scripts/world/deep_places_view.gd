@@ -357,7 +357,7 @@ func _process(delta: float) -> void:
 	var what := aimed()
 	_hint.visible = what != "" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if what != "":
-		_hint.text = Strings.t("tide.hint.%s" % what.get_slice("_", 0))
+		_hint.text = Strings.t("salvor.hint.call" if what == "harbour" and sync.won.has(DeepPlaces.HARBOUR) else "tide.hint.%s" % what.get_slice("_", 0))
 
 
 func _move_shells(delta: float, now: float) -> void:

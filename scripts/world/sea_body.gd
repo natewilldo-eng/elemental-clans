@@ -81,7 +81,7 @@ func _build_fish() -> void:
 	_body.add_child(_tail)
 	_tail.add_child(_solid([_s(Vector3(0.3, 0.36, 0.5), Vector3(0, 0, 0.1), HIDE), _s(Vector3(0.08, 0.75, 0.42), Vector3(0, 0.05, 0.46), HIDE.lightened(0.12))]))
 	_body.add_child(_solid([_s(Vector3(0.05, 0.05, 0.6), Vector3(0, 0.78, -0.3), HIDE.lightened(0.2), Vector3(0.55, 0, 0)), _s(Vector3(0.045, 0.045, 0.45), Vector3(0, 0.93, -0.75), HIDE.lightened(0.2), Vector3(-0.2, 0, 0))]))
-	_eye.reparent(_body)
+	_eye.reparent(_body, false)
 	_eye.position = Vector3(0, 0.86, -1.0)
 	_light = OmniLight3D.new()
 	_light.omni_range = 7.0
@@ -110,7 +110,7 @@ func _build_crab() -> void:
 			_body.add_child(leg)
 			leg.add_child(_solid([_s(Vector3(0.7, 0.15, 0.15), Vector3(side * 0.3, 0.1, 0), LIMB, Vector3(0, 0, side * 0.35)), _s(Vector3(0.13, 0.85, 0.13), Vector3(side * 0.68, -0.28, 0), LIMB, Vector3(0, 0, side * 0.22), SoftShape.BALL, 1.0, 0.4)]))
 			_legs.append(leg)
-	_eye.reparent(_body)
+	_eye.reparent(_body, false)
 	_eye.position = Vector3(0.26, 0.66, -0.66)
 
 

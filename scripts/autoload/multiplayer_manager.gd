@@ -94,7 +94,8 @@ extends Node
 ## 92: Lightspire's finale (S22-5). 93: pets that live at home (S23-1: a pet's state "home"; block 269).
 ## 94: the Storm Isles (S23-2: terrain version 15). 95: waking their towers (S23-3: StormSync; two more kinds of foes).
 ## 98: Bellhaven (S24-1: terrain version 16; a player's `helmeted`) and its four places (S24-2: TideSync; two more kinds of foes).
-const PROTOCOL_VERSION := 98
+## 99: the Salvor (S24-3: SalvorSync; three more kinds of foes).
+const PROTOCOL_VERSION := 99
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.
