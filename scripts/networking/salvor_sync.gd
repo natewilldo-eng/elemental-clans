@@ -11,7 +11,7 @@ extends Node
 ##   H -> C   salvor_told(what)        "salvor.he.<what>": what he calls out ("left", "beaten", "peace"; the rest follows the waves)
 ##   H -> C   salvor_prize(helm, full) you were there: something to wear (helm), and what waits until there is room (full)
 ##
-## Debug: /deep salvor calls him, /deep crab begins with the crab (host).
+## Debug: /deep salvor calls him, /deep crab begins with the crab, /deep free: he is beaten already (host).
 
 signal told(what: String)
 signal prize(helm: bool, full: bool)
@@ -34,11 +34,18 @@ var bodies: Callable
 var id_for: Callable
 var transport: Callable
 
-var beaten := false
+var beaten := false:
+	set(v):
+		beaten = v
+		Bellhaven.freed = v
 
 var _wave := -1
 var _since := 0.0
 var _thanks := Thanks.new()
+
+
+func _init() -> void:
+	beaten = false
 
 
 func setup(p_building: BuildingController, p_seed: int, host_mode: int) -> void:

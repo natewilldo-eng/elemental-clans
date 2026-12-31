@@ -67,6 +67,10 @@ static func is_deep(world_seed: int, at: Vector2) -> bool:
 	return true
 
 
+## S24-4: the Salvor is beaten: bellfins live in the city (SalvorSync sets it on every peer).
+static var freed := false
+
+
 static func center(world_seed: int) -> Vector2:
 	_mutex.lock()
 	var known: Variant = _centers.get(world_seed)

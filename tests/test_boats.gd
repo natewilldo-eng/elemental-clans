@@ -245,7 +245,7 @@ func test_a_guest_learns_of_boats_and_sees_through_them_to_nothing() -> void:
 	var g := _sync(w, 0)
 	g.local_peer = B
 	g.callv(&"receive_boat", state)
-	g.receive_boat("x", Vector3.ZERO, 0.0, 0, 0, "")
+	g.receive_boat("x", Vector3.ZERO, 0.0, [0, 0], "")
 	g.receive_pose(state[0], Vector3(INF, 0, 0), 0.0, 0.0)
 	g.receive_pose(77, Vector3.ZERO, 0.0, 0.0)
 	assert_eq(g.boats.size(), 1)
@@ -255,7 +255,7 @@ func test_a_guest_learns_of_boats_and_sees_through_them_to_nothing() -> void:
 	assert_eq(g.places_near(at), [at])
 	g.request_use()
 	assert_true(w.sent.has([1, &"req_boat_use", [state[0]]]))
-	g.receive_boat(state[0], at, 0.0, B, 0, "")
+	g.receive_boat(state[0], at, 0.0, [B, 0], "")
 	assert_true(g.riding())
 	assert_eq(g.places_near(at), [])
 	g.receive_gone(state[0])

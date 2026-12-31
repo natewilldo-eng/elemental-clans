@@ -118,7 +118,11 @@ const LIGHT_DOOR_OPEN := 274
 const LIGHT_LIFT := 275
 const LIGHT_LIFT_ON := 276
 ## 277-283: Bellhaven's (TerrainGenerator.CORAL_RED and on; S24-1).
-const LAST_ID := 283
+## S24-4: an aquarium, a bell to ring, and a stone that breathes under water (SeaThings).
+const AQUARIUM := 284
+const HARBOUR_BELL := 285
+const AIR_STONE := 286
+const LAST_ID := 286
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE}
@@ -271,9 +275,10 @@ const COLORS := {
 	TerrainGenerator.CORAL_RED: Color(0.88, 0.42, 0.4), TerrainGenerator.CORAL_GOLD: Color(0.93, 0.72, 0.36), TerrainGenerator.CORAL_VIOLET: Color(0.62, 0.45, 0.78),
 	TerrainGenerator.PEARL_BRICKS: Color(0.84, 0.86, 0.86), TerrainGenerator.TIDE_GLASS: Color(0.72, 0.93, 0.92, 0.35), TerrainGenerator.BRASS: Color(0.72, 0.56, 0.3),
 	TerrainGenerator.PEARL_LAMP: Color(0.9, 1.0, 0.94),
+	AQUARIUM: Color(0.6, 0.85, 0.95, 0.4), HARBOUR_BELL: Color(0.78, 0.6, 0.3), AIR_STONE: Color(0.72, 0.86, 0.86),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
-const TRANSPARENT := [GLASS, TerrainGenerator.TIDE_GLASS]
+const TRANSPARENT := [GLASS, TerrainGenerator.TIDE_GLASS, AQUARIUM]
 ## Small plants drawn as two crossed pictures. You walk through them; you can still break them.
 const PLANTS := [TerrainGenerator.FLOWER, SAPLING, TerrainGenerator.FERN, TerrainGenerator.GLOWCAP,
 	BIRCH_SAPLING, PINE_SAPLING, ELDER_SAPLING, TerrainGenerator.BEACH_GRASS, TerrainGenerator.TALL_GRASS, TerrainGenerator.REEDS,
@@ -659,6 +664,10 @@ static func boxes(id: int) -> Array[AABB]:
 			for x: float in [0.0, 0.9375]:
 				for z: float in [0.0, 0.9375]:
 					out.append(AABB(Vector3(x, 0.0, z), Vector3(0.0625, 1.0, 0.0625)))
+		HARBOUR_BELL:  # a stout frame (the bell itself: SeaThings)
+			out.append(AABB(Vector3(0.0, 0.0, 0.375), Vector3(0.125, 0.875, 0.25)))
+			out.append(AABB(Vector3(0.875, 0.0, 0.375), Vector3(0.125, 0.875, 0.25)))
+			out.append(AABB(Vector3(0.0, 0.84375, 0.375), Vector3(1.0, 0.125, 0.25)))
 		WEATHER_VANE:  # a pole, an arrow, and a fin to catch the wind
 			out.append(AABB(Vector3(0.46875, 0.0, 0.46875), Vector3(0.0625, 0.9375, 0.0625)))
 			out.append(AABB(Vector3(0.375, 0.0, 0.375), Vector3(0.25, 0.0625, 0.25)))
@@ -1300,6 +1309,12 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.PET_POST)
 		WIND_CHIMES:
 			return all.call(BlockTextures.Tile.WIND_CHIMES)
+		AQUARIUM:
+			return all.call(BlockTextures.Tile.AQUARIUM)
+		HARBOUR_BELL:
+			return all.call(BlockTextures.Tile.PLANKS)
+		AIR_STONE:
+			return all.call(BlockTextures.Tile.AIR_STONE)
 		WIND_TOWER:
 			return all.call(BlockTextures.Tile.STONE_BRICKS)
 		LIGHT_DOOR, LIGHT_DOOR_OPEN:

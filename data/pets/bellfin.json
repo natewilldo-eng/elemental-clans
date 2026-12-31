@@ -1,0 +1,35 @@
+{
+  "format_version": 1,
+  "_comment": "The bellfin (S24-4): the calf of a small whale, which swims through air as well as water. It lives in Bellhaven once the Salvor is beaten (WildSpawner). When its person swims it swims along, and they can hold on to its fin (FinSync). See cat.json and duskwing.json for the fields.",
+  "id": "bellfin",
+  "name_key": "pet.species.bellfin",
+  "default_name_key": "pet.default_name.bellfin",
+  "home_biome": "bellhaven",
+  "size": 1.5,
+  "speeds": {"walk": 4.0, "run": 9.0},
+  "jump_velocity": 10.0,
+  "look": {
+    "build": "whale",
+    "fur": "#4f86a8",
+    "chest": "#f3ead6",
+    "eyes": "#1d2c3f",
+    "nose": "#35607c",
+    "snout": "broad",
+    "feet": "paws",
+    "ears": "pearls",
+    "tail": "fluke",
+    "wings": "flipper",
+    "glow": "#9ff2df",
+    "coats": [
+      {"fur": "#e08e7f", "chest": "#fff0e2"},
+      {"fur": "#6f6fb0", "chest": "#ece6f6"},
+      {"fur": "#4a9c8f", "chest": "#f1f3dc"},
+      {"fur": "#e6b45c", "chest": "#fff6de"}
+    ]
+  },
+  "gait": "flutter",
+  "swims": true,
+  "temperament": "playful",
+  "taming": {"method": "food", "treats": ["coral_gold", "water_lily"]},
+  "wild": {"weight": 1.0, "pack": 1}
+}

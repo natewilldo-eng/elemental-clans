@@ -295,6 +295,10 @@ static var _species_cache: Dictionary = {}
 ## Creates the pets. `saved`: pet dictionaries from a save (WorldSaver.pets_from), one dictionary
 ## (WorldSaver.pet_from), or empty for a new world: its cat beside the spawn. `terrain` may be null
 ## (tests). `host_mode`: 1 host, 0 client, -1 from the peer. Clients make pets as the host sends them.
+## HOST, S24-4. Callable(p: Pet, seconds) -> bool: it goes along with its person some other way, and has been moved. Optional (FinSync).
+var along: Callable
+
+
 func setup(p_building: BuildingController, p_spawn_home: Vector3, terrain: VoxelTerrain, host_mode: int = -1, saved: Variant = {}) -> void:
 	building = p_building
 	spawn_home = p_spawn_home
@@ -380,6 +384,11 @@ func _physics_process(delta: float) -> void:
 			continue
 		if p.at_home:
 			_home_step(p, players, step)
+			continue
+		if along.is_valid() and along.call(p, step):
+			p.waiting = false  # it swims beside its person (FinSync)
+			p.calm = false
+			_sync_state(p)
 			continue
 		if owner_away(p) or (not p.wild and is_riding.is_valid() and is_riding.call(leader_peer_of(p))) or (not p.wild and out_of_reach.is_valid() and out_of_reach.call(leader_peer_of(p))):
 			# Its owner is not in the world, or off in the jeep: it waits where it is (never lost) until they come back.

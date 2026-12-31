@@ -24,6 +24,9 @@ const CAVE := "cave"
 ## S23-4: how many creatures live on each of the Storm Isles once the storm is over, and what they are told by.
 const STORM_SLOTS := 3
 const STORM := "storm"
+## S24-4: how many live in Bellhaven once the Salvor is beaten (Bellhaven.freed), and what they are told by.
+const BELL_SLOTS := 4
+const BELL := "bellhaven"
 ## Most regions a caller of spots_near remembers.
 const MAX_KNOWN := 2048
 
@@ -46,6 +49,8 @@ static func spots_in_region(world_seed: int, rx: int, rz: int, species_by_biome:
 				or Caves.occupied(world_seed, x, z):
 			continue
 		var biome := TerrainGenerator.biome_at(world_seed, x, z)
+		if biome == BELL:
+			continue  # (_in_city)
 		var ground := TerrainGenerator.height_at(world_seed, x, z)
 		var kinds: Array = (species_by_biome.get(biome, []) as Array).filter(func(k: Variant) -> bool:
 			var above := ground - TerrainGenerator.SEA_LEVEL
@@ -70,7 +75,29 @@ static func spots_in_region(world_seed: int, rx: int, rz: int, species_by_biome:
 		_in_caves(world_seed, rx, rz, species_by_biome[CAVE], out)
 	if species_by_biome.has(STORM) and StormIsles.exists() and StormIsles.calm_on.has(StormIsles.EYE):
 		_on_isles(world_seed, rx, rz, species_by_biome[STORM], out)
+	if species_by_biome.has(BELL) and Bellhaven.exists() and Bellhaven.freed:
+		_in_city(world_seed, rx, rz, species_by_biome[BELL], out)
 	return out
+
+
+## S24-4: the creatures of Bellhaven, if its middle is in this region: about its square and streets.
+static func _in_city(world_seed: int, rx: int, rz: int, kinds: Array, out: Array) -> void:
+	var c := Bellhaven.middle(world_seed)
+	if floori(float(c.x) / REGION) != rx or floori(float(c.y) / REGION) != rz:
+		return
+	var stood: Array[Vector3] = []
+	for tries in 80:
+		var r := TerrainGenerator._hash(world_seed ^ 0x2b9d17c3, rx * 128 + tries, rz)
+		var off := Vector2.from_angle(TerrainGenerator._unit(r) * TAU) * (8.0 + float((r >> 8) % 1000) / 1000.0 * 18.0)
+		var cell := Vector3i(c.x + roundi(off.x), Bellhaven.FLOOR + 1, c.y + roundi(off.y))
+		var at := Vector3(cell) + Vector3(0.5, 0.05, 0.5)
+		if not Bellhaven.in_dome(world_seed, at + Vector3.UP) or stood.any(func(o: Vector3) -> bool: return o.distance_to(at) < 8.0) or not _dry(world_seed, cell) \
+				or BuildingController.is_solid(TerrainGenerator.block_at(world_seed, cell.x, cell.y, cell.z)) or BuildingController.is_solid(TerrainGenerator.block_at(world_seed, cell.x, cell.y + 1, cell.z)):
+			continue
+		out.append({"key": key_for(rx, rz, SLOTS + SLOTS * PACK_MAX + CAVE_SLOTS + STORM_SLOTS + stood.size()), "pos": at, "species": _pick(kinds, TerrainGenerator._unit(r)).id, "biome": BELL, "coat_roll": (r >> 4) & 0xffff})
+		stood.append(at)
+		if stood.size() >= BELL_SLOTS:
+			return
 
 
 ## S8-8: the creatures of a cave whose great hall is in this region. They stand about in its chambers, well apart.
@@ -217,4 +244,4 @@ static func is_valid_key(key: String) -> bool:
 		return false
 	var parts := key.substr(1).split("_")
 	return parts.size() == 3 and parts[0].is_valid_int() and parts[1].is_valid_int() and parts[2].is_valid_int() \
-		and int(parts[2]) >= 0 and int(parts[2]) < SLOTS + SLOTS * PACK_MAX + CAVE_SLOTS + STORM_SLOTS
+		and int(parts[2]) >= 0 and int(parts[2]) < SLOTS + SLOTS * PACK_MAX + CAVE_SLOTS + STORM_SLOTS + BELL_SLOTS

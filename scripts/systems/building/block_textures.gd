@@ -74,8 +74,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# Doors and lifts that light moves (S22-6)
 	LIGHT_DOOR, LIGHT_LIFT, LIGHT_LIFT_ON,
 	# Bellhaven (S24-1), in the order of the blocks
-	CORAL_RED, CORAL_GOLD, CORAL_VIOLET, PEARL_BRICKS, TIDE_GLASS, BRASS, PEARL_LAMP }
-const TILE_COUNT := 147
+	CORAL_RED, CORAL_GOLD, CORAL_VIOLET, PEARL_BRICKS, TIDE_GLASS, BRASS, PEARL_LAMP,
+	# From Bellhaven, for home (S24-4)
+	AQUARIUM, AIR_STONE }
+const TILE_COUNT := 149
 ## Bark on its side -> the bark it is.
 const LYING_OF := {Tile.LOG_LYING: Tile.LOG_SIDE, Tile.BIRCH_LYING: Tile.BIRCH_SIDE, Tile.PINE_LYING: Tile.PINE_SIDE, Tile.ELDER_LYING: Tile.ELDER_SIDE}
 
@@ -185,7 +187,7 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_kiln(img, rng, false)
 		Tile.KILN_TOP:
 			_kiln(img, rng, true)
-		Tile.FABRIC, Tile.BOOKS, Tile.LAMP, Tile.SIGN, Tile.PET_BED_TOP, Tile.PET_POST, Tile.WIND_CHIMES, Tile.WEATHER_VANE, Tile.LIGHT_DOOR, Tile.LIGHT_LIFT, Tile.LIGHT_LIFT_ON:
+		Tile.FABRIC, Tile.BOOKS, Tile.LAMP, Tile.SIGN, Tile.PET_BED_TOP, Tile.PET_POST, Tile.WIND_CHIMES, Tile.WEATHER_VANE, Tile.LIGHT_DOOR, Tile.LIGHT_LIFT, Tile.LIGHT_LIFT_ON, Tile.AQUARIUM, Tile.AIR_STONE:
 			_furniture(img, rng, kind)
 		Tile.RUG_RED:
 			_rug(img, rng, Color(0.7, 0.24, 0.22))
@@ -656,6 +658,18 @@ static func _furniture(img: Image, rng: RandomNumberGenerator, kind: int) -> voi
 								c = Color(0.95, 0.94, 0.88)
 				Tile.WIND_CHIMES:  # a wooden bar above, pipes of pale glass below
 					c = Color(0.55, 0.38, 0.22) if y < 5 else Color(0.66, 0.84, 0.93).lightened(0.25 if x % 5 == 1 else 0.0)
+				Tile.AQUARIUM:  # clear water behind glass, with brass above and below
+					c = Color(0.55, 0.86, 0.95, 0.2 + 0.05 * sin(x * 0.4 + y * 0.7))
+					if y < 3 or y > 28:
+						c = Color(0.74, 0.57, 0.3).darkened(0.25 if y in [2, 29] else 0.0)
+					elif y < 6:
+						c = Color(0.85, 0.97, 1.0, 0.5)
+					elif (x + y) % 32 in [9, 10, 15]:
+						c = Color(0.95, 1.0, 1.0, 0.32)
+				Tile.AIR_STONE:  # pale, full of little holes
+					c = Color(0.7, 0.83, 0.83).darkened(rng.randf() * 0.06)
+					if (x * 5 + y * 11) % 23 < 2 or (x * 7 + y * 3) % 29 == 0:
+						c = Color(0.36, 0.52, 0.56)
 				Tile.LIGHT_DOOR:  # panes of light crystal in a brass frame, a sun in the middle
 					var far := Vector2(x - 15.5, y - 15.5).length()
 					c = Color(0.99, 0.88, 0.64).lightened(0.18 if (x + y) % 9 < 2 else 0.0)

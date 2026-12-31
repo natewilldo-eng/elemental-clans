@@ -8,15 +8,15 @@ extends RefCounted
 ## (tests check every species file has none).
 
 const DIR := "res://data/pets"
-const EARS := ["pointed", "floppy", "round", "long", "horns", "antlers", "crest", "feelers"]
-const TAILS := ["long", "short", "bushy", "puff", "rudder", "fan"]
-const BUILDS := ["slim", "round", "compact", "sturdy", "sleek", "bird", "moth", "digger"]
-const SNOUTS := ["short", "long", "narrow", "soft", "button", "whiskers", "beak", "fuzzy"]
+const EARS := ["pointed", "floppy", "round", "long", "horns", "antlers", "crest", "feelers", "pearls"]
+const TAILS := ["long", "short", "bushy", "puff", "rudder", "fan", "fluke"]
+const BUILDS := ["slim", "round", "compact", "sturdy", "sleek", "bird", "moth", "digger", "whale"]
+const SNOUTS := ["short", "long", "narrow", "soft", "button", "whiskers", "beak", "fuzzy", "broad"]
 const FEET := ["paws", "hooves", "big", "webbed", "claws"]
 const GAITS := ["trot", "hop", "waddle", "fly", "flutter"]
-const WINGS := ["", "feather", "moth"]
+const WINGS := ["", "feather", "moth", "flipper"]
 const FOLLOW_STYLES := ["beside", "ahead"]
-const BIOMES := ["meadow", "grove", "highlands", "coast", "ruinwood", "cave", "lightspire", "storm"]
+const BIOMES := ["meadow", "grove", "highlands", "coast", "ruinwood", "cave", "lightspire", "storm", "bellhaven"]
 const TAMING := ["food", "patience", "return", "fetch"]
 const NEEDS := {"food": 1.0, "patience": 20.0, "return": 3.0, "fetch": 3.0}
 const TEMPERAMENTS := ["curious", "shy", "playful", "calm"]
@@ -47,7 +47,7 @@ var gait := "trot"
 ## hopper's "soft" or a moss puff's "button"; "paws", "hooves" or "big" hind feet.
 var snout := "short"
 var feet := "paws"
-## S5-8: "feather" or "moth" wings, or none. With wings it drifts down from any height unhurt.
+## S5-8: "feather" or "moth" wings, "flipper" (S24-4), or none. With wings it drifts down from any height unhurt.
 var wings := ""
 ## At home in the water: it follows its person across, quicker than others, and fetches from it.
 var swims := false

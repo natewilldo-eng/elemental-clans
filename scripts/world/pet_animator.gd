@@ -18,7 +18,7 @@ const SETTLE := 5.0
 const BLINK_SECONDS := 0.14
 ## Its parts are not drawn beyond this many blocks.
 const DRAW_DISTANCE := 56.0
-const REST_TAIL := {"long": -0.55, "bushy": -0.6, "short": -0.7, "puff": 0.0, "rudder": 0.12, "fan": -0.1}
+const REST_TAIL := {"long": -0.55, "bushy": -0.6, "short": -0.7, "puff": 0.0, "rudder": 0.12, "fan": -0.1, "fluke": 0.0}
 ## S5-8: how far off the ground it flies (blocks, before its size), and how quickly its wings beat.
 const FLY_HEIGHT := {"fly": 0.8, "hover": 0.55}
 const BEAT := {"fly": 13.0, "hover": 21.0}
@@ -148,6 +148,9 @@ func setup(p_species: PetSpecies, coat: int) -> void:
 	if species.wings == "feather":
 		for i in 2:
 			legs[i].visible = false  # a bird stands on two
+	if species.build == "whale":
+		for l in legs:
+			l.visible = false
 
 
 static func _material() -> StandardMaterial3D:
@@ -347,7 +350,9 @@ func _move_wings() -> void:
 	var fold := 1.0 - smoothstep(0.0, 1.0, _fly)
 	for i in wings.size():
 		var side := -1.0 if i % 2 == 0 else 1.0
-		if species.wings == "moth":
+		if species.wings == "flipper":  # slow strokes; along its sides at rest
+			wings[i].rotation = Vector3(0.0, -side * (0.25 + fold * 0.6), side * (-0.25 + sin(_time * 2.6) * 0.38 * (1.0 - fold)))
+		elif species.wings == "moth":
 			var lift := lerpf(0.35 + sin(_time * 1.3) * 0.12, 0.25 + beat * 0.85, 1.0 - fold)
 			wings[i].rotation = Vector3(0.0, -side * fold * 0.55, side * lift)
 		else:
@@ -355,6 +360,10 @@ func _move_wings() -> void:
 
 
 func _move_tail(move: String, sit: float, curl: float) -> void:
+	if species.tail == "fluke":  # up and down, as a whale swims
+		for i in tail.size():
+			tail[i].rotation = Vector3(sin(_time * (7.0 if _happy_left > 0.0 else 2.6) - i * 0.9) * 0.3 * (1.0 - 0.8 * curl) + 0.15 * _low, 0.5 * curl, 0.0)
+		return
 	var rest: float = REST_TAIL.get(species.tail, -0.55)
 	var playful := species.temperament == "playful"
 	var happy := _happy_left > 0.0

@@ -474,3 +474,10 @@ at the same setting, and the full tests pass.
 - Swimmers can step quickly aside too (Q). Guests are told of the waves at the harbour (they were not since S24-2).
 - For everybody there: light, pearl lamps, storm glass, iron, and his brass helm to wear. He can be called back.
 - Debug: `/deep salvor`, `/deep crab`.
+
+### S24-4: What comes home from Bellhaven (2026-12-31; plan: docs/BELLHAVEN.md)
+
+- [x] A submarine (brass plates, tide glass, iron, pearl lamps, storm glass): four seats, two lamps, its own air. W and S, A and D, Space up, Shift down. Nothing in the sea hurts who sits in it.
+- [x] Bellfins: four live in Bellhaven once the Salvor is beaten. A tame one swims along; holding its fin (E) one goes much faster and has air. Not during the fights round the city.
+- [x] An aquarium (side by side they look like one), a harbour bell that everybody near hears, and an air stone: good air over it as high as the water goes, at most fourteen blocks.
+- [x] Save format 60 (`subs`), protocol 100. Debug: `/deep free`.

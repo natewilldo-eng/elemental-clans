@@ -101,6 +101,33 @@ func ride(seat: Transform3D) -> void:
 	_air_top = seat.origin.y
 
 
+## HOST, S24-4: it swims to `at`, close by, with nothing in its way (FinSync).
+func swim_to(at: Vector3, yaw: float, speed: float, delta: float) -> void:
+	global_position = at
+	rotation.y = lerp_angle(rotation.y, yaw, clampf(4.0 * delta, 0.0, 1.0))
+	pose = "walk"
+	visible = true
+	_speed = speed
+	velocity = Vector3.ZERO
+	_air_top = at.y
+
+
+## Every peer, each frame: its person holds on to its fin; it is at `at`, looking where they go.
+func pull(at: Transform3D, speed: float) -> void:
+	global_transform = at
+	pose = "walk"
+	visible = true
+	_speed = speed
+	velocity = Vector3.ZERO
+	_net_pos = at.origin
+	_net_yaw = at.basis.get_euler().y
+	_air_top = at.origin.y
+
+
+func let_go() -> void:
+	rotation = Vector3(0, rotation.y, 0)
+
+
 ## HOST. A gust nudges the cat: `impulse` along the ground fades as it slides; its upward part hops it.
 func nudge(impulse: Vector3) -> void:
 	_push = Vector3(impulse.x, 0, impulse.z)

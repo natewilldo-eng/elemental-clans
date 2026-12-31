@@ -17,6 +17,7 @@ signal heartstone_chosen(cell: Vector3i)
 ## S23-1: the pet post: the player's pets, to choose who comes along.
 signal vane_chosen
 signal wind_tower_chosen(cell: Vector3i)
+signal bell_chosen(cell: Vector3i)
 signal pet_post_chosen
 ## The player opens the waystone at `cell` (S7-13).
 signal waystone_chosen(cell: Vector3i)
@@ -79,6 +80,10 @@ var boats: BoatSync
 var runs: SledRuns
 ## And the sleds (S15-4).
 var sleds: BoatSync
+## S24-4: holding on to bellfins, or null.
+var fins: FinSync
+## And the submarines (S24-4).
+var subs: BoatSync
 ## S7-0.
 var sleigh: SleighSync
 ## S7-10.
@@ -196,6 +201,11 @@ func _process(delta: float) -> void:
 			_target = {"type": "sled_out", "key": "sled"}
 		elif _target.is_empty():
 			_target = sleds.spot_in_view(eye, forward, _blocked)
+	if subs != null:
+		if subs.riding():
+			_target = {"type": "sub_out", "key": "sub"}
+		elif _target.is_empty():
+			_target = subs.spot_in_view(eye, forward, _blocked)
 	if heart != null and heart.here():
 		_target = heart.spot_in_view(eye, forward)
 	if _target.is_empty() and ending != null:
@@ -222,6 +232,11 @@ func _process(delta: float) -> void:
 		_target = bed_in_view(eye, forward)
 	if _target.is_empty() and building != null and _voxel_tool != null:
 		_target = door_in_view(eye, forward)
+	if fins != null and _target.get("type", "cat") == "cat":
+		if fins.mine() != "":
+			_target = {"type": "fin_off", "key": "fin"}
+		elif not _target.is_empty() and fins.can_hold(str(_target.key)):
+			_target = {"type": "fin", "key": str(_target.key), "name": _pet.pet(str(_target.key)).pet_name}
 	_prompt.visible = not _target.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	_person = person_in_view(eye, forward)
 	if _prompt.visible and _target.type == "bowl":
@@ -257,7 +272,7 @@ func _can_give(key: String) -> bool:
 
 ## The player that R would hand something to (0: none). Pets and village people in view come first, R is theirs.
 func person_in_view(eye: Vector3, forward: Vector3) -> int:
-	if giving == null or _holding() == "" or _target.get("type", "") in ["cat", "npc", "jeep_out", "plane_out", "boat_out", "boat", "sled_out", "sled"]:
+	if giving == null or _holding() == "" or _target.get("type", "") in ["cat", "npc", "jeep_out", "plane_out", "boat_out", "boat", "sled_out", "sled", "sub_out", "sub"]:
 		return 0
 	return giving.player_in_view(eye, forward, _blocked)
 
@@ -330,6 +345,8 @@ func door_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 		return {"type": "waystone", "key": "waystone", "cell": hit.position, "name": waystones.names.get(hit.position, "") if waystones != null else ""}
 	if id == BlockLibrary.WIND_TOWER:
 		return {"type": "windtower", "key": "windtower", "cell": hit.position}
+	if id == BlockLibrary.HARBOUR_BELL:
+		return {"type": "harbour_bell", "key": "harbour_bell", "cell": hit.position}
 	if id == BlockLibrary.WEATHER_VANE:
 		return {"type": "vane", "key": "vane", "cell": hit.position}
 	if id == BlockLibrary.PET_POST:
@@ -369,9 +386,13 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 		return str(spot.words)
 	if spot.type == "snowman":
 		return Strings.t("ui.interact.snowman")
-	if spot.type == "boat_out" or spot.type == "sled_out":
+	if spot.type in ["boat_out", "sled_out", "sub_out"]:
 		return Strings.t("ui.interact.jeep_out")
-	if spot.type == "boat" or spot.type == "sled":
+	if spot.type == "fin":
+		return Strings.t("ui.interact.fin", {"name": str(spot.name)})
+	if spot.type == "fin_off":
+		return Strings.t("ui.interact.fin_off")
+	if spot.type in ["boat", "sled", "sub"]:
 		var sit := Strings.t("ui.interact.boat_empty" if spot.get("empty", false) else ("ui.interact.jeep_full" if spot.get("full", false) else "ui.interact.jeep_in"))
 		return sit if str(spot.get("hook", "")) == "" else sit + "\n" + Strings.t("ui.interact.sled_%s" % str(spot.hook))
 	if spot.type == "jeep_out":
@@ -414,6 +435,8 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 		return Strings.t("ui.interact.present" if spot.type == "present" else "ui.interact.trim")
 	if spot.type == "waystone":
 		return Strings.t("ui.interact.waystone") if spot.get("name", "") == "" else Strings.t("ui.interact.waystone_named", {"name": spot.name})
+	if spot.type == "harbour_bell":
+		return Strings.t("ui.interact.harbour_bell")
 	if spot.type == "windtower":
 		return Strings.t("ui.interact.windtower")
 	if spot.type == "vane":
@@ -528,6 +551,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.physical_keycode == KEY_R and _target.get("type") == "sled" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		sleds.request_take()  # S15-4
 		get_viewport().set_input_as_handled()
+	elif event.physical_keycode == KEY_R and _target.get("type") == "sub" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		subs.request_take()  # S24-4
+		get_viewport().set_input_as_handled()
 	elif event.physical_keycode == KEY_R and _person != 0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		giving.request_hand(_person, held_slot.call(), _holding(), event.shift_pressed)  # S6-19
 		get_viewport().set_input_as_handled()
@@ -557,6 +583,12 @@ func interact(spot: Dictionary) -> void:
 		boats.request_use()
 	elif spot.type == "sled" or spot.type == "sled_out":
 		sleds.request_use()
+	elif spot.type == "fin":
+		fins.request(str(spot.key))
+	elif spot.type == "fin_off":
+		fins.request("")
+	elif spot.type == "sub" or spot.type == "sub_out":
+		subs.request_use()
 	elif spot.type == "sleigh":
 		sleigh.request_use()
 	elif spot.type == "sleigh_out":
@@ -595,6 +627,8 @@ func interact(spot: Dictionary) -> void:
 		heartstone_chosen.emit(spot.cell)
 	elif spot.type == "waystone":
 		waystone_chosen.emit(spot.cell)
+	elif spot.type == "harbour_bell":
+		bell_chosen.emit(spot.cell)
 	elif spot.type == "windtower":
 		wind_tower_chosen.emit(spot.cell)
 	elif spot.type == "vane":

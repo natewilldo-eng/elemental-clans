@@ -87,6 +87,8 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _pet_thing(item)
 		"rowboat":
 			return _rowboat()
+		"submarine":
+			return _submarine()
 		"sled":
 			return _sled()
 		"fishing_rod":
@@ -280,6 +282,10 @@ static func _building_block(block: int, tiles: Array[int]) -> Image:
 	match BlockLibrary.run_start(block):
 		BlockLibrary.CHAIR, BlockLibrary.ARMCHAIR, BlockLibrary.TABLE, BlockLibrary.SKYSTONE_LAMP, BlockLibrary.SIGN, BlockLibrary.WAYSTONE, BlockLibrary.PET_POST, BlockLibrary.WIND_CHIMES, BlockLibrary.WEATHER_VANE, BlockLibrary.WIND_TOWER:
 			return boxes_picture(BlockLibrary.boxes(BlockLibrary.run_start(block) + (3 if BlockLibrary.RUNS.has(BlockLibrary.run_start(block)) else 0)), tiles)
+		BlockLibrary.HARBOUR_BELL:
+			return _harbour_bell()
+		BlockLibrary.AQUARIUM:
+			return _aquarium()
 		BlockLibrary.TAPE_PLAYER:
 			return _tape_player()
 		BlockLibrary.BOOKSHELF:
@@ -695,6 +701,53 @@ static func _rowboat() -> Image:
 	_line(img, Vector2(5, 23), Vector2(43, 23), 1.9, Color("#6d4527"))  # its rim
 	_line(img, Vector2(43, 23), Vector2(38, 31), 1.9, Color("#6d4527"))
 	_line(img, Vector2(6, 40), Vector2(42, 40), 1.4, Color(0.45, 0.72, 0.85))  # water
+	return img
+
+
+## S24-4: a bell in its frame; a tank with two fish.
+static func _harbour_bell() -> Image:
+	var img := _blank()
+	_line(img, Vector2(9, 10), Vector2(9, 42), 3.0, Color("#8a6038"))
+	_line(img, Vector2(39, 10), Vector2(39, 42), 3.0, Color("#8a6038"))
+	_line(img, Vector2(5, 9), Vector2(43, 9), 3.0, Color("#a5774a"))
+	_poly(img, PackedVector2Array([Vector2(20, 13), Vector2(28, 13), Vector2(31, 26), Vector2(35, 34), Vector2(13, 34), Vector2(17, 26)]), Color(0.78, 0.6, 0.3))
+	_line(img, Vector2(13, 34), Vector2(35, 34), 1.8, Color(0.92, 0.78, 0.48))
+	_line(img, Vector2(21, 16), Vector2(18, 28), 1.2, Color(0.95, 0.85, 0.6))
+	_disc(img, Vector2(24, 38), 2.6, Color(0.5, 0.37, 0.2))
+	return img
+
+
+static func _aquarium() -> Image:
+	var img := _blank()
+	_poly(img, PackedVector2Array([Vector2(5, 9), Vector2(43, 9), Vector2(43, 41), Vector2(5, 41)]), Color(0.74, 0.57, 0.3))
+	_poly(img, PackedVector2Array([Vector2(7, 13), Vector2(41, 13), Vector2(41, 37), Vector2(7, 37)]), Color(0.55, 0.84, 0.93))
+	_poly(img, PackedVector2Array([Vector2(7, 32), Vector2(41, 32), Vector2(41, 37), Vector2(7, 37)]), Color(0.9, 0.82, 0.62))
+	_line(img, Vector2(34, 33), Vector2(36, 20), 1.4, Color(0.32, 0.62, 0.34))
+	_line(img, Vector2(31, 33), Vector2(30, 24), 1.4, Color(0.4, 0.7, 0.4))
+	for f: Array in [[Vector2(18, 20), Color(0.95, 0.55, 0.2)], [Vector2(25, 27), Color(0.95, 0.8, 0.35)]]:
+		var at: Vector2 = f[0]
+		_oval(img, at, 5.0, 3.0, f[1])
+		_poly(img, PackedVector2Array([at + Vector2(4, 0), at + Vector2(8, -3), at + Vector2(8, 3)]), f[1])
+		_disc(img, at + Vector2(-2.6, -0.6), 0.8, Color(0.1, 0.1, 0.12))
+	return img
+
+
+## S24-4.
+static func _submarine() -> Image:
+	var img := _blank()
+	_line(img, Vector2(27, 10), Vector2(27, 18), 1.4, Color("#c99a4e"))  # its periscope
+	_line(img, Vector2(27, 9), Vector2(23, 9), 1.4, Color("#c99a4e"))
+	_line(img, Vector2(24, 18), Vector2(32, 18), 3.0, Color("#3b9199"))
+	_oval(img, Vector2(26, 27), 15.0, 9.5, Color("#2f7f86"))
+	_oval(img, Vector2(26, 32), 12.0, 4.0, Color("#e9dcc0"))
+	_oval(img, Vector2(14, 25), 9.5, 8.5, Color("#c99a4e"))
+	_oval(img, Vector2(13.5, 24.5), 8.0, 7.0, Color("#bfeaf2"))
+	_line(img, Vector2(9, 22), Vector2(13, 19), 1.0, Color(1, 1, 1))
+	_disc(img, Vector2(29, 26), 2.6, Color("#c99a4e"))
+	_disc(img, Vector2(29, 26), 1.6, Color("#bfeaf2"))
+	_disc(img, Vector2(36, 26), 2.6, Color("#c99a4e"))
+	_disc(img, Vector2(36, 26), 1.6, Color("#bfeaf2"))
+	_line(img, Vector2(43, 21), Vector2(43, 33), 1.6, Color("#c99a4e"))  # its screw
 	return img
 
 

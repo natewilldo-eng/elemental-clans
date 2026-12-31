@@ -34,7 +34,7 @@ Each of the four gates leads to a place of its own, and each place holds one of 
 
 - **What fights here:** creatures of the deep with lights of their own, which lure and snap. Weapons of light work under water; arrows fly there too. A lureling swims at your height and snaps when its lamp turns gold; a clawback turns every blow but from behind or after a miss.
 - **When all four hammers hang again:** the great bell can be rung, and somebody far out hears it.
-- **To befriend (step 4):** something large and gentle that carries its person through the water.
+- **To befriend (step 4):** bellfins, large and gentle, who live in the city once the Salvor is gone. Yours swims along, and pulls you when you hold its fin.
 
 ## Who is behind it (step 3)
 
@@ -61,7 +61,7 @@ a furnace that draws everybody in and can be choked. A simulated player loses ab
 | 1 (S24-1) | The basin, the city, the bell and the raft, bubbles and the helmet, the way there | built (2026-12-30) |
 | 2 (S24-2) | The four places and their challenges, the creatures | built (2026-12-30) |
 | 3 (S24-3) | The Salvor, his grapnels, his crab and the whirlpool | built (2026-12-31) |
-| 4 (S24-4) | What there is to befriend; what comes home: things to build with, a small submarine | idea |
+| 4 (S24-4) | What there is to befriend; what comes home: things to build with, a small submarine | built (2026-12-31) |
 
 After it, a **frozen land**: the family wants an ascent there with grappling hooks, and crevasses to climb through and out of (2026-12-30).
 

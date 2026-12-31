@@ -18,6 +18,8 @@ var air_at: Callable
 var has_helmet: Callable
 var is_host := true
 var local_peer := 1
+## S24-4. Callable(peer) -> bool: they sit in a submarine or hold on to a bellfin: they have air. Optional.
+var dry: Callable
 
 ## Peer -> what is left of their breath (0..1); peer -> seconds without any, towards the next half heart.
 var left: Dictionary = {}
@@ -68,9 +70,10 @@ func check(elapsed: float) -> void:
 		if (not is_host and peer != local_peer) or not is_instance_valid(all[peer]):
 			continue
 		var at := (all[peer] as Node3D).global_position
-		var under := not health.peaceful and not health.daze_left.has(peer) and not health.is_resting(peer) and Breath.is_under(at, block_at)
+		var in_sub: bool = dry.is_valid() and dry.call(peer)
+		var under := not in_sub and not health.peaceful and not health.daze_left.has(peer) and not health.is_resting(peer) and Breath.is_under(at, block_at)
 		if peer == local_peer and all[peer] is PlayerController:  # (it is put on when it is needed)
-			(all[peer] as PlayerController).helmeted = _helmet(peer) and Breath.is_under(at, block_at)
+			(all[peer] as PlayerController).helmeted = not in_sub and _helmet(peer) and Breath.is_under(at, block_at)
 		if under and air_at.is_valid() and air_at.call(at + Vector3(0, Breath.EYES, 0)):
 			under = false
 		var was: float = left.get(peer, 1.0)

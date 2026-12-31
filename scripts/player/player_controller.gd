@@ -145,6 +145,9 @@ var gliding := false:
 var push_velocity := Vector3.ZERO
 ## S24-2: how the water goes where they are (TideSync, every frame): it carries them while they swim.
 var stream := Vector3.ZERO
+## S24-4: they hold on to a bellfin, which pulls them (FinSync): always fast, and this much faster than anybody swims.
+var towed := false
+const TOW := 1.75
 ## S12-3: on the way down into water, head first. Synced to every peer, which shows it (PlayerBody).
 var diving := false
 var _plunge := false  # (just dived in, and still going down)
@@ -642,7 +645,7 @@ func _physics_process(delta: float) -> void:
 	_go_on_diving(dir != Vector3.ZERO and not flying and lifted == -INF)
 	if water == 2 and not flying:
 		var rise := not typing and Input.is_action_pressed("jump")
-		var swim := swim_velocity(sprinting, head.rotation.x, true)
+		var swim := swim_velocity(sprinting or towed, head.rotation.x, true) * (TOW if towed else 1.0)
 		velocity.y = move_toward(velocity.y, maxf(SWIM_RISE_SPEED, swim.y) if rise else swim.y, (DIVE_DRAG if _plunge else WATER_DRAG) * delta)
 		speed = swim.x
 		gliding = false
@@ -650,8 +653,8 @@ func _physics_process(delta: float) -> void:
 		if rise and is_on_wall() and dir != Vector3.ZERO:
 			velocity.y = WATER_EXIT_SPEED  # up onto the bank
 	elif water == 1 and not flying:
-		var swim := swim_velocity(sprinting, head.rotation.x, false)
-		speed = swim.x if sprinting and not is_on_floor() else speed * WADE_SPEED_SCALE
+		var swim := swim_velocity(sprinting or towed, head.rotation.x, false) * (TOW if towed else 1.0)
+		speed = swim.x if (sprinting or towed) and not is_on_floor() else speed * WADE_SPEED_SCALE
 		if not is_on_floor():  # at the surface: Space treads water (head above it), else a gentle sink
 			var tread := not typing and Input.is_action_pressed("jump")
 			velocity.y = move_toward(velocity.y, 0.0 if tread else swim.y, WATER_DRAG * delta)

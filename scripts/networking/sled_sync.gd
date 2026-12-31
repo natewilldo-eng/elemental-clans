@@ -47,7 +47,7 @@ func _new_body() -> BoatBody:
 
 func _before(b: Boat) -> void:
 	var m := b.motion as SledMotion
-	m.ridden = b.seats != [0, 0]
+	m.ridden = not b.is_empty()
 	m.snow_lies = snow_lies.is_valid() and snow_lies.call()
 
 

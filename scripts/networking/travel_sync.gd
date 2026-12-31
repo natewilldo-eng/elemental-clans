@@ -169,6 +169,8 @@ func _travel(asker: int, other: int, kind: String) -> String:
 			jeeps.boats.get_out(who)
 		if jeeps.sleds != null:
 			jeeps.sleds.get_out(who)
+		if jeeps.subs != null:
+			jeeps.subs.get_out(who)
 		if jeeps.sleigh != null:
 			jeeps.sleigh.get_out(who)
 	var way := body.global_position - (at as Vector3)

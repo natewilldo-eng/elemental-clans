@@ -45,6 +45,7 @@ var giving: GiveSync
 var signs: SignSync
 var waystones: WaystoneSync
 var wind_towers: WindTowers
+var sea_things: SeaThings
 var light_works: LightWorks
 var sails: SailSync
 ## Host only: grows planted saplings into trees.
@@ -69,6 +70,8 @@ var baron_view: BaronView
 var planes: PlaneFleet
 var boats: BoatSync
 var sleds: SledSync
+var subs: SubSync
+var fins: FinSync
 ## NPCs who live at structures, and talking to them.
 var npc_sync: NpcSync
 var _voxels: VoxelTool
@@ -117,6 +120,7 @@ var salvor_view: SalvorView
 var deep_places: DeepPlacesView
 var storm_towers: StormTowersView
 var wright: WrightSync
+var _was_freed := false
 var _was_calm := false
 var kites_view: StormKitesView
 var king_view: KingView
@@ -288,6 +292,11 @@ func _ready() -> void:
 	wind_towers.player_for = edit_sync.player_for
 	wind_towers.allow = storage.allow
 	add_child(wind_towers)
+	sea_things = SeaThings.new()
+	sea_things.name = "SeaThings"  # same path on every peer: its RPCs depend on it
+	sea_things.player_for = edit_sync.player_for
+	sea_things.allow = storage.allow
+	add_child(sea_things)
 	sails = SailSync.new()
 	sails.name = "SailSync"  # same path on every peer: its RPCs depend on it
 	sails.player_for = edit_sync.player_for
@@ -552,6 +561,7 @@ func _start(p_seed: int) -> void:
 		return MultiplayerManager.accessories.owned(MultiplayerManager.id_of(peer)) if MultiplayerManager.accessories != null else []
 	signs.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("signs") if not save.is_empty() else null)
 	waystones.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("waystones") if not save.is_empty() else null)
+	sea_things.setup(building, 1 if edit_sync.is_host else 0)
 	wind_towers.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("wind_towers") if not save.is_empty() else null)
 	light_works.setup(building, 1 if edit_sync.is_host else 0)
 	building.somebody_in = _somebody_in
@@ -669,7 +679,9 @@ func _start(p_seed: int) -> void:
 			seat = planes.pet_seat(id)
 		if seat == null:
 			seat = boats.pet_seat(id)
-		return seat if seat != null else sleds.pet_seat(id)
+		if seat == null:
+			seat = sleds.pet_seat(id)
+		return seat if seat != null else subs.pet_seat(id)
 	pet_sync.is_riding = func(peer: int) -> bool: return jeeps.is_riding(peer) or jeeps.is_afloat(peer) or heart.is_inside(peer)
 	add_child(jeeps)
 	add_child(planes)
@@ -682,7 +694,7 @@ func _start(p_seed: int) -> void:
 	boats.local_player = func() -> PlayerController: return local_player as PlayerController if is_instance_valid(local_player) else null
 	boats.busy = func(peer: int) -> bool:
 		var b := players.get_node_or_null(str(peer)) as PlayerController
-		return b == null or b.sleeping or b.on_chair or jeeps.is_riding(peer) or planes.is_riding(peer) or sleds.is_riding(peer) or (sleigh_ride != null and sleigh_ride.is_riding(peer))
+		return b == null or b.sleeping or b.on_chair or jeeps.is_riding(peer) or planes.is_riding(peer) or sleds.is_riding(peer) or subs.is_riding(peer) or (sleigh_ride != null and sleigh_ride.is_riding(peer))
 	boats.swell = func() -> float: return 1.0 + 2.0 * day_night.storm_amount if day_night != null else 1.0
 	boats.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("boats") if not save.is_empty() else null)
 	jeeps.boats = boats
@@ -698,12 +710,38 @@ func _start(p_seed: int) -> void:
 	sleds.local_player = boats.local_player
 	sleds.busy = func(peer: int) -> bool:
 		var b := players.get_node_or_null(str(peer)) as PlayerController
-		return b == null or b.sleeping or b.on_chair or jeeps.is_riding(peer) or planes.is_riding(peer) or boats.is_riding(peer) or (sleigh_ride != null and sleigh_ride.is_riding(peer))
+		return b == null or b.sleeping or b.on_chair or jeeps.is_riding(peer) or planes.is_riding(peer) or boats.is_riding(peer) or subs.is_riding(peer) or (sleigh_ride != null and sleigh_ride.is_riding(peer))
 	sleds.snow_lies = _snow_lies
 	sleds.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("sleds") if not save.is_empty() else null)
 	jeeps.sleds = sleds
 	planes.sleds = sleds
 	add_child(sleds)
+	# S24-4: submarines.
+	subs = SubSync.new()
+	subs.name = "SubSync"  # same path on every peer: its RPCs depend on it
+	subs.bodies = _player_bodies
+	subs.player_for = edit_sync.player_for
+	subs.pets = pet_sync
+	subs.local_player = boats.local_player
+	subs.busy = func(peer: int) -> bool:
+		var b := players.get_node_or_null(str(peer)) as PlayerController
+		return b == null or b.sleeping or b.on_chair or b.riding or jeeps.is_riding(peer) or planes.is_riding(peer) or boats.is_riding(peer) or sleds.is_riding(peer) or (sleigh_ride != null and sleigh_ride.is_riding(peer))
+	subs.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("subs") if not save.is_empty() else null)
+	fins = FinSync.new()
+	fins.name = "FinSync"  # same path on every peer: its RPCs depend on it
+	fins.bodies = _player_bodies
+	fins.local_peer = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
+	fins.busy = func(peer: int) -> bool:
+		var b := players.get_node_or_null(str(peer)) as PlayerController
+		return b == null or b.sleeping or b.dazed or b.riding or pet_sync.is_riding.call(peer)
+	fins.fighting = func(peer: int) -> bool:
+		var b := players.get_node_or_null(str(peer)) as PlayerController
+		return b != null and combat.waves.get("spire") in [CombatSync.DEEP, CombatSync.SALVAGE] and Bellhaven.near(world_seed, b.global_position)
+	add_child(fins)
+	fins.setup(pet_sync, building.block_at, 1 if edit_sync.is_host else 0)
+	jeeps.subs = subs
+	planes.subs = subs
+	add_child(subs)
 	sled_runs = SledRuns.new()  # S18-3
 	sled_runs.name = "SledRuns"  # same path on every peer: its RPCs depend on it
 	sled_runs.sleds = sleds
@@ -966,6 +1004,7 @@ func _start(p_seed: int) -> void:
 		saver.settle = func() -> void: tree_faller.fall(0.0, true)
 		saver.boats = boats.to_save
 		saver.sleds = sleds.to_save
+		saver.subs = subs.to_save
 		saver.sled_runs = sled_runs.to_save
 		saver.map = map_sync.to_save
 		saver.puzzles = puzzles.to_save
@@ -1090,7 +1129,7 @@ func _in_the_way() -> Array:
 		if p.body != null:
 			out.append(p.body.global_position)
 	var wide: Array = (jeeps.jeeps + planes.jeeps).map(func(j: JeepSync) -> Vector3: return j.motion.pos)
-	for b: BoatSync.Boat in boats.boats.values() + sleds.boats.values():
+	for b: BoatSync.Boat in boats.boats.values() + sleds.boats.values() + subs.boats.values():
 		wide.append(b.motion.pos)
 	for at: Vector3 in wide:
 		for x: float in [-1.2, 0.0, 1.2]:
@@ -1204,7 +1243,8 @@ func _setup_mist() -> void:
 	breath.name = "BreathWatch"
 	breath.setup(health, building.block_at, 1 if edit_sync.is_host else 0)
 	breath.bodies = _player_bodies
-	breath.air_at = func(head: Vector3) -> bool: return Bellhaven.has_air(world_seed, head) or salvor.has_air(head)
+	breath.air_at = func(head: Vector3) -> bool: return Bellhaven.has_air(world_seed, head) or salvor.has_air(head) or sea_things.has_air(head)
+	breath.dry = func(peer: int) -> bool: return subs.is_riding(peer) or fins.holds(peer)
 	breath.has_helmet = func(peer: int) -> bool:
 		var inv: Inventory = building.inventories.get(peer) if edit_sync.is_host else null
 		if not edit_sync.is_host and peer == breath.local_peer:
@@ -1495,6 +1535,7 @@ func _setup_local_player() -> void:
 		compass_bar.planes_at = planes.found_places
 		compass_bar.boats_at = boats.places_near
 		compass_bar.sleds_at = sleds.places_near
+		compass_bar.subs_at = subs.places_near
 		compass_bar.waystones = waystones
 		compass_bar.towns = towns
 		compass_bar.flag_at = func() -> Variant: return map_sync.flag
@@ -1600,6 +1641,7 @@ func _setup_local_player() -> void:
 	prompt.waystones = waystones
 	prompt.vane_chosen.connect(func() -> void: prompt.show_message(read_vane()))
 	prompt.wind_tower_chosen.connect(wind_towers.request_turn)
+	prompt.bell_chosen.connect(sea_things.request_ring)
 	wind_towers.turned.connect(func(cell: Vector3i, kind: String) -> void:
 		if p.global_position.distance_to(Vector3(cell)) < 12.0:
 			prompt.show_message(Strings.t("windtower.%s" % (kind if kind != "" else "free")))
@@ -1619,6 +1661,8 @@ func _setup_local_player() -> void:
 			(get_node("PetsPanel") as PetsPanel).set_open(true)
 		elif building.block_at(cell) == BlockLibrary.WEATHER_VANE:
 			prompt.show_message(read_vane())
+		elif building.block_at(cell) == BlockLibrary.HARBOUR_BELL:
+			sea_things.request_ring(cell)
 		elif building.block_at(cell) == BlockLibrary.WIND_TOWER:
 			wind_towers.request_turn(cell)
 		elif lightspire.spire_at(cell) >= 0:
@@ -1786,6 +1830,7 @@ func _setup_local_player() -> void:
 	interactor.boat_used.connect(boats.request_launch)
 	interactor.sail_used.connect(sails.request)
 	interactor.sled_used.connect(sleds.request_launch)
+	interactor.sub_used.connect(subs.request_launch)
 	interactor.rod_used.connect(fishing.use)
 	interactor.may_scoop = snowballs.can_scoop
 	interactor.snow_scooped.connect(snowballs.request_scoop)
@@ -1815,6 +1860,8 @@ func _setup_local_player() -> void:
 			prompt.show_message(Strings.t("sail.hint"))
 		elif interactor.selected_item() == EarthWork.ITEM:
 			prompt.show_message(Strings.t("ui.tool.hint_earth"))
+		elif interactor.selected_item() == SubSync.SUB:
+			prompt.show_message(Strings.t("sub.hint"))
 		elif interactor.selected_item() == SledSync.SLED:
 			prompt.show_message(Strings.t("sled.hint"))
 		elif interactor.selected_item() == "run_start" or interactor.selected_item() == "run_finish":
@@ -1871,10 +1918,14 @@ func _setup_local_player() -> void:
 	prompt.planes = planes
 	prompt.boats = boats
 	prompt.sleds = sleds
+	prompt.subs = subs
+	prompt.fins = fins
+	fins.told.connect(func(what: String) -> void: prompt.show_message(Strings.t("ui.fin.%s" % what)))
 	prompt.runs = sled_runs
 	sled_runs.told.connect(func(text: String) -> void: prompt.show_message(text))
 	boats.message.connect(prompt.show_message)
 	sleds.message.connect(prompt.show_message)
+	subs.message.connect(prompt.show_message)
 	fishing.told.connect(func(text: String) -> void: prompt.show_message(text))
 	jeeps.message.connect(prompt.show_message)
 	planes.message.connect(prompt.show_message)
@@ -2532,6 +2583,10 @@ func _setup_tides(seconds: Callable) -> void:
 		story.told.emit(Strings.t("ui.salvor.prize_helm" if helm else "ui.salvor.prize"))
 		if full:
 			story.told.emit(Strings.t("ui.tide.full")))
+	salvor.changed.connect(func() -> void:
+		if _was_freed != salvor.beaten:
+			_was_freed = salvor.beaten
+			pet_sync.forget_spots())  # (S24-4: bellfins live there now)
 	salvor.setup(building, world_seed, 1 if edit_sync.is_host else 0)
 	if DisplayServer.get_name() == "headless":
 		return
@@ -2556,7 +2611,7 @@ func _setup_combat() -> void:
 	combat.bodies = _player_bodies
 	combat.level = func() -> String: return health.level
 	combat.hurt = func(peer: int, points: int) -> void: health.hurt(peer, points, "crystal")
-	combat.out_of_it = func(peer: int) -> bool: return health.daze_left.has(peer) or health.is_resting(peer) or heart.inside.has(peer)
+	combat.out_of_it = func(peer: int) -> bool: return subs.is_riding(peer) or health.daze_left.has(peer) or health.is_resting(peer) or heart.inside.has(peer)
 	combat.other = shadows.arrow_strikes
 	combat.arrow_ended.connect(func(at: Vector3) -> void: light_works.shine(at, LightWorks.ARROW_REACH))
 	combat.id_for = booklet._id_of

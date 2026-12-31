@@ -11,13 +11,13 @@ extends Node3D
 ##   C -> H   req_boat_take(id)                 take up the empty one into my inventory
 ##   C -> H   req_boat_row(throttle, steer)     the rower's keys, 20 a second (unreliable)
 ##   C -> H   req_boat_leave()                  I was taken elsewhere: my seat is free
-##   H -> C   boat_now(id, pos, yaw, rower, passenger, pet)   a boat there is, at each change and to late joiners
+##   H -> C   boat_now(id, pos, yaw, seats, pet)   a boat there is, at each change and to late joiners
 ##   H -> C   boat_gone(id)                     it was taken up
 ##   H -> C   boat_pose(id, pos, yaw, speed)    20 a second while it moves (unreliable); boat_stands: once it rests
 ##   H -> C   boat_out(pos)                     you are out of it, standing there
 ##   H -> C   boat_event(kind)                  a message (EVENTS)
 
-## SledSync (S15-4) is one of these with what is told apart below done its own way.
+## SledSync (S15-4) and SubSync (S24-4) are such boats, with what is told apart below done their own way.
 
 signal message(text: String)
 
@@ -42,7 +42,11 @@ const EVENTS := {"row": "boat.row", "ride": "boat.ride", "full": "boat.full", "n
 
 class Boat:
 	var id := 0
-	var seats: Array[int] = [0, 0]  # peer ids: [rower, passenger], 0 for nobody
+	var seats: Array[int] = [0, 0]  # peer ids: the rower first, 0 for nobody
+
+	func is_empty() -> bool:
+		return seats.all(func(peer: int) -> bool: return peer == 0)
+
 	var pet := ""
 	## HOST. S23-5: it carries a wind sail (SailSync).
 	var sail := false
@@ -71,6 +75,8 @@ var kind := "boat"
 var seats_at: Array = SEATS
 var pet_at := PET_SEAT
 var keep_off := BoatMotion.KEEP_OFF_BOATS
+## What of it one can look at, about its middle.
+var box := AABB(Vector3(-0.72, -0.15, -1.4), Vector3(1.44, 0.85, 2.6))
 
 var is_host := true
 var local_peer := 1
@@ -178,7 +184,7 @@ func _physics_process(delta: float) -> void:
 ## HOST. Moves the boats and says where they are.
 func tick(delta: float) -> void:
 	for b: Boat in boats.values():
-		if b.motion.at_rest() and b.seats.all(func(peer: int) -> bool: return peer == 0) and not building.is_land_there(Vector3i(b.motion.pos.floor()), 4):
+		if b.motion.at_rest() and b.is_empty() and not building.is_land_there(Vector3i(b.motion.pos.floor()), 4):
 			_take_pose(b, b.motion.pos, b.motion.yaw, b.motion.speed)
 			continue  # nobody is anywhere near (S18-1)
 		b.keys_age += delta
@@ -274,9 +280,16 @@ func _place_near(motion: BoatMotion, at: Vector3, yaw: float) -> Dictionary:
 	return {}
 
 
+func _no_seats() -> Array[int]:
+	var out: Array[int] = []
+	out.resize(seats_at.size())
+	return out
+
+
 func _add(pos: Vector3, yaw: float) -> Boat:
 	var b := Boat.new()
 	b.id = _next
+	b.seats = _no_seats()
 	_next += 1
 	b.motion = _new_motion()
 	b.motion.place(pos, yaw)
@@ -315,7 +328,7 @@ func handle_take(peer: int, id: Variant, now_msec: int = -1) -> String:
 		return "too_far"
 	if _too_fast(peer, now_msec):
 		return "too_fast"
-	if b.seats != [0, 0]:
+	if not b.is_empty():
 		return _refuse(peer, "in_use")
 	if not inv.can_add(item, 1) or (b.sail and not inv.can_add(SailSync.ITEM, 1)):
 		return _refuse(peer, "bag_full")
@@ -357,7 +370,7 @@ func leave(peer: int) -> void:
 		b.keys = [0.0, 0.0]
 	if b.pet != "":
 		var p: PetSync.Pet = pets.pet(b.pet) if pets != null else null
-		if p == null or b.seats == [0, 0] or pets.leader_peer_of(p) == peer:
+		if p == null or b.is_empty() or pets.leader_peer_of(p) == peer:
 			b.pet = ""
 	_send_state(b)
 
@@ -385,7 +398,7 @@ func _refuse(peer: int, what: String) -> String:
 
 
 func _state(b: Boat) -> Array:
-	return [b.id, b.motion.pos, b.motion.yaw, b.seats[0], b.seats[1], b.pet]
+	return [b.id, b.motion.pos, b.motion.yaw, b.seats.duplicate(), b.pet]
 
 
 func _send_state(b: Boat) -> void:
@@ -448,7 +461,7 @@ func _seat_riders(b: Boat, turned: float) -> void:
 		else:  # they were taken elsewhere (woke in their bed, fell out of the world)
 			_ask_leave()
 	var all: Dictionary = bodies.call() if bodies.is_valid() else {}
-	for i in 2:
+	for i in b.seats.size():
 		var who: Variant = all.get(b.seats[i]) if b.seats[i] != 0 else null
 		if who is Node3D and is_instance_valid(who) and (who != me or me.riding):
 			(who as Node3D).global_position = seat_transform(b, seats_at[i]).origin
@@ -505,11 +518,10 @@ func spot_in_view(eye: Vector3, forward: Vector3, blocked: Callable = Callable()
 	var best := {}
 	var best_d := REACH
 	for b: Boat in boats.values():
-		if (b.shown.pos as Vector3).distance_to(eye) > REACH + 2.0:
+		if (b.shown.pos as Vector3).distance_to(eye) > REACH + 2.5:
 			continue
 		var place := Transform3D(Basis(Vector3.UP, b.shown.yaw), b.shown.pos)
 		var inside := place.affine_inverse()
-		var box := AABB(Vector3(-0.72, -0.15, -1.4), Vector3(1.44, 0.85, 2.6))
 		var from := inside * eye
 		var hit: Variant = from if box.has_point(from) else box.intersects_ray(from, inside.basis * forward)
 		if not hit is Vector3 or from.distance_to(hit) > best_d:
@@ -519,18 +531,20 @@ func spot_in_view(eye: Vector3, forward: Vector3, blocked: Callable = Callable()
 			continue
 		best_d = from.distance_to(hit)
 		_aimed = b.id
-		best = {"type": kind, "key": kind, "full": not 0 in b.seats, "empty": b.seats == [0, 0]}
+		best = {"type": kind, "key": kind, "full": not 0 in b.seats, "empty": b.is_empty()}
 	return best
 
 
 ## Where the boats near `at` are that nobody sits in, for the compass.
 func places_near(at: Vector3) -> Array:
-	return boats.values().filter(func(b: Boat) -> bool: return b.seats == [0, 0] and (b.shown.pos as Vector3).distance_to(at) <= COMPASS_REACH) \
+	return boats.values().filter(func(b: Boat) -> bool: return b.is_empty() and (b.shown.pos as Vector3).distance_to(at) <= COMPASS_REACH) \
 		.map(func(b: Boat) -> Vector3: return b.shown.pos)
 
 
-func receive_boat(id: Variant, pos: Variant, yaw: Variant, rower: Variant, passenger: Variant, pet: Variant) -> void:
-	if not (id is int and pos is Vector3 and (pos as Vector3).is_finite() and _is_number(yaw) and rower is int and passenger is int and pet is String):
+func receive_boat(id: Variant, pos: Variant, yaw: Variant, seats: Variant, pet: Variant) -> void:
+	if not (id is int and pos is Vector3 and (pos as Vector3).is_finite() and _is_number(yaw) and pet is String):
+		return
+	if not seats is Array or (seats as Array).size() != seats_at.size() or not (seats as Array).all(func(v: Variant) -> bool: return v is int):
 		return
 	var b: Boat = boats.get(id)
 	if b == null:
@@ -541,7 +555,7 @@ func receive_boat(id: Variant, pos: Variant, yaw: Variant, rower: Variant, passe
 		boats[id] = b
 		_take_pose(b, pos, float(yaw), 0.0)
 		b.shown = b.net.duplicate()
-	b.seats = [rower, passenger]
+	b.seats.assign(seats)
 	b.pet = pet
 	_refresh()
 
@@ -627,8 +641,8 @@ func req_boat_row(throttle: Variant, steer: Variant) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func boat_now(id: Variant, pos: Variant, yaw: Variant, rower: Variant, passenger: Variant, pet: Variant) -> void:
-	receive_boat(id, pos, yaw, rower, passenger, pet)
+func boat_now(id: Variant, pos: Variant, yaw: Variant, seats: Variant, pet: Variant) -> void:
+	receive_boat(id, pos, yaw, seats, pet)
 
 
 @rpc("authority", "call_remote", "reliable")

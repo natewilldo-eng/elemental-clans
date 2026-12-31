@@ -35,13 +35,17 @@ const BUILDS := {
 	"digger": {"body": Vector3(0.32, 0.23, 0.44), "body_y": 0.21, "head": Vector3(0.2, 0.16, 0.2), "head_at": Vector3(0, 0.25, -0.3),
 		"leg": 0.1, "leg_w": 0.085, "hip_x": 0.11, "hip_z": Vector2(-0.15, 0.14), "muzzle": Vector3(0.1, 0.07, 0.11),
 		"tail_at": Vector3(0, 0.2, 0.23), "height": 0.4},
+	# S24-4: a calf of a small whale: all head and belly, with no legs to speak of (PetAnimator hides them).
+	"whale": {"body": Vector3(0.36, 0.3, 0.56), "body_y": 0.2, "head": Vector3(0.34, 0.27, 0.3), "head_at": Vector3(0, 0.22, -0.25),
+		"leg": 0.05, "leg_w": 0.05, "hip_x": 0.08, "hip_z": Vector2(-0.1, 0.1), "muzzle": Vector3(0.2, 0.08, 0.05),
+		"tail_at": Vector3(0, 0.21, 0.24), "height": 0.4, "wing_at": Vector3(0.16, 0.13, -0.1)},
 }
 ## How much of a box's shortest side its bevel takes.
 const BEVEL := 0.28
 ## How long each segment of a tail is, and how many it has.
 const TAILS := {"long": {"count": 3, "length": 0.12}, "bushy": {"count": 3, "length": 0.11},
 	"short": {"count": 1, "length": 0.12}, "puff": {"count": 1, "length": 0.07},
-	"rudder": {"count": 2, "length": 0.15}, "fan": {"count": 1, "length": 0.14}}
+	"rudder": {"count": 2, "length": 0.15}, "fan": {"count": 1, "length": 0.14}, "fluke": {"count": 2, "length": 0.17}}
 
 ## The looks made so far: hash -> WeakRef of a Look, which lasts as long as some creature wears it.
 static var _made := {}
@@ -74,7 +78,7 @@ static func tail_length(species: PetSpecies) -> float:
 static func look(species: PetSpecies, coat: int) -> Look:
 	var c := species.coat(coat)
 	var key := hash([species.build, species.ears, species.tail, species.snout, species.feet, species.mane, species.wings,
-		species.nose, species.horn_color, species.has_crystals, species.crystals, c.fur, c.chest, c.eyes])
+		species.nose, species.horn_color, species.has_crystals, species.crystals, species.glow_color, c.fur, c.chest, c.eyes])
 	var kept: WeakRef = _made.get(key)
 	var old: Look = kept.get_ref() if kept != null else null
 	if old != null:
@@ -167,6 +171,9 @@ static func _eyes(b: Dictionary, fur: Color, color: Color) -> Array:
 
 ## One wing, stretched out sideways from where it joins the body.
 static func _wing(kind: String, side: float, hind: bool, fur: Color, chest: Color, mark: Color) -> Array:
+	if kind == "flipper":
+		return [_soft(Vector3(0.27, 0.035, 0.13), Vector3(side * 0.11, 0, 0.02), fur, Vector3(0, side * -0.45, 0)),
+			_soft(Vector3(0.24, 0.022, 0.1), Vector3(side * 0.11, -0.012, 0.022), chest, Vector3(0, side * -0.45, 0))]
 	if kind == "moth":
 		if hind:
 			return [_soft(Vector3(0.24, 0.016, 0.24), Vector3(side * 0.11, 0, 0.1), fur.lightened(0.12)),
@@ -182,6 +189,16 @@ static func _wing(kind: String, side: float, hind: bool, fur: Color, chest: Colo
 
 static func _body(species: PetSpecies, b: Dictionary, fur: Color, chest: Color) -> Array:
 	var s: Vector3 = b.body
+	if species.build == "whale":
+		var w := [_fine(_long(Vector3(s.x, s.y, s.z * 1.1), Vector3(0, 0, 0.02), fur, Vector3.ZERO, SoftShape.BALL, 1.0, 0.62)),
+			_fine(_long(Vector3(s.x * 0.9, s.y * 0.8, s.z * 0.96), Vector3(0, -s.y * 0.15, -0.02), chest, Vector3.ZERO, SoftShape.BALL, 1.0, 0.7)),
+			_long(Vector3(0.035, 0.09, 0.13), Vector3(0, s.y * 0.5, 0.1), fur.darkened(0.08), Vector3(-0.5, 0, 0), SoftShape.BALL, 0.5, 1.0)]
+		for i in 10:  # spots that shine, along its sides
+			var side := -1.0 if i % 2 == 0 else 1.0
+			var k := i / 2
+			var z := (k - 1.8) * s.z * 0.17
+			w.append(_soft(Vector3.ONE * (0.036 - 0.004 * (k % 2)), Vector3(side * s.x * (0.49 - 0.02 * absf(k - 1.5)) * sqrt(maxf(1.0 - pow(z / (s.z * 0.56), 2.0), 0.1)), s.y * (0.1 + 0.07 * (k % 2)), z), species.glow_color))
+		return w
 	var out := [
 		_fine(_long(Vector3(s.x * 1.04, s.y * 1.12, s.z * 1.1), Vector3.ZERO, fur, Vector3.ZERO, SoftShape.PILL, 0.96, 1.0)),
 		_fine(_soft(Vector3(s.x * 1.12, s.y * 1.18, s.z * 0.66), Vector3(0, 0.0, s.z * 0.24), fur)),           # haunches
@@ -251,6 +268,10 @@ static func _head(species: PetSpecies, b: Dictionary, fur: Color, chest: Color) 
 			out.append(_long(Vector3(m.x * 1.1, m.y * 0.9, m.z + 0.05), Vector3(0, y + 0.02, front - m.z / 2.0 + 0.035), species.nose, Vector3.ZERO, SoftShape.PILL, 0.55, 1.0))
 			out.append(_soft(Vector3(m.x * 0.6, m.y * 0.85, 0.032), Vector3(0, y + 0.008, front - m.z + 0.016), species.nose.darkened(0.15)))
 			out.append(_soft(Vector3(h.x * 0.8, h.y * 0.46, 0.08), Vector3(0, y - 0.01, front + 0.04), chest))
+		"broad":
+			# S24-4: a whale calf: a wide pale jaw and a wide smile.
+			out.append(_fine(_soft(Vector3(h.x * 0.92, h.y * 0.56, h.z * 0.9), Vector3(0, -h.y * 0.23, -h.z * 0.07), chest)))
+			out.append(_smile(h.x * 0.42, Vector3(0, -h.y * 0.14, front - 0.004), fur))
 		"fuzzy":
 			# A moth's: a soft ruff and no more.
 			for i in 5:
@@ -320,6 +341,11 @@ static func _ear(species: PetSpecies, side: float, b: Dictionary, fur: Color, ch
 			return {"at": Vector3(x * 0.9, _crown(b, x) - 0.008, -0.03), "shapes": [
 				_soft(Vector3(0.012, 0.17, 0.012), Vector3(side * 0.025, 0.07, -0.02), chest, Vector3(-0.35, 0, side * -0.4)),
 				_soft(Vector3(0.06, 0.11, 0.014), Vector3(side * 0.04, 0.105, -0.035), chest, Vector3(-0.35, 0, side * -0.4))]}
+		"pearls":
+			# S24-4: a small stalk with a shining pearl on its end, swept back.
+			return {"at": Vector3(x * 0.8, _crown(b, x) - 0.01, -0.02), "shapes": [
+				_soft(Vector3(0.018, 0.12, 0.018), Vector3(side * 0.012, 0.05, 0.02), fur, Vector3(0.4, 0, side * -0.25), SoftShape.PILL),
+				_fine(_soft(Vector3.ONE * 0.052, Vector3(side * 0.026, 0.11, 0.045), species.glow_color), 2)]}
 		"horns", "antlers":
 			# (They are part of the head.) A small ear poking out sideways under each.
 			return {"at": Vector3(side * head.x * 0.47, head.y * 0.24, 0.02), "shapes": [
@@ -373,6 +399,12 @@ static func _tail(kind: String, fur: Color, chest: Color) -> Array[ArrayMesh]:
 			for k: float in [-1.0, 0.0, 1.0]:
 				feathers.append(_soft(Vector3(0.065, 0.03, 0.19), Vector3(k * 0.045, 0.0, 0.065), chest.darkened(0.05 * absf(k)), Vector3(0, k * 0.3, 0)))
 			out.append(SoftShape.mesh(feathers))
+		"fluke":
+			out.append(SoftShape.mesh([_long(Vector3(0.17, 0.15, 0.27), Vector3(0, 0, 0.06), fur, Vector3.ZERO, SoftShape.PILL, 1.0, 0.5)]))
+			var ends := [_long(Vector3(0.08, 0.06, 0.13), Vector3(0, 0, 0.02), fur)]
+			for side: float in [-1.0, 1.0]:
+				ends.append(_soft(Vector3(0.2, 0.03, 0.11), Vector3(side * 0.085, 0, 0.09), fur.darkened(0.06), Vector3(0, side * -0.5, 0)))
+			out.append(SoftShape.mesh(ends))
 		"puff":
 			out.append(SoftShape.mesh([_soft(Vector3.ONE * 0.13, Vector3(0, 0, 0.03), chest)]))
 		_:

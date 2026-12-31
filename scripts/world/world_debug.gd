@@ -277,6 +277,9 @@ func cmd_deep(args: PackedStringArray) -> String:
 			if to == "bell" or DeepPlaces.at_site(w.world_seed, p.global_position.x, p.global_position.z, 24.0) == i:
 				w.tides.win(i)
 		return Strings.t("debug.deep")
+	if to == "free":
+		w.salvor.beaten = true
+		w.salvor.changed.emit()
 	if to in ["salvor", "crab"]:
 		for i in DeepPlaces.COUNT:
 			w.tides.win(i)
@@ -287,7 +290,7 @@ func cmd_deep(args: PackedStringArray) -> String:
 			w.combat._reached[CombatSync.SALVAGE] = 1
 		w.salvor.begin()
 		return Strings.t("debug.deep")
-	(w.local_player as PlayerController).respawn(Bellhaven.square_spot(w.world_seed) if args.size() > 0 and args[0] == "city" else Bellhaven.raft_spot(w.world_seed))
+	(w.local_player as PlayerController).respawn(Bellhaven.square_spot(w.world_seed) if args.size() > 0 and args[0] in ["city", "free"] else Bellhaven.raft_spot(w.world_seed))
 	return Strings.t("debug.deep")
 
 
