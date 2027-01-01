@@ -856,6 +856,8 @@ func _give_treat(p: Pet, sender: int, item: String) -> String:
 		_event_to(sender, p, "full")
 		return "full"
 	inv.remove(item, 1)
+	if item == Bucket.FULL:  # (S27-4: it drinks, and the bucket stays)
+		inv.add(Bucket.EMPTY, 1)
 	p.brain.machine.heal(PetBrain.COMFORT_HEAL)
 	if not p.is_owned():
 		var won := _tame(p, sender)

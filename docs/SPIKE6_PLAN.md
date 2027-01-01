@@ -553,3 +553,10 @@ at the same setting, and the full tests pass.
 - [x] Shooting from a sand skiff while she is there; hooks hold in the old columns.
 - [x] Her goggles to wear; how she leaves; in a Peaceful world she lets herself be talked round.
 - [x] Protocol 107, save format 65. Debug: `/sand gilt [1 to 3]`, `/sand beaten`.
+
+### S27-4: The spring runs (2027-01-01; docs/SANDHALLOW.md)
+- [x] Opening the lid: the water comes, the land turns green, no more storms.
+- [x] Oases where the false pools were; two people come home.
+- [x] Dunestilts, won over with a bucket of water: the first animal that carries two.
+- [x] The stone over the way down, and somebody who knocks.
+- [x] Protocol 108, save format 66. Debug: `/sand spring`.

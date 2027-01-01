@@ -1,0 +1,36 @@
+{
+  "format_version": 1,
+  "_comment": "The dunestilt (S27-4): tall, long-legged and calm. It lives by the oases of Sandhallow once the spring runs (WildSpawner), trusts whoever brings it a bucket of water, and carries two (RideSync: seats). See hearthback.json for saddle; rides: what it runs best on.",
+  "id": "dunestilt",
+  "name_key": "pet.species.dunestilt",
+  "default_name_key": "pet.default_name.dunestilt",
+  "home_biome": "sandhallow",
+  "size": 2.0,
+  "saddle": 1.5,
+  "seats": 2,
+  "rides": "sand",
+  "speeds": {"walk": 4.4, "run": 11.0},
+  "jump_velocity": 8.4,
+  "look": {
+    "build": "stilts",
+    "fur": "#d9a566",
+    "chest": "#f6e6c4",
+    "eyes": "#3d2a1e",
+    "nose": "#6a4636",
+    "snout": "long",
+    "feet": "paws",
+    "ears": "floppy",
+    "horn": "#8a4b2c",
+    "tail": "puff",
+    "coats": [
+      {"fur": "#c9743f", "chest": "#fbe3bf"},
+      {"fur": "#efe2c6", "chest": "#ffffff"},
+      {"fur": "#8d8a9c", "chest": "#e9e6f0"},
+      {"fur": "#a8894f", "chest": "#f3e2a8"}
+    ]
+  },
+  "gait": "trot",
+  "temperament": "calm",
+  "taming": {"method": "food", "treats": ["water_bucket"]},
+  "wild": {"weight": 1.0, "pack": 1}
+}

@@ -109,7 +109,7 @@ func _tell(at: Vector3) -> void:
 	var left := Sandstorm.until(world_seed, at, now())
 	if left > 3.0 and left < 16.0:
 		_say("coming", n)
-	if daylight.is_valid() and float(daylight.call()) > 0.5:
+	if daylight.is_valid() and float(daylight.call()) > 0.5 and not Sandhallow.green:
 		for q in Sandhallow.pools(world_seed):
 			if Vector2(at.x - q.x, at.z - q.z).length() < 9.0:
 				_say("mirage", 0)

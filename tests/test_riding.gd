@@ -40,7 +40,7 @@ func test_its_kind_and_its_look() -> void:
 	assert_eq([kind.home_biome, kind.build, kind.feet, kind.taming_method], ["hoarfell", "shaggy", "claws", "food"])
 	assert_true(kind.saddle > 1.0)
 	for id: String in PetSpecies.load_all():
-		assert_eq((PetSpecies.load_all()[id] as PetSpecies).saddle > 0.0, id == "hearthback", id)
+		assert_eq((PetSpecies.load_all()[id] as PetSpecies).saddle > 0.0, id == "hearthback" or id == "dunestilt", id)
 	var registry := ItemRegistry.load_file()
 	for t in kind.treats:
 		assert_true(registry.has_item(t), t)

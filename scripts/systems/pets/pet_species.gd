@@ -10,7 +10,8 @@ extends RefCounted
 const DIR := "res://data/pets"
 const EARS := ["pointed", "floppy", "round", "long", "horns", "antlers", "crest", "feelers", "pearls"]
 const TAILS := ["long", "short", "bushy", "puff", "rudder", "fan", "fluke"]
-const BUILDS := ["slim", "round", "compact", "sturdy", "sleek", "bird", "moth", "digger", "whale", "shaggy"]
+const BUILDS := ["slim", "round", "compact", "sturdy", "sleek", "bird", "moth", "digger", "whale", "shaggy", "stilts"]
+const RIDES := ["snow", "sand"]
 const SNOUTS := ["short", "long", "narrow", "soft", "button", "whiskers", "beak", "fuzzy", "broad"]
 const FEET := ["paws", "hooves", "big", "webbed", "claws"]
 const GAITS := ["trot", "hop", "waddle", "fly", "flutter"]
@@ -21,6 +22,9 @@ const TAMING := ["food", "patience", "return", "fetch"]
 const NEEDS := {"food": 1.0, "patience": 20.0, "return": 3.0, "fetch": 3.0}
 const TEMPERAMENTS := ["curious", "shy", "playful", "calm"]
 
+## S27-4: how many it carries, and what it runs best on.
+var seats := 1
+var rides := "snow"
 var id := "cat"
 var name_key := "pet.species.cat"
 var default_name_key := "pet.default_name"
@@ -159,6 +163,10 @@ static func from_dict(raw: Variant, expected_id: String = "") -> PetSpecies:
 	s.swims = _yes(d, "swims")
 	if d.has("saddle"):
 		s.saddle = s._number(d, "saddle", 0.0, 0.3, 2.5)
+	if d.has("seats"):
+		s.seats = int(s._number(d, "seats", 1.0, 1.0, 2.0))
+	if d.has("rides"):
+		s.rides = s._choice(d, "rides", RIDES, s.rides)
 	if d.has("gait"):
 		s.gait = s._choice(d, "gait", GAITS, s.gait)
 	if d.has("follow_style"):

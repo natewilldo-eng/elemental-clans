@@ -155,6 +155,12 @@ var astride := 0.0:
 		if v != astride:
 			astride = v
 			_fit_shape()
+## S27-4: what it is at home on (PetSpecies.rides): "snow", with claws for walls of ice, or "sand", on long legs that leap far and wade.
+var mount := "snow"
+## They sit behind a rider (RideSync moves them).
+var pillion := false
+const RIDE_SAND := 1.25
+const RIDE_LEAP := 8.4
 const RIDE_SPEED := 7.0
 const RIDE_FAST := 11.5
 ## On snow it is at home.
@@ -341,8 +347,21 @@ func _fit_shape() -> void:
 	shape.position.y = capsule.height / 2.0
 
 
+## How much faster a beast goes on `under`. One that leaps keeps its speed in the air.
+func _at_home_on(under: int) -> float:
+	if mount == "sand":
+		_sure = under in [TerrainGenerator.SAND, TerrainGenerator.SHELL_SAND, TerrainGenerator.SANDSTONE] if is_on_floor() else _sure
+		return RIDE_SAND if _sure else 1.0
+	return RIDE_SNOW if under in [TerrainGenerator.SNOW, TerrainGenerator.SOFT_SNOW] else 1.0
+
+
+var _sure := false
+
+
 ## S25-4: whether claws hold in what is before them along `dir`: the snow, ice and rock of the cold land, and any other snow.
 func _claws_hold(dir: Vector3) -> bool:
+	if mount != "snow":
+		return false
 	if not block_at.is_valid() or dir == Vector3.ZERO:
 		return false
 	for up: float in [0.1, 1.0, 1.9]:
@@ -691,7 +710,7 @@ func _physics_process(delta: float) -> void:
 		if water == 0:  # in water, swimming speeds take over from gravity (below)
 			velocity.y -= gravity * delta
 	if Input.is_action_just_pressed("jump") and not typing and can_jump(is_on_floor(), _since_floor, _jumped):
-		velocity.y = RIDE_JUMP if astride > 0.0 else JUMP_VELOCITY
+		velocity.y = (RIDE_LEAP if mount == "sand" else RIDE_JUMP) if astride > 0.0 else JUMP_VELOCITY
 		_jumped = true
 
 	var input := Vector2.ZERO if typing else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -703,7 +722,7 @@ func _physics_process(delta: float) -> void:
 	stagger = maxf(stagger - delta, 0.0)
 	var speed := move_speed(sprinting, stagger > 0.0) * mist_slow * meal_speed * hunger_slow
 	if astride > 0.0:
-		speed = (RIDE_FAST if sprinting else RIDE_SPEED) * (RIDE_SNOW if _under_foot() in [TerrainGenerator.SNOW, TerrainGenerator.SOFT_SNOW] else 1.0) * meal_speed
+		speed = (RIDE_FAST if sprinting else RIDE_SPEED) * _at_home_on(_under_foot()) * meal_speed
 	var glide := astride <= 0.0 and should_glide(is_on_floor(), velocity.y, not typing and Input.is_action_pressed("jump"),
 		can_glide.is_valid() and can_glide.call(), gliding)
 	updraft_left = maxf(updraft_left - delta, 0.0)
@@ -732,7 +751,7 @@ func _physics_process(delta: float) -> void:
 			velocity.y = maxf(velocity.y, -FLOAT_FALL_SPEED)
 	_go_on_diving(dir != Vector3.ZERO and not flying and lifted == -INF)
 	if water > 0 and astride > 0.0:  # it swims with its back out of the water, and climbs out by itself
-		speed = RIDE_SWIM if water == 2 or not is_on_floor() else speed * 0.8
+		speed = RIDE_SWIM if water == 2 or not is_on_floor() else speed * (1.0 if mount == "sand" else 0.8)
 		if water == 2:
 			velocity.y = move_toward(velocity.y, SWIM_RISE_SPEED, WATER_DRAG * delta)
 		elif not is_on_floor():

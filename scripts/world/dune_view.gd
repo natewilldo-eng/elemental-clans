@@ -395,7 +395,7 @@ func _process(delta: float) -> void:
 	_pour_sand(delta)
 	_run_on(delta, p)
 	for i in _keys.size():
-		_keys[i].visible = sync.won.has(i)
+		_keys[i].visible = sync.won.has(i) and not Sandhallow.green
 		if sync.ready_now:
 			(_keys[i].material_override as StandardMaterial3D).emission_energy_multiplier = 1.1 + 0.5 * sin(_time * 3.0 + i * 2.0)
 	var what := aimed()

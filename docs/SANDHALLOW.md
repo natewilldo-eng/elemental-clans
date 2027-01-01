@@ -72,6 +72,19 @@ Each can be played when it is done, as with Hoarfell.
 - The prize: light, skystone, iron, sun lamps, and her goggles to wear. Everybody lands softly.
 - Format 65 (`gilt`), protocol 107. Debug: `/sand gilt [1 to 3]`, `/sand beaten`.
 
+## How step 4 came out
+
+- **The lid.** Once her machine is scrap, a right click on the stone lid in the middle of the city opens the spring. The ground shakes for six seconds, then the
+  water shoots up, and the green goes over the land from the fountain outwards. It is the seed's own land, as with the spires of Lightspire, so nothing anybody
+  built is touched and nothing is stored but "it runs".
+- **What is green:** the hollow round the fountain, the camps, seven oases where the false pools were (with water, reeds and palms), and wandering patches
+  over the dunes. The Sink, her camp and the skiff run stay sand.
+- **People:** the keeper of the spring and a painter of tiles come home one of the next mornings (`Homecoming.more`).
+- **Dunestilts** (so called because "strider" is taken elsewhere). One lives at each of the first five oases. A bucket of water wins one over, and the bucket
+  stays. Two can ride: the friend presses E on it while somebody rides. Fastest of all on sand, and a leap of ten blocks.
+- **The way down** is a round stone in the middle of the Sink with a light in its seam. Three knocks come from below, and an answer to whoever knocks.
+- Format 66 (`spring`), protocol 108. Debug: `/sand spring`.
+
 ## Three places (step 2)
 
 Each gives one of the three keys to the spring. Alone each can be done; together it is quicker.

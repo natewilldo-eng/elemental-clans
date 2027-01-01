@@ -70,11 +70,11 @@ func _process(delta: float) -> void:
 	_last = at
 	# (Positions arrive a few times a second: an average over a few frames keeps the legs even.)
 	_speed = lerpf(_speed, step / delta if step < TELEPORT else 0.0, clampf(delta * 8.0, 0.0, 1.0))
-	figure.walking = _speed > WALKING and p.astride <= 0.0 and not p.sleeping and not p.gliding
+	figure.walking = _speed > WALKING and not p.pillion and p.astride <= 0.0 and not p.sleeping and not p.gliding
 	figure.pace = clampf(_speed / PlayerController.WALK_SPEED, 0.6, 1.7) * 1.5
 	_lie_forward(p, delta)
 	figure.arms_up = p.gliding or _lean > 0.8
-	figure.astride = p.astride > 0.0
+	figure.astride = p.astride > 0.0 or p.pillion
 	figure.sitting = p.seated or p.on_chair or figure.astride
 	if _tag != null:
 		_tag.position.y = 2.25 - MIDDLE + p.lifted()

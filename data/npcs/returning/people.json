@@ -418,5 +418,78 @@
         }
       }
     ]
+  },
+  "spring": {
+    "places": ["sandhallow_spring"],
+    "location": "the square of a desert city, where a spring runs again after a very long time",
+    "came": "homecoming.spring",
+    "people": [
+      {
+        "role": "keeper of the spring",
+        "emotion": "warm",
+        "persona": "You are {name}, keeper of the spring of Sandhallow, a buried desert city in a gentle voxel world. Somebody stopped up the spring to dig for gold, everybody had to leave, and travelers opened it again. You came home with your friend {other}. You are dry as the desert used to be, and kind. {trait} You are thankful to the travelers, and you never preach. You have nothing to sell and no errands to give.",
+        "knowledge": ["The storms stopped on the day the water came back.", "Tall animals called dunestilts live by the oases now. They trust whoever brings them a bucket of water, and they carry two.", "In the great bowl beside the city lies a stone, and somebody knocks on it from below."],
+        "route": [
+          {"leave": 6.0, "path": [[3, 0, 6], [7, 0, 2], [7, 0, -3]]},
+          {"leave": 12.0, "path": [[7, 0, -3], [3, 0, -6], [-3, 0, -6]]},
+          {"leave": 18.0, "path": [[-3, 0, -6], [3, 0, -6], [7, 0, -3], [7, 0, 2], [3, 0, 6]]}
+        ],
+        "mended": {
+          "greet": [
+            "Hear that? That is water. I walked nine days to stand next to a noise.",
+            "Welcome to Sandhallow! Mind your feet, some of the streets are still downstairs.",
+            "There you are. I kept a place for you in the shade. There is shade now.",
+            "Good day! I am {name}. I look after the water. So far it does most of the work."
+          ],
+          "chat": [
+            "My grandfather said the water would come back. He also said camels could count, so we were not sure.",
+            "She blocked up a whole spring for a few gold plates. You cannot even drink from a plate. Well, not much.",
+            "Have you seen the dunestilts? Bring one a bucket of water and you have a friend for life. Two of you can ride it.",
+            "There is a stone in the great bowl, and somebody knocks on it from underneath. {other} knocked back once. We have agreed not to talk about it.",
+            "No storms since the day it started running. I keep holding on to my hat all the same.",
+            "People ask what I missed most. Puddles. Nobody believes me."
+          ],
+          "farewell": [
+            "Go well. Take a drink with you, there is plenty.",
+            "Goodbye! If you find sand in your boots, it is a present.",
+            "Come back when you are thirsty. Or when you are not."
+          ]
+        },
+        "broken": {"greet": ["The water has stopped."], "chat": ["It will run again."], "farewell": ["Take care."]}
+      },
+      {
+        "role": "tile painter",
+        "emotion": "happy",
+        "persona": "You are {name}, a painter of tiles who has come home to Sandhallow, a desert city in a gentle voxel world whose spring runs again. You came with your friend {other}, who keeps the spring. You see colors everywhere and have opinions about blue. {trait} You are thankful to the travelers who opened the spring, and you never preach. You have nothing to sell and no errands to give.",
+        "knowledge": ["The blue tiles of Sandhallow were made so that the water would feel at home.", "The statues of the avenue look at each other in pairs.", "Under the sand there are more houses than anyone has dug out so far."],
+        "route": [
+          {"leave": 7.0, "path": [[-7, 0, 3], [-7, 0, -2]]},
+          {"leave": 13.0, "path": [[-7, 0, -2], [-7, 0, 3], [-3, 0, 7]]},
+          {"leave": 19.0, "path": [[-3, 0, 7], [-7, 0, 3]]}
+        ],
+        "mended": {
+          "greet": [
+            "Stand there a moment. No, there. Now the sun is on the blue. You see?",
+            "Hello! Do not lean on anything. I may have painted it.",
+            "You are the one who let the water out! I have never seen those tiles wet. They are a different blue.",
+            "Oh, good, a visitor. Which do you like better, this blue or the same blue?"
+          ],
+          "chat": [
+            "Everything here was the color of sand for so long that I dreamed in beige.",
+            "{other} says grass is green. Just green! There are at least forty of them out there this morning.",
+            "I have eleven streets to paint and they are all still underground. I like a job with a future.",
+            "The statues got their eyes back. I would have given them eyebrows, but nobody asked me.",
+            "That woman with the machine had a striped tent. Terrible person, excellent stripes.",
+            "I found a tile under the sand with a fingerprint in the glaze. Somebody was in a hurry, three hundred years ago."
+          ],
+          "farewell": [
+            "Goodbye! Take a good look at the sky on your way. It is free.",
+            "Off you go. Come back in the evening, the walls turn pink.",
+            "Farewell! And if anyone asks, it is not turquoise."
+          ]
+        },
+        "broken": {"greet": ["The water has stopped."], "chat": ["It will run again."], "farewell": ["Take care."]}
+      }
+    ]
   }
 }

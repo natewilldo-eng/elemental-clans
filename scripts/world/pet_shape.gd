@@ -39,6 +39,10 @@ const BUILDS := {
 	"shaggy": {"body": Vector3(0.36, 0.32, 0.6), "body_y": 0.41, "head": Vector3(0.24, 0.22, 0.2), "head_at": Vector3(0, 0.46, -0.44),
 		"leg": 0.27, "leg_w": 0.12, "hip_x": 0.115, "hip_z": Vector2(-0.19, 0.22), "muzzle": Vector3(0.16, 0.11, 0.09),
 		"tail_at": Vector3(0, 0.46, 0.31), "height": 0.62},
+	# S27-4: long, thin legs, a slim body and a long neck; it carries two.
+	"stilts": {"body": Vector3(0.25, 0.25, 0.58), "body_y": 0.62, "head": Vector3(0.17, 0.16, 0.19), "head_at": Vector3(0, 0.95, -0.6),
+		"leg": 0.53, "leg_w": 0.062, "hip_x": 0.08, "hip_z": Vector2(-0.19, 0.2), "muzzle": Vector3(0.1, 0.075, 0.1),
+		"tail_at": Vector3(0, 0.67, 0.29), "height": 1.05},
 	# S24-4: a calf of a small whale: all head and belly, with no legs to speak of (PetAnimator hides them).
 	"whale": {"body": Vector3(0.36, 0.3, 0.56), "body_y": 0.2, "head": Vector3(0.34, 0.27, 0.3), "head_at": Vector3(0, 0.22, -0.25),
 		"leg": 0.05, "leg_w": 0.05, "hip_x": 0.08, "hip_z": Vector2(-0.1, 0.1), "muzzle": Vector3(0.2, 0.08, 0.05),
@@ -218,6 +222,19 @@ static func _body(species: PetSpecies, b: Dictionary, fur: Color, chest: Color) 
 		for i in 7:
 			var a := (i - 3) * 0.62
 			out.append(_soft(Vector3(s.x * 0.36, s.y * 0.6, s.z * 0.17), Vector3(sin(a) * s.x * 0.5, 0.03 + cos(a) * s.y * 0.5, -s.z * 0.2), chest.darkened(0.03 * (i % 2)), Vector3(0.5, 0, -a)))
+	if species.build == "stilts":
+		# The long neck, with a pale front and bands round it, and a pattern of pale drops along its sides.
+		for i in 6:
+			var k := i / 5.0
+			var at := Vector3(0, lerpf(s.y * 0.28, 0.27, k), lerpf(-s.z * 0.38, -0.56, k))
+			var w := lerpf(0.15, 0.09, k)
+			out.append(_fine(_soft(Vector3(w, 0.17, w * 1.1), at, fur if i % 2 == 0 else fur.lerp(chest, 0.3), Vector3(-0.85, 0, 0), SoftShape.PILL)))
+			out.append(_soft(Vector3(w * 0.7, 0.15, w * 0.7), at + Vector3(0, -w * 0.22, -w * 0.2), chest, Vector3(-0.85, 0, 0), SoftShape.PILL))
+			out.append(_soft(Vector3(0.03, 0.09, 0.05), at + Vector3(0, w * 0.5, w * 0.35), species.horn_color.darkened(0.05 * (i % 2)), Vector3(0.5, 0, 0), SoftShape.BALL, 0.6, 1.0))
+		for i in 8:
+			var side := -1.0 if i % 2 == 0 else 1.0
+			var k := i / 2
+			out.append(_soft(Vector3(0.03, 0.07 - 0.008 * k, 0.05), Vector3(side * s.x * 0.53, s.y * (0.16 - 0.12 * (k % 2)), (k - 1.2) * s.z * 0.2), chest, Vector3.ZERO, SoftShape.BALL, 0.5, 1.0))
 	if species.build == "shaggy":
 		# Long hair hanging down its sides, in locks of two lengths, and a hump.
 		out.append(_fine(_soft(Vector3(s.x * 0.86, s.y * 0.5, s.z * 0.5), Vector3(0, s.y * 0.38, -s.z * 0.24), fur.darkened(0.04))))
@@ -298,6 +315,11 @@ static func _head(species: PetSpecies, b: Dictionary, fur: Color, chest: Color) 
 					out.append(_soft(Vector3(0.1, 0.005, 0.005), Vector3(side * (m.x * 0.5 + 0.045), y + 0.002 + i * 0.018, front - m.z * 0.25), chest.lightened(0.3), Vector3(0, side * 0.3, side * (i * 0.3 - 0.12))))
 			out.append(_soft(Vector3(m.x * 0.6, 0.04, 0.05), Vector3(0, y - m.y * 0.5, front + 0.004), chest))
 			out.append(_fine(_soft(Vector3(0.034, 0.026, 0.026), Vector3(0, y + m.y * 0.4, front - m.z + 0.012), species.nose), 2))
+	if species.build == "stilts":
+		# A tuft that stands up like a fan, and long lashes.
+		for i in 7:
+			var a := (i - 3) * 0.33
+			out.append(_soft(Vector3(0.026, 0.17 - absf(a) * 0.05, 0.03), Vector3(sin(a) * 0.07, h.y * 0.5 + 0.05 * cos(a), 0.02 + 0.01 * (i % 2)), species.horn_color.darkened(0.08 * (i % 2)), Vector3(0.28, 0, -a), SoftShape.BALL, 1.3, 0.5))
 	if species.build == "shaggy":
 		# A fringe over the forehead, and a beard.
 		for i in 5:

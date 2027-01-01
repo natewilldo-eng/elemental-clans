@@ -69,6 +69,15 @@ static var _built: Dictionary = {}  # seed -> {cells: {Vector2i: {y: block}}, la
 static var _lanes: Dictionary = {}
 static var _pools: Dictionary = {}
 static var _mutex := Mutex.new()
+## S27-4: the spring runs, and the land is green (SpringSync). What the seed puts here goes by it; `welcome` says it as "green".
+static var green := false
+static var _wet: Dictionary = {}  # seed -> {Vector2i: {y: block}}: water, palms and the stone over the way down, once it is green
+const WORD := "green"
+## How wide the water of an oasis is, and how far it makes the sand green.
+const OASIS := 4.3
+const OASIS_GREEN := 14.0
+## The stone over the way down, in the middle of the Sink.
+const SEAL := 3.3
 
 
 static func exists() -> bool:
@@ -245,7 +254,7 @@ static func wake_spot(world_seed: int, at: Vector3) -> Vector3:
 
 
 ## Column x, z of this land, its ground at `h`.
-static func column(world_seed: int, x: int, z: int, h: int) -> Dictionary:
+static func column(world_seed: int, x: int, z: int, h: int, as_green := green) -> Dictionary:
 	var col := {"h": h, "top": h, "tree": {}, "trees": [], "flower": false, "plant": TerrainGenerator.AIR, "ground": TerrainGenerator.SAND, "rock": true,
 		"rock_block": TerrainGenerator.SANDSTONE, "sky": Vector2i(1, 0), "site": null, "falls": {}, "under": TerrainGenerator.SAND}
 	var off := Vector2(x, z) - center(world_seed)
@@ -255,16 +264,172 @@ static func column(world_seed: int, x: int, z: int, h: int) -> Dictionary:
 		col.ground = TerrainGenerator.SANDSTONE
 		col.under = TerrainGenerator.SANDSTONE
 	var part: Dictionary = (_all(world_seed).cells as Dictionary).get(Vector2i(x, z), {})
-	if not part.is_empty():
-		col["ruin"] = part.duplicate()
+	var wet: Dictionary = _water(world_seed).get(Vector2i(x, z), {}) if as_green else {}
+	var lush := wet.is_empty() and part.is_empty() and as_green and is_lush(world_seed, x, z, h)
+	if lush:
+		col.ground = TerrainGenerator.GRASS
+		col.under = TerrainGenerator.DIRT
+	if not part.is_empty() or not wet.is_empty():
+		part = part.merged(wet, true)
+		col["ruin"] = part
 		for y: int in part:
 			if part[y] != TerrainGenerator.AIR:
 				col.top = maxi(int(col.top), y)
+	elif lush:
+		var r := TerrainGenerator.roll(world_seed ^ 0x6ee, x, z)
+		if r < 0.27:
+			col.flower = true
+			col.plant = TerrainGenerator.FLOWER if r < 0.08 else TerrainGenerator.BUSH if r < 0.095 else TerrainGenerator.TALL_GRASS
+			col.top = h + 1
 	elif far > CITY and h > TerrainGenerator.SEA_LEVEL + 2 and TerrainGenerator.roll(world_seed ^ 0xd57, x, z) < 0.006 and Vector2(x, z).distance_to(sink(world_seed)) > SINK_CLEAR and Vector2(x, z).distance_to(dig(world_seed)) > DIG_WIDE + 1.0:
 		col.flower = true
 		col.plant = TerrainGenerator.DRY_BUSH
 		col.top = h + 1
 	return col
+
+
+# --- When the spring runs (S27-4) ----------------------------------------------------------------
+
+## What `welcome` or a save says of it: a list with "green" in it, or not.
+static func know(words: Variant) -> void:
+	green = words is Array and WORD in words
+
+
+## Whether grass grows at x, z once the spring runs: thick round the fountain and every oasis, in wandering patches over the dunes; never in the Sink, at
+## Madam Gilt's camp, on the shore, or where the skiffs run.
+static func is_lush(world_seed: int, x: int, z: int, h: int) -> bool:
+	var at := Vector2(x, z)
+	var off := at - center(world_seed)
+	var far := off.length()
+	if h < TerrainGenerator.SEA_LEVEL + 2 or far > LAND - 3.0 or at.distance_to(sink(world_seed)) < SINK_CLEAR or at.distance_to(dig(world_seed)) < DIG_WIDE or on_run(world_seed, Vector2i(x, z), 0.0):
+		return false
+	var near := 1.0 - smoothstep(RIM - 1.0, RIM + 9.0, far)
+	for i in CAMPS:
+		near = maxf(near, 1.0 - smoothstep(CAMP + 1.0, CAMP + 10.0, at.distance_to(Vector2(camp_at(world_seed, i)))))
+	for p in pools(world_seed):
+		near = maxf(near, 1.0 - smoothstep(OASIS + 2.0, OASIS_GREEN, at.distance_to(Vector2(p.x, p.z))))
+	var n := TerrainGenerator._noises_for(world_seed)
+	return near * 0.95 + n.hills.get_noise_2d(x * 2.3 - 900.0, z * 2.3 + 500.0) * 1.1 + (TerrainGenerator.roll(world_seed ^ 0x9e1, x, z) - 0.5) * 0.22 > (0.1 if far > CITY else 0.26)
+
+
+## Where the water of oasis `p` (one of pools()) stands: as high as the lowest sand round it.
+static func oasis_level(world_seed: int, p: Vector3) -> int:
+	var c := Vector2i(floori(p.x), floori(p.z))
+	var low := 999
+	for dx in range(-6, 7):
+		for dz in range(-6, 7):
+			if Vector2(dx, dz).length() < OASIS + 1.6:
+				low = mini(low, _high(world_seed, c + Vector2i(dx, dz)))
+	return low
+
+
+## The middle of the stone over the way down: its top.
+static func seal(world_seed: int) -> Vector3:
+	var c := Vector2i(sink(world_seed).round())
+	return Vector3(c.x + 0.5, _high(world_seed, c) + 1.0, c.y + 0.5)
+
+
+static func _water(world_seed: int) -> Dictionary:
+	_mutex.lock()
+	var known: Variant = _wet.get(world_seed)
+	_mutex.unlock()
+	if known != null:
+		return known
+	var cells := {}
+	_spring(world_seed, cells)
+	var k := 20
+	for p in pools(world_seed):
+		_oasis(world_seed, cells, p, k)
+		k += 5
+	var s := Vector2i(sink(world_seed).round())
+	for dx in range(-4, 5):
+		for dz in range(-4, 5):
+			var d := Vector2(dx, dz).length()
+			if d <= SEAL:
+				_put(cells, s.x + dx, int(seal(world_seed).y) - 1, s.y + dz, TerrainGenerator.CARVED_STONE if d > 2.3 or d < 1.1 else TerrainGenerator.CITY_STONE)
+	_mutex.lock()
+	_wet[world_seed] = cells
+	_mutex.unlock()
+	return cells
+
+
+## The fountain full, its channels too, and palms round the square.
+static func _spring(world_seed: int, cells: Dictionary) -> void:
+	var c := middle(world_seed)
+	for dx in range(-9, 10):
+		for dz in range(-9, 10):
+			var d := Vector2(dx, dz).length()
+			if d > FLAT:
+				continue
+			var cross := mini(absi(dx), absi(dz)) == 0
+			if d <= 4.5:
+				_put(cells, c.x + dx, STREET + 1, c.y + dz, TerrainGenerator.WATER)
+				_put(cells, c.x + dx, STREET + 2, c.y + dz, TerrainGenerator.AIR)
+			elif d < 5.6:
+				_put(cells, c.x + dx, STREET + 1, c.y + dz, TerrainGenerator.CARVED_SAND)
+			if cross and d > 5.5:
+				_put(cells, c.x + dx, STREET, c.y + dz, TerrainGenerator.WATER)
+				_put(cells, c.x + dx, STREET - 1, c.y + dz, TerrainGenerator.SUN_TILE)
+	for k in 8:
+		var p := c + Vector2i((Vector2.from_angle(TAU * (k + 0.5) / 8.0) * (12.5 + (k % 3))).round())
+		_palm(world_seed, cells, p, _high(world_seed, p), k)
+
+
+## Water where there only seemed to be some, with reeds and palms on its bank.
+static func _oasis(world_seed: int, cells: Dictionary, p: Vector3, k: int) -> void:
+	var c := Vector2i(floori(p.x), floori(p.z))
+	var level := oasis_level(world_seed, p)
+	for dx in range(-6, 7):
+		for dz in range(-6, 7):
+			var q := c + Vector2i(dx, dz)
+			var d := Vector2(dx, dz).length() + (TerrainGenerator.roll(world_seed ^ 0x0a5, q.x, q.y) - 0.5) * 1.1
+			var high := _high(world_seed, q)
+			if d < OASIS:
+				for y in range(level + 1, high + 1):
+					_put(cells, q.x, y, q.y, TerrainGenerator.AIR)
+				_put(cells, q.x, level, q.y, TerrainGenerator.WATER)
+				if d < OASIS - 1.2:
+					_put(cells, q.x, level - 1, q.y, TerrainGenerator.WATER)
+				if d > 1.5 and TerrainGenerator.roll(world_seed ^ 0x117, q.x, q.y) < 0.12:
+					_put(cells, q.x, level + 1, q.y, TerrainGenerator.WATER_LILY)
+			elif d < OASIS + 1.2 and TerrainGenerator.roll(world_seed ^ 0x2ee, q.x, q.y) < 0.3:
+				_put(cells, q.x, high, q.y, TerrainGenerator.GRASS)
+				_put(cells, q.x, high + 1, q.y, TerrainGenerator.REEDS)
+	for dx in range(-7, 8):  # (no cactus stands in the water)
+		for dz in range(-7, 8):
+			var q := c + Vector2i(dx, dz)
+			var part: Dictionary = (_all(world_seed).cells as Dictionary).get(q, {})
+			for y: int in part:
+				if part[y] == TerrainGenerator.CACTUS and int((cells.get(q, {}) as Dictionary).get(y, TerrainGenerator.CACTUS)) == TerrainGenerator.CACTUS:
+					_put(cells, q.x, y, q.y, TerrainGenerator.AIR)
+	for i in 3:
+		var q := c + Vector2i((Vector2.from_angle(TAU * (i + TerrainGenerator.roll(world_seed ^ 0x3a1, k, i) * 0.6) / 3.0) * (OASIS + 2.4)).round())
+		_palm(world_seed, cells, q, _high(world_seed, q), k + i)
+
+
+## All that changes when the spring runs: [[cell, block], ...], from the fountain outwards. Takes some seconds: ask on a worker thread.
+static func changes(world_seed: int) -> Array:
+	var out: Array = []
+	var c := middle(world_seed)
+	var reach := int(LAND) + 3
+	for z in range(c.y - reach, c.y + reach + 1):
+		for x in range(c.x - reach, c.x + reach + 1):
+			if Vector2(x - c.x, z - c.y).length() > reach:
+				continue
+			var h := roundi(_sand(world_seed, x, z))
+			if h < TerrainGenerator.SEA_LEVEL:
+				continue
+			var now := column(world_seed, x, z, h, true)
+			var before := column(world_seed, x, z, h, false)
+			if now.ground == before.ground and now.plant == before.plant and not _water(world_seed).has(Vector2i(x, z)):
+				continue
+			for y in range(h - 4, maxi(int(now.top), int(before.top)) + 1):
+				var b := TerrainGenerator.block_in_column(now, x, y, z)
+				if b != TerrainGenerator.block_in_column(before, x, y, z):
+					out.append([Vector3i(x, y, z), b])
+	var from := Vector3i(c.x, STREET, c.y)
+	out.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector3i).distance_squared_to(from) < (b[0] as Vector3i).distance_squared_to(from))
+	return out
 
 
 # --- What stands there --------------------------------------------------------------------------
@@ -704,24 +869,31 @@ static func _palm(world_seed: int, cells: Dictionary, p: Vector2i, y: int, k: in
 
 ## The low places where there seems to be water on hot days, and is none: [where the middle of each lies].
 static func pools(world_seed: int) -> Array[Vector3]:
-	if not _pools.has(world_seed):  # (only ever asked on the main thread)
+	_mutex.lock()
+	var known: Variant = _pools.get(world_seed)
+	_mutex.unlock()
+	if known == null:
 		var out: Array[Vector3] = []
 		var c := middle(world_seed)
+		var stands: Dictionary = _all(world_seed).cells  # (rocks, arches and cactuses)
 		for k in 7:
 			var best := Vector3.INF
 			for i in 30:
 				var p := c + Vector2i((Vector2.from_angle(TAU * (k + (i % 6) / 6.0) / 7.0) * (CITY + 9.0 + floorf(i / 6.0) * 6.0)).round())
-				if not _free(world_seed, p, 4.0):
+				if not _free(world_seed, p, 4.0) or on_run(world_seed, p, 8.0):
 					continue
 				var high := 0
 				for d: Vector2i in [Vector2i.ZERO, Vector2i(5, 0), Vector2i(-5, 0), Vector2i(0, 5), Vector2i(0, -5), Vector2i(3, 3), Vector2i(-3, -3)]:
-					high = maxi(high, _high(world_seed, p + d))
+					high = maxi(high, _high(world_seed, p + d) + (100 if stands.has(p + d) else 0))
 				if high < best.y:
 					best = Vector3(p.x + 0.5, high + 1.12, p.y + 0.5)
 			if best != Vector3.INF and best.y < DUNES + 8.0:
 				out.append(best)
+		_mutex.lock()
 		_pools[world_seed] = out
-	return _pools[world_seed]
+		_mutex.unlock()
+		known = out
+	return known
 
 
 # --- The way there ------------------------------------------------------------------------------

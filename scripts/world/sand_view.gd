@@ -177,7 +177,7 @@ func _process(delta: float) -> void:
 	amounts = Vector2(move_toward(amounts.x, here, delta * 0.5), move_toward(amounts.y, storm, delta * 0.8))
 	_blow(at, delta)
 	_show_walls(Sandstorm.front(sync.now()) != INF, at, day)
-	_pools.visible = day > 0.3 and amounts.y < 0.3
+	_pools.visible = day > 0.3 and amounts.y < 0.3 and not Sandhallow.green
 	_pool_mat.set_shader_parameter("day", day * (1.0 - amounts.y))
 	_shine(far, day, delta)
 

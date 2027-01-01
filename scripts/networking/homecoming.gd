@@ -34,6 +34,8 @@ var is_host := true
 var folk: Dictionary = {}
 ## Every peer: the places somebody has come back to (key -> true).
 var here: Dictionary = {}
+## Callable() -> Dictionary: more such places, in the same form (SpringSync). Optional.
+var more: Callable
 ## Callable() -> float: the time now, in days (DayClock.day + hour / 24).
 var now: Callable
 ## Optional (tests), as in HealthSync.
@@ -101,6 +103,8 @@ func places() -> Dictionary:
 	for key: String in _structures.repairs:
 		var b: Dictionary = _structures.repairs[key]
 		out[key] = {"kind": b.kind, "at": b.cell, "along_x": b.along_x, "mended": b.done, "changes": b.changes}
+	if more.is_valid():
+		out.merge(more.call())
 	return out
 
 

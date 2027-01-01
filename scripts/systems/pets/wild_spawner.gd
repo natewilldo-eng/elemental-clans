@@ -30,6 +30,9 @@ const BELL := "bellhaven"
 ## S25-4: how many live on Hoarfell once its beacon burns (Hoarfell.calm), and what they are told by.
 const HOAR_SLOTS := 5
 const HOAR := "hoarfell"
+## S27-4: how many live in Sandhallow once its spring runs (Sandhallow.green), by its oases, and what they are told by.
+const SAND_SLOTS := 5
+const SAND := "sandhallow"
 ## Most regions a caller of spots_near remembers.
 const MAX_KNOWN := 2048
 
@@ -52,7 +55,7 @@ static func spots_in_region(world_seed: int, rx: int, rz: int, species_by_biome:
 				or Caves.occupied(world_seed, x, z):
 			continue
 		var biome := TerrainGenerator.biome_at(world_seed, x, z)
-		if biome == BELL or biome == HOAR:
+		if biome == BELL or biome == HOAR or biome == SAND:
 			continue  # (_in_city, _on_mountain)
 		var ground := TerrainGenerator.height_at(world_seed, x, z)
 		var kinds: Array = (species_by_biome.get(biome, []) as Array).filter(func(k: Variant) -> bool:
@@ -82,7 +85,28 @@ static func spots_in_region(world_seed: int, rx: int, rz: int, species_by_biome:
 		_in_city(world_seed, rx, rz, species_by_biome[BELL], out)
 	if species_by_biome.has(HOAR) and Hoarfell.exists() and Hoarfell.calm:
 		_on_mountain(world_seed, rx, rz, species_by_biome[HOAR], out)
+	if species_by_biome.has(SAND) and Sandhallow.exists() and Sandhallow.green:
+		_by_oases(world_seed, rx, rz, species_by_biome[SAND], out)
 	return out
+
+
+## S27-4: the creatures of Sandhallow, one by each of its first oases that lies in this region.
+static func _by_oases(world_seed: int, rx: int, rz: int, kinds: Array, out: Array) -> void:
+	var all := Sandhallow.pools(world_seed)
+	for i in mini(all.size(), SAND_SLOTS):
+		if floori(all[i].x / REGION) != rx or floori(all[i].z / REGION) != rz:
+			continue
+		for tries in 50:
+			var r := TerrainGenerator._hash(world_seed ^ 0x19c5b3e7, rx * 512 + i * 64 + tries, rz)
+			var off := Vector2.from_angle(TerrainGenerator._unit(r) * TAU) * (7.0 + tries * 0.12)
+			var cell := Vector3i(floori(all[i].x + off.x), 0, floori(all[i].z + off.y))
+			cell.y = TerrainGenerator.height_at(world_seed, cell.x, cell.z)
+			var y := _open_ground(world_seed, cell)
+			if y == 0 or floori(float(cell.x) / REGION) != rx or floori(float(cell.z) / REGION) != rz:
+				continue
+			out.append({"key": key_for(rx, rz, SLOTS + SLOTS * PACK_MAX + CAVE_SLOTS + STORM_SLOTS + BELL_SLOTS + HOAR_SLOTS + i), "pos": Vector3(cell.x + 0.5, y + 0.05, cell.z + 0.5), "species": _pick(kinds, TerrainGenerator._unit(r)).id,
+				"biome": SAND, "coat_roll": (r >> 4) & 0xffff})
+			break
 
 
 ## S25-4: the creatures of Hoarfell, if its middle is in this region: three on the lowest step, one on the next, and one on the top.
@@ -287,4 +311,4 @@ static func is_valid_key(key: String) -> bool:
 		return false
 	var parts := key.substr(1).split("_")
 	return parts.size() == 3 and parts[0].is_valid_int() and parts[1].is_valid_int() and parts[2].is_valid_int() \
-		and int(parts[2]) >= 0 and int(parts[2]) < SLOTS + SLOTS * PACK_MAX + CAVE_SLOTS + STORM_SLOTS + BELL_SLOTS + HOAR_SLOTS
+		and int(parts[2]) >= 0 and int(parts[2]) < SLOTS + SLOTS * PACK_MAX + CAVE_SLOTS + STORM_SLOTS + BELL_SLOTS + HOAR_SLOTS + SAND_SLOTS

@@ -129,6 +129,8 @@ var frost_view: FrostView
 ## S27-3: Madam Gilt and her digging machine.
 var gilt: GiltSync
 var gilt_view: GiltView
+var spring: SpringSync
+var spring_view: SpringView
 var rime: RimeSync
 var rime_view: RimeView
 var salvor: SalvorSync
@@ -413,6 +415,9 @@ func _ready() -> void:
 	gilt = GiltSync.new()
 	gilt.name = "GiltSync"  # same path on every peer: its RPCs depend on it
 	add_child(gilt)
+	spring = SpringSync.new()
+	spring.name = "SpringSync"  # same path on every peer: its RPCs depend on it
+	add_child(spring)
 	rime = RimeSync.new()
 	rime.name = "RimeSync"  # same path on every peer: its RPCs depend on it
 	add_child(rime)
@@ -958,6 +963,7 @@ func _start(p_seed: int) -> void:
 		dunes.receive(save.envelope.get("sand"), false)
 		rime.load_saved(save.envelope.get("rime"))
 		gilt.load_saved(save.envelope.get("gilt"))
+		spring.load_saved(save.envelope.get("spring"))
 		salvor.load_saved(save.envelope.get("salvor"))
 		cold.load_saved(save.envelope.get("cold"))
 	villages.setup(world_seed, building, npc_sync, 1 if edit_sync.is_host else 0, save.envelope.get("villages") if not save.is_empty() else null)
@@ -976,6 +982,7 @@ func _start(p_seed: int) -> void:
 	charms.night = func() -> float: return maxf(block_lights.data.strength_at(day_night.clock.hour), day_night.underground) if block_lights != null else 0.0
 	charms.companion = func(peer: int) -> bool: return pet_sync.has_beside(peer, "glintfawn", 14.0)
 	charms.setup(building, dark_mist, 1 if edit_sync.is_host else 0)
+	homecoming.more = spring.places
 	homecoming.now = func() -> float: return day_night.clock.day + day_night.clock.hour / 24.0
 	homecoming.setup(world_seed, structures, npc_sync, building, 1 if edit_sync.is_host else 0, save.envelope.get("folk") if not save.is_empty() else null)
 
@@ -1107,6 +1114,7 @@ func _start(p_seed: int) -> void:
 		saver.dunes = dunes.to_save
 		saver.rime = rime.to_save
 		saver.gilt = gilt.to_save
+		saver.spring = spring.to_save
 		saver.salvor = salvor.to_save
 		saver.cold = cold.to_save
 		saver.ending = ending.to_save
@@ -1882,6 +1890,8 @@ func _setup_local_player() -> void:
 		if here.is_empty():
 			here = gilt.goals_at(p.global_position)
 		if here.is_empty():
+			here = spring.goals_at(p.global_position)
+		if here.is_empty():
 			here = combat.goals_at(p.global_position)
 		if here.is_empty():
 			here = lightspire.goals_at(p.global_position)
@@ -2042,8 +2052,8 @@ func _setup_local_player() -> void:
 	prompt.fins = fins
 	prompt.rides = ride_sync
 	ride_sync.told.connect(func(what: String) -> void:
-		if what != "on" or _ride_hints > 0:
-			_ride_hints -= 1 if what == "on" else 0
+		if not what in ["on", "on_sand"] or _ride_hints > 0:
+			_ride_hints -= 1 if what in ["on", "on_sand"] else 0
 			prompt.show_message(Strings.t("ui.ride.%s" % what)))
 	fins.told.connect(func(what: String) -> void: prompt.show_message(Strings.t("ui.fin.%s" % what)))
 	prompt.runs = sled_runs
@@ -2814,6 +2824,19 @@ func _setup_sand() -> void:
 		if full:
 			story.told.emit(Strings.t("ui.frost.full")))
 	gilt.setup(building, world_seed, 1 if edit_sync.is_host else 0)
+	spring.gilt = gilt
+	spring.bodies = _player_bodies
+	spring.allow = storage.allow
+	spring.local_peer = heart.local_peer
+	if generator != null:
+		spring.forget = generator.forget
+	spring.told.connect(func(what: String) -> void:
+		if story.me.is_valid() and Sandhallow.near(world_seed, story.me.call()):
+			story.told.emit(Strings.t("ui.spring.%s" % what))
+			if what == "runs":
+				story.told.emit(Strings.t("ui.spring.calm")))
+	spring.opened.connect(pet_sync.forget_spots)  # (dunestilts live there now)
+	spring.setup(building, world_seed, 1 if edit_sync.is_host else 0)
 	for p in Sandhallow.hidden(world_seed):
 		structures.add_placement(p)
 	if DisplayServer.get_name() == "headless":
@@ -2842,6 +2865,13 @@ func _setup_sand() -> void:
 	gilt_view.daylight = sand.daylight
 	add_child(gilt_view)
 	gilt_view.setup(gilt)
+	spring_view = SpringView.new()
+	spring_view.name = "SpringView"
+	spring_view.me = storm_winds.me
+	spring_view.swing = dune_view.swing
+	spring_view.quiet = gilt.is_on
+	add_child(spring_view)
+	spring_view.setup(spring)
 	day_night.sand = func() -> Vector2: return sand_view.amounts
 
 

@@ -296,6 +296,7 @@ func cmd_deep(args: PackedStringArray) -> String:
 	return Strings.t("debug.deep")
 
 
+## S27-4: /sand spring: the spring runs at once (host).
 ## S27-3: /sand gilt [1 to 3]: Madam Gilt comes, from that stage on; /sand beaten: she is beaten (host).
 ## S27-1: /sand [1 or 2]: to a camp of Sandhallow, with a fan; /sand storm: one sets out now (host).
 func cmd_sand(args: PackedStringArray) -> String:
@@ -311,11 +312,17 @@ func cmd_sand(args: PackedStringArray) -> String:
 			if args[0] == "keys" or i == SandTrials.at_trial(w.world_seed, (w.local_player as PlayerController).global_position):
 				w.dunes.win(i)
 		return Strings.t("debug.sand_win")
-	if args.size() > 0 and args[0] in ["gilt", "beaten"]:
+	if args.size() > 0 and args[0] in ["gilt", "beaten", "spring"]:
 		for i in SandTrials.COUNT:
 			w.dunes.win(i)
 		w.dunes.ready_now = true
 		w.dunes._tell_state()
+		if args[0] == "spring":
+			w.gilt.beaten = true
+			w.gilt._tell_state()
+			w.spring.begin()
+			w.spring.rising = 1.0
+			return Strings.t("debug.sand")
 		if args[0] == "beaten":
 			w.gilt.fought(true)
 			return Strings.t("debug.sand")

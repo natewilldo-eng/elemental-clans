@@ -16,7 +16,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 65
+const FORMAT_VERSION := 66
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -387,7 +387,12 @@ static func migrate(env: Dictionary) -> Dictionary:
 		if not data.get("gilt") is Dictionary:
 			data["gilt"] = {}
 		data["format_version"] = 65
-	# if v < 66: ...future migration steps go here, in order...
+	if v < 66:
+		# v65 -> v66: the spring of Sandhallow (S27-4): dry.
+		if not data.get("spring") is Dictionary:
+			data["spring"] = {}
+		data["format_version"] = 66
+	# if v < 67: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 
@@ -500,6 +505,7 @@ static func use_terrain_of(save: Dictionary) -> bool:
 				env["terrain_version"] = 18
 				_clear_the_way(env, Sandhallow.clear_of, log.world_seed)
 	Lightspire.light((env.lightspire as Dictionary).get("lit") if env.get("lightspire") is Dictionary else null)
+	Sandhallow.know([Sandhallow.WORD] if env.get("spring") is Dictionary and env.spring.get("runs") is bool and env.spring.runs else null)
 	Catacombs.close(env.get("closed_catacombs"))
 	Mazes.close(env.get("closed_mazes"))
 	Caves.close(env.get("closed_caves"))
