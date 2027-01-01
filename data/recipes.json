@@ -128,6 +128,7 @@
     {"id": "fishing_rod_reeds", "category": "tools", "station": "workbench", "inputs": {"stick": 3, "reeds": 2},   "outputs": {"fishing_rod": 1}},
     {"id": "submarine",        "category": "tools", "station": "workbench", "inputs": {"brass_plate": 12, "tide_glass": 8, "iron_ingot": 8, "pearl_lamp": 2, "storm_glass": 2}, "outputs": {"submarine": 1}},
     {"id": "rowboat",          "category": "tools", "station": "workbench", "inputs": {"planks": 10, "stick": 4}, "outputs": {"rowboat": 1}},
+    {"id": "sand_skiff",       "category": "tools", "station": "workbench", "inputs": {"planks": 8, "iron_ingot": 2, "palm_leaves": 6, "stick": 4}, "outputs": {"sand_skiff": 1}},
     {"id": "sled",             "category": "tools", "station": "workbench", "inputs": {"planks": 6, "stick": 4}, "outputs": {"sled": 1}},
     {"id": "sign",             "category": "home", "station": "workbench", "inputs": {"planks": 1, "stick": 1},    "outputs": {"sign": 2}},
     {"id": "pet_post",         "category": "pets", "station": "workbench", "inputs": {"planks": 4, "stick": 2}, "outputs": {"pet_post": 1}},

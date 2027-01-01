@@ -89,6 +89,8 @@ var _riding_for := 0.0
 const RIDE_TOLD := 6.0
 ## And the submarines (S24-4).
 var subs: BoatSync
+## And the sand skiffs (S27-2).
+var skiffs: BoatSync
 ## S7-0.
 var sleigh: SleighSync
 ## S7-10.
@@ -206,6 +208,11 @@ func _process(delta: float) -> void:
 			_target = {"type": "sled_out", "key": "sled", "winch": (sleds as SledSync).winch_word(sleds.local_peer)}
 		elif _target.is_empty():
 			_target = sleds.spot_in_view(eye, forward, _blocked)
+	if skiffs != null:
+		if skiffs.riding():
+			_target = {"type": "skiff_out", "key": "skiff"}
+		elif _target.is_empty():
+			_target = skiffs.spot_in_view(eye, forward, _blocked)
 	if subs != null:
 		if subs.riding():
 			_target = {"type": "sub_out", "key": "sub"}
@@ -286,7 +293,7 @@ func _can_give(key: String) -> bool:
 
 ## The player that R would hand something to (0: none). Pets and village people in view come first, R is theirs.
 func person_in_view(eye: Vector3, forward: Vector3) -> int:
-	if giving == null or _holding() == "" or _target.get("type", "") in ["cat", "npc", "jeep_out", "plane_out", "boat_out", "boat", "sled_out", "sled", "sub_out", "sub"]:
+	if giving == null or _holding() == "" or _target.get("type", "") in ["cat", "npc", "jeep_out", "plane_out", "boat_out", "boat", "sled_out", "sled", "sub_out", "sub", "skiff_out", "skiff"]:
 		return 0
 	return giving.player_in_view(eye, forward, _blocked)
 
@@ -402,7 +409,7 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 		return str(spot.words)
 	if spot.type == "snowman":
 		return Strings.t("ui.interact.snowman")
-	if spot.type in ["boat_out", "sled_out", "sub_out"]:
+	if spot.type in ["boat_out", "sled_out", "sub_out", "skiff_out"]:
 		return Strings.t("ui.interact.jeep_out") + ("\n" + Strings.t("ui.interact.winch_%s" % str(spot.winch)) if str(spot.get("winch", "")) != "" else "")
 	if spot.type == "winch":
 		return Strings.t("ui.interact.winch")
@@ -414,7 +421,7 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 		return Strings.t("ui.interact.ride_off")
 	if spot.type == "fin_off":
 		return Strings.t("ui.interact.fin_off")
-	if spot.type in ["boat", "sled", "sub"]:
+	if spot.type in ["boat", "sled", "sub", "skiff"]:
 		var sit := Strings.t("ui.interact.boat_empty" if spot.get("empty", false) else ("ui.interact.jeep_full" if spot.get("full", false) else "ui.interact.jeep_in"))
 		return sit if str(spot.get("hook", "")) == "" else sit + "\n" + Strings.t("ui.interact.sled_%s" % str(spot.hook))
 	if spot.type == "jeep_out":
@@ -578,6 +585,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.physical_keycode == KEY_R and _target.get("type") == "sled" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		sleds.request_take()  # S15-4
 		get_viewport().set_input_as_handled()
+	elif event.physical_keycode == KEY_R and _target.get("type") == "skiff" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		skiffs.request_take()  # S27-2
 	elif event.physical_keycode == KEY_R and _target.get("type") == "sub" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		subs.request_take()  # S24-4
 		get_viewport().set_input_as_handled()
@@ -618,6 +627,8 @@ func interact(spot: Dictionary) -> void:
 		rides.request("")
 	elif spot.type == "fin_off":
 		fins.request("")
+	elif spot.type == "skiff" or spot.type == "skiff_out":
+		skiffs.request_use()
 	elif spot.type == "sub" or spot.type == "sub_out":
 		subs.request_use()
 	elif spot.type == "sleigh":

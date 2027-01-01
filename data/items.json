@@ -225,6 +225,7 @@
     "moonfish_pie":    {"name": "Moonfish Pie",     "max_stack": 16},
     "submarine":       {"name": "Submarine",        "max_stack": 1},
     "rowboat":         {"name": "Rowboat",          "max_stack": 1},
+    "sand_skiff":      {"name": "Sand Skiff",       "max_stack": 1},
     "sled":            {"name": "Sled",             "max_stack": 1},
     "hoe":             {"name": "Hoe",              "max_stack": 1, "dig": {"kind": "hoe", "speed": 1.0}, "uses": 120, "mend": {"stone": 1}},
     "watering_can":    {"name": "Watering Can",     "max_stack": 1, "dig": {"kind": "can", "speed": 1.0}, "uses": 200, "mend": {"planks": 1}},

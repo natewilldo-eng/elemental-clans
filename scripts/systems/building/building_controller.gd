@@ -388,6 +388,8 @@ func host_work(player_id: int, cell: Vector3i, eye: Variant, inv: Inventory, hel
 	if kind == EarthWork.KIND:
 		return _shape_earth(cell, eye, inv, held, down)
 	if kind == PalmFan.KIND:
+		if fanned.is_valid():
+			fanned.call(player_id, cell)
 		return _blow(cell, eye)
 	if kind == "sickle":
 		return _reap(player_id, cell, eye, inv, held)
@@ -433,6 +435,10 @@ func _shape_earth(cell: Vector3i, eye: Variant, inv: Inventory, held: int, down:
 		return {"ok": false, "error": "no_room"}
 	inv.wear(held, TerrainGenerator.roll(edit_log.seq, cell.z, cell.x * 7919 + cell.y))
 	return {"ok": true, "delta": {"seq": edit_log.seq}}
+
+
+## HOST, S27-2. Callable(peer, cell): a palm fan blows there. Optional.
+var fanned: Callable
 
 
 ## HOST. S27-1: one puff of the palm fan at `cell`.

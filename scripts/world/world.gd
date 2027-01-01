@@ -72,6 +72,8 @@ var planes: PlaneFleet
 var boats: BoatSync
 var sleds: SledSync
 var subs: SubSync
+## S27-2: the sand skiffs.
+var skiffs: SkiffSync
 var fins: FinSync
 var ride_sync: RideSync
 ## NPCs who live at structures, and talking to them.
@@ -120,6 +122,9 @@ var tides: TideSync
 var frost: FrostSync
 var sand: SandSync
 var sand_view: SandView
+## S27-2: what there is to do there.
+var dunes: DuneSync
+var dune_view: DuneView
 var frost_view: FrostView
 var rime: RimeSync
 var rime_view: RimeView
@@ -399,6 +404,9 @@ func _ready() -> void:
 	sand = SandSync.new()
 	sand.name = "SandSync"  # same path on every peer: its RPCs depend on it
 	add_child(sand)
+	dunes = DuneSync.new()
+	dunes.name = "DuneSync"  # same path on every peer: its RPCs depend on it
+	add_child(dunes)
 	rime = RimeSync.new()
 	rime.name = "RimeSync"  # same path on every peer: its RPCs depend on it
 	add_child(rime)
@@ -704,6 +712,8 @@ func _start(p_seed: int) -> void:
 			seat = boats.pet_seat(id)
 		if seat == null:
 			seat = sleds.pet_seat(id)
+		if seat == null:
+			seat = skiffs.pet_seat(id)
 		return seat if seat != null else subs.pet_seat(id)
 	pet_sync.is_riding = func(peer: int) -> bool: return jeeps.is_riding(peer) or jeeps.is_afloat(peer) or heart.is_inside(peer)
 	add_child(jeeps)
@@ -717,7 +727,7 @@ func _start(p_seed: int) -> void:
 	boats.local_player = func() -> PlayerController: return local_player as PlayerController if is_instance_valid(local_player) else null
 	boats.busy = func(peer: int) -> bool:
 		var b := players.get_node_or_null(str(peer)) as PlayerController
-		return b == null or b.sleeping or b.on_chair or jeeps.is_riding(peer) or planes.is_riding(peer) or sleds.is_riding(peer) or subs.is_riding(peer) or (sleigh_ride != null and sleigh_ride.is_riding(peer))
+		return b == null or b.sleeping or b.on_chair or jeeps.is_riding(peer) or planes.is_riding(peer) or sleds.is_riding(peer) or skiffs.is_riding(peer) or subs.is_riding(peer) or (sleigh_ride != null and sleigh_ride.is_riding(peer))
 	boats.swell = func() -> float: return 1.0 + 2.0 * day_night.storm_amount if day_night != null else 1.0
 	boats.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("boats") if not save.is_empty() else null)
 	jeeps.boats = boats
@@ -733,7 +743,7 @@ func _start(p_seed: int) -> void:
 	sleds.local_player = boats.local_player
 	sleds.busy = func(peer: int) -> bool:
 		var b := players.get_node_or_null(str(peer)) as PlayerController
-		return b == null or b.sleeping or b.on_chair or jeeps.is_riding(peer) or planes.is_riding(peer) or boats.is_riding(peer) or subs.is_riding(peer) or (sleigh_ride != null and sleigh_ride.is_riding(peer))
+		return b == null or b.sleeping or b.on_chair or jeeps.is_riding(peer) or planes.is_riding(peer) or boats.is_riding(peer) or subs.is_riding(peer) or skiffs.is_riding(peer) or (sleigh_ride != null and sleigh_ride.is_riding(peer))
 	sleds.snow_lies = _snow_lies
 	sleds.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("sleds") if not save.is_empty() else null)
 	jeeps.sleds = sleds
@@ -748,8 +758,20 @@ func _start(p_seed: int) -> void:
 	subs.local_player = boats.local_player
 	subs.busy = func(peer: int) -> bool:
 		var b := players.get_node_or_null(str(peer)) as PlayerController
-		return b == null or b.sleeping or b.on_chair or b.riding or jeeps.is_riding(peer) or planes.is_riding(peer) or boats.is_riding(peer) or sleds.is_riding(peer) or (sleigh_ride != null and sleigh_ride.is_riding(peer))
+		return b == null or b.sleeping or b.on_chair or b.riding or jeeps.is_riding(peer) or planes.is_riding(peer) or boats.is_riding(peer) or sleds.is_riding(peer) or skiffs.is_riding(peer) or (sleigh_ride != null and sleigh_ride.is_riding(peer))
 	subs.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("subs") if not save.is_empty() else null)
+	# S27-2: sand skiffs.
+	skiffs = SkiffSync.new()
+	skiffs.name = "SkiffSync"  # same path on every peer: its RPCs depend on it
+	skiffs.bodies = _player_bodies
+	skiffs.player_for = edit_sync.player_for
+	skiffs.pets = pet_sync
+	skiffs.local_player = boats.local_player
+	skiffs.busy = func(peer: int) -> bool:
+		var b := players.get_node_or_null(str(peer)) as PlayerController
+		return b == null or b.sleeping or b.on_chair or b.riding or jeeps.is_riding(peer) or planes.is_riding(peer) or boats.is_riding(peer) or sleds.is_riding(peer) or subs.is_riding(peer) or (sleigh_ride != null and sleigh_ride.is_riding(peer))
+	skiffs.snow_lies = _snow_lies
+	skiffs.setup(building, 1 if edit_sync.is_host else 0, save.envelope.get("skiffs") if not save.is_empty() else null)
 	fins = FinSync.new()
 	fins.name = "FinSync"  # same path on every peer: its RPCs depend on it
 	fins.bodies = _player_bodies
@@ -768,7 +790,7 @@ func _start(p_seed: int) -> void:
 	ride_sync.local_peer = fins.local_peer
 	ride_sync.busy = func(peer: int) -> bool:
 		var b := players.get_node_or_null(str(peer)) as PlayerController
-		return bool(fins.busy.call(peer)) or b.on_chair or b.hook != Vector3.ZERO or boats.is_riding(peer) or sleds.is_riding(peer) or subs.is_riding(peer) or planes.is_riding(peer) or (sleigh_ride != null and sleigh_ride.is_riding(peer)) \
+		return bool(fins.busy.call(peer)) or b.on_chair or b.hook != Vector3.ZERO or boats.is_riding(peer) or sleds.is_riding(peer) or skiffs.is_riding(peer) or subs.is_riding(peer) or planes.is_riding(peer) or (sleigh_ride != null and sleigh_ride.is_riding(peer)) \
 			or pet_sync.out_of_reach.is_valid() and bool(pet_sync.out_of_reach.call(peer))
 	ride_sync.fighting = func(peer: int) -> bool:
 		var b := players.get_node_or_null(str(peer)) as PlayerController
@@ -780,6 +802,9 @@ func _start(p_seed: int) -> void:
 	jeeps.subs = subs
 	planes.subs = subs
 	add_child(subs)
+	jeeps.skiffs = skiffs
+	planes.skiffs = skiffs
+	add_child(skiffs)
 	sled_runs = SledRuns.new()  # S18-3
 	sled_runs.name = "SledRuns"  # same path on every peer: its RPCs depend on it
 	sled_runs.sleds = sleds
@@ -923,6 +948,7 @@ func _start(p_seed: int) -> void:
 		storm.receive(save.envelope.get("storm"), false)
 		tides.receive(save.envelope.get("tides"), false)
 		frost.receive(save.envelope.get("frost"), false)
+		dunes.receive(save.envelope.get("sand"), false)
 		rime.load_saved(save.envelope.get("rime"))
 		salvor.load_saved(save.envelope.get("salvor"))
 		cold.load_saved(save.envelope.get("cold"))
@@ -1050,6 +1076,7 @@ func _start(p_seed: int) -> void:
 		saver.boats = boats.to_save
 		saver.sleds = sleds.to_save
 		saver.subs = subs.to_save
+		saver.skiffs = skiffs.to_save
 		saver.sled_runs = sled_runs.to_save
 		saver.map = map_sync.to_save
 		saver.puzzles = puzzles.to_save
@@ -1069,6 +1096,7 @@ func _start(p_seed: int) -> void:
 		saver.storm = storm.to_save
 		saver.tides = tides.to_save
 		saver.frost = frost.to_save
+		saver.dunes = dunes.to_save
 		saver.rime = rime.to_save
 		saver.salvor = salvor.to_save
 		saver.cold = cold.to_save
@@ -1177,7 +1205,7 @@ func _in_the_way() -> Array:
 		if p.body != null:
 			out.append(p.body.global_position)
 	var wide: Array = (jeeps.jeeps + planes.jeeps).map(func(j: JeepSync) -> Vector3: return j.motion.pos)
-	for b: BoatSync.Boat in boats.boats.values() + sleds.boats.values() + subs.boats.values():
+	for b: BoatSync.Boat in boats.boats.values() + sleds.boats.values() + subs.boats.values() + skiffs.boats.values():
 		wide.append(b.motion.pos)
 	for at: Vector3 in wide:
 		for x: float in [-1.2, 0.0, 1.2]:
@@ -1365,6 +1393,8 @@ func _leave_tracks() -> Array:
 			out.append([id, SnowTracks.PAWS, pet.global_position])
 	for id: int in sleds.boats:
 		out.append([[id], SnowTracks.RUNNERS, sleds.boats[id].shown.pos])
+	for id: int in skiffs.boats:
+		out.append([[[id]], SnowTracks.RUNNERS, skiffs.boats[id].shown.pos])
 	for j in jeeps.jeeps:
 		out.append([j, SnowTracks.WHEELS, j.shown.pos])
 	return out
@@ -1591,6 +1621,7 @@ func _setup_local_player() -> void:
 		compass_bar.boats_at = boats.places_near
 		compass_bar.sleds_at = sleds.places_near
 		compass_bar.subs_at = subs.places_near
+		compass_bar.skiffs_at = skiffs.places_near
 		compass_bar.waystones = waystones
 		compass_bar.towns = towns
 		compass_bar.flag_at = func() -> Variant: return map_sync.flag
@@ -1849,6 +1880,8 @@ func _setup_local_player() -> void:
 		if here.is_empty():
 			here = frost.goals_at(p.global_position)
 		if here.is_empty():
+			here = dunes.goals_at(p.global_position)
+		if here.is_empty():
 			here = baron.goals_at(p.global_position)
 		if here.is_empty():
 			here = ending.goals_at(p.global_position)
@@ -1902,6 +1935,7 @@ func _setup_local_player() -> void:
 	interactor.sail_used.connect(sails.request)
 	interactor.sled_used.connect(sleds.request_launch)
 	interactor.sub_used.connect(subs.request_launch)
+	interactor.skiff_used.connect(skiffs.request_launch)
 	interactor.rod_used.connect(fishing.use)
 	interactor.may_scoop = snowballs.can_scoop
 	interactor.snow_scooped.connect(snowballs.request_scoop)
@@ -1933,6 +1967,8 @@ func _setup_local_player() -> void:
 			prompt.show_message(Strings.t("ui.tool.hint_earth"))
 		elif interactor.selected_item() == SubSync.SUB:
 			prompt.show_message(Strings.t("sub.hint"))
+		elif interactor.selected_item() == SkiffSync.SKIFF:
+			prompt.show_message(Strings.t("skiff.hint"))
 		elif interactor.selected_item() == SledSync.SLED:
 			prompt.show_message(Strings.t("sled.hint"))
 		elif interactor.selected_item() == "run_start" or interactor.selected_item() == "run_finish":
@@ -1990,6 +2026,7 @@ func _setup_local_player() -> void:
 	prompt.boats = boats
 	prompt.sleds = sleds
 	prompt.subs = subs
+	prompt.skiffs = skiffs
 	prompt.fins = fins
 	prompt.rides = ride_sync
 	ride_sync.told.connect(func(what: String) -> void:
@@ -2002,6 +2039,7 @@ func _setup_local_player() -> void:
 	boats.message.connect(prompt.show_message)
 	sleds.message.connect(prompt.show_message)
 	subs.message.connect(prompt.show_message)
+	skiffs.message.connect(prompt.show_message)
 	fishing.told.connect(func(text: String) -> void: prompt.show_message(text))
 	jeeps.message.connect(prompt.show_message)
 	planes.message.connect(prompt.show_message)
@@ -2728,6 +2766,27 @@ func _setup_sand() -> void:
 	sand.setup(building, world_seed, 1 if edit_sync.is_host else 0)
 	if not Sandhallow.exists():
 		return
+	dunes.combat = combat
+	dunes.skiffs = skiffs
+	dunes.bodies = _player_bodies
+	dunes.local_peer = heart.local_peer
+	dunes.allow = storage.allow
+	dunes.me = storm_winds.me
+	dunes.seconds = sand.now
+	dunes.level = combat.level
+	combat.dunes = dunes
+	sand.kept = dunes.kept
+	building.fanned = func(peer: int, cell: Vector3i) -> void:
+		var b := players.get_node_or_null(str(peer if peer != BuildingController.LOCAL_PLAYER_ID else heart.local_peer)) as Node3D
+		if b != null and not combat.fight.foes.is_empty():
+			SandFoes.puff(combat.fight, Vector3(cell) + Vector3.ONE * 0.5, b.global_position)
+	dunes.told.connect(func(what: String) -> void: story.told.emit(Strings.t("ui.dune.%s" % what)))
+	dunes.won_trial.connect(func(i: int) -> void:
+		if story.me.is_valid() and Sandhallow.near(world_seed, story.me.call()):
+			story.told.emit(Strings.t("ui.dune.won_%d" % i))
+			if dunes.won.size() == SandTrials.COUNT:
+				story.told.emit(Strings.t("ui.dune.all")))
+	dunes.setup(building, world_seed, 1 if edit_sync.is_host else 0)
 	for p in Sandhallow.hidden(world_seed):
 		structures.add_placement(p)
 	if DisplayServer.get_name() == "headless":
@@ -2739,6 +2798,16 @@ func _setup_sand() -> void:
 	sand_view.sync = sand
 	add_child(sand_view)
 	sand_view.setup(world_seed)
+	dune_view = DuneView.new()
+	dune_view.name = "DuneView"
+	dune_view.me = storm_winds.me
+	dune_view.bodies = _player_bodies
+	dune_view.holds = func() -> String: return _held_by_me()
+	dune_view.swing = func() -> void:
+		if hand_view != null:
+			hand_view.swing_once()
+	add_child(dune_view)
+	dune_view.setup(dunes)
 	day_night.sand = func() -> Vector2: return sand_view.amounts
 
 
@@ -3041,3 +3110,9 @@ func _starter_inventory() -> Inventory:
 		for item in data["items"]:
 			inv.add(str(item), JsonUtil.int_or(data["items"][item], 0))
 	return inv
+
+
+## S27-2: what the player here holds, or "".
+func _held_by_me() -> String:
+	var b := local_player.get_node_or_null("BlockInteractor") as BlockInteractor if is_instance_valid(local_player) else null
+	return b.selected_item() if b != null else ""

@@ -87,6 +87,10 @@ var map: Callable
 var sled_runs: Callable
 ## Returns SubSync.to_save() (S24-4), saved as "subs".
 var subs: Callable
+## Returns SkiffSync.to_save() (S27-2), saved as "skiffs".
+var skiffs: Callable
+## Returns DuneSync.to_save() (S27-2), saved as "sand".
+var dunes: Callable
 ## Returns SledSync.to_save() (S15-4), saved as "sleds".
 var sleds: Callable
 ## Returns PuzzleSync.to_save() (S5-11), saved as "puzzles".
@@ -364,6 +368,10 @@ func _envelope() -> Dictionary:
 		extras["map"] = map.call()
 	if sled_runs.is_valid():
 		extras["sled_runs"] = sled_runs.call()
+	if skiffs.is_valid():
+		extras["skiffs"] = skiffs.call()
+	if dunes.is_valid():
+		extras["sand"] = dunes.call()
 	if subs.is_valid():
 		extras["subs"] = subs.call()
 	if sleds.is_valid():

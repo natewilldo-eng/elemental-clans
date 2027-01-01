@@ -87,7 +87,7 @@ static func bares(world_seed: int, n: int) -> Array[Vector3i]:
 	var low: Array = []
 	var hs := Sandhallow.houses(world_seed)
 	for g: Vector2i in hs:
-		if not hs[g].tower and absi(g.x) + absi(g.y) >= 2:
+		if not hs[g].tower and g != Sandhallow.HALL and absi(g.x) + absi(g.y) >= 2:
 			low.append(hs[g])
 	var out: Array[Vector3i] = []
 	if low.is_empty():
@@ -106,8 +106,8 @@ static func bares(world_seed: int, n: int) -> Array[Vector3i]:
 
 
 ## What a storm covers again: of the places in `edits` (cell -> block) that were sand once and are empty now, those that have nothing built near them, the
-## lowest first. `was`: Callable(cell) -> int: what the land itself has there.
-static func covers(edits: Dictionary, was: Callable) -> Array[Vector3i]:
+## lowest first. `keep`: places it leaves alone (S27-2: the watchers that look at one another). `was`: Callable(cell) -> int: what the land itself has there.
+static func covers(edits: Dictionary, was: Callable, keep: Array[Vector3] = []) -> Array[Vector3i]:
 	var built := {}
 	for cell: Vector3i in edits:
 		if int(edits[cell]) != TerrainGenerator.AIR and int(edits[cell]) != TerrainGenerator.SAND:
@@ -116,7 +116,7 @@ static func covers(edits: Dictionary, was: Callable) -> Array[Vector3i]:
 	for cell: Vector3i in edits:
 		if int(edits[cell]) != TerrainGenerator.AIR or int(was.call(cell)) != TerrainGenerator.SAND:
 			continue
-		var near := false
+		var near := keep.any(func(k: Vector3) -> bool: return Vector3(cell).distance_to(k) < 5.5)
 		for dx in range(-1, 2):
 			for dy in range(-1, 2):
 				for dz in range(-1, 2):

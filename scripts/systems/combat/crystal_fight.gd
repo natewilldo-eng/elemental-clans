@@ -20,6 +20,8 @@ extends RefCounted
 ##
 ##   rimewarden, hoargiant: (S25-3) the last keeper of its beacon, and her giant of ice (Rimewarden).
 ##
+##   delver, shimmerhound, shimmer: (S27-2) what lives in the sand of Sandhallow (SandFoes).
+##
 ##   act: rise -> stalk -> aim -> go -> rest or reel (open to any blow) -> stalk ...; "sink": nobody is left to go after
 ##
 ## Never after pets, villagers or anybody dazed. Places are blocks in the world, a foe's `pos` is the ground it stands on.
@@ -31,8 +33,8 @@ const BOLTLING := "boltling"
 const SQUALL := "squall"
 const LURELING := "lureling"
 const CLAWBACK := "clawback"
-const KINDS: Array[String] = [SHARDLING, LANCER, WARDEN, NightGlass.KIND, BOLTLING, SQUALL, GaleWalker.KIND, LURELING, CLAWBACK, Salvor.KIND, Salvor.CLAMP, Salvor.KEG, FrostFoes.DRIFTLING, FrostFoes.SHEARWING, Rimewarden.KIND, Rimewarden.GIANT]
-const ACTS: Array[String] = ["rise", "stalk", "aim", "go", "rest", "reel", "sink", "jump", "rain", "drink", "gale", "rod", "whirl", "hook", "swallow", "toss", "lurk", "cut", "hop", "lance", "nova", "surge", "slam", "sweep", "breath", "hurl"]
+const KINDS: Array[String] = [SHARDLING, LANCER, WARDEN, NightGlass.KIND, BOLTLING, SQUALL, GaleWalker.KIND, LURELING, CLAWBACK, Salvor.KIND, Salvor.CLAMP, Salvor.KEG, FrostFoes.DRIFTLING, FrostFoes.SHEARWING, Rimewarden.KIND, Rimewarden.GIANT, SandFoes.DELVER, SandFoes.HOUND, SandFoes.SHIMMER]
+const ACTS: Array[String] = ["rise", "stalk", "aim", "go", "rest", "reel", "sink", "jump", "rain", "drink", "gale", "rod", "whirl", "hook", "swallow", "toss", "lurk", "cut", "hop", "lance", "nova", "surge", "slam", "sweep", "breath", "hurl", "tunnel", "melt"]
 const RISE := 1.1
 const SINK := 1.2
 ## They go after whoever is this near, and give up after so long without anybody.
@@ -123,6 +125,8 @@ class Arrow:
 
 ## Callable(at: Vector3, how far up or down to look: int) -> float: the height of the ground to stand on there, or NAN.
 var floor_at: Callable
+## S27-2. Callable(at: Vector3) -> bool: is there loose sand under the ground at `at`? (Delvers swim nowhere else.) Optional.
+var sandy: Callable
 ## Callable(at: Vector3) -> bool: may they go there? (Not where a spire burns.) Optional.
 var allowed: Callable
 ## Callable(from, to) -> Variant: where something solid is in between (Vector3), or null.
@@ -187,7 +191,7 @@ func rise(kind: String, at: Vector3) -> int:
 	f.spin = 1.0 if f.id % 2 == 0 else -1.0
 	f.wait = rng.randf_range(0.3, 1.6)
 	foes[f.id] = f
-	if kind != FrostFoes.DRIFTLING:  # (that one does not want to be noticed)
+	if not kind in [FrostFoes.DRIFTLING, SandFoes.DELVER]:  # (those do not want to be noticed)
 		events.append(["rise", f.id, at])
 	return f.id
 
@@ -277,6 +281,8 @@ func step(delta: float, people: Dictionary, looks: Dictionary) -> void:
 		if f.kind in [Salvor.KIND, Salvor.CLAMP, Salvor.KEG] and Salvor.step(self, f, delta, people, looks):
 			continue
 		if f.kind in FrostFoes.KINDS and FrostFoes.step(self, f, delta, people, looks):
+			continue
+		if f.kind in SandFoes.KINDS and SandFoes.step(self, f, delta, people, looks):
 			continue
 		if f.kind in [Rimewarden.KIND, Rimewarden.GIANT] and Rimewarden.step(self, f, delta, people, looks):
 			continue
@@ -429,12 +435,15 @@ func _go(f: Foe, delta: float, people: Dictionary, looks: Dictionary) -> void:
 			if f.act != "go":
 				return
 	if not free or f.act_t >= num(f.kind, "go_seconds"):
-		_do(f, "reel" if (f.kind in [LANCER, LURELING, CLAWBACK, FrostFoes.DRIFTLING, FrostFoes.SHEARWING] or is_great(f.kind)) and f.reached.is_empty() else "rest")  # (one that missed stands there open)
+		_do(f, "reel" if (f.kind in [LANCER, LURELING, CLAWBACK, FrostFoes.DRIFTLING, FrostFoes.SHEARWING, SandFoes.HOUND] or is_great(f.kind)) and f.reached.is_empty() else "rest")  # (one that missed stands there open)
 
 
 ## `f` has got to `peer`, who stands at `at` and looks along `look`.
 func _reach(f: Foe, peer: int, at: Vector3, look: Vector3) -> void:
 	var h := hands_of(peer)
+	if f.kind == SandFoes.SHIMMER:  # (it was never there)
+		SandFoes.melt(self, f)
+		return
 	if h.safe > 0.0:
 		f.reached.erase(peer)  # (stepped aside: that counts as a miss)
 		return
@@ -447,7 +456,7 @@ func _reach(f: Foe, peer: int, at: Vector3, look: Vector3) -> void:
 			_walk(f, -f.face * 1.2)
 			hurt(f, PARRY_HURTS, peer)
 			return
-		_shield_takes(h, 1.0 if f.kind in [SHARDLING, LURELING, FrostFoes.DRIFTLING, FrostFoes.SHEARWING] else 1.6 if f.kind == LANCER else 2.2)
+		_shield_takes(h, 1.0 if f.kind in [SHARDLING, LURELING, FrostFoes.DRIFTLING, FrostFoes.SHEARWING, SandFoes.HOUND] else 1.6 if f.kind == LANCER else 2.2)
 		events.append(["broken" if h.broken else "block", f.id, f.pos])
 		_do(f, "rest")
 		return
@@ -469,6 +478,9 @@ func hurt(f: Foe, points: float, by: int) -> void:
 func _blow(f: Foe, points: float, from: Vector3, by: int, strong: bool) -> void:
 	if f.kind == Salvor.KEG:
 		Salvor.light_it(f)
+		return
+	if f.kind == SandFoes.SHIMMER:
+		SandFoes.melt(self, f)
 		return
 	var before := _flat(from - f.pos).normalized().dot(f.face)
 	var through := 1.0
@@ -517,7 +529,7 @@ func swing(peer: int, eye: Vector3, forward: Vector3, strong: bool) -> int:
 	var near: Array[Foe] = []
 	for f: Foe in foes.values():
 		var to := middle(f) - eye
-		if f.act in ["rise", "sink"] or to.length() - num(f.kind, "wide") > reach:
+		if f.act in ["rise", "sink", "melt"] or SandFoes.is_under(f) or to.length() - num(f.kind, "wide") > reach:
 			continue
 		if to.length() < 1.2 or to.normalized().dot(forward.normalized()) > SWEEP:
 			near.append(f)
@@ -537,7 +549,7 @@ func gust(eye: Vector3, forward: Vector3) -> int:
 	var n := 0
 	for f: Foe in foes.values():
 		var to := _flat(middle(f) - eye)
-		if f.act in ["rise", "sink"] or to.length() > LightWeapons.num("wind", "reach") or to.length() > 1.0 and to.normalized().dot(_flat(forward).normalized()) < 0.35:
+		if f.act in ["rise", "sink", "melt"] or SandFoes.is_under(f) or to.length() > LightWeapons.num("wind", "reach") or to.length() > 1.0 and to.normalized().dot(_flat(forward).normalized()) < 0.35:
 			continue
 		n += 1
 		if f.kind == Salvor.KEG:
@@ -603,7 +615,7 @@ func _fly(delta: float) -> void:
 		var struck: Foe = null
 		var least := INF
 		for f: Foe in foes.values():
-			if f.act in ["rise", "sink"]:
+			if f.act in ["rise", "sink", "melt"] or SandFoes.is_under(f):
 				continue
 			var m := middle(f)
 			var near := Geometry3D.get_closest_point_to_segment(m, from, to)

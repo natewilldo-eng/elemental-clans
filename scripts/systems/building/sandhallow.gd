@@ -31,6 +31,19 @@ const RIM := 20.0
 ## The houses: from middle to middle, and half as wide as one is.
 const PITCH := 15
 const HALF := 5
+## S27-2: the skiff run: how far from the middle it goes round the land, from and to which angle (off the way of the avenue), and its canyons: where, half as
+## wide as one is, how deep down, and the ramp before it.
+const RUN := 72.0
+const RUN_FROM := 3.32
+const RUN_TO := 5.83
+const GAP := 2.6
+const GAP_FLOOR := 25.0
+const RAMP := 10.0
+const RAMP_HIGH := 2.8
+## S27-2: the filling hall: its place in the grid of houses, and how high above the floor its three niches are.
+const HALL := Vector2i(2, 2)
+const HALL_HALF := 6
+const HALL_HIGH := 27
 const CAMPS := 2
 const CAMP := 7.0
 const OPEN := 45.0
@@ -38,6 +51,9 @@ const TRIES := 420
 
 # (Not const: the terrain is made on many threads, see Ruins.AROUND.)
 static var _ways: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+static var _gaps: Array[float] = [3.95, 4.62, 5.35]
+static var _niches: Array[int] = [6, 12, 18]
+static var _niche_ways: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1)]
 static var _centers: Dictionary = {}  # seed -> Vector2
 static var _built: Dictionary = {}  # seed -> {cells: {Vector2i: {y: block}}, lamps, chests}
 static var _lanes: Dictionary = {}
@@ -136,10 +152,26 @@ static func _sand(world_seed: int, x: int, z: int) -> Variant:
 		high *= lerpf(0.15, 1.0, smoothstep(6.0, 17.0, aside))
 	for i in CAMPS:
 		high *= smoothstep(CAMP - 1.0, CAMP + 13.0, Vector2(x, z).distance_to(Vector2(camp_at(world_seed, i))))
-	var h := DUNES + wave * high + bump * 0.5
+	# The skiff run: lower dunes, and three canyons with a ramp before each.
+	var turn := fposmod(Vector2(way).angle_to(off), TAU)
+	var track := (1.0 - smoothstep(9.0, 17.0, absf(far - RUN))) * smoothstep(RUN_FROM - 0.3, RUN_FROM - 0.1, turn) * (1.0 - smoothstep(RUN_TO + 0.05, RUN_TO + 0.25, turn))
+	high *= lerpf(1.0, 0.42, track)
+	var near := 0.0  # (to a canyon the run is level, so that the ramp is all there is)
+	if track > 0.0:
+		for g in _gaps:
+			var to := (turn - g) * RUN
+			near = maxf(near, smoothstep(-30.0, -17.0, to) * (1.0 - smoothstep(9.0, 20.0, to)) * track)
+	var h := lerpf(DUNES + wave * high + bump * 0.5, DUNES + 1.5, near)
 	var city := OVER + wave * 2.5 + bump * 0.8
 	h = lerpf(city, h, smoothstep(CITY - 4.0, CITY + 15.0, far))
 	h = lerpf(h, 24.0, smoothstep(LAND - 13.0, LAND, r))
+	if far > RUN - 11.0 and far < RUN + 18.0:
+		for g in _gaps:
+			var past := (turn - g) * RUN
+			if absf(past) < GAP:
+				h = minf(h, GAP_FLOOR)
+			elif past < 0.0 and past > -GAP - RAMP and far < RUN + 11.0:
+				h += RAMP_HIGH * (1.0 + (past + GAP) / RAMP)
 	if far < RIM + 4.0:  # the hollow round the fountain
 		h = minf(h, STREET + maxf(0.0, far - FLAT) * 0.95)
 	return h
@@ -235,6 +267,7 @@ static func _all(world_seed: int) -> Dictionary:
 	var all := {"cells": {}, "lamps": [], "chests": []}
 	_rocks(world_seed, all.cells)
 	_avenue(world_seed, all.cells)
+	_watchers(world_seed, all.cells)
 	_cactuses(world_seed, all.cells)
 	_city(world_seed, all)
 	_fountain(world_seed, all.cells)
@@ -265,7 +298,22 @@ static func _free(world_seed: int, p: Vector2i, room: float) -> bool:
 	for i in CAMPS:
 		if p.distance_to(camp_at(world_seed, i)) < CAMP + room + 2.0:
 			return false
+	if off.dot(way) > 0.0 and absf(off.dot(way.orthogonal())) < 17.0 + room:  # (the watchers)
+		return false
 	return true
+
+
+## Whether `p` is where the skiff run goes, or within `room` of it.
+static func on_run(world_seed: int, p: Vector2i, room: float) -> bool:
+	var off := Vector2(p - middle(world_seed))
+	var turn := fposmod(Vector2(face(world_seed)).angle_to(off), TAU)
+	return absf(off.length() - RUN) < 9.0 + room and turn > RUN_FROM - 0.25 - room / RUN and turn < RUN_TO + 0.15 + room / RUN
+
+
+## Where the run is `turn` (an angle) round the land, `aside` further out.
+static func run_at(world_seed: int, turn: float, aside := 0.0) -> Vector3:
+	var p := center(world_seed) + Vector2(face(world_seed)).rotated(turn) * (RUN + aside)
+	return Vector3(p.x, _high(world_seed, Vector2i(p.floor())) + 1.0, p.y)
 
 
 ## Tables of sandstone, and now and then two with a bridge between them. Nothing that swims in the sand comes up through them.
@@ -274,13 +322,13 @@ static func _rocks(world_seed: int, cells: Dictionary) -> void:
 	for k in 16:
 		var far := lerpf(CITY + 9.0, LAND - 14.0, TerrainGenerator.roll(world_seed ^ 0x50c, k, 1))
 		var p := c + Vector2i((Vector2.from_angle(k * 2.4 + 0.5) * far).round())
-		if not _free(world_seed, p, 5.0):
+		if not _free(world_seed, p, 5.0) or on_run(world_seed, p, 5.0):
 			continue
 		var base := _high(world_seed, p)
 		var tall := 5 + int(TerrainGenerator.roll(world_seed ^ 0x50d, k, 2) * 5.0)
 		_table(world_seed, cells, p, base + tall, 2.6 + TerrainGenerator.roll(world_seed ^ 0x50e, k, 3) * 1.8)
 		var q := p + Vector2i((Vector2.from_angle(k * 1.7) * 9.0).round())
-		if k % 3 == 0 and _free(world_seed, q, 5.0):
+		if k % 3 == 0 and _free(world_seed, q, 5.0) and not on_run(world_seed, q, 5.0):
 			_table(world_seed, cells, q, base + tall, 2.4)
 			for i in 19:
 				var at := Vector2(p).lerp(Vector2(q), i / 18.0)
@@ -331,7 +379,7 @@ static func _cactuses(world_seed: int, cells: Dictionary) -> void:
 	for k in 46:
 		var far := lerpf(CITY + 4.0, LAND - 13.0, TerrainGenerator.roll(world_seed ^ 0xcac, k, 1))
 		var p := c + Vector2i((Vector2.from_angle(k * 2.4 + 1.9) * far).round())
-		if not _free(world_seed, p, 1.0) or cells.has(p):
+		if not _free(world_seed, p, 1.0) or cells.has(p) or on_run(world_seed, p, 2.0):
 			continue
 		var base := _high(world_seed, p)
 		var tall := 2 + int(TerrainGenerator.roll(world_seed ^ 0xcad, k, 2) * 3.0)
@@ -352,6 +400,9 @@ static func houses(world_seed: int) -> Dictionary:
 	for i in range(-2, 3):
 		for j in range(-2, 3):
 			var g := Vector2i(i, j)
+			if g == HALL:
+				out[g] = {"at": c + g * PITCH, "half": HALL_HALF, "high": HALL_HIGH, "tower": false, "hall": true}
+				continue
 			if g == Vector2i.ZERO or absi(i) + absi(j) > 3:
 				continue
 			var r := TerrainGenerator.roll(world_seed ^ 0x70e, i, j)
@@ -376,7 +427,10 @@ static func _city(world_seed: int, all: Dictionary) -> void:
 	var cells: Dictionary = all.cells
 	var hs := houses(world_seed)
 	for g: Vector2i in hs:
-		_house(world_seed, g, hs[g], all)
+		if g == HALL:
+			_hall(hs[g], all)
+		else:
+			_house(world_seed, g, hs[g], all)
 	for g: Vector2i in hs:
 		for way: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
 			if hs.has(g + way) and passage(world_seed, g, g + way):
@@ -443,6 +497,75 @@ static func _house(world_seed: int, g: Vector2i, h: Dictionary, all: Dictionary)
 			_put(cells, spot.x, spot.y + y, spot.z, TerrainGenerator.AIR)
 			_put(cells, spot.x + 1, spot.y + y, spot.z, TerrainGenerator.AIR)
 		all.chests.append(spot)
+
+
+## Where niche `i` of the filling hall is: the middle of its floor, where one stands in it.
+static func niche(world_seed: int, i: int) -> Vector3:
+	var at := middle(world_seed) + HALL * PITCH + _niche_ways[i] * (HALL_HALF + 1)
+	return Vector3(at.x + 0.5, STREET + _niches[i] + 1.0, at.y + 0.5)
+
+
+static func niche_way(i: int) -> Vector2i:
+	return _niche_ways[i]
+
+
+## S27-2: the filling hall: one high room, with three niches in its walls, each higher than the last and across from it.
+static func _hall(h: Dictionary, all: Dictionary) -> void:
+	var cells: Dictionary = all.cells
+	var at: Vector2i = h.at
+	var top := STREET + HALL_HIGH
+	for dx in range(-HALL_HALF, HALL_HALF + 1):
+		for dz in range(-HALL_HALF, HALL_HALF + 1):
+			var far := maxi(absi(dx), absi(dz))
+			var edge := far == HALL_HALF
+			var corner := absi(dx) == HALL_HALF and absi(dz) == HALL_HALF
+			_put(cells, at.x + dx, STREET, at.y + dz, TerrainGenerator.SUN_TILE if far == 4 or far == 0 else TerrainGenerator.SANDSTONE)
+			for y in range(STREET + 1, top + 1):
+				var b: int = TerrainGenerator.AIR
+				if edge:
+					b = TerrainGenerator.CARVED_SAND if corner or (y - STREET) % 6 == 5 else TerrainGenerator.SAND_BRICKS
+					if y > STREET + 22 and y < top - 1 and mini(absi(dx), absi(dz)) % 3 == 0:
+						b = TerrainGenerator.AIR  # (light from above)
+				elif y == top:
+					b = TerrainGenerator.SAND_BRICKS
+				_put(cells, at.x + dx, y, at.y + dz, b)
+			if edge and (corner or (dx + dz) % 2 == 0):
+				_put(cells, at.x + dx, top + 1, at.y + dz, TerrainGenerator.SAND_BRICKS)
+	for i in _niches.size():
+		var way := _niche_ways[i]
+		var side := Vector2i(-way.y, way.x)
+		for out in range(HALL_HALF, HALL_HALF + 3):
+			for s in range(-2, 3):
+				var p := at + way * out + side * s
+				for y in range(0, 5):
+					var open := absi(s) < 2 and y > 0 and y < 4 and out < HALL_HALF + 2
+					if open or out > HALL_HALF:
+						_put(cells, p.x, STREET + _niches[i] + y, p.y, TerrainGenerator.AIR if open else TerrainGenerator.CARVED_SAND if y == 4 or y == 0 else TerrainGenerator.SAND_BRICKS)
+	for s: int in [-1, 1]:
+		var lamp := Vector3i(at.x + (HALL_HALF - 1) * s, STREET + 1, at.y + HALL_HALF - 1)
+		_put(cells, lamp.x, lamp.y, lamp.z, TerrainGenerator.SUN_LAMP)
+		all.lamps.append(lamp)
+
+
+## S27-2: a slab under each of the six stone watchers, and the sand over it.
+static func _watchers(world_seed: int, cells: Dictionary) -> void:
+	for p in watchers(world_seed):
+		var m := Vector2i(floori(p.x), floori(p.z))
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				_put(cells, m.x + dx, floori(p.y) - 1, m.y + dz, TerrainGenerator.CARVED_SAND if dx == 0 and dz == 0 else TerrainGenerator.SANDSTONE)
+
+
+## Where the six watchers stand (their feet), three on each side of the avenue: 0 to 2 on the one, 3 to 5 on the other, from the city outwards.
+static func watchers(world_seed: int) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var way := face(world_seed)
+	var side := Vector2i(-way.y, way.x)
+	for s: int in [-1, 1]:
+		for k in 3:
+			var p := middle(world_seed) + way * (44 + 13 * k) + side * s * 13
+			out.append(Vector3(p.x + 0.5, _high(world_seed, p) - 2.0, p.y + 0.5))
+	return out
 
 
 ## A covered way from one house to the next, under the street.

@@ -538,3 +538,11 @@ at the same setting, and the full tests pass.
 - [x] Pools that are not there by day; buried lamps that glow through the sand by night.
 - [x] The warm wind from Hoarfell, once its beacon burns, and back.
 - [x] Terrain 18 (older worlds get it unless somebody built there), protocol 105, save format still 63. Debug: `/sand`, `/sand storm`.
+
+### S27-2: What there is to do in the desert (2027-01-01; docs/SANDHALLOW.md)
+- [x] The avenue of watchers: blow six statues free and turn each until it looks at its pair.
+- [x] The filling hall: ride up on the sand, and pull three bars in time.
+- [x] The skiff run: mend the skiff with three parts, and sail five gates and three canyons before the storm.
+- [x] Three keys for the lid of the spring.
+- [x] The sand skiff to make and sail, on snow as well. Delvers and shimmerhounds.
+- [x] Protocol 106, save format 64. Debug: `/sand win`, `/sand keys`.

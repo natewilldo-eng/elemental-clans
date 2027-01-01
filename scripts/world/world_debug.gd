@@ -305,6 +305,11 @@ func cmd_sand(args: PackedStringArray) -> String:
 	if args.size() > 0 and args[0] == "storm":
 		w.sand.bring_storm()
 		return Strings.t("debug.sand_storm")
+	if args.size() > 0 and args[0] in ["win", "keys"]:
+		for i in SandTrials.COUNT:
+			if args[0] == "keys" or i == SandTrials.at_trial(w.world_seed, (w.local_player as PlayerController).global_position):
+				w.dunes.win(i)
+		return Strings.t("debug.sand_win")
 	if w.building.inventory.count(PalmFan.ITEM) == 0:
 		w.building.inventory.add(PalmFan.ITEM, 1)
 	(w.local_player as PlayerController).respawn(Sandhallow.camp_spot(w.world_seed, clampi(args[0].to_int() - 1, 0, 1) if args.size() > 0 else 0))

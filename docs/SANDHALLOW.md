@@ -2,7 +2,7 @@
 
 Beyond Hoarfell lies a land of golden dunes with a city asleep underneath. Only the tips of its towers look out. It was green once, until somebody
 stopped up its spring. The user chose the desert on 2027-01-01 (docs of the lands before: LIGHTSPIRE, STORM_ISLES, BELLHAVEN, HOARFELL).
-Step 1 is built (2027-01-01); the rest is a plan, and names and numbers may change.
+Steps 1 and 2 are built (2027-01-01); the rest is a plan, and names and numbers may change.
 
 ## What it is
 
@@ -31,7 +31,7 @@ Once Hoarfell's beacon burns, a warm wind blows from its foot to the first dune,
 | Step | What |
 |------|------|
 | 1 (built) | The land: dunes, the sleeping city, storms, mirages, two camps at wells, the wind fan, the way there |
-| 2 | Three places to solve, the sand skiff, and what lives in the sand |
+| 2 (built) | Three places to solve, the sand skiff, and what lives in the sand |
 | 3 | Madam Gilt and her digging machine |
 | 4 | The spring runs again, the land turns green, and whom to befriend: the strider |
 | 5 | What comes home |
@@ -47,6 +47,17 @@ Each can be played when it is done, as with Hoarfell.
   not skip one. It covers what was dug into the sand, but nothing within a few blocks of anything built, and nothing near a player.
 - No rain and no snow fall there. Whoever faints wakes by the nearer well.
 - Nothing new is saved: format 63 stays. Terrain 18, protocol 105. Debug: `/sand [1|2]`, `/sand storm`.
+
+## How step 2 came out
+
+- **The watchers** turn by an eighth at a right click, and each pair has a sign: sun, moon, star. Light comes from their eyes; a pair that sees each other is
+  joined by it, and no storm covers it again.
+- **The hall** is one high room of the city with a dial on its floor. Two spouts go round it. Three alcoves, each higher; the bar in each can be pulled
+  only while the sand is about level with it. All three, and it carries one right up under the roof.
+- **The run** is 180 blocks with five gates after the start, and three canyons with ramps. Sailing through the first gate starts the storm. Somebody who
+  sails well needs about 15 seconds. Caught or fallen in: back at the start, with the skiff, and nothing lost.
+- **The lid** takes the three keys. For now only something grinds below; in step 3 that is Madam Gilt.
+- Format 64 (`sand`, `skiffs`), protocol 106. Debug: `/sand win` (the place one is at), `/sand keys`.
 
 ## Three places (step 2)
 

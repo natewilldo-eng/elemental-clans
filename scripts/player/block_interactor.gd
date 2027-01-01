@@ -34,6 +34,8 @@ signal boat_used(slot: int, cell: Variant, yaw: float)
 signal sled_used(slot: int, cell: Variant, yaw: float)
 ## S24-4: a submarine in hand, on the water at the open `cell` over it (null: none in reach).
 signal sub_used(slot: int, cell: Variant, yaw: float)
+## S27-2: a sand skiff in hand, as a sled.
+signal skiff_used(slot: int, cell: Variant, yaw: float)
 ## S8-9: a right click with a fishing rod, at the water below `top` (null: none in reach).
 signal rod_used(top: Variant)
 ## S18-2: snow scooped up from `cell` with an empty hand; and a snowball thrown, the one in `slot`.
@@ -275,6 +277,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and selected_item() == SledSync.SLED and not at_something():
 		sled_used.emit(selected, place_cell if has_target else null, camera.global_rotation.y)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
+			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and selected_item() == SkiffSync.SKIFF and not at_something():
+		skiff_used.emit(selected, place_cell if has_target else null, camera.global_rotation.y)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and place_lily():

@@ -46,6 +46,9 @@ const BENT_WEARS := 2.0
 const KEEP_OFF_SLEDS := 2.0
 const KEEP_OFF_FEET := 1.3
 
+## S27-2 (sand skiffs are faster): how hard it is pushed, and up to what speed where it slides.
+var push := PUSH
+var push_speed := PUSH_SPEED
 ## Somebody sits on it (or it stays where it is).
 var ridden := false
 ## Snow lies on whatever is open to the sky (else only on blocks of snow).
@@ -178,8 +181,13 @@ func on_snow() -> bool:
 		_snow_cell = cell
 		if _fill(cell) == 0.0:  # (between two steps of the hill)
 			cell.y -= 1
-		_snow = Snowballs.snowy(block_at, cell, snow_lies)
+		_snow = _slides(cell)
 	return _snow
+
+
+## True if it slides well on what is in `cell`.
+func _slides(cell: Vector3i) -> bool:
+	return Snowballs.snowy(block_at, cell, snow_lies)
 
 
 func at_rest() -> bool:
@@ -265,9 +273,9 @@ func _gather(delta: float, throttle: float) -> void:
 	var snow := on_snow()
 	if ridden:
 		if throttle > 0.0:
-			var most := PUSH_SPEED if snow else PUSH_BARE
+			var most := push_speed if snow else PUSH_BARE
 			if speed < most:
-				speed = minf(most, speed + PUSH * delta)
+				speed = minf(most, speed + push * delta)
 		elif throttle < 0.0:
 			speed = move_toward(speed, -BACK if speed <= 0.0 else 0.0, (PUSH if speed <= 0.0 else BRAKE) * delta)
 	if speed != 0.0 and throttle >= 0.0 and ridden:
@@ -278,7 +286,7 @@ func _gather(delta: float, throttle: float) -> void:
 		drag = BRAKE
 	elif throttle > 0.0 and absf(speed) <= PUSH_BARE:
 		drag = 0.0  # (one always gets somewhere, also uphill)
-		speed = maxf(speed, minf(PUSH_BARE, PUSH * delta))
+		speed = maxf(speed, minf(PUSH_BARE, push * delta))
 	elif throttle < 0.0 and speed < 0.0:
 		drag = 0.0
 	speed = clampf(move_toward(speed, 0.0, drag * delta), -MAX_SPEED * 0.5, MAX_SPEED)

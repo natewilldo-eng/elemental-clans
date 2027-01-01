@@ -166,7 +166,8 @@ func marks() -> Array:
 	var from: Vector3 = (here as Node3D).global_position if here is Node3D else Vector3.ZERO
 	for things: Array in [["jeep", bar.jeeps_at.call() if bar.jeeps_at.is_valid() else [], Color(0.2, 0.4, 0.6)],
 			["plane", bar.planes_at.call() if bar.planes_at.is_valid() else [], Color(0.72, 0.32, 0.1)], ["boat", bar.boats_at.call(from) if bar.boats_at.is_valid() else [], Color(0.5, 0.33, 0.16)],
-			["sled", bar.sleds_at.call(from) if bar.sleds_at.is_valid() else [], Color(0.7, 0.2, 0.16)], ["sub", bar.subs_at.call(from) if bar.subs_at.is_valid() else [], Color(0.12, 0.45, 0.47)]]:
+			["sled", bar.sleds_at.call(from) if bar.sleds_at.is_valid() else [], Color(0.7, 0.2, 0.16)], ["sub", bar.subs_at.call(from) if bar.subs_at.is_valid() else [], Color(0.12, 0.45, 0.47)],
+			["skiff", bar.skiffs_at.call(from) if bar.skiffs_at.is_valid() else [], Color(0.72, 0.5, 0.16)]]:
 		for at: Vector3 in things[1]:
 			out.append({"kind": things[0], "at": Vector2(at.x, at.z), "text": Strings.t("compass.%s" % things[0]), "color": things[2], "always": false})
 	for cell: Vector3i in (bar.waystones.mine if bar.waystones != null else [] as Array[Vector3i]):
@@ -327,6 +328,8 @@ func _draw_mark(m: Dictionary, at: Vector2) -> void:
 				[Vector2(-4, 5), Vector2(4, 5), Vector2(4, 8), Vector2(-4, 8)]]
 		"sub":
 			shapes = [[Vector2(-9, 0), Vector2(-6, -4), Vector2(6, -4), Vector2(9, 0), Vector2(6, 4), Vector2(-6, 4)], [Vector2(-1, -8), Vector2(3, -8), Vector2(3, -4), Vector2(-1, -4)]]
+		"skiff":
+			shapes = [[Vector2(-9, 2), Vector2(9, 2), Vector2(6, 6), Vector2(-6, 6)], [Vector2(-1, -9), Vector2(7, 0), Vector2(-1, 0)]]
 		"boat", "sled":
 			shapes = [[Vector2(-9, -2), Vector2(9, -2), Vector2(6, 4), Vector2(-6, 4)]]
 		_:

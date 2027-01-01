@@ -85,6 +85,8 @@ var tides: TideSync
 var salvor: SalvorSync
 var frost: FrostSync
 var rime: RimeSync
+## S27-2.
+var dunes: DuneSync
 ## Callable() -> {peer: Node3D}.
 var bodies: Callable
 ## HOST. Callable(peer) -> bool: dazed, on a break, in a story scene: nobody goes after them.
@@ -132,6 +134,7 @@ func setup(p_building: BuildingController, p_seed: int, p_spires: LightspireSync
 	if is_host:
 		fight.floor_at = ground
 		fight.allowed = is_dark
+		fight.sandy = func(at: Vector3) -> bool: return PalmFan.is_loose(building.block_at(Vector3i((at - Vector3(0, 0.4, 0)).floor())))
 		fight.wall = wall
 		fight.other = other
 		spires.hold = begin_waves
@@ -152,7 +155,7 @@ func peaceful() -> bool:
 func is_dark(at: Vector3) -> bool:
 	var x := floori(at.x)
 	var z := floori(at.z)
-	return Lightspire.on(world_seed, x, z) and not Lightspire.is_lit(world_seed, x, z) or storm != null and (storm.is_wild(at) or waves.get("spire") == EYE and StormIsles.on_eye(world_seed, at)) or tides != null and tides.is_wild(at) or frost != null and frost.is_wild(at) or waves.get("spire") == RIME and rime.on_top(at)
+	return Lightspire.on(world_seed, x, z) and not Lightspire.is_lit(world_seed, x, z) or storm != null and (storm.is_wild(at) or waves.get("spire") == EYE and StormIsles.on_eye(world_seed, at)) or tides != null and tides.is_wild(at) or frost != null and frost.is_wild(at) or waves.get("spire") == RIME and rime.on_top(at) or dunes != null and dunes.is_wild(at)
 
 
 ## The ground to stand on at `at`: under water the sea bed is that too (S24-2).
@@ -352,6 +355,12 @@ func spot_for(kind: String, at: Vector3, near: float, far: float) -> Variant:
 	if kind == FrostFoes.SHEARWING:  # (S25-2: from above)
 		var p := at + Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU) * rng.randf_range(near, far)
 		return p + Vector3(0, FrostFoes.HIGH, 0) if is_dark(p) else null
+	if kind == SandFoes.DELVER:
+		for k in 6:
+			var p: Variant = spot_near(at, near, far)
+			if p != null and bool(fight.sandy.call(p)):
+				return p
+		return null
 	if kind != CrystalFight.LURELING:
 		return spot_near(at, near, far)
 	for k in 14:
@@ -396,6 +405,8 @@ func pack(at: Vector3, players: int, only: String = "") -> int:
 		kinds = TideSync.pack(players, rng)
 	if frost != null and frost.is_wild(at):
 		kinds = FrostTrials.pack(FrostSync.step_of(at), players, not fight.ropes.is_empty(), rng)
+	if dunes != null and dunes.is_wild(at):
+		kinds = SandTrials.pack(players, rng)
 	if only != "":
 		kinds = [only]
 	var middle: Variant = spot_for(kinds[0], at, PACK_NEAR, PACK_FAR)

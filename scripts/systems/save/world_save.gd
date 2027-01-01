@@ -16,7 +16,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 63
+const FORMAT_VERSION := 64
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -375,7 +375,14 @@ static func migrate(env: Dictionary) -> Dictionary:
 		if not data.get("rime") is Dictionary:
 			data["rime"] = {}
 		data["format_version"] = 63
-	# if v < 64: ...future migration steps go here, in order...
+	if v < 64:
+		# v63 -> v64: what there is to do in Sandhallow, and sand skiffs (S27-2): nothing done, and none.
+		if not data.get("sand") is Dictionary:
+			data["sand"] = {}
+		if not data.get("skiffs") is Array:
+			data["skiffs"] = []
+		data["format_version"] = 64
+	# if v < 65: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 
@@ -498,7 +505,7 @@ static func use_terrain_of(save: Dictionary) -> bool:
 ## S22-1: boats, pets and players who were out at sea where Lightspire (or Hoarfell, S25-1) comes up are beside it now.
 ## `clear_of`: Callable(world_seed, at: Vector3) -> Vector3.
 static func _clear_the_way(env: Dictionary, clear_of: Callable, world_seed: int) -> void:
-	for field: String in ["boats", "subs", "sleds", "jeeps", "planes", "pets"]:
+	for field: String in ["boats", "subs", "sleds", "skiffs", "jeeps", "planes", "pets"]:
 		if env.get(field) is Array:
 			for e: Variant in env[field]:
 				if e is Dictionary and _is_spot(e.get("pos"), 3):

@@ -89,6 +89,8 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _rowboat()
 		"submarine":
 			return _submarine()
+		"sand_skiff":
+			return _skiff()
 		"sled":
 			return _sled()
 		"fishing_rod":
@@ -751,6 +753,21 @@ static func _aquarium() -> Image:
 		_oval(img, at, 5.0, 3.0, f[1])
 		_poly(img, PackedVector2Array([at + Vector2(4, 0), at + Vector2(8, -3), at + Vector2(8, 3)]), f[1])
 		_disc(img, at + Vector2(-2.6, -0.6), 0.8, Color(0.1, 0.1, 0.12))
+	return img
+
+
+## S27-2.
+static func _skiff() -> Image:
+	var img := _blank()
+	_line(img, Vector2(20, 6), Vector2(20, 34), 1.6, Color("#8a5a34"))
+	_poly(img, PackedVector2Array([Vector2(22, 7), Vector2(41, 29), Vector2(22, 30)]), Color("#e9dcc0"))
+	_poly(img, PackedVector2Array([Vector2(22, 15), Vector2(30, 17), Vector2(37, 25), Vector2(22, 24)]), Color("#c9603a"))
+	_poly(img, PackedVector2Array([Vector2(17, 10), Vector2(17, 29), Vector2(7, 29)]), Color("#d9c8a2"))
+	_poly(img, PackedVector2Array([Vector2(4, 33), Vector2(44, 33), Vector2(39, 38), Vector2(9, 38)]), Color("#b07c46"))
+	_line(img, Vector2(8, 42), Vector2(38, 42), 1.6, Color("#6a7078"))
+	_line(img, Vector2(38, 42), Vector2(44, 38), 1.6, Color("#6a7078"))
+	_line(img, Vector2(13, 38), Vector2(13, 42), 1.2, Color("#6d4527"))
+	_line(img, Vector2(34, 38), Vector2(34, 42), 1.2, Color("#6d4527"))
 	return img
 
 

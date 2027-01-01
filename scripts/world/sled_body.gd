@@ -19,14 +19,13 @@ static var _hiss: AudioStreamWAV
 
 func _ready() -> void:
 	top_level = true
-	if _sled == null:
-		_sled = PetShape.mesh(boards())
+	if _sled_mat == null:
 		_sled_mat = StandardMaterial3D.new()
 		_sled_mat.vertex_color_use_as_albedo = true
 		_sled_mat.vertex_color_is_srgb = true
 		_sled_mat.roughness = 0.75
 	var m := MeshInstance3D.new()
-	m.mesh = _sled
+	m.mesh = _look()
 	m.material_override = _sled_mat
 	m.visibility_range_end = DRAW_DISTANCE
 	add_child(m)
@@ -36,7 +35,7 @@ func _ready() -> void:
 	_box.collision_mask = 0
 	var shape := CollisionShape3D.new()
 	var b := BoxShape3D.new()
-	b.size = Vector3(0.75, 0.3, 1.9)
+	b.size = Vector3(_wide(), 0.3, 1.9 * _wide() / 0.75)
 	shape.shape = b
 	shape.position.y = 0.16
 	_box.add_child(shape)
@@ -63,10 +62,25 @@ func _ready() -> void:
 	var puff := BoxMesh.new()
 	puff.size = Vector3.ONE * 0.07
 	var white := StandardMaterial3D.new()
-	white.albedo_color = Color(0.93, 0.95, 0.99)
+	white.albedo_color = _powder_color()
 	puff.material = white
 	_powder.mesh = puff
 	add_child(_powder)
+
+
+## What differs for a sand skiff (S27-2).
+func _look() -> ArrayMesh:
+	if _sled == null:
+		_sled = PetShape.mesh(boards())
+	return _sled
+
+
+func _powder_color() -> Color:
+	return Color(0.93, 0.95, 0.99)
+
+
+func _wide() -> float:
+	return 0.75
 
 
 ## Its boxes, from the middle of the ground under it, front along -z.

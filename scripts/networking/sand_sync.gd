@@ -29,6 +29,8 @@ var level: Callable
 ## Callable() -> float: 0 in the night, 1 by day.
 var daylight: Callable
 var transport: Callable
+## HOST. Callable() -> Array[Vector3]: where no storm covers anything any more (S27-2). Optional.
+var kept: Callable
 
 ## The clock of the storms (seconds). Not the hour of the day: that one jumps when somebody sleeps.
 var clock := 0.0
@@ -191,14 +193,17 @@ func _plan(n: int) -> void:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 	_work = []
+	var keep: Array[Vector3] = []
+	if kept.is_valid():
+		keep.assign(kept.call())
 	if in_background:
-		_task = WorkerThreadPool.add_task(func() -> void: _made = plan(world_seed, n, edits), false, "sandstorm")
+		_task = WorkerThreadPool.add_task(func() -> void: _made = plan(world_seed, n, edits, keep), false, "sandstorm")
 	else:
-		_work = plan(world_seed, n, edits)
+		_work = plan(world_seed, n, edits, keep)
 
 
 ## What storm `n` does where `edits` have been made: [[cell, id], ...], the last one first.
-static func plan(world_seed: int, n: int, edits: Dictionary) -> Array:
+static func plan(world_seed: int, n: int, edits: Dictionary, keep: Array[Vector3] = []) -> Array:
 	var columns := {}
 	var was := func(cell: Vector3i) -> int:
 		var at := Vector2i(cell.x, cell.z)
@@ -211,7 +216,7 @@ static func plan(world_seed: int, n: int, edits: Dictionary) -> Array:
 	if not built:
 		for cell in bare:
 			out.append([cell, TerrainGenerator.AIR])
-	for cell in Sandstorm.covers(edits, was):
+	for cell in Sandstorm.covers(edits, was, keep):
 		if built or not bare.has(cell):
 			out.append([cell, TerrainGenerator.SAND])
 	out.reverse()

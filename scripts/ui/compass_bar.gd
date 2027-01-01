@@ -31,6 +31,8 @@ var boats_at: Callable
 var subs_at: Callable
 ## And the empty sleds (S15-4).
 var sleds_at: Callable
+## And the empty sand skiffs (S27-2).
+var skiffs_at: Callable
 ## Optional: the waystones this player's compass is tied to (S7-13).
 var waystones: WaystoneSync
 ## Optional: Callable() -> Vector2 or null: this player's flag on the map (S20-2).
@@ -162,6 +164,12 @@ func marks(from: Vector3, forward: Vector3) -> Array:
 			var near := absf(at) <= NAME_NEAR
 			out.append({"kind": "landmark", "at": at, "color": Color(0.3, 0.72, 0.72), "near": near,
 				"text": Strings.t("compass.sub_far", {"distance": roundi(Vector2(sub.x - from.x, sub.z - from.z).length())}) if near else Strings.t("compass.sub")})
+	for skiff: Vector3 in (skiffs_at.call(from) if skiffs_at.is_valid() else []):
+		var at := CompassMath.offset_of(from, forward, skiff)
+		if at != INF:
+			var near := absf(at) <= NAME_NEAR
+			out.append({"kind": "landmark", "at": at, "color": Color(0.93, 0.76, 0.45), "near": near,
+				"text": Strings.t("compass.skiff_far", {"distance": roundi(Vector2(skiff.x - from.x, skiff.z - from.z).length())}) if near else Strings.t("compass.skiff")})
 	for sled: Vector3 in (sleds_at.call(from) if sleds_at.is_valid() else []):
 		var at := CompassMath.offset_of(from, forward, sled)
 		if at != INF:

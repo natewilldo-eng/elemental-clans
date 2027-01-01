@@ -194,7 +194,7 @@ func _process(delta: float) -> void:
 	for id: int in sync.shown:
 		var first := not _bodies.has(id)
 		if first:
-			var b: CrystalBody = GaleBody.new() if sync.shown[id].kind == GaleWalker.KIND else SalvorBody.new() if sync.shown[id].kind in [Salvor.KIND, Salvor.CLAMP, Salvor.KEG] else RimeBody.new() if sync.shown[id].kind in [Rimewarden.KIND, Rimewarden.GIANT] else FrostBody.new() if sync.shown[id].kind in FrostFoes.KINDS else SeaBody.new() if sync.shown[id].kind in [CrystalFight.LURELING, CrystalFight.CLAWBACK] else StormBody.new() if sync.shown[id].kind in [CrystalFight.BOLTLING, CrystalFight.SQUALL] else CrystalBody.new()
+			var b: CrystalBody = GaleBody.new() if sync.shown[id].kind == GaleWalker.KIND else SalvorBody.new() if sync.shown[id].kind in [Salvor.KIND, Salvor.CLAMP, Salvor.KEG] else RimeBody.new() if sync.shown[id].kind in [Rimewarden.KIND, Rimewarden.GIANT] else SandBody.new() if sync.shown[id].kind in SandFoes.KINDS else FrostBody.new() if sync.shown[id].kind in FrostFoes.KINDS else SeaBody.new() if sync.shown[id].kind in [CrystalFight.LURELING, CrystalFight.CLAWBACK] else StormBody.new() if sync.shown[id].kind in [CrystalFight.BOLTLING, CrystalFight.SQUALL] else CrystalBody.new()
 			b.build(sync.shown[id].kind)
 			add_child(b)
 			if b.kind == Salvor.KIND:
@@ -365,7 +365,7 @@ func cam_low() -> bool:
 func _on_events(events: Array) -> void:
 	if sync.waves.is_empty() and not _told.has("pack") and events.any(func(e: Array) -> bool: return e[0] == "rise"):
 		_told["pack"] = true
-		_say("ui.frost.pack" if player != null and is_instance_valid(player) and Hoarfell.near(sync.world_seed, player.global_position) else "ui.tide.pack" if player != null and is_instance_valid(player) and Bellhaven.deep_down(sync.world_seed, player.global_position) else "ui.combat.pack" if cam_low() else "ui.storm.pack")
+		_say("ui.dune.pack" if player != null and is_instance_valid(player) and Sandhallow.near(sync.world_seed, player.global_position) else "ui.frost.pack" if player != null and is_instance_valid(player) and Hoarfell.near(sync.world_seed, player.global_position) else "ui.tide.pack" if player != null and is_instance_valid(player) and Bellhaven.deep_down(sync.world_seed, player.global_position) else "ui.combat.pack" if cam_low() else "ui.storm.pack")
 	for e: Array in events:
 		var at: Vector3 = e[2]
 		var b: CrystalBody = _bodies.get(e[1])
@@ -479,8 +479,17 @@ func _on_events(events: Array) -> void:
 			"block", "broken", "parry":
 				BlockEffects.burst(self, at + Vector3(0, 1.0, 0), GOLD, 26 if e[0] == "parry" else 12, 5.0, 0.05, 0.3, true)
 				BlockEffects.sound(self, at, CombatSfx.pick(e[0]), -1.0)
+			"erupt":
+				BlockEffects.burst(self, at + Vector3(0, 0.4, 0), SandBody.SAND, 90, 11.0, 0.16, 0.7)
+				BlockEffects.sound(self, at, CombatSfx.pick("boom"), 4.0).pitch_scale = 0.9
+			"bared":
+				BlockEffects.burst(self, at + Vector3(0, 0.3, 0), SandBody.SAND, 50, 5.0, 0.12, 1.0)
+				BlockEffects.sound(self, at, CombatSfx.pick("step"), 4.0)
+			"melt":
+				BlockEffects.burst(self, at, SandBody.PALE, 24, 1.6, 0.09, 1.0)
+				BlockEffects.sound(self, at, CombatSfx.pick("step"), 0.0).pitch_scale = 1.5
 			"shatter":
-				BlockEffects.burst(self, at, FrostBody.ICE if b is RimeBody else FrostBody.color_of(b.kind) if b != null and b.kind in FrostFoes.KINDS else StormBody.color_of(b.kind) if b != null else CrystalBody.EDGE, 26, 5.5, 0.12, 0.35)
+				BlockEffects.burst(self, at, FrostBody.ICE if b is RimeBody else SandBody.color_of(b.kind) if b != null and b.kind in SandFoes.KINDS else FrostBody.color_of(b.kind) if b != null and b.kind in FrostFoes.KINDS else StormBody.color_of(b.kind) if b != null else CrystalBody.EDGE, 26, 5.5, 0.12, 0.35)
 				BlockEffects.burst(self, at, GOLD, 16, 4.0, 0.05, 0.25, true)
 				BlockEffects.sound(self, at, CombatSfx.pick("shatter"), 0.0)
 				if b != null and b.kind == Rimewarden.GIANT:
