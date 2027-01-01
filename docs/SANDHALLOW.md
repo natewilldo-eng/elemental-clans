@@ -1,0 +1,110 @@
+# Sandhallow: the tenth land (plan)
+
+Beyond Hoarfell lies a land of golden dunes with a city asleep underneath. Only the tips of its towers look out. It was green once, until somebody
+stopped up its spring. The user chose the desert on 2027-01-01 (docs of the lands before: LIGHTSPIRE, STORM_ISLES, BELLHAVEN, HOARFELL).
+Nothing of this is built yet; names and numbers may change.
+
+## What it is
+
+- **Dunes** as high as houses, with long soft slopes to slide down and sharp crests to fly off.
+- **A buried city**: roofs, arches and statues under the sand. What one uncovers is there to walk into.
+- **Solid ground matters.** What lives in the sand cannot come up through stone: ruins, rocks and old paving are safe to stand on.
+- **Sandstorms** cross the land every few minutes. One sees the wall coming. Behind a wall or in a ruin one is safe; in the open it pushes, and one
+  sees no further than a few blocks. Each storm covers some things and lays others bare, so the land is never quite the same.
+- **Day and night differ.** By day the air shimmers and shows pools that are not there. At night the old lamps under the sand glow through it, and show
+  where to dig.
+- No bar for thirst: the cold on Hoarfell was that idea, and hunger is there already.
+
+## Two new things to play with
+
+- **The wind fan**, made at a workbench. Hold right click and it blows loose sand away, a wide patch at a time. It works on sand and fallen snow in the
+  whole world. It also pushes creatures back, puffs a friend up onto a ledge, and fills a sail.
+- **The sand skiff**, a boat on runners with a sail, for two and a pet. Fast on sand, and it leaps off the crest of a dune. Found broken in step 2, and
+  mended; after that one can build more.
+
+## The way there
+
+Once Hoarfell's beacon burns, a warm wind blows from its foot to the first dune, and back. A boat or a plane gets there too, at any time.
+
+## In five steps
+
+| Step | What |
+|------|------|
+| 1 | The land: dunes, the sleeping city, storms, mirages, two camps at wells, the wind fan, the way there |
+| 2 | Three places to solve, the sand skiff, and what lives in the sand |
+| 3 | Madam Gilt and her digging machine |
+| 4 | The spring runs again, the land turns green, and whom to befriend: the strider |
+| 5 | What comes home |
+
+Each can be played when it is done, as with Hoarfell.
+
+## Three places (step 2)
+
+Each gives one of the three keys to the spring. Alone each can be done; together it is quicker.
+
+- **The avenue of watchers: blow and turn.** Six stone statues lie under the sand. Find them by their glow at night or by the tips of their crowns, blow
+  them free, and turn each to face the one that looks at it. A storm buries again what has not been turned yet.
+- **The filling halls: a race upwards.** Inside a tower sand pours in from above. It is the danger, and the stairs too: one rises with it. Stop a stream at
+  the right moment and a door can be reached; too late and it is buried, and one is washed out at the bottom to try again.
+- **The skiff run: a race against the storm.** Mend the skiff with three parts from the ruins near it, then cross the great dunes before the wall of sand,
+  over gaps that only a good leap clears.
+
+## What lives there (none in Peaceful, none near the camps)
+
+- **Delvers** swim under the sand. One sees a ridge that comes nearer. Then it bursts out beneath one's feet and **throws one into the air**. Get onto
+  stone, or blow the sand off it with the fan: it lies there helpless.
+- **Shimmerhounds** hunt as five, but four are only hot air. The real one is the one that **has a shadow**. At night, look for the one that leaves tracks.
+
+## Madam Gilt (step 3)
+
+A treasure hunter, a person and no ghost. She found the city first. She stopped up its spring so that everybody would leave, and now digs out its gold
+with nobody to say no. The land is dying of it, and she does not care. Fitting the three keys calls her. As hard as the Stormwright, and as unforeseeable;
+whoever is thrown lands softly, and what hurts is what she does.
+
+1. **The chase.** She flees over the dunes on her machine, the **Borer**, and drops powder kegs behind her. Chase her in skiffs or on foot from ruin to
+   ruin, and shoot off its three lamps. The one who steers and the one who shoots both have their hands full.
+2. **From below.** The blind Borer hunts by footsteps. Stand still and it loses you; run and it comes. It bursts up, hurls everybody and everything about, and
+   breaks the stone one stood on, so safe places grow few. Lure it under a tower and the tower falls on it.
+3. **The great hole.** The ground gives way to a funnel of sliding sand with the Borer's jaws at the bottom. Run uphill, blow the sand from its gears with the
+   fan, hold on with the hook, and throw her own kegs into its mouth.
+
+The machine breaks, and she runs with one candlestick under her arm. She can be called again. In a Peaceful world she is talked round.
+
+## The spring and the striders (step 4)
+
+- **Water comes back.** It runs down the old channels before everybody's eyes, palms and flowers come up along it, the storms stop, and the real pools are
+  where the false ones were. People come back to the city.
+- **Striders**: tall, long-legged and calm, with a tuft on the head. The first animal that **carries two**, so that a small player can ride behind a big one.
+  Fast on sand, with a long stride over gaps. They trust whoever brings them water in a bucket.
+
+## The way down (the end of step 4)
+
+The great hole that the Borer tore open does not end in sand. Once the water has run clear one sees that it goes on, far down, with a light at the
+bottom that is not the sun. That is the door to the next land: docs/UNDERWORLD.md. Until that is built a stone lid lies on it, with writing that says
+somebody is knocking from below.
+
+## What comes home (step 5)
+
+- The **wind fan** and the **sand skiff** (it also runs on beaches and on snow).
+- **Sandstone**, in bricks, stairs, slabs and columns, and **painted tiles** in six colours.
+- **Palms and cactus** to plant; the cactus gives a sweet fruit to cook with.
+- **A fountain** that runs for ever, from the spring.
+- A prize to wear from Madam Gilt: her digger's goggles.
+
+## What does not change
+
+- Nobody loses their things or their pets. Pets wait during the fight, and a storm never harms them.
+- The world is whole without ever going there.
+- What somebody has already built in that part of the sea stays: then the world keeps its open sea.
+
+## How it will be built
+
+- Terrain version 18, only in open sea, from the seed, as pure functions, as Hoarfell was (`Hoarfell.on`). **To find out first:** whether there is room for it
+  in the family's world within a fair distance of Hoarfell, and nothing built there.
+- The fan takes sand away as world edits, a few a step, by the host (as `EarthWork`). Storms put sand back only on places the land's own rules name, never on
+  what a player built or dug at home, and not while somebody stands there. This is the part to try out early: many edits at once cost speed.
+- The skiff is built on sleds and rowboats (`SledSync`, `BoatSync`), the sliding on `SledMotion`.
+- Sand in the filling halls, the funnel and the running water are shapes, not blocks, for the same reason.
+- The fight: pure rules, foes of `CrystalFight`, waves of `CombatSync`, as the Rimewarden's.
+- Riding for two extends `RideSync`, which so far keeps one rider to a beast.
+- Each step: tests, a debug command (`/sand`), save and protocol versions raised where needed, and frame times in the family's world.

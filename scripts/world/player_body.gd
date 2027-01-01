@@ -27,6 +27,8 @@ var _lean := 0.0  # how far the figure lies forward (radians): diving, or swimmi
 var _wet := false
 var _deep := false
 var _was := Vector3.INF
+var _was_y := 0.0
+var _rising := 0.0  # how fast it goes up or down (m/s)
 var _sinking := 0.0  # how fast it goes down (m/s)
 
 
@@ -61,6 +63,10 @@ func _process(delta: float) -> void:
 		return
 	var at := p.global_position
 	var step := Vector2(at.x - _last.x, at.z - _last.z).length() if _last.is_finite() else 0.0
+	var up := absf(at.y - _was_y) / delta if _last.is_finite() else 0.0
+	_was_y = at.y
+	_rising = lerpf(_rising, up, clampf(delta * 12.0, 0.0, 1.0))
+	figure.grounded = 1.0 - clampf((_rising - 1.5) / 2.5, 0.0, 1.0) if not _deep and not p.riding and not p.gliding and p.astride <= 0.0 else 0.0
 	_last = at
 	# (Positions arrive a few times a second: an average over a few frames keeps the legs even.)
 	_speed = lerpf(_speed, step / delta if step < TELEPORT else 0.0, clampf(delta * 8.0, 0.0, 1.0))

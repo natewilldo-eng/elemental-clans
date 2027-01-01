@@ -46,6 +46,7 @@ static var _fur: WeakRef
 var _shared_fur: StandardMaterial3D
 var _look: PetShape.Look
 var _b: Dictionary
+var _shadow: SoftShadow
 var _parts: Array[MeshInstance3D] = []
 var _leg_rest: Array[Vector3] = []
 var _glowing := false
@@ -120,6 +121,8 @@ func setup(p_species: PetSpecies, coat: int) -> void:
 	glow.emission_energy_multiplier = 0.0
 	body = _part(_look.body, self, Vector3(0, _b.body_y, 0.02))
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_shadow = SoftShadow.under(float(_b.hip_x) * 2.0 + 0.34, (_b.body as Vector3).z * 1.15 + 0.12)
+	add_child(_shadow)
 	head = Node3D.new()
 	head.position = _b.head_at
 	add_child(head)

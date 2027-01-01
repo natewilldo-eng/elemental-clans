@@ -22,7 +22,7 @@ func _init() -> void:
 	add_child(figure)
 	figure.scale = Vector3(0.96, 1.02, 0.96)
 	figure.build(LOOK)
-	figure.add_child(PersonFigure._part(_coat()))
+	figure._upper.add_child(PersonFigure._part(_coat()))
 	figure._head.add_child(PersonFigure._part(_cap()))
 	_sack = PersonFigure._part([
 		SoftShape.shape(Vector3(0.5, 0.56, 0.44), Vector3(0, -0.22, 0.12), SACK, Vector3.ZERO, Vector2(0.8, 1.0), 0.6, 1.0),
@@ -30,7 +30,7 @@ func _init() -> void:
 		SoftShape.shape(Vector3(0.15, 0.035, 0.15), Vector3(0, 0.055, 0.06), PATCHES[2], Vector3.ZERO, SoftShape.DISC),
 		SoftShape.shape(Vector3(0.16, 0.15, 0.03), Vector3(0.05, -0.24, 0.33), PATCHES[1], Vector3(-0.1, 0, 0.2), SoftShape.BLOCK)])
 	_sack.position = Vector3(0.05, 1.28, 0.2)
-	figure.add_child(_sack)
+	figure._upper.add_child(_sack)
 
 
 static func _coat() -> Array:

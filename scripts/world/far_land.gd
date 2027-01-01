@@ -46,6 +46,8 @@ var _drawn := Image.create(HOLES, HOLES, false, Image.FORMAT_R8)
 var _drawn_picture := ImageTexture.create_from_image(_drawn)
 var _spans: Dictionary = {}
 var _look_again := 0.0
+var _asking := -1
+var _answers: Dictionary = {}
 
 
 func setup(p_seed: int) -> void:
@@ -125,7 +127,11 @@ func _find_holes(at: Vector2) -> void:
 	if _spans.size() > 2000:
 		_spans.clear()
 	var r := near + HOLE
-	var fresh := 1  # (new ground is slow to ask about: a square at a time, unless the threads that make land have been there)
+	if _asking >= 0 and WorkerThreadPool.is_task_completed(_asking):
+		WorkerThreadPool.wait_for_task_completion(_asking)
+		_asking = -1
+		_spans.merge(_answers)
+	var ask: Array[Vector2i] = []
 	for j in HOLES:
 		for i in HOLES:
 			var s := corner + Vector2i(i, j)
@@ -135,15 +141,21 @@ func _find_holes(at: Vector2) -> void:
 				continue
 			if not _spans.has(s):
 				var known := TerrainGenerator.known_height(world_seed, s.x * HOLE + 15, s.y * HOLE + 15) != null and TerrainGenerator.known_height(world_seed, s.x * HOLE + 30, s.y * HOLE + 30) != null
-				if not known and fresh <= 0:
+				if not known:  # (new ground is slow to ask about, unless the threads that make land have been there: S26-1, aside)
+					ask.append(s)
 					_drawn.set_pixel(i, j, Color.BLACK)
 					continue
-				if not known:
-					fresh -= 1
 				_spans[s] = _span(world_seed, s)
 			var span: Vector2 = _spans[s]
 			var there: bool = is_drawn.call(AABB(Vector3(s.x * HOLE + 1, span.x, s.y * HOLE + 1), Vector3(HOLE - 2, span.y - span.x + 1.0, HOLE - 2)))
 			_drawn.set_pixel(i, j, Color.WHITE if there else Color.BLACK)
+	if _asking < 0 and not ask.is_empty():
+		var into := {}
+		_answers = into
+		var p_seed := world_seed
+		_asking = WorkerThreadPool.add_task(func() -> void:
+			for s in ask.slice(0, 12):
+				into[s] = _span(p_seed, s), false, "how high the land is")
 	_drawn_picture.update(_drawn)
 	_mat.set_shader_parameter("drawn", _drawn_picture)
 	_mat.set_shader_parameter("drawn_corner", Vector2(corner * HOLE))
@@ -188,6 +200,9 @@ func _show(t: Vector2i, made: Array) -> void:
 
 
 func _exit_tree() -> void:
+	if _asking >= 0:
+		WorkerThreadPool.wait_for_task_completion(_asking)
+		_asking = -1
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1

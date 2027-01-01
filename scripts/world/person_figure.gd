@@ -44,6 +44,24 @@ var look: Dictionary = {}
 var _legs: Array[Node3D] = []
 var _arms: Array[Node3D] = []
 var _head: Node3D
+## S26-1: all from the waist up: it turns against the legs as they walk, and leans into it. Its trunk breathes.
+var _upper: Node3D
+var _trunk: MeshInstance3D
+var _brows: Array[MeshInstance3D] = []
+var _brow_at: Array[Vector3] = []
+var _smile: MeshInstance3D
+var _shadow: SoftShadow
+## 1 with the feet on the ground, 0 in the air or in water (the spot under them fades).
+var grounded := 1.0
+## What the face shows (FaceFeelings), for how long yet, and how long they still talk.
+var feeling := ""
+var _feels_for := 0.0
+var _talks_for := 0.0
+var _talked := 0.0
+var _face_now := {"up": 0.0, "worry": 0.0, "eyes": 1.0, "smile": 1.0, "tilt": 0.0, "nod": 0.0}
+## Where the head turns to look at somebody (yaw, pitch; radians), on top of its own swaying.
+var gaze_to := Vector2.ZERO
+var _gaze_at := Vector2.ZERO
 var _knees: Array[Node3D] = []
 var _elbows: Array[Node3D] = []
 var _eyes: Node3D
@@ -88,7 +106,13 @@ func build(p_look: Dictionary, wear: Array[String] = []) -> void:
 	_shield = null
 	_armor = null
 	_helmet = null
+	_brows.clear()
+	_brow_at.clear()
 	look = p_look
+	_shadow = SoftShadow.under(0.95, 0.8)
+	add_child(_shadow)
+	_upper = Node3D.new()
+	add_child(_upper)
 	var girl: bool = look.get("figure") in ["girl", "woman"]
 	var outfit: String = look.get("outfit", "shirt")
 	for x: float in [-0.092, 0.092]:
@@ -102,16 +126,17 @@ func build(p_look: Dictionary, wear: Array[String] = []) -> void:
 		knee.add_child(_part(_shin(look)))
 		_knees.append(knee)
 		_legs.append(hip)
-	add_child(_part(_torso(look, outfit)))
+	_trunk = _part(_torso(look, outfit))
+	_upper.add_child(_trunk)
 	_skirt = null
 	if outfit == "dress":
 		_skirt = _part(_skirt_boxes(look))
 		_skirt.position.y = 0.92
-		add_child(_skirt)
+		_upper.add_child(_skirt)
 	for side: float in [-1.0, 1.0]:
 		var shoulder := Node3D.new()
 		shoulder.position = Vector3(side * float(_build_of(look).out), 1.32, 0)
-		add_child(shoulder)
+		_upper.add_child(shoulder)
 		shoulder.add_child(_part(_upper_arm(look, outfit)))
 		var elbow := Node3D.new()
 		elbow.position.y = ELBOW
@@ -126,8 +151,8 @@ func build(p_look: Dictionary, wear: Array[String] = []) -> void:
 	_held.show_word(_held_word)
 	_mouth = null
 	_head = Node3D.new()
-	_head.position = Vector3(0, 1.645, 0)
-	add_child(_head)
+	_head.position = Vector3(0, HEAD_Y, 0)
+	_upper.add_child(_head)
 	# (Under a hat the hair lies flat.)
 	var covered := wear.any(func(id: String) -> bool: return Accessories.slot_of(id) == "head")
 	_head.add_child(_part(_face(look, girl) + _hair(look, covered)))
@@ -136,6 +161,18 @@ func build(p_look: Dictionary, wear: Array[String] = []) -> void:
 	_head.add_child(_eyes)
 	_irises = _part(_iris_boxes(look))
 	_eyes.add_child(_irises)
+	_smile = _part(_smile_shapes(look, girl))
+	_smile.position = _on_face(look, 0, -0.134, -0.009)
+	_head.add_child(_smile)
+	for side: float in [-1.0, 1.0]:
+		var at := _on_face(look, side * 0.086, 0.076, -0.004)
+		var brow := _part([SoftShape.curve(0.086, 0.015 if girl else 0.023, 0.028, -0.014, Vector3.ZERO, (look.hair as Color).darkened(0.2), Vector3(0, _face_turn(look, side * 0.086, 0.076), side * (-0.1 if girl else -0.04)))])
+		brow.position = at
+		_head.add_child(brow)
+		_brows.append(brow)
+		_brow_at.append(at)
+	for m: MeshInstance3D in [_smile, _brows[0], _brows[1]]:
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for m: MeshInstance3D in [_eyes, _irises]:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var boxes: Array = []
@@ -144,7 +181,7 @@ func build(p_look: Dictionary, wear: Array[String] = []) -> void:
 	for on: String in ["head", "body"]:
 		var there := _worn(boxes.filter(func(b: Dictionary) -> bool: return b.on == on))
 		if not there.is_empty():
-			(_head if on == "head" else self as Node3D).add_child(_part(there))
+			(_head if on == "head" else _upper).add_child(_part(there))
 
 
 ## Turns the head up or down (radians).
@@ -194,7 +231,7 @@ func arm(on: bool) -> void:
 		out.append(SoftShape.shape(Vector3(0.2, 0.13, 0.24), Vector3(side * 0.27, 1.38, 0), light, Vector3(0, 0, -side * 0.35), SoftShape.BALL))
 		out.append(SoftShape.shape(Vector3(0.07, 0.2, 0.09), Vector3(side * 0.31, 1.47, 0), light.lightened(0.3), Vector3(0, 0, -side * 0.5), SoftShape.BLOCK, 0.1, 1.0))
 	_armor = _part(out)
-	add_child(_armor)
+	_upper.add_child(_armor)
 
 
 ## The left arm with the shield, or both with the bow.
@@ -246,6 +283,7 @@ func _process(delta: float) -> void:
 		_arms[1].scale.y = lerpf(_arms[1].scale.y, 0.75 if eating else 1.0, soon)
 	if not _arms.is_empty():
 		_arms[0].rotation.z = -SPLAY
+	_carry(delta)
 	_pose_stance(delta)
 	_pose_emote(delta)
 	if _skirt != null:  # it gives a little with each step, and lies over the knees of someone sitting
@@ -255,11 +293,74 @@ func _process(delta: float) -> void:
 		_sing(delta)
 	_to_blink -= delta
 	if _eyes != null:
-		_eyes.scale.y = 0.12 if _to_blink < BLINK or asleep else 1.0
+		_eyes.scale.y = 0.12 if _to_blink < BLINK or asleep else float(_face_now.eyes)
 	if _to_blink <= 0.0:
 		_to_blink = BLINK_EVERY + randf() * 2.5
+	_show_face(delta)
 	if _irises != null:
 		_look_about(delta)
+
+
+## S26-1: how the body carries itself: it sinks a little at each long step (the foot on the ground stays there), the shoulders turn against the
+## hips, it leans into a run, and standing still it breathes and shifts its weight.
+func _carry(_delta: float) -> void:
+	if _upper == null:
+		return
+	var stride := sin(_anim)
+	var down := 0.8 * (1.0 - cos(stride * _swing)) * 0.75
+	for l in _legs:
+		l.position.y = 0.8 - down
+	var breath := sin(_idle * 1.7)
+	var rest := 0.0 if sitting or asleep or _swing > 0.05 else 1.0
+	var turn := Vector3(-0.07 * _swing * clampf(pace, 0.0, 2.5), stride * _swing * 0.24, cos(_anim) * _swing * 0.05 + sin(_idle * 0.43) * 0.014 * rest)
+	_upper.rotation = turn
+	_upper.position = WAIST - Basis.from_euler(turn) * WAIST - Vector3(0, down, 0)
+	_trunk.scale = Vector3(1.0 + breath * 0.004, 1.0, 1.0 + breath * 0.014)
+	for a in _arms:
+		a.position.y = 1.32 + breath * 0.004
+	_shadow.show_part(grounded if not asleep and not sitting else 0.0)
+
+
+## S26-1: they say something for `seconds`, and feel so about it.
+func speak(p_feeling: String, seconds: float) -> void:
+	_talks_for = seconds
+	_talked = randf() * 5.0
+	feel(p_feeling, seconds + FaceFeelings.LINGERS)
+
+
+## The face shows `p_feeling` for `seconds`.
+func feel(p_feeling: String, seconds: float) -> void:
+	feeling = p_feeling
+	_feels_for = seconds
+
+
+func _show_face(delta: float) -> void:
+	_feels_for -= delta
+	if _feels_for <= 0.0:
+		feeling = ""
+	var to := FaceFeelings.of("cheerful" if emote in ["cheer", "dance"] else "warm" if emote == "wave" else feeling)
+	var soon := 1.0 - exp(-delta * 7.0)
+	for part in FaceFeelings.PARTS:
+		_face_now[part] = lerpf(_face_now[part], to[part], soon)
+	for i in _brows.size():
+		_brows[i].position = _brow_at[i] + Vector3(0, _face_now.up, 0)
+		_brows[i].rotation.z = float(_face_now.worry) * (1.0 if i == 0 else -1.0)
+	_talks_for -= delta
+	var talks := _talks_for > 0.0 and not singing
+	if talks:
+		_talked += delta
+		_open_mouth()
+		_mouth.visible = true
+		_mouth.scale = Vector3(0.85, 0.16 + 0.75 * FaceFeelings.talk(_talked), 1.0)
+	elif _mouth != null and not singing:
+		_mouth.visible = false
+	if _smile != null:
+		_smile.visible = not talks and not singing
+		var s: float = _face_now.smile
+		_smile.scale = Vector3(lerpf(0.85, 1.12, clampf(s / 1.6, 0.0, 1.0)), s if absf(s) > 0.3 else 0.3, 1.0)
+	_gaze_at = _gaze_at.lerp(gaze_to, 1.0 - exp(-delta * 5.0))
+	if _head != null and not singing:
+		_head.rotation.z = lerpf(_head.rotation.z, _face_now.tilt, soon)
 
 
 ## Starts `kind` from the beginning.
@@ -303,16 +404,25 @@ func _look_about(delta: float) -> void:
 	_irises.position.x = lerpf(_irises.position.x, _gaze.x, soon)
 	_irises.position.y = lerpf(_irises.position.y, _gaze.y, soon)
 	_idle += delta
-	_head.rotation.y = sin(_idle * 0.6) * 0.05
+	_head.rotation.y = sin(_idle * 0.6) * 0.05 + _gaze_at.x - (_upper.rotation.y if _upper != null else 0.0)
+	_head.position.y = HEAD_Y + sin(_idle * 1.7) * 0.003 - absf(sin(_talked * 2.3)) * 0.012 * float(_face_now.nod) * (1.0 if _talks_for > 0.0 else 0.0)
+
+
+func _open_mouth() -> void:
+	if _mouth == null:
+		_mouth = _part([_soft(Vector3(0.07, 0.07, 0.03), Vector3.ZERO, Color(0.32, 0.08, 0.09)), _soft(Vector3(0.045, 0.025, 0.026), Vector3(0, -0.018, -0.005), Color(0.8, 0.38, 0.38))])
+		_mouth.position = _on_face(look, 0, -0.134, -0.008)
+		_mouth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_head.add_child(_mouth)
 
 
 func _sing(delta: float) -> void:
 	if _head == null:
 		return
-	if _mouth == null:
-		_mouth = _part([_soft(Vector3(0.07, 0.07, 0.03), Vector3.ZERO, Color(0.32, 0.08, 0.09)), _soft(Vector3(0.045, 0.025, 0.026), Vector3(0, -0.018, -0.005), Color(0.8, 0.38, 0.38))])
-		_mouth.position = _on_face(look, 0, -0.134, -0.008)
-		_head.add_child(_mouth)
+	if not singing:  # (it only sways back)
+		_head.rotation.z = lerpf(_head.rotation.z, 0.0, 1.0 - exp(-delta * 5.0))
+		return
+	_open_mouth()
 	_sung += delta
 	_mouth.visible = singing
 	_mouth.scale.y = 0.35 + 0.65 * absf(sin(_sung * 2.1) * cos(_sung * 0.77))
@@ -341,6 +451,9 @@ const BUILDS := {
 	"woman": {"chest": 0.4, "waist": 0.31, "hips": 0.395, "arm": 0.107, "leg": 0.165, "out": 0.204, "jaw": Vector3(0.3, 0.275, 0.3)},
 }
 const KNEE := -0.37
+const HEAD_Y := 1.645
+## What the upper body turns about.
+const WAIST := Vector3(0, 0.88, 0)
 const ELBOW := -0.28
 ## How far the arms stand off the body (radians).
 const SPLAY := 0.11
@@ -395,6 +508,7 @@ static func _torso(l: Dictionary, outfit: String) -> Array:
 	var out := [
 		_soft(Vector3(w, 0.44, 0.255), Vector3(0, 1.19, 0), top, Vector3.ZERO, Vector2(0.85, 0.75), 1.0, waist / w),
 		_soft(Vector3(w * 0.74, 0.12, 0.19), Vector3(0, 1.36, 0.005), top),  # up to the neck
+		_soft(Vector3(float(b.out) * 2.0 + 0.03, 0.15, 0.2), Vector3(0, 1.318, 0), top, Vector3.ZERO, Vector2(0.95, 0.9)),  # one line from shoulder to shoulder
 		_soft(Vector3(maxf(waist, hips), 0.4, 0.25), Vector3(0, 0.99, 0), top, Vector3.ZERO, Vector2(0.6, 0.75), waist / maxf(waist, hips), hips / maxf(waist, hips)),
 		_soft(Vector3(hips * 0.97, 0.24, 0.232), Vector3(0, 0.8, 0), low if outfit != "dress" else top, Vector3.ZERO, Vector2(0.6, 0.75)),
 		_soft(Vector3(0.125, 0.2, 0.125), Vector3(0, 1.43, 0.005), skin.darkened(0.06), Vector3.ZERO, SoftShape.PILL),  # neck
@@ -505,7 +619,7 @@ static func _upper_arm(l: Dictionary, outfit: String) -> Array:
 			_soft(Vector3(w + 0.06, 0.18, w + 0.07), Vector3(0, -0.18, 0), top.darkened(0.04)),
 			_soft(Vector3(w + 0.05, 0.15, w + 0.06), Vector3(0, -0.29, 0), top)]
 	return [
-		_soft(Vector3(w * 1.15, 0.17, w * 1.32), Vector3(0, -0.035, 0), top),
+		_soft(Vector3(w * 1.1, 0.16, w * 1.25), Vector3(0, -0.045, 0), top),
 		_soft(Vector3(w * 1.05, 0.38, w * 1.1), Vector3(0, -0.17, 0), top, Vector3.ZERO, SoftShape.PILL, 1.0, 0.92)]
 
 
@@ -567,25 +681,31 @@ static func _face_turn(l: Dictionary, x: float, y: float) -> float:
 	return -atan2(_on_face(l, x + 0.012, y).z - _on_face(l, x - 0.012, y).z, 0.024)
 
 
+## The closed mouth, about its own middle.
+static func _smile_shapes(l: Dictionary, girl: bool) -> Array:
+	var lips := (l.skin as Color).lerp(Color(0.72, 0.2, 0.22), 0.55 if girl else 0.36)
+	var out := [SoftShape.curve(0.085 if girl else 0.1, 0.014, 0.03, 0.02, Vector3.ZERO, lips.darkened(0.12))]
+	if girl:
+		out.append(SoftShape.curve(0.05, 0.017, 0.03, 0.008, Vector3(0, -0.011, 0), lips.lightened(0.05)))
+	return out
+
+
 static func _face(l: Dictionary, girl: bool) -> Array:
 	var skin: Color = l.skin
 	var hair: Color = l.hair
-	var lips := skin.lerp(Color(0.72, 0.2, 0.22), 0.55 if girl else 0.36)
 	var out := [
 		_soft(SKULL, SKULL_AT, skin, Vector3.ZERO, SKULL_KIND),
 		_soft(_build_of(l).jaw, JAW_AT, skin),
 		_soft(Vector3(0.046, 0.042, 0.05) * (1.0 if girl else 1.2), _on_face(l, 0, -0.07, 0.008), skin.lerp(Color(0.9, 0.45, 0.4), 0.07)),  # nose
-		_soft(Vector3(0.03, 0.085, 0.03), _on_face(l, 0, -0.04, -0.006), skin, Vector3(-0.12, 0, 0), SoftShape.BALL, 0.7, 1.0),
-		SoftShape.curve(0.085 if girl else 0.1, 0.014, 0.03, 0.02, _on_face(l, 0, -0.132, -0.009), lips.darkened(0.12))]  # a smile
-	if girl:
-		out.append(SoftShape.curve(0.05, 0.017, 0.03, 0.008, _on_face(l, 0, -0.143, -0.009), lips.lightened(0.05)))
+		_soft(Vector3(0.03, 0.085, 0.03), _on_face(l, 0, -0.04, -0.006), skin, Vector3(-0.12, 0, 0), SoftShape.BALL, 0.7, 1.0)]
 	for side: float in [-1.0, 1.0]:
 		var cheek := Vector2(side * 0.115, -0.078)
 		out.append(_soft(Vector3(0.04, 0.09, 0.06), Vector3(side * 0.193, -0.025, 0.015), skin.darkened(0.03), Vector3(0, side * 0.35, side * -0.12)))  # ear
 		out.append(_soft(Vector3(0.018, 0.05, 0.03), Vector3(side * 0.207, -0.022, -0.002), skin.lerp(Color(0.8, 0.35, 0.3), 0.22), Vector3(0, side * 0.35, 0)))
 		out.append(_soft(Vector3(0.066, 0.044, 0.02), _on_face(l, cheek.x, cheek.y, -0.0075), skin.lerp(Color(0.96, 0.42, 0.4), 0.2 if girl else 0.12), Vector3(0, _face_turn(l, cheek.x, cheek.y), 0)))
-		var brow := Vector2(side * 0.086, 0.076)
-		out.append(SoftShape.curve(0.086, 0.015 if girl else 0.023, 0.028, -0.014, _on_face(l, brow.x, brow.y, -0.004), hair.darkened(0.2), Vector3(0, _face_turn(l, brow.x, brow.y), side * (-0.1 if girl else -0.04))))
+		# The lid over each eye, which takes the stare out of it.
+		var lid := _on_face(l, side * EYES_X, EYES_Y + 0.05)
+		out.append(SoftShape.curve(0.108, 0.026, 0.05, -0.03, lid + Vector3(0, 0.006, 0.012), skin.lerp(Color(0.75, 0.38, 0.34), 0.13), Vector3(0, _face_turn(l, side * EYES_X, EYES_Y) * 0.8, 0)))
 	if l.get("outfit") == "blouse":  # earrings: a blue stone and a gold drop
 		for side: float in [-1.0, 1.0]:
 			out.append(_soft(Vector3.ONE * 0.024, Vector3(side * 0.205, -0.08, 0.0), Color(0.25, 0.62, 0.66)))
@@ -825,7 +945,7 @@ static func _part(shapes: Array) -> MeshInstance3D:
 		_mat.metallic_specular = 0.25
 		_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP  # light goes softly round
 		_mat.rim_enabled = true
-		_mat.rim = 0.08
+		_mat.rim = 0.16
 		_mat.rim_tint = 0.6
 	var m := MeshInstance3D.new()
 	m.mesh = SoftShape.mesh(shapes)

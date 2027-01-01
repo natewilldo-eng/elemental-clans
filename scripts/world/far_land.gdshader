@@ -20,10 +20,14 @@ uniform vec2 drawn_corner = vec2(0.0);
 varying vec2 off;
 varying vec3 up;
 varying vec2 place;
+varying vec3 there;
+varying vec3 side;
 
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	place = w.xz;
+	there = w;
+	side = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	off = w.xz - CAMERA_POSITION_WORLD.xz;
 	// Under the real land where the two meet.
 	VERTEX.y -= 4.0 * (1.0 - smoothstep(near + 8.0, near + 56.0, max(abs(off.x), abs(off.y))));
@@ -35,6 +39,18 @@ void fragment() {
 		discard;
 	}
 	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	// S26-1: crowns are made of leaves and meadows are not all one green: block by block, lost again in the distance.
+	float clear = 1.0 - smoothstep(150.0, 340.0, length(off));
+	if (clear > 0.0) {
+		bool crown = COLOR.a > 0.3 && COLOR.a < 0.5;
+		vec3 at = crown ? floor(there - side * 0.02) : vec3(floor(place / 2.0), 0.0).xzy;
+		float h = fract(sin(dot(at, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+		if (crown) {
+			c *= 1.0 + clear * (h * 0.5 - 0.2);
+		} else if (COLOR.a > 0.5) {
+			c *= 1.0 + clear * (h * 0.12 - 0.06);
+		}
+	}
 	c = mix(c, vec3(0.66, 0.72, 0.82), snow * smoothstep(0.3, 0.8, up.y) * COLOR.a);
 	if (golden.w > 0.0) {
 		float ripe = golden.w * (1.0 - smoothstep(golden.z - 60.0, golden.z, distance(place, golden.xy))) * step(c.r, c.g);

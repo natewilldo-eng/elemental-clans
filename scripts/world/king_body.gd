@@ -41,11 +41,11 @@ func _init() -> void:
 	figure.build(LOOK)
 	_cracks.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_cracks.albedo_color = PLATE
-	_wear(figure, _breast())
-	_wear(figure, _cloak())
+	_wear(figure._upper, _breast())
+	_wear(figure._upper, _cloak())
 	_wear(figure._head, _helm())
 	for side: float in [-1.0, 1.0]:
-		_wear(figure, _shoulder(side))
+		_wear(figure._upper, _shoulder(side))
 		_wear(figure._elbows[0 if side < 0.0 else 1], [
 			SoftShape.shape(Vector3(0.15, 0.24, 0.16), Vector3(0, -0.13, 0), PLATE, Vector3.ZERO, SoftShape.CUSHION, 0.95, 0.8),
 			SoftShape.shape(Vector3(0.17, 0.035, 0.18), Vector3(0, -0.02, 0), EDGE, Vector3.ZERO, SoftShape.DISC)])
@@ -57,7 +57,7 @@ func _init() -> void:
 	veins.material_override = _cracks
 	var holder := Node3D.new()
 	holder.add_child(veins)
-	figure.add_child(holder)
+	figure._upper.add_child(holder)
 	_armour.append(holder)
 	add_child(_mace)
 	_mace.add_child(PersonFigure._part([

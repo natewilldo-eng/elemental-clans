@@ -36,7 +36,7 @@ const LABELS := {LOW: "ui.graphics.low", MEDIUM: "ui.graphics.medium", HIGH: "ui
 ##   radiance         the size of the sky reflection map
 const PRESETS := {
 	LOW: {"shadows": false, "shadow_distance": 0.0, "shadow_size": 1024, "ssao": false, "view_distance": 64,
-		"clouds": false, "water_waves": false, "lights": 6, "wildlife": 0.5, "rain": 1, "shafts": 0, "smooth": false, "glow": false, "radiance": Sky.RADIANCE_SIZE_32},
+		"clouds": true, "water_waves": true, "lights": 6, "wildlife": 0.5, "rain": 1, "shafts": 0, "smooth": false, "glow": false, "radiance": Sky.RADIANCE_SIZE_32},
 	MEDIUM: {"shadows": true, "shadow_distance": 80.0, "shadow_size": 2048, "ssao": false, "view_distance": 96,
 		"clouds": true, "water_waves": true, "lights": 12, "wildlife": 1.0, "rain": 2, "shafts": 1, "smooth": true, "glow": true, "radiance": Sky.RADIANCE_SIZE_64},
 	HIGH: {"shadows": true, "shadow_distance": 140.0, "shadow_size": 4096, "ssao": false, "view_distance": 128,
@@ -87,6 +87,7 @@ static func apply(level: Variant, to: Dictionary) -> Dictionary:
 		s.directional_shadow_max_distance = maxf(1.0, p.shadow_distance)
 		s.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if p.shadow_distance <= 90.0 \
 			else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	SoftShadow.beside_shadows(p.shadows)
 	var moon: Variant = to.get("moon")
 	if moon is DirectionalLight3D:
 		(moon as DirectionalLight3D).shadow_enabled = false  # moonlight is too faint to be worth it

@@ -518,3 +518,12 @@ at the same setting, and the full tests pass.
 - [x] The first pet to ride: fast on snow, up a block without a jump, up walls of ice with its claws, no slipping, soft landings. For every player, with a blanket on its back.
 - [x] It stays out of fights and out of vehicles, and nobody gets stuck on it (sitting, sleeping, dazed, fights, given away).
 - [x] What comes home from Hoarfell (S25-5): beacon lamp, sled winch, ice and froststone to build with, rings for the hook.
+
+## Spike 26: polish
+
+### S26-1: Graphics, people and speed (2027-01-01; docs/PERFORMANCE.md)
+
+- [x] Low has clouds and moving water, leaves and meadows far off are no longer flat, and everybody stands on a soft shadow.
+- [x] People: rounder heads and hair, shoulders that belong to the chest, eyelids. They breathe, lean and turn as they walk.
+- [x] Villagers look at who is near, and their mouth, brows and eyes go with what they say (the `emotion` of every line; nothing new is sent).
+- [x] Pets, far villagers and far land cost less. No change to the terrain, the save format or the protocol.

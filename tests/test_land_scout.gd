@@ -48,8 +48,11 @@ func test_far_land_fills_only_the_holes() -> void:
 	host.add_child(f)
 	f.near = 64.0
 	f.is_drawn = func(box: AABB) -> bool: return box.position.x >= 0.0
-	for i in 60:  # (new ground is asked about a square at a time)
+	for i in 600:  # (new ground is asked about on a worker thread, some squares at a time; the seed takes a second or two at first)
 		f._find_holes(Vector2(0, 0))
+		if f._asking < 0:
+			break
+		await host.get_tree().create_timer(0.02).timeout
 	var mid := FarLand.HOLES >> 1
 	assert_near(f._drawn.get_pixel(mid + 1, mid).r, 1.0, 0.01, "the real land is there")
 	assert_near(f._drawn.get_pixel(mid - 2, mid).r, 0.0, 0.01, "not there yet")

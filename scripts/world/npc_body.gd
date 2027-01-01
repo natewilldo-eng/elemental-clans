@@ -112,12 +112,37 @@ func wave_back(from: Vector3) -> void:
 	_wave_to = from
 
 
+## S26-1: further off than NEAR_ENOUGH every third picture shows a new step, and beyond STILL none.
+const NEAR_ENOUGH := 26.0
+const STILL := 90.0
+var _lag := 0.0
+
+
+## S26-1: they look at whoever comes this near and is not behind them (each player sees them look at them).
+const NOTICES := 4.5
+
+
+## How far the head turns (yaw, pitch) to look at `eye`; not at all if that is behind them.
+func _at_eye(eye: Vector3) -> Vector2:
+	var to := to_local(eye) - Vector3(0, HEAD_Y, 0)
+	var yaw := atan2(-to.x, -to.z)
+	return Vector2(clampf(yaw, -0.85, 0.85), clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.35, 0.35)) if absf(yaw) < 1.5 else Vector2.ZERO
+
+
 func _process(delta: float) -> void:
+	_lag += delta
+	var cam := get_viewport().get_camera_3d()
+	var away := cam.global_position.distance_to(global_position) if cam != null else 0.0
+	if away > NEAR_ENOUGH and (away > STILL or (Engine.get_process_frames() + get_index()) % 3 != 0):
+		return
+	delta = minf(_lag, 0.25)
+	_lag = 0.0
 	super(delta)
 	_breath += delta
 	_down = move_toward(_down, 0.0 if bed.is_empty() else 1.0, delta / LIE_SECONDS)
 	_up = move_toward(_up, 1.0 if not bed.is_empty() and not asleep else 0.0, delta / 0.5)
-	_head.rotation.x = lerpf(_head.rotation.x, (NOD + sin(_breath * 1.1) * 0.05) * (1.0 - _down) if asleep else 0.0, 1.0 - exp(-delta * 3.0))
+	gaze_to = _at_eye(cam.global_position) if cam != null and not asleep and not singing and _down <= 0.0 and away < NOTICES else Vector2.ZERO
+	_head.rotation.x = lerpf(_head.rotation.x, (NOD + sin(_breath * 1.1) * 0.05) * (1.0 - _down) if asleep else gaze_to.y, 1.0 - exp(-delta * 3.0))
 	if _tag != null:
 		_tag.visible = _down < 0.5 or _up > 0.5
 	if _down > 0.0:

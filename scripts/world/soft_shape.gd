@@ -13,9 +13,10 @@ const DISC := Vector2(0.35, 1.0)
 ## A turn that lays a shape's length across the face: its height goes to the side, and its `bend` lifts its ends.
 const ACROSS := Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0))
 ## How finely a shape is made, by how long it is: up to so many metres, so many parts around and so many rings.
-static var _fine: Array[Vector3] = [Vector3(0.06, 6, 3), Vector3(0.13, 8, 4), Vector3(0.3, 10, 6), Vector3(INF, 18, 9), Vector3(INF, 14, 10)]
+static var _fine: Array[Vector3] = [Vector3(0.06, 6, 3), Vector3(0.13, 8, 4), Vector3(0.3, 12, 7), Vector3(INF, 26, 13), Vector3(INF, 16, 10)]
 ## How finely what is looked at closest is made (a shape's "detail"): the eyes.
 const FINEST := 4
+const SLIM := 0.25
 
 ## Far off (where this many metres are no more than a pixel) half of the parts around do.
 const FAR_EDGE := 0.018
@@ -45,7 +46,7 @@ static func mesh(shapes: Array) -> ArrayMesh:
 	for s: Dictionary in shapes:
 		var size: Vector3 = s.size
 		var long := maxf(size.x, maxf(size.y, size.z))
-		var p := _pattern(s.kind, s.top, s.bottom, s.bend, s.get("detail", _detail(long)))
+		var p := _pattern(s.kind, s.top, s.bottom, s.bend, s.get("detail", _detail(long, size)))
 		var first := points.size()
 		var half := size / 2.0
 		var turn: Basis = s.basis
@@ -80,7 +81,9 @@ static func front(size: Vector3, kind: Vector2, x: float, y: float) -> float:
 	return pow(around, kind.y / 2.0) * size.z / 2.0 if around > 0.0 else 0.0
 
 
-static func _detail(long: float) -> int:
+static func _detail(long: float, size: Vector3) -> int:
+	if long > _fine[2].x and size.x + size.y + size.z - long - minf(size.x, minf(size.y, size.z)) < SLIM:
+		return FINEST  # (S26-1: an arm or a leg: no more than that is seen of it)
 	var i := 0
 	while long > _fine[i].x:
 		i += 1

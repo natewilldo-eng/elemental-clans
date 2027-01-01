@@ -218,6 +218,9 @@ func test_they_sleep_at_night_and_wake_when_spoken_to() -> void:
 	assert_true(npcs.asleep(home) and npcs.asleep(shop))
 	var bed: Array = npcs.residents[home].bed
 	var body: NpcBody = npcs.residents[home].body
+	var cam := host.get_viewport().get_camera_3d()
+	if cam != null:
+		cam.clear_current(false)  # (another test's: nobody is drawn that far from it)
 	assert_true(npcs.sleeps_at(bed[0]) and not npcs.sleeps_at((bed[0] as Vector3) + Vector3(3, 0, 0)))
 	assert_eq([body.bed, body.asleep, (npcs.residents[shop].body as NpcBody).bed], [bed, true, []])
 	for i in 20:

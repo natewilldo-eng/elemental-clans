@@ -39,7 +39,7 @@ func _init() -> void:
 	add_child(figure)
 	figure.scale = TALL
 	figure.build(LOOK)
-	figure.add_child(PersonFigure._part(_coat()))
+	figure._upper.add_child(PersonFigure._part(_coat()))
 	figure._head.add_child(PersonFigure._part(_hat()))
 	_mat.vertex_color_use_as_albedo = true
 	_mat.vertex_color_is_srgb = true
@@ -97,7 +97,7 @@ static func _hat() -> Array:
 
 func _lantern(at: Vector3) -> void:
 	var l := Node3D.new()
-	figure.add_child(l)
+	figure._upper.add_child(l)
 	l.position = at
 	l.scale = Vector3.ONE / TALL * 1.15
 	var frame := MeshInstance3D.new()

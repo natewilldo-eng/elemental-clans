@@ -364,10 +364,12 @@ func _physics_process(delta: float) -> void:
 	if not is_host or not _is_set_up:
 		return
 	var players: Array = player_positions.call() if player_positions.is_valid() else []
+	_pack_left -= delta
 	_people_left -= delta
 	if _people_left <= 0.0:
 		_people_left = PEOPLE_SECONDS
 		_look_for_people()
+	var turns := CALM_TURNS
 	for p: Pet in pets.values():
 		p.company_left -= delta
 		# S18-1: with nobody anywhere near (its land is not even loaded) it is seen to a few times a second only.
@@ -375,6 +377,10 @@ func _physics_process(delta: float) -> void:
 		var here := p.body.global_position
 		if (p.calm or p.body.is_held()) and p.owed < CALM_SECONDS and p.body.is_still():
 			continue  # it stands, sits or lies there: it need not think sixty times a second
+		if p.calm and p.owed < CALM_SECONDS * 3.0:  # (S26-1: nor all of them in the same step)
+			if turns <= 0:
+				continue
+			turns -= 1
 		if p.owed < FAR_SECONDS and not players.is_empty() and players.all(func(at: Vector3) -> bool: return at.distance_squared_to(here) > FAR_AWAY * FAR_AWAY):
 			continue
 		var step := p.owed
@@ -443,7 +449,7 @@ func _look_for_people() -> void:
 func _company_step(p: Pet) -> void:
 	if p.company_left > 0.0:
 		return
-	p.company_left = COMPANY_SECONDS
+	p.company_left = COMPANY_SECONDS * randf_range(0.8, 1.2)  # (so that they do not all look about in the same step)
 	p.brain.company = []
 	if not p.brain.stands_at.is_valid():
 		p.brain.stands_at = p.body.stands_at
@@ -452,19 +458,34 @@ func _company_step(p: Pet) -> void:
 	var leader := leader_peer_of(p)
 	var place := 0
 	var following := 0
-	for q: Pet in pets.values():
-		if q.wild or q.body == null:
-			continue
-		var together := leader_peer_of(q) == leader and q.at_home == p.at_home
+	if _pack_left <= 0.0:
+		_pack_left = COMPANY_SECONDS
+		_find_pack()
+	var here := p.body.global_position
+	for o: Array in _pack:
+		var q: Pet = o[0]
+		var together: bool = o[1] == leader and o[2] == p.at_home
 		if q == p:
 			place = following
 		if together:
 			following += 1
-		if q != p and q.body.visible and q.brain != null and p.body.global_position.distance_to(q.body.global_position) < 16.0 \
-				and not (rides.is_valid() and rides.call(q.id) != null):
-			p.brain.company.append({"pos": q.body.global_position, "habit": q.brain.habit if together else ""})
+		if q != p and o[3] and here.distance_squared_to(o[4]) < 256.0:
+			p.brain.company.append({"pos": o[4], "habit": q.brain.habit if together else ""})
 	p.brain.side = TAU * place / maxf(following, 1.0) + 0.6
 	p.brain.temperament = p.species.temperament
+
+
+## S26-1: everybody's pets, as each of them needs to know of the others: [pet, its leader, at home, to be seen, where]. Found once for all
+## of them: with fourteen pets and forty creatures it took up to 13 ms when each looked for itself.
+var _pack: Array = []
+var _pack_left := 0.0
+
+
+func _find_pack() -> void:
+	_pack.clear()
+	for q: Pet in pets.values():
+		if not q.wild and q.body != null:
+			_pack.append([q, leader_peer_of(q), q.at_home, q.body.visible and q.brain != null and not (rides.is_valid() and rides.call(q.id) != null), q.body.global_position])
 
 
 ## Pets that are not wild.
@@ -480,6 +501,8 @@ func wild_count() -> int:
 ## A pet looks about for the others this often; and one further than FAR_AWAY from everybody is seen to this often.
 const COMPANY_SECONDS := 0.2
 const CALM_SECONDS := 0.06
+## How many of those that stand about think in one step; the others wait for the next one.
+const CALM_TURNS := 6
 const FAR_SECONDS := 0.2
 const FAR_AWAY := 130.0
 

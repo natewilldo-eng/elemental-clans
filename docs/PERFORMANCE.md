@@ -308,3 +308,23 @@ Measured in the family's world, on the same laptop:
 - **Creatures on land that has no ground to stand on yet** were lifted and fell again sixty times a second. They wait.
 - **The light puzzle of an old city** asked the seed for every block in the way of its light (65 ms) as somebody came near. It waits for the land.
 - **The iron kites** share one shape. The first moment of the fight still has one frame of some 43 ms more.
+
+## 2027-01-01: the polish round (S26-1)
+
+Measured in the family's world on the same laptop, at Low, the version before and this one in turns, twice each:
+
+| Scene | Before | After |
+|-------|--------|-------|
+| Home | 47, 51 fps; 99th percentile 52, 51 ms; worst 56, 59 ms | 58, 53 fps; 46, 50 ms; 48, 51 ms |
+| The town, put down there | 29, 27 fps; 104, 96 ms; worst 148, 103 ms | 40, 33 fps; 69, 92 ms; worst 87, 102 ms |
+
+With more to see than before: clouds and moving water at Low, rounder people who breathe and show what they feel, a soft spot under everybody.
+
+- **What pets know of one another** (PetSync._company_step) was looked up by each pet for itself. One list does for all now, and they do not all look
+  in the same step. Pets took 1.3 to 1.6 ms a frame at home and take 0.7 to 0.8; the longest step 8 to 9 ms, now 4.
+- **Village people far off** move a few times a second, and beyond 26 blocks every third picture shows a new step of theirs.
+- **How high new land is** (FarLand) is asked on a worker thread: it once took 80 ms after somebody was put down far away.
+- **People** are rounder: 30 % more triangles and some 1 ms more to build each. Arms and legs are kept plain for that.
+
+Left: one frame each of 20 to 50 ms as somebody comes near a place for the first time (Homecoming, TownSync and NpcSync.settle: one person
+a frame; TreeFaller).

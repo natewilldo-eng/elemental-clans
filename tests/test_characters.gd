@@ -132,6 +132,8 @@ func test_every_choice_makes_a_whole_person() -> void:
 				f.build(look)
 				var count := 0
 				for m: MeshInstance3D in f.find_children("*", "MeshInstance3D", true, false):
+					if m is SoftShadow:
+						continue  # (a spot on the ground)
 					count += (m.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size()
 					var box := m.global_transform * m.get_aabb()
 					assert_true(box.position.y >= -0.01 and box.end.y <= 2.02 and absf(box.position.x) < 0.45 and absf(box.position.z) < 0.45, "%s %s %s" % [figure, style, outfit])

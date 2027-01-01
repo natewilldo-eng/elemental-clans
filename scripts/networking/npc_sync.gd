@@ -148,7 +148,7 @@ func _add_body(key: String, npc: Dictionary, route: NpcRoute) -> void:
 
 
 func _process(delta: float) -> void:
-	_place_all(delta)
+	_place_all(delta, true)
 
 
 ## The hour NPCs go by (the shared clock).
@@ -348,7 +348,7 @@ func handle_talk(sender: int, key: Variant) -> Dictionary:
 ## HOST. Resident `key` says `line` to the player at `peer`.
 func say(peer: int, key: String, line: String, emotion: String = "warm") -> void:
 	if peer == BuildingController.LOCAL_PLAYER_ID:
-		line_received.emit(key, display_name(key), line)
+		_hear(key, line, emotion)
 	else:
 		_send(peer, &"npc_line", [key, line, emotion])
 
@@ -379,22 +379,45 @@ func req_talk(key: Variant) -> void:
 
 ## H -> C.
 @rpc("authority", "call_remote", "reliable")
-func npc_line(key: String, line: String, _emotion: String) -> void:
+func npc_line(key: String, line: String, emotion: String) -> void:
 	if residents.has(key):
-		line_received.emit(key, display_name(key), line)
+		_hear(key, line, emotion)
 
 
 # --- Internals ---
 
-func _place_all(delta: float) -> void:
+## The line for the player here: shown, and said with a face that fits it (S26-1).
+func _hear(key: String, line: String, emotion: String) -> void:
+	if residents.has(key) and is_instance_valid(residents[key].body):
+		(residents[key].body as NpcBody).speak(emotion, FaceFeelings.seconds(line))
+	line_received.emit(key, display_name(key), line)
+
+
+const FAR_OFF := 48.0
+const FAR_TURNS := 6
+
+
+## Where this player looks from, or null (no picture: a server, a test).
+func _eye() -> Variant:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	return cam.global_position if cam != null else null
+
+
+## `thin`: those far off are left for another time (every frame does that).
+func _place_all(delta: float, thin := false) -> void:
 	_face_left -= delta
 	_walk_called(delta)
 	_aside_left -= delta
 	if _aside_left <= 0.0:
 		_aside_left = ASIDE_SECONDS
 		_aside = make_room()
+	var eye: Variant = _eye() if thin else null
+	var turn := Engine.get_process_frames()
 	for key: String in residents:
 		var body: NpcBody = residents[key].body
+		turn += 1
+		if eye != null and turn % FAR_TURNS != 0 and body.position.distance_squared_to(eye) > FAR_OFF * FAR_OFF and body.position != Vector3.ZERO:
+			continue  # S26-1: far off, a few times a second will do
 		var w := where(key)
 		var aside: Vector3 = (_aside_now.get(key, Vector3.ZERO) as Vector3).lerp(_aside.get(key, Vector3.ZERO), 1.0 - exp(-delta * 5.0))
 		_aside_now[key] = aside
