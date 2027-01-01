@@ -262,6 +262,10 @@ static func _bowl(far: float) -> float:
 
 # --- What moves -----------------------------------------------------------------------------------
 
+## Who draws the machine in the fight. Optional.
+var fights: CombatView
+
+
 func _process(delta: float) -> void:
 	_time += delta
 	_hers_left -= delta
@@ -272,6 +276,9 @@ func _process(delta: float) -> void:
 	var p: PlayerController = me.call() if me.is_valid() else null
 	var near := p != null and Sandhallow.near(sync.world_seed, p.global_position)
 	_camp.visible = near
+	if near and fights != null and fights.spare == null and sync.dunes != null and sync.dunes.ready_now and not sync.beaten and not sync.is_on():
+		fights.spare = BorerBody.new()
+		fights.spare.build(Borer.KIND)
 	_smoke.emitting = near
 	_show_columns(delta)
 	_show_ground(delta, p)

@@ -2,7 +2,7 @@ class_name SeaThings
 extends Node3D
 ## S24-4: what is built with things from Bellhaven, as blocks: aquariums, whose little fish swim (only looks); the harbour bell, which rings for
 ## everybody near when it is used; and the air stone, which under water sends up a stream of bubbles with good air in it. Every peer finds
-## them in the world's edits; only the ringing is sent, by the HOST.
+## them in the world's edits; only the ringing is sent, by the HOST. S27-5: and the fountain from Sandhallow, whose water is drawn and heard here.
 ##
 ##   C -> H   req_ring(cell)
 ##   H -> C   rang(cell)
@@ -17,6 +17,7 @@ const DRAWN := 40.0
 const LOOK := 0.5
 const FISH := 4
 const BUBBLES := 18
+const DROPS := 44
 
 var building: BuildingController
 var is_host := true
@@ -35,12 +36,15 @@ var _bells: Dictionary = {}
 var _fish: MultiMesh
 var _inside: MultiMesh
 var _bubbles: MultiMesh
+var _drops: MultiMesh
+var _pools: MultiMesh
+var _splash: AudioStreamPlayer3D  # the nearest fountain's
 
 static var _bell_mesh: ArrayMesh
 
 
 static func is_one(id: int) -> bool:
-	return id in [BlockLibrary.AQUARIUM, BlockLibrary.HARBOUR_BELL, BlockLibrary.AIR_STONE]
+	return id in [BlockLibrary.AQUARIUM, BlockLibrary.HARBOUR_BELL, BlockLibrary.AIR_STONE, BlockLibrary.FOUNTAIN]
 
 
 func setup(p_building: BuildingController, host_mode: int) -> void:
@@ -141,6 +145,7 @@ func _draw() -> void:
 		_bubbles = _field(QuadMesh.new(), "res://scripts/world/deep_bubbles.gdshader")
 	var tanks := _near.filter(func(o: Array) -> bool: return o[1] == BlockLibrary.AQUARIUM)
 	var stones := _near.filter(func(o: Array) -> bool: return o[1] == BlockLibrary.AIR_STONE and float(o[2]) > o[0].y + 1.0)
+	_draw_fountains()
 	_fish.instance_count = tanks.size() * FISH
 	_inside.instance_count = tanks.size()
 	_bubbles.instance_count = stones.size() * BUBBLES
@@ -189,6 +194,49 @@ func _draw() -> void:
 			hinge.position = Vector3(o[0]) + Vector3(0.5, 0.86, 0.5)
 			add_child(hinge)
 			_bells[o[0]] = hinge
+
+
+func _draw_fountains() -> void:
+	var all := _near.filter(func(o: Array) -> bool: return o[1] == BlockLibrary.FOUNTAIN)
+	if all.is_empty() and _drops == null:
+		return
+	if _drops == null:
+		_drops = _field(QuadMesh.new(), "res://scripts/world/fountain.gdshader")
+		var flat := PlaneMesh.new()
+		flat.size = Vector2(0.76, 0.76)
+		_pools = _field(flat, "")
+		var water := StandardMaterial3D.new()
+		water.albedo_color = Color(0.36, 0.66, 0.86, 0.82)
+		water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		water.roughness = 0.12
+		(get_child(get_child_count() - 1) as MultiMeshInstance3D).material_override = water
+		_splash = AudioStreamPlayer3D.new()
+		_splash.stream = WaterfallEffects.make_stream()
+		_splash.pitch_scale = 1.9
+		_splash.volume_db = -17.0
+		_splash.max_distance = 16.0
+		_splash.unit_size = 3.0
+		add_child(_splash)
+	_drops.instance_count = all.size() * DROPS
+	_pools.instance_count = all.size()
+	var cam := get_viewport().get_camera_3d()
+	var best := INF
+	for f in all.size():
+		var c: Vector3i = all[f][0]
+		var middle := Vector3(c) + Vector3(0.5, 0.0, 0.5)
+		_pools.set_instance_transform(f, Transform3D(Basis.IDENTITY, middle + Vector3(0, 0.4, 0)))
+		for i in DROPS:
+			var r := TerrainGenerator.roll(i * 13 + 1, c.x, c.z)
+			_drops.set_instance_transform(f * DROPS + i, Transform3D(Basis.IDENTITY, middle))
+			_drops.set_instance_custom_data(f * DROPS + i, Color(r, i / 8.0 + r * 0.04, 0.27 + 0.08 * TerrainGenerator.roll(i, c.z, c.x), 0.05 + 0.05 * TerrainGenerator.roll(i * 7, c.x, c.y)))
+		var far := cam.global_position.distance_to(middle) if cam != null else 0.0
+		if far < best:
+			best = far
+			_splash.position = middle + Vector3(0, 0.6, 0)
+	if all.is_empty():
+		_splash.stop()
+	elif not _splash.playing:
+		_splash.play()
 
 
 func _field(m: Mesh, shader: String) -> MultiMesh:

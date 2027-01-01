@@ -52,6 +52,8 @@
     "sand_bricks":   [2.2, "pick"],
     "carved_sandstone": [2.2, "pick"],
     "sun_tile":      [1.8, "pick"],
+    "red_tile": [1.8, "pick"], "gold_tile": [1.8, "pick"], "green_tile": [1.8, "pick"], "blue_tile": [1.8, "pick"], "violet_tile": [1.8, "pick"], "white_tile": [1.8, "pick"],
+    "sand_slab": [1.5, "pick"], "sand_stairs": [2.0, "pick"], "sand_column": [1.8, "pick"], "fountain": [1.5, "pick"], "palm_sapling": [0.0, ""],
     "palm_log":      [1.6, "axe"],
     "palm_leaves":   [0.25, ""],
     "cactus":        [0.6, ""],

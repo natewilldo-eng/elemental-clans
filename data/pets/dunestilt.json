@@ -31,6 +31,6 @@
   },
   "gait": "trot",
   "temperament": "calm",
-  "taming": {"method": "food", "treats": ["water_bucket"]},
+  "taming": {"method": "food", "treats": ["water_bucket", "cactus_fruit"]},
   "wild": {"weight": 1.0, "pack": 1}
 }

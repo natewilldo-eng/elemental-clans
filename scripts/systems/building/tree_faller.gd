@@ -42,6 +42,8 @@ const FRAME_USEC := 1000
 const GROWN_REACH := 14
 ## How much of a crown must be there to know a grown tree by it.
 const LIKENESS := 0.5
+## Most logs one palm has (a house made of them does not fall over).
+const PALM_LOGS := 14
 
 ## Emitted when the last loose block of a tree is gone.
 signal fell(base: Vector3i)
@@ -98,7 +100,9 @@ func setup(p_building: BuildingController, aside: bool = false) -> void:
 	if not ask.is_empty():
 		_task = WorkerThreadPool.add_task(_ask_seed.bind(building.edit_log.world_seed, ask, _job), false, "Trees cut before")
 	building.block_changed.connect(func(pos: Vector3i, old_id: int, new_id: int) -> void:
-		if not _mine and not building.clearing and is_trunk(old_id) and new_id == TerrainGenerator.AIR:
+		if not _mine and not building.clearing and old_id == TerrainGenerator.PALM_LOG and new_id == TerrainGenerator.AIR:
+			_fell_palm(pos)
+		elif not _mine and not building.clearing and is_trunk(old_id) and new_id == TerrainGenerator.AIR:
 			to_look[pos] = _way_from_players(pos))
 
 
@@ -522,15 +526,60 @@ func trees_at(pos: Vector3i) -> Array[Dictionary]:
 
 
 static func is_trunk(id: int) -> bool:
-	return id == TerrainGenerator.LOG or id == TerrainGenerator.BIRCH_LOG or id == TerrainGenerator.PINE_LOG or id == TerrainGenerator.ELDER_LOG
+	return id == TerrainGenerator.LOG or id == TerrainGenerator.BIRCH_LOG or id == TerrainGenerator.PINE_LOG or id == TerrainGenerator.ELDER_LOG or id == TerrainGenerator.PALM_LOG
 
 
 ## Whether what is at `cell` is still this tree's: untouched land for a wild tree, what the sapling made for a grown one.
 func _is_own(one: Dictionary, cell: Vector3i) -> bool:
 	var edit := building.edit_log.get_block(cell)
+	if one.get("palm", false):
+		return true
 	if one.wild:  # (block_at is slow for untouched land, so a wall or rock in the crown's place is told apart in advance())
 		return edit == WorldEditLog.NO_EDIT
 	return edit == int(one.cells[cell])
+
+
+## S27-5: a palm bends, so neither the seed nor its crown says which blocks are one. It is found by what hangs together over the
+## cut: if no log of it stands on anything and nobody built onto it, it tips over as other trees do. (`look` need not see to it: a
+## palm is small.)
+func _fell_palm(cut: Vector3i) -> void:
+	for start: Vector3i in [cut + Vector3i.UP] + WaterFlow.SIDES.map(func(d: Vector3i) -> Vector3i: return cut + d):
+		var cells := hanging_palm(start, building.block_at)
+		if cells.is_empty() or cells.keys().any(_built_beside):
+			continue
+		var rest: Array[Vector3i] = []
+		rest.assign(cells.keys())
+		rest.sort_custom(func(a: Vector3i, b: Vector3i) -> bool: return a.y < b.y)
+		var way: Variant = _way_from_players(cut)
+		_topple({"tree": {"x": cut.x, "z": cut.z, "base": cut.y, "height": 1}, "cut": cut.y, "cells": cells, "rest": rest, "trunk": TerrainGenerator.PALM_LOG,
+			"wild": false, "palm": true, "way": way if way != null else BlockLibrary.DIRS[posmod(cut.x + cut.z, 4)]})
+
+
+## The palm that the log in `start` belongs to, if nothing holds it up: {cell: block}, else {}.
+static func hanging_palm(start: Vector3i, block_at: Callable) -> Dictionary:
+	if int(block_at.call(start)) != TerrainGenerator.PALM_LOG:
+		return {}
+	var out := {start: TerrainGenerator.PALM_LOG}
+	var open: Array[Vector3i] = [start]
+	var tip := start
+	while not open.is_empty():
+		var cell: Vector3i = open.pop_back()
+		if cell.y > tip.y:
+			tip = cell
+		var under: int = block_at.call(cell + Vector3i.DOWN)
+		if under != TerrainGenerator.PALM_LOG and BuildingController.is_solid(under) and not BlockLibrary.is_leaves(under) or out.size() > PALM_LOGS:
+			return {}
+		for d: Vector3i in WaterFlow.AROUND:
+			if not out.has(cell + d) and int(block_at.call(cell + d)) == TerrainGenerator.PALM_LOG:
+				out[cell + d] = TerrainGenerator.PALM_LOG
+				open.append(cell + d)
+	for x in range(-3, 4):
+		for z in range(-3, 4):
+			for y: int in [0, 1]:
+				var cell := tip + Vector3i(x, y, z)
+				if int(block_at.call(cell)) == TerrainGenerator.PALM_LEAVES and (x == 0 or z == 0 or absi(x) == absi(z) and absi(x) < 3):
+					out[cell] = TerrainGenerator.PALM_LEAVES
+	return out
 
 
 ## The lowest level of `tree`'s trunk where nothing solid is left, or -1 while it stands.
@@ -623,7 +672,7 @@ func _entry(tree: Dictionary, wild: bool) -> Dictionary:
 ## `pos` tell the kind, and the place of the sapling is where the tree that would grow there fits best.
 func _grown_tree(pos: Vector3i) -> Dictionary:
 	var leaf := _leaf_over(pos)
-	if leaf == TerrainGenerator.AIR:
+	if leaf == TerrainGenerator.AIR or leaf == TerrainGenerator.PALM_LEAVES:  # (palms: _fell_palm)
 		return {}
 	if leaf == TerrainGenerator.ELDER_LEAVES:
 		var giant := _grown_giant(pos)

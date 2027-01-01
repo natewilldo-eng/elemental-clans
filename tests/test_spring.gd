@@ -179,7 +179,7 @@ func test_dunestilts_live_by_the_oases() -> void:
 		assert_true(BuildingController.is_solid(TerrainGenerator.block_at(SEED, cell.x, cell.y - 1, cell.z)) and not BuildingController.is_solid(TerrainGenerator.block_at(SEED, cell.x, cell.y, cell.z)))
 	var kind := PetSpecies.load_id("dunestilt")
 	assert_eq(kind.problems, [] as Array[String])
-	assert_eq([kind.seats, kind.rides, kind.treats], [2, "sand", ["water_bucket"] as Array[String]])
+	assert_eq([kind.seats, kind.rides, kind.treats], [2, "sand", ["water_bucket", "cactus_fruit"] as Array[String]])
 	after_each()
 
 

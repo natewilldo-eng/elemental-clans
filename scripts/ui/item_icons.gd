@@ -81,6 +81,8 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _beans()
 		"clover":
 			return _clover()
+		"cactus_fruit":
+			return _cactus_fruit()
 		"berries":
 			return _berries()
 		"pet_biscuit", "pet_brush", "play_ball":
@@ -288,7 +290,7 @@ static func _building_block(block: int, tiles: Array[int]) -> Image:
 					img.set_pixelv(to, c)
 		return img
 	match BlockLibrary.run_start(block):
-		BlockLibrary.CHAIR, BlockLibrary.ARMCHAIR, BlockLibrary.TABLE, BlockLibrary.SKYSTONE_LAMP, BlockLibrary.SIGN, BlockLibrary.WAYSTONE, BlockLibrary.PET_POST, BlockLibrary.WIND_CHIMES, BlockLibrary.WEATHER_VANE, BlockLibrary.WIND_TOWER, BlockLibrary.BEACON_LAMP, BlockLibrary.WINCH:
+		BlockLibrary.CHAIR, BlockLibrary.ARMCHAIR, BlockLibrary.TABLE, BlockLibrary.SKYSTONE_LAMP, BlockLibrary.SIGN, BlockLibrary.WAYSTONE, BlockLibrary.PET_POST, BlockLibrary.WIND_CHIMES, BlockLibrary.WEATHER_VANE, BlockLibrary.WIND_TOWER, BlockLibrary.BEACON_LAMP, BlockLibrary.WINCH, BlockLibrary.SAND_COLUMN, BlockLibrary.FOUNTAIN:
 			return boxes_picture(BlockLibrary.boxes(BlockLibrary.run_start(block) + (3 if BlockLibrary.RUNS.has(BlockLibrary.run_start(block)) else 0)), tiles)
 		BlockLibrary.HARBOUR_BELL:
 			return _harbour_bell()
@@ -432,6 +434,25 @@ static func _wheat() -> Image:
 				_disc(img, at + Vector2(side, 0), 2.7, gold.darkened(0.35))
 				_disc(img, at + Vector2(side, -0.4), 2.0, gold.lightened(0.1))
 	_line(img, Vector2(19, 34), Vector2(29, 34), 1.8, Color(0.6, 0.3, 0.2))
+	return img
+
+
+## S27-5: one whole, and one cut open.
+static func _cactus_fruit() -> Image:
+	var img := _blank()
+	for i in 10:
+		_disc(img, Vector2(17, 15 + i * 1.6), 8.6 + sin(i * 0.34) * 1.8, Color(0.62, 0.14, 0.28))
+	for i in 10:
+		_disc(img, Vector2(17, 15 + i * 1.6), 7.6 + sin(i * 0.34) * 1.8, Color(0.9, 0.3, 0.46))
+	for d: Vector2 in [Vector2(-5, -6), Vector2(0, -8), Vector2(5, -6)]:
+		_line(img, Vector2(17, 9), Vector2(17, 9) + d, 1.5, Color(0.42, 0.66, 0.34))
+	for at: Vector2 in [Vector2(12, 17), Vector2(20, 14), Vector2(15, 25), Vector2(22, 23)]:
+		_disc(img, at, 0.9, Color(1.0, 0.86, 0.6))
+	_disc(img, Vector2(31, 33), 11.0, Color(0.62, 0.14, 0.28))
+	_disc(img, Vector2(31, 33), 9.8, Color(0.98, 0.7, 0.66))
+	_disc(img, Vector2(31, 33), 7.4, Color(0.96, 0.38, 0.5))
+	for i in 9:
+		_disc(img, Vector2(31, 33) + Vector2.from_angle(i * 2.4) * (1.2 + 0.55 * i), 0.9, Color(0.25, 0.1, 0.14))
 	return img
 
 

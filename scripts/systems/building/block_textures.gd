@@ -82,10 +82,12 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# From Hoarfell, for home (S25-5)
 	BEACON_LAMP, WINCH, FROST_BRICKS,
 	# Sandhallow (S27-1), the first four in the order of the blocks
-	SANDSTONE, SAND_BRICKS, CARVED_SAND, SUN_TILE, PALM_SIDE, PALM_TOP, PALM_LEAVES, CACTUS_SIDE, CACTUS_TOP, DRY_BUSH, SUN_LAMP }
-const TILE_COUNT := 167
+	SANDSTONE, SAND_BRICKS, CARVED_SAND, SUN_TILE, PALM_SIDE, PALM_TOP, PALM_LEAVES, CACTUS_SIDE, CACTUS_TOP, DRY_BUSH, SUN_LAMP,
+	# From Sandhallow, for home (S27-5)
+	PAINTED_RED, PAINTED_GOLD, PAINTED_GREEN, PAINTED_BLUE, PAINTED_VIOLET, PAINTED_WHITE, SAND_COLUMN, PALM_SAPLING, CACTUS_FRUIT_SIDE, CACTUS_FRUIT_TOP, PALM_LYING }
+const TILE_COUNT := 178
 ## Bark on its side -> the bark it is.
-const LYING_OF := {Tile.LOG_LYING: Tile.LOG_SIDE, Tile.BIRCH_LYING: Tile.BIRCH_SIDE, Tile.PINE_LYING: Tile.PINE_SIDE, Tile.ELDER_LYING: Tile.ELDER_SIDE}
+const LYING_OF := {Tile.LOG_LYING: Tile.LOG_SIDE, Tile.BIRCH_LYING: Tile.BIRCH_SIDE, Tile.PINE_LYING: Tile.PINE_SIDE, Tile.ELDER_LYING: Tile.ELDER_SIDE, Tile.PALM_LYING: Tile.PALM_SIDE}
 
 ## S5-1: tiles whose green parts take the colour of the biome they grow in (BiomeTint).
 const TINTED: Array[int] = [Tile.GRASS_TOP, Tile.GRASS_SIDE, Tile.LEAVES, Tile.BIRCH_LEAVES, Tile.PINE_NEEDLES,
@@ -242,6 +244,8 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_beach_grass(img, rng)
 		Tile.DRY_BUSH:
 			_dry_bush(img, rng)
+		Tile.PALM_SAPLING:
+			_young_palm(img, rng)
 		Tile.VINES:
 			_vines(img, rng)
 		Tile.FLOWERING_VINES:
@@ -852,6 +856,23 @@ static func _beach_grass(img: Image, rng: RandomNumberGenerator) -> void:
 
 
 ## S27-1: a small bush without a leaf on it: bare twigs that fork.
+## S27-5: a short stem, and fronds that bend down on both sides.
+static func _young_palm(img: Image, rng: RandomNumberGenerator) -> void:
+	img.fill(Color(0, 0, 0, 0))
+	for y in range(15, TILE):
+		for x in range(15, 18):
+			img.set_pixel(x, y, Color(0.6, 0.46, 0.3).darkened(0.25 if y % 4 == 0 else 0.1 * (x - 15)))
+	for f in 6:
+		var side := -1.0 if f % 2 == 0 else 1.0
+		var long := 13.0 - 1.5 * (f / 2) - rng.randf_range(0.0, 2.0)
+		for i in 26:
+			var k := i / 25.0
+			var p := Vector2(16.0 + side * long * k, 15.0 - (10.0 - 3.0 * (2 - f / 2)) * sin(k * 2.6) + k * k * 5.0)
+			var c := Color(0.32, 0.52, 0.2).lerp(Color(0.52, 0.7, 0.3), 1.0 - k * 0.6 if f < 4 else 0.3)
+			for d in (3 if k < 0.75 else 2):
+				_dot(img, Vector2i(p) + Vector2i(0, d), c.darkened(0.14 * d))
+
+
 static func _dry_bush(img: Image, rng: RandomNumberGenerator) -> void:
 	img.fill(Color(0, 0, 0, 0))
 	var ends: Array[Vector3] = []  # x, y, which way

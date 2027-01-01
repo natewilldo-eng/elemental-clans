@@ -560,3 +560,10 @@ at the same setting, and the full tests pass.
 - [x] Dunestilts, won over with a bucket of water: the first animal that carries two.
 - [x] The stone over the way down, and somebody who knocks.
 - [x] Protocol 108, save format 66. Debug: `/sand spring`.
+
+### S27-5: What comes home from Sandhallow (2027-01-01; docs/SANDHALLOW.md)
+- [x] Painted tiles in six colours; sandstone slabs, stairs and columns; sandstone from sand; sun lamps.
+- [x] Young palms, and palms that tip over when they are cut.
+- [x] Cactus that grows and bears fruit; two dishes of it.
+- [x] A fountain that never runs dry.
+- [x] Protocol 109.

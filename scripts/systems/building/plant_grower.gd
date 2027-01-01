@@ -16,6 +16,8 @@ extends Node
 const GRASS_SECONDS := 60.0
 const VINE_SECONDS := 90.0
 const BERRY_SECONDS := 240.0
+const CACTUS_SECONDS := 200.0  # for each block, and for the fruit (S27-5)
+const CACTUS_HIGH := 3
 const CROP_SECONDS := 100.0  # for each stage
 const SOAK_SECONDS := 3.0
 const DRY_SECONDS := 260.0
@@ -242,6 +244,8 @@ func what_grows(pos: Vector3i) -> Dictionary:
 	var id := building.block_at(pos)
 	if id == TerrainGenerator.BERRY_BUSH:
 		return {"at": pos, "id": TerrainGenerator.RIPE_BERRY_BUSH}
+	if id == TerrainGenerator.CACTUS:
+		return cactus_grows(pos, building.block_at)
 	if Farming.is_crop(id):
 		return {"at": pos, "id": id + 1} if not Farming.is_ripe(id) and building.block_at(pos + Vector3i.DOWN) == Farming.FARMLAND_WET else {}
 	if Farming.is_farmland(id):
@@ -262,6 +266,18 @@ func what_grows(pos: Vector3i) -> Dictionary:
 			length += 1
 		return {"at": below, "id": id} if length < VINE_LENGTH else {}
 	return {}
+
+
+## S27-5: what the cactus at `pos` does next: {at, id} or {}. Only its tip grows, only on sand: up to CACTUS_HIGH, then it bears fruit.
+static func cactus_grows(pos: Vector3i, block_at: Callable) -> Dictionary:
+	if int(block_at.call(pos + Vector3i.UP)) != TerrainGenerator.AIR:
+		return {}
+	var high := 1
+	while high <= 8 and int(block_at.call(pos + Vector3i.DOWN * high)) == TerrainGenerator.CACTUS:
+		high += 1
+	if not int(block_at.call(pos + Vector3i.DOWN * high)) in BlockLibrary.BEACH:
+		return {}
+	return {"at": pos + Vector3i.UP, "id": TerrainGenerator.CACTUS} if high < CACTUS_HIGH else {"at": pos, "id": TerrainGenerator.FRUIT_CACTUS}
 
 
 ## True if nothing over the dirt at `pos` keeps the sky off it. Glass, leaves and plants let it through.
@@ -307,6 +323,8 @@ static func _wait_for(id: int) -> float:
 		return GRASS_SECONDS
 	if id == TerrainGenerator.BERRY_BUSH:
 		return BERRY_SECONDS
+	if id == TerrainGenerator.CACTUS:
+		return CACTUS_SECONDS
 	if Farming.is_crop(id):
 		return CROP_SECONDS if not Farming.is_ripe(id) else 0.0
 	if Farming.is_farmland(id):

@@ -2863,6 +2863,7 @@ func _setup_sand() -> void:
 	gilt_view.me = storm_winds.me
 	gilt_view.swing = dune_view.swing
 	gilt_view.daylight = sand.daylight
+	gilt_view.fights = combat_view
 	add_child(gilt_view)
 	gilt_view.setup(gilt)
 	spring_view = SpringView.new()

@@ -227,6 +227,21 @@ static func paint(img: Image, kind: int, variant: int) -> bool:
 				at.y += own.randi_range(0, 4)
 				img.set_pixel(at.x, at.y % T, Color(0.96, 0.94, 0.8))
 				img.set_pixel(mini(at.x + 1, T - 1), (at.y + 1) % T, Color(0.9, 0.86, 0.7))
+		BlockTextures.Tile.PAINTED_RED, BlockTextures.Tile.PAINTED_GOLD, BlockTextures.Tile.PAINTED_GREEN, BlockTextures.Tile.PAINTED_BLUE, BlockTextures.Tile.PAINTED_VIOLET, BlockTextures.Tile.PAINTED_WHITE:
+			_painted(img, own, kind - BlockTextures.Tile.PAINTED_RED)
+		BlockTextures.Tile.SAND_COLUMN:
+			for y in T:
+				for x in T:
+					var flute := 0.5 + 0.5 * cos(TAU * x / 5.0 + 0.6)
+					img.set_pixel(x, y, Color(0.88, 0.74, 0.5).darkened(snappedf(0.2 * (1.0 - flute), 0.05)))
+			_specks(img, own, 6, Color(0.78, 0.63, 0.41))
+		BlockTextures.Tile.CACTUS_FRUIT_SIDE, BlockTextures.Tile.CACTUS_FRUIT_TOP:
+			var top := kind == BlockTextures.Tile.CACTUS_FRUIT_TOP
+			paint(img, BlockTextures.Tile.CACTUS_TOP if top else BlockTextures.Tile.CACTUS_SIDE, variant)
+			for y in T:
+				for x in T:
+					if not top and y < 6 or top and (Rect2i(6, 8, 6, 6).has_point(Vector2i(x, y)) or Rect2i(18, 6, 6, 6).has_point(Vector2i(x, y)) or Rect2i(14, 18, 6, 6).has_point(Vector2i(x, y))):
+						img.set_pixel(x, y, Color(0.9, 0.3, 0.46).lerp(Color(0.98, 0.56, 0.5), 0.5 + 0.5 * sin(x * 1.1 + y * 0.9)) if (x * 5 + y * 3) % 11 > 0 else Color(1.0, 0.86, 0.6))
 		BlockTextures.Tile.SUN_LAMP:
 			var flame := Vector2(15.5 + own.randf_range(-2.0, 2.0), 17.0 + own.randf_range(-2.0, 2.0))
 			for y in T:
@@ -459,6 +474,30 @@ static func _crystal(img: Image, shared: RandomNumberGenerator, own: RandomNumbe
 
 
 ## S27-1: what is drawn, in the colour of sandstone.
+## S27-5: painted tiles, each colour on cream: a flower in the middle, and quarter rings at the corners that close with the tiles beside it.
+static func _painted(img: Image, own: RandomNumberGenerator, which: int) -> void:
+	var tones: Array[Color] = [Color(0.74, 0.27, 0.21), Color(0.87, 0.62, 0.2), Color(0.24, 0.52, 0.36), Color(0.15, 0.4, 0.64), Color(0.48, 0.32, 0.62), Color(0.62, 0.72, 0.74)]
+	var tone := tones[which]
+	var cream := Color(0.95, 0.91, 0.81)
+	for y in T:
+		for x in T:
+			var p := Vector2(x - 15.5, y - 15.5)
+			var far := p.length()
+			var corner := Vector2(15.5 - absf(p.x), 15.5 - absf(p.y)).length()
+			var petal := 7.4 + 3.4 * cos(p.angle() * 4.0)
+			var c := cream
+			if far < 2.4:
+				c = Color(0.93, 0.74, 0.34) if which != 1 else Color(0.74, 0.27, 0.21)
+			elif far < petal:
+				c = tone if far < petal - 1.6 else tone.lightened(0.3)
+			elif corner < 4.2 or corner > 6.2 and corner < 9.2:
+				c = tone if corner > 2.0 else Color(0.93, 0.74, 0.34) if which != 1 else Color(0.74, 0.27, 0.21)
+			if mini(mini(x, y), mini(T - 1 - x, T - 1 - y)) == 0:
+				c = Color(0.76, 0.69, 0.56)
+			img.set_pixel(x, y, c)
+	_specks(img, own, 4, cream.darkened(0.06))
+
+
 static func _sandy(img: Image, bright: float) -> void:
 	for y in T:
 		for x in T:

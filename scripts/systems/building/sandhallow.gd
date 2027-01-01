@@ -68,6 +68,7 @@ static var _centers: Dictionary = {}  # seed -> Vector2
 static var _built: Dictionary = {}  # seed -> {cells: {Vector2i: {y: block}}, lamps, chests}
 static var _lanes: Dictionary = {}
 static var _pools: Dictionary = {}
+static var _stood: Dictionary = {}  # seed -> watchers()
 static var _mutex := Mutex.new()
 ## S27-4: the spring runs, and the land is green (SpringSync). What the seed puts here goes by it; `welcome` says it as "green".
 static var green := false
@@ -400,7 +401,7 @@ static func _oasis(world_seed: int, cells: Dictionary, p: Vector3, k: int) -> vo
 			var q := c + Vector2i(dx, dz)
 			var part: Dictionary = (_all(world_seed).cells as Dictionary).get(q, {})
 			for y: int in part:
-				if part[y] == TerrainGenerator.CACTUS and int((cells.get(q, {}) as Dictionary).get(y, TerrainGenerator.CACTUS)) == TerrainGenerator.CACTUS:
+				if int(part[y]) in [TerrainGenerator.CACTUS, TerrainGenerator.FRUIT_CACTUS] and not (cells.get(q, {}) as Dictionary).has(y):
 					_put(cells, q.x, y, q.y, TerrainGenerator.AIR)
 	for i in 3:
 		var q := c + Vector2i((Vector2.from_angle(TAU * (i + TerrainGenerator.roll(world_seed ^ 0x3a1, k, i) * 0.6) / 3.0) * (OASIS + 2.4)).round())
@@ -586,7 +587,7 @@ static func _cactuses(world_seed: int, cells: Dictionary) -> void:
 		var base := _high(world_seed, p)
 		var tall := 2 + int(TerrainGenerator.roll(world_seed ^ 0xcad, k, 2) * 3.0)
 		for y in range(base + 1, base + tall + 1):
-			_put(cells, p.x, y, p.y, TerrainGenerator.CACTUS)
+			_put(cells, p.x, y, p.y, TerrainGenerator.CACTUS if y < base + tall or k % 2 == 0 else TerrainGenerator.FRUIT_CACTUS)
 		var arm: Vector2i = _ways[k % 4]
 		if tall > 3 and not cells.has(p + arm) and _high(world_seed, p + arm) < base + 2:
 			_put(cells, p.x + arm.x, base + 2, p.y + arm.y, TerrainGenerator.CACTUS)
@@ -760,6 +761,11 @@ static func _watchers(world_seed: int, cells: Dictionary) -> void:
 
 ## Where the six watchers stand (their feet), three on each side of the avenue: 0 to 2 on the one, 3 to 5 on the other, from the city outwards.
 static func watchers(world_seed: int) -> Array[Vector3]:
+	_mutex.lock()
+	var known: Variant = _stood.get(world_seed)
+	_mutex.unlock()
+	if known != null:
+		return known
 	var out: Array[Vector3] = []
 	var way := face(world_seed)
 	var side := Vector2i(-way.y, way.x)
@@ -767,6 +773,9 @@ static func watchers(world_seed: int) -> Array[Vector3]:
 		for k in 3:
 			var p := middle(world_seed) + way * (44 + 13 * k) + side * s * 13
 			out.append(Vector3(p.x + 0.5, _high(world_seed, p) - 2.0, p.y + 0.5))
+	_mutex.lock()
+	_stood[world_seed] = out
+	_mutex.unlock()
 	return out
 
 
@@ -850,21 +859,32 @@ static func _camp(world_seed: int, i: int, cells: Dictionary) -> void:
 
 
 static func _palm(world_seed: int, cells: Dictionary, p: Vector2i, y: int, k: int) -> void:
-	var tall := 6 + int(TerrainGenerator.roll(world_seed ^ 0x9a1, k, 7) * 3.0)
-	var lean: Vector2i = _ways[k % 4]
-	var at := p
+	var tree := palm_cells(Vector3i(p.x, y + 1, p.y), 6 + int(TerrainGenerator.roll(world_seed ^ 0x9a1, k, 7) * 3.0), k)
+	for c: Vector3i in tree:
+		_put(cells, c.x, c.y, c.z, int(tree[c]))
+
+
+## The blocks of a palm `tall` blocks high that stands in `foot` and leans the way `k` says: {cell: block}, the trunk first.
+static func palm_cells(foot: Vector3i, tall: int, k: int) -> Dictionary:
+	var out := {}
+	var lean: Vector2i = _ways[posmod(k, 4)]
+	var on := Vector3i(lean.x, 0, lean.y)
+	var at := foot
 	for h in range(1, tall + 1):
 		if h == 3 or h == tall - 1:
-			at += lean
-			_put(cells, at.x, y + h - 1, at.y, TerrainGenerator.PALM_LOG)
-		_put(cells, at.x, y + h, at.y, TerrainGenerator.PALM_LOG)
-	_put(cells, at.x, y + tall + 1, at.y, TerrainGenerator.PALM_LEAVES)
+			at += on
+			out[at + Vector3i(0, h - 2, 0)] = TerrainGenerator.PALM_LOG
+		out[at + Vector3i(0, h - 1, 0)] = TerrainGenerator.PALM_LOG
+	at.y += tall
+	out[at] = TerrainGenerator.PALM_LEAVES
 	for way: Vector2i in _ways:
-		var side := Vector2i(-way.y, way.x)
+		var d := Vector3i(way.x, 0, way.y)
+		var side := Vector3i(-way.y, 0, way.x)
 		for i in range(1, 4):
-			_put(cells, at.x + way.x * i, y + tall + (1 if i < 3 else 0), at.y + way.y * i, TerrainGenerator.PALM_LEAVES)
-		_put(cells, at.x + way.x + side.x, y + tall + 1, at.y + way.y + side.y, TerrainGenerator.PALM_LEAVES)
-		_put(cells, at.x + (way.x + side.x) * 2, y + tall, at.y + (way.y + side.y) * 2, TerrainGenerator.PALM_LEAVES)
+			out[at + d * i + (Vector3i.ZERO if i < 3 else Vector3i.DOWN)] = TerrainGenerator.PALM_LEAVES
+		out[at + d + side] = TerrainGenerator.PALM_LEAVES
+		out[at + (d + side) * 2 + Vector3i.DOWN] = TerrainGenerator.PALM_LEAVES
+	return out
 
 
 ## The low places where there seems to be water on hot days, and is none: [where the middle of each lies].

@@ -166,6 +166,7 @@ const SUN_TILE := 305
 const PALM_LOG := 306
 const PALM_LEAVES := 307
 const CACTUS := 308
+const FRUIT_CACTUS := 325  # S27-5: the same with fruit on its tip
 const DRY_BUSH := 309
 const SUN_LAMP := 310
 ## Version 5: open low ground fills with still water up to this height (S4-5 on).
@@ -253,6 +254,7 @@ const TREE_BLOCKS := {
 	"birch": [BIRCH_LOG, BIRCH_LEAVES],
 	"pine": [PINE_LOG, PINE_NEEDLES],
 	"elder": [ELDER_LOG, ELDER_LEAVES],
+	"palm": [PALM_LOG, PALM_LEAVES],  # (from a sapling; its shape: Sandhallow.palm_cells)
 	"silver": [BIRCH_LOG, SILVER_LEAVES],  # v5: the ring around an enchanted grove (Glades)
 }
 

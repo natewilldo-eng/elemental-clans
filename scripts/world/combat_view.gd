@@ -61,7 +61,14 @@ func setup(p_sync: CombatSync) -> void:
 		_lamps.append(l)
 
 
+## S27-5: a big one made before it is needed (building it took 150 ms, just as its fight began): GiltView.
+var spare: CrystalBody
+
+
 func _exit_tree() -> void:
+	if spare != null:
+		spare.free()
+		spare = null
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
@@ -196,8 +203,11 @@ func _process(delta: float) -> void:
 	for id: int in sync.shown:
 		var first := not _bodies.has(id)
 		if first:
-			var b: CrystalBody = BorerBody.new() if sync.shown[id].kind in Borer.KINDS else GaleBody.new() if sync.shown[id].kind == GaleWalker.KIND else SalvorBody.new() if sync.shown[id].kind in [Salvor.KIND, Salvor.CLAMP, Salvor.KEG] else RimeBody.new() if sync.shown[id].kind in [Rimewarden.KIND, Rimewarden.GIANT] else SandBody.new() if sync.shown[id].kind in SandFoes.KINDS else FrostBody.new() if sync.shown[id].kind in FrostFoes.KINDS else SeaBody.new() if sync.shown[id].kind in [CrystalFight.LURELING, CrystalFight.CLAWBACK] else StormBody.new() if sync.shown[id].kind in [CrystalFight.BOLTLING, CrystalFight.SQUALL] else CrystalBody.new()
-			b.build(sync.shown[id].kind)
+			var b: CrystalBody = spare if spare != null and spare.kind == sync.shown[id].kind else BorerBody.new() if sync.shown[id].kind in Borer.KINDS else GaleBody.new() if sync.shown[id].kind == GaleWalker.KIND else SalvorBody.new() if sync.shown[id].kind in [Salvor.KIND, Salvor.CLAMP, Salvor.KEG] else RimeBody.new() if sync.shown[id].kind in [Rimewarden.KIND, Rimewarden.GIANT] else SandBody.new() if sync.shown[id].kind in SandFoes.KINDS else FrostBody.new() if sync.shown[id].kind in FrostFoes.KINDS else SeaBody.new() if sync.shown[id].kind in [CrystalFight.LURELING, CrystalFight.CLAWBACK] else StormBody.new() if sync.shown[id].kind in [CrystalFight.BOLTLING, CrystalFight.SQUALL] else CrystalBody.new()
+			if b == spare:
+				spare = null
+			else:
+				b.build(sync.shown[id].kind)
 			add_child(b)
 			if b.kind == Salvor.KIND:
 				b.add_to_group("salvor_crab")

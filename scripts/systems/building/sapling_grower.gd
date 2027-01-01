@@ -135,6 +135,8 @@ func grow_all() -> int:
 ## height is the same every time for the same spot: oak 4-6, birch 5-7, pine 6-9, elderwood 5-7.
 static func tree_for(pos: Vector3i, sapling: int = BlockLibrary.SAPLING) -> Dictionary:
 	var kind: String = BlockLibrary.SAPLING_KINDS.get(sapling, "oak")
+	if kind == "palm":  # (S27-5: its shape is in tree_cells)
+		return {"x": pos.x, "z": pos.z, "base": pos.y, "height": 6 + int(TerrainGenerator.roll(pos.y, pos.x, pos.z) * 2.99), "kind": kind}
 	if kind != "oak":
 		var size := TerrainGenerator.roll(pos.y, pos.x, pos.z)
 		var spans := {"birch": [5, 3, 2], "pine": [6, 4, 3], "elder": [5, 3, 2]}  # min height, range, radius
@@ -148,6 +150,8 @@ static func tree_for(pos: Vector3i, sapling: int = BlockLibrary.SAPLING) -> Dict
 
 ## Every trunk and leaf cell of `tree`: position -> block id.
 static func tree_cells(tree: Dictionary) -> Dictionary:
+	if tree.get("kind", "") == "palm":
+		return Sandhallow.palm_cells(Vector3i(int(tree.x), int(tree.base), int(tree.z)), int(tree.height), int(tree.x) * 3 + int(tree.z))
 	var out := {}
 	var top: int = int(tree.base) + int(tree.height) + 1
 	var r := 2

@@ -139,7 +139,7 @@ func _made_at(pos: Vector3i, world_seed: int) -> int:
 ## MAIN THREAD. TerrainGenerator.column_at, remembered.
 func column(world_seed: int, x: int, z: int) -> Dictionary:
 	if _columns_of != TerrainGenerator.version or _columns.size() >= COLUMNS_KEPT:
-		_columns.clear()
+		_columns = SeedVoxelGenerator.let_go(_columns)
 		_columns_of = TerrainGenerator.version
 	var c := Vector2i(x, z)
 	var col: Variant = _columns.get(c)
@@ -479,7 +479,7 @@ func _bucket(player_id: int, cell: Vector3i, eye: Variant, inv: Inventory, held:
 	var id := block_at(cell)
 	var result := {"ok": true, "delta": {"seq": edit_log.seq}}
 	if inv.working_item(held) == Bucket.EMPTY:
-		if not BlockLibrary.is_water(id):
+		if not BlockLibrary.is_water(id) and id != BlockLibrary.FOUNTAIN:
 			return {"ok": false, "error": "no_use"}
 		if Bucket.takes(id):
 			result = edit_log.request_edit(player_id, cell, TerrainGenerator.AIR, null)
@@ -650,7 +650,7 @@ func request_toggle(cell: Vector3i, eye: Variant = null) -> Dictionary:
 ## skips the reach check). Nothing is paid or given. Emits edit_applied for each half.
 ## S5-6: on a bush with ripe berries, picks them instead (host_pick).
 func host_toggle(player_id: int, cell: Vector3i, eye: Variant) -> Dictionary:
-	if block_at(cell) == TerrainGenerator.RIPE_BERRY_BUSH or Farming.is_ripe(block_at(cell)):
+	if block_at(cell) in [TerrainGenerator.RIPE_BERRY_BUSH, TerrainGenerator.FRUIT_CACTUS] or Farming.is_ripe(block_at(cell)):
 		return host_pick(player_id, cell, eye)
 	var flip := BlockLibrary.toggled(block_at(cell))
 	if FestiveShapes.is_snowman(block_at(cell)):  # S18-2: another hat
@@ -704,13 +704,20 @@ func host_pick(player_id: int, cell: Vector3i, eye: Variant) -> Dictionary:
 		return {"ok": false, "error": "no_inventory"}
 	if Farming.is_ripe(block_at(cell)):
 		return _pick(player_id, cell, eye, inv)
-	if not inv.can_add("berries", BERRIES_MAX):
+	var cactus := block_at(cell) == TerrainGenerator.FRUIT_CACTUS  # (S27-5)
+	var what := FRUIT if cactus else "berries"
+	if not inv.can_add(what, BERRIES_MAX):
 		return {"ok": false, "error": "no_space"}
-	var result := edit_log.request_edit(player_id, cell, TerrainGenerator.BERRY_BUSH, eye)
+	var result := edit_log.request_edit(player_id, cell, TerrainGenerator.CACTUS if cactus else TerrainGenerator.BERRY_BUSH, eye)
 	if result.ok:
-		inv.add("berries", _berries_at(cell, int(result.delta.seq)))
+		inv.add(what, FRUITS if cactus else _berries_at(cell, int(result.delta.seq)))
 		apply_delta(result.delta)
 	return result
+
+
+## What a cactus bears, and how many.
+const FRUIT := "cactus_fruit"
+const FRUITS := 2
 
 
 ## How many berries a ripe bush gives this time.
@@ -802,6 +809,8 @@ func _give_drops(inv: Inventory, old_id: int, pos: Vector3i, seq: int) -> void:
 				inv.add(item, 1)
 	if old_id == TerrainGenerator.RIPE_BERRY_BUSH:
 		inv.add("berries", _berries_at(pos, seq))
+	if old_id == TerrainGenerator.FRUIT_CACTUS:
+		inv.add(FRUIT, FRUITS)
 	if Farming.is_ripe(old_id):  # (dug up instead of picked)
 		_give_crop(inv, old_id, pos, seq, WORLD_ID, false)
 	var bonus := registry.bonus_drop(drop)
@@ -837,7 +846,7 @@ func repaint(pos: Vector3i, id: int) -> bool:
 
 ## S22-1. What the seed was asked for before is not so any more.
 func forget_columns() -> void:
-	_columns.clear()
+	_columns = SeedVoxelGenerator.let_go(_columns)
 
 
 ## CLIENT. Replaces the whole edit log with one downloaded from the host (join or full resync), keeping

@@ -51,8 +51,18 @@ static func looks(world_seed: int, step: int) -> Vector3:
 	return _way(world_seed).rotated(Vector3.UP, step * TAU / WAYS)
 
 
+static var _goals: Dictionary = {}
+static var _spots: Dictionary = {}
+
+
 ## The step at which watcher `i` looks at its partner.
 static func goal(world_seed: int, i: int) -> int:
+	if not _goals.has(Vector2i(world_seed, i)):  # (asked many times a frame, and only on the main thread)
+		_goals[Vector2i(world_seed, i)] = _goal(world_seed, i)
+	return _goals[Vector2i(world_seed, i)]
+
+
+static func _goal(world_seed: int, i: int) -> int:
 	var all := Sandhallow.watchers(world_seed)
 	var to := all[partner(i)] - all[i]
 	to.y = 0.0
@@ -189,6 +199,12 @@ static func fallen(at: Vector3) -> bool:
 
 ## Where the three parts of the skiff lie: its mast on the roof of a tower, its sail in a house of the buried city, its runner where there seems to be water.
 static func part(world_seed: int, i: int) -> Vector3:
+	if not _spots.has(Vector2i(world_seed, i)):
+		_spots[Vector2i(world_seed, i)] = _part(world_seed, i)
+	return _spots[Vector2i(world_seed, i)]
+
+
+static func _part(world_seed: int, i: int) -> Vector3:
 	var hs := Sandhallow.houses(world_seed)
 	if i == 2:
 		var all := Sandhallow.pools(world_seed)

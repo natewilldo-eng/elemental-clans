@@ -101,8 +101,9 @@ extends Node
 ## 104: hearthbacks and riding them (S25-4: RideSync); winches for sleds and new blocks (S25-5).
 ## 105: Sandhallow (S27-1: terrain 18, blocks 302-310) and the palm fan.
 ## 106: the three places of Sandhallow, its creatures, and sand skiffs (S27-2).
+## 109: blocks 311-328 (S27-5).
 ## 107: Madam Gilt (S27-3: GiltSync). 108: the spring (S27-4: SpringSync; `welcome` says when it runs), dunestilts and riding behind somebody.
-const PROTOCOL_VERSION := 108
+const PROTOCOL_VERSION := 109
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.

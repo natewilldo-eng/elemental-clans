@@ -115,9 +115,17 @@ func take_found() -> Array:
 ## S22-1: the land made from now on is worked out anew (a spire of Lightspire has woken).
 func forget() -> void:
 	_columns_mutex.lock()
-	_columns.clear()
-	_columns_old.clear()
+	_columns = let_go(_columns)
+	_columns_old = let_go(_columns_old)
 	_columns_mutex.unlock()
+
+
+
+## S27-5: an empty Dictionary in place of `old`, which a worker thread takes apart (thousands of columns took up to 85 ms here).
+static func let_go(old: Dictionary) -> Dictionary:
+	if old.size() > 200:
+		WorkerThreadPool.add_task(func() -> void: old.clear(), false, "old columns")
+	return {}
 
 
 ## S22-3: whether the columns of the square at `corner` are worked out already, and working them out ahead (LandScout), on any thread.

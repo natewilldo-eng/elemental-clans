@@ -351,6 +351,8 @@ func door_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 		return {"type": "berries", "key": "crop", "cell": hit.position, "crop": true}
 	if id == TerrainGenerator.RIPE_BERRY_BUSH:
 		return {"type": "berries", "key": "berries", "cell": hit.position}
+	if id == TerrainGenerator.FRUIT_CACTUS:
+		return {"type": "berries", "key": "cactus", "cell": hit.position}
 	if id == BlockLibrary.PET_BOWL or id == BlockLibrary.PET_BOWL_FULL:
 		return {"type": "bowl", "key": "bowl", "cell": hit.position, "full": id == BlockLibrary.PET_BOWL_FULL}
 	if BlockLibrary.is_chair(id):
@@ -479,7 +481,7 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 	if spot.type == "bowl":
 		return Strings.t("ui.interact.bowl_full" if spot.get("full", false) else ("ui.interact.bowl_fill" if spot.get("held", false) else "ui.interact.bowl_empty"))
 	if spot.type == "berries":
-		return Strings.t("ui.interact.crop" if spot.get("crop", false) else "ui.interact.berries")
+		return Strings.t("ui.interact.%s" % str(spot.key))
 	if spot.type == "song":
 		return Strings.t("ui.interact.song_post" if spot.index < 0 else "ui.interact.song_stone")
 	if spot.type == "mirror":

@@ -138,6 +138,17 @@ somebody is knocking from below.
 - **A fountain** that runs for ever, from the spring.
 - A prize to wear from Madam Gilt: her digger's goggles.
 
+### How step 5 came out
+
+- **Painted tiles** in red, gold, green, blue, violet and white: sandstone bricks with berries, wheat, a fern, sea glass, a wildflower or snow. Sandstone itself can be
+  made from sand, so nobody has to carry the city away.
+- **Sandstone** slabs, stairs and columns; **sun lamps** can be made too.
+- **Cactus** on sand grows three blocks high and then bears two fruits, again and again; half of those in the desert have fruit from the start. The fruit is eaten as it
+  is, made into a cactus cooler or a desert tart, or given to a dunestilt.
+- **Young palms** come from palm leaves and grow on sand or grass. A palm that is cut tips over like other trees, and its logs lie there to be picked up.
+- **The fountain** needs two sun tiles, which only Sandhallow has. Buckets are filled at it, and it keeps fields wet.
+- Protocol 109 (blocks 311 to 328).
+
 ## What does not change
 
 - Nobody loses their things or their pets. Pets wait during the fight, and a storm never harms them.

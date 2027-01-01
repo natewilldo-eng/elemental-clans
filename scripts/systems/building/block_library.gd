@@ -132,14 +132,24 @@ const FROST_SLAB := 296
 const TOP_FROST_SLAB := 297
 const FROST_STAIRS := 298       # 298-301
 ## 302-310: Sandhallow's (TerrainGenerator.SANDSTONE and on; S27-1).
-const LAST_ID := 310
+## S27-5: from Sandhallow, for home: tiles painted in six colours, sandstone cut into slabs, stairs and columns, young palms, a fountain that never
+## runs dry (SeaThings), and a palm's log lying on the ground. (325: a cactus with fruit on it, TerrainGenerator.FRUIT_CACTUS.)
+const PAINTED_TILE := 311       # 311-316: red, gold, green, blue, violet, white
+const SAND_SLAB := 317
+const TOP_SAND_SLAB := 318
+const SAND_STAIRS := 319        # 319-322
+const SAND_COLUMN := 323
+const PALM_SAPLING := 324
+const FOUNTAIN := 326
+const LYING_PALM := 327         # 327-328
+const LAST_ID := 328
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
-	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE, FROST_SLAB: FROST_BRICKS}
+	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE, FROST_SLAB: FROST_BRICKS, SAND_SLAB: TerrainGenerator.SAND_BRICKS}
 ## S9-7: slab -> the same slab in the upper half of its cell.
-const TOP_SLABS := {PLANK_SLAB: TOP_PLANK_SLAB, STONE_SLAB: 235, SEA_SLAB: 236, CITY_SLAB: 237, MOSSY_CITY_SLAB: 238, FROST_SLAB: TOP_FROST_SLAB}
+const TOP_SLABS := {PLANK_SLAB: TOP_PLANK_SLAB, STONE_SLAB: 235, SEA_SLAB: 236, CITY_SLAB: 237, MOSSY_CITY_SLAB: 238, FROST_SLAB: TOP_FROST_SLAB, SAND_SLAB: TOP_SAND_SLAB}
 const STAIRS := {PLANK_STAIRS: PLANKS, STONE_STAIRS: STONE_BRICKS, SEA_STAIRS: TerrainGenerator.SEA_STONE,
-	CITY_STAIRS: TerrainGenerator.CITY_STONE, MOSSY_CITY_STAIRS: TerrainGenerator.MOSSY_CITY_STONE, FROST_STAIRS: FROST_BRICKS}
+	CITY_STAIRS: TerrainGenerator.CITY_STONE, MOSSY_CITY_STAIRS: TerrainGenerator.MOSSY_CITY_STONE, FROST_STAIRS: FROST_BRICKS, SAND_STAIRS: TerrainGenerator.SAND_BRICKS}
 ## The four ways a block can face, in the order of each run of ids above.
 # (Not const: terrain threads read it at once, see Ruins.AROUND.)
 static var DIRS: Array[Vector3i] = [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
@@ -147,15 +157,15 @@ static var DIRS: Array[Vector3i] = [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vecto
 const RUNS := {PLANK_STAIRS: 4, STONE_STAIRS: 4, LADDER: 4, FENCE: 2, GATE: 2, GATE_OPEN: 2, DOOR: 4,
 	DOOR_TOP: 4, DOOR_OPEN: 4, DOOR_OPEN_TOP: 4, DOOR_MIRRORED: 4, DOOR_MIRRORED_TOP: 4,
 	DOOR_MIRRORED_OPEN: 4, DOOR_MIRRORED_OPEN_TOP: 4, TerrainGenerator.DRIFTWOOD: 2, TerrainGenerator.VINES: 4, TerrainGenerator.FALLEN_LOG: 2,
-	TerrainGenerator.FLOWERING_VINES: 4, SEA_STAIRS: 4, CITY_STAIRS: 4, MOSSY_CITY_STAIRS: 4, FROST_STAIRS: 4, WINCH: 2, CHEST: 4, CHEST_LEFT: 4, CHEST_RIGHT: 4,
-	CHAIR: 4, ARMCHAIR: 4, BOOKSHELF: 4, SIGN: 4, WALL_SIGN: 4, TAPE_PLAYER: 4, GATE_SWUNG: 8, LYING_LOG: 2, LYING_BIRCH: 2, LYING_PINE: 2, LYING_ELDER: 2,
+	TerrainGenerator.FLOWERING_VINES: 4, SEA_STAIRS: 4, CITY_STAIRS: 4, MOSSY_CITY_STAIRS: 4, FROST_STAIRS: 4, SAND_STAIRS: 4, WINCH: 2, CHEST: 4, CHEST_LEFT: 4, CHEST_RIGHT: 4,
+	CHAIR: 4, ARMCHAIR: 4, BOOKSHELF: 4, SIGN: 4, WALL_SIGN: 4, TAPE_PLAYER: 4, GATE_SWUNG: 8, LYING_LOG: 2, LYING_BIRCH: 2, LYING_PINE: 2, LYING_ELDER: 2, LYING_PALM: 2,
 	FestiveShapes.TREE: 8, FestiveShapes.WREATH: 4, FestiveShapes.GARLAND: 4, FestiveShapes.STRING_LIGHTS: 4, FestiveShapes.STOCKING: 4}
 ## How thick a door is.
 const DOOR_THICKNESS := 0.125
 ## How thick a ladder is.
 const LADDER_THICKNESS := 0.1
 ## Sapling block -> the tree kind it grows into (SaplingGrower).
-const SAPLING_KINDS := {SAPLING: "oak", BIRCH_SAPLING: "birch", PINE_SAPLING: "pine", ELDER_SAPLING: "elder"}
+const SAPLING_KINDS := {SAPLING: "oak", BIRCH_SAPLING: "birch", PINE_SAPLING: "pine", ELDER_SAPLING: "elder", PALM_SAPLING: "palm"}
 
 ## Average colour (sRGB) per block id, in id order: used for particles and anything that needs one
 ## colour for a block. Index 0 (air) has no mesh.
@@ -294,6 +304,10 @@ const COLORS := {
 	TerrainGenerator.SANDSTONE: Color(0.83, 0.68, 0.44), TerrainGenerator.SAND_BRICKS: Color(0.86, 0.72, 0.49), TerrainGenerator.CARVED_SAND: Color(0.88, 0.74, 0.5),
 	TerrainGenerator.SUN_TILE: Color(0.2, 0.5, 0.62), TerrainGenerator.PALM_LOG: Color(0.6, 0.46, 0.3), TerrainGenerator.PALM_LEAVES: Color(0.4, 0.6, 0.26),
 	TerrainGenerator.CACTUS: Color(0.34, 0.56, 0.32), TerrainGenerator.DRY_BUSH: Color(0.62, 0.48, 0.28), TerrainGenerator.SUN_LAMP: Color(1.0, 0.8, 0.45),
+	311: Color(0.74, 0.3, 0.24), 312: Color(0.88, 0.66, 0.26), 313: Color(0.3, 0.55, 0.38), 314: Color(0.2, 0.44, 0.66), 315: Color(0.5, 0.36, 0.62), 316: Color(0.9, 0.87, 0.78),
+	SAND_SLAB: Color(0.86, 0.72, 0.49), TOP_SAND_SLAB: Color(0.86, 0.72, 0.49), 319: Color(0.86, 0.72, 0.49), 320: Color(0.86, 0.72, 0.49), 321: Color(0.86, 0.72, 0.49),
+	322: Color(0.86, 0.72, 0.49), SAND_COLUMN: Color(0.88, 0.74, 0.5), PALM_SAPLING: Color(0.4, 0.6, 0.26), TerrainGenerator.FRUIT_CACTUS: Color(0.34, 0.56, 0.32),
+	FOUNTAIN: Color(0.88, 0.74, 0.5), 327: Color(0.6, 0.46, 0.3), 328: Color(0.6, 0.46, 0.3),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS, TerrainGenerator.TIDE_GLASS, AQUARIUM]
@@ -302,7 +316,7 @@ const PLANTS := [TerrainGenerator.FLOWER, SAPLING, TerrainGenerator.FERN, Terrai
 	BIRCH_SAPLING, PINE_SAPLING, ELDER_SAPLING, TerrainGenerator.BEACH_GRASS, TerrainGenerator.TALL_GRASS, TerrainGenerator.REEDS,
 	TerrainGenerator.BUSH, TerrainGenerator.BERRY_BUSH, TerrainGenerator.RIPE_BERRY_BUSH, TerrainGenerator.WATER_LILY, TerrainGenerator.CLOUDBELL,
 	222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, TerrainGenerator.LIGHT_SHARDS, TerrainGenerator.DARK_SHARDS,
-	TerrainGenerator.DRY_BUSH]
+	TerrainGenerator.DRY_BUSH, PALM_SAPLING]
 ## Plants that glow softly (drawn with the GLOW material: bright pixels give off light).
 const GLOWING := [TerrainGenerator.GLOWCAP, TerrainGenerator.CLOUDBELL, TerrainGenerator.LIGHT_SHARDS]
 ## Full cubes that do (S22-1; the hearth's fire shows at night, and melts the snow on it).
@@ -356,13 +370,13 @@ static func can_grow(plant: int, ground: int) -> bool:
 		return is_water(ground)
 	if Farming.is_crop(plant):
 		return Farming.is_farmland(ground)
-	return ground in SOIL or (plant in [TerrainGenerator.BEACH_GRASS, TerrainGenerator.REEDS, TerrainGenerator.DRY_BUSH] and ground in BEACH) \
+	return ground in SOIL or (plant in [TerrainGenerator.BEACH_GRASS, TerrainGenerator.REEDS, TerrainGenerator.DRY_BUSH, PALM_SAPLING] and ground in BEACH) \
 		or (plant in [TerrainGenerator.LIGHT_SHARDS, TerrainGenerator.DARK_SHARDS] and ground in CRYSTAL_GROUND)
 
 
 ## S9-7: true for a slab in the upper half of its cell.
 static func is_top_slab(id: int) -> bool:
-	return id >= TOP_PLANK_SLAB and id < TOP_PLANK_SLAB + 5 or id == TOP_FROST_SLAB
+	return id >= TOP_PLANK_SLAB and id < TOP_PLANK_SLAB + 5 or id in [TOP_FROST_SLAB, TOP_SAND_SLAB]
 
 
 ## The first id of the run `id` belongs to (RUNS), or `id` itself if it is in none.
@@ -405,6 +419,8 @@ static func joined(there: int, id: int) -> int:
 static func item_block(id: int) -> int:
 	if id == TerrainGenerator.RIPE_BERRY_BUSH:
 		return TerrainGenerator.BERRY_BUSH  # (its berries come too: BuildingController)
+	if id == TerrainGenerator.FRUIT_CACTUS:
+		return TerrainGenerator.CACTUS  # (and its fruit)
 	if id == PET_BOWL_FULL:
 		return PET_BOWL
 	if id in [LIGHT_DOOR_OPEN, LIGHT_LIFT_ON]:
@@ -521,7 +537,7 @@ static func is_sign(id: int) -> bool:
 ## True if a right click or E on block `id` does something to it: a door or gate opens or shuts, ripe
 ## berries are picked (BuildingController.host_toggle).
 static func usable(id: int) -> bool:
-	return toggled(id) >= 0 or id == TerrainGenerator.RIPE_BERRY_BUSH or Farming.is_ripe(id) or FestiveShapes.is_snowman(id)
+	return toggled(id) >= 0 or id in [TerrainGenerator.RIPE_BERRY_BUSH, TerrainGenerator.FRUIT_CACTUS] or Farming.is_ripe(id) or FestiveShapes.is_snowman(id)
 
 
 ## True for vines on a wall on any side (S5-4).
@@ -691,6 +707,21 @@ static func boxes(id: int) -> Array[AABB]:
 			out.append(AABB(Vector3(0.1875, 0.25, 0.1875), Vector3(0.625, 0.5, 0.625)))
 			out.append(AABB(Vector3(0.125, 0.75, 0.125), Vector3(0.75, 0.125, 0.75)))
 			out.append(AABB(Vector3(0.375, 0.875, 0.375), Vector3(0.25, 0.125, 0.25)))
+		TerrainGenerator.FRUIT_CACTUS:  # the cactus, and three fruits on it (their faces are cut from the top rows of its tile)
+			out.append(AABB(Vector3(0.125, 0.0, 0.125), Vector3(0.75, 0.8125, 0.75)))
+			for at: Vector2 in [Vector2(0.1875, 0.25), Vector2(0.5625, 0.1875), Vector2(0.4375, 0.5625)]:
+				out.append(AABB(Vector3(at.x, 0.8125, at.y), Vector3(0.1875, 0.1875, 0.1875)))
+		SAND_COLUMN:  # a foot, the shaft, and a head to carry a roof
+			out.append(AABB(Vector3(0.0625, 0.0, 0.0625), Vector3(0.875, 0.125, 0.875)))
+			out.append(AABB(Vector3(0.1875, 0.125, 0.1875), Vector3(0.625, 0.75, 0.625)))
+			out.append(AABB(Vector3(0.0625, 0.875, 0.0625), Vector3(0.875, 0.125, 0.875)))
+		FOUNTAIN:  # a basin with a stem in it (the water: SeaThings)
+			out.append(AABB(Vector3(0.0, 0.0, 0.0), Vector3(1.0, 0.125, 1.0)))
+			for side: AABB in [AABB(Vector3(0.0, 0.125, 0.0), Vector3(1.0, 0.375, 0.125)), AABB(Vector3(0.0, 0.125, 0.875), Vector3(1.0, 0.375, 0.125)),
+					AABB(Vector3(0.0, 0.125, 0.125), Vector3(0.125, 0.375, 0.75)), AABB(Vector3(0.875, 0.125, 0.125), Vector3(0.125, 0.375, 0.75))]:
+				out.append(side)
+			out.append(AABB(Vector3(0.40625, 0.125, 0.40625), Vector3(0.1875, 0.625, 0.1875)))
+			out.append(AABB(Vector3(0.3125, 0.75, 0.3125), Vector3(0.375, 0.125, 0.375)))
 		WINCH:  # two stands, a drum of rope between them, and a crank on one side
 			for part: AABB in [AABB(Vector3(0.0625, 0.0, 0.1875), Vector3(0.125, 0.75, 0.625)), AABB(Vector3(0.8125, 0.0, 0.1875), Vector3(0.125, 0.75, 0.625)),
 					AABB(Vector3(0.1875, 0.3125, 0.28125), Vector3(0.625, 0.4375, 0.4375)), AABB(Vector3(0.1875, 0.0, 0.3125), Vector3(0.625, 0.125, 0.375)),
@@ -866,11 +897,11 @@ static func is_leaves(id: int) -> bool:
 
 
 ## S7-19: a trunk's block -> the first id of the same log lying down.
-const LYING := {TerrainGenerator.LOG: LYING_LOG, TerrainGenerator.BIRCH_LOG: LYING_BIRCH, TerrainGenerator.PINE_LOG: LYING_PINE, TerrainGenerator.ELDER_LOG: LYING_ELDER}
+const LYING := {TerrainGenerator.LOG: LYING_LOG, TerrainGenerator.BIRCH_LOG: LYING_BIRCH, TerrainGenerator.PINE_LOG: LYING_PINE, TerrainGenerator.ELDER_LOG: LYING_ELDER, TerrainGenerator.PALM_LOG: LYING_PALM}
 
 
 static func is_lying(id: int) -> bool:
-	return id >= LYING_LOG and id < LYING_ELDER + 2
+	return id >= LYING_LOG and id < LYING_ELDER + 2 or id == LYING_PALM or id == LYING_PALM + 1
 
 
 ## True for blocks you walk (or swim) straight through: air, plants, torches and water.
@@ -1144,6 +1175,16 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.BLUE_ICE + id - TerrainGenerator.BLUE_ICE)
 		TerrainGenerator.SANDSTONE, TerrainGenerator.SAND_BRICKS, TerrainGenerator.CARVED_SAND, TerrainGenerator.SUN_TILE:  # (in the order of their tiles)
 			return all.call(BlockTextures.Tile.SANDSTONE + id - TerrainGenerator.SANDSTONE)
+		311, 312, 313, 314, 315, 316:  # (in the order of their tiles)
+			return all.call(BlockTextures.Tile.PAINTED_RED + id - PAINTED_TILE)
+		SAND_COLUMN:
+			return _log_tiles(all.call(BlockTextures.Tile.SAND_COLUMN), BlockTextures.Tile.CARVED_SAND)
+		PALM_SAPLING:
+			return all.call(BlockTextures.Tile.PALM_SAPLING)
+		FOUNTAIN:
+			return all.call(BlockTextures.Tile.CARVED_SAND)
+		TerrainGenerator.FRUIT_CACTUS:
+			return _log_tiles(all.call(BlockTextures.Tile.CACTUS_FRUIT_SIDE), BlockTextures.Tile.CACTUS_FRUIT_TOP)
 		TerrainGenerator.PALM_LEAVES:
 			return all.call(BlockTextures.Tile.PALM_LEAVES)
 		TerrainGenerator.DRY_BUSH:
@@ -1419,7 +1460,8 @@ static func tiles_for(id: int) -> Array[int]:
 
 ## The bark of a standing log -> the same on its side.
 const LYING_BARK := {BlockTextures.Tile.LOG_SIDE: BlockTextures.Tile.LOG_LYING, BlockTextures.Tile.BIRCH_SIDE: BlockTextures.Tile.BIRCH_LYING,
-	BlockTextures.Tile.PINE_SIDE: BlockTextures.Tile.PINE_LYING, BlockTextures.Tile.ELDER_SIDE: BlockTextures.Tile.ELDER_LYING}
+	BlockTextures.Tile.PINE_SIDE: BlockTextures.Tile.PINE_LYING, BlockTextures.Tile.ELDER_SIDE: BlockTextures.Tile.ELDER_LYING,
+	BlockTextures.Tile.PALM_SIDE: BlockTextures.Tile.PALM_LYING}
 
 
 ## `sides` with `top` on the top and bottom faces (a log: bark around, rings at the ends).

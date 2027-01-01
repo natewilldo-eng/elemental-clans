@@ -61,6 +61,7 @@ static func water_near(cell: Vector3i, block_at: Callable) -> bool:
 			for z in range(-r, r + 1):
 				if maxi(absi(x), absi(z)) == r:
 					for y: int in [0, 1]:
-						if BlockLibrary.is_water(block_at.call(cell + Vector3i(x, y, z))):
+						var there: int = block_at.call(cell + Vector3i(x, y, z))
+						if BlockLibrary.is_water(there) or there == BlockLibrary.FOUNTAIN:
 							return true
 	return false

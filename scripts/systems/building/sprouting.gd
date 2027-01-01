@@ -15,7 +15,7 @@ const TUFTS := [TerrainGenerator.TALL_GRASS, TerrainGenerator.FERN, TerrainGener
 ## True if a charm may do something to block `id` (whether it does depends on what is around: growth).
 static func may(id: int) -> bool:
 	return BlockLibrary.SAPLING_KINDS.has(id) or (Farming.is_crop(id) and not Farming.is_ripe(id)) or Farming.is_farmland(id) \
-		or id == TerrainGenerator.BERRY_BUSH or BlockLibrary.is_vine(id) or id in BlockLibrary.SOIL or id in TUFTS
+		or id in [TerrainGenerator.BERRY_BUSH, TerrainGenerator.CACTUS] or BlockLibrary.is_vine(id) or id in BlockLibrary.SOIL or id in TUFTS
 
 
 ## What changes around `cell`: {cell: the block it becomes}, or {} (also for a sapling).
@@ -23,11 +23,28 @@ static func growth(cell: Vector3i, block_at: Callable) -> Dictionary:
 	var id: int = block_at.call(cell)
 	if Farming.is_farmland(id) or Farming.is_crop(id) or id == TerrainGenerator.BERRY_BUSH:
 		return _ripen(cell + Vector3i.UP if Farming.is_farmland(id) else cell, block_at)
+	if id == TerrainGenerator.CACTUS:
+		return _cactus(cell, block_at)
 	if BlockLibrary.is_vine(id):
 		return _hang(cell, id, block_at)
 	if id in BlockLibrary.SOIL or id in TUFTS:
 		return _green(cell if id in BlockLibrary.SOIL else cell + Vector3i.DOWN, block_at)
 	return {}
+
+
+## S27-5: to its full height, with fruit on it.
+static func _cactus(cell: Vector3i, block_at: Callable) -> Dictionary:
+	var out := {}
+	while int(block_at.call(cell + Vector3i.UP)) == TerrainGenerator.CACTUS:
+		cell += Vector3i.UP
+	var there := func(at: Vector3i) -> int: return out.get(at, block_at.call(at))
+	for i in PlantGrower.CACTUS_HIGH:
+		var next := PlantGrower.cactus_grows(cell, there)
+		if next.is_empty():
+			break
+		out[next.at] = next.id
+		cell = next.at
+	return out
 
 
 static func _ripen(cell: Vector3i, block_at: Callable) -> Dictionary:
