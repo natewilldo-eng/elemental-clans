@@ -123,14 +123,22 @@ const AQUARIUM := 284
 const HARBOUR_BELL := 285
 const AIR_STONE := 286
 ## 287-291: Hoarfell's (TerrainGenerator.BLUE_ICE and on; S25-1).
-const LAST_ID := 291
+## S25-5: from Hoarfell, for home: a lamp that keeps mist, dark and snow away (BeaconLamps), a winch that pulls sleds up (SledSync; its drum along x or
+## z), and froststone cut into bricks, slabs and stairs.
+const BEACON_LAMP := 292
+const WINCH := 293              # 293-294
+const FROST_BRICKS := 295
+const FROST_SLAB := 296
+const TOP_FROST_SLAB := 297
+const FROST_STAIRS := 298       # 298-301
+const LAST_ID := 301
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
-	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE}
+	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE, FROST_SLAB: FROST_BRICKS}
 ## S9-7: slab -> the same slab in the upper half of its cell.
-const TOP_SLABS := {PLANK_SLAB: TOP_PLANK_SLAB, STONE_SLAB: 235, SEA_SLAB: 236, CITY_SLAB: 237, MOSSY_CITY_SLAB: 238}
+const TOP_SLABS := {PLANK_SLAB: TOP_PLANK_SLAB, STONE_SLAB: 235, SEA_SLAB: 236, CITY_SLAB: 237, MOSSY_CITY_SLAB: 238, FROST_SLAB: TOP_FROST_SLAB}
 const STAIRS := {PLANK_STAIRS: PLANKS, STONE_STAIRS: STONE_BRICKS, SEA_STAIRS: TerrainGenerator.SEA_STONE,
-	CITY_STAIRS: TerrainGenerator.CITY_STONE, MOSSY_CITY_STAIRS: TerrainGenerator.MOSSY_CITY_STONE}
+	CITY_STAIRS: TerrainGenerator.CITY_STONE, MOSSY_CITY_STAIRS: TerrainGenerator.MOSSY_CITY_STONE, FROST_STAIRS: FROST_BRICKS}
 ## The four ways a block can face, in the order of each run of ids above.
 # (Not const: terrain threads read it at once, see Ruins.AROUND.)
 static var DIRS: Array[Vector3i] = [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
@@ -138,7 +146,7 @@ static var DIRS: Array[Vector3i] = [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vecto
 const RUNS := {PLANK_STAIRS: 4, STONE_STAIRS: 4, LADDER: 4, FENCE: 2, GATE: 2, GATE_OPEN: 2, DOOR: 4,
 	DOOR_TOP: 4, DOOR_OPEN: 4, DOOR_OPEN_TOP: 4, DOOR_MIRRORED: 4, DOOR_MIRRORED_TOP: 4,
 	DOOR_MIRRORED_OPEN: 4, DOOR_MIRRORED_OPEN_TOP: 4, TerrainGenerator.DRIFTWOOD: 2, TerrainGenerator.VINES: 4, TerrainGenerator.FALLEN_LOG: 2,
-	TerrainGenerator.FLOWERING_VINES: 4, SEA_STAIRS: 4, CITY_STAIRS: 4, MOSSY_CITY_STAIRS: 4, CHEST: 4, CHEST_LEFT: 4, CHEST_RIGHT: 4,
+	TerrainGenerator.FLOWERING_VINES: 4, SEA_STAIRS: 4, CITY_STAIRS: 4, MOSSY_CITY_STAIRS: 4, FROST_STAIRS: 4, WINCH: 2, CHEST: 4, CHEST_LEFT: 4, CHEST_RIGHT: 4,
 	CHAIR: 4, ARMCHAIR: 4, BOOKSHELF: 4, SIGN: 4, WALL_SIGN: 4, TAPE_PLAYER: 4, GATE_SWUNG: 8, LYING_LOG: 2, LYING_BIRCH: 2, LYING_PINE: 2, LYING_ELDER: 2,
 	FestiveShapes.TREE: 8, FestiveShapes.WREATH: 4, FestiveShapes.GARLAND: 4, FestiveShapes.STRING_LIGHTS: 4, FestiveShapes.STOCKING: 4}
 ## How thick a door is.
@@ -279,6 +287,9 @@ const COLORS := {
 	AQUARIUM: Color(0.6, 0.85, 0.95, 0.4), HARBOUR_BELL: Color(0.78, 0.6, 0.3), AIR_STONE: Color(0.72, 0.86, 0.86),
 	TerrainGenerator.BLUE_ICE: Color(0.62, 0.8, 0.92), TerrainGenerator.GLASS_ICE: Color(0.2, 0.36, 0.5), TerrainGenerator.FROST_STONE: Color(0.45, 0.48, 0.54),
 	TerrainGenerator.ICE_RING: Color(0.45, 0.48, 0.54), TerrainGenerator.SOFT_SNOW: Color(0.95, 0.97, 1.0),
+	BEACON_LAMP: Color(1.0, 0.86, 0.56), 293: Color(0.62, 0.45, 0.27), 294: Color(0.62, 0.45, 0.27), FROST_BRICKS: Color(0.5, 0.55, 0.64),
+	FROST_SLAB: Color(0.5, 0.55, 0.64), TOP_FROST_SLAB: Color(0.5, 0.55, 0.64),
+	298: Color(0.5, 0.55, 0.64), 299: Color(0.5, 0.55, 0.64), 300: Color(0.5, 0.55, 0.64), 301: Color(0.5, 0.55, 0.64),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS, TerrainGenerator.TIDE_GLASS, AQUARIUM]
@@ -344,7 +355,7 @@ static func can_grow(plant: int, ground: int) -> bool:
 
 ## S9-7: true for a slab in the upper half of its cell.
 static func is_top_slab(id: int) -> bool:
-	return id >= TOP_PLANK_SLAB and id < TOP_PLANK_SLAB + TOP_SLABS.size()
+	return id >= TOP_PLANK_SLAB and id < TOP_PLANK_SLAB + 5 or id == TOP_FROST_SLAB
 
 
 ## The first id of the run `id` belongs to (RUNS), or `id` itself if it is in none.
@@ -365,7 +376,7 @@ static func way_of(id: int) -> int:
 ## wall stays as it hangs.)
 static func turned(id: int) -> int:
 	var start := run_start(id)
-	if not (STAIRS.has(start) or start in [FENCE, GATE, CHEST, TAPE_PLAYER, CHAIR, ARMCHAIR, BOOKSHELF, SIGN, TerrainGenerator.DRIFTWOOD, TerrainGenerator.FALLEN_LOG,
+	if not (STAIRS.has(start) or start in [FENCE, GATE, WINCH, CHEST, TAPE_PLAYER, CHAIR, ARMCHAIR, BOOKSHELF, SIGN, TerrainGenerator.DRIFTWOOD, TerrainGenerator.FALLEN_LOG,
 			DOOR, DOOR_TOP, DOOR_OPEN, DOOR_OPEN_TOP, DOOR_MIRRORED, DOOR_MIRRORED_TOP, DOOR_MIRRORED_OPEN, DOOR_MIRRORED_OPEN_TOP]):
 		return -1
 	if int(RUNS[start]) == 2:
@@ -431,7 +442,7 @@ static func placed(block: int, dir: Vector3i) -> int:
 			return block + i
 		TerrainGenerator.DRIFTWOOD, TerrainGenerator.FALLEN_LOG:
 			return block + (0 if dir.x != 0 else 1)  # lies the way the player looks
-		FENCE, GATE:
+		FENCE, GATE, WINCH:
 			return block + (0 if dir.z != 0 else 1)  # looking along z: rails along x
 	return block
 
@@ -667,6 +678,17 @@ static func boxes(id: int) -> Array[AABB]:
 			for x: float in [0.0, 0.9375]:
 				for z: float in [0.0, 0.9375]:
 					out.append(AABB(Vector3(x, 0.0, z), Vector3(0.0625, 1.0, 0.0625)))
+		BEACON_LAMP:  # a stone foot, a fire behind clear ice, and an iron cap
+			out.append(AABB(Vector3(0.125, 0.0, 0.125), Vector3(0.75, 0.125, 0.75)))
+			out.append(AABB(Vector3(0.3125, 0.125, 0.3125), Vector3(0.375, 0.125, 0.375)))
+			out.append(AABB(Vector3(0.1875, 0.25, 0.1875), Vector3(0.625, 0.5, 0.625)))
+			out.append(AABB(Vector3(0.125, 0.75, 0.125), Vector3(0.75, 0.125, 0.75)))
+			out.append(AABB(Vector3(0.375, 0.875, 0.375), Vector3(0.25, 0.125, 0.25)))
+		WINCH:  # two stands, a drum of rope between them, and a crank on one side
+			for part: AABB in [AABB(Vector3(0.0625, 0.0, 0.1875), Vector3(0.125, 0.75, 0.625)), AABB(Vector3(0.8125, 0.0, 0.1875), Vector3(0.125, 0.75, 0.625)),
+					AABB(Vector3(0.1875, 0.3125, 0.28125), Vector3(0.625, 0.4375, 0.4375)), AABB(Vector3(0.1875, 0.0, 0.3125), Vector3(0.625, 0.125, 0.375)),
+					AABB(Vector3(0.9375, 0.46875, 0.46875), Vector3(0.0625, 0.4375, 0.0625))]:
+				out.append(part if way == 0 else AABB(Vector3(part.position.z, part.position.y, part.position.x), Vector3(part.size.z, part.size.y, part.size.x)))
 		HARBOUR_BELL:  # a stout frame (the bell itself: SeaThings)
 			out.append(AABB(Vector3(0.0, 0.0, 0.375), Vector3(0.125, 0.875, 0.25)))
 			out.append(AABB(Vector3(0.875, 0.0, 0.375), Vector3(0.125, 0.875, 0.25)))
@@ -888,7 +910,7 @@ static func shaped_model(id: int, opaque: Material, cutout: Material, glow: Mate
 		var moved := SurfaceTool.new()
 		moved.append_from(boxes_mesh(_gate_across(way), tiles_for(id)), 0, Transform3D(Basis.IDENTITY, Vector3(gate_swing_dir(way)) * 0.5))
 		m.mesh = moved.commit()
-	m.set_material_override(0, glow if id in [TORCH, SKYSTONE_LAMP, WAYSTONE, LIGHT_DOOR_OPEN] else (cutout if is_ladder(id) or is_vine(id) else opaque))
+	m.set_material_override(0, glow if id in [TORCH, SKYSTONE_LAMP, WAYSTONE, LIGHT_DOOR_OPEN, BEACON_LAMP] else (cutout if is_ladder(id) or is_vine(id) else opaque))
 	m.collision_aabbs = parts
 	m.culls_neighbors = false
 	if id == TORCH or id == LIGHT_DOOR_OPEN or is_vine(id):
@@ -1320,6 +1342,15 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.AQUARIUM)
 		HARBOUR_BELL:
 			return all.call(BlockTextures.Tile.PLANKS)
+		BEACON_LAMP:
+			var l: Array[int] = all.call(BlockTextures.Tile.BEACON_LAMP)
+			l[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.FROST_BRICKS
+			l[VoxelBlockyModel.SIDE_NEGATIVE_Y] = BlockTextures.Tile.FROST_BRICKS
+			return l
+		WINCH:
+			return all.call(BlockTextures.Tile.WINCH)
+		FROST_BRICKS:
+			return all.call(BlockTextures.Tile.FROST_BRICKS)
 		AIR_STONE:
 			return all.call(BlockTextures.Tile.AIR_STONE)
 		WIND_TOWER:

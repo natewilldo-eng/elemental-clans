@@ -42,7 +42,7 @@ Once the Salvor is beaten a wind blows from the raft over Bellhaven to the foot 
 | 2 (S25-2) | What there is to do on each step, what lives in the ice and does not like visitors | done (2026-12-31) |
 | 3 (S25-3) | Who sits at the top, and why the beacon is cold. As hard and as unpredictable as the Stormwright | done (2026-12-31) |
 | 4 (S25-4) | Whom to befriend: the hearthback, to ride on | done (2026-12-31) |
-| 5 | What comes home: a beacon lamp, a sled winch, ice to build with, rings for the hook | idea |
+| 5 | What comes home: a beacon lamp, a sled winch, ice to build with, rings for the hook | done (2026-12-31) |
 
 ## What there is to do on the way up (S25-2)
 
@@ -88,6 +88,15 @@ you down.
 - Pushed against a wall of snow, ice or frost stone it climbs. Let go, and it slides down slowly, holding on.
 - It does not slip on ice or sink into soft snow, and the dark mist does not slow it. It swims with its back out of the water, and lands softly.
 - It stays out of fights (Lightspire, the Storm Isles, the sea, the summit): its rider has to get down. It never sits in a jeep or a boat.
+
+## What comes home (S25-5)
+
+- **Ice**: blue ice from snow, glass ice from blue ice (workbench). As slippery at home as on the mountain. **Froststone** makes bricks, stairs and slabs.
+- **Iron rings** (froststone and iron): a hook thrown near one always holds, even in glass ice.
+- **Beacon lamp** (glass ice, light shards, iron): for 24 blocks round it no dark mist and nothing dark; fallen snow melts near it, and on the cold mountain it warms
+  as far as 14 blocks. It can be made before the Rimewarden is beaten, to take a warm place along.
+- **Sled winch** (planks, iron, grass), for the top of a sledding hill. Right click pulls the nearest sled up, or the one you sit on, train and all, over anything in the
+  way, from as far as 64 blocks. At the top it is turned round. S or another right click lets go.
 
 ## What does not change
 

@@ -46,6 +46,7 @@ var signs: SignSync
 var waystones: WaystoneSync
 var wind_towers: WindTowers
 var sea_things: SeaThings
+var beacon_lamps: BeaconLamps
 var light_works: LightWorks
 var sails: SailSync
 ## Host only: grows planted saplings into trees.
@@ -898,6 +899,10 @@ func _start(p_seed: int) -> void:
 	if block_lights != null and get_node_or_null("FarPlaces") != null:
 		(get_node("FarPlaces") as FarPlaces).lights = block_lights.chooser
 	add_child(day_night)
+	beacon_lamps = BeaconLamps.new()  # S25-5
+	beacon_lamps.name = "BeaconLamps"
+	add_child(beacon_lamps)
+	beacon_lamps.setup(building, block_lights.chooser if block_lights != null else null, snow)
 	_setup_mist()
 	sleep.setup(building, day_night, 1 if edit_sync.is_host else 0)
 	snowballs.npcs = npc_sync
@@ -1434,6 +1439,9 @@ func _start_terrain() -> void:
 	BlockLibrary.last_materials.append(snow.drifts.material)  # (SilenceView tells them all where no snow lies)
 	snow.on = christmas.snows
 	snow.lies = func() -> float: return day_night.snow_lying() if day_night != null else 0.0  # (made later than this)
+	if beacon_lamps != null:  # (they may come before or after it)
+		beacon_lamps.snow = snow
+		snow.warm = beacon_lamps.melts
 	building.block_changed.connect(func(cell: Vector3i, _old: int, _new: int) -> void: snow.changed(cell))
 	add_child(snow)
 	if DisplayServer.get_name() != "headless":
@@ -1710,6 +1718,8 @@ func _setup_local_player() -> void:
 			prompt.show_message(read_vane())
 		elif building.block_at(cell) == BlockLibrary.HARBOUR_BELL:
 			sea_things.request_ring(cell)
+		elif BlockLibrary.run_start(building.block_at(cell)) == BlockLibrary.WINCH:
+			sleds.request_winch(cell)
 		elif building.block_at(cell) == BlockLibrary.WIND_TOWER:
 			wind_towers.request_turn(cell)
 		elif lightspire.spire_at(cell) >= 0:

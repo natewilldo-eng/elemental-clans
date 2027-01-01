@@ -517,4 +517,4 @@ at the same setting, and the full tests pass.
 - [x] A huge, shaggy creature that lives on Hoarfell once the beacon burns, tamed with wheat or carrots.
 - [x] The first pet to ride: fast on snow, up a block without a jump, up walls of ice with its claws, no slipping, soft landings. For every player, with a blanket on its back.
 - [x] It stays out of fights and out of vehicles, and nobody gets stuck on it (sitting, sleeping, dazed, fights, given away).
-- [ ] What comes home from Hoarfell: beacon lamp, sled winch, ice to build with, rings for the hook.
+- [x] What comes home from Hoarfell (S25-5): beacon lamp, sled winch, ice and froststone to build with, rings for the hook.

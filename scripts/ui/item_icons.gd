@@ -284,7 +284,7 @@ static func _building_block(block: int, tiles: Array[int]) -> Image:
 					img.set_pixelv(to, c)
 		return img
 	match BlockLibrary.run_start(block):
-		BlockLibrary.CHAIR, BlockLibrary.ARMCHAIR, BlockLibrary.TABLE, BlockLibrary.SKYSTONE_LAMP, BlockLibrary.SIGN, BlockLibrary.WAYSTONE, BlockLibrary.PET_POST, BlockLibrary.WIND_CHIMES, BlockLibrary.WEATHER_VANE, BlockLibrary.WIND_TOWER:
+		BlockLibrary.CHAIR, BlockLibrary.ARMCHAIR, BlockLibrary.TABLE, BlockLibrary.SKYSTONE_LAMP, BlockLibrary.SIGN, BlockLibrary.WAYSTONE, BlockLibrary.PET_POST, BlockLibrary.WIND_CHIMES, BlockLibrary.WEATHER_VANE, BlockLibrary.WIND_TOWER, BlockLibrary.BEACON_LAMP, BlockLibrary.WINCH:
 			return boxes_picture(BlockLibrary.boxes(BlockLibrary.run_start(block) + (3 if BlockLibrary.RUNS.has(BlockLibrary.run_start(block)) else 0)), tiles)
 		BlockLibrary.HARBOUR_BELL:
 			return _harbour_bell()

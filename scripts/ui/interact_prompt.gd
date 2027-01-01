@@ -203,7 +203,7 @@ func _process(delta: float) -> void:
 			_target = boats.spot_in_view(eye, forward, _blocked)
 	if sleds != null:
 		if sleds.riding():
-			_target = {"type": "sled_out", "key": "sled"}
+			_target = {"type": "sled_out", "key": "sled", "winch": (sleds as SledSync).winch_word(sleds.local_peer)}
 		elif _target.is_empty():
 			_target = sleds.spot_in_view(eye, forward, _blocked)
 	if subs != null:
@@ -357,6 +357,8 @@ func door_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 		return {"type": "heartstone", "key": "heartstone", "cell": hit.position}
 	if id == BlockLibrary.WAYSTONE:
 		return {"type": "waystone", "key": "waystone", "cell": hit.position, "name": waystones.names.get(hit.position, "") if waystones != null else ""}
+	if BlockLibrary.run_start(id) == BlockLibrary.WINCH and sleds != null:
+		return {"type": "winch", "key": "winch", "cell": hit.position}
 	if id == BlockLibrary.WIND_TOWER:
 		return {"type": "windtower", "key": "windtower", "cell": hit.position}
 	if id == BlockLibrary.HARBOUR_BELL:
@@ -401,7 +403,9 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 	if spot.type == "snowman":
 		return Strings.t("ui.interact.snowman")
 	if spot.type in ["boat_out", "sled_out", "sub_out"]:
-		return Strings.t("ui.interact.jeep_out")
+		return Strings.t("ui.interact.jeep_out") + ("\n" + Strings.t("ui.interact.winch_%s" % str(spot.winch)) if str(spot.get("winch", "")) != "" else "")
+	if spot.type == "winch":
+		return Strings.t("ui.interact.winch")
 	if spot.type == "fin":
 		return Strings.t("ui.interact.fin", {"name": str(spot.name)})
 	if spot.type == "ride":
@@ -548,6 +552,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		(sleds as SledSync).request_hook()  # S18-3
 		get_viewport().set_input_as_handled()
 		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and not _note.visible \
+			and str(_target.get("winch", "")) != "" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		(sleds as SledSync).request_winch(null)  # S25-5
+		get_viewport().set_input_as_handled()
+		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	if _note.visible and (event.physical_keycode == KEY_E or event.keycode == KEY_ESCAPE):
@@ -651,6 +660,8 @@ func interact(spot: Dictionary) -> void:
 		waystone_chosen.emit(spot.cell)
 	elif spot.type == "harbour_bell":
 		bell_chosen.emit(spot.cell)
+	elif spot.type == "winch":
+		(sleds as SledSync).request_winch(spot.cell)
 	elif spot.type == "windtower":
 		wind_tower_chosen.emit(spot.cell)
 	elif spot.type == "vane":

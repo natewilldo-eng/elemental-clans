@@ -155,6 +155,13 @@ static func paint(img: Image, kind: int, variant: int) -> bool:
 		BlockTextures.Tile.FROST_STONE:
 			_stone(img, shared, own, Color(0.44, 0.47, 0.54))
 			_specks(img, own, 9, Color(0.84, 0.9, 0.96))
+		BlockTextures.Tile.FROST_BRICKS:
+			_bricks(img, own)
+			for y in T:
+				for x in T:
+					var v := img.get_pixel(x, y).get_luminance()
+					img.set_pixel(x, y, Color(v * 0.92, v * 1.03, v * 1.24))
+			_specks(img, own, 5, Color(0.84, 0.9, 0.96))
 		BlockTextures.Tile.ICE_RING:
 			_stone(img, shared, own, Color(0.44, 0.47, 0.54))
 			_specks(img, own, 6, Color(0.84, 0.9, 0.96))

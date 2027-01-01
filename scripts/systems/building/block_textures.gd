@@ -78,8 +78,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# From Bellhaven, for home (S24-4)
 	AQUARIUM, AIR_STONE,
 	# Hoarfell (S25-1), in the order of the blocks
-	BLUE_ICE, GLASS_ICE, FROST_STONE, ICE_RING }
-const TILE_COUNT := 153
+	BLUE_ICE, GLASS_ICE, FROST_STONE, ICE_RING,
+	# From Hoarfell, for home (S25-5)
+	BEACON_LAMP, WINCH, FROST_BRICKS }
+const TILE_COUNT := 156
 ## Bark on its side -> the bark it is.
 const LYING_OF := {Tile.LOG_LYING: Tile.LOG_SIDE, Tile.BIRCH_LYING: Tile.BIRCH_SIDE, Tile.PINE_LYING: Tile.PINE_SIDE, Tile.ELDER_LYING: Tile.ELDER_SIDE}
 
@@ -189,7 +191,7 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_kiln(img, rng, false)
 		Tile.KILN_TOP:
 			_kiln(img, rng, true)
-		Tile.FABRIC, Tile.BOOKS, Tile.LAMP, Tile.SIGN, Tile.PET_BED_TOP, Tile.PET_POST, Tile.WIND_CHIMES, Tile.WEATHER_VANE, Tile.LIGHT_DOOR, Tile.LIGHT_LIFT, Tile.LIGHT_LIFT_ON, Tile.AQUARIUM, Tile.AIR_STONE:
+		Tile.FABRIC, Tile.BOOKS, Tile.LAMP, Tile.SIGN, Tile.PET_BED_TOP, Tile.PET_POST, Tile.WIND_CHIMES, Tile.WEATHER_VANE, Tile.LIGHT_DOOR, Tile.LIGHT_LIFT, Tile.LIGHT_LIFT_ON, Tile.AQUARIUM, Tile.AIR_STONE, Tile.BEACON_LAMP, Tile.WINCH:
 			_furniture(img, rng, kind)
 		Tile.RUG_RED:
 			_rug(img, rng, Color(0.7, 0.24, 0.22))
@@ -672,6 +674,17 @@ static func _furniture(img: Image, rng: RandomNumberGenerator, kind: int) -> voi
 					c = Color(0.7, 0.83, 0.83).darkened(rng.randf() * 0.06)
 					if (x * 5 + y * 11) % 23 < 2 or (x * 7 + y * 3) % 29 == 0:
 						c = Color(0.36, 0.52, 0.56)
+				Tile.BEACON_LAMP:  # a flame behind ice, stone above and below
+					c = Color(0.42, 0.46, 0.54).darkened(0.12 if y % 4 == 3 else 0.0)
+					if y >= 8 and y < 24:
+						var flame := Vector2(x - 15.5, (y - 17.0) * 0.8).length()
+						c = Color(1.0, 0.97, 0.82) if flame < 3.5 else Color(1.0, 0.86, 0.5) if flame < 6.0 else Color(0.95, 0.8, 0.56).lerp(Color(0.8, 0.9, 0.95), clampf((flame - 6.0) / 5.0, 0.0, 1.0))
+						if x in [6, 25] or y in [8, 23]:
+							c = Color(0.3, 0.33, 0.4)
+				Tile.WINCH:  # wood, with rope wound round the middle
+					c = Color(0.46, 0.31, 0.18).darkened(0.12 if x % 7 == 0 else 0.0)
+					if x > 5 and x < 26 and y > 7 and y < 23:
+						c = Color(0.92, 0.78, 0.52).darkened(0.34 if (x + y / 9) % 3 == 0 else 0.0)
 				Tile.LIGHT_DOOR:  # panes of light crystal in a brass frame, a sun in the middle
 					var far := Vector2(x - 15.5, y - 15.5).length()
 					c = Color(0.99, 0.88, 0.64).lightened(0.18 if (x + y) % 9 < 2 else 0.0)

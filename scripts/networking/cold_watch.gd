@@ -26,7 +26,7 @@ var left: Dictionary = {}  # peer -> 0..1
 var without: Dictionary = {}  # peer -> seconds without any warmth
 ## HOST. Player ID -> which camp they were at last.
 var camps: Dictionary = {}
-## The hearths that players have put up on the mountain.
+## The hearths and beacon lamps (S25-5) that players have put up on the mountain -> how far they warm.
 var hearths: Dictionary = {}
 var _since := 0.0
 var _said_first := false
@@ -52,8 +52,8 @@ func setup(p_building: BuildingController, p_health: HealthSync, p_seed: int, ho
 
 
 func _note(cell: Vector3i, id: int) -> void:
-	if id == BlockLibrary.HEARTH and Hoarfell.near(world_seed, Vector3(cell)):
-		hearths[cell] = true
+	if id in [BlockLibrary.HEARTH, BlockLibrary.BEACON_LAMP] and Hoarfell.near(world_seed, Vector3(cell)):
+		hearths[cell] = Cold.FIRE if id == BlockLibrary.HEARTH else BeaconLamps.WARM
 	else:
 		hearths.erase(cell)
 
@@ -87,7 +87,7 @@ func camp_near(at: Vector3) -> int:
 func where(at: Vector3) -> String:
 	if Hoarfell.calm or not Hoarfell.near(world_seed, at) or at.y > Hoarfell.TOP + 45.0 or at.y < TerrainGenerator.SEA_LEVEL - 4.0:
 		return ""
-	if camp_near(at) >= 0 or hearths.keys().any(func(c: Vector3i) -> bool: return at.distance_to(Vector3(c) + Vector3(0.5, 0, 0.5)) < Cold.FIRE):
+	if camp_near(at) >= 0 or hearths.keys().any(func(c: Vector3i) -> bool: return at.distance_to(Vector3(c) + Vector3(0.5, 0, 0.5)) < float(hearths[c])):
 		return "fire"
 	return "wet" if BlockLibrary.is_water(building.block_at(Vector3i((at + Vector3(0, 0.4, 0)).floor()))) else "out"
 

@@ -66,6 +66,8 @@ class Boat:
 	var behind := 0
 	var trail: Array[Vector3] = []
 	var rope := 0.0
+	## S25-5 (sleds): the winch that pulls it up (its cell), or null.
+	var winch: Variant = null
 
 
 ## What differs for a sled.

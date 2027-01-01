@@ -36,6 +36,8 @@ var tool: Object
 var on := false
 var lies: Callable
 var amount := 0.0
+## S25-5: Callable(column) -> bool: snow melts there, by a beacon lamp. Optional.
+var warm: Callable
 
 ## S15-5: the snow banked up between blocks.
 var drifts: SnowDrifts
@@ -199,6 +201,8 @@ func _measure(c: Vector2i, y: int) -> void:
 	if not Rect2i(_corner, Vector2i(SIDE, SIDE)).has_point(c):
 		return  # (left behind while it waited)
 	var top := top_at(c, y)
+	if top != UNKNOWN and not _is_bare(top) and warm.is_valid() and bool(warm.call(c)):
+		top += 1.0 + BARE
 	var s := slot_of(c)
 	if _tops[s] != top:
 		_tops[s] = top
