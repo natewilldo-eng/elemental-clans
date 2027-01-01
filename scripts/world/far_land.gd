@@ -237,6 +237,8 @@ static func build(p_seed: int, t: Vector2i, tint: BiomeTint) -> Array:
 				c = GROUND.snow
 			elif Hoarfell.on(p_seed, x, z):
 				c = GROUND.ice if steep > 1.2 else GROUND.snow
+			elif Sandhallow.on(p_seed, x, z):
+				c = GROUND.sand
 			elif h >= TerrainGenerator.TREELINE or steep > 1.1:
 				c = GROUND.stone
 			elif h < sea + 3 and TerrainGenerator.coast_weight(p_seed, x, z) > 0.5:

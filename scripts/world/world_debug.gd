@@ -32,6 +32,7 @@ func register(console: DebugConsole) -> void:
 	console.add_command("storm", cmd_storm)
 	console.add_command("deep", cmd_deep)
 	console.add_command("cold", cmd_cold)
+	console.add_command("sand", cmd_sand)
 	console.add_command("fight", cmd_fight)
 	console.add_command("arms", cmd_arms)
 	console.add_command("town", cmd_town)
@@ -293,6 +294,21 @@ func cmd_deep(args: PackedStringArray) -> String:
 		return Strings.t("debug.deep")
 	(w.local_player as PlayerController).respawn(Bellhaven.square_spot(w.world_seed) if args.size() > 0 and args[0] in ["city", "free"] else Bellhaven.raft_spot(w.world_seed))
 	return Strings.t("debug.deep")
+
+
+## S27-1: /sand [1 or 2]: to a camp of Sandhallow, with a fan; /sand storm: one sets out now (host).
+func cmd_sand(args: PackedStringArray) -> String:
+	if not w.edit_sync.is_host or w.local_player == null:
+		return Strings.t("debug.host_only")
+	if not Sandhallow.exists():
+		return Strings.t("debug.sand_no")
+	if args.size() > 0 and args[0] == "storm":
+		w.sand.bring_storm()
+		return Strings.t("debug.sand_storm")
+	if w.building.inventory.count(PalmFan.ITEM) == 0:
+		w.building.inventory.add(PalmFan.ITEM, 1)
+	(w.local_player as PlayerController).respawn(Sandhallow.camp_spot(w.world_seed, clampi(args[0].to_int() - 1, 0, 1) if args.size() > 0 else 0))
+	return Strings.t("debug.sand")
 
 
 ## S25-1: /cold [1 to 4]: to a camp of Hoarfell, with a hook and a coat; /cold win: the piece of the step you are on; /cold beacon: all three (host).

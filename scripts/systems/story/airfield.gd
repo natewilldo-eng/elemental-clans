@@ -149,7 +149,7 @@ static func _is_free(world_seed: int, at: Vector2i, turn: int, used: Dictionary,
 	if not Regions.places_near(world_seed, c, PLACES_CLEAR).is_empty() or not Ruins.hearts_near(world_seed, c, CITY_CLEAR).is_empty() \
 			or not Mazes.near(world_seed, c, 80.0).is_empty() or not Caves.near(world_seed, c, 85.0).is_empty() or not SkyIslands.near(world_seed, c, 90.0).is_empty():
 		return false
-	return TerrainGenerator.biome_at(world_seed, at.x, at.y) not in ["ruinwood", "highlands", "lightspire", "hoarfell"]
+	return TerrainGenerator.biome_at(world_seed, at.x, at.y) not in ["ruinwood", "highlands", "lightspire", "hoarfell", "sandhallow"]
 
 
 ## The cells of every tree that stands on the field, from the top down: an airfield has none.

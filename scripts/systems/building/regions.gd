@@ -132,7 +132,7 @@ static func _find(world_seed: int, q: Vector2i) -> Dictionary:
 		if Vector2(c).length() < HOME:
 			continue
 		var biome := TerrainGenerator.biome_at(world_seed, c.x, c.y)
-		if Lightspire.shore(world_seed, c.x, c.y) < 60.0 and TerrainGenerator.version >= 14 or biome in ["lightspire", "hoarfell"] or not Ruins.hearts_near(world_seed, Vector2(c), 48.0).is_empty():
+		if Lightspire.shore(world_seed, c.x, c.y) < 60.0 and TerrainGenerator.version >= 14 or biome in ["lightspire", "hoarfell", "sandhallow"] or not Ruins.hearts_near(world_seed, Vector2(c), 48.0).is_empty():
 			continue
 		var found := {}
 		if village_first and TerrainGenerator.version >= 8:

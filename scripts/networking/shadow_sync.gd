@@ -199,7 +199,7 @@ func lens_shone(eye: Vector3) -> int:
 ## HOST. Where a new gloomwisp may come out of the dark near a player at `at`, or Vector3.INF.
 func spawn_point_near(at: Vector3) -> Vector3:
 	var h := _hour()
-	if Bellhaven.near(world_seed, at) or Hoarfell.near(world_seed, at) or not rules.in_the_dark(at, lights, ranges):
+	if Bellhaven.near(world_seed, at) or Hoarfell.near(world_seed, at) or Sandhallow.near(world_seed, at) or not rules.in_the_dark(at, lights, ranges):
 		return Vector3.INF  # a player in the light is safe
 	for attempt in 6:
 		var a := rng.randf() * TAU

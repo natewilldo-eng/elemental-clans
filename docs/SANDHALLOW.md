@@ -1,8 +1,8 @@
-# Sandhallow: the tenth land (plan)
+# Sandhallow: the tenth land
 
 Beyond Hoarfell lies a land of golden dunes with a city asleep underneath. Only the tips of its towers look out. It was green once, until somebody
 stopped up its spring. The user chose the desert on 2027-01-01 (docs of the lands before: LIGHTSPIRE, STORM_ISLES, BELLHAVEN, HOARFELL).
-Nothing of this is built yet; names and numbers may change.
+Step 1 is built (2027-01-01); the rest is a plan, and names and numbers may change.
 
 ## What it is
 
@@ -17,8 +17,8 @@ Nothing of this is built yet; names and numbers may change.
 
 ## Two new things to play with
 
-- **The wind fan**, made at a workbench. Hold right click and it blows loose sand away, a wide patch at a time. It works on sand and fallen snow in the
-  whole world. It also pushes creatures back, puffs a friend up onto a ledge, and fills a sail.
+- **The wind fan**, made by hand from palm leaves. (In the game it is the **Palm Fan**: there was a Breeze Fan already.) Hold right click and it blows loose sand away, a wide patch at a time. It works on sand and fallen snow in the
+  whole world. It also puffs a friend up onto a ledge. Pushing creatures back and filling a sail come with step 2.
 - **The sand skiff**, a boat on runners with a sail, for two and a pet. Fast on sand, and it leaps off the crest of a dune. Found broken in step 2, and
   mended; after that one can build more.
 
@@ -30,13 +30,23 @@ Once Hoarfell's beacon burns, a warm wind blows from its foot to the first dune,
 
 | Step | What |
 |------|------|
-| 1 | The land: dunes, the sleeping city, storms, mirages, two camps at wells, the wind fan, the way there |
+| 1 (built) | The land: dunes, the sleeping city, storms, mirages, two camps at wells, the wind fan, the way there |
 | 2 | Three places to solve, the sand skiff, and what lives in the sand |
 | 3 | Madam Gilt and her digging machine |
 | 4 | The spring runs again, the land turns green, and whom to befriend: the strider |
 | 5 | What comes home |
 
 Each can be played when it is done, as with Hoarfell.
+
+## How step 1 came out
+
+- There is room in every world tried; in the family's it lies 290 blocks from Hoarfell, and nobody had built there.
+- Houses are joined by doors and passages, so the whole city can be walked without digging; digging down from a glow is the short way in. Ten of them at
+  most have a chest.
+- A storm comes every five and a half minutes and takes about half a minute to pass. Its clock is the host's own, not the hour of the day, so sleeping does
+  not skip one. It covers what was dug into the sand, but nothing within a few blocks of anything built, and nothing near a player.
+- No rain and no snow fall there. Whoever faints wakes by the nearer well.
+- Nothing new is saved: format 63 stays. Terrain 18, protocol 105. Debug: `/sand [1|2]`, `/sand storm`.
 
 ## Three places (step 2)
 

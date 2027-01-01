@@ -52,6 +52,8 @@ signal pack_full(item: String)
 ## the hand (placed, picked).
 signal struck(cell: Vector3i, id: int)
 signal tapped
+## S27-1: a puff of the palm fan has gone at the loose `id` in `cell`.
+signal fanned(cell: Vector3i, id: int)
 
 ## About how long one swing takes while digging (seconds).
 const SWING_SECONDS := 0.36
@@ -153,6 +155,30 @@ func _in_jeep() -> bool:
 	return body is PlayerController and (body as PlayerController).riding
 
 
+var _fans := 0.0
+var _pushes := 0.0
+
+
+## S27-1: the palm fan blows as long as right click is held: a puff at the sand in view, if it is in reach, and now and then a push for whoever stands
+## before it.
+func fan_step(delta: float, held: bool) -> void:
+	_fans = maxf(_fans - delta, 0.0)
+	_pushes = maxf(_pushes - delta, 0.0)
+	if not held or selected_item() != PalmFan.ITEM or _in_jeep() or _no_aim() or at_something():
+		return
+	if _pushes <= 0.0:
+		_pushes = PalmFan.PUSHES
+		tool_used.emit(PalmFan.ITEM)
+		tapped.emit()
+	if _fans > 0.0:
+		return
+	_fans = PalmFan.EVERY
+	var hit := _voxel_tool.raycast(camera.global_position, -camera.global_basis.z, PalmFan.REACH)
+	if hit != null and controller.workable(_voxel_tool.get_voxel(hit.position), PalmFan.ITEM):
+		fanned.emit(hit.position, _voxel_tool.get_voxel(hit.position))
+		controller.request_work(hit.position, selected, camera.global_position)
+
+
 ## S8-15: no aiming while the player looks at themselves from in front.
 func _no_aim() -> bool:
 	return body is PlayerController and (body as PlayerController).sees_own_face()
@@ -160,6 +186,7 @@ func _no_aim() -> bool:
 
 func _process(_delta: float) -> void:
 	eat_step(_delta, Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
+	fan_step(_delta, Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
 	if _in_jeep() or _no_aim():
 		has_target = false
 		breaking = false
@@ -197,6 +224,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			else:
 				(body as PlayerController).let_go()
 			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and selected_item() == PalmFan.ITEM and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not at_something():
+		get_viewport().set_input_as_handled()  # (fan_step)
 	elif event is InputEventMouseButton and LightWeapons.is_weapon(selected_item()) and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] \
 			and (event.button_index == MOUSE_BUTTON_LEFT or fighting() or not at_something()):
 		pass  # (CombatView's)

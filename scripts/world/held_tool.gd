@@ -70,7 +70,7 @@ static func has_shape(p_item: String) -> bool:
 
 static func _mesh_of(p_item: String) -> ArrayMesh:
 	if not _meshes.has(p_item):
-		_meshes[p_item] = SoftShape.mesh(_light(p_item)) if LightWeapons.is_weapon(p_item) or p_item == EarthWork.ITEM else SoftShape.mesh(_grapple()) if p_item == Grapple.ITEM else SoftShape.mesh(_bell()) if p_item == ThiefSync.BELL else SoftShape.mesh(_glass()) if p_item == ShipSync.GLASS else PetShape.mesh(_rod() if p_item == Fishing.ROD else boxes(p_item, _registry.dig_kind(p_item)))
+		_meshes[p_item] = SoftShape.mesh(_light(p_item)) if LightWeapons.is_weapon(p_item) or p_item == EarthWork.ITEM else SoftShape.mesh(_palm_fan()) if p_item == PalmFan.ITEM else SoftShape.mesh(_grapple()) if p_item == Grapple.ITEM else SoftShape.mesh(_bell()) if p_item == ThiefSync.BELL else SoftShape.mesh(_glass()) if p_item == ShipSync.GLASS else PetShape.mesh(_rod() if p_item == Fishing.ROD else boxes(p_item, _registry.dig_kind(p_item)))
 	return _meshes[p_item]
 
 
@@ -157,6 +157,18 @@ static func _light(p_item: String) -> Array:
 		SoftShape.shape(Vector3(0.035, 0.8, 0.115), Vector3(0, 0.55, 0), LIGHT.darkened(0.06), Vector3.ZERO, SoftShape.BLOCK, 0.72, 1.0),
 		SoftShape.shape(Vector3(0.05, 0.7, 0.04), Vector3(0, 0.5, 0), LIGHT.lightened(0.5), Vector3.ZERO, SoftShape.BLOCK, 0.5, 1.0),
 		SoftShape.shape(Vector3(0.033, 0.16, 0.08), Vector3(0, 0.99, 0), LIGHT.lightened(0.25), Vector3.ZERO, SoftShape.BLOCK, 0.05, 1.0)]
+
+
+## S27-1: a palm fan: seven leaves spread out over a wrapped grip.
+static func _palm_fan() -> Array:
+	var out := [SoftShape.shape(Vector3(0.055, 0.5, 0.055), Vector3(0, 0.02, 0), Color(0.58, 0.42, 0.25), Vector3.ZERO, SoftShape.PILL), SoftShape.shape(Vector3(0.13, 0.1, 0.075), Vector3(0, 0.27, 0), Color(0.86, 0.68, 0.36))]
+	for i in 7:
+		var a := (i - 3) * 0.33
+		var tall := 0.62 - 0.03 * absi(i - 3)
+		var green := Color(0.47, 0.68, 0.3) if i % 2 == 0 else Color(0.38, 0.58, 0.25)
+		out.append(SoftShape.shape(Vector3(0.17, tall, 0.03), Vector3(-sin(a) * tall * 0.5, 0.3 + cos(a) * tall * 0.5, 0.012 * (i % 2)), green, Vector3(0, 0, a), SoftShape.BLOCK, 0.45, 0.9))
+		out.append(SoftShape.shape(Vector3(0.022, tall * 0.9, 0.045), Vector3(-sin(a) * tall * 0.45, 0.3 + cos(a) * tall * 0.45, 0.012 * (i % 2)), Color(0.8, 0.78, 0.45), Vector3(0, 0, a), SoftShape.BLOCK))
+	return out
 
 
 ## What a tool's head is made of, by its colour: wood, stone, iron (S8-12) or skystone (S6-20).

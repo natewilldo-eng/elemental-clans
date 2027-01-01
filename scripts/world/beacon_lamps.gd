@@ -47,6 +47,8 @@ func _put(cell: Vector3i, there: bool) -> void:
 
 ## Whether the snow in column `c` melts.
 func melts(c: Vector2i) -> bool:
+	if building != null and Sandhallow.on(building.edit_log.world_seed, c.x, c.y):
+		return true  # (S27-1: no snow lies in the desert)
 	for cell: Vector3i in cells:
 		var far := Vector2(c - Vector2i(cell.x, cell.z)).length()
 		if far < MELTS - 0.8 + 0.8 * sin(c.x * 1.7 + c.y * 2.3):  # (with a ragged edge)

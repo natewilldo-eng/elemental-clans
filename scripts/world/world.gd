@@ -118,6 +118,8 @@ var deep_view: DeepView
 var storm: StormSync
 var tides: TideSync
 var frost: FrostSync
+var sand: SandSync
+var sand_view: SandView
 var frost_view: FrostView
 var rime: RimeSync
 var rime_view: RimeView
@@ -394,6 +396,9 @@ func _ready() -> void:
 	frost = FrostSync.new()
 	frost.name = "FrostSync"  # same path on every peer: its RPCs depend on it
 	add_child(frost)
+	sand = SandSync.new()
+	sand.name = "SandSync"  # same path on every peer: its RPCs depend on it
+	add_child(sand)
 	rime = RimeSync.new()
 	rime.name = "RimeSync"  # same path on every peer: its RPCs depend on it
 	add_child(rime)
@@ -1915,7 +1920,7 @@ func _setup_local_player() -> void:
 	interactor.tool_used.connect(func(item: String) -> void: elements.request_use(item, -camera.global_basis.z))
 	p.can_glide = func() -> bool: return registry.tool_kind(interactor.selected_item()) == "air"
 	interactor.selection_changed.connect(func(_i: int) -> void:
-		var hint: String = TOOL_HINTS.get(registry.tool_kind(interactor.selected_item()), "")
+		var hint: String = "ui.tool.hint_fan" if interactor.selected_item() == PalmFan.ITEM else TOOL_HINTS.get(registry.tool_kind(interactor.selected_item()), "")
 		if hint != "":
 			prompt.show_message(Strings.t(hint))
 		elif interactor.selected_item() == ShipSync.GLASS:
@@ -2535,6 +2540,8 @@ func _setup_lightspire() -> void:
 			var fire: Variant = cold.camp_for(peer, at)
 			if fire != null:
 				return fire
+			if Sandhallow.near(world_seed, at):  # S27-1
+				return Sandhallow.wake_spot(world_seed, at)
 			if Bellhaven.deep_down(world_seed, at):
 				return Bellhaven.square_spot(world_seed)
 			if at.distance_to(Bellhaven.bell_up(world_seed)) < 40.0 and Bellhaven.exists():
@@ -2634,7 +2641,7 @@ func _setup_deep() -> void:
 		if not body is Node3D or not is_instance_valid(body):
 			return false
 		var at := (body as Node3D).global_position
-		return (body is PlayerController and (body as PlayerController).hook != Vector3.ZERO) or Hoarfell.in_wind(world_seed, at) or Bellhaven.in_wind(world_seed, at) or Bellhaven.deep_down(world_seed, at) and not Bellhaven.in_dome(world_seed, at + Vector3.UP)
+		return (body is PlayerController and (body as PlayerController).hook != Vector3.ZERO) or Hoarfell.in_wind(world_seed, at) or Sandhallow.in_wind(world_seed, at) or Bellhaven.in_wind(world_seed, at) or Bellhaven.deep_down(world_seed, at) and not Bellhaven.in_dome(world_seed, at + Vector3.UP)
 	diving_bell = DivingBell.new()
 	diving_bell.name = "DivingBell"
 	diving_bell.me = storm_winds.me
@@ -2684,7 +2691,9 @@ func _setup_frost(seconds: Callable) -> void:
 			story.told.emit(Strings.t("ui.frost.full")))
 	rime.told.connect(func(what: String) -> void:
 		if what == "lit" and story.me.is_valid() and Hoarfell.near(world_seed, story.me.call()):
-			story.told.emit(Strings.t("ui.rime.lit")))
+			story.told.emit(Strings.t("ui.rime.lit"))
+			if Sandhallow.exists():
+				story.told.emit(Strings.t("ui.sand.wind")))
 	rime.changed.connect(func() -> void:
 		if _was_warm != rime.lit:
 			_was_warm = rime.lit
@@ -2707,6 +2716,30 @@ func _setup_frost(seconds: Callable) -> void:
 	rime_view.swing = frost_view.swing
 	add_child(rime_view)
 	rime_view.setup(rime)
+
+
+## S27-1: Sandhallow: its storms, and how it looks.
+func _setup_sand() -> void:
+	sand.bodies = _player_bodies
+	sand.me = storm_winds.me
+	sand.level = combat.level
+	sand.daylight = func() -> float: return 1.0 - PetBody.night
+	sand.told.connect(func(what: String) -> void: story.told.emit(Strings.t("ui.sand.%s" % what)))
+	sand.setup(building, world_seed, 1 if edit_sync.is_host else 0)
+	if not Sandhallow.exists():
+		return
+	for p in Sandhallow.hidden(world_seed):
+		structures.add_placement(p)
+	if DisplayServer.get_name() == "headless":
+		return
+	sand_view = SandView.new()
+	sand_view.name = "SandView"
+	sand_view.camera = func() -> Camera3D: return get_viewport().get_camera_3d()
+	sand_view.daylight = sand.daylight
+	sand_view.sync = sand
+	add_child(sand_view)
+	sand_view.setup(world_seed)
+	day_night.sand = func() -> Vector2: return sand_view.amounts
 
 
 ## S24-2: the four places round Bellhaven, and the hammers of its bell.
@@ -2836,6 +2869,7 @@ func _setup_towers() -> void:
 		return StormTowers.wind_way(world_seed) * g * StormTowers.GUST
 	_setup_tides(seconds)
 	_setup_frost(seconds)
+	_setup_sand()
 	if DisplayServer.get_name() == "headless":
 		return
 	storm_towers = StormTowersView.new()

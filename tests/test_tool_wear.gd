@@ -39,7 +39,7 @@ func _free(w: Dictionary) -> void:
 func test_every_digging_tool_wears_and_can_be_mended() -> void:
 	var reg := ItemRegistry.load_file()
 	for item: String in reg.item_ids():
-		if reg.dig_kind(item) != "":
+		if reg.dig_kind(item) != "" and item != PalmFan.ITEM:  # (a leaf fan goes four times a second: it never wears)
 			assert_true(reg.uses(item) >= 75, item)
 			assert_false(reg.mend_cost(item).is_empty(), item)
 			for i: String in reg.mend_cost(item):

@@ -127,6 +127,8 @@ func handle_use(sender: int, item: Variant, forward: Variant, now_msec: int = -1
 	if kind == "air":
 		out.target = _push_target(sender, eye, dir)
 		var impulse := push_impulse(dir)
+		if item == PalmFan.ITEM:
+			impulse.y = PUSH_LIFT * PalmFan.LIFT  # (S27-1: up onto a ledge)
 		var who := _player_name(sender)
 		if out.target is int:
 			var id: int = out.target

@@ -139,7 +139,7 @@ func test_an_older_world_is_given_the_island() -> void:
 	var save := _older(Vector3i(10, 60, 10))
 	assert_eq(save.envelope.lightspire, {})
 	assert_true(WorldSave.use_terrain_of(save))
-	assert_eq([T.version, save.envelope.terrain_version, Lightspire.lit], [17, 17, {0: true}], "and the Storm Isles (S23-2) , Bellhaven (S24-1) and Hoarfell (S25-1) with it")
+	assert_eq([T.version, save.envelope.terrain_version, Lightspire.lit], [18, 18, {0: true}], "and the lands after it with it")
 	var boat: Array = save.envelope.boats[0].pos
 	assert_true(T.height_at(SEED, floori(boat[0]), floori(boat[2])) < T.SEA_LEVEL - 1, "a boat that lay there floats beside it")
 	assert_eq(save.envelope.boats[1].pos, [300.0, 23.0, 10.0])

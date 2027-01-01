@@ -19,6 +19,7 @@ const SEA_STONE := Color(0.46, 0.475, 0.48)
 const GLIMMER := Color(0.44, 0.62, 0.56)
 const SPIRESTONE := Color(0.55, 0.53, 0.62)
 const SNOW := Color(0.93, 0.95, 0.98)
+const SANDSTONE := Color(0.83, 0.68, 0.44)
 
 
 ## Draws `kind` into `img` if this style has it. Returns false (img untouched) if it does not.
@@ -172,6 +173,70 @@ static func paint(img: Image, kind: int, variant: int) -> bool:
 						img.set_pixel(x, y, Color(0.36, 0.2, 0.13) if ring < 6.9 or ring > 8.9 else Color(0.78, 0.46, 0.25) if x + y < 32 else Color(0.62, 0.35, 0.2))
 			img.fill_rect(Rect2i(12, 5, 8, 7), Color(0.36, 0.2, 0.13))
 			img.fill_rect(Rect2i(13, 6, 6, 5), Color(0.8, 0.5, 0.28))
+		BlockTextures.Tile.SANDSTONE:
+			for y in T:  # laid down in bands, the same in every variant so that they run on
+				var band := 0.045 * sin(TAU * y / T * 2.0 + 0.6) + 0.03 * sin(TAU * y / T * 5.0)
+				for x in T:
+					var wave := 0.016 * sin(TAU * x / T + y * 0.4)
+					img.set_pixel(x, y, _shade(SANDSTONE, snappedf(band + wave, 0.02)))
+			_specks(img, own, 8, SANDSTONE.darkened(0.16))
+		BlockTextures.Tile.SAND_BRICKS:
+			_bricks(img, own)
+			_sandy(img, 1.0)
+		BlockTextures.Tile.CARVED_SAND:
+			_carved(img, own)
+			_sandy(img, 1.08)
+		BlockTextures.Tile.SUN_TILE:
+			for y in T:
+				for x in T:
+					var off := Vector2(x - 15.5, y - 15.5)
+					var far := off.length()
+					var ray := absf(wrapf(off.angle() * 8.0 / TAU, -0.5, 0.5))
+					var c := Color(0.17, 0.45, 0.58).lerp(Color(0.23, 0.55, 0.66), 0.5 + 0.5 * sin(x * 0.5) * sin(y * 0.5))
+					if far < 4.6 or far > 5.6 and far < 11.5 and ray < 0.3 * (1.0 - (far - 5.6) / 6.5):
+						c = Color(0.95, 0.76, 0.36)
+					if mini(mini(x, y), mini(T - 1 - x, T - 1 - y)) == 0:
+						c = Color(0.72, 0.6, 0.42)
+					img.set_pixel(x, y, c)
+			_specks(img, own, 5, Color(0.34, 0.62, 0.7))
+		BlockTextures.Tile.PALM_SIDE:
+			_tones(img, shared, own, Color(0.6, 0.46, 0.3), 3, 0.035)
+			for y in T:
+				for x in T:
+					var ring := posmod(y + int(1.6 * sin(TAU * x / T)), 8)
+					if ring < 2:
+						img.set_pixel(x, y, img.get_pixel(x, y).darkened(0.3 if ring == 0 else 0.14))
+					elif ring == 2:
+						img.set_pixel(x, y, img.get_pixel(x, y).lightened(0.14))
+		BlockTextures.Tile.PALM_TOP:
+			_rings(img, own, Color(0.74, 0.6, 0.4), Color(0.5, 0.37, 0.24))
+		BlockTextures.Tile.PALM_LEAVES:
+			_needles(img, shared, own)
+			for y in T:
+				for x in T:
+					var v := img.get_pixel(x, y).get_luminance()
+					img.set_pixel(x, y, Color(0.12 + v * 1.0, 0.26 + v * 1.2, 0.08 + v * 0.55))
+		BlockTextures.Tile.CACTUS_SIDE, BlockTextures.Tile.CACTUS_TOP:
+			for y in T:
+				for x in T:
+					var far := Vector2(x - 15.5, y - 15.5).length()
+					var rib := 0.5 + 0.5 * cos(TAU * x / 8.0) if kind == BlockTextures.Tile.CACTUS_SIDE else 0.5 + 0.5 * cos(Vector2(x - 15.5, y - 15.5).angle() * 8.0) * clampf(far / 10.0, 0.0, 1.0)
+					img.set_pixel(x, y, Color(0.2, 0.4, 0.22).lerp(Color(0.44, 0.66, 0.38), snappedf(rib, 0.34)))
+			for i in 12:  # spines, in pairs on the ribs
+				var at := Vector2i((i % 4) * 8, int(i / 4.0) * 11 + 3 + (i % 2) * 5)
+				at.y += own.randi_range(0, 4)
+				img.set_pixel(at.x, at.y % T, Color(0.96, 0.94, 0.8))
+				img.set_pixel(mini(at.x + 1, T - 1), (at.y + 1) % T, Color(0.9, 0.86, 0.7))
+		BlockTextures.Tile.SUN_LAMP:
+			var flame := Vector2(15.5 + own.randf_range(-2.0, 2.0), 17.0 + own.randf_range(-2.0, 2.0))
+			for y in T:
+				for x in T:
+					var edge := mini(mini(x, y), mini(T - 1 - x, T - 1 - y))
+					var near := 1.0 - clampf(Vector2(x - flame.x, y - flame.y).length() / 16.0, 0.0, 1.0)
+					var c := Color(1.0, 0.72, 0.34).lerp(Color(1.0, 0.95, 0.7), near)
+					if edge < 4 or absi(x - 16) < 2 and y < 12:
+						c = Color(0.62, 0.42, 0.2).darkened(0.25 if edge in [0, 3] else 0.0)
+					img.set_pixel(x, y, c)
 		BlockTextures.Tile.PATH_TOP:
 			_tones(img, shared, own, Color(0.61, 0.48, 0.33), 3, 0.025)
 			_specks(img, own, 5, Color(0.68, 0.62, 0.52))
@@ -391,6 +456,14 @@ static func _crystal(img: Image, shared: RandomNumberGenerator, own: RandomNumbe
 					var c := _shade(base, tone[i])
 					img.set_pixel(x, y, c.lerp(edge, 0.75) if near < 0.5 else c.lerp(edge, 0.18) if near < 1.6 else c)
 					break
+
+
+## S27-1: what is drawn, in the colour of sandstone.
+static func _sandy(img: Image, bright: float) -> void:
+	for y in T:
+		for x in T:
+			var v := img.get_pixel(x, y).get_luminance() * bright
+			img.set_pixel(x, y, Color(0.3 + v * 1.0, 0.18 + v * 0.97, 0.02 + v * 0.82))
 
 
 ## S25-1: ice: broad soft tones, with a few pale cracks that stay clear of the edge.

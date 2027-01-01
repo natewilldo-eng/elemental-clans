@@ -527,3 +527,14 @@ at the same setting, and the full tests pass.
 - [x] People: rounder heads and hair, shoulders that belong to the chest, eyelids. They breathe, lean and turn as they walk.
 - [x] Villagers look at who is near, and their mouth, brows and eyes go with what they say (the `emotion` of every line; nothing new is sent).
 - [x] Pets, far villagers and far land cost less. No change to the terrain, the save format or the protocol.
+
+## Spike 27: Sandhallow
+
+### S27-1: The desert (2027-01-01; docs/SANDHALLOW.md)
+
+- [x] Dunes, rock tables and a city under the sand that hangs together, with towers, lamps and chests; two palm camps with a well, a bed and a fire.
+- [x] The palm fan: hold right click and loose sand or snow blows away; it lifts a friend onto a ledge.
+- [x] Sandstorms one sees coming: they push, hide everything, cover what was dug and lay roofs bare. Safe behind a wall or indoors.
+- [x] Pools that are not there by day; buried lamps that glow through the sand by night.
+- [x] The warm wind from Hoarfell, once its beacon burns, and back.
+- [x] Terrain 18 (older worlds get it unless somebody built there), protocol 105, save format still 63. Debug: `/sand`, `/sand storm`.

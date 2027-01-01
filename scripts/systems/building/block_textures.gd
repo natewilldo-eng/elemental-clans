@@ -80,8 +80,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# Hoarfell (S25-1), in the order of the blocks
 	BLUE_ICE, GLASS_ICE, FROST_STONE, ICE_RING,
 	# From Hoarfell, for home (S25-5)
-	BEACON_LAMP, WINCH, FROST_BRICKS }
-const TILE_COUNT := 156
+	BEACON_LAMP, WINCH, FROST_BRICKS,
+	# Sandhallow (S27-1), the first four in the order of the blocks
+	SANDSTONE, SAND_BRICKS, CARVED_SAND, SUN_TILE, PALM_SIDE, PALM_TOP, PALM_LEAVES, CACTUS_SIDE, CACTUS_TOP, DRY_BUSH, SUN_LAMP }
+const TILE_COUNT := 167
 ## Bark on its side -> the bark it is.
 const LYING_OF := {Tile.LOG_LYING: Tile.LOG_SIDE, Tile.BIRCH_LYING: Tile.BIRCH_SIDE, Tile.PINE_LYING: Tile.PINE_SIDE, Tile.ELDER_LYING: Tile.ELDER_SIDE}
 
@@ -238,6 +240,8 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_fern(img, rng)
 		Tile.BEACH_GRASS:
 			_beach_grass(img, rng)
+		Tile.DRY_BUSH:
+			_dry_bush(img, rng)
 		Tile.VINES:
 			_vines(img, rng)
 		Tile.FLOWERING_VINES:
@@ -845,6 +849,27 @@ static func _beach_grass(img: Image, rng: RandomNumberGenerator) -> void:
 			for w in 2:  # two pixels wide, or the tips break up at a distance
 				if x + w >= 0 and x + w < TILE:
 					img.set_pixel(x + w, TILE - 1 - i, c.darkened(0.22 * (1.0 - t) + 0.1 * w))
+
+
+## S27-1: a small bush without a leaf on it: bare twigs that fork.
+static func _dry_bush(img: Image, rng: RandomNumberGenerator) -> void:
+	img.fill(Color(0, 0, 0, 0))
+	var ends: Array[Vector3] = []  # x, y, which way
+	for b in 5:
+		ends.append(Vector3(15.0 + b * 0.6, TILE - 1.0, -PI / 2.0 + (b - 2.0) * 0.42 + rng.randf_range(-0.1, 0.1)))
+	for turn in 3:
+		var next: Array[Vector3] = []
+		for e in ends:
+			var p := Vector2(e.x, e.y)
+			var c := Color(0.52, 0.38, 0.22).lerp(Color(0.74, 0.58, 0.36), rng.randf())
+			for i in rng.randi_range(6, 9):
+				p += Vector2.from_angle(e.z)
+				for w in (2 if turn < 2 else 1):
+					if p.x + w >= 1 and p.x + w < TILE - 1 and p.y >= 1:
+						img.set_pixel(int(p.x) + w, int(p.y), c.darkened(0.2 * w))
+			next.append(Vector3(p.x, p.y, e.z + rng.randf_range(0.25, 0.6)))
+			next.append(Vector3(p.x, p.y, e.z - rng.randf_range(0.25, 0.6)))
+		ends = next
 
 
 ## S5-4: vines on a transparent background: strands running the height of the tile, so hanging blocks

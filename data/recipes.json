@@ -3,6 +3,7 @@
   "recipes": [
     {"id": "planks_from_log",  "category": "materials", "station": "hand",      "inputs": {"log": 1},                  "outputs": {"planks": 4}},
     {"id": "planks_from_birch", "category": "materials", "station": "hand",     "inputs": {"birch_log": 1},            "outputs": {"planks": 4}},
+    {"id": "planks_from_palm", "category": "materials", "station": "hand",      "inputs": {"palm_log": 1},             "outputs": {"planks": 4}},
     {"id": "planks_from_pine", "category": "materials", "station": "hand",      "inputs": {"pine_log": 1},             "outputs": {"planks": 4}},
     {"id": "planks_from_elder", "category": "materials", "station": "hand",     "inputs": {"elder_log": 1},            "outputs": {"planks": 4}},
     {"id": "planks_from_driftwood", "category": "materials", "station": "hand", "inputs": {"driftwood": 1},           "outputs": {"planks": 4}},
@@ -113,6 +114,7 @@
     {"id": "wind_tower",       "category": "home", "station": "workbench", "inputs": {"storm_glass": 1, "stone": 6, "stick": 4}, "outputs": {"wind_tower": 1}},
     {"id": "beacon_lamp",      "category": "home", "station": "workbench", "inputs": {"glass_ice": 2, "light_shard": 3, "iron_ingot": 1}, "outputs": {"beacon_lamp": 1}},
     {"id": "sled_winch",       "category": "tools", "station": "workbench", "inputs": {"planks": 6, "iron_ingot": 2, "tall_grass": 8}, "outputs": {"sled_winch": 1}},
+    {"id": "palm_fan",         "category": "tools", "station": "hand", "inputs": {"palm_leaves": 6, "stick": 3}, "outputs": {"palm_fan": 1}},
     {"id": "grapple_hook",     "category": "tools", "station": "workbench", "inputs": {"iron_ingot": 2, "tall_grass": 8, "stick": 1}, "outputs": {"grapple_hook": 1}},
     {"id": "warm_coat",        "category": "tools", "station": "workbench", "inputs": {"tall_grass": 16, "wheat": 4, "clover": 4}, "outputs": {"warm_coat": 1}},
     {"id": "diving_helmet",    "category": "tools", "station": "workbench", "inputs": {"storm_glass": 1, "iron_ingot": 3, "sea_glass": 2}, "outputs": {"diving_helmet": 1}},

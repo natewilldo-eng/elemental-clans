@@ -53,6 +53,8 @@ static func all(world_seed: int) -> Array:
 		out.append({"id": "bellhaven", "name_key": "biome.bellhaven", "center": Vector2(Bellhaven.middle(world_seed) + Bellhaven.CHAIN), "radius": 30.0})
 	if Hoarfell.exists():
 		out.append({"id": "hoarfell", "name_key": "biome.hoarfell", "center": Hoarfell.center(world_seed), "radius": Hoarfell.REACH + 15.0})
+	if Sandhallow.exists():
+		out.append({"id": "sandhallow", "name_key": "biome.sandhallow", "center": Sandhallow.center(world_seed), "radius": Sandhallow.REACH + 10.0})
 	_mutex.lock()
 	_cache[key] = out
 	_mutex.unlock()

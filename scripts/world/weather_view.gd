@@ -231,6 +231,8 @@ func _put(s: int, c: Vector2i, at: Vector3) -> void:
 	var ground := maxf(lands, at.y - BELOW)
 	if lands > at.y + ABOVE:
 		from = ground - 1.0  # it all lands far overhead (a cave, a high cliff)
+	if Sandhallow.near(world_seed, Vector3(c.x, 0, c.y)):
+		from = ground - 1.0  # (S27-1: it never rains there)
 	if same and _floors[s] == lands and _tops[s] == from:
 		return
 	_floors[s] = lands
@@ -359,7 +361,7 @@ func place_puffs(at: Vector3, moved: Vector2) -> int:
 
 func _play(at: Vector3, delta: float) -> void:
 	var target := 0.0
-	if rain > 0.0 and at.y < Weather.SNOW_HEIGHT and not snows and not Hoarfell.near(world_seed, at):
+	if rain > 0.0 and at.y < Weather.SNOW_HEIGHT and not snows and not Hoarfell.near(world_seed, at) and not Sandhallow.near(world_seed, at):
 		target = rain * (0.35 if sheltered(at) else 1.0)
 	_loud = move_toward(_loud, target * quiet, delta * 0.7)
 	if _loud <= 0.001:

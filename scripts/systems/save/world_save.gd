@@ -453,7 +453,7 @@ static func terrain_version_of(envelope: Dictionary) -> int:
 static func use_terrain_of(save: Dictionary) -> bool:
 	var env: Dictionary = save.envelope
 	var made_with := terrain_version_of(env)
-	if made_with in [8, 9, 10, 11, 12, 13, 14, 15, 16]:
+	if made_with in [8, 9, 10, 11, 12, 13, 14, 15, 16, 17]:
 		var log: WorldEditLog = save.log
 		var edits := {}
 		for key: Variant in log.chunk_keys():
@@ -483,6 +483,10 @@ static func use_terrain_of(save: Dictionary) -> bool:
 			if Hoarfell.may_rise(log.world_seed, changed):
 				env["terrain_version"] = 17
 				_clear_the_way(env, Hoarfell.clear_of, log.world_seed)
+		if terrain_version_of(env) == 17 and TerrainGenerator.use_version(18):
+			if Sandhallow.may_rise(log.world_seed, changed):
+				env["terrain_version"] = 18
+				_clear_the_way(env, Sandhallow.clear_of, log.world_seed)
 	Lightspire.light((env.lightspire as Dictionary).get("lit") if env.get("lightspire") is Dictionary else null)
 	Catacombs.close(env.get("closed_catacombs"))
 	Mazes.close(env.get("closed_mazes"))

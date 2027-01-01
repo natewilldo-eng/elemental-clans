@@ -131,7 +131,8 @@ const FROST_BRICKS := 295
 const FROST_SLAB := 296
 const TOP_FROST_SLAB := 297
 const FROST_STAIRS := 298       # 298-301
-const LAST_ID := 301
+## 302-310: Sandhallow's (TerrainGenerator.SANDSTONE and on; S27-1).
+const LAST_ID := 310
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE, FROST_SLAB: FROST_BRICKS}
@@ -290,6 +291,9 @@ const COLORS := {
 	BEACON_LAMP: Color(1.0, 0.86, 0.56), 293: Color(0.62, 0.45, 0.27), 294: Color(0.62, 0.45, 0.27), FROST_BRICKS: Color(0.5, 0.55, 0.64),
 	FROST_SLAB: Color(0.5, 0.55, 0.64), TOP_FROST_SLAB: Color(0.5, 0.55, 0.64),
 	298: Color(0.5, 0.55, 0.64), 299: Color(0.5, 0.55, 0.64), 300: Color(0.5, 0.55, 0.64), 301: Color(0.5, 0.55, 0.64),
+	TerrainGenerator.SANDSTONE: Color(0.83, 0.68, 0.44), TerrainGenerator.SAND_BRICKS: Color(0.86, 0.72, 0.49), TerrainGenerator.CARVED_SAND: Color(0.88, 0.74, 0.5),
+	TerrainGenerator.SUN_TILE: Color(0.2, 0.5, 0.62), TerrainGenerator.PALM_LOG: Color(0.6, 0.46, 0.3), TerrainGenerator.PALM_LEAVES: Color(0.4, 0.6, 0.26),
+	TerrainGenerator.CACTUS: Color(0.34, 0.56, 0.32), TerrainGenerator.DRY_BUSH: Color(0.62, 0.48, 0.28), TerrainGenerator.SUN_LAMP: Color(1.0, 0.8, 0.45),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS, TerrainGenerator.TIDE_GLASS, AQUARIUM]
@@ -297,14 +301,15 @@ const TRANSPARENT := [GLASS, TerrainGenerator.TIDE_GLASS, AQUARIUM]
 const PLANTS := [TerrainGenerator.FLOWER, SAPLING, TerrainGenerator.FERN, TerrainGenerator.GLOWCAP,
 	BIRCH_SAPLING, PINE_SAPLING, ELDER_SAPLING, TerrainGenerator.BEACH_GRASS, TerrainGenerator.TALL_GRASS, TerrainGenerator.REEDS,
 	TerrainGenerator.BUSH, TerrainGenerator.BERRY_BUSH, TerrainGenerator.RIPE_BERRY_BUSH, TerrainGenerator.WATER_LILY, TerrainGenerator.CLOUDBELL,
-	222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, TerrainGenerator.LIGHT_SHARDS, TerrainGenerator.DARK_SHARDS]
+	222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, TerrainGenerator.LIGHT_SHARDS, TerrainGenerator.DARK_SHARDS,
+	TerrainGenerator.DRY_BUSH]
 ## Plants that glow softly (drawn with the GLOW material: bright pixels give off light).
 const GLOWING := [TerrainGenerator.GLOWCAP, TerrainGenerator.CLOUDBELL, TerrainGenerator.LIGHT_SHARDS]
 ## Full cubes that do (S22-1; the hearth's fire shows at night, and melts the snow on it).
 const GLOWING_CUBES := [HEARTH, TerrainGenerator.LIGHT_CRYSTAL, TerrainGenerator.LIGHT_VEIN, TerrainGenerator.HEARTSTONE_LIT]
 ## Lanterns glow by their texture too (S4-12): their bright panes give off light, so a lantern too far
 ## away for one of BlockLights' real lights still shows at night.
-const GLOWING_SMALL := [LANTERN, SUNRISE_LANTERN, TerrainGenerator.CRYSTAL_LAMP, TerrainGenerator.PEARL_LAMP]
+const GLOWING_SMALL := [LANTERN, SUNRISE_LANTERN, TerrainGenerator.CRYSTAL_LAMP, TerrainGenerator.PEARL_LAMP, TerrainGenerator.SUN_LAMP]
 ## Blocks smaller than their cell: id -> the box they fill (also their collision box).
 const SMALL := {
 	LANTERN: AABB(Vector3(0.28, 0.0, 0.28), Vector3(0.44, 0.62, 0.44)),
@@ -321,6 +326,8 @@ const SMALL := {
 	TerrainGenerator.SEA_GLASS: AABB(Vector3(0.3, 0.0, 0.34), Vector3(0.4, 0.22, 0.32)),
 	TerrainGenerator.CRYSTAL_LAMP: AABB(Vector3(0.3, 0.0, 0.3), Vector3(0.4, 0.8, 0.4)),
 	TerrainGenerator.PEARL_LAMP: AABB(Vector3(0.26, 0.0, 0.26), Vector3(0.48, 0.56, 0.48)),
+	TerrainGenerator.SUN_LAMP: AABB(Vector3(0.27, 0.0, 0.27), Vector3(0.46, 0.6, 0.46)),
+	TerrainGenerator.CACTUS: AABB(Vector3(0.12, 0.0, 0.12), Vector3(0.76, 1.0, 0.76)),
 }
 ## Blocks a plant can be placed on.
 const SOIL := [TerrainGenerator.GRASS, TerrainGenerator.DIRT, TerrainGenerator.MOSS, TerrainGenerator.GLIMMER_TURF]
@@ -349,7 +356,7 @@ static func can_grow(plant: int, ground: int) -> bool:
 		return is_water(ground)
 	if Farming.is_crop(plant):
 		return Farming.is_farmland(ground)
-	return ground in SOIL or (plant in [TerrainGenerator.BEACH_GRASS, TerrainGenerator.REEDS] and ground in BEACH) \
+	return ground in SOIL or (plant in [TerrainGenerator.BEACH_GRASS, TerrainGenerator.REEDS, TerrainGenerator.DRY_BUSH] and ground in BEACH) \
 		or (plant in [TerrainGenerator.LIGHT_SHARDS, TerrainGenerator.DARK_SHARDS] and ground in CRYSTAL_GROUND)
 
 
@@ -855,7 +862,7 @@ static func water_model(mat: Material) -> VoxelBlockyModelCube:
 
 ## True for the leaves of any tree.
 static func is_leaves(id: int) -> bool:
-	return id in [TerrainGenerator.LEAVES, TerrainGenerator.BIRCH_LEAVES, TerrainGenerator.PINE_NEEDLES, TerrainGenerator.ELDER_LEAVES, TerrainGenerator.SILVER_LEAVES]
+	return id in [TerrainGenerator.LEAVES, TerrainGenerator.BIRCH_LEAVES, TerrainGenerator.PINE_NEEDLES, TerrainGenerator.ELDER_LEAVES, TerrainGenerator.SILVER_LEAVES, TerrainGenerator.PALM_LEAVES]
 
 
 ## S7-19: a trunk's block -> the first id of the same log lying down.
@@ -1135,6 +1142,19 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.CORAL_RED + id - TerrainGenerator.CORAL_RED)
 		TerrainGenerator.BLUE_ICE, TerrainGenerator.GLASS_ICE, TerrainGenerator.FROST_STONE, TerrainGenerator.ICE_RING:  # (in the order of their tiles)
 			return all.call(BlockTextures.Tile.BLUE_ICE + id - TerrainGenerator.BLUE_ICE)
+		TerrainGenerator.SANDSTONE, TerrainGenerator.SAND_BRICKS, TerrainGenerator.CARVED_SAND, TerrainGenerator.SUN_TILE:  # (in the order of their tiles)
+			return all.call(BlockTextures.Tile.SANDSTONE + id - TerrainGenerator.SANDSTONE)
+		TerrainGenerator.PALM_LEAVES:
+			return all.call(BlockTextures.Tile.PALM_LEAVES)
+		TerrainGenerator.DRY_BUSH:
+			return all.call(BlockTextures.Tile.DRY_BUSH)
+		TerrainGenerator.SUN_LAMP:
+			return all.call(BlockTextures.Tile.SUN_LAMP)
+		TerrainGenerator.PALM_LOG, TerrainGenerator.CACTUS:
+			var p: Array[int] = all.call(BlockTextures.Tile.PALM_SIDE if id == TerrainGenerator.PALM_LOG else BlockTextures.Tile.CACTUS_SIDE)
+			p[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.PALM_TOP if id == TerrainGenerator.PALM_LOG else BlockTextures.Tile.CACTUS_TOP
+			p[VoxelBlockyModel.SIDE_NEGATIVE_Y] = p[VoxelBlockyModel.SIDE_POSITIVE_Y]
+			return p
 		TerrainGenerator.SOFT_SNOW:
 			return all.call(BlockTextures.Tile.SNOW_TOP)
 		TerrainGenerator.PATH:

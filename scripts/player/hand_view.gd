@@ -51,6 +51,7 @@ func setup(p: PlayerController, p_interactor: BlockInteractor) -> void:
 	player = p
 	interactor = p_interactor
 	interactor.struck.connect(_on_struck)
+	interactor.fanned.connect(_on_fanned)
 	interactor.tapped.connect(swing_once)
 	interactor.bitten.connect(_on_bitten)
 
@@ -243,6 +244,16 @@ static func bite_effects(parent: Node, at: Vector3, food: String, how: String, l
 	BlockEffects.sound(parent, at, EatingSfx.pick(how, Meals.feel(food)), loud)
 	if how == "bite":
 		BlockEffects.burst(parent, at, Meals.look(food).color, 6, 0.9, 0.018, 0.03)
+
+
+## S27-1: loose sand or snow flies up under the palm fan, and away.
+func _on_fanned(cell: Vector3i, id: int) -> void:
+	var ahead := -interactor.camera.global_basis.z
+	var color: Color = BlockLibrary.COLORS.get(id, Color(0.9, 0.8, 0.6))
+	var at := Vector3(cell) + Vector3(0.5, 0.8, 0.5)
+	var p := BlockEffects.burst(interactor.controller, at, color.lightened(0.2), 16, 5.5, 0.07, 0.9)
+	p.direction = (Vector3(ahead.x, 0, ahead.z).normalized() + Vector3.UP * 0.7).normalized()
+	BlockEffects.sound(interactor.controller, at, BlockSfx.pick("break", id), -14.0)
 
 
 ## A blow landed on block `id` in `cell`: chips of wood, crumbs of earth, or sparks from stone, and a soft knock.

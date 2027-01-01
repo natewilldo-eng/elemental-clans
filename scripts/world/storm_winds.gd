@@ -133,10 +133,15 @@ func sea_lane(i: int) -> Dictionary:
 	return Bellhaven.lanes(world_seed)[i] if Bellhaven.exists() and StormIsles.calm_on.has(StormIsles.EYE) else {}
 
 
-## S25-1: the wind between the raft over Bellhaven and Hoarfell that begins at `pos`, once the Salvor is beaten. Else {}.
+## S25-1: the wind between the raft over Bellhaven and Hoarfell that begins at `pos`, once the Salvor is beaten; S27-1: and the one between Hoarfell and
+## Sandhallow, once the beacon burns. Else {}.
 func cold_lane(pos: Vector3) -> Dictionary:
 	if Hoarfell.exists() and Bellhaven.freed:
 		for l: Dictionary in Hoarfell.lanes(world_seed):
+			if _begins(l, pos):
+				return l
+	if Sandhallow.exists() and Hoarfell.calm:
+		for l: Dictionary in Sandhallow.lanes(world_seed):
 			if _begins(l, pos):
 				return l
 	return {}
@@ -236,7 +241,7 @@ func bring_pets() -> void:
 			continue
 		var who := body as PlayerController
 		var at := who.global_position
-		if Hoarfell.near(world_seed, at):  # S25-1: up a cliff after them, once they stand on something
+		if Hoarfell.near(world_seed, at) or Sandhallow.near(world_seed, at):  # S25-1: up a cliff after them, once they stand on something
 			var off := p.body.global_position - at
 			if who.hook == Vector3.ZERO and not who.riding and not who.gliding and Grapple.stops(pets.building.block_at(Vector3i((at - Vector3(0, 0.3, 0)).floor()))) \
 					and (absf(off.y) > 6.0 or Vector2(off.x, off.z).length() > 30.0):

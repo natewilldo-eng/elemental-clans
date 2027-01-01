@@ -51,13 +51,15 @@ extends RefCounted
 ##
 ## Version 17 (S25-1): Hoarfell, a mountain of ice in the open sea (Hoarfell). Nothing but open sea is changed.
 ##
+## Version 18 (S27-1): Sandhallow, dunes over a buried city in the open sea (Sandhallow). Nothing but open sea is changed.
+##
 ## The next version can be built up the same way: raise DRAFT_VERSION alone (only use_draft() turns it on,
 ## and no save or guest can use it), and to release it raise VERSION and add its golden values.
 
 ## The newest terrain version: new worlds are made with it.
-const VERSION := 17
+const VERSION := 18
 ## The version being built, or VERSION when none is. Not a supported version until VERSION reaches it.
-const DRAFT_VERSION := 17
+const DRAFT_VERSION := 18
 ## The oldest version this game can still build. Worlds from before it (v1, v2: Spike 1 and the first
 ## Spike 2 builds) are refused with a clear message.
 const OLDEST_SUPPORTED := 3
@@ -156,6 +158,16 @@ const GLASS_ICE := 288
 const FROST_STONE := 289
 const ICE_RING := 290
 const SOFT_SNOW := 291
+## Sandhallow (S27-1): what its rocks and its city are made of, and what grows there.
+const SANDSTONE := 302
+const SAND_BRICKS := 303
+const CARVED_SAND := 304
+const SUN_TILE := 305
+const PALM_LOG := 306
+const PALM_LEAVES := 307
+const CACTUS := 308
+const DRY_BUSH := 309
+const SUN_LAMP := 310
 ## Version 5: open low ground fills with still water up to this height (S4-5 on).
 const SEA_LEVEL := 22
 
@@ -361,7 +373,9 @@ static func _height_with_lands(world_seed: int, x: int, z: int) -> int:
 	var h := _height_with_paths(world_seed, x, z)
 	if version >= 16:
 		h = Bellhaven.ground(world_seed, x, z, h)
-	return Hoarfell.ground(world_seed, x, z, h) if version >= 17 else h
+	if version >= 17:
+		h = Hoarfell.ground(world_seed, x, z, h)
+	return Sandhallow.ground(world_seed, x, z, h) if version >= 18 else h
 
 
 ## S24-1: the same without Bellhaven's basin, which is dug where this is deep enough.
@@ -476,7 +490,7 @@ static func highland_weight(world_seed: int, x: int, z: int) -> float:
 
 
 static func _highland_weight(world_seed: int, x: int, z: int) -> float:
-	if version < 5 or Lightspire.on(world_seed, x, z) or Hoarfell.on(world_seed, x, z):
+	if version < 5 or Lightspire.on(world_seed, x, z) or Hoarfell.on(world_seed, x, z) or Sandhallow.on(world_seed, x, z):
 		return 0.0
 	var p := Vector2(x, z)
 	var edge := smoothstep(HIGHLANDS_CLEAR, HIGHLANDS_CLEAR + HIGHLANDS_FADE, p.length())
@@ -588,7 +602,7 @@ static func ruinwood_weight(world_seed: int, x: int, z: int) -> float:
 
 
 static func _ruinwood_weight(world_seed: int, x: int, z: int) -> float:
-	if Lightspire.on(world_seed, x, z) or Hoarfell.on(world_seed, x, z):
+	if Lightspire.on(world_seed, x, z) or Hoarfell.on(world_seed, x, z) or Sandhallow.on(world_seed, x, z):
 		return 0.0
 	var n := _noises_for(world_seed)
 	var p := Vector2(x, z)
@@ -610,12 +624,14 @@ static func first_ruinwood_center(world_seed: int) -> Vector2:
 
 
 ## The biome of column x, z: "highlands", "grove" or "meadow", and from version 6 "coast" (the sea
-## too) or "ruinwood"; from version 14 "lightspire", from version 17 "hoarfell".
+## too) or "ruinwood"; from version 14 "lightspire", from version 17 "hoarfell", from version 18 "sandhallow".
 static func biome_at(world_seed: int, x: int, z: int) -> String:
 	if Lightspire.on(world_seed, x, z):
 		return "lightspire"
 	if Hoarfell.on(world_seed, x, z):
 		return "hoarfell"
+	if Sandhallow.on(world_seed, x, z):
+		return "sandhallow"
 	if version >= 6:
 		if coast_weight(world_seed, x, z) > 0.5:
 			return "coast"
@@ -771,6 +787,8 @@ static func block_in_column(col: Dictionary, x: int, y: int, z: int) -> int:
 			return WATER if y <= SEA_LEVEL else AIR  # v6: a sea cave
 		if col.has("under") and y >= h - 2:
 			return col.under  # v6: a beach
+		if col.has("sand_from"):  # v18: sand as deep as the dunes
+			return int(col.ground) if y >= int(col.sand_from) else SANDSTONE if y > SEA_LEVEL - 8 else _rock(col, y)
 		if col.get("ground") == SAND and y >= h - 2:
 			return SAND  # v5: shores and beds are sand a few deep
 		if col.get("rock", false):  # v5 Highlands: stone right under the ground, the odd vein of skystone
@@ -866,7 +884,7 @@ static func tree_block(tree: Dictionary, x: int, y: int, z: int) -> int:
 ## How much column x, z belongs to the Ancient Grove: 0 (meadow) to 1 (deep grove). Always 0 before
 ## version 4. The grove is where this is above 0.5; around 0.5 the two blend into each other.
 static func grove_weight(world_seed: int, x: int, z: int) -> float:
-	if version < 4 or Lightspire.on(world_seed, x, z) or Hoarfell.on(world_seed, x, z):
+	if version < 4 or Lightspire.on(world_seed, x, z) or Hoarfell.on(world_seed, x, z) or Sandhallow.on(world_seed, x, z):
 		return 0.0
 	var n := _noises_for(world_seed)
 	var p := Vector2(x, z)
@@ -900,6 +918,8 @@ static func _column_v4(world_seed: int, x: int, z: int) -> Dictionary:
 		return Bellhaven.column(world_seed, x, z, h)
 	if h >= SEA_LEVEL and Hoarfell.on(world_seed, x, z):
 		return Hoarfell.column(world_seed, x, z, h)
+	if h >= SEA_LEVEL and Sandhallow.on(world_seed, x, z):
+		return Sandhallow.column(world_seed, x, z, h)
 	var site := StructurePlacer.at_column(world_seed, x, z)
 	if site != null and not site.structure.embedded and not site.structure.overlay:
 		return {"h": h, "top": site.origin.y + site.structure.size.y - 1, "tree": {}, "flower": false, "site": site}
@@ -1066,7 +1086,7 @@ static func _plant_v4(world_seed: int, x: int, z: int, w: float, ground: int) ->
 ## {x, z, base, height, kind, radius}, or {}.
 static func _tree_in_cell_v4(world_seed: int, cx: int, cz: int) -> Dictionary:
 	var center := Vector2((cx + 0.5) * TREE_CELL, (cz + 0.5) * TREE_CELL)
-	if center.length() < CLEARING_RADIUS + TREE_CELL / 2.0 or Lightspire.on(world_seed, int(center.x), int(center.y)) or Hoarfell.on(world_seed, int(center.x), int(center.y)):
+	if center.length() < CLEARING_RADIUS + TREE_CELL / 2.0 or Lightspire.on(world_seed, int(center.x), int(center.y)) or Hoarfell.on(world_seed, int(center.x), int(center.y)) or Sandhallow.on(world_seed, int(center.x), int(center.y)):
 		return {}
 	var w := grove_weight(world_seed, int(center.x), int(center.y))
 	var r := _hash(world_seed, cx, cz)

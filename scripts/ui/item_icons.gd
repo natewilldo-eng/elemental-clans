@@ -101,6 +101,8 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _fish(Color(0.42, 0.4, 0.78), Color(0.93, 0.93, 1.0), Color(1.0, 0.96, 0.72))
 		"breeze_fan":
 			return _fan()
+		"palm_fan":
+			return _palm_fan()
 		"hand_bell":
 			return _hand_bell()
 		"spyglass":
@@ -654,6 +656,22 @@ static func _fan() -> Image:
 		_line(img, hub, tip, 2.8, Color(0.5, 0.76, 0.42) if i % 2 == 0 else Color(0.42, 0.68, 0.36))
 	_line(img, hub, Vector2(24, 46), 2.0, Color(0.52, 0.36, 0.2))  # handle
 	_disc(img, hub, 2.6, Color(0.4, 0.27, 0.14))
+	return img
+
+
+## S27-1: wider than the breeze fan, of palm leaves with pale ribs, bound with gold.
+static func _palm_fan() -> Image:
+	var img := _blank()
+	var hub := Vector2(24, 35)
+	for i in 9:
+		var way := Vector2.from_angle(deg_to_rad(-170.0 + i * 20.0))
+		var tip := hub + way * 27.0
+		_line(img, hub + way * 4.0, tip, 4.6, Color(0.24, 0.42, 0.18))
+		_line(img, hub + way * 4.0, tip, 3.2, Color(0.5, 0.72, 0.32) if i % 2 == 0 else Color(0.4, 0.62, 0.27))
+		_line(img, hub, tip - way * 3.0, 0.9, Color(0.86, 0.84, 0.52))
+	_line(img, hub, Vector2(24, 46), 2.4, Color(0.5, 0.35, 0.2))
+	_disc(img, hub, 3.6, Color(0.6, 0.42, 0.16))
+	_disc(img, hub, 2.4, Color(0.95, 0.76, 0.36))
 	return img
 
 

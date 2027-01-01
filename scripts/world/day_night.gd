@@ -43,6 +43,8 @@ var spire_amounts := Vector2.ZERO
 var deep_weights: Callable
 ## S25-1. Callable() -> float: how much of Hoarfell's cold light there is (0..1). Optional.
 var frost: Callable
+## S27-1. Callable() -> Vector2: how much of Sandhallow's hot air there is (x), and of a sandstorm (y), 0..1. Optional.
+var sand: Callable
 ## S5-10: how hard it rains and how thick the fog bank round the camera is (0..1), set by WeatherView.
 var rain_amount := 0.0
 var fog_amount := 0.0
@@ -266,6 +268,24 @@ static func with_frost(look: Dictionary, amount: float) -> Dictionary:
 	return out
 
 
+static func with_sand(look: Dictionary, hot: float, storm: float) -> Dictionary:
+	if hot <= 0.0 and storm <= 0.0:
+		return look
+	var light := clampf(DayClock.daylight(float(look.ambient)), 0.0, 1.0)
+	var haze := Color(0.13, 0.11, 0.14).lerp(Color(0.96, 0.84, 0.62), light)
+	var dust := Color(0.1, 0.07, 0.05).lerp(Color(0.8, 0.58, 0.33), light)
+	var out := look.duplicate()
+	out.sun_color = (look.sun_color as Color).lerp(Color(1.0, 0.9, 0.7), 0.5 * hot)
+	out.fog_color = (look.fog_color as Color).lerp(haze, 0.55 * hot).lerp(dust, storm)
+	out.fog_density = lerpf(float(look.fog_density) + 0.0008 * hot, 0.11, storm * storm)
+	out.sky_horizon = (look.sky_horizon as Color).lerp(haze, 0.55 * hot).lerp(dust, storm)
+	out.sky_top = (look.sky_top as Color).lerp(dust, 0.9 * storm)
+	out.sun_energy = float(look.sun_energy) * (1.0 - 0.7 * storm)
+	out.stars = float(look.stars) * (1.0 - storm)
+	out.clouds = float(look.get("clouds", 0.45)) * (1.0 - 0.7 * hot)
+	return out
+
+
 static func with_deep(look: Dictionary, amount: float, dry: float) -> Dictionary:
 	if amount <= 0.0:
 		return look
@@ -378,6 +398,9 @@ func apply() -> void:
 	look = with_dark_mist(look, dark_mist_amount)
 	look = with_halls(look, underground)
 	look = with_frost(look, frost.call() if frost.is_valid() else 0.0)
+	if sand.is_valid():
+		var hot: Vector2 = sand.call()
+		look = with_sand(look, hot.x, hot.y)
 	var deep: Vector2 = deep_weights.call() if deep_weights.is_valid() else Vector2.ZERO
 	look = with_deep(look, deep.x, deep.y)
 	horizon = look.sky_horizon

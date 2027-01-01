@@ -251,7 +251,7 @@ func test_older_worlds_get_the_mountain_unless_somebody_built_there() -> void:
 		env["boats"] = [{"pos": [c.x + 5.0, 22.6, c.y + 5.0]}]
 		var save := {"envelope": env, "log": log}
 		assert_true(WorldSave.use_terrain_of(save))
-		assert_eq(TerrainGenerator.version, 16 if built else 17)
+		assert_eq(TerrainGenerator.version, 16 if built else 18)
 		var at: Array = env.boats[0].pos
 		assert_eq(Vector2(at[0], at[2]).distance_to(Vector2(c)) >= Hoarfell.REACH, not built, "a boat is moved out of its way")
 	TerrainGenerator.version = before

@@ -354,6 +354,8 @@ func workable(id: int, item: String) -> bool:
 			return Farming.is_ripe(id)
 		EarthWork.KIND:
 			return EarthWork.is_soft(id)
+		PalmFan.KIND:
+			return PalmFan.is_loose(id)
 	return false
 
 
@@ -385,6 +387,8 @@ func host_work(player_id: int, cell: Vector3i, eye: Variant, inv: Inventory, hel
 		return _water(player_id, cell if Farming.is_farmland(id) else cell + Vector3i.DOWN, eye, inv, held)
 	if kind == EarthWork.KIND:
 		return _shape_earth(cell, eye, inv, held, down)
+	if kind == PalmFan.KIND:
+		return _blow(cell, eye)
 	if kind == "sickle":
 		return _reap(player_id, cell, eye, inv, held)
 	var now := BlockLibrary.turned(id) if kind == "hammer" else -1
@@ -429,6 +433,17 @@ func _shape_earth(cell: Vector3i, eye: Variant, inv: Inventory, held: int, down:
 		return {"ok": false, "error": "no_room"}
 	inv.wear(held, TerrainGenerator.roll(edit_log.seq, cell.z, cell.x * 7919 + cell.y))
 	return {"ok": true, "delta": {"seq": edit_log.seq}}
+
+
+## HOST. S27-1: one puff of the palm fan at `cell`.
+func _blow(cell: Vector3i, eye: Variant) -> Dictionary:
+	if eye is Vector3 and (eye as Vector3).distance_to(Vector3(cell) + Vector3.ONE * 0.5) > PalmFan.REACH + 3.0:  # (whoever a storm blows along is a step ahead of what the host sees)
+		return {"ok": false, "error": "out_of_reach"}
+	var moved := 0
+	for change: Array in PalmFan.changes(cell, block_at):
+		if world_edit(change[0], int(change[1])).ok:
+			moved += 1
+	return {"ok": true, "delta": {"seq": edit_log.seq}} if moved > 0 else {"ok": false, "error": "no_use"}
 
 
 ## HOST. S15-6: the charm in slot `held` is spent on `cell`, unless nothing can grow there.
