@@ -126,6 +126,9 @@ var sand_view: SandView
 var dunes: DuneSync
 var dune_view: DuneView
 var frost_view: FrostView
+## S27-3: Madam Gilt and her digging machine.
+var gilt: GiltSync
+var gilt_view: GiltView
 var rime: RimeSync
 var rime_view: RimeView
 var salvor: SalvorSync
@@ -407,6 +410,9 @@ func _ready() -> void:
 	dunes = DuneSync.new()
 	dunes.name = "DuneSync"  # same path on every peer: its RPCs depend on it
 	add_child(dunes)
+	gilt = GiltSync.new()
+	gilt.name = "GiltSync"  # same path on every peer: its RPCs depend on it
+	add_child(gilt)
 	rime = RimeSync.new()
 	rime.name = "RimeSync"  # same path on every peer: its RPCs depend on it
 	add_child(rime)
@@ -558,6 +564,7 @@ func _start(p_seed: int) -> void:
 		wright.keepsake_given.connect(accessory_sync.tell)
 		salvor.keepsake_given.connect(accessory_sync.tell)
 		rime.keepsake_given.connect(accessory_sync.tell)
+		gilt.keepsake_given.connect(accessory_sync.tell)
 		memory.accessories = mm.accessories
 		memory.paints_given.connect(accessory_sync.tell)
 		accessory_sync.attach(mm.accessories, 1 if edit_sync.is_host else 0)
@@ -653,7 +660,7 @@ func _start(p_seed: int) -> void:
 	food.name = "FoodSync"  # same path on every peer: its RPCs depend on it
 	food.setup(building, health, 1 if edit_sync.is_host else 0)
 	health.warm = food.is_warm
-	health.soft = func(peer: int) -> bool: return charms.carries(peer, CharmSync.CLOUD) or pet_sync.has_beside(peer, "nimbuck", 16.0) or rime.soft(peer)
+	health.soft = func(peer: int) -> bool: return charms.carries(peer, CharmSync.CLOUD) or pet_sync.has_beside(peer, "nimbuck", 16.0) or rime.soft(peer) or gilt.soft(peer)
 	add_child(food)
 	hunger = HungerSync.new()  # S7-20
 	hunger.name = "HungerSync"  # same path on every peer: its RPCs depend on it
@@ -950,6 +957,7 @@ func _start(p_seed: int) -> void:
 		frost.receive(save.envelope.get("frost"), false)
 		dunes.receive(save.envelope.get("sand"), false)
 		rime.load_saved(save.envelope.get("rime"))
+		gilt.load_saved(save.envelope.get("gilt"))
 		salvor.load_saved(save.envelope.get("salvor"))
 		cold.load_saved(save.envelope.get("cold"))
 	villages.setup(world_seed, building, npc_sync, 1 if edit_sync.is_host else 0, save.envelope.get("villages") if not save.is_empty() else null)
@@ -1098,6 +1106,7 @@ func _start(p_seed: int) -> void:
 		saver.frost = frost.to_save
 		saver.dunes = dunes.to_save
 		saver.rime = rime.to_save
+		saver.gilt = gilt.to_save
 		saver.salvor = salvor.to_save
 		saver.cold = cold.to_save
 		saver.ending = ending.to_save
@@ -1565,9 +1574,9 @@ func _setup_local_player() -> void:
 	p.void_y = building.edit_log.min_y + 0.25
 	apply_graphics(GraphicsQuality.current())  # S4-13: the view distance is the local player's
 	p.block_at = building.block_at  # ladders (S4-2)
-	p.more_holds = func(eye: Vector3, way: Vector3) -> Dictionary: return rime.hold_for(eye, way)
-	p.hold_at = func(key: Array) -> Variant: return rime.holds_at(key)
-	p.hold_onto = func(key: Array, hands: Vector3) -> Variant: return rime.ledge_of(key, hands)
+	p.more_holds = func(eye: Vector3, way: Vector3) -> Dictionary: return gilt.hold_for(eye, way) if gilt.is_on() else rime.hold_for(eye, way)
+	p.hold_at = func(key: Array) -> Variant: return gilt.holds_at(key) if key[0] is String and key[0] == "column" else rime.holds_at(key)
+	p.hold_onto = func(key: Array, hands: Vector3) -> Variant: return null if key[0] is String and key[0] == "column" else rime.ledge_of(key, hands)
 	p.respawn()  # hovers until the ground under it has loaded
 	places.request()  # back where they left off, if they have been here before
 
@@ -1586,6 +1595,7 @@ func _setup_local_player() -> void:
 		combat_view.interactor = interactor
 		combat_view.player = p
 		combat_view.hand = hand
+		hand.rides_free = combat_view.rides_free
 		interactor.danger = func() -> bool: return combat.danger(p.global_position)
 	p.get_node("Head/Camera3D").add_child(hand)
 	if shadow_view != null:
@@ -1869,6 +1879,8 @@ func _setup_local_player() -> void:
 			here = salvor.goals_at(p.global_position)
 		if here.is_empty():
 			here = rime.goals_at(p.global_position)
+		if here.is_empty():
+			here = gilt.goals_at(p.global_position)
 		if here.is_empty():
 			here = combat.goals_at(p.global_position)
 		if here.is_empty():
@@ -2787,6 +2799,21 @@ func _setup_sand() -> void:
 			if dunes.won.size() == SandTrials.COUNT:
 				story.told.emit(Strings.t("ui.dune.all")))
 	dunes.setup(building, world_seed, 1 if edit_sync.is_host else 0)
+	gilt.combat = combat
+	gilt.dunes = dunes
+	gilt.skiffs = skiffs
+	gilt.accessories = MultiplayerManager.accessories
+	gilt.bodies = _player_bodies
+	gilt.id_for = booklet._id_of
+	gilt.allow = storage.allow
+	gilt.me = storm_winds.me
+	gilt.local_peer = heart.local_peer
+	combat.gilt = gilt
+	gilt.prize.connect(func(goggles: bool, full: bool) -> void:
+		story.told.emit(Strings.t("ui.gilt.prize_goggles" if goggles else "ui.gilt.prize"))
+		if full:
+			story.told.emit(Strings.t("ui.frost.full")))
+	gilt.setup(building, world_seed, 1 if edit_sync.is_host else 0)
 	for p in Sandhallow.hidden(world_seed):
 		structures.add_placement(p)
 	if DisplayServer.get_name() == "headless":
@@ -2808,6 +2835,13 @@ func _setup_sand() -> void:
 			hand_view.swing_once()
 	add_child(dune_view)
 	dune_view.setup(dunes)
+	gilt_view = GiltView.new()
+	gilt_view.name = "GiltView"
+	gilt_view.me = storm_winds.me
+	gilt_view.swing = dune_view.swing
+	gilt_view.daylight = sand.daylight
+	add_child(gilt_view)
+	gilt_view.setup(gilt)
 	day_night.sand = func() -> Vector2: return sand_view.amounts
 
 
@@ -2885,6 +2919,7 @@ func _setup_combat() -> void:
 	combat_view.name = "CombatView"
 	combat_view.setup(combat)
 	combat_view.say = func(text: String) -> void: story.told.emit(text)
+	combat_view.rides_free = func() -> bool: return gilt.is_on() and skiffs.is_riding(heart.local_peer)  # (S27-3: shooting from a sand skiff)
 	add_child(combat_view)
 	_setup_towers()
 

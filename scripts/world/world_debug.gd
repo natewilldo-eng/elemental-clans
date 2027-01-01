@@ -296,6 +296,7 @@ func cmd_deep(args: PackedStringArray) -> String:
 	return Strings.t("debug.deep")
 
 
+## S27-3: /sand gilt [1 to 3]: Madam Gilt comes, from that stage on; /sand beaten: she is beaten (host).
 ## S27-1: /sand [1 or 2]: to a camp of Sandhallow, with a fan; /sand storm: one sets out now (host).
 func cmd_sand(args: PackedStringArray) -> String:
 	if not w.edit_sync.is_host or w.local_player == null:
@@ -310,6 +311,20 @@ func cmd_sand(args: PackedStringArray) -> String:
 			if args[0] == "keys" or i == SandTrials.at_trial(w.world_seed, (w.local_player as PlayerController).global_position):
 				w.dunes.win(i)
 		return Strings.t("debug.sand_win")
+	if args.size() > 0 and args[0] in ["gilt", "beaten"]:
+		for i in SandTrials.COUNT:
+			w.dunes.win(i)
+		w.dunes.ready_now = true
+		w.dunes._tell_state()
+		if args[0] == "beaten":
+			w.gilt.fought(true)
+			return Strings.t("debug.sand")
+		if (w.local_player as PlayerController).global_position.distance_to(Borer.middle(w.world_seed)) > 32.0:
+			(w.local_player as PlayerController).respawn(GiltSync.gong(w.world_seed) + Vector3(0, 0.5, 0) + Vector3(Sandhallow.face(w.world_seed).x, 0, Sandhallow.face(w.world_seed).y) * 2.0)
+		if args.size() > 1 and args[1].is_valid_int():
+			w.combat._reached[CombatSync.GILT] = clampi(args[1].to_int(), 1, Borer.WAVES) - 1
+		w.gilt.begin()
+		return Strings.t("debug.sand")
 	if w.building.inventory.count(PalmFan.ITEM) == 0:
 		w.building.inventory.add(PalmFan.ITEM, 1)
 	(w.local_player as PlayerController).respawn(Sandhallow.camp_spot(w.world_seed, clampi(args[0].to_int() - 1, 0, 1) if args.size() > 0 else 0))

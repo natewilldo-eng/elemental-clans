@@ -126,6 +126,8 @@ var lightspire: Callable
 var wind_towers: Callable
 ## Returns TideSync.to_save() (S24-2), saved as "tides".
 var tides: Callable
+## Returns GiltSync.to_save() (S27-3), saved as "gilt".
+var gilt: Callable
 ## Returns RimeSync.to_save() (S25-3), saved as "rime".
 var rime: Callable
 ## Returns FrostSync.to_save() (S25-2), saved as "frost".
@@ -398,6 +400,8 @@ func _envelope() -> Dictionary:
 		extras["towns"] = towns.call()
 	if lightspire.is_valid():
 		extras["lightspire"] = lightspire.call()
+	if gilt.is_valid():
+		extras["gilt"] = gilt.call()
 	if rime.is_valid():
 		extras["rime"] = rime.call()
 	if frost.is_valid():

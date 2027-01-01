@@ -546,3 +546,10 @@ at the same setting, and the full tests pass.
 - [x] Three keys for the lid of the spring.
 - [x] The sand skiff to make and sail, on snow as well. Delvers and shimmerhounds.
 - [x] Protocol 106, save format 64. Debug: `/sand win`, `/sand keys`.
+
+### S27-3: Madam Gilt and her digging machine (2027-01-01; docs/SANDHALLOW.md)
+- [x] The Sink, a bowl of sand beside the city, and her camp with the gong.
+- [x] The chase, the hunt from below, the great hole: a fight of three stages, for one and for many.
+- [x] Shooting from a sand skiff while she is there; hooks hold in the old columns.
+- [x] Her goggles to wear; how she leaves; in a Peaceful world she lets herself be talked round.
+- [x] Protocol 107, save format 65. Debug: `/sand gilt [1 to 3]`, `/sand beaten`.

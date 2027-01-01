@@ -33,7 +33,7 @@ static func step(fight: CrystalFight, f: CrystalFight.Foe, delta: float, people:
 
 ## Nothing can strike it: it is under the sand.
 static func is_under(f: CrystalFight.Foe) -> bool:
-	return f.kind == DELVER and f.act in ["tunnel", "aim"]
+	return f.kind == DELVER and f.act in ["tunnel", "aim"] or Borer.is_under(f)
 
 
 static func _delve(fight: CrystalFight, f: CrystalFight.Foe, delta: float, people: Dictionary, looks: Dictionary) -> bool:
@@ -122,8 +122,10 @@ static func melt(fight: CrystalFight, f: CrystalFight.Foe) -> void:
 
 ## A puff of a palm fan at `at`, blown from `from`. How many it reached.
 static func puff(fight: CrystalFight, at: Vector3, from: Vector3) -> int:
-	var n := 0
+	var n := int(Borer.puff(fight, at))
 	for f: CrystalFight.Foe in fight.foes.values():
+		if f.kind in Borer.KINDS:
+			continue
 		if CrystalFight.middle(f).distance_to(at) > PUFF + (1.0 if f.kind == DELVER else 0.0) or f.act in ["rise", "sink", "melt"] or CrystalFight.is_great(f.kind):
 			continue
 		n += 1

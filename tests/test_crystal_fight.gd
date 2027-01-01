@@ -38,7 +38,7 @@ func _heard(f: CrystalFight, what: String) -> bool:
 
 func test_each_shows_what_is_coming_before_it_strikes() -> void:
 	for kind: String in CrystalFight.KINDS:
-		if kind in [GaleWalker.KIND, Salvor.KIND, Salvor.CLAMP, Salvor.KEG, Rimewarden.KIND, Rimewarden.GIANT, SandFoes.SHIMMER]:
+		if kind in [GaleWalker.KIND, Salvor.KIND, Salvor.CLAMP, Salvor.KEG, Rimewarden.KIND, Rimewarden.GIANT, SandFoes.SHIMMER, Borer.KIND, Borer.LAMP, Borer.POWDER]:
 			continue  # (they warn of each thing in their own way: test_wright.gd, test_salvor.gd; and a false hound never strikes: test_sand_trials.gd)
 		var f := _fight()
 		f.rise(kind, Vector3(0, 0, -9) if kind != FrostFoes.DRIFTLING else Vector3(0, 0, 5))  # (that one waits behind one's back: S25-2)

@@ -156,6 +156,8 @@ func swing_once() -> void:
 
 ## S13-1: nothing in the hand for now, whatever the hotbar says.
 var put_away := false
+## S27-3: may the player here fight while they ride (CombatView)?
+var rides_free: Callable
 
 
 func _input(event: InputEvent) -> void:
@@ -166,7 +168,7 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if player == null or interactor == null:
 		return
-	var at_work := not (put_away or player.sleeping or (player.riding and interactor.selected_item() != Fishing.ROD) or player.gliding or player.diving or player.dazed or player.held_still)
+	var at_work := not (put_away or player.sleeping or (player.riding and interactor.selected_item() != Fishing.ROD and not (rides_free.is_valid() and bool(rides_free.call()))) or player.gliding or player.diving or player.dazed or player.held_still)
 	visible = at_work and player.looking < 0.2 and player.sees_from_eyes()  # (S8-15: from outside it is the figure that holds it)
 	var env := get_world_3d().environment
 	_light.light_energy = own_light(env.ambient_light_energy) if env != null else 0.0

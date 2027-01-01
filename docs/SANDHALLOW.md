@@ -56,8 +56,21 @@ Each can be played when it is done, as with Hoarfell.
   only while the sand is about level with it. All three, and it carries one right up under the roof.
 - **The run** is 180 blocks with five gates after the start, and three canyons with ramps. Sailing through the first gate starts the storm. Somebody who
   sails well needs about 15 seconds. Caught or fallen in: back at the start, with the skiff, and nothing lost.
-- **The lid** takes the three keys. For now only something grinds below; in step 3 that is Madam Gilt.
+- **The lid** takes the three keys. Something grinds below: that is Madam Gilt.
 - Format 64 (`sand`, `skiffs`), protocol 106. Debug: `/sand win` (the place one is at), `/sand keys`.
+
+## How step 3 came out
+
+- **The Sink** is a great bowl of nothing but sand beside the city. Her camp stands on its rim, with a tent, her loot and a gong. Once the lid has its
+  keys, a right click on the gong calls her.
+- **The chase.** The Borer races round the rim and drops powder kegs. Only its three lamps can be broken, by arrows (also from a sand skiff, where one
+  can shoot while another steers) or by blade. Now and then it turns on somebody and charges straight through the bowl; a red band shows where.
+- **From below.** It hears how fast each player moves. Seven old columns rise out of the sand. Where it bursts up it throws whoever stands there nearly twenty
+  blocks a second upwards; if a column stands within reach, that falls on it, and it lies open. When nobody makes a sound it shakes stones down.
+- **The great hole.** It stands on its tail in the middle with open jaws, and the sand slides in. A keg struck into the jaws chokes it, and so do nine puffs of a
+  palm fan on its gears. Now and then it draws in so hard that only running or a hook in a column helps.
+- The prize: light, skystone, iron, sun lamps, and her goggles to wear. Everybody lands softly.
+- Format 65 (`gilt`), protocol 107. Debug: `/sand gilt [1 to 3]`, `/sand beaten`.
 
 ## Three places (step 2)
 

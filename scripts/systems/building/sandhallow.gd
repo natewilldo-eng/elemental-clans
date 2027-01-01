@@ -44,6 +44,16 @@ const RAMP_HIGH := 2.8
 const HALL := Vector2i(2, 2)
 const HALL_HALF := 6
 const HALL_HIGH := 27
+## S27-3: the Sink, a great bowl of nothing but sand beside the city, where Madam Gilt digs: how far out, how wide the bowl is, and what is kept clear.
+const SINK := 67.0
+const SINK_WIDE := 16.0
+const SINK_CLEAR := 27.0
+const SINK_ROOM := 34.0
+const SINK_LOW := 26.0
+const SINK_RIM := 32.0
+## Her camp on its rim, towards the avenue: how far from the middle of the Sink, and how wide it lies level.
+const DIG := 34.0
+const DIG_WIDE := 8.5
 const CAMPS := 2
 const CAMP := 7.0
 const OPEN := 45.0
@@ -128,8 +138,33 @@ static func face(world_seed: int) -> Vector2i:
 
 # --- The shape ----------------------------------------------------------------------------------
 
+## Where the middle of the Sink is.
+static func sink(world_seed: int) -> Vector2:
+	return center(world_seed) + Vector2(face(world_seed)).orthogonal() * -SINK
+
+
 ## The height of the sand at x, z (as a number with a fraction), or null outside.
 static func _sand(world_seed: int, x: int, z: int) -> Variant:
+	var d := Vector2(x, z).distance_to(sink(world_seed))
+	if d >= SINK_ROOM:
+		return _by_the_dig(world_seed, x, z)
+	var bowl := SINK_LOW + (SINK_RIM - SINK_LOW) * pow(clampf(d / SINK_WIDE, 0.0, 1.0), 1.6)
+	return bowl if d <= SINK_CLEAR else lerpf(bowl, _by_the_dig(world_seed, x, z), smoothstep(SINK_CLEAR, SINK_ROOM, d))
+
+
+## The middle of Madam Gilt's camp.
+static func dig(world_seed: int) -> Vector2:
+	return sink(world_seed) + Vector2(face(world_seed)) * DIG
+
+
+## The dunes, but level where her camp is.
+static func _by_the_dig(world_seed: int, x: int, z: int) -> Variant:
+	var far := Vector2(x, z).distance_to(dig(world_seed))
+	var high: Variant = _dunes(world_seed, x, z)
+	return high if far >= DIG_WIDE * 2.0 or high == null else lerpf(SINK_RIM, high, smoothstep(DIG_WIDE, DIG_WIDE * 2.0, far))
+
+
+static func _dunes(world_seed: int, x: int, z: int) -> Variant:
 	var off := Vector2(x, z) - center(world_seed)
 	var far := off.length()
 	if far >= REACH:
@@ -225,7 +260,7 @@ static func column(world_seed: int, x: int, z: int, h: int) -> Dictionary:
 		for y: int in part:
 			if part[y] != TerrainGenerator.AIR:
 				col.top = maxi(int(col.top), y)
-	elif far > CITY and h > TerrainGenerator.SEA_LEVEL + 2 and TerrainGenerator.roll(world_seed ^ 0xd57, x, z) < 0.006:
+	elif far > CITY and h > TerrainGenerator.SEA_LEVEL + 2 and TerrainGenerator.roll(world_seed ^ 0xd57, x, z) < 0.006 and Vector2(x, z).distance_to(sink(world_seed)) > SINK_CLEAR and Vector2(x, z).distance_to(dig(world_seed)) > DIG_WIDE + 1.0:
 		col.flower = true
 		col.plant = TerrainGenerator.DRY_BUSH
 		col.top = h + 1
@@ -294,6 +329,8 @@ static func _free(world_seed: int, p: Vector2i, room: float) -> bool:
 	var off := Vector2(p - middle(world_seed))
 	var way := Vector2(face(world_seed))
 	if off.length() < CITY + room or off.length() > LAND - 12.0 or off.dot(way) > 0.0 and absf(off.dot(way.orthogonal())) < 9.0 + room:
+		return false
+	if Vector2(p).distance_to(sink(world_seed)) < SINK_ROOM + room or Vector2(p).distance_to(dig(world_seed)) < DIG_WIDE + 2.0 + room:
 		return false
 	for i in CAMPS:
 		if p.distance_to(camp_at(world_seed, i)) < CAMP + room + 2.0:

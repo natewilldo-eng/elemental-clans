@@ -218,7 +218,7 @@ const GOLDEN := {
 			"storm": "565ae455444a81a98dead9902b896f09e5eef3af32800429b3efe509e6d527f7",
 			"bellhaven": "fe9abac68664d8bf6df0a6f4135124790ef47770906f16412e9855ed1114dddb",
 			"hoarfell": "5285069b65bc9a5b7ffd317a1c72264977b657e7d3fa4f23a10e8ff0dc1877b3",
-			"sandhallow": "d28d65a6b76667c0d7bd2db375d77ef972609f38a66889e626a6b263a50cbade"},
+			"sandhallow": "200165f87ea22be839316dbf1dcf966f5b9e16285d139b10b48c21b8f1a7ba78"},
 	},
 }
 

@@ -33,7 +33,7 @@ const BOLTLING := "boltling"
 const SQUALL := "squall"
 const LURELING := "lureling"
 const CLAWBACK := "clawback"
-const KINDS: Array[String] = [SHARDLING, LANCER, WARDEN, NightGlass.KIND, BOLTLING, SQUALL, GaleWalker.KIND, LURELING, CLAWBACK, Salvor.KIND, Salvor.CLAMP, Salvor.KEG, FrostFoes.DRIFTLING, FrostFoes.SHEARWING, Rimewarden.KIND, Rimewarden.GIANT, SandFoes.DELVER, SandFoes.HOUND, SandFoes.SHIMMER]
+const KINDS: Array[String] = [SHARDLING, LANCER, WARDEN, NightGlass.KIND, BOLTLING, SQUALL, GaleWalker.KIND, LURELING, CLAWBACK, Salvor.KIND, Salvor.CLAMP, Salvor.KEG, FrostFoes.DRIFTLING, FrostFoes.SHEARWING, Rimewarden.KIND, Rimewarden.GIANT, SandFoes.DELVER, SandFoes.HOUND, SandFoes.SHIMMER, Borer.KIND, Borer.LAMP, Borer.POWDER]
 const ACTS: Array[String] = ["rise", "stalk", "aim", "go", "rest", "reel", "sink", "jump", "rain", "drink", "gale", "rod", "whirl", "hook", "swallow", "toss", "lurk", "cut", "hop", "lance", "nova", "surge", "slam", "sweep", "breath", "hurl", "tunnel", "melt"]
 const RISE := 1.1
 const SINK := 1.2
@@ -149,6 +149,11 @@ var ropes: Dictionary = {}
 var hooks: Dictionary = {}
 var slabs: Array[Dictionary] = []
 var peak := Vector3.ZERO
+## S27-3, in the Sink of Sandhallow (Borer; `peak` is its middle): the columns ({at, down, t}) and where they belong; how loud everybody is, and where they were.
+var pillars: Array[Dictionary] = []
+var column_at: Array[Vector3] = []
+var noise: Dictionary = {}
+var heard: Dictionary = {}
 ## What is coming down: [where, seconds left].
 var falling: Array = []
 ## Blows that landed: [peer, way (Vector3), kind, half hearts].
@@ -168,7 +173,7 @@ static func num(kind: String, key: String) -> float:
 
 ## One that is fought in stages, by everybody together.
 static func is_great(kind: String) -> bool:
-	return kind == NightGlass.KIND or kind == GaleWalker.KIND or kind == Salvor.KIND or kind == Rimewarden.KIND or kind == Rimewarden.GIANT
+	return kind == NightGlass.KIND or kind == GaleWalker.KIND or kind == Salvor.KIND or kind == Rimewarden.KIND or kind == Rimewarden.GIANT or kind == Borer.KIND
 
 
 func hands_of(peer: int) -> Hands:
@@ -191,7 +196,7 @@ func rise(kind: String, at: Vector3) -> int:
 	f.spin = 1.0 if f.id % 2 == 0 else -1.0
 	f.wait = rng.randf_range(0.3, 1.6)
 	foes[f.id] = f
-	if not kind in [FrostFoes.DRIFTLING, SandFoes.DELVER]:  # (those do not want to be noticed)
+	if not kind in [FrostFoes.DRIFTLING, SandFoes.DELVER, Borer.LAMP, Borer.POWDER]:  # (those do not want to be noticed)
 		events.append(["rise", f.id, at])
 	return f.id
 
@@ -257,6 +262,8 @@ func _shield_takes(h: Hands, times: float) -> void:
 
 ## The middle of `f`, where it is struck.
 static func middle(f: Foe) -> Vector3:
+	if f.kind == Borer.LAMP:
+		return f.pos
 	if f.kind == Rimewarden.GIANT and f.act == "reel":  # (it lies there)
 		return f.pos + f.face * 1.5 + Vector3(0, 1.4, 0)
 	return f.pos + Vector3(0, num(f.kind, "tall"), 0)
@@ -281,6 +288,8 @@ func step(delta: float, people: Dictionary, looks: Dictionary) -> void:
 		if f.kind in [Salvor.KIND, Salvor.CLAMP, Salvor.KEG] and Salvor.step(self, f, delta, people, looks):
 			continue
 		if f.kind in FrostFoes.KINDS and FrostFoes.step(self, f, delta, people, looks):
+			continue
+		if f.kind in Borer.KINDS and Borer.step(self, f, delta, people, looks):
 			continue
 		if f.kind in SandFoes.KINDS and SandFoes.step(self, f, delta, people, looks):
 			continue
@@ -472,12 +481,19 @@ func hurt(f: Foe, points: float, by: int) -> void:
 		foes.erase(f.id)
 		events.append(["crack" if is_great(f.kind) and f.stage < NightGlass.STAGES - 1 else "shatter", f.id, middle(f)])
 		fallen.append([f.kind, f.pos, by])
+		if f.kind == Borer.KIND:  # (without it, what came with it flees)
+			for g: Foe in foes.values():
+				if g.kind != Borer.LAMP:
+					sink(g)
 
 
 ## A blow from `from` lands on `f`. What it is worth: little on a lancer's front, unless it reels.
 func _blow(f: Foe, points: float, from: Vector3, by: int, strong: bool) -> void:
 	if f.kind == Salvor.KEG:
 		Salvor.light_it(f)
+		return
+	if f.kind == Borer.POWDER:
+		Borer.light_it(f)
 		return
 	if f.kind == SandFoes.SHIMMER:
 		SandFoes.melt(self, f)
@@ -503,12 +519,14 @@ func _blow(f: Foe, points: float, from: Vector3, by: int, strong: bool) -> void:
 			through = 1.0 if GaleWalker.is_open(f) else GaleWalker.PLATES
 		Rimewarden.KIND:
 			through = 1.0 if Rimewarden.is_open(f) else Rimewarden.WARDS
+		Borer.KIND:
+			through = 1.0 if Borer.is_open(f) else Borer.PLATES if f.stage > 0 else 0.0
 		Rimewarden.GIANT:
 			through = 1.0 if Rimewarden.is_open(f) else Rimewarden.ICE
 	var glances := through < 1.0
 	events.append(["glance" if glances else "struck", f.id, middle(f)])
 	hurt(f, points * (through if glances else OPEN if f.act == "reel" else FrostFoes.ASLEEP if f.act == "lurk" else 1.0), by)
-	if foes.has(f.id) and not glances and f.kind != Salvor.CLAMP and (f.kind == SHARDLING or not is_great(f.kind) and strong and f.act == "aim"):
+	if foes.has(f.id) and not glances and not f.kind in [Salvor.CLAMP, Borer.LAMP] and (f.kind == SHARDLING or not is_great(f.kind) and strong and f.act == "aim"):
 		_walk(f, _flat(f.pos - from).normalized() * (1.4 if strong else 0.7))
 		if f.act in ["aim", "go", "stalk"]:
 			_do(f, "rest")
@@ -540,6 +558,9 @@ func swing(peer: int, eye: Vector3, forward: Vector3, strong: bool) -> int:
 		if f.kind == Salvor.KEG:
 			Salvor.bat(self, f, forward)
 			continue
+		if f.kind == Borer.POWDER:
+			Borer.bat(self, f, forward)
+			continue
 		_blow(f, LightWeapons.num("blade", "strong" if strong else "quick"), eye, peer, strong)
 	return near.size()
 
@@ -555,7 +576,10 @@ func gust(eye: Vector3, forward: Vector3) -> int:
 		if f.kind == Salvor.KEG:
 			Salvor.bat(self, f, forward)
 			continue
-		if is_great(f.kind) or f.kind == Salvor.CLAMP:
+		if f.kind == Borer.POWDER:
+			Borer.bat(self, f, forward)
+			continue
+		if is_great(f.kind) or f.kind in [Salvor.CLAMP, Borer.LAMP]:
 			continue  # (too heavy)
 		for k in 4:
 			_walk(f, to.normalized() * LightWeapons.num("wind", "push") / 4.0)
