@@ -301,7 +301,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				bed_used.emit(target)
 			elif BlockLibrary.is_chest(id):
 				chest_used.emit(target)
-			elif BlockLibrary.is_chair(id) or BlockLibrary.is_sign(id) or BlockLibrary.is_tape_player(id) or BlockLibrary.run_start(id) == BlockLibrary.WINCH or id in [BlockLibrary.WAYSTONE, BlockLibrary.PET_POST, BlockLibrary.WEATHER_VANE, BlockLibrary.WIND_TOWER, BlockLibrary.HARBOUR_BELL, TerrainGenerator.HEARTSTONE, TerrainGenerator.HEARTSTONE_LIT]:
+			elif BlockLibrary.is_chair(id) or BlockLibrary.is_sign(id) or BlockLibrary.is_tape_player(id) or BlockLibrary.run_start(id) == BlockLibrary.WINCH or id in [BlockLibrary.WAYSTONE, BlockLibrary.PET_POST, BlockLibrary.WEATHER_VANE, BlockLibrary.WIND_TOWER, BlockLibrary.HARBOUR_BELL, TerrainGenerator.DEEP_DOOR, TerrainGenerator.HEARTSTONE, TerrainGenerator.HEARTSTONE_LIT]:
 				furniture_used.emit(target)
 			elif FestiveShapes.is_present(id) or ChristmasSync.trimmed(id, selected_item()) >= 0:
 				festive_used.emit(target)

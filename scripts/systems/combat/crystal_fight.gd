@@ -20,6 +20,7 @@ extends RefCounted
 ##
 ##   rimewarden, hoargiant: (S25-3) the last keeper of its beacon, and her giant of ice (Rimewarden).
 ##
+##   duskhopper, shardback, cinderling: (S28-2) what hunts in Underhaven (DeepFoes).
 ##   delver, shimmerhound, shimmer: (S27-2) what lives in the sand of Sandhallow (SandFoes).
 ##
 ##   act: rise -> stalk -> aim -> go -> rest or reel (open to any blow) -> stalk ...; "sink": nobody is left to go after
@@ -33,7 +34,7 @@ const BOLTLING := "boltling"
 const SQUALL := "squall"
 const LURELING := "lureling"
 const CLAWBACK := "clawback"
-const KINDS: Array[String] = [SHARDLING, LANCER, WARDEN, NightGlass.KIND, BOLTLING, SQUALL, GaleWalker.KIND, LURELING, CLAWBACK, Salvor.KIND, Salvor.CLAMP, Salvor.KEG, FrostFoes.DRIFTLING, FrostFoes.SHEARWING, Rimewarden.KIND, Rimewarden.GIANT, SandFoes.DELVER, SandFoes.HOUND, SandFoes.SHIMMER, Borer.KIND, Borer.LAMP, Borer.POWDER]
+const KINDS: Array[String] = [SHARDLING, LANCER, WARDEN, NightGlass.KIND, BOLTLING, SQUALL, GaleWalker.KIND, LURELING, CLAWBACK, Salvor.KIND, Salvor.CLAMP, Salvor.KEG, FrostFoes.DRIFTLING, FrostFoes.SHEARWING, Rimewarden.KIND, Rimewarden.GIANT, SandFoes.DELVER, SandFoes.HOUND, SandFoes.SHIMMER, Borer.KIND, Borer.LAMP, Borer.POWDER, DeepFoes.HOPPER, DeepFoes.SHARDBACK, DeepFoes.CINDER]
 const ACTS: Array[String] = ["rise", "stalk", "aim", "go", "rest", "reel", "sink", "jump", "rain", "drink", "gale", "rod", "whirl", "hook", "swallow", "toss", "lurk", "cut", "hop", "lance", "nova", "surge", "slam", "sweep", "breath", "hurl", "tunnel", "melt"]
 const RISE := 1.1
 const SINK := 1.2
@@ -156,6 +157,8 @@ var noise: Dictionary = {}
 var heard: Dictionary = {}
 ## What is coming down: [where, seconds left].
 var falling: Array = []
+## S28-2: what glows and will burst (DeepFoes): [where, seconds left].
+var embers: Array = []
 ## Blows that landed: [peer, way (Vector3), kind, half hearts].
 var hits: Array = []
 ## What has happened, for whoever draws it: [what, id, where]. rise, aim, go, struck, glance, parry, block, broken, shatter, gone, arrow (it stuck there), missed
@@ -320,6 +323,7 @@ func step(delta: float, people: Dictionary, looks: Dictionary) -> void:
 					foes.erase(f.id)
 					events.append(["gone", f.id, f.pos])
 	_fall(delta, people, looks)
+	DeepFoes.step(self, delta, people, looks)
 	_fly(delta)
 
 
@@ -444,7 +448,7 @@ func _go(f: Foe, delta: float, people: Dictionary, looks: Dictionary) -> void:
 			if f.act != "go":
 				return
 	if not free or f.act_t >= num(f.kind, "go_seconds"):
-		_do(f, "reel" if (f.kind in [LANCER, LURELING, CLAWBACK, FrostFoes.DRIFTLING, FrostFoes.SHEARWING, SandFoes.HOUND] or is_great(f.kind)) and f.reached.is_empty() else "rest")  # (one that missed stands there open)
+		_do(f, "reel" if (f.kind in [LANCER, LURELING, CLAWBACK, FrostFoes.DRIFTLING, FrostFoes.SHEARWING, SandFoes.HOUND, DeepFoes.SHARDBACK] or is_great(f.kind)) and f.reached.is_empty() else "rest")  # (one that missed stands there open)
 
 
 ## `f` has got to `peer`, who stands at `at` and looks along `look`.
@@ -465,7 +469,7 @@ func _reach(f: Foe, peer: int, at: Vector3, look: Vector3) -> void:
 			_walk(f, -f.face * 1.2)
 			hurt(f, PARRY_HURTS, peer)
 			return
-		_shield_takes(h, 1.0 if f.kind in [SHARDLING, LURELING, FrostFoes.DRIFTLING, FrostFoes.SHEARWING, SandFoes.HOUND] else 1.6 if f.kind == LANCER else 2.2)
+		_shield_takes(h, 1.0 if f.kind in [SHARDLING, LURELING, FrostFoes.DRIFTLING, FrostFoes.SHEARWING, SandFoes.HOUND, DeepFoes.HOPPER, DeepFoes.CINDER] else 1.6 if f.kind == LANCER else 2.2)
 		events.append(["broken" if h.broken else "block", f.id, f.pos])
 		_do(f, "rest")
 		return
@@ -481,6 +485,7 @@ func hurt(f: Foe, points: float, by: int) -> void:
 		foes.erase(f.id)
 		events.append(["crack" if is_great(f.kind) and f.stage < NightGlass.STAGES - 1 else "shatter", f.id, middle(f)])
 		fallen.append([f.kind, f.pos, by])
+		DeepFoes.gone(self, f.kind, f.pos)
 		if f.kind == Borer.KIND:  # (without it, what came with it flees)
 			for g: Foe in foes.values():
 				if g.kind != Borer.LAMP:
@@ -509,6 +514,8 @@ func _blow(f: Foe, points: float, from: Vector3, by: int, strong: bool) -> void:
 			through = GLANCES if f.act != "reel" and before > FRONT else 1.0
 		WARDEN:
 			through = 0.0 if not f.act in ["reel", "rest"] and before > WALL else 1.0
+		DeepFoes.SHARDBACK:
+			through = GLANCES if not f.act in ["reel", "rest"] and before > 0.0 else 1.0
 		CLAWBACK:
 			through = GLANCES if not f.act in ["reel", "rest"] and before > -0.3 else 1.0
 		SQUALL:

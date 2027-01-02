@@ -568,6 +568,15 @@ at the same setting, and the full tests pass.
 - [x] A fountain that never runs dry.
 - [x] Protocol 109.
 
+### S28-3: Ruins below and a door at home (2027-01-01; docs/UNDERWORLD.md)
+
+Done. Lampholds to search in every far country, each with a chest and a story on a stone; a deep door to build and lay in the ground at home, which leads straight down and up again.
+
+### S28-2: The countries of Underhaven (2027-01-01; docs/UNDERWORLD.md)
+
+Done. Halls of ringing crystal, a black sea with islands, ember fields with rivers of fire; moonsilver and sunstone with tools and lamps of them; crevasses and hidden holes with a way out on foot;
+three creatures that keep away from lights, and lanternfloats that do nobody any harm; a glow thread that leads back. Places where somebody has built or dug stay woods of mushrooms.
+
 ### S28-1: Underhaven, the world under the world (2027-01-01; docs/UNDERWORLD.md)
 
 - [x] Caverns under the whole land, with a forest of giant glowing mushrooms, dark soil and hanging threads of light. No grass.

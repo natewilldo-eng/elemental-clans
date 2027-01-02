@@ -240,6 +240,26 @@ const GOLDEN := {
 			"sandhallow": "200165f87ea22be839316dbf1dcf966f5b9e16285d139b10b48c21b8f1a7ba78",
 			"way": "0ba0545dd0970957dc93572179fcd62636f05a7a8b6700309d70413bd7776c9f"},
 	},
+	20: {  # (version 19, but for the countries of Underhaven: test_golden_blocks_of_underhaven)
+		"heights": {12345: [28, 24, 17, 31, 28], 777: [28, 26, 20, 27, 16]},
+		"blocks": {12345: "2b86223f885c224c4b204b047ae8a7b6506cea504bbb296cd9e5b355ec4b4018",
+			777: "6bbcd0f84e5df3254a18b5a76999622ed454980594d68097f0dd4ef01c0e14b1"},
+		"grove_blocks": {12345: "a68da226ae258404544946da46338ba5f41ab05468efd56d20b85fee7140d610",
+			777: "4494330432ce5f054a01f8445063701b34fe7cfe97cb3a5a6b647240b40b41e8"},
+		"places": {"ruinwood": "d392dfd388c5b295c5c9970e1a0697dc5cc03c4a209f37098398aa67f69b74fb",
+			"highlands": "9662c487d4ad8d0b85b062ff44f8163d4a03118e3bdfd4105407a34fff2ea0e9",
+			"shore": "8e1af641ba604a31c3d0b8ba00b1dfc478caaab5863b3b6e1716fee0338f1e60",
+			"island": "860cbd000a66f71d3c6cece7ab4cb7352811827615c1957a7d3355125478b66c",
+			"lighthouse": "19f6367d5743eb52398d5634baa612ee719984e36df64de924fae1d2f5c383be",
+			"grotto": "4ac3aa841de20e4ac8a792a681307be002ef1e63ff556d5e0087aa7675af21b8", "village": "ae56dd41aced49d055e3fe2fb2d43df8c336cf25fc26902beb167ff9977c7597",
+			"maze": "93eb2142508f39987013fecd38052bb20ba1385af630e9263ed66c45f5f087bb", "cave": "d498209549ca93844718ebab0cf3f940a99ca03e96764bd83ba258b0a9ee84b4",
+			"lightspire": "05838bfb6f40d94096ca3110f3234c76ed49348dae20bf9f0c7710c321962baf",
+			"storm": "565ae455444a81a98dead9902b896f09e5eef3af32800429b3efe509e6d527f7",
+			"bellhaven": "fe9abac68664d8bf6df0a6f4135124790ef47770906f16412e9855ed1114dddb",
+			"hoarfell": "5285069b65bc9a5b7ffd317a1c72264977b657e7d3fa4f23a10e8ff0dc1877b3",
+			"sandhallow": "200165f87ea22be839316dbf1dcf966f5b9e16285d139b10b48c21b8f1a7ba78",
+			"way": "0ba0545dd0970957dc93572179fcd62636f05a7a8b6700309d70413bd7776c9f"},
+	},
 }
 
 
@@ -331,14 +351,16 @@ func _fingerprint(world_seed: int, center := Vector2i.ZERO) -> String:
 ## S28-1: and far below it.
 func test_golden_blocks_of_underhaven() -> void:
 	var before := TerrainGenerator.version
-	TerrainGenerator.use_version(19)
 	DeepWays.close([])
-	var parts := PackedStringArray()
-	for x in range(-96, 97, 12):
-		for z in range(-296, -103, 12):
-			for y in range(-318, -65, 7):
-				parts.append(str(TerrainGenerator.block_at(12345, x, y, z)))
-	assert_eq(",".join(parts).sha256_text(), "0845372b2f7b05e850ecf241c1fe4b0b74d31523a57b4aaff51e58cf4f688fb5")
+	DeepLands.keep(null)
+	for one: Array in [[19, "0845372b2f7b05e850ecf241c1fe4b0b74d31523a57b4aaff51e58cf4f688fb5"], [20, "d3ec4dc3b548dddff43d670bfb4ca41b40cc0ff2ad9245a3d6b0ed47bf878761"]]:
+		TerrainGenerator.use_version(one[0])
+		var parts := PackedStringArray()
+		for x in range(-96, 97, 12):
+			for z in range(-296, -103, 12):
+				for y in range(-318, -65, 7):
+					parts.append(str(TerrainGenerator.block_at(12345, x, y, z)))
+		assert_eq(",".join(parts).sha256_text(), one[1], "version %d" % one[0])
 	TerrainGenerator.version = before
 
 

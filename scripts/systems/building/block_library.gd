@@ -143,7 +143,9 @@ const PALM_SAPLING := 324
 const FOUNTAIN := 326
 const LYING_PALM := 327         # 327-328
 ## 329-338: Underhaven's (TerrainGenerator.DEEP_STONE and on; S28-1).
-const LAST_ID := 338
+## 339-346: its other countries' (TerrainGenerator.RING_CRYSTAL and on; S28-2).
+## 347-351: the lampwrights' (TerrainGenerator.DEEP_BRICKS and on; S28-3).
+const LAST_ID := 351
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE, FROST_SLAB: FROST_BRICKS, SAND_SLAB: TerrainGenerator.SAND_BRICKS}
@@ -313,6 +315,11 @@ const COLORS := {
 	TerrainGenerator.SHROOM_STEM: Color(0.78, 0.74, 0.68), TerrainGenerator.CAP_BLUE: Color(0.25, 0.5, 0.72), TerrainGenerator.CAP_VIOLET: Color(0.5, 0.32, 0.66),
 	TerrainGenerator.CAP_AMBER: Color(0.78, 0.48, 0.24), TerrainGenerator.GILLS: Color(0.7, 0.92, 0.88), TerrainGenerator.THREADCAP: Color(0.66, 0.9, 0.95),
 	TerrainGenerator.LIGHT_THREAD: Color(0.6, 0.85, 1.0),
+	TerrainGenerator.RING_CRYSTAL: Color(0.46, 0.76, 0.96), TerrainGenerator.ROSE_CRYSTAL: Color(0.94, 0.56, 0.78), TerrainGenerator.EMBER_ROCK: Color(0.34, 0.2, 0.18),
+	TerrainGenerator.ASH: Color(0.36, 0.33, 0.34), TerrainGenerator.EMBER_FLOW: Color(1.0, 0.5, 0.14), TerrainGenerator.MOONSILVER_ORE: Color(0.72, 0.8, 0.92),
+	TerrainGenerator.SUNSTONE_ORE: Color(1.0, 0.72, 0.3), TerrainGenerator.CRACKED_CRUST: Color(0.48, 0.58, 0.56),
+	TerrainGenerator.DEEP_BRICKS: Color(0.36, 0.38, 0.47), TerrainGenerator.CARVED_DEEP: Color(0.42, 0.44, 0.54), TerrainGenerator.DEEP_LAMP: Color(0.26, 0.27, 0.34),
+	TerrainGenerator.DEEP_LAMP_LIT: Color(1.0, 0.86, 0.56), TerrainGenerator.DEEP_DOOR: Color(0.42, 0.44, 0.54),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS, TerrainGenerator.TIDE_GLASS, AQUARIUM]
@@ -326,10 +333,11 @@ const PLANTS := [TerrainGenerator.FLOWER, SAPLING, TerrainGenerator.FERN, Terrai
 const GLOWING := [TerrainGenerator.GLOWCAP, TerrainGenerator.CLOUDBELL, TerrainGenerator.LIGHT_SHARDS, TerrainGenerator.THREADCAP, TerrainGenerator.LIGHT_THREAD]
 ## Full cubes that do (S22-1; the hearth's fire shows at night, and melts the snow on it).
 const GLOWING_CUBES := [HEARTH, TerrainGenerator.LIGHT_CRYSTAL, TerrainGenerator.LIGHT_VEIN, TerrainGenerator.HEARTSTONE_LIT,
-	TerrainGenerator.PALE_CRUST, TerrainGenerator.CAP_BLUE, TerrainGenerator.CAP_VIOLET, TerrainGenerator.CAP_AMBER, TerrainGenerator.GILLS]
+	TerrainGenerator.PALE_CRUST, TerrainGenerator.CAP_BLUE, TerrainGenerator.CAP_VIOLET, TerrainGenerator.CAP_AMBER, TerrainGenerator.GILLS,
+	TerrainGenerator.RING_CRYSTAL, TerrainGenerator.ROSE_CRYSTAL, TerrainGenerator.EMBER_FLOW, TerrainGenerator.MOONSILVER_ORE, TerrainGenerator.SUNSTONE_ORE, TerrainGenerator.DEEP_LAMP_LIT]
 ## Lanterns glow by their texture too (S4-12): their bright panes give off light, so a lantern too far
 ## away for one of BlockLights' real lights still shows at night.
-const GLOWING_SMALL := [LANTERN, SUNRISE_LANTERN, TerrainGenerator.CRYSTAL_LAMP, TerrainGenerator.PEARL_LAMP, TerrainGenerator.SUN_LAMP]
+const GLOWING_SMALL := [LANTERN, SUNRISE_LANTERN, TerrainGenerator.CRYSTAL_LAMP, TerrainGenerator.PEARL_LAMP, TerrainGenerator.SUN_LAMP, TerrainGenerator.DEEP_DOOR]
 ## Blocks smaller than their cell: id -> the box they fill (also their collision box).
 const SMALL := {
 	LANTERN: AABB(Vector3(0.28, 0.0, 0.28), Vector3(0.44, 0.62, 0.44)),
@@ -347,6 +355,7 @@ const SMALL := {
 	TerrainGenerator.CRYSTAL_LAMP: AABB(Vector3(0.3, 0.0, 0.3), Vector3(0.4, 0.8, 0.4)),
 	TerrainGenerator.PEARL_LAMP: AABB(Vector3(0.26, 0.0, 0.26), Vector3(0.48, 0.56, 0.48)),
 	TerrainGenerator.SUN_LAMP: AABB(Vector3(0.27, 0.0, 0.27), Vector3(0.46, 0.6, 0.46)),
+	TerrainGenerator.DEEP_DOOR: AABB(Vector3.ZERO, Vector3(1.0, 0.2, 1.0)),
 	TerrainGenerator.CACTUS: AABB(Vector3(0.12, 0.0, 0.12), Vector3(0.76, 1.0, 0.76)),
 }
 ## Blocks a plant can be placed on.
@@ -1195,6 +1204,8 @@ static func tiles_for(id: int) -> Array[int]:
 			return _log_tiles(all.call(BlockTextures.Tile.STEM_SIDE), BlockTextures.Tile.STEM_TOP)
 		TerrainGenerator.CAP_BLUE, TerrainGenerator.CAP_VIOLET, TerrainGenerator.CAP_AMBER, TerrainGenerator.GILLS, TerrainGenerator.THREADCAP, TerrainGenerator.LIGHT_THREAD:
 			return all.call(BlockTextures.Tile.CAP_BLUE + id - TerrainGenerator.CAP_BLUE)  # (in the order of their tiles)
+		339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351:  # RING_CRYSTAL and on (in the order of their tiles)
+			return all.call(BlockTextures.Tile.RING_CRYSTAL + id - TerrainGenerator.RING_CRYSTAL)
 		311, 312, 313, 314, 315, 316:  # (in the order of their tiles)
 			return all.call(BlockTextures.Tile.PAINTED_RED + id - PAINTED_TILE)
 		SAND_COLUMN:

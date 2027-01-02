@@ -162,6 +162,16 @@ func _travel(asker: int, other: int, kind: String) -> String:
 	var at: Variant = spot_beside(body.global_position, jeeps != null and (jeeps.is_riding(to) or jeeps.is_afloat(to)))
 	if at == null:
 		return _tell(asker, "no_room", to)
+	var way := body.global_position - (at as Vector3)
+	way.y = 0.0
+	move(who, at, atan2(-way.x, -way.z) if way.length() > 0.1 else body.global_rotation.y)  # facing them
+	_tell(who, "arrived", to)
+	_tell(to, "came", who)
+	return "moved"
+
+
+## HOST. `who` gets out of whatever they sit in, and stands at `at`.
+func move(who: int, at: Vector3, yaw: float) -> void:
 	if jeeps != null:
 		for j in jeeps.jeeps + (jeeps.others.jeeps if jeeps.others != null else [] as Array[JeepSync]):
 			j.get_out(who)
@@ -175,13 +185,7 @@ func _travel(asker: int, other: int, kind: String) -> String:
 			jeeps.subs.get_out(who)
 		if jeeps.sleigh != null:
 			jeeps.sleigh.get_out(who)
-	var way := body.global_position - (at as Vector3)
-	way.y = 0.0
-	var yaw := atan2(-way.x, -way.z) if way.length() > 0.1 else body.global_rotation.y  # facing them
 	_to(who, &"go_to", [at, yaw])
-	_tell(who, "arrived", to)
-	_tell(to, "came", who)
-	return "moved"
 
 
 ## HOST. Firm ground beside `pos` with room to stand, or else as PlaceSync.safe_spot (the ground below someone who

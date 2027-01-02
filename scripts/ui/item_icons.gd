@@ -57,9 +57,15 @@ static func image_for(item: String, registry: ItemRegistry) -> Image:
 			return _snowball()
 		"iron_ingot":
 			return _ingot()
+		"moonsilver":
+			return _ingot(Color(0.78, 0.88, 1.0))
+		"sunstone":
+			return _sunstone()
+		"glow_thread":
+			return _glow_thread()
 		"baubles":
 			return _baubles()
-		"wood_pickaxe", "wood_axe", "wood_shovel", "stone_pickaxe", "stone_axe", "stone_shovel", "iron_pickaxe", "iron_axe", "iron_shovel", "skystone_pickaxe", "skystone_axe", "skystone_shovel", "sickle", "builders_hammer", "hoe":
+		"wood_pickaxe", "wood_axe", "wood_shovel", "stone_pickaxe", "stone_axe", "stone_shovel", "iron_pickaxe", "iron_axe", "iron_shovel", "skystone_pickaxe", "skystone_axe", "skystone_shovel", "moonsilver_pickaxe", "moonsilver_axe", "moonsilver_shovel", "sickle", "builders_hammer", "hoe":
 			return _dig_tool(registry.dig_kind(item), HeldTool.head_color(item))
 		"catnip":
 			return _catnip()
@@ -559,12 +565,32 @@ static func _snowball() -> Image:
 
 
 ## S8-12: a bar of iron.
-static func _ingot() -> Image:
+## S28-2.
+static func _sunstone() -> Image:
 	var img := _blank()
-	_poly(img, PackedVector2Array([Vector2(4, 31), Vector2(12, 17), Vector2(37, 13), Vector2(44, 26), Vector2(36, 34), Vector2(9, 38)]), Color(0.27, 0.29, 0.33))
-	_poly(img, PackedVector2Array([Vector2(13, 18.5), Vector2(36, 14.5), Vector2(38.5, 21), Vector2(12, 25.5)]), Color(0.9, 0.92, 0.95))
-	_poly(img, PackedVector2Array([Vector2(11.5, 27), Vector2(38, 22.5), Vector2(35.5, 32.5), Vector2(10, 36.5)]), Color(0.68, 0.71, 0.76))
-	_poly(img, PackedVector2Array([Vector2(39.5, 22), Vector2(42.5, 26), Vector2(37, 31.5)]), Color(0.5, 0.53, 0.58))
+	_poly(img, PackedVector2Array([Vector2(24, 6), Vector2(38, 17), Vector2(35, 34), Vector2(24, 42), Vector2(12, 33), Vector2(10, 17)]), Color(0.55, 0.26, 0.08))
+	_poly(img, PackedVector2Array([Vector2(24, 9), Vector2(35.5, 18), Vector2(24, 23), Vector2(12.5, 18)]), Color(1.0, 0.88, 0.5))
+	_poly(img, PackedVector2Array([Vector2(12, 20), Vector2(23, 25), Vector2(23.5, 39), Vector2(14, 32)]), Color(1.0, 0.68, 0.24))
+	_poly(img, PackedVector2Array([Vector2(36, 20), Vector2(25, 25), Vector2(24.5, 39), Vector2(33, 33)]), Color(0.88, 0.48, 0.14))
+	return img
+
+
+static func _glow_thread() -> Image:
+	var img := _blank()
+	_line(img, Vector2(24, 6), Vector2(24, 42), 2.6, Color(0.45, 0.31, 0.17))
+	_poly(img, PackedVector2Array([Vector2(13, 17), Vector2(35, 13), Vector2(36, 32), Vector2(14, 35)]), Color(0.2, 0.42, 0.62))
+	for k in 6:
+		_line(img, Vector2(14, 18.5 + k * 3), Vector2(35, 15 + k * 3), 0.9, Color(0.62, 0.9, 1.0))
+	_line(img, Vector2(35, 30), Vector2(43, 41), 0.9, Color(0.75, 0.95, 1.0))
+	return img
+
+
+static func _ingot(tint := Color.WHITE) -> Image:
+	var img := _blank()
+	_poly(img, PackedVector2Array([Vector2(4, 31), Vector2(12, 17), Vector2(37, 13), Vector2(44, 26), Vector2(36, 34), Vector2(9, 38)]), Color(0.27, 0.29, 0.33) * tint)
+	_poly(img, PackedVector2Array([Vector2(13, 18.5), Vector2(36, 14.5), Vector2(38.5, 21), Vector2(12, 25.5)]), Color(0.9, 0.92, 0.95) * tint)
+	_poly(img, PackedVector2Array([Vector2(11.5, 27), Vector2(38, 22.5), Vector2(35.5, 32.5), Vector2(10, 36.5)]), Color(0.68, 0.71, 0.76) * tint)
+	_poly(img, PackedVector2Array([Vector2(39.5, 22), Vector2(42.5, 26), Vector2(37, 31.5)]), Color(0.5, 0.53, 0.58) * tint)
 	return img
 
 

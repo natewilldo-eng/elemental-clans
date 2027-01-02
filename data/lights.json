@@ -26,6 +26,10 @@
     "pearl_lamp": {"range": 7.5, "energy": 1.5, "color": [0.8, 1.0, 0.92], "height": 0.4},
     "sun_lamp": {"range": 8.0, "energy": 1.6, "color": [1.0, 0.78, 0.42], "height": 0.4},
     "glow_gills": {"range": 15.0, "energy": 2.6, "color": [0.55, 0.95, 0.88], "height": -0.6},
+    "deep_lamp": {"range": 16.0, "energy": 2.8, "color": [1.0, 0.86, 0.6], "height": 0.5},
+    "ring_crystal": {"range": 11.0, "energy": 1.9, "color": [0.55, 0.82, 1.0], "height": 0.5},
+    "rose_crystal": {"range": 11.0, "energy": 1.9, "color": [1.0, 0.62, 0.84], "height": 0.5},
+    "ember_flow": {"range": 12.0, "energy": 2.4, "color": [1.0, 0.5, 0.2], "height": 1.2},
     "threadcap": {"range": 3.5, "energy": 0.5, "color": [0.55, 0.9, 1.0], "height": 0.6},
     "light_shard": {"range": 3.5, "energy": 0.7, "color": [1.0, 0.86, 0.6], "height": 0.4}
   }

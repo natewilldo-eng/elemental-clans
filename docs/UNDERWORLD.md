@@ -89,3 +89,26 @@ high, giant mushrooms, a black lake and winding tunnels. No code of it is in the
 - From above, the land is loaded only as far down as the caverns (`LandScout.depth`), unless one is near a way down.
 - Medium graphics, family's world: about 60 frames a second standing in a wood of mushrooms, 54 walking.
 - Format 67, protocol 110, terrain 19. Debug: `/under [1, 2, ...]`, `/under down`, `/under door`.
+
+## Step 2, as built (S28-2, 2027-01-01)
+
+- `DeepLands` (terrain 20): each square of 256 blocks is woods of mushrooms or has one other country in its middle (crystal, sea, ember; about a quarter each), which is whole up to 88 blocks from the middle
+  and gone at 116, and keeps 48 to 66 blocks away from a way down. So every square still fits its neighbours, and every way down still ends in the woods.
+- The family was down there already. So in worlds of version 19 a square stays as it was if anything in it below -64 had been changed, or a player or a pet was in it (`kept_woods`, told to guests).
+- Crevasses get deep slowly from both ends: one always walks out. A hidden hole is a round of cracked crust that creaks and gives way after half a second; below are water to land in and a stair to the open.
+- Fire burns half a heart about every second (not in Peaceful); blocks laid on it make a bridge. `DeepGround` is the host doing all that.
+- Hunters (`DeepFoes`): duskhoppers everywhere, shardbacks in the crystal halls, cinderlings in the ember fields. They come as packs of CombatSync, less often than elsewhere, never within 9 blocks of a light somebody
+  has put down, nor within 30 of a way up, nor in Peaceful.
+- The glow thread (`WayBack`): every peer remembers its own way, with the loops left out. Who wakes down there is pointed at the nearest way up.
+- Columns are worked out once for 16 chunks: 5 to 18 ms for all of them on a worker thread; veins are laid by the cube, not by the block.
+- A hidden hole chooses the way its stair goes from the land round it (`DeepLands.holds`), so that it always comes out into the open.
+- Format 68, protocol 111, terrain 20. Debug: `/under crystal`, `/under sea`, `/under ember`, `/under hole`, `/under crack`.
+
+## Step 3, as built (S28-3, 2027-01-01)
+
+- **Lampholds** (`DeepHolds`, terrain 20): in the middle of nearly every far country stands a round hall of the lampwrights, a ruin: an eight-sided wall with two gates, four pillars, a great dark lamp on a
+  plinth, a chest and words cut into a stone. The ground is levelled 9 blocks out and steps back to the cavern's by 15.
+- **The great hall** (`DeepHolds.great`): one in the world, under mushroom woods, as near to where everybody starts as there is room (in the family's world about 440 blocks off): 24 blocks out, with six standing stones. It is for the story.
+- **Deep doors** (`DeepDoors`): laid in the ground at home, one leads to the nearest dry, level spot of the cavern within 96 blocks of straight below, where the host lays the other half. Laid below, it leads to dry land above.
+  Taking up one half takes the other. Not while dazed, asleep or in a big fight. Pets come after by themselves.
+- New blocks: deepstone bricks, carved deepstone, deep lamps, deep door. Saved as `deep_doors` (still format 68, which no world has yet).

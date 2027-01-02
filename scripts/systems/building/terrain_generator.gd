@@ -55,13 +55,15 @@ extends RefCounted
 ##
 ## Version 19 (S28-1): Underhaven, caverns below -64, where no world had anything yet (Underhaven), and the ways down to them (DeepWays).
 ##
+## Version 20 (S28-2): the other countries of Underhaven, its ores, crevasses and hidden holes (DeepLands); woods stay woods where somebody has changed anything down there.
+##
 ## The next version can be built up the same way: raise DRAFT_VERSION alone (only use_draft() turns it on,
 ## and no save or guest can use it), and to release it raise VERSION and add its golden values.
 
 ## The newest terrain version: new worlds are made with it.
-const VERSION := 19
+const VERSION := 20
 ## The version being built, or VERSION when none is. Not a supported version until VERSION reaches it.
-const DRAFT_VERSION := 19
+const DRAFT_VERSION := 20
 ## The oldest version this game can still build. Worlds from before it (v1, v2: Spike 1 and the first
 ## Spike 2 builds) are refused with a clear message.
 const OLDEST_SUPPORTED := 3
@@ -182,6 +184,21 @@ const CAP_AMBER := 335
 const GILLS := 336
 const THREADCAP := 337
 const LIGHT_THREAD := 338  # hangs from the roof
+## The other countries of Underhaven (S28-2): crystal that rings, rock and ash where it is hot, the fire that runs there, two ores, and ground that gives way.
+const RING_CRYSTAL := 339
+const ROSE_CRYSTAL := 340
+const EMBER_ROCK := 341
+const ASH := 342
+const EMBER_FLOW := 343
+const MOONSILVER_ORE := 344
+const SUNSTONE_ORE := 345
+const CRACKED_CRUST := 346
+## S28-3: what the lampwrights built of, their great lamps (dark, and burning), and the hatch that leads down from home (DeepDoors).
+const DEEP_BRICKS := 347
+const CARVED_DEEP := 348
+const DEEP_LAMP := 349
+const DEEP_LAMP_LIT := 350
+const DEEP_DOOR := 351
 ## Version 5: open low ground fills with still water up to this height (S4-5 on).
 const SEA_LEVEL := 22
 

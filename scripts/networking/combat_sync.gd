@@ -90,6 +90,8 @@ var rime: RimeSync
 ## S27-2.
 var dunes: DuneSync
 var gilt: GiltSync
+## S28-2.
+var deep: DeepGround
 ## Callable() -> {peer: Node3D}.
 var bodies: Callable
 ## HOST. Callable(peer) -> bool: dazed, on a break, in a story scene: nobody goes after them.
@@ -158,7 +160,7 @@ func peaceful() -> bool:
 func is_dark(at: Vector3) -> bool:
 	var x := floori(at.x)
 	var z := floori(at.z)
-	return Lightspire.on(world_seed, x, z) and not Lightspire.is_lit(world_seed, x, z) or storm != null and (storm.is_wild(at) or waves.get("spire") == EYE and StormIsles.on_eye(world_seed, at)) or tides != null and tides.is_wild(at) or frost != null and frost.is_wild(at) or waves.get("spire") == RIME and rime.on_top(at) or dunes != null and dunes.is_wild(at) or waves.get("spire") == GILT and gilt.on_sink(at)
+	return Lightspire.on(world_seed, x, z) and not Lightspire.is_lit(world_seed, x, z) or storm != null and (storm.is_wild(at) or waves.get("spire") == EYE and StormIsles.on_eye(world_seed, at)) or tides != null and tides.is_wild(at) or frost != null and frost.is_wild(at) or waves.get("spire") == RIME and rime.on_top(at) or dunes != null and dunes.is_wild(at) or waves.get("spire") == GILT and gilt.on_sink(at) or deep != null and deep.is_wild(at)
 
 
 ## The ground to stand on at `at`: under water the sea bed is that too (S24-2).
@@ -247,7 +249,7 @@ func step(delta: float) -> void:
 			_thanks.building = building
 			_thanks.tick()
 			_roam(people)
-	if fight.foes.is_empty() and fight.arrows.is_empty() and fight.hands.is_empty():
+	if fight.foes.is_empty() and fight.embers.is_empty() and fight.arrows.is_empty() and fight.hands.is_empty():
 		return
 	var looks := {}
 	for peer: int in people:
@@ -388,7 +390,7 @@ func _roam(people: Dictionary) -> void:
 		return
 	for peer: int in people:
 		var at: Vector3 = people[peer]
-		if not is_dark(at) or at.y < TerrainGenerator.SEA_LEVEL - 2 and not (tides != null and tides.is_wild(at)):
+		if not is_dark(at) or at.y < TerrainGenerator.SEA_LEVEL - 2 and not (tides != null and tides.is_wild(at)) and not (deep != null and deep.is_wild(at)):
 			continue
 		if fight.foes.values().any(func(f: CrystalFight.Foe) -> bool: return f.pos.distance_to(at) < CROWDED):
 			_pack_wait[peer] = rng.randf_range(NEXT_PACK.x, NEXT_PACK.y)
@@ -398,6 +400,8 @@ func _roam(people: Dictionary) -> void:
 			continue
 		var near := people.values().filter(func(p: Vector3) -> bool: return p.distance_to(at) < CROWDED).size()
 		pack(at, near)
+		if at.y < Underhaven.FROM:
+			_pack_wait[peer] = rng.randf_range(NEXT_PACK.x, NEXT_PACK.y) * 1.6
 
 
 ## HOST. A pack comes up around `at`, for so many players. Returns how many there are of them.
@@ -416,6 +420,8 @@ func pack(at: Vector3, players: int, only: String = "") -> int:
 		kinds = FrostTrials.pack(FrostSync.step_of(at), players, not fight.ropes.is_empty(), rng)
 	if dunes != null and dunes.is_wild(at):
 		kinds = SandTrials.pack(players, rng)
+	if deep != null and deep.is_wild(at):
+		kinds = DeepFoes.pack(DeepLands.kind_at(world_seed, floori(at.x), floori(at.z)), players, rng)
 	if only != "":
 		kinds = [only]
 	var middle: Variant = spot_for(kinds[0], at, PACK_NEAR, PACK_FAR)

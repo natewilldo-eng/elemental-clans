@@ -75,6 +75,8 @@ static func around(world_seed: int, pos: Vector3) -> Array:
 	for w in DeepWays.near(world_seed, Vector2(pos.x, pos.z), 40.0):
 		out.append(_of_place(w))
 	if pos.y < Underhaven.FROM:
+		for h in DeepHolds.near(world_seed, Vector2(pos.x, pos.z), 40.0):
+			out.append(_of_place(h))
 		return out
 	if TerrainGenerator.version >= 6:
 		for p: Dictionary in Regions.places_near(world_seed, Vector2(pos.x, pos.z), 40.0):
@@ -118,6 +120,8 @@ static func far(world_seed: int, id: String) -> Dictionary:
 		p = Caves.by_id(world_seed, id)
 	if p.is_empty():
 		p = DeepWays.by_id(world_seed, id)
+	if p.is_empty():
+		p = DeepHolds.by_id(world_seed, id)
 	return _of_place(p) if not p.is_empty() and p.built else {}
 
 

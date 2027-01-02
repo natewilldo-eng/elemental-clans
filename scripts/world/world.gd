@@ -133,6 +133,9 @@ var spring: SpringSync
 var spring_view: SpringView
 ## S28-1: the world under the world.
 var under_view: UnderView
+var deep_ground := DeepGround.new()  # S28-2
+var way_back: WayBack
+var deep_doors := DeepDoors.new()  # S28-3
 var rime: RimeSync
 var rime_view: RimeView
 var salvor: SalvorSync
@@ -970,6 +973,7 @@ func _start(p_seed: int) -> void:
 		spring.load_saved(save.envelope.get("spring"))
 		salvor.load_saved(save.envelope.get("salvor"))
 		cold.load_saved(save.envelope.get("cold"))
+		deep_doors.load_saved(save.envelope.get("deep_doors"))
 	villages.setup(world_seed, building, npc_sync, 1 if edit_sync.is_host else 0, save.envelope.get("villages") if not save.is_empty() else null)
 	trades.towns = towns
 	trades.setup(world_seed, building, villages, 1 if edit_sync.is_host else 0, save.envelope.get("trades") if not save.is_empty() else null)
@@ -1121,6 +1125,7 @@ func _start(p_seed: int) -> void:
 		saver.spring = spring.to_save
 		saver.salvor = salvor.to_save
 		saver.cold = cold.to_save
+		saver.deep_doors = deep_doors.to_save
 		saver.ending = ending.to_save
 		saver.towns = towns.to_save
 		saver.trades = trades.to_save
@@ -1705,6 +1710,8 @@ func _setup_local_player() -> void:
 	_slow_the_hungry()
 	p.landed.connect(health.report_fall)
 	prompt.held_item = interactor.selected_item
+	if way_back != null:
+		way_back.held = interactor.selected_item
 	p.view.changed.connect(func(mode: int) -> void: prompt.show_message(Strings.t(["view.eyes", "view.behind", "view.front"][mode])))
 	prompt.tapes = tapes
 	tapes.told.connect(func(text: String) -> void: prompt.show_message(text))
@@ -1755,6 +1762,7 @@ func _setup_local_player() -> void:
 	prompt.vane_chosen.connect(func() -> void: prompt.show_message(read_vane()))
 	prompt.wind_tower_chosen.connect(wind_towers.request_turn)
 	prompt.bell_chosen.connect(sea_things.request_ring)
+	prompt.deep_door_chosen.connect(deep_doors.request)
 	wind_towers.turned.connect(func(cell: Vector3i, kind: String) -> void:
 		if p.global_position.distance_to(Vector3(cell)) < 12.0:
 			prompt.show_message(Strings.t("windtower.%s" % (kind if kind != "" else "free")))
@@ -1780,6 +1788,8 @@ func _setup_local_player() -> void:
 			(get_node("PetsPanel") as PetsPanel).set_open(true)
 		elif building.block_at(cell) == BlockLibrary.WEATHER_VANE:
 			prompt.show_message(read_vane())
+		elif building.block_at(cell) == TerrainGenerator.DEEP_DOOR:
+			deep_doors.request(cell)
 		elif building.block_at(cell) == BlockLibrary.HARBOUR_BELL:
 			sea_things.request_ring(cell)
 		elif BlockLibrary.run_start(building.block_at(cell)) == BlockLibrary.WINCH:
@@ -2788,9 +2798,30 @@ func _setup_frost(seconds: Callable) -> void:
 	rime_view.setup(rime)
 
 
-## S27-1: Sandhallow: its storms, and how it looks.
 ## S28-1: Underhaven.
 func _setup_under() -> void:
+	deep_ground.name = "DeepGround"
+	deep_ground.bodies = _player_bodies
+	deep_ground.local_peer = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
+	deep_ground.setup(building, health, 1 if edit_sync.is_host else 0)
+	deep_ground.creaked.connect(func(at: Vector3) -> void:
+		if DisplayServer.get_name() != "headless":
+			BlockEffects.sound(self, at, BlockSfx.pick("break", TerrainGenerator.STONE), -2.0).pitch_scale = 1.7)
+	deep_ground.told.connect(func(_what: String) -> void: story.told.emit(Strings.t("ui.under.fire")))
+	deep_ground.gives_light = structures.light_data.gives_light
+	add_child(deep_ground)
+	combat.deep = deep_ground
+	deep_doors.name = "DeepDoors"
+	deep_doors.player_for = edit_sync.player_for
+	deep_doors.move = travel.move
+	deep_doors.busy = func(peer: int) -> bool: return travel.resting.is_valid() and bool(travel.resting.call(peer)) or not combat.waves.is_empty() and combat.fight.stay and combat.fight.foes.size() > 0
+	var kept_doors := deep_doors.to_save()
+	deep_doors.setup(building, world_seed, 1 if edit_sync.is_host else 0, kept_doors)
+	deep_doors.told.connect(func(what: String) -> void: story.told.emit(Strings.t(DeepDoors.MESSAGES[what])))
+	deep_doors.used.connect(func(cell: Vector3i) -> void:
+		if DisplayServer.get_name() != "headless":
+			BlockEffects.sound(self, Vector3(cell) + Vector3.ONE * 0.5, WindChimes.tone(0), -6.0).pitch_scale = 0.5)
+	add_child(deep_doors)
 	if not Underhaven.exists() or DisplayServer.get_name() == "headless":
 		return
 	under_view = UnderView.new()
@@ -2804,11 +2835,28 @@ func _setup_under() -> void:
 			banner.announce(Strings.t("biome.underhaven"))
 		story.told.emit(Strings.t("ui.under.arrived")))
 	under_view.at_edge.connect(func(kind: String) -> void: story.told.emit(Strings.t("ui.under.%s" % kind)))
+	under_view.country.connect(func(kind: String) -> void:
+		var banner := get_node_or_null("BannerCard") as BannerCard
+		if banner != null:
+			banner.announce(Strings.t("ui.under.name_%s" % kind))
+		story.told.emit(Strings.t("ui.under.%s" % kind)))
 	add_child(under_view)
 	under_view.setup(world_seed)
+	way_back = WayBack.new()
+	way_back.name = "WayBack"
+	way_back.me = storm_winds.me
+	add_child(way_back)
+	way_back.setup(world_seed)
+	var life := DeepLife.new()
+	life.name = "DeepLife"
+	life.me = storm_winds.me
+	add_child(life)
+	life.setup(world_seed, building)
+	day_night.under_tint = func() -> Color: return under_view.tint
 	day_night.under = func() -> float: return under_view.amount
 
 
+## S27-1: Sandhallow: its storms, and how it looks.
 func _setup_sand() -> void:
 	sand.bodies = _player_bodies
 	sand.me = storm_winds.me

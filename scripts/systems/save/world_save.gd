@@ -16,7 +16,7 @@ extends RefCounted
 ##
 ## To change the format: bump FORMAT_VERSION and add an `if v < N:` step in migrate().
 
-const FORMAT_VERSION := 67
+const FORMAT_VERSION := 68
 ## Pets "live on" while the game is closed, but never more than this much.
 const MAX_OFFLINE_CATCHUP_SECONDS := 86400.0
 
@@ -37,6 +37,7 @@ static func build_envelope(log: WorldEditLog, pets: Array = [], treasure: Dictio
 		"closed_mazes": Mazes.closed.keys(),  # hedge mazes that are not there (S7-9)
 		"closed_caves": Caves.closed.keys(),  # nor these caves (S8-2)
 		"closed_thrones": ThroneHalls.closed.keys(),  # nor these halls of the Hollow King (S14-3)
+		"kept_woods": DeepLands.kept.keys(),  # where Underhaven stays as version 19 made it (S28-2)
 		"closed_ways": DeepWays.closed.keys(),  # nor these ways down into Underhaven (S28-1)
 	}
 
@@ -398,7 +399,14 @@ static func migrate(env: Dictionary) -> Dictionary:
 		if not data.get("closed_ways") is Array:
 			data["closed_ways"] = []
 		data["format_version"] = 67
-	# if v < 68: ...future migration steps go here, in order...
+	if v < 68:
+		# v67 -> v68: the other countries of Underhaven (S28-2): use_terrain_of() finds out where the woods have to stay.
+		if not data.get("kept_woods") is Array:
+			data["kept_woods"] = []
+		if not data.get("deep_doors") is Array:  # (S28-3)
+			data["deep_doors"] = []
+		data["format_version"] = 68
+	# if v < 69: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}
 
 
@@ -476,7 +484,7 @@ static func terrain_version_of(envelope: Dictionary) -> int:
 static func use_terrain_of(save: Dictionary) -> bool:
 	var env: Dictionary = save.envelope
 	var made_with := terrain_version_of(env)
-	if made_with in [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]:
+	if made_with in [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]:
 		var log: WorldEditLog = save.log
 		var edits := {}
 		for key: Variant in log.chunk_keys():
@@ -515,6 +523,9 @@ static func use_terrain_of(save: Dictionary) -> bool:
 			Caves.close(env.get("closed_caves"))
 			env["terrain_version"] = 19  # (nothing was down there before)
 			env["closed_ways"] = DeepWays.closed_by(log.world_seed, changed)
+		if terrain_version_of(env) == 19 and TerrainGenerator.use_version(20):
+			env["terrain_version"] = 20
+			env["kept_woods"] = DeepLands.kept_by(changed + _who_is_below(env))
 	Lightspire.light((env.lightspire as Dictionary).get("lit") if env.get("lightspire") is Dictionary else null)
 	Sandhallow.know([Sandhallow.WORD] if env.get("spring") is Dictionary and env.spring.get("runs") is bool and env.spring.runs else null)
 	Catacombs.close(env.get("closed_catacombs"))
@@ -522,8 +533,24 @@ static func use_terrain_of(save: Dictionary) -> bool:
 	Caves.close(env.get("closed_caves"))
 	ThroneHalls.close(env.get("closed_thrones"))
 	DeepWays.close(env.get("closed_ways"))
+	DeepLands.keep(env.get("kept_woods"))
 	DeepWays.know([DeepWays.WORD] if Sandhallow.green and env.spring.get("below") is bool and env.spring.below else null)
 	return TerrainGenerator.use_version(terrain_version_of(env))
+
+
+## S28-2: where players and pets are in Underhaven (as cells): nobody shall wake in the rock or over a sea.
+static func _who_is_below(env: Dictionary) -> Array:
+	var out: Array = []
+	for p: Variant in (env.places as Dictionary).values() if env.get("places") is Dictionary else []:
+		_add_cell(out, p.get("pos") if p is Dictionary else null)
+	for p: Variant in env.pets if env.get("pets") is Array else []:
+		_add_cell(out, p.get("pos") if p is Dictionary else null)
+	return out
+
+
+static func _add_cell(out: Array, pos: Variant) -> void:
+	if pos is Array and (pos as Array).size() == 3 and (pos as Array).all(func(v: Variant) -> bool: return (v is float or v is int) and is_finite(v)):
+		out.append(Vector3i(floori(pos[0]), floori(pos[1]), floori(pos[2])))
 
 
 ## S22-1: boats, pets and players who were out at sea where Lightspire (or Hoarfell, S25-1) comes up are beside it now.

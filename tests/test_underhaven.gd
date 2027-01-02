@@ -16,6 +16,7 @@ func before_each() -> void:
 	DeepWays.close([])
 	DeepWays.know(null)
 	Sandhallow.know(null)
+	DeepLands.keep(null)
 
 
 func after_each() -> void:
@@ -175,7 +176,7 @@ func test_an_older_world_gets_it_but_for_the_ways_somebody_built_over() -> void:
 	assert_eq([moved.ok, moved.envelope.format_version, moved.envelope.closed_ways], [true, WorldSave.FORMAT_VERSION, []])
 	var save := {"envelope": moved.envelope, "log": log}
 	assert_true(WorldSave.use_terrain_of(save))
-	assert_eq([T.version, save.envelope.terrain_version, DeepWays.closed.keys()], [T.VERSION, 19, [w.id]])
+	assert_eq([T.version, save.envelope.terrain_version, DeepWays.closed.keys()], [T.VERSION, 20, [w.id]])
 	assert_eq(WorldSave.build_envelope(log).closed_ways, [w.id])
 
 

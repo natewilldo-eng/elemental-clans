@@ -102,6 +102,8 @@ static func _look_ahead(p_seed: int, at: Array[Vector3]) -> void:
 			Ruins.heart_placement(p_seed, h)
 		for g: Dictionary in Grottoes.near(p_seed, c, REACH + AHEAD):
 			Grottoes.things_of(g)
+		if pos.y < Underhaven.FROM:
+			DeepHolds.near(p_seed, c, REACH + AHEAD)
 		Mazes.near(p_seed, c, REACH + AHEAD)
 		Caves.near(p_seed, c, REACH + AHEAD)
 		for u: Dictionary in Catacombs.near(p_seed, c, REACH + AHEAD):  # (the land round its lamps: _check_lamp asks for it)
@@ -167,6 +169,12 @@ func wake_near(pos: Vector3, most: int = 0) -> int:
 		if not awake.has(u.id):
 			awake[u.id] = true
 			_do(structures.steps_for(Catacombs.things_of(u)))
+			if enough.call():
+				return awake.size() - before
+	for h: Dictionary in DeepHolds.near(world_seed, Vector2(pos.x, pos.z), REACH) if pos.y < Underhaven.FROM else []:  # S28-3
+		if not awake.has(h.id) and h.kind != DeepHolds.SUN:
+			awake[h.id] = true
+			_do(structures.steps_for(DeepHolds.things_of(h)))
 			if enough.call():
 				return awake.size() - before
 	for m: Dictionary in Mazes.near(world_seed, Vector2(pos.x, pos.z), REACH):

@@ -26,6 +26,9 @@ static var _noises: Dictionary = {}  # seed -> Array[FastNoiseLite]: [mid, wide,
 static var _squares: Dictionary = {}  # Vector3i(seed, x, z) -> the 256 columns of a square
 static var _squares_old: Dictionary = {}
 static var _mutex := Mutex.new()
+## Of these only one in so many is a light to be thought of.
+static var SPARSE: Dictionary = {TerrainGenerator.GILLS: 13, TerrainGenerator.RING_CRYSTAL: 61, TerrainGenerator.ROSE_CRYSTAL: 61, TerrainGenerator.EMBER_FLOW: 37}
+static var _made_for := 0
 static var CORNERS: Array[int] = [0, 1, 5, 6, 25, 26, 30, 31]
 
 
@@ -69,9 +72,39 @@ static func _raw(n: Array, x: int, z: int) -> Vector2i:
 	return Vector2i(floori(mid - gap * 0.52 + rough.get_noise_2d(x, z) * 5.0), mini(ceili(mid + gap * 0.48 - fangs), ROOF))
 
 
+## The same with the country there is at x, z (DeepLands), its crevasses and its rivers' beds. (raw() is the woods alone: what the ways down are found by.)
+static func lie(world_seed: int, x: int, z: int) -> Vector2i:
+	return _lie(raw(world_seed, x, z), DeepLands.in_square(world_seed, Regions.square_of(x, z)), x, z)
+
+
+static func _lie(h: Vector2i, land: Dictionary, x: int, z: int) -> Vector2i:
+	if land.is_empty():
+		return h
+	var w := DeepLands.weight(land, x, z)
+	if w > 0.0:
+		h = DeepLands.room(land, w, x, z, h)
+	if h.x > LAKE + 2 and h.y > h.x + 5:
+		if DeepLands.burns(land, w, x, z):
+			h.x -= DeepLands.RIVER
+		else:
+			h.x -= mini(DeepLands.drop(land, x, z), h.x - LAKE - 2)
+	return h
+
+
+## Nothing of all that has been worked out any more (DeepLands.kept is another).
+static func forget() -> void:
+	_mutex.lock()
+	_squares = {}
+	_squares_old = {}
+	_mutex.unlock()
+
+
 ## The same as it is, with the room there is at the foot of each way down.
 static func hollow(world_seed: int, x: int, z: int) -> Vector2i:
-	var h := raw(world_seed, x, z)
+	var h := lie(world_seed, x, z)
+	var hold := DeepHolds.by_square(world_seed, x & ~15, z & ~15)
+	if not hold.is_empty():
+		h = DeepHolds.room(hold, x, z, h)
 	var way := DeepWays.over(world_seed, x, z)
 	return h if way.is_empty() else DeepWays.room(way, x, z, h)
 
@@ -85,10 +118,15 @@ static func shroom(world_seed: int, cx: int, cz: int) -> Dictionary:
 	if r > 0.8:
 		return {}
 	var at := Vector2i(cx * CELL + 3 + int(TerrainGenerator.roll(salt ^ 1, cx, cz) * 8.0), cz * CELL + 3 + int(TerrainGenerator.roll(salt ^ 2, cx, cz) * 8.0))
+	if DeepHolds.clears(world_seed, at):
+		return {}
 	var h := hollow(world_seed, at.x, at.y)
 	var big := TerrainGenerator.roll(salt ^ 3, cx, cz)
 	var tall := mini(4 + int(pow(big, 1.7) * 29.0), h.y - h.x - 8)
 	if tall < 4 or h.x <= LAKE:
+		return {}
+	var land := DeepLands.in_square(world_seed, Regions.square_of(at.x, at.y))
+	if not land.is_empty() and (DeepLands.weight(land, at.x, at.y) > (0.9 if land.kind == "sea" else 0.3) or DeepLands.drop(land, at.x, at.y) > 0 or not DeepLands.hole_in(land, at.x - 8, at.y - 8).is_empty()):
 		return {}
 	var kind := int(TerrainGenerator.roll(salt ^ 4, cx, cz) * 3.0)
 	var wide := (1.9 if kind == 1 else 2.4) + tall * (0.2 if kind == 1 else 0.27)
@@ -134,6 +172,10 @@ static func _grow(s: Dictionary, x: int, z: int, parts: Dictionary) -> void:
 static func columns(world_seed: int, x: int, z: int) -> Array:
 	var key := Vector3i(world_seed, x, z)
 	_mutex.lock()
+	if _made_for != TerrainGenerator.version:
+		_made_for = TerrainGenerator.version
+		_squares = {}
+		_squares_old = {}
 	var known: Variant = _squares.get(key)
 	if known == null and _squares_old.has(key):
 		known = _squares_old[key]
@@ -150,13 +192,30 @@ static func columns(world_seed: int, x: int, z: int) -> Array:
 			if not s.is_empty():
 				shrooms.append(s)
 	var near_way := DeepWays.by_square(world_seed, x, z)
+	var land := DeepLands.in_square(world_seed, Regions.square_of(x, z))
+	var of_kind: String = land.get("kind", "woods")
+	var hole := DeepLands.hole_in(land, x, z)
+	var hold := DeepHolds.by_square(world_seed, x, z)
+	var lie_at := func(px: int, pz: int) -> Vector2i: return _lie(_raw(n, px, pz), land, px, pz)
+	var top: Variant = DeepLands.holds(hole, lie_at) if not hole.is_empty() else null
+	var spikes: Array[Dictionary] = []
+	if of_kind in ["crystal", "ember"]:
+		for cx in range(floori((x - 14.0) / DeepLands.CRYSTAL_CELL), floori((x + 30.0) / DeepLands.CRYSTAL_CELL) + 1):
+			for cz in range(floori((z - 14.0) / DeepLands.CRYSTAL_CELL), floori((z + 30.0) / DeepLands.CRYSTAL_CELL) + 1):
+				var c := DeepLands.crystal(world_seed, land, cx, cz, lie_at)
+				if not c.is_empty():
+					spikes.append(c)
+	var ores := DeepLands.veins(world_seed, x, z) if not land.is_empty() else {}
 	var out: Array = []
 	out.resize(256)
 	for lz in 16:
 		for lx in 16:
 			var px := x + lx
 			var pz := z + lz
-			var h := _raw(n, px, pz)
+			var h := _lie(_raw(n, px, pz), land, px, pz)
+			if not hold.is_empty():
+				h = DeepHolds.room(hold, px, pz, h)
+			var w := DeepLands.weight(land, px, pz) if of_kind != "woods" else 0.0
 			var way := near_way if not near_way.is_empty() and DeepWays.is_near(near_way, Vector2(px, pz)) else {}
 			if not way.is_empty():
 				h = DeepWays.room(way, px, pz, h)
@@ -169,19 +228,39 @@ static func columns(world_seed: int, x: int, z: int) -> Array:
 					ground = TerrainGenerator.DARK_LOAM
 					if wet > 0.34 and r < 0.55:
 						ground = TerrainGenerator.PALE_CRUST
+				var fire := w > 0.75 and of_kind == "ember" and DeepLands.burns(land, w, px, pz)
+				if w > 0.3 + r * 0.3:  # its own ground
+					match of_kind:
+						"crystal":
+							ground = TerrainGenerator.PALE_CRUST if wet > 0.3 and r < 0.4 else TerrainGenerator.DEEP_STONE
+						"ember":
+							ground = TerrainGenerator.EMBER_FLOW if fire else TerrainGenerator.ASH if wet + r * 0.3 > 0.1 else TerrainGenerator.EMBER_ROCK
 				for s in shrooms:
 					var d := Vector2(Vector2i(px, pz) - (s.at as Vector2i)).length()
 					if d < float(s.wide) * 0.7 and r < 0.6 - d * 0.07 and h.x > LAKE:
 						ground = TerrainGenerator.PALE_CRUST
 					_grow(s, px, pz, parts)
-				if ground != TerrainGenerator.DEEP_STONE and h.y > h.x + 3 and not parts.has(h.x + 1):
+				for c in spikes:
+					DeepLands.grow_crystal(c, px, pz, h, parts)
+				if ground in [TerrainGenerator.DARK_LOAM, TerrainGenerator.PALE_CRUST] and h.y > h.x + 3 and not parts.has(h.x + 1):
 					var luck := TerrainGenerator.roll(world_seed ^ 0x3b1, px, pz)
 					if luck < (0.07 if ground == TerrainGenerator.PALE_CRUST else 0.02):
 						parts[h.x + 1] = TerrainGenerator.GLOWCAP if luck < 0.008 else TerrainGenerator.THREADCAP
-				if TerrainGenerator.roll(world_seed ^ 0x9c4, px, pz) < 0.012:  # threads of light that hang from the roof
+				if TerrainGenerator.roll(world_seed ^ 0x9c4, px, pz) < (0.012 if w < 0.4 or of_kind == "woods" else 0.045 if of_kind == "sea" else 0.0):  # threads of light that hang from the roof
 					for y in range(h.y - 1 - int(r * 5.0), h.y):
 						if y > h.x + 6 and not parts.has(y):
 							parts[y] = TerrainGenerator.LIGHT_THREAD
+			var tiled := DeepHolds.build(world_seed, hold, px, pz, parts) if not hold.is_empty() else -1
+			if tiled >= 0:
+				ground = tiled
+			if top != null:
+				DeepLands.dig(hole, top[0], top[1], px, pz, h, parts)
+			if not land.is_empty():
+				var hot := of_kind == "ember" and w > 0.5
+				var here: Dictionary = ores.get(lz * 16 + lx, {})
+				for y: int in here:
+					if (y < h.x and y > h.x - 16 or y >= maxi(h.y, h.x + 1) and y < h.y + 7) and not parts.has(y):
+						parts[y] = here[y] if hot else TerrainGenerator.MOONSILVER_ORE
 			if not way.is_empty():
 				DeepWays.stand(way, px, pz, h, parts)
 			out[lz * 16 + lx] = [h.x, h.y, ground, parts]
@@ -216,7 +295,9 @@ static func block_at(world_seed: int, x: int, y: int, z: int) -> int:
 
 ## Whether a tunnel may go through the block at x, y, z of column `col`: through rock, never through a lake's bed, a mushroom or a way down.
 static func _may_bore(way: Dictionary, col: Array, x: int, y: int, z: int) -> bool:
-	if y > TUNNEL_TOP or y > int(col[0]) and y < int(col[1]) or (col[3] as Dictionary).has(y) or y < BOTTOM + 16:
+	if y > TUNNEL_TOP or int(col[2]) == TerrainGenerator.EMBER_FLOW or y > int(col[0]) and y < int(col[1]) or (col[3] as Dictionary).has(y) or y < BOTTOM + 16:
+		return false
+	if int(col[2]) in [TerrainGenerator.DEEP_BRICKS, TerrainGenerator.CARVED_DEEP] and y > int(col[0]) - 3:  # (S28-3: a hall's floor)
 		return false
 	return not (int(col[0]) <= LAKE + 1 and y <= int(col[0]) and y > int(col[0]) - 5) and not (not way.is_empty() and DeepWays.keeps_whole(way, x, z))
 
@@ -308,7 +389,7 @@ static func fill(out: VoxelBuffer, world_seed: int, origin: Vector3i, report: Di
 				if y >= origin.y and y < origin.y + 16:
 					var id: int = parts[y]
 					out.set_voxel(id, lx, y - origin.y, lz, channel)
-					if report.has(id) and (id != TerrainGenerator.GILLS or posmod((origin.x + lx) * 3 + (origin.z + lz) * 5, 13) == 0):
+					if report.has(id) and (not id in SPARSE or posmod((origin.x + lx) * 3 + (origin.z + lz) * 5 + y * 7, SPARSE[id]) == 0):
 						found.append([Vector3i(origin.x + lx, y, origin.z + lz), id])
 	if origin.y <= TUNNEL_TOP and origin.y > BOTTOM:
 		_bore(out, world_seed, origin, cols)

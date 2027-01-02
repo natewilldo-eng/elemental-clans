@@ -134,6 +134,8 @@ var gilt: Callable
 var rime: Callable
 ## Returns FrostSync.to_save() (S25-2), saved as "frost".
 var frost: Callable
+## Returns DeepDoors.to_save() (S28-3), saved as "deep_doors".
+var deep_doors: Callable
 ## Returns ColdWatch.to_save() (S25-1), saved as "cold".
 var cold: Callable
 ## Returns SalvorSync.to_save() (S24-3), saved as "salvor".
@@ -410,6 +412,8 @@ func _envelope() -> Dictionary:
 		extras["rime"] = rime.call()
 	if frost.is_valid():
 		extras["frost"] = frost.call()
+	if deep_doors.is_valid():
+		extras["deep_doors"] = deep_doors.call()
 	if cold.is_valid():
 		extras["cold"] = cold.call()
 	if salvor.is_valid():

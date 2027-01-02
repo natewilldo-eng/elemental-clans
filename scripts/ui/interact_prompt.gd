@@ -17,6 +17,7 @@ signal heartstone_chosen(cell: Vector3i)
 ## S23-1: the pet post: the player's pets, to choose who comes along.
 signal vane_chosen
 signal wind_tower_chosen(cell: Vector3i)
+signal deep_door_chosen(cell: Vector3i)
 signal bell_chosen(cell: Vector3i)
 signal pet_post_chosen
 ## The player opens the waystone at `cell` (S7-13).
@@ -370,6 +371,8 @@ func door_in_view(eye: Vector3, forward: Vector3) -> Dictionary:
 		return {"type": "winch", "key": "winch", "cell": hit.position}
 	if id == BlockLibrary.WIND_TOWER:
 		return {"type": "windtower", "key": "windtower", "cell": hit.position}
+	if id == TerrainGenerator.DEEP_DOOR:
+		return {"type": "deep_door", "key": "deep_door", "cell": hit.position}
 	if id == BlockLibrary.HARBOUR_BELL:
 		return {"type": "harbour_bell", "key": "harbour_bell", "cell": hit.position}
 	if id == BlockLibrary.WEATHER_VANE:
@@ -466,6 +469,8 @@ static func prompt_text(spot: Dictionary, is_open: bool) -> String:
 		return Strings.t("ui.interact.present" if spot.type == "present" else "ui.interact.trim")
 	if spot.type == "waystone":
 		return Strings.t("ui.interact.waystone") if spot.get("name", "") == "" else Strings.t("ui.interact.waystone_named", {"name": spot.name})
+	if spot.type == "deep_door":
+		return Strings.t("ui.interact.deep_door_up" if spot.cell.y < Underhaven.FROM else "ui.interact.deep_door")
 	if spot.type == "harbour_bell":
 		return Strings.t("ui.interact.harbour_bell")
 	if spot.type == "windtower":
@@ -671,6 +676,8 @@ func interact(spot: Dictionary) -> void:
 		heartstone_chosen.emit(spot.cell)
 	elif spot.type == "waystone":
 		waystone_chosen.emit(spot.cell)
+	elif spot.type == "deep_door":
+		deep_door_chosen.emit(spot.cell)
 	elif spot.type == "harbour_bell":
 		bell_chosen.emit(spot.cell)
 	elif spot.type == "winch":

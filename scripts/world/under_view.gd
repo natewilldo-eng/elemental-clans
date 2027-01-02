@@ -6,7 +6,10 @@ extends Node3D
 signal arrived
 ## The player here stands at the edge of a way down for the first time (since the world was opened).
 signal at_edge(kind: String)
+## S28-2: the player here has come to a country of DeepLands for the first time.
+signal country(kind: String)
 
+const AIR := {"woods": Color(0.07, 0.15, 0.19), "crystal": Color(0.1, 0.13, 0.27), "sea": Color(0.025, 0.05, 0.1), "ember": Color(0.14, 0.065, 0.055)}
 const MIX_RATE := 22050
 const HUM_SECONDS := 12.0
 ## How near to a way down one sees the dust in it and hears the draught.
@@ -20,6 +23,10 @@ var me: Callable
 var far_land: Node3D
 ## 0 in the daylight, 1 down there.
 var amount := 0.0
+## S28-2: the colour of the air far off, by country.
+var tint := AIR.woods as Color
+var _kind := "woods"
+var _countries: Dictionary = {}
 
 var _spores: CPUParticles3D
 var _dust: CPUParticles3D
@@ -106,6 +113,7 @@ func _process(delta: float) -> void:
 		return
 	var at := cam.global_position
 	amount = move_toward(amount, DeepWays.gloom(world_seed, at), delta * 0.8)
+	tint = tint.lerp(AIR[_kind] as Color, 1.0 - exp(-delta * 0.8))
 	if is_instance_valid(far_land):
 		far_land.visible = amount < 0.9
 	_spores.visible = amount > 0.05
@@ -130,6 +138,10 @@ func _look_round(at: Vector3) -> void:
 	var down := feet.y < Underhaven.FROM - 30.0
 	if down and not _was_down:
 		arrived.emit()
+	_kind = DeepLands.kind_at(world_seed, floori(feet.x), floori(feet.z)) if down else "woods"
+	if _kind != "woods" and not _countries.has(_kind):
+		_countries[_kind] = true
+		country.emit(_kind)
 	_was_down = down or _was_down and feet.y < 0.0
 	if not _way.is_empty() and _way.kind != "door" and not _edges.has(_way.kind) and absf(feet.y - float(_way.top)) < 6.0 \
 			and Vector2(feet.x, feet.z).distance_to(Vector2(_way.center)) < 10.0:

@@ -765,6 +765,42 @@ func cmd_drop(args: PackedStringArray) -> String:
 	return Strings.t("debug.drop", {"blocks": blocks})
 
 
+## /under crystal, sea, ember, hole, crack, hall, sun: to the nearest of those.
+func _to_country(p: PlayerController, what: String, at: Vector2) -> String:
+	var best: Variant = null
+	if what in ["hall", "sun"]:  # S28-3
+		for h in DeepHolds.near(w.world_seed, at, 900.0) if what == "hall" else [DeepHolds.great(w.world_seed)] as Array[Dictionary]:
+			if not h.is_empty() and (h.kind == DeepHolds.SUN) == (what == "sun") and (best == null or at.distance_squared_to(Vector2(h.center)) < at.distance_squared_to(Vector2(best.center))):
+				best = h
+		if best == null:
+			return Strings.t("debug.under_no")
+		p.respawn(Vector3(best.center.x + 6.5, int(best.floor) + 1.3, best.center.y + 0.5))
+		return Strings.t(str(best.name_key))
+	var q := Regions.square_of(floori(at.x), floori(at.y))
+	for dx in range(-3, 4):
+		for dz in range(-3, 4):
+			var land := DeepLands.in_square(w.world_seed, q + Vector2i(dx, dz))
+			if land.is_empty():
+				continue
+			var spots: Array = []
+			if what == "hole":
+				spots = land.holes.map(func(o: Dictionary) -> Vector2: return o.at)
+			elif what == "crack":
+				spots = land.cracks.map(func(o: Dictionary) -> Vector2: return o.at)
+			elif land.kind == what:
+				spots = [land.middle]
+			for s: Vector2 in spots:
+				var h := Underhaven.hollow(w.world_seed, int(s.x) + 7, int(s.y))
+				if h.y > h.x + 8 and (what != "hole" or Underhaven.block_at(w.world_seed, int(s.x), Underhaven.hollow(w.world_seed, int(s.x), int(s.y)).x, int(s.y)) == TerrainGenerator.CRACKED_CRUST) and (best == null or at.distance_squared_to(s) < at.distance_squared_to(best)):
+					best = s
+	if best == null:
+		return Strings.t("debug.under_no")
+	var x := int(best.x) + 7
+	var z := int(best.y)
+	p.respawn(Vector3(x + 0.5, maxi(Underhaven.hollow(w.world_seed, x, z).x, Underhaven.LAKE) + 1.1, z + 0.5))
+	return Strings.t("debug.under")
+
+
 ## S28-1: /under [1, 2, ...]: to the edge of the nearest (second nearest, ...) way down into Underhaven; /under down: to the bottom of the nearest; /under door: the
 ## stone at the bottom of Sandhallow's great hole sinks away (host).
 func cmd_under(args: PackedStringArray) -> String:
@@ -779,6 +815,8 @@ func cmd_under(args: PackedStringArray) -> String:
 		p.respawn(Sandhallow.seal(w.world_seed) + Vector3(5, 1, 0))
 		return Strings.t("debug.under")
 	var at := Vector2(p.global_position.x, p.global_position.z)
+	if args.size() > 0 and args[0] in DeepLands.KINDS + ["hole", "crack", "hall", "sun"]:  # (S28-2)
+		return _to_country(p, args[0], at)
 	var ways := DeepWays.near(w.world_seed, at, 700.0).filter(func(v: Dictionary) -> bool: return v.kind != "door")
 	if ways.is_empty():
 		return Strings.t("debug.under_no")
@@ -788,6 +826,6 @@ func cmd_under(args: PackedStringArray) -> String:
 	var x := int(way.center.x) + 11
 	var z := int(way.center.y)
 	var down: bool = args.size() > 0 and args[0] == "down"
-	var y := Underhaven.raw(w.world_seed, x, z).x if down else TerrainGenerator.height_at(w.world_seed, x, z)
+	var y := Underhaven.hollow(w.world_seed, x, z).x if down else TerrainGenerator.height_at(w.world_seed, x, z)
 	p.respawn(Vector3(x + 0.5, y + 1.1, z + 0.5))
 	return Strings.t("debug.under")

@@ -173,7 +173,7 @@ static func _palm_fan() -> Array:
 
 ## What a tool's head is made of, by its colour: wood, stone, iron (S8-12) or skystone (S6-20).
 static func head_color(p_item: String) -> Color:
-	return SKY if p_item.begins_with("skystone") else IRON if p_item.begins_with("iron") else ROCK if p_item.begins_with("stone") or p_item in ["sickle", "builders_hammer", "hoe"] else PALE
+	return Color(0.82, 0.88, 1.0) if p_item.begins_with("moonsilver") else SKY if p_item.begins_with("skystone") else IRON if p_item.begins_with("iron") else ROCK if p_item.begins_with("stone") or p_item in ["sickle", "builders_hammer", "hoe"] else PALE
 
 
 ## S8-9: a fishing rod: a cork grip, a little reel, and a long pole that bends forward to its tip (ROD_TIP).

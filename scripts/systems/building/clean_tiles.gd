@@ -269,6 +269,76 @@ static func paint(img: Image, kind: int, variant: int) -> bool:
 					var fold := 0.5 + 0.5 * cos(TAU * x / 8.0)
 					img.set_pixel(x, y, Color(0.46, 0.66, 0.64).lerp(Color(0.7, 0.93, 0.88), snappedf(fold, 0.25)))
 			_specks(img, own, 5, Color(0.86, 1.0, 0.95))
+		BlockTextures.Tile.DEEP_BRICKS:
+			_deep_bricks(img, shared, own)
+		BlockTextures.Tile.CARVED_DEEP:
+			_deep_bricks(img, shared, own, true)
+			for y in T:  # (a flame in a ring)
+				for x in T:
+					var p := Vector2(x - 15.5, y - 15.5)
+					var ring := absf(p.length() - 11.0) < 1.2
+					var flame := Vector2(p.x * (1.5 + maxf(0.0, -p.y) * 0.16), p.y * 0.8 - 1.0).length() < 5.2
+					if ring or flame:
+						img.set_pixel(x, y, Color(0.62, 0.65, 0.76) if flame else Color(0.24, 0.25, 0.32))
+		BlockTextures.Tile.DEEP_LAMP, BlockTextures.Tile.DEEP_LAMP_LIT:
+			var burns := kind == BlockTextures.Tile.DEEP_LAMP_LIT
+			for y in T:
+				for x in T:
+					var edge := mini(mini(x, y), mini(T - 1 - x, T - 1 - y))
+					var near := 1.0 - clampf(Vector2(x - 15.5, y - 17.0).length() / 15.0, 0.0, 1.0)
+					var col := Color(1.0, 0.68, 0.3).lerp(Color(1.0, 0.97, 0.8), near) if burns else Color(0.09, 0.1, 0.15).lerp(Color(0.2, 0.22, 0.3), near)
+					if edge < 4 or absi(x - 16) < 1 or absi(y - 16) < 1:
+						col = Color(0.5, 0.44, 0.34).darkened(0.3 if edge in [0, 3] else 0.05 * own.randf())
+					img.set_pixel(x, y, col)
+		BlockTextures.Tile.DEEP_DOOR:
+			for y in T:
+				for x in T:
+					var p := Vector2(x - 15.5, y - 15.5)
+					var r := p.length()
+					var col := Color(0.34, 0.36, 0.45).lightened(0.05 * own.randf())
+					if absf(r - 13.0) < 1.1 or r < 12.0 and absf(fposmod(p.angle() + r * 0.07, TAU / 6.0) - TAU / 12.0) * r < 0.9:
+						col = Color(0.55, 0.9, 1.0)
+					elif r < 3.0:
+						col = Color(0.86, 0.98, 1.0)
+					elif r > 14.6:
+						col = Color(0.24, 0.25, 0.32)
+					img.set_pixel(x, y, col)
+		BlockTextures.Tile.RING_CRYSTAL, BlockTextures.Tile.ROSE_CRYSTAL:
+			var skin := Color(0.26, 0.54, 0.8) if kind == BlockTextures.Tile.RING_CRYSTAL else Color(0.72, 0.34, 0.58)
+			var slant := 0.45 + own.randf_range(-0.02, 0.02)
+			for y in T:
+				for x in T:
+					var face := fposmod(x + y * slant, 32.0) / 32.0  # (long facets, each with a bright edge)
+					var col := skin.lightened(snappedf(0.06 + 0.3 * absf(face - 0.5), 0.05)) if face > 0.07 else skin.lightened(0.42)
+					img.set_pixel(x, y, col)
+			_specks(img, own, 2, skin.lightened(0.6))
+		BlockTextures.Tile.EMBER_ROCK:
+			_stone(img, shared, own, Color(0.34, 0.2, 0.18))
+		BlockTextures.Tile.ASH:
+			_tones(img, shared, own, Color(0.36, 0.33, 0.34), 3, 0.03)
+			_specks(img, own, 5, Color(0.62, 0.36, 0.24))
+		BlockTextures.Tile.EMBER_FLOW:
+			for y in T:
+				for x in T:
+					var heat := 0.5 + 0.25 * sin(TAU * (x * 2 + 3.0 * sin(TAU * y / T)) / T) + 0.25 * sin(TAU * (y * 3 + 2.0 * sin(TAU * x / T)) / T)
+					img.set_pixel(x, y, Color(0.72, 0.2, 0.06).lerp(Color(1.0, 0.74, 0.26), snappedf(heat, 0.2)))
+			_specks(img, own, 6, Color(1.0, 0.92, 0.6))
+		BlockTextures.Tile.MOONSILVER_ORE:
+			_stone(img, shared, own, Color(0.3, 0.31, 0.38))
+			_spots(img, own, 5, 3.0, Color(0.78, 0.88, 1.0))
+		BlockTextures.Tile.SUNSTONE_ORE:
+			_stone(img, shared, own, Color(0.34, 0.2, 0.18))
+			_spots(img, own, 5, 3.0, Color(1.0, 0.76, 0.34))
+		BlockTextures.Tile.CRACKED_CRUST:
+			_tones(img, shared, own, Color(0.4, 0.52, 0.51), 3, 0.03)
+			for arm in 5:
+				var way := TAU * arm / 5.0 + own.randf_range(-0.3, 0.3)
+				var at := Vector2(16, 16)
+				for i in 15:
+					way += own.randf_range(-0.35, 0.35)
+					at += Vector2.from_angle(way)
+					if Rect2(0, 0, T, T).has_point(at):
+						img.set_pixelv(Vector2i(at), Color(0.1, 0.1, 0.13))
 		BlockTextures.Tile.SUN_LAMP:
 			var flame := Vector2(15.5 + own.randf_range(-2.0, 2.0), 17.0 + own.randf_range(-2.0, 2.0))
 			for y in T:
@@ -477,6 +547,21 @@ static func _cobbles(img: Image, shared: RandomNumberGenerator, own: RandomNumbe
 
 
 ## Pale stone with clean sky-blue veins.
+## S28-3: long courses of dark blue stone with worn edges.
+static func _deep_bricks(img: Image, shared: RandomNumberGenerator, own: RandomNumberGenerator, whole := false) -> void:
+	_stone(img, shared, own, Color(0.36, 0.38, 0.47))
+	for y in T:
+		for x in T:
+			var row := y / 8
+			var joint := y % 8 == 0 or (x + row * 11) % 16 == 0
+			if whole:
+				joint = mini(mini(x, y), mini(T - 1 - x, T - 1 - y)) == 0
+			if joint:
+				img.set_pixel(x, y, Color(0.2, 0.21, 0.27))
+			elif not whole and y % 8 == 1:
+				img.set_pixel(x, y, img.get_pixel(x, y).lightened(0.12))
+
+
 static func _skystone(img: Image, shared: RandomNumberGenerator, own: RandomNumberGenerator) -> void:
 	_stone(img, shared, own, Color(0.66, 0.67, 0.68))
 	var vein := _grid(shared, own, 4)

@@ -203,7 +203,7 @@ func _process(delta: float) -> void:
 	for id: int in sync.shown:
 		var first := not _bodies.has(id)
 		if first:
-			var b: CrystalBody = spare if spare != null and spare.kind == sync.shown[id].kind else BorerBody.new() if sync.shown[id].kind in Borer.KINDS else GaleBody.new() if sync.shown[id].kind == GaleWalker.KIND else SalvorBody.new() if sync.shown[id].kind in [Salvor.KIND, Salvor.CLAMP, Salvor.KEG] else RimeBody.new() if sync.shown[id].kind in [Rimewarden.KIND, Rimewarden.GIANT] else SandBody.new() if sync.shown[id].kind in SandFoes.KINDS else FrostBody.new() if sync.shown[id].kind in FrostFoes.KINDS else SeaBody.new() if sync.shown[id].kind in [CrystalFight.LURELING, CrystalFight.CLAWBACK] else StormBody.new() if sync.shown[id].kind in [CrystalFight.BOLTLING, CrystalFight.SQUALL] else CrystalBody.new()
+			var b: CrystalBody = spare if spare != null and spare.kind == sync.shown[id].kind else BorerBody.new() if sync.shown[id].kind in Borer.KINDS else GaleBody.new() if sync.shown[id].kind == GaleWalker.KIND else SalvorBody.new() if sync.shown[id].kind in [Salvor.KIND, Salvor.CLAMP, Salvor.KEG] else RimeBody.new() if sync.shown[id].kind in [Rimewarden.KIND, Rimewarden.GIANT] else SandBody.new() if sync.shown[id].kind in SandFoes.KINDS else DeepBody.new() if sync.shown[id].kind in DeepFoes.KINDS else FrostBody.new() if sync.shown[id].kind in FrostFoes.KINDS else SeaBody.new() if sync.shown[id].kind in [CrystalFight.LURELING, CrystalFight.CLAWBACK] else StormBody.new() if sync.shown[id].kind in [CrystalFight.BOLTLING, CrystalFight.SQUALL] else CrystalBody.new()
 			if b == spare:
 				spare = null
 			else:
@@ -532,6 +532,13 @@ func _on_events(events: Array) -> void:
 			"erupt":
 				BlockEffects.burst(self, at + Vector3(0, 0.4, 0), SandBody.SAND, 90, 11.0, 0.16, 0.7)
 				BlockEffects.sound(self, at, CombatSfx.pick("boom"), 4.0).pitch_scale = 0.9
+			"smoulder":
+				_add_ring(at, DeepFoes.BURSTS, DeepFoes.SMOULDERS, false)
+				BlockEffects.burst(self, at + Vector3(0, 0.3, 0), DeepBody.HEAT, 30, 2.0, 0.09, 1.1, true)
+				_teach("smoulder")
+			"flare":
+				BlockEffects.burst(self, at + Vector3(0, 0.4, 0), DeepBody.HEAT, 80, 10.0, 0.16, 0.6, true)
+				BlockEffects.sound(self, at, CombatSfx.pick("boom"), 1.0).pitch_scale = 1.3
 			"bared":
 				BlockEffects.burst(self, at + Vector3(0, 0.3, 0), SandBody.SAND, 50, 5.0, 0.12, 1.0)
 				BlockEffects.sound(self, at, CombatSfx.pick("step"), 4.0)
@@ -539,7 +546,7 @@ func _on_events(events: Array) -> void:
 				BlockEffects.burst(self, at, SandBody.PALE, 24, 1.6, 0.09, 1.0)
 				BlockEffects.sound(self, at, CombatSfx.pick("step"), 0.0).pitch_scale = 1.5
 			"shatter":
-				BlockEffects.burst(self, at, FrostBody.ICE if b is RimeBody else BorerBody.LAMPLIGHT if b is BorerBody and b.kind == Borer.LAMP else BorerBody.BRASS if b is BorerBody else SandBody.color_of(b.kind) if b != null and b.kind in SandFoes.KINDS else FrostBody.color_of(b.kind) if b != null and b.kind in FrostFoes.KINDS else StormBody.color_of(b.kind) if b != null else CrystalBody.EDGE, 26, 5.5, 0.12, 0.35)
+				BlockEffects.burst(self, at, FrostBody.ICE if b is RimeBody else BorerBody.LAMPLIGHT if b is BorerBody and b.kind == Borer.LAMP else BorerBody.BRASS if b is BorerBody else SandBody.color_of(b.kind) if b != null and b.kind in SandFoes.KINDS else DeepBody.color_of(b.kind) if b != null and b.kind in DeepFoes.KINDS else FrostBody.color_of(b.kind) if b != null and b.kind in FrostFoes.KINDS else StormBody.color_of(b.kind) if b != null else CrystalBody.EDGE, 26, 5.5, 0.12, 0.35)
 				BlockEffects.burst(self, at, GOLD, 16, 4.0, 0.05, 0.25, true)
 				BlockEffects.sound(self, at, CombatSfx.pick("shatter"), 0.0)
 				if b != null and b.kind == Rimewarden.GIANT:
