@@ -285,6 +285,7 @@ const TREE_BLOCKS := {
 	"pine": [PINE_LOG, PINE_NEEDLES],
 	"elder": [ELDER_LOG, ELDER_LEAVES],
 	"palm": [PALM_LOG, PALM_LEAVES],  # (from a sapling; its shape: Sandhallow.palm_cells)
+	"shroom_blue": [SHROOM_STEM, CAP_BLUE], "shroom_violet": [SHROOM_STEM, CAP_VIOLET], "shroom_amber": [SHROOM_STEM, CAP_AMBER],  # (S28-5; their shape: Underhaven.shroom_cells)
 	"silver": [BIRCH_LOG, SILVER_LEAVES],  # v5: the ring around an enchanted grove (Glades)
 }
 

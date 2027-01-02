@@ -166,6 +166,8 @@ func test_grown_trees_go_too_also_from_a_saved_world() -> void:
 	for sapling: int in BlockLibrary.SAPLING_KINDS:
 		if sapling == BlockLibrary.PALM_SAPLING:
 			continue  # (palms go at once, their own way: test_sandhallow_home.gd)
+		if str(BlockLibrary.SAPLING_KINDS[sapling]).begins_with("shroom"):
+			continue  # (giant mushrooms stay, at home as in Underhaven, like anything one digs: test_underhaven_home.gd)
 		var pos := Vector3i(spot * 12, 0, 0)
 		pos.y = TerrainGenerator.height_at(SEED, pos.x, pos.z) + 1
 		spot += 1

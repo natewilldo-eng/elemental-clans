@@ -1,0 +1,36 @@
+{
+  "format_version": 1,
+  "_comment": "The lanternewt (S28-5): a big, gentle newt with shining gills that lives among the giant mushrooms of Underhaven (WildSpawner), from the start. What hunts down there keeps away from it (DeepGround.warded). Its person can ride it (RideSync): it climbs rock and mushrooms, and swims fast. See hearthback.json for saddle; rides: what it is at home on.",
+  "id": "lanternewt",
+  "name_key": "pet.species.lanternewt",
+  "default_name_key": "pet.default_name.lanternewt",
+  "home_biome": "underhaven",
+  "size": 2.9,
+  "saddle": 0.92,
+  "rides": "rock",
+  "swims": true,
+  "speeds": {"walk": 3.8, "run": 10.0},
+  "jump_velocity": 7.6,
+  "look": {
+    "build": "newt",
+    "fur": "#5b7fa8",
+    "chest": "#f3dccb",
+    "eyes": "#1c2436",
+    "nose": "#e6a3b4",
+    "snout": "broad",
+    "feet": "webbed",
+    "ears": "gills",
+    "tail": "fin",
+    "glow": "#8ff0ff",
+    "coats": [
+      {"fur": "#c98aa6", "chest": "#fbe6e0"},
+      {"fur": "#6c5b8f", "chest": "#e6d6ee"},
+      {"fur": "#4f8a82", "chest": "#e3efd2"},
+      {"fur": "#d9b27a", "chest": "#fbf0d8"}
+    ]
+  },
+  "gait": "waddle",
+  "temperament": "calm",
+  "taming": {"method": "food", "treats": ["threadcap", "light_thread"]},
+  "wild": {"weight": 1.0, "pack": 1}
+}

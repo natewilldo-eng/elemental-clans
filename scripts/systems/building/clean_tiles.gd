@@ -139,6 +139,30 @@ static func paint(img: Image, kind: int, variant: int) -> bool:
 					img.set_pixel(e, i, Color(0.5, 0.37, 0.2))
 			for q: Vector2i in [Vector2i(3, 3), Vector2i(T - 5, 3), Vector2i(3, T - 5), Vector2i(T - 5, T - 5)]:
 				img.fill_rect(Rect2i(q, Vector2i(2, 2)), Color(0.88, 0.75, 0.46))
+		BlockTextures.Tile.MOON_LANTERN:
+			for y in T:
+				for x in T:
+					var edge := mini(mini(x, y), mini(T - 1 - x, T - 1 - y))
+					var near := 1.0 - clampf(Vector2(x - 15.5, y - 17.0).length() / 15.0, 0.0, 1.0)
+					var col := Color(0.55, 0.74, 1.0).lerp(Color(0.95, 0.98, 1.0), near)
+					if edge < 3 or y > 11 and y < 14 or absi(x - 16) < 1:
+						col = Color(0.56, 0.62, 0.74).lightened(0.25 if edge == 1 else 0.06 * own.randf())
+					img.set_pixel(x, y, col)
+		BlockTextures.Tile.TOADSTOOL_SIDE, BlockTextures.Tile.SHROOM_TABLE_SIDE:
+			_bark(img, shared, own, Color(0.9, 0.86, 0.78), 0.03, false)
+			var from := 16 if kind == BlockTextures.Tile.TOADSTOOL_SIDE else 0
+			for y in range(from, from + 8):
+				for x in T:
+					var low := y > from + 5
+					var spot := not low and Vector2(fposmod(x + 3.0, 11.0) - 5.0, y - from - 3.0).length() < 1.9
+					img.set_pixel(x, y, Color(0.96, 0.9, 0.8) if spot else Color(0.93, 0.82, 0.7) if low else Color(0.77, 0.24, 0.2).lightened(0.05 * own.randf()))
+		BlockTextures.Tile.TOADSTOOL_TOP:
+			_tones(img, shared, own, Color(0.78, 0.25, 0.21), 3, 0.03)
+			for q: Vector3 in [Vector3(9, 10, 3.2), Vector3(21, 8, 2.4), Vector3(23, 20, 3.4), Vector3(12, 23, 2.6), Vector3(16, 15.5, 1.8)]:
+				for y in T:
+					for x in T:
+						if Vector2(x - q.x, y - q.y).length() < q.z:
+							img.set_pixel(x, y, Color(0.97, 0.92, 0.84))
 		BlockTextures.Tile.PEARL_LAMP:
 			var turn := own.randf() * TAU
 			for y in T:

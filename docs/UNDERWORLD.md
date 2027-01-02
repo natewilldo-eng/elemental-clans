@@ -1,7 +1,7 @@
 # The world below: Underhaven (a working name)
 
 The user, on 2027-01-01: "I also feel like we should think about more of an underground world as another dimension. Sort of like the caves in
-Minecraft." It comes after Sandhallow, whose great hole is the first way in. Step 1 is built (see the end); the rest is not.
+Minecraft." It comes after Sandhallow, whose great hole is the first way in. All five steps are built (see the end).
 
 ## What sets it apart from the other lands
 
@@ -123,3 +123,11 @@ high, giant mushrooms, a black lake and winding tunnels. No code of it is in the
   3. *The dark.* All lamps out, the sun hangs over the hall and bursts every few seconds: behind a stone one is safe. Each burst also puts out a lamp, but never the last. With 3, 4 or 5 lamps burning at once (1, 2, 3 or more people) it falls, and he lies open for 7.5 seconds.
 - **After:** light shards, moonsilver, sunstone, lamps, the lampwright's cap to wear; the six lamps burn, and Wenna, the one who knocked, stands there and talks. He can be called again. In a Peaceful world he gives up when he is asked.
 - **Try it:** `/under lamps`, `/under sun`, `/under glede 1` to `3`, `/under beaten`.
+
+## Step 5, as built: who lives there, and what comes home (S28-5)
+
+- **The lanternewt:** big, calm, with shining gills; about one to every third region of 48 blocks, among the mushrooms, from the start (so it helps with the rest). It is won with threadcaps or a light thread.
+  Nothing hunts within 11 blocks of a tame one. Ridden, it climbs rock and mushrooms (not what is built of planks or glass) and swims twice as fast as the other mounts.
+- Creatures of the land above are no longer made while everybody near is below, nor the other way round.
+- **For home:** young mushrooms in three colours, now and then from a cap, which grow into giants of three shapes (cut through, they stay up, as in Underhaven); crystal windows (blue, rose); moonsilver lanterns; toadstool seats and a mushroom table.
+- New blocks 352 to 362. Try it: `/spawnpet lanternewt`, `/give young_blue_shroom`.

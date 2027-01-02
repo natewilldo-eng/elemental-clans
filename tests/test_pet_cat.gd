@@ -640,6 +640,21 @@ func test_a_pet_down_inside_a_bed_steps_up_onto_the_cushion() -> void:
 	assert_near(PetBody.small_top(BlockLibrary.LANTERN, Vector3(0.5, 0.2, 0.5)), 0.62, 0.001)
 
 
+## S28-5: one that rests is seen to only every few ticks. Falling, it was taken for caught, and hopped higher and higher through the air.
+func test_a_pet_that_is_seen_to_rarely_falls_all_the_same() -> void:
+	var cat := PetBody.new()
+	cat.setup(true, null)
+	host.add_child(cat)
+	cat.global_position = Vector3(0, 30, 0)
+	await host.get_tree().physics_frame
+	var top := 30.0
+	for i in 60:
+		cat.move_step({"target": null, "pose": "lie", "speed": 0.0, "teleport": null}, 8.0 / 60.0)
+		top = maxf(top, cat.global_position.y)
+	assert_true(top <= 30.0 and cat.global_position.y < 20.0, "%.1f, at most %.1f" % [cat.global_position.y, top])
+	cat.free()
+
+
 ## S23-5: caught between two edges with nothing under it, a pet "fell" faster and faster without moving, and took
 ## more and more of the computer's time.
 func test_a_pet_caught_on_an_edge_hops_free() -> void:

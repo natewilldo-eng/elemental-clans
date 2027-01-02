@@ -90,8 +90,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# Its other countries (S28-2), in the order of the blocks
 	RING_CRYSTAL, ROSE_CRYSTAL, EMBER_ROCK, ASH, EMBER_FLOW, MOONSILVER_ORE, SUNSTONE_ORE, CRACKED_CRUST,
 	# The lampwrights' (S28-3), in the order of the blocks
-	DEEP_BRICKS, CARVED_DEEP, DEEP_LAMP, DEEP_LAMP_LIT, DEEP_DOOR }
-const TILE_COUNT := 203
+	DEEP_BRICKS, CARVED_DEEP, DEEP_LAMP, DEEP_LAMP_LIT, DEEP_DOOR,
+	# From Underhaven, for home (S28-5), the first six in the order of the blocks
+	YOUNG_BLUE, YOUNG_VIOLET, YOUNG_AMBER, CRYSTAL_PANE, ROSE_PANE, MOON_LANTERN, TOADSTOOL_SIDE, SHROOM_TABLE_SIDE, TOADSTOOL_TOP }
+const TILE_COUNT := 212
 ## Bark on its side -> the bark it is.
 const LYING_OF := {Tile.LOG_LYING: Tile.LOG_SIDE, Tile.BIRCH_LYING: Tile.BIRCH_SIDE, Tile.PINE_LYING: Tile.PINE_SIDE, Tile.ELDER_LYING: Tile.ELDER_SIDE, Tile.PALM_LYING: Tile.PALM_SIDE}
 
@@ -252,6 +254,10 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_dry_bush(img, rng)
 		Tile.PALM_SAPLING:
 			_young_palm(img, rng)
+		Tile.YOUNG_BLUE, Tile.YOUNG_VIOLET, Tile.YOUNG_AMBER:
+			_young_shroom(img, rng, kind - Tile.YOUNG_BLUE)
+		Tile.CRYSTAL_PANE, Tile.ROSE_PANE:
+			_crystal_pane(img, rng, kind == Tile.ROSE_PANE)
 		Tile.THREADCAP:
 			_threadcaps(img, rng)
 		Tile.LIGHT_THREAD:
@@ -867,6 +873,44 @@ static func _beach_grass(img: Image, rng: RandomNumberGenerator) -> void:
 
 ## S27-1: a small bush without a leaf on it: bare twigs that fork.
 ## S28-1: thin mushrooms on long stalks, each with a small bright cap.
+static func _young_shroom(img: Image, rng: RandomNumberGenerator, which: int) -> void:
+	img.fill(Color(0, 0, 0, 0))
+	var skin: Color = [Color(0.24, 0.56, 0.8), Color(0.58, 0.34, 0.78), Color(0.84, 0.5, 0.22)][which]
+	var shine: Color = [Color(0.62, 0.93, 1.0), Color(0.9, 0.72, 1.0), Color(1.0, 0.86, 0.55)][which]
+	for m: Array in [[16, 15, 8], [8, 7, 4], [25, 9, 5]]:  # one grown a little, and two small ones by it: foot, how high, how wide
+		var foot: int = int(m[0]) + rng.randi_range(-1, 1)
+		var high: int = int(m[1]) + rng.randi_range(-1, 1)
+		var wide: int = m[2]
+		for y in high:
+			for x in range(-1, 2 if wide > 5 else 1):
+				_dot(img, Vector2i(foot + x, TILE - 1 - y), Color(0.86, 0.82, 0.76).darkened(0.08 * (x + 1)))
+		for dy in wide:
+			var half := roundi(wide * sqrt(1.0 - pow(float(dy) / wide, 2.0)))
+			for dx in range(-half, half + 1):
+				_dot(img, Vector2i(foot + dx, TILE - high - dy), shine if dy == 0 or (dx * 3 + dy * 5 + wide) % 13 == 0 else skin.lightened(0.02 * dy))
+
+
+## S28-5: clear crystal in a frame of itself, with cuts across it that catch the light.
+static func _crystal_pane(img: Image, rng: RandomNumberGenerator, rose: bool) -> void:
+	var tone := Color(0.98, 0.66, 0.86) if rose else Color(0.58, 0.86, 1.0)
+	var shift := rng.randi_range(-2, 2)
+	for y in TILE:
+		for x in TILE:
+			var edge := mini(mini(x, y), mini(TILE - 1 - x, TILE - 1 - y))
+			var cut := absi(x - y) < 1 or absi(x + y - TILE + 1) < 1 or absi(absi(x - 16) + absi(y - 16) - 10) < 1
+			var facet := 0.3 if (x > y) == (x + y > TILE) else 0.2
+			var c := Color(tone.r, tone.g, tone.b, facet)
+			if absi(x + y - TILE - 9 + shift) < 2 and edge > 2:
+				c = Color(1, 1, 1, 0.45)
+			if cut:
+				c = Color(tone.lightened(0.45), 0.7)
+			if edge < 2:
+				c = Color(tone.darkened(0.25 if edge == 0 else 0.0), 0.9)
+			img.set_pixel(x, y, c)
+	for i in 4:  # glints
+		_dot(img, Vector2i(rng.randi_range(4, TILE - 5), rng.randi_range(4, TILE - 5)), Color(1, 1, 1, 0.8))
+
+
 static func _threadcaps(img: Image, rng: RandomNumberGenerator) -> void:
 	img.fill(Color(0, 0, 0, 0))
 	for i in 7:

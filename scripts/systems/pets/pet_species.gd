@@ -8,16 +8,16 @@ extends RefCounted
 ## (tests check every species file has none).
 
 const DIR := "res://data/pets"
-const EARS := ["pointed", "floppy", "round", "long", "horns", "antlers", "crest", "feelers", "pearls"]
-const TAILS := ["long", "short", "bushy", "puff", "rudder", "fan", "fluke"]
-const BUILDS := ["slim", "round", "compact", "sturdy", "sleek", "bird", "moth", "digger", "whale", "shaggy", "stilts"]
-const RIDES := ["snow", "sand"]
+const EARS := ["pointed", "floppy", "round", "long", "horns", "antlers", "crest", "feelers", "pearls", "gills"]
+const TAILS := ["long", "short", "bushy", "puff", "rudder", "fan", "fluke", "fin"]
+const BUILDS := ["slim", "round", "compact", "sturdy", "sleek", "bird", "moth", "digger", "whale", "shaggy", "stilts", "newt"]
+const RIDES := ["snow", "sand", "rock"]
 const SNOUTS := ["short", "long", "narrow", "soft", "button", "whiskers", "beak", "fuzzy", "broad"]
 const FEET := ["paws", "hooves", "big", "webbed", "claws"]
 const GAITS := ["trot", "hop", "waddle", "fly", "flutter"]
 const WINGS := ["", "feather", "moth", "flipper"]
 const FOLLOW_STYLES := ["beside", "ahead"]
-const BIOMES := ["meadow", "grove", "highlands", "coast", "ruinwood", "cave", "lightspire", "storm", "bellhaven", "hoarfell", "sandhallow"]
+const BIOMES := ["meadow", "grove", "highlands", "coast", "ruinwood", "cave", "lightspire", "storm", "bellhaven", "hoarfell", "sandhallow", "underhaven"]
 const TAMING := ["food", "patience", "return", "fetch"]
 const NEEDS := {"food": 1.0, "patience": 20.0, "return": 3.0, "fetch": 3.0}
 const TEMPERAMENTS := ["curious", "shy", "playful", "calm"]

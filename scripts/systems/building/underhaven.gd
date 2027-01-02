@@ -166,6 +166,22 @@ static func _grow(s: Dictionary, x: int, z: int, parts: Dictionary) -> void:
 			parts[y] = TerrainGenerator.SHROOM_STEM
 
 
+## S28-5: the giant mushroom that grows from a young one planted in `foot`, `tall` blocks up to its rim: {cell: block}. Which shape it gets depends on the spot.
+static func shroom_cells(foot: Vector3i, tall: int, cap: int) -> Dictionary:
+	var shape := int(TerrainGenerator.roll(foot.x, foot.z, foot.y) * 2.99)
+	var wide := (1.9 if shape == 1 else 2.4) + tall * (0.2 if shape == 1 else 0.27)
+	var s := {"at": Vector2i(foot.x, foot.z), "low": foot.y - 1, "tall": tall, "wide": wide, "kind": shape, "cap": cap}
+	var out := {}
+	var r := ceili(wide)
+	for x in range(foot.x - r, foot.x + r + 1):
+		for z in range(foot.z - r, foot.z + r + 1):
+			var parts := {}
+			_grow(s, x, z, parts)
+			for y: int in parts:
+				out[Vector3i(x, y, z)] = parts[y]
+	return out
+
+
 # --- Columns --------------------------------------------------------------------------------------
 
 ## The 256 columns of the square whose corner is x, z (multiples of 16), row by row: each [floor, roof, the block of its floor, {y -> block}].

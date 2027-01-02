@@ -2090,8 +2090,8 @@ func _setup_local_player() -> void:
 	prompt.fins = fins
 	prompt.rides = ride_sync
 	ride_sync.told.connect(func(what: String) -> void:
-		if not what in ["on", "on_sand"] or _ride_hints > 0:
-			_ride_hints -= 1 if what in ["on", "on_sand"] else 0
+		if not what in ["on", "on_sand", "on_rock"] or _ride_hints > 0:
+			_ride_hints -= 1 if what in ["on", "on_sand", "on_rock"] else 0
 			prompt.show_message(Strings.t("ui.ride.%s" % what)))
 	fins.told.connect(func(what: String) -> void: prompt.show_message(Strings.t("ui.fin.%s" % what)))
 	prompt.runs = sled_runs
@@ -2827,6 +2827,7 @@ func _setup_under() -> void:
 			BlockEffects.sound(self, at, BlockSfx.pick("break", TerrainGenerator.STONE), -2.0).pitch_scale = 1.7)
 	deep_ground.told.connect(func(_what: String) -> void: story.told.emit(Strings.t("ui.under.fire")))
 	deep_ground.gives_light = structures.light_data.gives_light
+	deep_ground.warded = func(at: Vector3) -> bool: return pet_sync.tame_near(at, "lanternewt", DeepGround.WARD)
 	add_child(deep_ground)
 	combat.deep = deep_ground
 	deep_doors.name = "DeepDoors"

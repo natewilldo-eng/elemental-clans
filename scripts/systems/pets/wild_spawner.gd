@@ -33,6 +33,10 @@ const HOAR := "hoarfell"
 ## S27-4: how many live in Sandhallow once its spring runs (Sandhallow.green), by its oases, and what they are told by.
 const SAND_SLOTS := 5
 const SAND := "sandhallow"
+## S28-5: those of Underhaven: in so many of the regions one lives on the floor of its caverns.
+const UNDER := "underhaven"
+const UNDER_SLOTS := 1
+const UNDER_CHANCE := 0.3
 ## Most regions a caller of spots_near remembers.
 const MAX_KNOWN := 2048
 
@@ -87,7 +91,28 @@ static func spots_in_region(world_seed: int, rx: int, rz: int, species_by_biome:
 		_on_mountain(world_seed, rx, rz, species_by_biome[HOAR], out)
 	if species_by_biome.has(SAND) and Sandhallow.exists() and Sandhallow.green:
 		_by_oases(world_seed, rx, rz, species_by_biome[SAND], out)
+	if species_by_biome.has(UNDER) and Underhaven.exists():
+		_in_caverns(world_seed, rx, rz, species_by_biome[UNDER], out)
 	return out
+
+
+## S28-5: one in some of the regions, on dry, level ground among the mushrooms: in no ruin, no crevasse and not where it is hot.
+static func _in_caverns(world_seed: int, rx: int, rz: int, kinds: Array, out: Array) -> void:
+	if TerrainGenerator.roll(world_seed ^ 0x7c31a9d, rx, rz) > UNDER_CHANCE:
+		return
+	for tries in 14:
+		var r := TerrainGenerator._hash(world_seed ^ 0x3d5e91b7, rx * 64 + tries, rz)
+		var x := rx * REGION + 3 + r % (REGION - 6)
+		var z := rz * REGION + 3 + (r >> 9) % (REGION - 6)
+		var h := Underhaven.hollow(world_seed, x, z)
+		if h.x <= Underhaven.LAKE + 1 or h.y - h.x < 8 or DeepHolds.clears(world_seed, Vector2i(x, z)) or not DeepWays.near(world_seed, Vector2(x, z), 12.0).is_empty():
+			continue
+		var y := _open_ground(world_seed, Vector3i(x, h.x + 1, z))
+		if y == 0 or not TerrainGenerator.block_at(world_seed, x, y - 1, z) in [TerrainGenerator.PALE_CRUST, TerrainGenerator.DARK_LOAM, TerrainGenerator.DEEP_STONE]:
+			continue
+		out.append({"key": key_for(rx, rz, SLOTS + SLOTS * PACK_MAX + CAVE_SLOTS + STORM_SLOTS + BELL_SLOTS + HOAR_SLOTS + SAND_SLOTS), "pos": Vector3(x + 0.5, y + 0.05, z + 0.5),
+			"species": _pick(kinds, TerrainGenerator._unit(r)).id, "biome": UNDER, "coat_roll": (r >> 4) & 0xffff})
+		return
 
 
 ## S27-4: the creatures of Sandhallow, one by each of its first oases that lies in this region.
@@ -311,4 +336,4 @@ static func is_valid_key(key: String) -> bool:
 		return false
 	var parts := key.substr(1).split("_")
 	return parts.size() == 3 and parts[0].is_valid_int() and parts[1].is_valid_int() and parts[2].is_valid_int() \
-		and int(parts[2]) >= 0 and int(parts[2]) < SLOTS + SLOTS * PACK_MAX + CAVE_SLOTS + STORM_SLOTS + BELL_SLOTS + HOAR_SLOTS + SAND_SLOTS
+		and int(parts[2]) >= 0 and int(parts[2]) < SLOTS + SLOTS * PACK_MAX + CAVE_SLOTS + STORM_SLOTS + BELL_SLOTS + HOAR_SLOTS + SAND_SLOTS + UNDER_SLOTS

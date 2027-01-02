@@ -589,3 +589,7 @@ three creatures that keep away from lights, and lanternfloats that do nobody any
 ### S28-4: The Lampeater (2027-01-01; docs/UNDERWORLD.md)
 
 Three great lamps to light again, each in its own way, and then the man who took the light: a fight in three stages in the hall of the six stones, round six lamps that have to be kept burning. Done when all of it can be played by one person or six, by guests too, is saved, has debug commands, and the full suite passes.
+
+### S28-5: The lanternewt, and what comes home from Underhaven (2027-01-01; docs/UNDERWORLD.md)
+
+An animal of Underhaven to befriend and ride, which keeps the hunters away; giant mushrooms to plant at home, crystal windows, a moonsilver lantern, mushroom seats and a table. Done when all of it can be had and used by guests too, and the full suite passes.

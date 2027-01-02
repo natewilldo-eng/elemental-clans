@@ -35,6 +35,12 @@ var _said := false
 var lamps: Dictionary = {}
 
 
+## HOST, S28-5. Callable(at) -> bool: somebody's lanternewt is near there. Optional.
+var warded: Callable
+## How far from it nothing hunts.
+const WARD := 11.0
+
+
 func setup(p_building: BuildingController, p_health: HealthSync, host_mode: int) -> void:
 	building = p_building
 	health = p_health
@@ -67,6 +73,8 @@ func _note(cell: Vector3i, id: int) -> void:
 ## Whether something may hunt at `at` (DeepFoes): down in Underhaven, away from the ways up and from every light that has been put down.
 func is_wild(at: Vector3) -> bool:
 	if not DeepLands.exists() or at.y > Underhaven.TUNNEL_TOP or not is_finite(at.y):
+		return false
+	if warded.is_valid() and bool(warded.call(at)):
 		return false
 	var key := Vector3i((at / LIT).floor())
 	for dx in range(-1, 2):

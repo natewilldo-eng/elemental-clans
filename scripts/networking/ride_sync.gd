@@ -112,7 +112,7 @@ func handle(peer: int, id: Variant) -> String:
 	p.brain.sitting = false
 	ridden[peer] = id
 	_share()
-	_tell(peer, "on" if p.species.rides == "snow" else "on_sand")
+	_tell(peer, {"snow": "on", "sand": "on_sand", "rock": "on_rock"}[p.species.rides])
 	return ""
 
 
@@ -336,5 +336,5 @@ func rides_now(list: Variant) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func ride_told(what: Variant) -> void:
-	if what is String and what in ["on", "on_sand", "fight", "low", "behind"]:
+	if what is String and what in ["on", "on_sand", "on_rock", "fight", "low", "behind"]:
 		told.emit(what)

@@ -157,7 +157,8 @@ var astride := 0.0:
 		if v != astride:
 			astride = v
 			_fit_shape()
-## S27-4: what it is at home on (PetSpecies.rides): "snow", with claws for walls of ice, or "sand", on long legs that leap far and wade.
+## S27-4: what it is at home on (PetSpecies.rides): "snow", with claws for walls of ice, or "sand", on long legs that leap far and wade;
+## S28-5: or "rock": it climbs stone and giant mushrooms, and swims fast.
 var mount := "snow"
 ## They sit behind a rider (RideSync moves them).
 var pillion := false
@@ -171,6 +172,7 @@ const RIDE_JUMP := 7.0
 const RIDE_STEP := 1.05
 const RIDE_CLIMB := 4.2
 const RIDE_SWIM := 4.2
+const RIDE_SWIM_FAST := 8.5
 const RIDE_SLIDE := 3.0
 ## How fast it gets going and turns (m/s per second): it is heavy.
 const RIDE_GRIP := 26.0
@@ -354,6 +356,8 @@ func _at_home_on(under: int) -> float:
 	if mount == "sand":
 		_sure = under in [TerrainGenerator.SAND, TerrainGenerator.SHELL_SAND, TerrainGenerator.SANDSTONE] if is_on_floor() else _sure
 		return RIDE_SAND if _sure else 1.0
+	if mount == "rock":
+		return 1.0
 	return RIDE_SNOW if under in [TerrainGenerator.SNOW, TerrainGenerator.SOFT_SNOW] else 1.0
 
 
@@ -362,18 +366,25 @@ var _sure := false
 
 ## S25-4: whether claws hold in what is before them along `dir`: the snow, ice and rock of the cold land, and any other snow.
 func _claws_hold(dir: Vector3) -> bool:
-	if mount != "snow":
+	if mount == "sand":
 		return false
 	if not block_at.is_valid() or dir == Vector3.ZERO:
 		return false
 	for up: float in [0.1, 1.0, 1.9]:
-		if clawed(int(block_at.call(Vector3i((global_position + dir * 0.75 + Vector3(0, up, 0)).floor())))):
+		var there := int(block_at.call(Vector3i((global_position + dir * 0.75 + Vector3(0, up, 0)).floor())))
+		if clawed(there) if mount == "snow" else gripped(there):
 			return true
 	return false
 
 
 static func clawed(id: int) -> bool:
 	return id in [TerrainGenerator.SNOW, TerrainGenerator.SOFT_SNOW, TerrainGenerator.BLUE_ICE, TerrainGenerator.GLASS_ICE, TerrainGenerator.FROST_STONE]
+
+
+## S28-5: what the soft feet of a lanternewt hold on to: rock, soil and all that grows from it below, but nothing that is built of planks or glass.
+static func gripped(id: int) -> bool:
+	return id >= TerrainGenerator.DEEP_STONE and id <= TerrainGenerator.GILLS or id >= TerrainGenerator.RING_CRYSTAL and id <= TerrainGenerator.CARVED_DEEP and id != TerrainGenerator.EMBER_FLOW \
+		or id in [TerrainGenerator.STONE, TerrainGenerator.DIRT, TerrainGenerator.GRASS, TerrainGenerator.MOSS, TerrainGenerator.COAL_ORE, TerrainGenerator.IRON_ORE, TerrainGenerator.SEA_STONE]
 
 
 ## Lies down on a bed: still, at `at` (SleepSync.lie_point), along `toward_feet` (from the pillow
@@ -754,7 +765,7 @@ func _physics_process(delta: float) -> void:
 			velocity.y = maxf(velocity.y, -FLOAT_FALL_SPEED)
 	_go_on_diving(dir != Vector3.ZERO and not flying and lifted == -INF)
 	if water > 0 and astride > 0.0:  # it swims with its back out of the water, and climbs out by itself
-		speed = RIDE_SWIM if water == 2 or not is_on_floor() else speed * (1.0 if mount == "sand" else 0.8)
+		speed = (RIDE_SWIM_FAST if mount == "rock" else RIDE_SWIM) if water == 2 or not is_on_floor() else speed * (1.0 if mount == "sand" else 0.8)
 		if water == 2:
 			velocity.y = move_toward(velocity.y, SWIM_RISE_SPEED, WATER_DRAG * delta)
 		elif not is_on_floor():

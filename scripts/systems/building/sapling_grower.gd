@@ -137,6 +137,8 @@ static func tree_for(pos: Vector3i, sapling: int = BlockLibrary.SAPLING) -> Dict
 	var kind: String = BlockLibrary.SAPLING_KINDS.get(sapling, "oak")
 	if kind == "palm":  # (S27-5: its shape is in tree_cells)
 		return {"x": pos.x, "z": pos.z, "base": pos.y, "height": 6 + int(TerrainGenerator.roll(pos.y, pos.x, pos.z) * 2.99), "kind": kind}
+	if kind.begins_with("shroom"):  # (S28-5: the same)
+		return {"x": pos.x, "z": pos.z, "base": pos.y, "height": 6 + int(TerrainGenerator.roll(pos.y, pos.x, pos.z) * 5.99), "kind": kind}
 	if kind != "oak":
 		var size := TerrainGenerator.roll(pos.y, pos.x, pos.z)
 		var spans := {"birch": [5, 3, 2], "pine": [6, 4, 3], "elder": [5, 3, 2]}  # min height, range, radius
@@ -152,6 +154,8 @@ static func tree_for(pos: Vector3i, sapling: int = BlockLibrary.SAPLING) -> Dict
 static func tree_cells(tree: Dictionary) -> Dictionary:
 	if tree.get("kind", "") == "palm":
 		return Sandhallow.palm_cells(Vector3i(int(tree.x), int(tree.base), int(tree.z)), int(tree.height), int(tree.x) * 3 + int(tree.z))
+	if str(tree.get("kind", "")).begins_with("shroom"):
+		return Underhaven.shroom_cells(Vector3i(int(tree.x), int(tree.base), int(tree.z)), int(tree.height), int(trunk_of(tree, 1)))
 	var out := {}
 	var top: int = int(tree.base) + int(tree.height) + 1
 	var r := 2
@@ -200,6 +204,6 @@ func _watch(pos: Vector3i) -> void:
 	waiting[pos] = GROW_SECONDS + TerrainGenerator.roll(pos.x, pos.y, pos.z) * GROW_JITTER
 
 
-## The trunk block of `tree` (LOG for an oak).
-static func trunk_of(tree: Dictionary) -> int:
-	return TerrainGenerator.TREE_BLOCKS.get(tree.get("kind", "oak"), TerrainGenerator.TREE_BLOCKS.oak)[0]
+## The trunk block of `tree` (LOG for an oak), or (`part` 1) the block of its crown.
+static func trunk_of(tree: Dictionary, part := 0) -> int:
+	return TerrainGenerator.TREE_BLOCKS.get(tree.get("kind", "oak"), TerrainGenerator.TREE_BLOCKS.oak)[part]

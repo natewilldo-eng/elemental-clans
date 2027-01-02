@@ -25,6 +25,7 @@
     "beacon_lamp": {"range": 11.0, "energy": 2.0, "color": [1.0, 0.85, 0.6], "height": 0.5},
     "pearl_lamp": {"range": 7.5, "energy": 1.5, "color": [0.8, 1.0, 0.92], "height": 0.4},
     "sun_lamp": {"range": 8.0, "energy": 1.6, "color": [1.0, 0.78, 0.42], "height": 0.4},
+    "moon_lantern": {"range": 8.0, "energy": 1.5, "color": [0.72, 0.86, 1.0], "height": 0.4},
     "glow_gills": {"range": 15.0, "energy": 2.6, "color": [0.55, 0.95, 0.88], "height": -0.6},
     "deep_lamp": {"range": 16.0, "energy": 2.8, "color": [1.0, 0.86, 0.6], "height": 0.5},
     "ring_crystal": {"range": 11.0, "energy": 1.9, "color": [0.55, 0.82, 1.0], "height": 0.5},

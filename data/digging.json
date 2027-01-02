@@ -57,6 +57,8 @@
     "deep_stone":    [2.8, "pick"], "dark_loam": [0.6, "shovel"], "pale_crust": [0.6, "shovel"],
     "shroom_stem":   [0.9, "axe"], "blue_cap": [0.5, ""], "violet_cap": [0.5, ""], "amber_cap": [0.5, ""], "glow_gills": [0.4, ""],
     "ring_crystal":  [1.6, "pick"], "rose_crystal": [1.6, "pick"], "ember_rock": [2.6, "pick"], "ash": [0.5, "shovel"], "ember_flow": [3.0, "shovel"],
+    "young_blue_shroom": [0.0, ""], "young_violet_shroom": [0.0, ""], "young_amber_shroom": [0.0, ""], "crystal_pane": [0.5, ""], "rose_pane": [0.5, ""],
+    "moon_lantern": [0.5, ""], "toadstool": [0.8, "axe"], "shroom_table": [0.8, "axe"],
     "moonsilver_ore": [3.6, "pick"], "sunstone_ore": [3.6, "pick"], "cracked_crust": [0.3, ""],
     "deep_bricks":   [2.8, "pick"], "carved_deep": [2.8, "pick"], "dark_deep_lamp": [1.2, "pick"], "deep_lamp": [1.2, "pick"], "deep_door": [1.6, "pick"],
     "threadcap":     [0.0, ""], "light_thread": [0.0, ""],

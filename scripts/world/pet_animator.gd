@@ -18,7 +18,7 @@ const SETTLE := 5.0
 const BLINK_SECONDS := 0.14
 ## Its parts are not drawn beyond this many blocks.
 const DRAW_DISTANCE := 56.0
-const REST_TAIL := {"long": -0.55, "bushy": -0.6, "short": -0.7, "puff": 0.0, "rudder": 0.12, "fan": -0.1, "fluke": 0.0}
+const REST_TAIL := {"long": -0.55, "bushy": -0.6, "short": -0.7, "puff": 0.0, "rudder": 0.12, "fan": -0.1, "fin": 0.16, "fluke": 0.0}
 ## S5-8: how far off the ground it flies (blocks, before its size), and how quickly its wings beat.
 const FLY_HEIGHT := {"fly": 0.8, "hover": 0.55}
 const BEAT := {"fly": 13.0, "hover": 21.0}
@@ -337,7 +337,11 @@ func _move_legs(move: String, reach: float, sit: float, down: float, rise: float
 				at = at.lerp(Vector3(_leg_rest[i].x * 1.4, leg * 0.3, _leg_rest[i].z * 0.6), sit)
 				turn = lerpf(turn, 1.45, sit)
 		turn += _fly * 1.0  # trailing behind in the air
-		if down > 0.0:  # tucked under, only the paws showing
+		if down > 0.0 and species.build == "newt":  # its legs stay out beside it
+			at = at.lerp(Vector3(_leg_rest[i].x * 1.15, leg, _leg_rest[i].z), down)
+			turn = lerpf(turn, 0.0, down)
+			bend = lerpf(bend, 0.0, down)
+		elif down > 0.0:  # tucked under, only the paws showing
 			at = at.lerp(Vector3(_leg_rest[i].x * 1.1, leg + 0.0, _leg_rest[i].z), down)
 			turn = lerpf(turn, 1.5 if front else 1.35, down)
 			bend = lerpf(bend, 0.0, down)

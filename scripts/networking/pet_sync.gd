@@ -379,7 +379,7 @@ func _physics_process(delta: float) -> void:
 		var here := p.body.global_position
 		if (p.calm or p.body.is_held()) and p.owed < CALM_SECONDS and p.body.is_still():
 			continue  # it stands, sits or lies there: it need not think sixty times a second
-		if p.calm and p.owed < CALM_SECONDS * 3.0:  # (S26-1: nor all of them in the same step)
+		if p.calm and p.owed < CALM_SECONDS * 3.0 and p.body.is_still():  # (S26-1: nor all of them in the same step)
 			if turns <= 0:
 				continue
 			turns -= 1
@@ -523,7 +523,7 @@ func update_wild(players: Array) -> Array:
 		if not p.wild:
 			continue
 		var home_at: Vector3 = p.brain.wild_home
-		if players.all(func(at: Vector3) -> bool: return Vector2(at.x - home_at.x, at.z - home_at.z).length() > WILD_FAR):
+		if players.all(func(at: Vector3) -> bool: return Vector2(at.x - home_at.x, at.z - home_at.z).length() > WILD_FAR or parted(at, home_at)):
 			remove_pet(p.id)
 			faded += 1
 	for p: Pet in pets.values():
@@ -536,7 +536,7 @@ func update_wild(players: Array) -> Array:
 		for spot: Dictionary in WildSpawner.spots_near(world_seed, at, WILD_NEAR, living, _known_spots):
 			if wild_count() >= MAX_WILD:
 				return [made, faded]
-			if not pets.has(spot.key) and not tamed_keys.has(spot.key):
+			if not pets.has(spot.key) and not tamed_keys.has(spot.key) and not parted(at, spot.pos):
 				if look_aside and made >= 1:  # one at a time: making a body takes a few milliseconds
 					_wild_check_left = 0.0
 					return [made, faded]
@@ -596,6 +596,14 @@ func has_beside(peer: int, species: String, reach: float) -> bool:
 		return false
 	for p: Pet in pets.values():
 		if not p.wild and p.species.id == species and leader_peer_of(p) == peer and p.body != null and p.body.global_position.distance_to(body.global_position) < reach:
+			return true
+	return false
+
+
+## S28-5: whether anybody's pet of this `species` is within `reach` of `at`, not hidden away somewhere.
+func tame_near(at: Vector3, species: String, reach: float) -> bool:
+	for p: Pet in pets.values():
+		if not p.wild and p.species.id == species and p.body != null and p.body.visible and p.body.global_position.distance_to(at) < reach:
 			return true
 	return false
 

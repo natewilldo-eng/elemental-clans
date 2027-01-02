@@ -82,6 +82,8 @@ func _ready() -> void:
 	var box := BoxShape3D.new()
 	var h: float = build().height
 	box.size = Vector3(0.36, h, 0.36) * species.size
+	box.size.x = minf(box.size.x, WIDEST)
+	box.size.z = box.size.x
 	shape.shape = box
 	shape.position.y = h / 2.0 * species.size
 	add_child(shape)
@@ -232,7 +234,7 @@ func move_step(order: Dictionary, delta: float) -> void:
 	move_and_slide()
 	if is_on_floor():
 		_lifts = 0
-	elif velocity.y < -WEDGED and not swimming and fell_from - global_position.y < WEDGED * delta * 0.2:
+	elif velocity.y < -WEDGED and not swimming and fell_from - global_position.y < WEDGED * minf(delta, get_physics_process_delta_time()) * 0.2:  # (S28-5: `delta` may be several ticks, and it is moved by one)
 		velocity.y = species.jump_velocity  # caught on the edge of a block, with nothing under it: it hops free
 		_air_top = global_position.y
 	var stepped := false
@@ -254,6 +256,8 @@ func move_step(order: Dictionary, delta: float) -> void:
 ## S23-5: a creature never falls faster than this (blocks a second); and one that "falls" this fast and does not move is caught.
 const FASTEST_FALL := 45.0
 const WEDGED := 5.0
+## No creature takes up more room than this, or it gets caught between two blocks as it turns (S28-5).
+const WIDEST := 0.86
 ## How many times it was lifted out of the ground since it last stood on it: after LIFTS, the ground is not solid yet.
 const LIFTS := 4
 var _lifts := 0
@@ -422,7 +426,7 @@ func _animate(delta: float, watched: Variant = null) -> void:
 		_glow_left -= delta
 		_visual.set_glow(Color(1.0, 0.9, 0.6), maxf(_glow_left, 0.0) * 1.5)
 	elif species.glows:
-		_visual.set_glow(species.glow_color, (lerpf(0.3, 1.0, night) if species.has_crystals else night) * NIGHT_GLOW * (0.85 + 0.15 * sin(_glow_time * 0.8)))
+		_visual.set_glow(species.glow_color, (lerpf(0.3, 1.0, night) if species.has_crystals else 0.3 if global_position.y < Underhaven.FROM else night) * NIGHT_GLOW * (0.85 + 0.15 * sin(_glow_time * 0.8)))
 	else:
 		_visual.set_glow(Color.BLACK, 0.0)
 

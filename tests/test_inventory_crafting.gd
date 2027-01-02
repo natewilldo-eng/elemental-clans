@@ -38,7 +38,7 @@ func test_every_recipe_output_is_reachable() -> void:
 	var obtainable := {"log": true, "stone": true, "sand": true, "leaves": true, "dirt": true, "wildflower": true,
 		"birch_log": true, "coral_gold": true, "pine_log": true, "elder_log": true, "moss": true, "fern": true, "glowcap": true, "driftwood": true, "fallen_log": true,
 		"sea_stone": true, "city_stone": true, "vines": true, "bush": true, "berries": true,
-		"tall_grass": true, "clover": true, "skystone": true, "coal": true, "iron_ore": true, "moonsilver_ore": true, "sunstone": true, "light_thread": true, "deep_stone": true, "cloudbell": true, "spirestone": true, "storm_glass": true, "frost_stone": true, "palm_log": true, "palm_leaves": true, "sun_tile": true, "water_bucket": true, "cactus_fruit": true, "sea_glass": true,  "light_shard": true, "light_crystal": true,
+		"tall_grass": true, "clover": true, "skystone": true, "coal": true, "iron_ore": true, "moonsilver_ore": true, "sunstone": true, "light_thread": true, "ring_crystal": true, "rose_crystal": true, "shroom_stem": true, "deep_stone": true, "cloudbell": true, "spirestone": true, "storm_glass": true, "frost_stone": true, "palm_log": true, "palm_leaves": true, "sun_tile": true, "water_bucket": true, "cactus_fruit": true, "sea_glass": true,  "light_shard": true, "light_crystal": true,
 		"reeds": true, "beach_grass": true, "snow": true, "sapling": true, "wheat_seeds": true, "carrot_seeds": true, "bean_seeds": true, "wheat": true, "carrots": true, "beans": true, "honey": true, "pine_sapling": true, "pine_needles": true}  # (honey: villages; clover: a bonus from grass blocks; skystone: the Highlands)
 	var changed := true
 	while changed:

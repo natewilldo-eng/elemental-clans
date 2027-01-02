@@ -145,7 +145,14 @@ const LYING_PALM := 327         # 327-328
 ## 329-338: Underhaven's (TerrainGenerator.DEEP_STONE and on; S28-1).
 ## 339-346: its other countries' (TerrainGenerator.RING_CRYSTAL and on; S28-2).
 ## 347-351: the lampwrights' (TerrainGenerator.DEEP_BRICKS and on; S28-3).
-const LAST_ID := 351
+## S28-5: from Underhaven, for home: young giant mushrooms to plant, windows of crystal, a lantern of moonsilver, and seats and a table made of mushrooms.
+const YOUNG_SHROOM := 352       # 352-354: blue, violet, amber
+const CRYSTAL_PANE := 355
+const ROSE_PANE := 356
+const MOON_LANTERN := 357
+const TOADSTOOL := 358          # 358-361
+const SHROOM_TABLE := 362
+const LAST_ID := 362
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE, FROST_SLAB: FROST_BRICKS, SAND_SLAB: TerrainGenerator.SAND_BRICKS}
@@ -161,14 +168,15 @@ const RUNS := {PLANK_STAIRS: 4, STONE_STAIRS: 4, LADDER: 4, FENCE: 2, GATE: 2, G
 	DOOR_TOP: 4, DOOR_OPEN: 4, DOOR_OPEN_TOP: 4, DOOR_MIRRORED: 4, DOOR_MIRRORED_TOP: 4,
 	DOOR_MIRRORED_OPEN: 4, DOOR_MIRRORED_OPEN_TOP: 4, TerrainGenerator.DRIFTWOOD: 2, TerrainGenerator.VINES: 4, TerrainGenerator.FALLEN_LOG: 2,
 	TerrainGenerator.FLOWERING_VINES: 4, SEA_STAIRS: 4, CITY_STAIRS: 4, MOSSY_CITY_STAIRS: 4, FROST_STAIRS: 4, SAND_STAIRS: 4, WINCH: 2, CHEST: 4, CHEST_LEFT: 4, CHEST_RIGHT: 4,
-	CHAIR: 4, ARMCHAIR: 4, BOOKSHELF: 4, SIGN: 4, WALL_SIGN: 4, TAPE_PLAYER: 4, GATE_SWUNG: 8, LYING_LOG: 2, LYING_BIRCH: 2, LYING_PINE: 2, LYING_ELDER: 2, LYING_PALM: 2,
+	CHAIR: 4, ARMCHAIR: 4, BOOKSHELF: 4, SIGN: 4, WALL_SIGN: 4, TAPE_PLAYER: 4, GATE_SWUNG: 8, LYING_LOG: 2, LYING_BIRCH: 2, LYING_PINE: 2, LYING_ELDER: 2, LYING_PALM: 2, TOADSTOOL: 4,
 	FestiveShapes.TREE: 8, FestiveShapes.WREATH: 4, FestiveShapes.GARLAND: 4, FestiveShapes.STRING_LIGHTS: 4, FestiveShapes.STOCKING: 4}
 ## How thick a door is.
 const DOOR_THICKNESS := 0.125
 ## How thick a ladder is.
 const LADDER_THICKNESS := 0.1
 ## Sapling block -> the tree kind it grows into (SaplingGrower).
-const SAPLING_KINDS := {SAPLING: "oak", BIRCH_SAPLING: "birch", PINE_SAPLING: "pine", ELDER_SAPLING: "elder", PALM_SAPLING: "palm"}
+const SAPLING_KINDS := {SAPLING: "oak", BIRCH_SAPLING: "birch", PINE_SAPLING: "pine", ELDER_SAPLING: "elder", PALM_SAPLING: "palm",
+	352: "shroom_blue", 353: "shroom_violet", 354: "shroom_amber"}
 
 ## Average colour (sRGB) per block id, in id order: used for particles and anything that needs one
 ## colour for a block. Index 0 (air) has no mesh.
@@ -320,24 +328,26 @@ const COLORS := {
 	TerrainGenerator.SUNSTONE_ORE: Color(1.0, 0.72, 0.3), TerrainGenerator.CRACKED_CRUST: Color(0.48, 0.58, 0.56),
 	TerrainGenerator.DEEP_BRICKS: Color(0.36, 0.38, 0.47), TerrainGenerator.CARVED_DEEP: Color(0.42, 0.44, 0.54), TerrainGenerator.DEEP_LAMP: Color(0.26, 0.27, 0.34),
 	TerrainGenerator.DEEP_LAMP_LIT: Color(1.0, 0.86, 0.56), TerrainGenerator.DEEP_DOOR: Color(0.42, 0.44, 0.54),
+	352: Color(0.3, 0.62, 0.82), 353: Color(0.62, 0.4, 0.8), 354: Color(0.86, 0.56, 0.28), CRYSTAL_PANE: Color(0.5, 0.78, 0.96, 0.4), ROSE_PANE: Color(0.94, 0.6, 0.8, 0.4),
+	MOON_LANTERN: Color(0.78, 0.88, 1.0), 358: Color(0.78, 0.26, 0.22), 359: Color(0.78, 0.26, 0.22), 360: Color(0.78, 0.26, 0.22), 361: Color(0.78, 0.26, 0.22), SHROOM_TABLE: Color(0.78, 0.26, 0.22),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
-const TRANSPARENT := [GLASS, TerrainGenerator.TIDE_GLASS, AQUARIUM]
+const TRANSPARENT := [GLASS, TerrainGenerator.TIDE_GLASS, AQUARIUM, CRYSTAL_PANE, ROSE_PANE]
 ## Small plants drawn as two crossed pictures. You walk through them; you can still break them.
 const PLANTS := [TerrainGenerator.FLOWER, SAPLING, TerrainGenerator.FERN, TerrainGenerator.GLOWCAP,
 	BIRCH_SAPLING, PINE_SAPLING, ELDER_SAPLING, TerrainGenerator.BEACH_GRASS, TerrainGenerator.TALL_GRASS, TerrainGenerator.REEDS,
 	TerrainGenerator.BUSH, TerrainGenerator.BERRY_BUSH, TerrainGenerator.RIPE_BERRY_BUSH, TerrainGenerator.WATER_LILY, TerrainGenerator.CLOUDBELL,
 	222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, TerrainGenerator.LIGHT_SHARDS, TerrainGenerator.DARK_SHARDS,
-	TerrainGenerator.DRY_BUSH, PALM_SAPLING, TerrainGenerator.THREADCAP, TerrainGenerator.LIGHT_THREAD]
+	TerrainGenerator.DRY_BUSH, PALM_SAPLING, TerrainGenerator.THREADCAP, TerrainGenerator.LIGHT_THREAD, 352, 353, 354]
 ## Plants that glow softly (drawn with the GLOW material: bright pixels give off light).
-const GLOWING := [TerrainGenerator.GLOWCAP, TerrainGenerator.CLOUDBELL, TerrainGenerator.LIGHT_SHARDS, TerrainGenerator.THREADCAP, TerrainGenerator.LIGHT_THREAD]
+const GLOWING := [TerrainGenerator.GLOWCAP, TerrainGenerator.CLOUDBELL, TerrainGenerator.LIGHT_SHARDS, TerrainGenerator.THREADCAP, TerrainGenerator.LIGHT_THREAD, 352, 353, 354]
 ## Full cubes that do (S22-1; the hearth's fire shows at night, and melts the snow on it).
 const GLOWING_CUBES := [HEARTH, TerrainGenerator.LIGHT_CRYSTAL, TerrainGenerator.LIGHT_VEIN, TerrainGenerator.HEARTSTONE_LIT,
 	TerrainGenerator.PALE_CRUST, TerrainGenerator.CAP_BLUE, TerrainGenerator.CAP_VIOLET, TerrainGenerator.CAP_AMBER, TerrainGenerator.GILLS,
 	TerrainGenerator.RING_CRYSTAL, TerrainGenerator.ROSE_CRYSTAL, TerrainGenerator.EMBER_FLOW, TerrainGenerator.MOONSILVER_ORE, TerrainGenerator.SUNSTONE_ORE, TerrainGenerator.DEEP_LAMP_LIT]
 ## Lanterns glow by their texture too (S4-12): their bright panes give off light, so a lantern too far
 ## away for one of BlockLights' real lights still shows at night.
-const GLOWING_SMALL := [LANTERN, SUNRISE_LANTERN, TerrainGenerator.CRYSTAL_LAMP, TerrainGenerator.PEARL_LAMP, TerrainGenerator.SUN_LAMP, TerrainGenerator.DEEP_DOOR]
+const GLOWING_SMALL := [LANTERN, SUNRISE_LANTERN, TerrainGenerator.CRYSTAL_LAMP, TerrainGenerator.PEARL_LAMP, TerrainGenerator.SUN_LAMP, TerrainGenerator.DEEP_DOOR, MOON_LANTERN]
 ## Blocks smaller than their cell: id -> the box they fill (also their collision box).
 const SMALL := {
 	LANTERN: AABB(Vector3(0.28, 0.0, 0.28), Vector3(0.44, 0.62, 0.44)),
@@ -356,6 +366,7 @@ const SMALL := {
 	TerrainGenerator.PEARL_LAMP: AABB(Vector3(0.26, 0.0, 0.26), Vector3(0.48, 0.56, 0.48)),
 	TerrainGenerator.SUN_LAMP: AABB(Vector3(0.27, 0.0, 0.27), Vector3(0.46, 0.6, 0.46)),
 	TerrainGenerator.DEEP_DOOR: AABB(Vector3.ZERO, Vector3(1.0, 0.2, 1.0)),
+	MOON_LANTERN: AABB(Vector3(0.28, 0.0, 0.28), Vector3(0.44, 0.66, 0.44)),
 	TerrainGenerator.CACTUS: AABB(Vector3(0.12, 0.0, 0.12), Vector3(0.76, 1.0, 0.76)),
 }
 ## Blocks a plant can be placed on.
@@ -389,7 +400,7 @@ static func can_grow(plant: int, ground: int) -> bool:
 		return Farming.is_farmland(ground)
 	return ground in SOIL or (plant in [TerrainGenerator.BEACH_GRASS, TerrainGenerator.REEDS, TerrainGenerator.DRY_BUSH, PALM_SAPLING] and ground in BEACH) \
 		or (plant in [TerrainGenerator.LIGHT_SHARDS, TerrainGenerator.DARK_SHARDS] and ground in CRYSTAL_GROUND) \
-		or (plant in [TerrainGenerator.GLOWCAP, TerrainGenerator.THREADCAP] and ground in SHROOM_GROUND) or plant == TerrainGenerator.LIGHT_THREAD  # (that hangs: BuildingController)
+		or (plant in [TerrainGenerator.GLOWCAP, TerrainGenerator.THREADCAP, 352, 353, 354] and ground in SHROOM_GROUND) or plant == TerrainGenerator.LIGHT_THREAD  # (that hangs: BuildingController)
 
 
 ## S9-7: true for a slab in the upper half of its cell.
@@ -415,7 +426,7 @@ static func way_of(id: int) -> int:
 ## wall stays as it hangs.)
 static func turned(id: int) -> int:
 	var start := run_start(id)
-	if not (STAIRS.has(start) or start in [FENCE, GATE, WINCH, CHEST, TAPE_PLAYER, CHAIR, ARMCHAIR, BOOKSHELF, SIGN, TerrainGenerator.DRIFTWOOD, TerrainGenerator.FALLEN_LOG,
+	if not (STAIRS.has(start) or start in [FENCE, GATE, WINCH, CHEST, TAPE_PLAYER, CHAIR, ARMCHAIR, TOADSTOOL, BOOKSHELF, SIGN, TerrainGenerator.DRIFTWOOD, TerrainGenerator.FALLEN_LOG,
 			DOOR, DOOR_TOP, DOOR_OPEN, DOOR_OPEN_TOP, DOOR_MIRRORED, DOOR_MIRRORED_TOP, DOOR_MIRRORED_OPEN, DOOR_MIRRORED_OPEN_TOP]):
 		return -1
 	if int(RUNS[start]) == 2:
@@ -479,7 +490,7 @@ static func placed(block: int, dir: Vector3i) -> int:
 	if STAIRS.has(block):
 		return block + i
 	match block:
-		LADDER, DOOR, CHEST, TAPE_PLAYER, CHAIR, ARMCHAIR, BOOKSHELF, SIGN, FestiveShapes.WREATH, FestiveShapes.GARLAND, FestiveShapes.STRING_LIGHTS, FestiveShapes.STOCKING, TerrainGenerator.VINES, TerrainGenerator.FLOWERING_VINES:
+		LADDER, DOOR, CHEST, TAPE_PLAYER, CHAIR, ARMCHAIR, TOADSTOOL, BOOKSHELF, SIGN, FestiveShapes.WREATH, FestiveShapes.GARLAND, FestiveShapes.STRING_LIGHTS, FestiveShapes.STOCKING, TerrainGenerator.VINES, TerrainGenerator.FLOWERING_VINES:
 			return block + i
 		TerrainGenerator.DRIFTWOOD, TerrainGenerator.FALLEN_LOG:
 			return block + (0 if dir.x != 0 else 1)  # lies the way the player looks
@@ -544,7 +555,7 @@ static func is_tape_player(id: int) -> bool:
 
 ## True for a chair or armchair facing any way (S6-8, SeatSync).
 static func is_chair(id: int) -> bool:
-	return run_start(id) in [CHAIR, ARMCHAIR]
+	return run_start(id) in [CHAIR, ARMCHAIR, TOADSTOOL]
 
 
 ## True for a sign, on a post or a wall (S6-8, SignSync).
@@ -685,6 +696,13 @@ static func boxes(id: int) -> Array[AABB]:
 			if soft:  # its arms
 				for side: float in [0.06, 0.78]:
 					out.append(AABB(Vector3(0.06, 0.45, side), Vector3(0.88, 0.2, 0.16)) if back.z == 0 else AABB(Vector3(side, 0.45, 0.06), Vector3(0.16, 0.2, 0.88)))
+		TOADSTOOL:  # a stem and a cap to sit on (their faces are cut from the same heights of its tile)
+			out.append(AABB(Vector3(0.3125, 0.0, 0.3125), Vector3(0.375, 0.25, 0.375)))
+			out.append(AABB(Vector3(0.0625, 0.25, 0.0625), Vector3(0.875, 0.1875, 0.875)))
+			out.append(AABB(Vector3(0.1875, 0.4375, 0.1875), Vector3(0.625, 0.0625, 0.625)))
+		SHROOM_TABLE:
+			out.append(AABB(Vector3(0.25, 0.0, 0.25), Vector3(0.5, 0.75, 0.5)))
+			out.append(AABB(Vector3(0.0, 0.75, 0.0), Vector3(1.0, 0.25, 1.0)))
 		TABLE:
 			out.append(AABB(Vector3(0.0, 0.85, 0.0), Vector3(1.0, 0.15, 1.0)))
 			for corner: Vector2 in [Vector2(0.06, 0.06), Vector2(0.82, 0.06), Vector2(0.06, 0.82), Vector2(0.82, 0.82)]:
@@ -1206,6 +1224,10 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.CAP_BLUE + id - TerrainGenerator.CAP_BLUE)  # (in the order of their tiles)
 		339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351:  # RING_CRYSTAL and on (in the order of their tiles)
 			return all.call(BlockTextures.Tile.RING_CRYSTAL + id - TerrainGenerator.RING_CRYSTAL)
+		352, 353, 354, CRYSTAL_PANE, ROSE_PANE, MOON_LANTERN:  # (in the order of their tiles)
+			return all.call(BlockTextures.Tile.YOUNG_BLUE + id - YOUNG_SHROOM)
+		SHROOM_TABLE:
+			return _log_tiles(all.call(BlockTextures.Tile.SHROOM_TABLE_SIDE), BlockTextures.Tile.TOADSTOOL_TOP)
 		311, 312, 313, 314, 315, 316:  # (in the order of their tiles)
 			return all.call(BlockTextures.Tile.PAINTED_RED + id - PAINTED_TILE)
 		SAND_COLUMN:
@@ -1420,6 +1442,8 @@ static func tiles_for(id: int) -> Array[int]:
 			var fronts: Array[int] = [VoxelBlockyModel.SIDE_NEGATIVE_X, VoxelBlockyModel.SIDE_POSITIVE_X, VoxelBlockyModel.SIDE_NEGATIVE_Z, VoxelBlockyModel.SIDE_POSITIVE_Z]
 			b[fronts[way_of(id)]] = BlockTextures.Tile.BOOKS
 			return b
+		TOADSTOOL:
+			return _log_tiles(all.call(BlockTextures.Tile.TOADSTOOL_SIDE), BlockTextures.Tile.TOADSTOOL_TOP)
 		ARMCHAIR:
 			return all.call(BlockTextures.Tile.FABRIC)
 		SKYSTONE_LAMP:
