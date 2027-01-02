@@ -567,3 +567,12 @@ at the same setting, and the full tests pass.
 - [x] Cactus that grows and bears fruit; two dishes of it.
 - [x] A fountain that never runs dry.
 - [x] Protocol 109.
+
+### S28-1: Underhaven, the world under the world (2027-01-01; docs/UNDERWORLD.md)
+
+- [x] Caverns under the whole land, with a forest of giant glowing mushrooms, dark soil and hanging threads of light. No grass.
+- [x] Ways down that nobody built: round shafts with a ledge to walk down, deep caves that go on, cracks in the hills. Open from the start. Shut where somebody has built.
+- [x] The stone at the bottom of Sandhallow's great hole opens when one knocks.
+- [x] Water at the foot of each, and warm air that carries one up again.
+- [x] Its own light, mist, dust and sounds; pets, compass, map, mist and gloomwisps know where "above" ends.
+- [x] Format 67 (`closed_ways`, `spring.below`), protocol 110, terrain 19. Debug: `/under [1, 2, ...]`, `/under down`, `/under door`.

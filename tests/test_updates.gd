@@ -71,7 +71,7 @@ func test_when_an_update_is_offered() -> void:
 ## Runs both ends until `done` says so (or 8 seconds).
 func _run(nodes: Array, done: Callable) -> void:
 	var t0 := Time.get_ticks_msec()
-	while not done.call() and Time.get_ticks_msec() - t0 < 8000:
+	while not done.call() and Time.get_ticks_msec() - t0 < 30000:  # (only a limit: 250 short waits take long on a busy computer)
 		for n: Node in nodes:
 			n._process(0.01)
 		OS.delay_msec(1)

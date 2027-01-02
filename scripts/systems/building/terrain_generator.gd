@@ -53,13 +53,15 @@ extends RefCounted
 ##
 ## Version 18 (S27-1): Sandhallow, dunes over a buried city in the open sea (Sandhallow). Nothing but open sea is changed.
 ##
+## Version 19 (S28-1): Underhaven, caverns below -64, where no world had anything yet (Underhaven), and the ways down to them (DeepWays).
+##
 ## The next version can be built up the same way: raise DRAFT_VERSION alone (only use_draft() turns it on,
 ## and no save or guest can use it), and to release it raise VERSION and add its golden values.
 
 ## The newest terrain version: new worlds are made with it.
-const VERSION := 18
+const VERSION := 19
 ## The version being built, or VERSION when none is. Not a supported version until VERSION reaches it.
-const DRAFT_VERSION := 18
+const DRAFT_VERSION := 19
 ## The oldest version this game can still build. Worlds from before it (v1, v2: Spike 1 and the first
 ## Spike 2 builds) are refused with a clear message.
 const OLDEST_SUPPORTED := 3
@@ -169,6 +171,17 @@ const CACTUS := 308
 const FRUIT_CACTUS := 325  # S27-5: the same with fruit on its tip
 const DRY_BUSH := 309
 const SUN_LAMP := 310
+## Underhaven (S28-1): its rock and its soil (no grass spreads onto that), the pale crust that glows on it, and its giant mushrooms.
+const DEEP_STONE := 329
+const DARK_LOAM := 330
+const PALE_CRUST := 331
+const SHROOM_STEM := 332
+const CAP_BLUE := 333
+const CAP_VIOLET := 334
+const CAP_AMBER := 335
+const GILLS := 336
+const THREADCAP := 337
+const LIGHT_THREAD := 338  # hangs from the roof
 ## Version 5: open low ground fills with still water up to this height (S4-5 on).
 const SEA_LEVEL := 22
 
@@ -694,6 +707,8 @@ static func _is_shore(world_seed: int, x: int, z: int) -> bool:
 
 ## Block id at x, y, z.
 static func block_at(world_seed: int, x: int, y: int, z: int) -> int:
+	if y < Underhaven.FROM and version >= 19:
+		return Underhaven.block_at(world_seed, x, y, z)
 	return block_in_column(column_at(world_seed, x, z), x, y, z)
 
 
@@ -726,6 +741,9 @@ static func column_at(world_seed: int, x: int, z: int) -> Dictionary:
 				made["ore"] = ore
 		if version >= 15:
 			StormIsles.shape(world_seed, made, x, z)
+		if version >= 19:
+			DeepWays.shape(world_seed, made, x, z)
+			made["seed"] = world_seed
 		return made
 	var h := height_at(world_seed, x, z)
 	var tree := tree_in_cell(world_seed, floori(float(x) / TREE_CELL), floori(float(z) / TREE_CELL))
@@ -750,6 +768,8 @@ static func _halls_near(world_seed: int, x: int, z: int) -> bool:
 
 ## Block id at x, y, z given that column's column_at() result.
 static func block_in_column(col: Dictionary, x: int, y: int, z: int) -> int:
+	if y < Underhaven.FROM and col.has("seed"):  # v19
+		return Underhaven.block_at(col.seed, x, y, z)
 	var h: int = col.h
 	if col.has("ruin"):  # v6: a ruin of the old cities, a log, a boulder, vines or floating rock
 		var part: Variant = (col.ruin as Dictionary).get(y)

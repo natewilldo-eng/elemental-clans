@@ -135,7 +135,7 @@ static func middle(world_seed: int) -> Vector2i:
 
 
 static func near(world_seed: int, pos: Vector3, reach := REACH) -> bool:
-	return exists() and Vector2(pos.x, pos.z).distance_squared_to(center(world_seed)) < reach * reach
+	return exists() and pos.y >= Underhaven.FROM and Vector2(pos.x, pos.z).distance_squared_to(center(world_seed)) < reach * reach
 
 
 ## The way of the avenue, out of the city to the first camp: the one of the four that leads to Hoarfell the most.

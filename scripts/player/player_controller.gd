@@ -133,6 +133,8 @@ var void_y := -80.0
 var stagger := 0.0
 ## S22-6: Callable(at: Vector3) -> float: how high (y) the lift of light under `at` carries, -INF without one (LightWorks.lift_top).
 var lift: Callable
+## How fast it does.
+var lift_speed := LightWorks.RISE
 ## Callable() -> bool: true while this player holds something to glide with (the world sets it).
 var can_glide: Callable
 ## True while gliding. Synced to every peer (player.tscn), which shows the kite.
@@ -742,10 +744,11 @@ func _physics_process(delta: float) -> void:
 	elif gliding:
 		velocity.y = maxf(velocity.y, -GLIDE_FALL_SPEED)
 		speed = GLIDE_SPEED
-	var lifted: float = lift.call(global_position) if lift.is_valid() and water == 0 and not flying else -INF
+	var lifted: float = lift.call(global_position) if lift.is_valid() and water < 2 and not flying else -INF
 	if lifted > -INF:
 		if not typing and Input.is_action_pressed("jump"):
-			velocity.y = LightWorks.RISE if global_position.y < lifted - 1.9 else 0.0
+			velocity.y = move_toward(velocity.y, minf(lift_speed, maxf(lifted - 1.9 - global_position.y, 0.0) * 4.0), 50.0 * delta) if lift_speed > LightWorks.RISE \
+				else LightWorks.RISE if global_position.y < lifted - 1.9 else 0.0
 			_jumped = true
 		elif not is_on_floor():
 			velocity.y = maxf(velocity.y, -FLOAT_FALL_SPEED)
@@ -767,7 +770,7 @@ func _physics_process(delta: float) -> void:
 		_plunge = _plunge and not rise and velocity.y < minf(swim.y, -SWIM_SINK_SPEED) - 0.1
 		if rise and is_on_wall() and dir != Vector3.ZERO:
 			velocity.y = WATER_EXIT_SPEED  # up onto the bank
-	elif water == 1 and not flying:
+	elif water == 1 and not flying and lifted == -INF:
 		var swim := swim_velocity(sprinting or towed, head.rotation.x, false) * (TOW if towed else 1.0)
 		speed = swim.x if (sprinting or towed) and not is_on_floor() else speed * WADE_SPEED_SCALE
 		if not is_on_floor():  # at the surface: Space treads water (head above it), else a gentle sink
@@ -1035,7 +1038,8 @@ func on_landed(fall_speed: float) -> float:
 	_fall_speed = 0.0
 	if astride > 0.0:
 		fall_speed *= RIDE_SOFT
-	if _under_foot() == TerrainGenerator.SOFT_SNOW:  # S25-1: deep and soft
+	var under := _under_foot()
+	if under == TerrainGenerator.SOFT_SNOW or under >= TerrainGenerator.CAP_BLUE and under <= TerrainGenerator.CAP_AMBER:  # S25-1: deep and soft; S28-1: so are mushrooms
 		fall_speed = minf(fall_speed, SMALL_LANDING_SPEED)
 	landed.emit(fall_speed)
 	var strength := landing_strength(fall_speed)

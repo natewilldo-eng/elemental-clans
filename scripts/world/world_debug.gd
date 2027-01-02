@@ -33,6 +33,7 @@ func register(console: DebugConsole) -> void:
 	console.add_command("deep", cmd_deep)
 	console.add_command("cold", cmd_cold)
 	console.add_command("sand", cmd_sand)
+	console.add_command("under", cmd_under)
 	console.add_command("fight", cmd_fight)
 	console.add_command("arms", cmd_arms)
 	console.add_command("town", cmd_town)
@@ -762,3 +763,31 @@ func cmd_drop(args: PackedStringArray) -> String:
 	w.local_player.global_position += Vector3.UP * blocks
 	w.local_player.velocity = Vector3.ZERO
 	return Strings.t("debug.drop", {"blocks": blocks})
+
+
+## S28-1: /under [1, 2, ...]: to the edge of the nearest (second nearest, ...) way down into Underhaven; /under down: to the bottom of the nearest; /under door: the
+## stone at the bottom of Sandhallow's great hole sinks away (host).
+func cmd_under(args: PackedStringArray) -> String:
+	if not w.edit_sync.is_host or w.local_player == null:
+		return Strings.t("debug.host_only")
+	if not Underhaven.exists():
+		return Strings.t("debug.under_no")
+	var p := w.local_player as PlayerController
+	if args.size() > 0 and args[0] == "door":
+		w.spring.runs = true
+		w.spring.go_down()
+		p.respawn(Sandhallow.seal(w.world_seed) + Vector3(5, 1, 0))
+		return Strings.t("debug.under")
+	var at := Vector2(p.global_position.x, p.global_position.z)
+	var ways := DeepWays.near(w.world_seed, at, 700.0).filter(func(v: Dictionary) -> bool: return v.kind != "door")
+	if ways.is_empty():
+		return Strings.t("debug.under_no")
+	ways.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return at.distance_squared_to(Vector2(a.center)) < at.distance_squared_to(Vector2(b.center)))
+	var n := clampi(args[0].to_int() - 1, 0, ways.size() - 1) if args.size() > 0 else 0
+	var way: Dictionary = ways[n]
+	var x := int(way.center.x) + 11
+	var z := int(way.center.y)
+	var down: bool = args.size() > 0 and args[0] == "down"
+	var y := Underhaven.raw(w.world_seed, x, z).x if down else TerrainGenerator.height_at(w.world_seed, x, z)
+	p.respawn(Vector3(x + 0.5, y + 1.1, z + 0.5))
+	return Strings.t("debug.under")

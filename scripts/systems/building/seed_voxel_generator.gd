@@ -47,6 +47,16 @@ func _generate_block(out_buffer: VoxelBuffer, origin: Vector3i, lod: int) -> voi
 	if lod != 0:
 		return  # VoxelTerrain (blocky) only requests LOD 0
 	var size: Vector3i = out_buffer.get_size()
+	if Underhaven.exists() and origin.y + size.y <= Underhaven.FROM and size == Vector3i(16, 16, 16):  # S28-1
+		var lit: Array = []
+		Underhaven.fill(out_buffer, world_seed, origin, report_ids, lit)
+		if not lit.is_empty():
+			_found_mutex.lock()
+			_found.append_array(lit)
+			_found_mutex.unlock()
+		if overlay != null:
+			_apply_overlay(out_buffer, origin, size)
+		return
 	var cols := _columns_for(origin, size)
 	var found: Array = []
 	for lz in size.z:

@@ -1,7 +1,7 @@
-# The world below (first sketch; no name yet)
+# The world below: Underhaven (a working name)
 
 The user, on 2027-01-01: "I also feel like we should think about more of an underground world as another dimension. Sort of like the caves in
-Minecraft." It comes after Sandhallow, whose great hole is the first way in. Nothing of this is built.
+Minecraft." It comes after Sandhallow, whose great hole is the first way in. Step 1 is built (see the end); the rest is not.
 
 ## What sets it apart from the other lands
 
@@ -14,6 +14,20 @@ the world above does, no two parts are alike, and there is always more to find. 
   submarine; and the ember fields, warm and red, with rivers of fire to bridge.
 - **Its own ores**, creatures, plants and ruins. The deeper, the better and the more dangerous.
 - **Getting lost is part of it**, being lost for good is not: a thread of light always leads back to the door one came in by.
+
+## Ways in that nobody built
+
+The user, on 2027-01-01: "I would have natural cave entrances as well. Also, having hidden holes and crevaces can add to the interest, difficulty of the world."
+
+- **Cave mouths:** some of the natural caves (`Caves`) go on past their great hall, down and down, until they open into the world below. Also sinkholes in
+  the woods and cracks in the hills. From the seed, in every kind of country, and never where somebody has built.
+- They are open from the start.
+- The user, on 2027-01-01: "I probably wouldn't have grass down there." So: dark loam, bare stone and pale crust, nothing green.
+- **Hidden holes:** a thin crust over a shaft, above and below ground. Never without a sign for whoever looks: cracks, a little dust that trickles, a draught that
+  moves the grass, a hollow sound underfoot. Some lead to a hidden chamber with something in it: falling in can be luck.
+- **Crevasses** below: to jump, to bridge, or to go down into with the hook, with the best ores in their walls. Narrow ones are hard to see in the dark without a lamp.
+- **A fall is an adventure, not an end:** it costs hearts as falls do, more by difficulty (none in Peaceful), but most shafts end in water, moss or giant mushrooms.
+  There is always a way out without a hook (a climb or a passage), and pets come after their person. Each of these needs a test.
 
 ## Doors
 
@@ -37,8 +51,41 @@ Somebody down there has been taking the light for themselves, lamp by lamp. A pe
 
 ## Rough steps
 
-1. The try-out above, then one kind of country with its light, and the door.
-2. The other three kinds, ores, creatures, the thread of light.
+1. The try-out above, then one kind of country with its light, the door, and the first natural ways in.
+2. The other three kinds, ores, creatures, the thread of light, hidden holes and crevasses.
 3. Doors at home, ruins, things to find.
 4. The story and the fight.
 5. Whom to befriend, and what comes home.
+
+## The try-out (2027-01-01): it works
+
+Made in a copy of the game, on the family's laptop at 1280 x 720, in a copy of their world: the world goes down to y -320 instead of -64, with caverns up to 86 blocks
+high, giant mushrooms, a black lake and winding tunnels. No code of it is in the game yet.
+
+| | frames a second |
+|---|---|
+| Standing in the highest cavern: Low, Medium, High | 50 to 55, 49, 45 |
+| Halfway up in the air: Low, High | 53, 45 |
+| Going 8 blocks a second (Medium) | 43 |
+| At home above, with the deeper world / as it is now | 47 to 51 / 44 to 49 (no difference) |
+
+- **Making it is cheap:** about 18 ms for everything from -64 to -320 in a square of 16 x 16, most of it for the tunnels; the land above takes about 150 ms.
+  The caverns are a floor and a roof for each column, filled in one go; tunnels come from noise read every 4 blocks. Keep it that way: no work block by block.
+- **Arriving** in the cavern: all of it there after 2 s (Low), 6 s (Medium), 13 s (High); the ground underfoot much sooner.
+- **Falling** 133 blocks down a shaft (51 blocks a second at the end) never outran the land.
+- Building and digging at y -200 work (`building.world_edit`). No far hills were to be seen in the pictures (rain and birds: still to check); `DayNight.underground` gives the dark.
+- **What is slow is not new:** near the top both worlds are loaded at once, and the land above is the dear part. In the Highlands 4400 pieces were still waiting 20 s after
+  arriving there, above ground as well as at -66. So the caverns start well down (a roof at -115 or lower), where nothing above is loaded any more.
+- While down there some of the world above still does its work (`PuzzleSync` up to 34 ms once, `AirfieldSync` 64 ms on arriving). To look at in step 1.
+- **Not tried yet:** two players with one above and one below, pets that come along, saving and waking down there, creatures, many lamps at once.
+
+## Step 1, as built (S28-1, 2027-01-01)
+
+- `Underhaven`: from 64 blocks under sea level down to 320. Floor and roof of each column from the seed; mushrooms on a grid of 14 blocks, from knee-high to 30 blocks, in groves.
+- `DeepWays`: one way down in most squares of 256 blocks: a round shaft with a ledge that winds down it, a crack, or a natural cave whose hall has a shaft. Each ends in a pool.
+  Warm air carries up whoever holds Space in it. A way somebody has built near never opens (`closed_ways`). The fourth kind is the door in Sandhallow (`u_door`): one knocks on the stone.
+- Landing on a mushroom cap is soft. The dark mist and the gloomwisps stay above. The map is of the land above; ways are on the compass once found, from either end.
+- Pets wait at the edge and come once their person is down (or up) and the land there is loaded. One told to stay, stays.
+- From above, the land is loaded only as far down as the caverns (`LandScout.depth`), unless one is near a way down.
+- Medium graphics, family's world: about 60 frames a second standing in a wood of mushrooms, 54 walking.
+- Format 67, protocol 110, terrain 19. Debug: `/under [1, 2, ...]`, `/under down`, `/under door`.

@@ -183,7 +183,7 @@ static func _stand(world_seed: int, s: Structure, at: Vector2, id: String) -> St
 			if hi - lo > ROUGH or g <= TerrainGenerator.SEA_LEVEL or TerrainGenerator.is_wet(world_seed, x, z):
 				return null
 	var mid := Vector2(o) + Vector2(s.size.x, s.size.z) * 0.5
-	if not Mazes.near(world_seed, mid, 40.0).is_empty() or not Caves.near(world_seed, mid, 45.0).is_empty():
+	if not Mazes.near(world_seed, mid, 40.0).is_empty() or not Caves.near(world_seed, mid, 45.0).is_empty() or not DeepWays.near(world_seed, mid, 45.0).is_empty():
 		return null
 	for place: Dictionary in Regions.places_near(world_seed, mid, 60.0):
 		return null

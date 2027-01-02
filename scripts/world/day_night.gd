@@ -74,6 +74,8 @@ var _grove_target := 0.0
 static var _stars: ImageTexture
 ## S5-36: optional Callable() -> bool: the camera is down in the catacombs; and how far that has faded in (0..1).
 var in_halls: Callable
+## S28-1: Callable() -> float: how far down in Underhaven the camera is, 0..1 (UnderView.amount).
+var under: Callable
 var underground := 0.0
 ## The sky's colour at the horizon just now (FarLand fades into it).
 var horizon := Color(0.7, 0.8, 0.9)
@@ -286,6 +288,28 @@ static func with_sand(look: Dictionary, hot: float, storm: float) -> Dictionary:
 	return out
 
 
+const UNDER_AMBIENT := Color(0.56, 0.64, 0.7)
+
+
+## S28-1: the look of Underhaven, blended in by `amount`: no sun, no stars, the same at every hour. What light there is comes off the mushrooms: a faint teal from
+## below and violet from above, and a mist that lets one see a good way.
+static func with_under(look: Dictionary, amount: float) -> Dictionary:
+	if amount <= 0.0:
+		return look
+	var a := clampf(amount, 0.0, 1.0)
+	var out := look.duplicate()
+	out.sun_energy = float(look.sun_energy) * (1.0 - a)
+	out.moon_energy = float(look.moon_energy) * (1.0 - a)
+	out.ambient = lerpf(float(look.ambient), 1.0, a)
+	out.fog_color = (look.fog_color as Color).lerp(Color(0.07, 0.15, 0.19), a)
+	out.fog_density = lerpf(float(look.fog_density), 0.012, a)
+	out.sky_top = (look.sky_top as Color).lerp(Color(0.12, 0.13, 0.26), a)
+	out.sky_horizon = (look.sky_horizon as Color).lerp(Color(0.12, 0.27, 0.31), a)
+	out.stars = float(look.stars) * (1.0 - a)
+	out.clouds = float(look.get("clouds", 0.45)) * (1.0 - a)
+	return out
+
+
 static func with_deep(look: Dictionary, amount: float, dry: float) -> Dictionary:
 	if amount <= 0.0:
 		return look
@@ -403,6 +427,8 @@ func apply() -> void:
 		look = with_sand(look, hot.x, hot.y)
 	var deep: Vector2 = deep_weights.call() if deep_weights.is_valid() else Vector2.ZERO
 	look = with_deep(look, deep.x, deep.y)
+	var below: float = under.call() if under.is_valid() else 0.0
+	look = with_under(look, below)
 	horizon = look.sky_horizon
 	var to_sun := DayClock.sun_direction(clock.hour)
 	if _sun != null:
@@ -426,13 +452,16 @@ func apply() -> void:
 	if _env != null:
 		_env.fog_light_color = look.fog_color
 		_env.fog_density = look.fog_density
-		_env.fog_sky_affect = lerpf(0.15, 1.0, minf(deep.x, 1.0))
+		_env.fog_sky_affect = lerpf(0.15, 1.0, minf(maxf(deep.x, below), 1.0))
 		_env.adjustment_saturation = lerpf(1.1, 0.8, grey_amount)
 		_env.ambient_light_energy = look.ambient
 		_env.ambient_light_color = NIGHT_AMBIENT
 		_env.tonemap_white = white_for(float(look.ambient))
 		_env.glow_intensity = glow_for(float(look.ambient))
 		_env.ambient_light_sky_contribution = 1.0 - night_floor(float(look.ambient), maxf(underground, dark_mist_amount))
+		if below > 0.0:
+			_env.ambient_light_color = NIGHT_AMBIENT.lerp(UNDER_AMBIENT, below)
+			_env.ambient_light_sky_contribution = lerpf(_env.ambient_light_sky_contribution, 0.35, below)
 
 
 ## How much of the ambient light is NIGHT_AMBIENT rather than the sky's own: at night the sky gives next to nothing, and

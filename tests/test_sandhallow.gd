@@ -281,7 +281,7 @@ func test_older_worlds_get_the_desert_unless_somebody_built_there() -> void:
 		env["terrain_version"] = 17
 		env["boats"] = [{"pos": [c.x + 5.0, 22.6, c.y + 5.0]}]
 		assert_true(WorldSave.use_terrain_of({"envelope": env, "log": log}))
-		assert_eq(TerrainGenerator.version, 17 if built else 18)
+		assert_eq(TerrainGenerator.version, 17 if built else TerrainGenerator.VERSION)
 		var at: Array = env.boats[0].pos
 		assert_eq(Vector2(at[0], at[2]).distance_to(Vector2(c)) >= Sandhallow.REACH, not built, "a boat is moved out of its way")
 	TerrainGenerator.version = before

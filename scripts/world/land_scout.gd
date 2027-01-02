@@ -23,6 +23,10 @@ var viewer: VoxelViewer
 var generator: SeedVoxelGenerator
 var world_seed := 0
 
+## S28-1: see depth(); looked at now and then.
+var _depth := INF
+var _look := 0.0
+var _fast := false
 var speed := Vector3.ZERO
 var _ratio := 0.0  # (the viewer's own share of up and down)
 var _last := Vector3.INF
@@ -68,6 +72,15 @@ static func squares(at: Vector3, v: Vector3, view: float) -> Array[Vector2i]:
 	return out
 
 
+## S28-1: how far down (and up) the land is loaded round somebody at `at`, who had `was` until now: not as far as the caverns of Underhaven, whose tops would be
+## drawn without anybody seeing them, unless they are near a way down or deep in the ground. It changes in steps: one who walks up and down hills loads nothing anew.
+static func depth(world_seed_: int, at: Vector3, view: float, was: float) -> float:
+	if not Underhaven.exists() or at.y < -24.0 or not DeepWays.near(world_seed_, Vector2(at.x, at.z), 30.0).is_empty():
+		return view
+	var want := clampf(at.y - Underhaven.FROM - 6.0, minf(64.0, view), view)
+	return want if absf(want - was) > 14.0 or was > view else was
+
+
 func _process(delta: float) -> void:
 	var player: Node3D = who.call()
 	if player == null or delta <= 0.0:
@@ -82,7 +95,13 @@ func _process(delta: float) -> void:
 	_last = at
 	# (being carried off somewhere else at once is not speed)
 	speed = speed.lerp(step, 1.0 - exp(-delta * 3.0)) if step.length() < 60.0 else Vector3.ZERO
-	var ratio := minf(_ratio, LAYER / viewer.view_distance) if Vector2(speed.x, speed.z).length() > (SLOW if viewer.view_distance_vertical_ratio < _ratio else FAST) else _ratio
+	_look -= delta
+	if _look <= 0.0:
+		_look = 0.3
+		_depth = depth(world_seed, at, viewer.view_distance, _depth)
+	var fast := Vector2(speed.x, speed.z).length() > (SLOW if _fast else FAST)
+	_fast = fast and not DeepWays.on_the_way(world_seed, at)
+	var ratio := minf(_ratio, (minf(LAYER, _depth) if _fast else _depth) / viewer.view_distance)
 	if not is_equal_approx(ratio, viewer.view_distance_vertical_ratio):
 		viewer.view_distance_vertical_ratio = ratio
 	var high := StormIsles.here(world_seed, at)  # (S23-2: up there the isles are the ground)

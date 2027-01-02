@@ -142,6 +142,10 @@ func spawn(pos: Vector3, kind := "") -> int:
 
 ## HOST. Whether anybody of `all` (peer -> body) looks towards `at`.
 func _seen(all: Dictionary, at: Vector3) -> bool:
+	all = all.duplicate()
+	for peer: int in all.keys():
+		if is_instance_valid(all[peer]) and DeepWays.gloom(world_seed, (all[peer] as Node3D).global_position) > 0.5:
+			all.erase(peer)  # S28-1: they are of the night above
 	for peer: int in all:
 		var b: Node3D = all[peer]
 		if b != null and is_instance_valid(b) and ShadowRules.looked_at(b.global_position, -b.global_basis.z, at):

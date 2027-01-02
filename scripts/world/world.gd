@@ -131,6 +131,8 @@ var gilt: GiltSync
 var gilt_view: GiltView
 var spring: SpringSync
 var spring_view: SpringView
+## S28-1: the world under the world.
+var under_view: UnderView
 var rime: RimeSync
 var rime_view: RimeView
 var salvor: SalvorSync
@@ -900,6 +902,8 @@ func _start(p_seed: int) -> void:
 		var cam := get_viewport().get_camera_3d()
 		if heart.here():
 			return true
+		if cam != null and DeepWays.gloom(world_seed, cam.global_position) > 0.5:
+			return true
 		return cam != null and not (Catacombs.at(world_seed, cam.global_position).is_empty() and Caves.at(world_seed, cam.global_position).is_empty() and ThroneHalls.at(world_seed, cam.global_position).is_empty())
 	day_night.grove_weight = func() -> float:
 		if local_player == null:
@@ -1521,7 +1525,7 @@ func _start_terrain() -> void:
 		func() -> Variant:
 			var cam := get_viewport().get_camera_3d()
 			return cam.global_position if cam != null else null)
-	block_lights.underground = func() -> float: return maxf(day_night.underground, deep_view.amounts.x if deep_view != null else 0.0) if day_night != null else 0.0
+	block_lights.underground = func() -> float: return maxf(maxf(day_night.underground, under_view.amount if under_view != null else 0.0), deep_view.amounts.x if deep_view != null else 0.0) if day_night != null else 0.0
 	add_child(block_lights)
 	for key: String in structures.lamps:
 		_beacon(key)
@@ -1757,7 +1761,13 @@ func _setup_local_player() -> void:
 			BlockEffects.sound(self, Vector3(cell) + Vector3.ONE * 0.5, WindChimes.tone(WindTowers.KINDS.find(kind)), -8.0))
 	wind_towers.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(WindTowers.ERRORS[why])))
 	sails.told.connect(func(what: String) -> void: prompt.show_message(Strings.t(SailSync.MESSAGES[what])))
-	p.lift = light_works.lift_top
+	p.lift = func(at: Vector3) -> float:
+		var top := light_works.lift_top(at)
+		p.lift_speed = LightWorks.RISE
+		if top == -INF and Input.is_action_pressed("jump"):  # S28-1: the warm air in the ways down (without Space one falls as ever)
+			top = DeepWays.lift_top(world_seed, at)
+			p.lift_speed = DeepWays.RISE
+		return top
 	prompt.waystone_chosen.connect(waystone_panel.open_at)
 	prompt.heartstone_chosen.connect(lightspire.request_kindle)
 	waystones.refused.connect(func(why: String) -> void: prompt.show_message(Strings.t(WaystoneSync.ERRORS[why])))
@@ -2701,7 +2711,7 @@ func _setup_deep() -> void:
 		if not body is Node3D or not is_instance_valid(body):
 			return false
 		var at := (body as Node3D).global_position
-		return (body is PlayerController and (body as PlayerController).hook != Vector3.ZERO) or Hoarfell.in_wind(world_seed, at) or Sandhallow.in_wind(world_seed, at) or Bellhaven.in_wind(world_seed, at) or Bellhaven.deep_down(world_seed, at) and not Bellhaven.in_dome(world_seed, at + Vector3.UP)
+		return DeepWays.on_the_way(world_seed, at) or (body is PlayerController and (body as PlayerController).hook != Vector3.ZERO) or Hoarfell.in_wind(world_seed, at) or Sandhallow.in_wind(world_seed, at) or Bellhaven.in_wind(world_seed, at) or Bellhaven.deep_down(world_seed, at) and not Bellhaven.in_dome(world_seed, at + Vector3.UP)
 	diving_bell = DivingBell.new()
 	diving_bell.name = "DivingBell"
 	diving_bell.me = storm_winds.me
@@ -2779,6 +2789,26 @@ func _setup_frost(seconds: Callable) -> void:
 
 
 ## S27-1: Sandhallow: its storms, and how it looks.
+## S28-1: Underhaven.
+func _setup_under() -> void:
+	if not Underhaven.exists() or DisplayServer.get_name() == "headless":
+		return
+	under_view = UnderView.new()
+	under_view.name = "UnderView"
+	under_view.camera = func() -> Camera3D: return get_viewport().get_camera_3d()
+	under_view.me = storm_winds.me
+	under_view.far_land = far_land
+	under_view.arrived.connect(func() -> void:
+		var banner := get_node_or_null("BannerCard") as BannerCard
+		if banner != null:
+			banner.announce(Strings.t("biome.underhaven"))
+		story.told.emit(Strings.t("ui.under.arrived")))
+	under_view.at_edge.connect(func(kind: String) -> void: story.told.emit(Strings.t("ui.under.%s" % kind)))
+	add_child(under_view)
+	under_view.setup(world_seed)
+	day_night.under = func() -> float: return under_view.amount
+
+
 func _setup_sand() -> void:
 	sand.bodies = _player_bodies
 	sand.me = storm_winds.me
@@ -3005,6 +3035,7 @@ func _setup_towers() -> void:
 	_setup_tides(seconds)
 	_setup_frost(seconds)
 	_setup_sand()
+	_setup_under()
 	if DisplayServer.get_name() == "headless":
 		return
 	storm_towers = StormTowersView.new()

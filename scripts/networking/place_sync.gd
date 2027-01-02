@@ -28,7 +28,7 @@ var player_for: Callable
 ## HOST. Callable(cell: Vector3i) -> int: the block there, loaded or not.
 var block_at: Callable
 ## HOST. The lowest and highest y anyone can build at.
-var min_y := -64
+var min_y := Underhaven.BOTTOM
 var max_y := 319
 ## Optional (tests), as in HealthSync.
 var transport: Callable

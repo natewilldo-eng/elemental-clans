@@ -98,6 +98,8 @@ const FETCH_THROW := 7.0
 const WELCOME_DISTANCE := 16.0
 ## ...a few seconds after they arrive, so their world has loaded and they see it.
 const WELCOME_AFTER := 4.0
+## So far above or below its person it does not look for the way itself.
+const FAR_BELOW := 40.0
 ## Night creatures that love light gather by a lantern this near their home.
 const LURE_RANGE := 14.0
 ## S3-14: cats curl up in cat beds. A free bed this near (blocks) when it has nothing to do: told to
@@ -409,6 +411,9 @@ func _physics_process(delta: float) -> void:
 			continue
 		var leader_peer := p.fetch_peer if p.fetch_peer != 0 else leader_peer_of(p)
 		var leader_body: Node3D = player_for.call(leader_peer) if player_for.is_valid() else null
+		if not p.wild and leader_body != null and not p.waiting and not p.brain.sitting and parted(leader_body.global_position, p.body.global_position):
+			p.waiting = true  # S28-1: its person went down into Underhaven, or came up again: it comes after them
+			p.back_for = 0.0
 		if p.waiting and leader_body != null:
 			p.back_for += step
 			if p.back_for >= WELCOME_AFTER:  # their world has had time to load
@@ -726,6 +731,11 @@ func owner_away(p: Pet) -> bool:
 		return false
 	var mm := get_node_or_null("/root/MultiplayerManager")
 	return mm != null and mm.peer_with_id(p.owner_id) == 0
+
+
+## S28-1: one of them is down in Underhaven and the other is not. (Not simply high above: somebody in a plane is no reason to come.)
+static func parted(a: Vector3, b: Vector3) -> bool:
+	return (a.y < Underhaven.FROM) != (b.y < Underhaven.FROM) and absf(a.y - b.y) > FAR_BELOW
 
 
 ## HOST. Pet `p` waited for its owner, who is back (at `owner_body`): if they are far off, it comes

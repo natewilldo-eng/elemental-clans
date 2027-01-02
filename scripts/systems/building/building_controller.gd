@@ -178,6 +178,8 @@ func host_edit(player_id: int, pos: Vector3i, block_id: int, player_pos: Variant
 			return {"ok": false, "error": "no_item"}
 	if block_id in BlockLibrary.PLANTS and not BlockLibrary.can_grow(block_id, block_at(pos + Vector3i.DOWN)):
 		return {"ok": false, "error": "needs_water" if block_id == TerrainGenerator.WATER_LILY else "needs_farmland" if Farming.is_crop(block_id) else "needs_soil"}
+	if block_id == TerrainGenerator.LIGHT_THREAD and not _holds_thread(block_at(pos + Vector3i.UP)):
+		return {"ok": false, "error": "needs_ceiling"}
 	# S4-2: stairs, ladders, doors, fences and gates face the way the player looks.
 	var facing := bed_direction(player_pos, pos)
 	if block_id != TerrainGenerator.AIR:
@@ -293,6 +295,19 @@ func _lose_footing(player_id: int, pos: Vector3i, block_id: int, inv: Inventory)
 		if popped.ok:
 			_give_drops(inv, above_id, above, int(popped.delta.seq))
 			apply_delta(popped.delta)
+	var below := pos + Vector3i.DOWN  # S28-1: threads of light that hung from it
+	while not _holds_thread(block_id) and block_at(below) == TerrainGenerator.LIGHT_THREAD:
+		var fell := edit_log.request_edit(player_id, below, TerrainGenerator.AIR, null)
+		if not fell.ok:
+			break
+		_give_drops(inv, TerrainGenerator.LIGHT_THREAD, below, int(fell.delta.seq))
+		apply_delta(fell.delta)
+		below += Vector3i.DOWN
+
+
+## S28-1: what a thread of light hangs from: a ceiling, or another thread.
+func _holds_thread(id: int) -> bool:
+	return id == TerrainGenerator.LIGHT_THREAD or is_solid(id)
 
 
 ## What a sickle takes along when it cuts `id` at `pos`: all the grasses around, or all the flowers of that kind.

@@ -242,6 +242,33 @@ static func paint(img: Image, kind: int, variant: int) -> bool:
 				for x in T:
 					if not top and y < 6 or top and (Rect2i(6, 8, 6, 6).has_point(Vector2i(x, y)) or Rect2i(18, 6, 6, 6).has_point(Vector2i(x, y)) or Rect2i(14, 18, 6, 6).has_point(Vector2i(x, y))):
 						img.set_pixel(x, y, Color(0.9, 0.3, 0.46).lerp(Color(0.98, 0.56, 0.5), 0.5 + 0.5 * sin(x * 1.1 + y * 0.9)) if (x * 5 + y * 3) % 11 > 0 else Color(1.0, 0.86, 0.6))
+		BlockTextures.Tile.DEEP_STONE:
+			_stone(img, shared, own, Color(0.3, 0.31, 0.38))
+		BlockTextures.Tile.DARK_LOAM:
+			_tones(img, shared, own, Color(0.25, 0.2, 0.22), 3, 0.028)
+			_specks(img, own, 7, Color(0.36, 0.3, 0.32))
+		BlockTextures.Tile.CRUST_TOP:
+			_tones(img, shared, own, Color(0.43, 0.59, 0.57), 3, 0.04)
+			_spots(img, own, 7, 2.6, Color(0.58, 0.82, 0.78))
+			_specks(img, own, 5, Color(0.74, 0.95, 0.9))
+		BlockTextures.Tile.CRUST_SIDE:
+			_tones(img, shared, own, Color(0.25, 0.2, 0.22), 3, 0.028)
+			_fringe(img, shared, own, Color(0.42, 0.56, 0.55), 3, 6)
+		BlockTextures.Tile.STEM_SIDE:
+			_bark(img, shared, own, Color(0.78, 0.74, 0.68), 0.03, false)
+		BlockTextures.Tile.STEM_TOP:
+			_tones(img, shared, own, Color(0.84, 0.8, 0.74), 2, 0.03)
+		BlockTextures.Tile.CAP_BLUE, BlockTextures.Tile.CAP_VIOLET, BlockTextures.Tile.CAP_AMBER:
+			var skins: Array[Color] = [Color(0.2, 0.47, 0.67), Color(0.5, 0.29, 0.68), Color(0.7, 0.41, 0.2)]
+			var shines: Array[Color] = [Color(0.5, 0.86, 0.98), Color(0.82, 0.6, 0.98), Color(1.0, 0.78, 0.45)]
+			_tones(img, shared, own, skins[kind - BlockTextures.Tile.CAP_BLUE], 3, 0.03)
+			_spots(img, own, 3, 3.6, shines[kind - BlockTextures.Tile.CAP_BLUE])
+		BlockTextures.Tile.GILLS:
+			for y in T:
+				for x in T:
+					var fold := 0.5 + 0.5 * cos(TAU * x / 8.0)
+					img.set_pixel(x, y, Color(0.46, 0.66, 0.64).lerp(Color(0.7, 0.93, 0.88), snappedf(fold, 0.25)))
+			_specks(img, own, 5, Color(0.86, 1.0, 0.95))
 		BlockTextures.Tile.SUN_LAMP:
 			var flame := Vector2(15.5 + own.randf_range(-2.0, 2.0), 17.0 + own.randf_range(-2.0, 2.0))
 			for y in T:
@@ -333,6 +360,18 @@ static func _blades(img: Image, own: RandomNumberGenerator, n: int, base: Color)
 		img.set_pixel(x, y, base.lightened(0.2))
 		img.set_pixel(x, y + 1, base.lightened(0.12))
 		img.set_pixel(x, y + 2, base.darkened(0.1))
+
+
+## S28-1: `n` round spots, up to `wide` across their half, darker at their rims.
+static func _spots(img: Image, own: RandomNumberGenerator, n: int, wide: float, c: Color) -> void:
+	for i in n:
+		var at := Vector2(own.randf_range(5.0, T - 6.0), own.randf_range(5.0, T - 6.0))
+		var r := own.randf_range(wide * 0.45, wide)
+		for y in range(floori(at.y - r), ceili(at.y + r) + 1):
+			for x in range(floori(at.x - r), ceili(at.x + r) + 1):
+				var d := Vector2(x, y).distance_to(at)
+				if d <= r and Rect2i(0, 0, T, T).has_point(Vector2i(x, y)):
+					img.set_pixel(x, y, c if d < r - 1.0 else c.darkened(0.22))
 
 
 ## Small two-pixel marks: a light one with its shadow beside it.

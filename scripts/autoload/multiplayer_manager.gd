@@ -103,11 +103,12 @@ extends Node
 ## 106: the three places of Sandhallow, its creatures, and sand skiffs (S27-2).
 ## 109: blocks 311-328 (S27-5).
 ## 107: Madam Gilt (S27-3: GiltSync). 108: the spring (S27-4: SpringSync; `welcome` says when it runs), dunestilts and riding behind somebody.
-const PROTOCOL_VERSION := 109
+## 110: Underhaven (S28-1: terrain 19, blocks 329-338, SpringSync's way down; `welcome` says which ways are not there).
+const PROTOCOL_VERSION := 110
 ## The newest TerrainGenerator.VERSION this protocol version was made with. A game that cannot build a
 ## world's terrain would show different ground under the same edits, so a terrain change must also
 ## bump PROTOCOL_VERSION. A test checks this stays equal to TerrainGenerator.VERSION.
-const TERRAIN_VERSION := 18
+const TERRAIN_VERSION := 19
 const DEFAULT_PORT := 7777
 const DEFAULT_WORLD_SEED := 12345
 const MAX_CLIENTS := 8
@@ -232,6 +233,8 @@ func host(port: int = DEFAULT_PORT, p_name: String = "", p_seed: int = DEFAULT_W
 		ThroneHalls.close([])
 		Lightspire.light([])
 		Sandhallow.know(null)
+		DeepWays.close([])
+		DeepWays.know(null)
 		TerrainGenerator.use_version(TerrainGenerator.VERSION)
 	elif not WorldSave.use_terrain_of(save):
 		return ERR_INVALID_DATA  # WorldSave.load() already refuses such saves
@@ -374,7 +377,7 @@ func hello(protocol_version: Variant, who: Variant) -> void:
 		return
 	var n := clean_name(str(info.get("name")) if info.get("name") is String else "")
 	players[id] = {"name": n, "id": p_id, "look": PlayerLook.clean(info.get("look"), p_id)}
-	welcome.rpc_id(id, PROTOCOL_VERSION, world_seed, terrain_version, Catacombs.closed.keys() + Mazes.closed.keys() + Caves.closed.keys() + ThroneHalls.closed.keys() + Lightspire.words() + ([Sandhallow.WORD] if Sandhallow.green else []))
+	welcome.rpc_id(id, PROTOCOL_VERSION, world_seed, terrain_version, Catacombs.closed.keys() + Mazes.closed.keys() + Caves.closed.keys() + ThroneHalls.closed.keys() + Lightspire.words() + ([Sandhallow.WORD] if Sandhallow.green else []) + DeepWays.words())
 	print("MultiplayerManager: %s joined as peer %d" % [n, id])
 	peer_joined.emit(id, n)
 	tell_people()
@@ -450,6 +453,8 @@ func welcome(host_protocol: int, p_seed: int, p_terrain: int, p_closed: Array = 
 	ThroneHalls.close(p_closed)
 	Lightspire.light(p_closed)
 	Sandhallow.know(p_closed)
+	DeepWays.close(p_closed)
+	DeepWays.know(p_closed)
 	TerrainGenerator.use_version(p_terrain)
 	world_seed = p_seed
 	welcomed = true

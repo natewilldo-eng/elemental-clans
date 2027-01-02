@@ -52,6 +52,10 @@ func setup(p_sync: SpringSync) -> void:
 	add_child(_rumble)
 	_build_jet()
 	_build_seam()
+	sync.went_down.connect(func() -> void:
+		BlockEffects.sound(self, _seam.position, BlockSfx.pick("break", TerrainGenerator.STONE), 4.0).pitch_scale = 0.45
+		for i in 6:
+			BlockEffects.burst(self, _seam.position + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 6.0) * 2.6, SandBody.SAND if i % 2 == 0 else DEEP, 14, 5.0, 0.14, 1.4))
 	sync.opened.connect(func() -> void:
 		_since_open = 0.0
 		BlockEffects.burst(self, _jet.position + Vector3(0, 1.2, 0), FOAM, 40, 9.0, 0.16, 1.4))
@@ -156,7 +160,7 @@ func _shake(delta: float, near: float) -> void:
 
 
 func _knock(delta: float, p: PlayerController) -> void:
-	_seam.visible = sync.runs and not (quiet.is_valid() and bool(quiet.call()))
+	_seam.visible = sync.runs and not sync.below and not (quiet.is_valid() and bool(quiet.call()))
 	_flash = move_toward(_flash, 0.0, delta * 1.6)
 	_seam_mat.albedo_color = DEEP * (0.5 + 0.15 * sin(Time.get_ticks_msec() * 0.0012) + 0.7 * _flash)
 	if not _seam.visible or p.global_position.distance_to(_seam.position) > KNOCKS_HEARD:
@@ -204,6 +208,7 @@ func _input(event: InputEvent) -> void:
 		BlockEffects.sound(self, _seam.position, BlockSfx.pick("land", TerrainGenerator.STONE), 0.0).pitch_scale = 0.8
 		_next_knock = 1.6  # (and somebody answers)
 		sync.told.emit("knock")
+		sync.request_knock()
 	if swing.is_valid():
 		swing.call()
 	get_viewport().set_input_as_handled()

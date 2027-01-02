@@ -111,7 +111,7 @@ static func on(world_seed: int, x: int, z: int) -> bool:
 
 ## Near enough to the middle to be here at all, whatever the height.
 static func near(world_seed: int, pos: Vector3, reach := REACH) -> bool:
-	return exists() and Vector2(pos.x, pos.z).distance_squared_to(center(world_seed)) < reach * reach
+	return exists() and pos.y >= Underhaven.FROM and Vector2(pos.x, pos.z).distance_squared_to(center(world_seed)) < reach * reach
 
 
 ## How far out `pos` is in the dome: below 1 is inside, about 1 the glass.

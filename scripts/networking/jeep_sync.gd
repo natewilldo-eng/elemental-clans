@@ -53,7 +53,7 @@ var rules: JeepRules
 ## HOST.
 var motion: JeepMotion
 var building: BuildingController
-var min_y := -64.0
+var min_y := float(Underhaven.BOTTOM)
 
 # What every peer knows.
 var parts: Dictionary = {}

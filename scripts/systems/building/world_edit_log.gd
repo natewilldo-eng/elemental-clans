@@ -27,7 +27,7 @@ var world_seed: int = 0
 var seq: int = 0
 
 # Validation limits (host-side policy; clients re-check so a bad packet can't crash them).
-var min_y: int = -64
+var min_y: int = Underhaven.BOTTOM
 var max_y: int = 319
 var max_horizontal: int = 1000000
 var max_reach: float = 8.0

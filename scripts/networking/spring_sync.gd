@@ -3,11 +3,13 @@ extends Node
 ## S27-4: the spring of Sandhallow runs again (docs/SANDHALLOW.md). Once Madam Gilt's machine is scrap (GiltSync.beaten) a right click on the stone lid in the middle of the
 ## buried city opens it: the ground shakes, the water comes, and the land turns green from the fountain outwards (Sandhallow.green; the seed's own blocks, no edits).
 ## From then on no storm comes (Sandstorm.calm), people live there (Homecoming) and dunestilts (WildSpawner). The HOST opens it and saves "spring". In the
-## middle of the Sink lies a stone over the way down; somebody knocks on it from below.
+## middle of the Sink lies a stone over the way down; somebody knocks on it from below. S28-1: whoever knocks back opens it ("below": DeepWays.opened): the stone sinks away, and under it a
+## shaft goes down into Underhaven. While Madam Gilt is there again the stone lies over it (DeepWays.covered: every peer for itself).
 ##
 ##   C -> H   req_spring()           a guest who is ready asks how things stand
 ##   C -> H   req_spring_use()       a right click on the lid
-##   H -> C   spring_now(runs, rising)
+##   C -> H   req_spring_knock()     a right click on the stone over the way down
+##   H -> C   spring_now(runs, rising, below)
 ##
 ## Debug: /sand spring: the spring runs at once (host).
 
@@ -16,6 +18,8 @@ signal changed
 ## Every peer: the ground begins to shake; and the water comes.
 signal rising_now
 signal opened
+## The stone over the way down sinks away.
+signal went_down
 
 const REACH := 4.6
 ## From the click to the water, and how fast the green goes over the land (blocks a second).
@@ -41,6 +45,11 @@ var runs := false:
 		runs = v
 		Sandstorm.calm = v
 		Sandhallow.green = v
+## The way down into Underhaven is open.
+var below := false:
+	set(v):
+		below = v
+		DeepWays.opened = v
 ## Seconds until the water comes, or -1.
 var rising := -1.0
 
@@ -51,6 +60,7 @@ var _paint: Array = []
 
 
 func _init() -> void:
+	below = DeepWays.opened
 	runs = Sandhallow.green  # (the save or the host's welcome said so before the land was made)
 
 
@@ -63,11 +73,12 @@ func setup(p_building: BuildingController, p_seed: int, host_mode: int) -> void:
 
 
 func to_save() -> Dictionary:
-	return {"runs": runs}
+	return {"runs": runs, "below": below}
 
 
 func load_saved(d: Variant) -> void:
 	runs = d is Dictionary and d.get("runs") is bool and d.runs and Sandhallow.exists()
+	below = runs and d.get("below") is bool and d.below and Underhaven.exists()
 	changed.emit()
 
 
@@ -91,6 +102,45 @@ func handle_use(peer: int) -> String:
 	return ""
 
 
+func request_knock() -> void:
+	if is_host:
+		handle_knock(local_peer)
+	else:
+		_send(1, &"req_spring_knock", [])
+
+
+## HOST. A knock on the stone. Returns "" if it opens, or why not.
+func handle_knock(peer: int) -> String:
+	if not Underhaven.exists() or not runs or below or gilt != null and gilt.is_on():
+		return "no"
+	var body: Variant = (bodies.call() as Dictionary).get(peer) if bodies.is_valid() else null
+	if not body is Node3D or not is_instance_valid(body) or (body as Node3D).global_position.distance_to(Sandhallow.seal(world_seed)) > 8.0:
+		return "too_far"
+	go_down()
+	_tell_all()
+	return ""
+
+
+## The stone is gone.
+func go_down() -> void:
+	if below:
+		return
+	below = true
+	_lay()
+	went_down.emit()
+	told.emit("down")
+	changed.emit()
+
+
+## Lays what is in the door of Underhaven now over the loaded land.
+func _lay() -> void:
+	building.forget_columns()
+	if forget.is_valid():
+		forget.call()
+	for c: Array in DeepWays.opening(world_seed):
+		building.repaint(c[0], c[1])
+
+
 func begin() -> void:
 	if runs or rising >= 0.0:
 		return
@@ -101,7 +151,7 @@ func begin() -> void:
 func _tell_all() -> void:
 	for peer: int in building.inventories:
 		if peer != local_peer:
-			_send(peer, &"spring_now", [runs, rising])
+			_send(peer, &"spring_now", [runs, rising, below])
 	changed.emit()
 
 
@@ -137,6 +187,9 @@ func _work_out() -> void:
 func _process(delta: float) -> void:
 	if building == null or not Sandhallow.exists():
 		return
+	if below and gilt != null and gilt.is_on() != DeepWays.covered:
+		DeepWays.covered = gilt.is_on()
+		_lay()
 	if rising >= 0.0:
 		rising -= delta
 		if rising <= 0.0:
@@ -200,11 +253,13 @@ func places() -> Dictionary:
 	return {"sandhallow/spring": {"kind": "sandhallow_spring", "at": Vector3i(m.x, Sandhallow.STREET + 1, m.y), "along_x": true, "mended": true, "changes": 0}}
 
 
-func receive(p_runs: Variant, p_rising: Variant) -> void:
-	if not p_runs is bool or not p_rising is float or not is_finite(p_rising):
+func receive(p_runs: Variant, p_rising: Variant, p_below: Variant = false) -> void:
+	if not p_runs is bool or not p_below is bool or not p_rising is float or not is_finite(p_rising):
 		return
 	if p_runs:
 		open()
+		if p_below and Underhaven.exists():
+			go_down()
 	elif p_rising > 0.0 and rising < 0.0 and not runs:
 		_rise(minf(p_rising, RISE))
 
@@ -220,7 +275,7 @@ func _exit_tree() -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func req_spring() -> void:
 	if is_host and building != null:
-		_send(multiplayer.get_remote_sender_id(), &"spring_now", [runs, rising])
+		_send(multiplayer.get_remote_sender_id(), &"spring_now", [runs, rising, below])
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -230,9 +285,16 @@ func req_spring_use() -> void:
 		handle_use(sender)
 
 
+@rpc("any_peer", "call_remote", "reliable")
+func req_spring_knock() -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if is_host and building != null and building.inventories.has(sender) and (not allow.is_valid() or allow.call(sender)):
+		handle_knock(sender)
+
+
 @rpc("authority", "call_remote", "reliable")
-func spring_now(p_runs: Variant, p_rising: Variant) -> void:
-	receive(p_runs, p_rising)
+func spring_now(p_runs: Variant, p_rising: Variant, p_below: Variant) -> void:
+	receive(p_runs, p_rising, p_below)
 
 
 func _send(peer: int, method: StringName, args: Array) -> void:

@@ -72,6 +72,10 @@ static func by_id(list: Array, id: String) -> Dictionary:
 ## S5-2: the landmarks of the wider world (Regions) within reach of `pos`, as all() gives them.
 static func around(world_seed: int, pos: Vector3) -> Array:
 	var out: Array = []
+	for w in DeepWays.near(world_seed, Vector2(pos.x, pos.z), 40.0):
+		out.append(_of_place(w))
+	if pos.y < Underhaven.FROM:
+		return out
 	if TerrainGenerator.version >= 6:
 		for p: Dictionary in Regions.places_near(world_seed, Vector2(pos.x, pos.z), 40.0):
 			if p.built:
@@ -112,6 +116,8 @@ static func far(world_seed: int, id: String) -> Dictionary:
 		p = Mazes.by_id(world_seed, id)
 	if p.is_empty():
 		p = Caves.by_id(world_seed, id)
+	if p.is_empty():
+		p = DeepWays.by_id(world_seed, id)
 	return _of_place(p) if not p.is_empty() and p.built else {}
 
 
@@ -119,6 +125,9 @@ static func _of_place(p: Dictionary) -> Dictionary:
 	var l := {"id": p.id, "name_key": p.name_key, "center": Vector2(p.center) + Vector2(0.5, 0.5), "radius": p.radius}
 	if p.get("kind", "") == Regions.VILLAGE:
 		l["village"] = [p.center, p.biome]
+	if p.has("foot"):  # (S28-1: found from above and from below)
+		l["radius"] = 13.0
+		l["under"] = true
 	if p.has("below"):
 		l["below"] = p.below  # (a grotto: found from inside, not from the cliff over it)
 	return l
@@ -135,6 +144,8 @@ static func reached(list: Array, pos: Vector3, found: Dictionary) -> Array[Strin
 	var out: Array[String] = []
 	var at := Vector2(pos.x, pos.z)
 	for l: Dictionary in list:
+		if pos.y < Underhaven.FROM and not l.has("under"):
+			continue  # (what lies above somebody in Underhaven)
 		if not found.has(l.id) and at.distance_to(l.center) <= float(l.radius) and pos.y < float(l.get("below", INF)) and pos.y > float(l.get("above", -INF)):
 			out.append(l.id)
 	return out

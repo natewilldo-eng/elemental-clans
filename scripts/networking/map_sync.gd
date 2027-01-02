@@ -87,6 +87,8 @@ func check() -> void:
 		if _stood.has(peer) and (_stood[peer] as Vector3).distance_to(pos) < 6.0:
 			continue
 		_stood[peer] = pos
+		if pos.y < Underhaven.FROM:
+			continue  # (the map is of the land above)
 		for t in MapDrawing.see(seen, Vector2(pos.x, pos.z), sight_from(world_seed, pos)):
 			if not news.has(t):
 				news.append(t)

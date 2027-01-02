@@ -142,7 +142,8 @@ const SAND_COLUMN := 323
 const PALM_SAPLING := 324
 const FOUNTAIN := 326
 const LYING_PALM := 327         # 327-328
-const LAST_ID := 328
+## 329-338: Underhaven's (TerrainGenerator.DEEP_STONE and on; S28-1).
+const LAST_ID := 338
 ## Every slab and stair -> the block it is cut from (its texture).
 const SLABS := {PLANK_SLAB: PLANKS, STONE_SLAB: STONE_BRICKS, SEA_SLAB: TerrainGenerator.SEA_STONE,
 	CITY_SLAB: TerrainGenerator.CITY_STONE, MOSSY_CITY_SLAB: TerrainGenerator.MOSSY_CITY_STONE, FROST_SLAB: FROST_BRICKS, SAND_SLAB: TerrainGenerator.SAND_BRICKS}
@@ -308,6 +309,10 @@ const COLORS := {
 	SAND_SLAB: Color(0.86, 0.72, 0.49), TOP_SAND_SLAB: Color(0.86, 0.72, 0.49), 319: Color(0.86, 0.72, 0.49), 320: Color(0.86, 0.72, 0.49), 321: Color(0.86, 0.72, 0.49),
 	322: Color(0.86, 0.72, 0.49), SAND_COLUMN: Color(0.88, 0.74, 0.5), PALM_SAPLING: Color(0.4, 0.6, 0.26), TerrainGenerator.FRUIT_CACTUS: Color(0.34, 0.56, 0.32),
 	FOUNTAIN: Color(0.88, 0.74, 0.5), 327: Color(0.6, 0.46, 0.3), 328: Color(0.6, 0.46, 0.3),
+	TerrainGenerator.DEEP_STONE: Color(0.3, 0.31, 0.38), TerrainGenerator.DARK_LOAM: Color(0.25, 0.2, 0.22), TerrainGenerator.PALE_CRUST: Color(0.55, 0.72, 0.68),
+	TerrainGenerator.SHROOM_STEM: Color(0.78, 0.74, 0.68), TerrainGenerator.CAP_BLUE: Color(0.25, 0.5, 0.72), TerrainGenerator.CAP_VIOLET: Color(0.5, 0.32, 0.66),
+	TerrainGenerator.CAP_AMBER: Color(0.78, 0.48, 0.24), TerrainGenerator.GILLS: Color(0.7, 0.92, 0.88), TerrainGenerator.THREADCAP: Color(0.66, 0.9, 0.95),
+	TerrainGenerator.LIGHT_THREAD: Color(0.6, 0.85, 1.0),
 }
 ## Blocks drawn see-through. They do not hide the faces of neighbouring blocks.
 const TRANSPARENT := [GLASS, TerrainGenerator.TIDE_GLASS, AQUARIUM]
@@ -316,11 +321,12 @@ const PLANTS := [TerrainGenerator.FLOWER, SAPLING, TerrainGenerator.FERN, Terrai
 	BIRCH_SAPLING, PINE_SAPLING, ELDER_SAPLING, TerrainGenerator.BEACH_GRASS, TerrainGenerator.TALL_GRASS, TerrainGenerator.REEDS,
 	TerrainGenerator.BUSH, TerrainGenerator.BERRY_BUSH, TerrainGenerator.RIPE_BERRY_BUSH, TerrainGenerator.WATER_LILY, TerrainGenerator.CLOUDBELL,
 	222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, TerrainGenerator.LIGHT_SHARDS, TerrainGenerator.DARK_SHARDS,
-	TerrainGenerator.DRY_BUSH, PALM_SAPLING]
+	TerrainGenerator.DRY_BUSH, PALM_SAPLING, TerrainGenerator.THREADCAP, TerrainGenerator.LIGHT_THREAD]
 ## Plants that glow softly (drawn with the GLOW material: bright pixels give off light).
-const GLOWING := [TerrainGenerator.GLOWCAP, TerrainGenerator.CLOUDBELL, TerrainGenerator.LIGHT_SHARDS]
+const GLOWING := [TerrainGenerator.GLOWCAP, TerrainGenerator.CLOUDBELL, TerrainGenerator.LIGHT_SHARDS, TerrainGenerator.THREADCAP, TerrainGenerator.LIGHT_THREAD]
 ## Full cubes that do (S22-1; the hearth's fire shows at night, and melts the snow on it).
-const GLOWING_CUBES := [HEARTH, TerrainGenerator.LIGHT_CRYSTAL, TerrainGenerator.LIGHT_VEIN, TerrainGenerator.HEARTSTONE_LIT]
+const GLOWING_CUBES := [HEARTH, TerrainGenerator.LIGHT_CRYSTAL, TerrainGenerator.LIGHT_VEIN, TerrainGenerator.HEARTSTONE_LIT,
+	TerrainGenerator.PALE_CRUST, TerrainGenerator.CAP_BLUE, TerrainGenerator.CAP_VIOLET, TerrainGenerator.CAP_AMBER, TerrainGenerator.GILLS]
 ## Lanterns glow by their texture too (S4-12): their bright panes give off light, so a lantern too far
 ## away for one of BlockLights' real lights still shows at night.
 const GLOWING_SMALL := [LANTERN, SUNRISE_LANTERN, TerrainGenerator.CRYSTAL_LAMP, TerrainGenerator.PEARL_LAMP, TerrainGenerator.SUN_LAMP]
@@ -344,7 +350,9 @@ const SMALL := {
 	TerrainGenerator.CACTUS: AABB(Vector3(0.12, 0.0, 0.12), Vector3(0.76, 1.0, 0.76)),
 }
 ## Blocks a plant can be placed on.
-const SOIL := [TerrainGenerator.GRASS, TerrainGenerator.DIRT, TerrainGenerator.MOSS, TerrainGenerator.GLIMMER_TURF]
+const SOIL := [TerrainGenerator.GRASS, TerrainGenerator.DIRT, TerrainGenerator.MOSS, TerrainGenerator.GLIMMER_TURF, TerrainGenerator.DARK_LOAM]
+## Mushrooms grow on these too (S28-1).
+const SHROOM_GROUND := [TerrainGenerator.PALE_CRUST, TerrainGenerator.DEEP_STONE, TerrainGenerator.STONE]
 ## Crystal shards stand on these too (S22-1).
 const CRYSTAL_GROUND := [TerrainGenerator.SPIRESTONE, TerrainGenerator.LIGHT_VEIN, TerrainGenerator.DULL_VEIN]
 ## Beach grass and reeds grow on these too (S5-3, S5-5).
@@ -371,7 +379,8 @@ static func can_grow(plant: int, ground: int) -> bool:
 	if Farming.is_crop(plant):
 		return Farming.is_farmland(ground)
 	return ground in SOIL or (plant in [TerrainGenerator.BEACH_GRASS, TerrainGenerator.REEDS, TerrainGenerator.DRY_BUSH, PALM_SAPLING] and ground in BEACH) \
-		or (plant in [TerrainGenerator.LIGHT_SHARDS, TerrainGenerator.DARK_SHARDS] and ground in CRYSTAL_GROUND)
+		or (plant in [TerrainGenerator.LIGHT_SHARDS, TerrainGenerator.DARK_SHARDS] and ground in CRYSTAL_GROUND) \
+		or (plant in [TerrainGenerator.GLOWCAP, TerrainGenerator.THREADCAP] and ground in SHROOM_GROUND) or plant == TerrainGenerator.LIGHT_THREAD  # (that hangs: BuildingController)
 
 
 ## S9-7: true for a slab in the upper half of its cell.
@@ -1175,6 +1184,17 @@ static func tiles_for(id: int) -> Array[int]:
 			return all.call(BlockTextures.Tile.BLUE_ICE + id - TerrainGenerator.BLUE_ICE)
 		TerrainGenerator.SANDSTONE, TerrainGenerator.SAND_BRICKS, TerrainGenerator.CARVED_SAND, TerrainGenerator.SUN_TILE:  # (in the order of their tiles)
 			return all.call(BlockTextures.Tile.SANDSTONE + id - TerrainGenerator.SANDSTONE)
+		TerrainGenerator.DEEP_STONE, TerrainGenerator.DARK_LOAM:
+			return all.call(BlockTextures.Tile.DEEP_STONE + id - TerrainGenerator.DEEP_STONE)
+		TerrainGenerator.PALE_CRUST:
+			var crust: Array[int] = all.call(BlockTextures.Tile.CRUST_SIDE)
+			crust[VoxelBlockyModel.SIDE_POSITIVE_Y] = BlockTextures.Tile.CRUST_TOP
+			crust[VoxelBlockyModel.SIDE_NEGATIVE_Y] = BlockTextures.Tile.DARK_LOAM
+			return crust
+		TerrainGenerator.SHROOM_STEM:
+			return _log_tiles(all.call(BlockTextures.Tile.STEM_SIDE), BlockTextures.Tile.STEM_TOP)
+		TerrainGenerator.CAP_BLUE, TerrainGenerator.CAP_VIOLET, TerrainGenerator.CAP_AMBER, TerrainGenerator.GILLS, TerrainGenerator.THREADCAP, TerrainGenerator.LIGHT_THREAD:
+			return all.call(BlockTextures.Tile.CAP_BLUE + id - TerrainGenerator.CAP_BLUE)  # (in the order of their tiles)
 		311, 312, 313, 314, 315, 316:  # (in the order of their tiles)
 			return all.call(BlockTextures.Tile.PAINTED_RED + id - PAINTED_TILE)
 		SAND_COLUMN:

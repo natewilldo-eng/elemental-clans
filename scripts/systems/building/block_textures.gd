@@ -84,8 +84,10 @@ enum Tile { GRASS_TOP, GRASS_SIDE, DIRT, STONE, PLANKS, GLASS, LOG_SIDE, LOG_TOP
 	# Sandhallow (S27-1), the first four in the order of the blocks
 	SANDSTONE, SAND_BRICKS, CARVED_SAND, SUN_TILE, PALM_SIDE, PALM_TOP, PALM_LEAVES, CACTUS_SIDE, CACTUS_TOP, DRY_BUSH, SUN_LAMP,
 	# From Sandhallow, for home (S27-5)
-	PAINTED_RED, PAINTED_GOLD, PAINTED_GREEN, PAINTED_BLUE, PAINTED_VIOLET, PAINTED_WHITE, SAND_COLUMN, PALM_SAPLING, CACTUS_FRUIT_SIDE, CACTUS_FRUIT_TOP, PALM_LYING }
-const TILE_COUNT := 178
+	PAINTED_RED, PAINTED_GOLD, PAINTED_GREEN, PAINTED_BLUE, PAINTED_VIOLET, PAINTED_WHITE, SAND_COLUMN, PALM_SAPLING, CACTUS_FRUIT_SIDE, CACTUS_FRUIT_TOP, PALM_LYING,
+	# Underhaven (S28-1)
+	DEEP_STONE, DARK_LOAM, CRUST_TOP, CRUST_SIDE, STEM_SIDE, STEM_TOP, CAP_BLUE, CAP_VIOLET, CAP_AMBER, GILLS, THREADCAP, LIGHT_THREAD }
+const TILE_COUNT := 190
 ## Bark on its side -> the bark it is.
 const LYING_OF := {Tile.LOG_LYING: Tile.LOG_SIDE, Tile.BIRCH_LYING: Tile.BIRCH_SIDE, Tile.PINE_LYING: Tile.PINE_SIDE, Tile.ELDER_LYING: Tile.ELDER_SIDE, Tile.PALM_LYING: Tile.PALM_SIDE}
 
@@ -246,6 +248,10 @@ static func make_tile(kind: int, variant: int) -> Image:
 			_dry_bush(img, rng)
 		Tile.PALM_SAPLING:
 			_young_palm(img, rng)
+		Tile.THREADCAP:
+			_threadcaps(img, rng)
+		Tile.LIGHT_THREAD:
+			_light_thread(img, rng)
 		Tile.VINES:
 			_vines(img, rng)
 		Tile.FLOWERING_VINES:
@@ -856,6 +862,39 @@ static func _beach_grass(img: Image, rng: RandomNumberGenerator) -> void:
 
 
 ## S27-1: a small bush without a leaf on it: bare twigs that fork.
+## S28-1: thin mushrooms on long stalks, each with a small bright cap.
+static func _threadcaps(img: Image, rng: RandomNumberGenerator) -> void:
+	img.fill(Color(0, 0, 0, 0))
+	for i in 7:
+		var foot := rng.randi_range(5, 26)
+		var high := rng.randi_range(9, 24)
+		var lean := rng.randf_range(-4.0, 4.0)
+		var top := Vector2i.ZERO
+		for k in high:
+			var t := float(k) / high
+			top = Vector2i(roundi(foot + lean * t * t), TILE - 1 - k)
+			_dot(img, top, Color(0.34, 0.46, 0.5).lerp(Color(0.5, 0.7, 0.74), t))
+		var wide := 1 + high / 9
+		for dx in range(-wide, wide + 1):
+			_dot(img, top + Vector2i(dx, 0), Color(0.55, 0.9, 1.0))
+			if absi(dx) < wide:
+				_dot(img, top + Vector2i(dx, -1), Color(0.8, 0.98, 1.0))
+		_dot(img, top + Vector2i(0, -2), Color(0.9, 1.0, 1.0))
+
+
+## S28-1: threads that hang down the whole cell, with beads of light on them.
+static func _light_thread(img: Image, rng: RandomNumberGenerator) -> void:
+	img.fill(Color(0, 0, 0, 0))
+	for x: int in [9, 16, 22]:
+		for y in TILE:
+			_dot(img, Vector2i(x, y), Color(0.24, 0.34, 0.42) if y % 2 == 0 else Color(0.3, 0.42, 0.5))
+		for i in 4:
+			var y := 2 + i * 8 + rng.randi_range(0, 4)
+			_dot(img, Vector2i(x, y), Color(0.9, 1.0, 1.0))
+			for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				_dot(img, Vector2i(x, y) + d, Color(0.5, 0.86, 1.0))
+
+
 ## S27-5: a short stem, and fronds that bend down on both sides.
 static func _young_palm(img: Image, rng: RandomNumberGenerator) -> void:
 	img.fill(Color(0, 0, 0, 0))

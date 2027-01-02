@@ -273,7 +273,7 @@ func _older(edit: Vector3i) -> Dictionary:
 func test_an_older_world_is_given_the_isles_unless_somebody_built_there() -> void:
 	var save := _older(Vector3i(10, 60, 10))
 	assert_true(WorldSave.use_terrain_of(save))
-	assert_eq([T.version, save.envelope.terrain_version], [18, 18])
+	assert_eq([T.version, save.envelope.terrain_version], [TerrainGenerator.VERSION, TerrainGenerator.VERSION])
 	var c := Vector2i(StormIsles.center(SEED))
 	save = _older(Vector3i(c.x + 60, StormIsles.LEVEL, c.y))
 	assert_true(WorldSave.use_terrain_of(save))
@@ -282,5 +282,5 @@ func test_an_older_world_is_given_the_isles_unless_somebody_built_there() -> voi
 	assert_eq(StormIsles.at(SEED, c.x, c.y), {})
 	save = _older(Vector3i(c.x + 60, 60, c.y))
 	assert_true(WorldSave.use_terrain_of(save))
-	assert_eq(T.version, 18, "a house on the ground is not in the way")
+	assert_eq(T.version, T.VERSION, "a house on the ground is not in the way")
 	_fresh()
