@@ -164,7 +164,7 @@ func _place_carried(cam: Camera3D, dark: float) -> void:
 
 
 func _place_star(cam: Camera3D, dark: float) -> void:
-	_star.visible = sync.is_done() and cam != null
+	_star.visible = sync.is_done() and cam != null and cam.global_position.y > Underhaven.FROM + 40  # (not through the rock)
 	if not _star.visible:
 		return
 	var way := star_at() - cam.global_position

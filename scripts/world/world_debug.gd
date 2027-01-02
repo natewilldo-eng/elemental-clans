@@ -814,6 +814,20 @@ func cmd_under(args: PackedStringArray) -> String:
 		w.spring.go_down()
 		p.respawn(Sandhallow.seal(w.world_seed) + Vector3(5, 1, 0))
 		return Strings.t("debug.under")
+	if args.size() > 0 and args[0] in ["lamps", "glede", "beaten"]:  # (S28-4)
+		for kind in LampTrials.KINDS:
+			if not kind in w.great_lamps.kinds():
+				w.great_lamps.lit["k_" + kind] = kind
+		w.great_lamps._tell_state()
+		if args[0] == "beaten":
+			w.glede.fought(true)
+		elif args[0] == "glede" and w.glede.exists():
+			if p.global_position.distance_to(GledeSync.middle(w.world_seed)) > 20.0:
+				p.respawn(GledeSync.middle(w.world_seed) + Vector3(0, 0.3, 8))
+			if args.size() > 1 and args[1].is_valid_int():
+				w.combat._reached[CombatSync.GLEDE] = clampi(args[1].to_int(), 1, Lampeater.WAVES) - 1
+			w.glede.begin()
+		return Strings.t("debug.under")
 	var at := Vector2(p.global_position.x, p.global_position.z)
 	if args.size() > 0 and args[0] in DeepLands.KINDS + ["hole", "crack", "hall", "sun"]:  # (S28-2)
 		return _to_country(p, args[0], at)

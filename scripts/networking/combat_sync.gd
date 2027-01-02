@@ -74,6 +74,8 @@ const RIME := 24
 const RIME_HOLDS := 64.0
 ## S27-3: and of the one in the Sink of Sandhallow (GiltSync).
 const GILT := 25
+## S28-4: Corvin Glede, in the hall of the six stones (GledeSync).
+const GLEDE := 26
 
 var is_host := true
 var local_peer := 1
@@ -90,6 +92,7 @@ var rime: RimeSync
 ## S27-2.
 var dunes: DuneSync
 var gilt: GiltSync
+var glede: GledeSync
 ## S28-2.
 var deep: DeepGround
 ## Callable() -> {peer: Node3D}.
@@ -160,7 +163,7 @@ func peaceful() -> bool:
 func is_dark(at: Vector3) -> bool:
 	var x := floori(at.x)
 	var z := floori(at.z)
-	return Lightspire.on(world_seed, x, z) and not Lightspire.is_lit(world_seed, x, z) or storm != null and (storm.is_wild(at) or waves.get("spire") == EYE and StormIsles.on_eye(world_seed, at)) or tides != null and tides.is_wild(at) or frost != null and frost.is_wild(at) or waves.get("spire") == RIME and rime.on_top(at) or dunes != null and dunes.is_wild(at) or waves.get("spire") == GILT and gilt.on_sink(at) or deep != null and deep.is_wild(at)
+	return Lightspire.on(world_seed, x, z) and not Lightspire.is_lit(world_seed, x, z) or storm != null and (storm.is_wild(at) or waves.get("spire") == EYE and StormIsles.on_eye(world_seed, at)) or tides != null and tides.is_wild(at) or frost != null and frost.is_wild(at) or waves.get("spire") == RIME and rime.on_top(at) or dunes != null and dunes.is_wild(at) or waves.get("spire") == GILT and gilt.on_sink(at) or waves.get("spire") == GLEDE and glede.in_hall(at) or deep != null and deep.is_wild(at)
 
 
 ## The ground to stand on at `at`: under water the sea bed is that too (S24-2).
@@ -450,6 +453,8 @@ func begin_waves(i: int) -> bool:
 		of = Rimewarden.WAVES
 	if i == GILT:
 		of = Borer.WAVES
+	if i == GLEDE:
+		of = Lampeater.WAVES
 	if i == Lightspire.GREAT:
 		of = CrystalFight.GREAT_WAVES
 	waves = {"spire": i, "wave": mini(int(_reached.get(i, 0)), of - 1), "of": of, "left": 0}
@@ -490,6 +495,11 @@ func _gilt_spot(kind: String) -> Variant:
 	return Vector3(p.x, y if not is_nan(y) else at.y + 6.0, p.z)
 
 
+## Where one of `kind` comes in the hall of the six stones, or null.
+func _glede_spot(kind: String) -> Variant:
+	return heart_of(GLEDE) if kind in Lampeater.KINDS else spot_for(kind, heart_of(GLEDE), 9.0, 16.0)
+
+
 static func holds_of(i: int) -> float:
 	return SALVAGE_HOLDS if i == SALVAGE else RIME_HOLDS if i == RIME else HOLDS
 
@@ -501,7 +511,7 @@ func _next_wave() -> void:
 	for at: Vector3 in _people(all).values():
 		n += 1 if at.distance_to(heart) < holds_of(waves.spire) else 0
 	fight.crowd = clampi(n, 1, 6)
-	_queue = Borer.wave(waves.wave, fight.crowd) if waves.spire == GILT else Rimewarden.wave(waves.wave, fight.crowd) if waves.spire == RIME else Salvor.wave(waves.wave, fight.crowd) if waves.spire == SALVAGE else TideSync.wave(waves.wave, fight.crowd) if waves.spire == DEEP else StormTowers.wave(waves.wave, fight.crowd) if waves.spire == STORM else GaleWalker.wave(waves.wave, fight.crowd) if waves.spire == EYE else CrystalFight.great_wave(waves.wave, fight.crowd) if waves.spire == Lightspire.GREAT else CrystalFight.wave(waves.wave, fight.crowd)
+	_queue = Lampeater.wave(waves.wave, fight.crowd) if waves.spire == GLEDE else Borer.wave(waves.wave, fight.crowd) if waves.spire == GILT else Rimewarden.wave(waves.wave, fight.crowd) if waves.spire == RIME else Salvor.wave(waves.wave, fight.crowd) if waves.spire == SALVAGE else TideSync.wave(waves.wave, fight.crowd) if waves.spire == DEEP else StormTowers.wave(waves.wave, fight.crowd) if waves.spire == STORM else GaleWalker.wave(waves.wave, fight.crowd) if waves.spire == EYE else CrystalFight.great_wave(waves.wave, fight.crowd) if waves.spire == Lightspire.GREAT else CrystalFight.wave(waves.wave, fight.crowd)
 	waves.left = _queue.size()
 	_tell_waves()
 
@@ -522,6 +532,8 @@ func heart_of(i: int) -> Vector3:
 		return RimeSync.middle(world_seed)
 	if i == GILT:
 		return Borer.middle(world_seed)
+	if i == GLEDE:
+		return GledeSync.middle(world_seed)
 	return StormTowers.brake(world_seed) if i == STORM else Vector3(Lightspire.sites(world_seed)[i].heart) + Vector3(0.5, 0, 0.5)
 
 
@@ -537,7 +549,7 @@ func _run_waves(delta: float, people: Dictionary) -> void:
 		_nobody = 0.0
 	else:
 		_nobody += delta
-		if _nobody > (GIVEN_UP_GREAT if waves.spire in [Lightspire.GREAT, EYE, DEEP, SALVAGE, RIME, GILT] else GIVEN_UP):
+		if _nobody > (GIVEN_UP_GREAT if waves.spire in [Lightspire.GREAT, EYE, DEEP, SALVAGE, RIME, GILT, GLEDE] else GIVEN_UP):
 			_reached[waves.spire] = waves.wave
 			for f: CrystalFight.Foe in fight.foes.values():
 				f.again = false
@@ -558,18 +570,23 @@ func _run_waves(delta: float, people: Dictionary) -> void:
 				rime.fought(false)
 			elif was == GILT:
 				gilt.fought(false)
+			elif was == GLEDE:
+				glede.fought(false)
 			return
 	_pause -= delta
 	if _pause > 0.0:
 		return
 	if not _queue.is_empty():
 		_pause = ONE_EVERY
-		var at: Variant = _gilt_spot(_queue[0]) if waves.spire == GILT else _rime_spot(_queue[0]) if waves.spire == RIME else _salvage_spot(_queue[0], people) if waves.spire == SALVAGE else spot_for(_queue[0], heart + Vector3(0, 1.5 if waves.spire == DEEP else 0.0, 0), 9.0, 17.0)
+		var at: Variant = _glede_spot(_queue[0]) if waves.spire == GLEDE else _gilt_spot(_queue[0]) if waves.spire == GILT else _rime_spot(_queue[0]) if waves.spire == RIME else _salvage_spot(_queue[0], people) if waves.spire == SALVAGE else spot_for(_queue[0], heart + Vector3(0, 1.5 if waves.spire == DEEP else 0.0, 0), 9.0, 17.0)
 		var id := fight.rise(_queue[0], at) if at != null else 0
 		if id > 0:
 			if waves.spire == RIME:
 				if CrystalFight.is_great(_queue[0]):
 					Rimewarden.enter(fight, fight.foes[id], waves.wave)
+			elif waves.spire == GLEDE:
+				if _queue[0] in Lampeater.KINDS:
+					Lampeater.enter(fight, fight.foes[id], waves.wave)
 			elif waves.spire == GILT:
 				if _queue[0] == Borer.KIND:
 					Borer.enter(fight, fight.foes[id], waves.wave)
@@ -604,6 +621,8 @@ func _run_waves(delta: float, people: Dictionary) -> void:
 		rime.fought(true)
 	elif was == GILT:
 		gilt.fought(true)
+	elif was == GLEDE:
+		glede.fought(true)
 	else:
 		spires.release()
 
@@ -791,7 +810,7 @@ func receive_events(list: Variant) -> void:
 
 
 func receive_waves(i: Variant, k: Variant, of: Variant, left: Variant) -> void:
-	if i is int and k is int and of is int and left is int and (i <= Lightspire.GREAT or i in [STORM, EYE, DEEP, SALVAGE, RIME, GILT]) and k >= 0 and of >= 0 and of < 20 and left >= 0:
+	if i is int and k is int and of is int and left is int and (i <= Lightspire.GREAT or i in [STORM, EYE, DEEP, SALVAGE, RIME, GILT, GLEDE]) and k >= 0 and of >= 0 and of < 20 and left >= 0:
 		waves = {} if i < 0 or of == 0 else {"spire": i, "wave": k, "of": of, "left": left}
 		waves_changed.emit()
 

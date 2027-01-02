@@ -34,8 +34,8 @@ const BOLTLING := "boltling"
 const SQUALL := "squall"
 const LURELING := "lureling"
 const CLAWBACK := "clawback"
-const KINDS: Array[String] = [SHARDLING, LANCER, WARDEN, NightGlass.KIND, BOLTLING, SQUALL, GaleWalker.KIND, LURELING, CLAWBACK, Salvor.KIND, Salvor.CLAMP, Salvor.KEG, FrostFoes.DRIFTLING, FrostFoes.SHEARWING, Rimewarden.KIND, Rimewarden.GIANT, SandFoes.DELVER, SandFoes.HOUND, SandFoes.SHIMMER, Borer.KIND, Borer.LAMP, Borer.POWDER, DeepFoes.HOPPER, DeepFoes.SHARDBACK, DeepFoes.CINDER]
-const ACTS: Array[String] = ["rise", "stalk", "aim", "go", "rest", "reel", "sink", "jump", "rain", "drink", "gale", "rod", "whirl", "hook", "swallow", "toss", "lurk", "cut", "hop", "lance", "nova", "surge", "slam", "sweep", "breath", "hurl", "tunnel", "melt"]
+const KINDS: Array[String] = [SHARDLING, LANCER, WARDEN, NightGlass.KIND, BOLTLING, SQUALL, GaleWalker.KIND, LURELING, CLAWBACK, Salvor.KIND, Salvor.CLAMP, Salvor.KEG, FrostFoes.DRIFTLING, FrostFoes.SHEARWING, Rimewarden.KIND, Rimewarden.GIANT, SandFoes.DELVER, SandFoes.HOUND, SandFoes.SHIMMER, Borer.KIND, Borer.LAMP, Borer.POWDER, DeepFoes.HOPPER, DeepFoes.SHARDBACK, DeepFoes.CINDER, Lampeater.KIND, Lampeater.SUN]
+const ACTS: Array[String] = ["rise", "stalk", "aim", "go", "rest", "reel", "sink", "jump", "rain", "drink", "gale", "rod", "whirl", "hook", "swallow", "toss", "lurk", "cut", "hop", "lance", "nova", "surge", "slam", "sweep", "breath", "hurl", "tunnel", "melt", "reach", "throw", "gather", "flash"]
 const RISE := 1.1
 const SINK := 1.2
 ## They go after whoever is this near, and give up after so long without anybody.
@@ -155,6 +155,10 @@ var pillars: Array[Dictionary] = []
 var column_at: Array[Vector3] = []
 var noise: Dictionary = {}
 var heard: Dictionary = {}
+## S28-4, in the hall of the six stones (Lampeater; `peak` is its middle): which lamps burn, for how long that has been so, and where their stones stand.
+var lamps: Array[bool] = []
+var lamp_t: Array[float] = []
+var lamp_at: Array[Vector3] = []
 ## What is coming down: [where, seconds left].
 var falling: Array = []
 ## S28-2: what glows and will burst (DeepFoes): [where, seconds left].
@@ -176,7 +180,7 @@ static func num(kind: String, key: String) -> float:
 
 ## One that is fought in stages, by everybody together.
 static func is_great(kind: String) -> bool:
-	return kind == NightGlass.KIND or kind == GaleWalker.KIND or kind == Salvor.KIND or kind == Rimewarden.KIND or kind == Rimewarden.GIANT or kind == Borer.KIND
+	return kind == NightGlass.KIND or kind == GaleWalker.KIND or kind == Salvor.KIND or kind == Rimewarden.KIND or kind == Rimewarden.GIANT or kind == Borer.KIND or kind in Lampeater.KINDS
 
 
 func hands_of(peer: int) -> Hands:
@@ -291,6 +295,8 @@ func step(delta: float, people: Dictionary, looks: Dictionary) -> void:
 		if f.kind in [Salvor.KIND, Salvor.CLAMP, Salvor.KEG] and Salvor.step(self, f, delta, people, looks):
 			continue
 		if f.kind in FrostFoes.KINDS and FrostFoes.step(self, f, delta, people, looks):
+			continue
+		if f.kind in Lampeater.KINDS and Lampeater.step(self, f, delta, people, looks):
 			continue
 		if f.kind in Borer.KINDS and Borer.step(self, f, delta, people, looks):
 			continue
@@ -486,7 +492,7 @@ func hurt(f: Foe, points: float, by: int) -> void:
 		events.append(["crack" if is_great(f.kind) and f.stage < NightGlass.STAGES - 1 else "shatter", f.id, middle(f)])
 		fallen.append([f.kind, f.pos, by])
 		DeepFoes.gone(self, f.kind, f.pos)
-		if f.kind == Borer.KIND:  # (without it, what came with it flees)
+		if f.kind == Borer.KIND or f.kind in Lampeater.KINDS:  # (without it, what came with it flees)
 			for g: Foe in foes.values():
 				if g.kind != Borer.LAMP:
 					sink(g)
@@ -528,6 +534,8 @@ func _blow(f: Foe, points: float, from: Vector3, by: int, strong: bool) -> void:
 			through = 1.0 if Rimewarden.is_open(f) else Rimewarden.WARDS
 		Borer.KIND:
 			through = 1.0 if Borer.is_open(f) else Borer.PLATES if f.stage > 0 else 0.0
+		Lampeater.KIND, Lampeater.SUN:
+			through = 1.0 if Lampeater.is_open(f) else Lampeater.GUARDS
 		Rimewarden.GIANT:
 			through = 1.0 if Rimewarden.is_open(f) else Rimewarden.ICE
 	var glances := through < 1.0

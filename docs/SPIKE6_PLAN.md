@@ -585,3 +585,7 @@ three creatures that keep away from lights, and lanternfloats that do nobody any
 - [x] Water at the foot of each, and warm air that carries one up again.
 - [x] Its own light, mist, dust and sounds; pets, compass, map, mist and gloomwisps know where "above" ends.
 - [x] Format 67 (`closed_ways`, `spring.below`), protocol 110, terrain 19. Debug: `/under [1, 2, ...]`, `/under down`, `/under door`.
+
+### S28-4: The Lampeater (2027-01-01; docs/UNDERWORLD.md)
+
+Three great lamps to light again, each in its own way, and then the man who took the light: a fight in three stages in the hall of the six stones, round six lamps that have to be kept burning. Done when all of it can be played by one person or six, by guests too, is saved, has debug commands, and the full suite passes.

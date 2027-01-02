@@ -112,3 +112,14 @@ high, giant mushrooms, a black lake and winding tunnels. No code of it is in the
 - **Deep doors** (`DeepDoors`): laid in the ground at home, one leads to the nearest dry, level spot of the cavern within 96 blocks of straight below, where the host lays the other half. Laid below, it leads to dry land above.
   Taking up one half takes the other. Not while dazed, asleep or in a big fight. Pets come after by themselves.
 - New blocks: deepstone bricks, carved deepstone, deep lamps, deep door. Saved as `deep_doors` (still format 68, which no world has yet).
+
+## Step 4, as built: the Lampeater (S28-4)
+
+- **Who:** Corvin Glede, once the best of the lampwrights, now a big man in a miner's coat with a furnace on his back and a long hook. He has carried off every light of Underhaven to make one false sun that is his alone. The theme (light is not made smaller by sharing it) is only ever shown, never preached.
+- **The great lamps** (LampTrials, GreatLamps). One of each kind opens his hall; any more are for joy. Crystal halls: a spark jumps among six crystals, strike the one it sits in, six times (a miss loses one; three misses and it goes back to sleep). Ember fields: three wheels, each open for 15 seconds, all at once. Black sea: a flame from a bowl 30 to 75 blocks off; it burns 45 seconds, water puts it out, and any light put down renews it. Whoever stands in a hall gets the nearest dark one of each missing kind on the compass; after the third, the hall of the six stones.
+- **The fight** (Lampeater), three stages, all shown before they happen:
+  1. *The hook.* Six lamps burn on the six stones. He goes and drinks them, which mends him; then his back is open. He sweeps at who is near (6.6 blocks), throws the hook at who is far (a stone stops it) and pulls them in. A lamp lit within 8.5 blocks of him dazzles him.
+  2. *The false sun* rolls and bounces, leaving embers. At a stone whose lamp burns it gets stuck, and the lamp is out.
+  3. *The dark.* All lamps out, the sun hangs over the hall and bursts every few seconds: behind a stone one is safe. Each burst also puts out a lamp, but never the last. With 3, 4 or 5 lamps burning at once (1, 2, 3 or more people) it falls, and he lies open for 7.5 seconds.
+- **After:** light shards, moonsilver, sunstone, lamps, the lampwright's cap to wear; the six lamps burn, and Wenna, the one who knocked, stands there and talks. He can be called again. In a Peaceful world he gives up when he is asked.
+- **Try it:** `/under lamps`, `/under sun`, `/under glede 1` to `3`, `/under beaten`.

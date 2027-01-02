@@ -128,6 +128,9 @@ var wind_towers: Callable
 var tides: Callable
 ## Returns SpringSync.to_save() (S27-4), saved as "spring".
 var spring: Callable
+## Returns GledeSync.to_save() and GreatLamps.to_save() (S28-4), saved as "glede" and "great_lamps".
+var glede: Callable
+var great_lamps: Callable
 ## Returns GiltSync.to_save() (S27-3), saved as "gilt".
 var gilt: Callable
 ## Returns RimeSync.to_save() (S25-3), saved as "rime".
@@ -406,6 +409,10 @@ func _envelope() -> Dictionary:
 		extras["lightspire"] = lightspire.call()
 	if spring.is_valid():
 		extras["spring"] = spring.call()
+	if glede.is_valid():
+		extras["glede"] = glede.call()
+	if great_lamps.is_valid():
+		extras["great_lamps"] = great_lamps.call()
 	if gilt.is_valid():
 		extras["gilt"] = gilt.call()
 	if rime.is_valid():

@@ -128,7 +128,10 @@ var dune_view: DuneView
 var frost_view: FrostView
 ## S27-3: Madam Gilt and her digging machine.
 var gilt: GiltSync
+var glede: GledeSync  # S28-4
+var great_lamps: GreatLamps
 var gilt_view: GiltView
+var glede_view: GledeView
 var spring: SpringSync
 var spring_view: SpringView
 ## S28-1: the world under the world.
@@ -417,6 +420,12 @@ func _ready() -> void:
 	dunes = DuneSync.new()
 	dunes.name = "DuneSync"  # same path on every peer: its RPCs depend on it
 	add_child(dunes)
+	great_lamps = GreatLamps.new()
+	great_lamps.name = "GreatLamps"  # same path on every peer: its RPCs depend on it
+	add_child(great_lamps)
+	glede = GledeSync.new()
+	glede.name = "GledeSync"
+	add_child(glede)
 	gilt = GiltSync.new()
 	gilt.name = "GiltSync"  # same path on every peer: its RPCs depend on it
 	add_child(gilt)
@@ -575,6 +584,7 @@ func _start(p_seed: int) -> void:
 		salvor.keepsake_given.connect(accessory_sync.tell)
 		rime.keepsake_given.connect(accessory_sync.tell)
 		gilt.keepsake_given.connect(accessory_sync.tell)
+		glede.keepsake_given.connect(accessory_sync.tell)
 		memory.accessories = mm.accessories
 		memory.paints_given.connect(accessory_sync.tell)
 		accessory_sync.attach(mm.accessories, 1 if edit_sync.is_host else 0)
@@ -670,7 +680,7 @@ func _start(p_seed: int) -> void:
 	food.name = "FoodSync"  # same path on every peer: its RPCs depend on it
 	food.setup(building, health, 1 if edit_sync.is_host else 0)
 	health.warm = food.is_warm
-	health.soft = func(peer: int) -> bool: return charms.carries(peer, CharmSync.CLOUD) or pet_sync.has_beside(peer, "nimbuck", 16.0) or rime.soft(peer) or gilt.soft(peer)
+	health.soft = func(peer: int) -> bool: return charms.carries(peer, CharmSync.CLOUD) or pet_sync.has_beside(peer, "nimbuck", 16.0) or rime.soft(peer) or gilt.soft(peer) or glede.soft(peer)
 	add_child(food)
 	hunger = HungerSync.new()  # S7-20
 	hunger.name = "HungerSync"  # same path on every peer: its RPCs depend on it
@@ -970,6 +980,8 @@ func _start(p_seed: int) -> void:
 		dunes.receive(save.envelope.get("sand"), false)
 		rime.load_saved(save.envelope.get("rime"))
 		gilt.load_saved(save.envelope.get("gilt"))
+		glede.load_saved(save.envelope.get("glede"))
+		great_lamps.load_saved(save.envelope.get("great_lamps"))
 		spring.load_saved(save.envelope.get("spring"))
 		salvor.load_saved(save.envelope.get("salvor"))
 		cold.load_saved(save.envelope.get("cold"))
@@ -1122,6 +1134,8 @@ func _start(p_seed: int) -> void:
 		saver.dunes = dunes.to_save
 		saver.rime = rime.to_save
 		saver.gilt = gilt.to_save
+		saver.glede = glede.to_save
+		saver.great_lamps = great_lamps.to_save
 		saver.spring = spring.to_save
 		saver.salvor = salvor.to_save
 		saver.cold = cold.to_save
@@ -1909,6 +1923,10 @@ func _setup_local_player() -> void:
 			here = rime.goals_at(p.global_position)
 		if here.is_empty():
 			here = gilt.goals_at(p.global_position)
+		if here.is_empty():
+			here = glede.goals_at(p.global_position)
+		if here.is_empty():
+			here = great_lamps.goals_at(p.global_position)
 		if here.is_empty():
 			here = spring.goals_at(p.global_position)
 		if here.is_empty():
@@ -2822,6 +2840,7 @@ func _setup_under() -> void:
 		if DisplayServer.get_name() != "headless":
 			BlockEffects.sound(self, Vector3(cell) + Vector3.ONE * 0.5, WindChimes.tone(0), -6.0).pitch_scale = 0.5)
 	add_child(deep_doors)
+	_setup_great_lamps()
 	if not Underhaven.exists() or DisplayServer.get_name() == "headless":
 		return
 	under_view = UnderView.new()
@@ -2854,6 +2873,48 @@ func _setup_under() -> void:
 	life.setup(world_seed, building)
 	day_night.under_tint = func() -> Color: return under_view.tint
 	day_night.under = func() -> float: return under_view.amount
+	var lamps_view := GreatLampsView.new()
+	lamps_view.name = "GreatLampsView"
+	lamps_view.me = storm_winds.me
+	lamps_view.bodies = _player_bodies
+	lamps_view.quiet = func() -> bool: return not combat.waves.is_empty()
+	lamps_view.swing = func() -> void:
+		if hand_view != null:
+			hand_view.swing_once()
+	add_child(lamps_view)
+	lamps_view.setup(great_lamps)
+	glede_view = GledeView.new()
+	glede_view.name = "GledeView"
+	glede_view.me = storm_winds.me
+	glede_view.swing = lamps_view.swing
+	glede_view.tell = func(text: String) -> void: story.told.emit(text)
+	add_child(glede_view)
+	glede_view.setup(glede)
+	combat_view.glede = glede_view
+
+
+## S28-4: the great lamps of Underhaven, and the man who takes them.
+func _setup_great_lamps() -> void:
+	great_lamps.bodies = _player_bodies
+	great_lamps.allow = storage.allow
+	great_lamps.local_peer = heart.local_peer
+	great_lamps.compass = compass
+	great_lamps.bright = func(at: Vector3) -> bool: return deep_ground.is_wild(at) == false and Underhaven.exists() and at.y < Underhaven.FROM
+	great_lamps.told.connect(func(what: String) -> void: story.told.emit(Strings.t("ui.lamps.%s" % what)))
+	great_lamps.setup(building, world_seed, 1 if edit_sync.is_host else 0)
+	glede.combat = combat
+	glede.lamps = great_lamps
+	glede.accessories = MultiplayerManager.accessories
+	glede.bodies = _player_bodies
+	glede.id_for = booklet._id_of
+	glede.allow = storage.allow
+	glede.local_peer = heart.local_peer
+	combat.glede = glede
+	glede.prize.connect(func(cap: bool, full: bool) -> void:
+		story.told.emit(Strings.t("ui.glede.prize_cap" if cap else "ui.glede.prize"))
+		if full:
+			story.told.emit(Strings.t("ui.frost.full")))
+	glede.setup(building, world_seed, 1 if edit_sync.is_host else 0)
 
 
 ## S27-1: Sandhallow: its storms, and how it looks.

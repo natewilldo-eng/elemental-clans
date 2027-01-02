@@ -405,6 +405,9 @@ static func migrate(env: Dictionary) -> Dictionary:
 			data["kept_woods"] = []
 		if not data.get("deep_doors") is Array:  # (S28-3)
 			data["deep_doors"] = []
+		for key in ["glede", "great_lamps"]:  # (S28-4)
+			if not data.get(key) is Dictionary:
+				data[key] = {}
 		data["format_version"] = 68
 	# if v < 69: ...future migration steps go here, in order...
 	return {"ok": true, "envelope": data, "error": ""}

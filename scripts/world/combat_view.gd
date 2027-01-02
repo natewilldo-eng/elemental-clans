@@ -203,12 +203,14 @@ func _process(delta: float) -> void:
 	for id: int in sync.shown:
 		var first := not _bodies.has(id)
 		if first:
-			var b: CrystalBody = spare if spare != null and spare.kind == sync.shown[id].kind else BorerBody.new() if sync.shown[id].kind in Borer.KINDS else GaleBody.new() if sync.shown[id].kind == GaleWalker.KIND else SalvorBody.new() if sync.shown[id].kind in [Salvor.KIND, Salvor.CLAMP, Salvor.KEG] else RimeBody.new() if sync.shown[id].kind in [Rimewarden.KIND, Rimewarden.GIANT] else SandBody.new() if sync.shown[id].kind in SandFoes.KINDS else DeepBody.new() if sync.shown[id].kind in DeepFoes.KINDS else FrostBody.new() if sync.shown[id].kind in FrostFoes.KINDS else SeaBody.new() if sync.shown[id].kind in [CrystalFight.LURELING, CrystalFight.CLAWBACK] else StormBody.new() if sync.shown[id].kind in [CrystalFight.BOLTLING, CrystalFight.SQUALL] else CrystalBody.new()
+			var b: CrystalBody = spare if spare != null and spare.kind == sync.shown[id].kind else BorerBody.new() if sync.shown[id].kind in Borer.KINDS else GledeBody.new() if sync.shown[id].kind in Lampeater.KINDS else GaleBody.new() if sync.shown[id].kind == GaleWalker.KIND else SalvorBody.new() if sync.shown[id].kind in [Salvor.KIND, Salvor.CLAMP, Salvor.KEG] else RimeBody.new() if sync.shown[id].kind in [Rimewarden.KIND, Rimewarden.GIANT] else SandBody.new() if sync.shown[id].kind in SandFoes.KINDS else DeepBody.new() if sync.shown[id].kind in DeepFoes.KINDS else FrostBody.new() if sync.shown[id].kind in FrostFoes.KINDS else SeaBody.new() if sync.shown[id].kind in [CrystalFight.LURELING, CrystalFight.CLAWBACK] else StormBody.new() if sync.shown[id].kind in [CrystalFight.BOLTLING, CrystalFight.SQUALL] else CrystalBody.new()
 			if b == spare:
 				spare = null
 			else:
 				b.build(sync.shown[id].kind)
 			add_child(b)
+			if b is GledeBody:
+				b.add_to_group("glede")
 			if b.kind == Salvor.KIND:
 				b.add_to_group("salvor_crab")
 			_bodies[id] = b
@@ -345,6 +347,8 @@ func _fly(delta: float) -> void:
 			_lamps[i].light_energy = 1.5 * clampf(float(near[i][1]) / 3.0, 0.0, 1.0)
 
 
+## S28-4. Optional.
+var glede: GledeView
 var _wave := ""
 
 
@@ -359,6 +363,9 @@ func _on_waves() -> void:
 	if sync.waves.spire == CombatSync.SALVAGE:
 		if int(sync.waves.wave) < Salvor.WAVES:
 			say.call(Strings.t("ui.salvor.wave_%d" % int(sync.waves.wave)))
+	elif sync.waves.spire == CombatSync.GLEDE:
+		if int(sync.waves.wave) < Lampeater.WAVES:
+			say.call(Strings.t("ui.glede.wave_%d" % int(sync.waves.wave)))
 	elif sync.waves.spire == CombatSync.GILT:
 		if int(sync.waves.wave) < Borer.WAVES:
 			say.call(Strings.t("ui.gilt.wave_%d" % int(sync.waves.wave)))
@@ -382,7 +389,7 @@ func cam_low() -> bool:
 func _on_events(events: Array) -> void:
 	if sync.waves.is_empty() and not _told.has("pack") and events.any(func(e: Array) -> bool: return e[0] == "rise"):
 		_told["pack"] = true
-		_say("ui.dune.pack" if player != null and is_instance_valid(player) and Sandhallow.near(sync.world_seed, player.global_position) else "ui.frost.pack" if player != null and is_instance_valid(player) and Hoarfell.near(sync.world_seed, player.global_position) else "ui.tide.pack" if player != null and is_instance_valid(player) and Bellhaven.deep_down(sync.world_seed, player.global_position) else "ui.combat.pack" if cam_low() else "ui.storm.pack")
+		_say("ui.under.pack" if player != null and is_instance_valid(player) and player.global_position.y < Underhaven.FROM else "ui.dune.pack" if player != null and is_instance_valid(player) and Sandhallow.near(sync.world_seed, player.global_position) else "ui.frost.pack" if player != null and is_instance_valid(player) and Hoarfell.near(sync.world_seed, player.global_position) else "ui.tide.pack" if player != null and is_instance_valid(player) and Bellhaven.deep_down(sync.world_seed, player.global_position) else "ui.combat.pack" if cam_low() else "ui.storm.pack")
 	for e: Array in events:
 		var at: Vector3 = e[2]
 		var b: CrystalBody = _bodies.get(e[1])
@@ -402,6 +409,22 @@ func _on_events(events: Array) -> void:
 				for k in 4:
 					BlockEffects.burst(self, at + Vector3(0, 0.4 + k, 0), SandBody.SAND, 90, 15.0, 0.22, 0.8)
 				BlockEffects.sound(self, at, CombatSfx.pick("boom"), 8.0).pitch_scale = 0.7
+			"reaches", "sips", "jams", "gathers", "falls", "dazzled":
+				BlockEffects.sound(self, at, CombatSfx.pick({"reaches": "charge", "sips": "gulp", "jams": "crack", "gathers": "rise", "falls": "boom", "dazzled": "parry"}[e[0]]), 5.0).pitch_scale = 0.7
+				if e[0] in ["jams", "falls", "dazzled"]:
+					BlockEffects.burst(self, at, GOLD, 120, 12.0, 0.14, 1.0, true)
+				_teach(e[0])
+			"hooks", "bounces", "spills":
+				BlockEffects.burst(self, at, GOLD if e[0] == "spills" else SalvorBody.FIRE, 60 if e[0] == "spills" else 26, 7.0, 0.1, 0.5, true)
+				BlockEffects.sound(self, at, CombatSfx.pick("glance" if e[0] == "hooks" else "boom" if e[0] == "bounces" else "parry"), 4.0)
+			"flashes":
+				for k in 3:
+					BlockEffects.burst(self, at, GOLD, 90, 20.0 + 6.0 * k, 0.2, 0.9, true)
+				BlockEffects.sound(self, at, CombatSfx.pick("boom"), 10.0).pitch_scale = 0.6
+				if glede != null:
+					glede.flash(player == null or not is_instance_valid(player) or sync.wall(at, player.global_position + Vector3(0, 0.9, 0)) != null)
+			"darkens":
+				BlockEffects.sound(self, at, CombatSfx.pick("gulp"), 7.0).pitch_scale = 0.5
 			"topples":
 				BlockEffects.sound(self, at, CombatSfx.pick("crack"), 9.0).pitch_scale = 0.55
 				_teach("column")
@@ -520,6 +543,8 @@ func _on_events(events: Array) -> void:
 			"glance":
 				if b != null and b.kind == Rimewarden.GIANT:
 					_teach("ice")
+				if b is GledeBody:
+					_teach("glede_%d" % int(sync.waves.get("wave", 0)))
 				if b != null and b.kind == Borer.KIND:
 					_teach("borer_%d" % int(sync.waves.get("wave", 0)))
 				if b != null and b.kind in [CrystalFight.WARDEN, CrystalFight.SQUALL, CrystalFight.CLAWBACK, Salvor.CLAMP]:
@@ -557,6 +582,10 @@ func _on_events(events: Array) -> void:
 					BlockEffects.burst(self, at, BorerBody.BRASS, 160, 15.0, 0.3, 1.0)
 					BlockEffects.burst(self, at, SalvorBody.FIRE, 120, 13.0, 0.18, 1.0, true)
 					BlockEffects.sound(self, at, CombatSfx.pick("boom"), 8.0)
+				if b is GledeBody:
+					BlockEffects.burst(self, at, GOLD, 200, 16.0, 0.14, 1.0, true)
+					BlockEffects.burst(self, at, SalvorBody.FIRE, 120, 12.0, 0.2, 1.0, true)
+					BlockEffects.sound(self, at, CombatSfx.pick("crack"), 8.0)
 				if b != null and b.kind == NightGlass.KIND:
 					BlockEffects.burst(self, at, GOLD, 220, 17.0, 0.14, 1.0, true)
 					BlockEffects.burst(self, at, CrystalBody.EDGE, 120, 13.0, 0.26, 1.0)

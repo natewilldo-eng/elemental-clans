@@ -138,6 +138,9 @@ func test_walking_off_or_leaving_takes_you_out_of_bed() -> void:
 
 
 func test_the_player_lies_still_and_gets_up_by_moving() -> void:
+	for i in 2:  # (a key that an earlier test pressed counts as just pressed until a moment has passed)
+		await host.get_tree().physics_frame
+		await host.get_tree().process_frame
 	var p: PlayerController = load("res://scenes/player/player.tscn").instantiate()
 	host.add_child(p)
 	p.waiting_for_ground = false
